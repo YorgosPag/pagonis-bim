@@ -14,8 +14,10 @@
 src/pagonis_bim/
   cli.py                 python -m pagonis_bim <εντολή>
   roi/                   Κ-094 Φ1: εξαγωγή → έλεγχοι → σύγκριση → πρόχειρο σελίδας (σήμερα μόνο ψεύτικα στάδια)
+  kanones/               BLD-04: μητρώο / παράμετροι / NK_PLAN, στατική ανάγνωση, διασταύρωση
   blender/runner.py      script μέσα σε blender -b, με όριο χρόνου, log, κωδικό εξόδου
   dokimes_ergaleion/     BLD-02: μικρό IFC 4.3 για τη δοκιμή εγκατάστασης
+vendor/c4d_snapshot/     αντίγραφο από το _CLAUDE\scripts (ΠΟΤΕ αλλαγή εδώ· md5 στο MD5SUMS)
 tests/                   pytest
 tools/
   antigrafo_bim.ps1      αντίγραφο ασφαλείας C:\PAGONIS_BIM\KOLEVO → F:\…\_BIM_ANTIGRAFA\<ημερομηνία>\
@@ -32,6 +34,7 @@ git config core.hooksPath .githooks        # gitleaks πριν από κάθε c
 ## Χρήση
 ```
 .venv\Scripts\python -m pagonis_bim roi --ergo KOLEVO --dokimi           # αναφορά στο C:\PAGONIS_BIM\KOLEVO\LOGS\
+.venv\Scripts\python -m pagonis_bim kanones --md anafora.md              # διασταύρωση κανόνων (BLD-04)
 .venv\Scripts\python -m pytest                                          # δοκιμές (όσες θέλουν Blender παραλείπονται όπου λείπει)
 .venv\Scripts\python -m ruff check . ; .venv\Scripts\python -m ruff format --check .
 ```

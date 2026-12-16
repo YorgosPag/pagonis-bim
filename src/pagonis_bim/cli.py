@@ -1,11 +1,13 @@
 """Γραμμή εντολών: `python -m pagonis_bim <εντολή>`.
 
 roi      --ergo KOLEVO --dokimi [--riza C:\\PAGONIS_BIM] [--apotyxia-se <στάδιο>]   (Κ-094 Φ1, BLD-03)
+kanones  [--pigi vendor/c4d_snapshot] [--md αναφορά.md] [--json αναφορά.json]     (BLD-04)
 """
 
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 from collections.abc import Sequence
 from datetime import datetime
@@ -16,6 +18,7 @@ from .roi.ektelestis import ONOMA_ERGOU
 from .roi.stadia_dokimis import SEIRA, stadia_dokimis
 
 RIZA_PROEPILOGI = Path(r"C:\PAGONIS_BIM")
+SNAPSHOT_PROEPILOGI = Path(__file__).resolve().parents[2] / "vendor" / "c4d_snapshot"
 
 
 def _roi(a: argparse.Namespace) -> int:
@@ -44,6 +47,20 @@ def _roi(a: argparse.Namespace) -> int:
     return 0 if anafora["katastasi"] == "ok" else 1
 
 
+def _kanones(a: argparse.Namespace) -> int:
+    from .kanones import anafora as an
+    from .kanones.pigi import fortose
+
+    pigi = fortose(Path(a.pigi))
+    d = an.dedomena(pigi)
+    if a.json:
+        Path(a.json).write_text(json.dumps(d, ensure_ascii=False, indent=2), encoding="utf-8")
+    if a.md:
+        Path(a.md).write_text(an.markdown(pigi, datetime.now().strftime("%d/%m/%Y")), encoding="utf-8")
+    print(f"κανόνες: {d['plithos']} · ευρήματα: {d['ana_kategoria'] or 'κανένα'}")
+    return 0
+
+
 def kataskevi_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(prog="python -m pagonis_bim", description="Ροή BIM του γραφείου Παγώνη")
     sub = ap.add_subparsers(dest="entoli", required=True)
@@ -53,6 +70,11 @@ def kataskevi_parser() -> argparse.ArgumentParser:
     r.add_argument("--riza", default=str(RIZA_PROEPILOGI), help=r"φάκελος έργων (προεπιλογή C:\PAGONIS_BIM)")
     r.add_argument("--apotyxia-se", choices=SEIRA, help="δοκιμή: το στάδιο αυτό αποτυγχάνει")
     r.set_defaults(synartisi=_roi)
+    k = sub.add_parser("kanones", help="διασταύρωση μητρώου / NK_PLAN / json (BLD-04)")
+    k.add_argument("--pigi", default=str(SNAPSHOT_PROEPILOGI), help="φάκελος με το αντίγραφο των τριών αρχείων")
+    k.add_argument("--md", help="αναφορά markdown")
+    k.add_argument("--json", help="αναφορά JSON")
+    k.set_defaults(synartisi=_kanones)
     return ap
 
 

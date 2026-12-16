@@ -208,28 +208,35 @@ def test_idia_globalid_stoixeion_se_deyteri_metatropi(deigma):
     assert agg_parathyrou.GlobalId == g2.by_type("IfcWindow")[0].IsDecomposedBy[0].GlobalId
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="ΕΥΡΗΜΑ BLD-05 (διόρθωση από τον Claude στην πηγή): τα 3 IfcRelAggregates έργο→οικόπεδο→κτίριο→όροφοι "
-    "φτιάχνονται από το ifcopenshell.api aggregate.assign_object με τυχαίο GlobalId",
-)
 def test_idia_ola_ta_globalid_se_deyteri_metatropi(deigma):
-    assert _globalid(deigma["ifc"]) == _globalid(deigma["ifc2"])
+    """BLD-05b (c4d_se_ifc.py 1.0.1): ΟΛΑ τα IfcRoot, και τα 3 IfcRelAggregates της χωρικής δομής, ίδια GlobalId."""
+    proti = _globalid(deigma["ifc"])
+    assert len(proti) == len(set(proti))
+    assert proti == _globalid(deigma["ifc2"])
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=subprocess.CalledProcessError,
-    reason="ΕΥΡΗΜΑ BLD-05 (διόρθωση από τον Claude στην πηγή): το anafora_md.py θέλει το κλειδί "
-    "xeiroteri_apoklisi_syngollisis, που το c4d_se_ifc.py γράφει μόνο όταν η συγκόλληση αλλάξει κάποιο στοιχείο",
-)
+def test_orofoi_se_seira_stathmis(deigma):
+    """BLD-05b: οι όροφοι στο RelatedObjects του κτιρίου σε σειρά στάθμης (00 → RF), ίδια και στις δύο μετατροπές."""
+    for ifc in (deigma["ifc"], deigma["ifc2"]):
+        g = ifcopenshell.open(str(ifc))  # κρατά το αρχείο ζωντανό όσο ζουν τα στοιχεία του
+        (ktirio,) = g.by_type("IfcBuilding")
+        (agg,) = ktirio.IsDecomposedBy
+        orofoi = list(agg.RelatedObjects)
+        assert [o.Name for o in orofoi] == ["00", "01", "02", "03", "04", "05", "06", "RF"]
+        stathmes = [o.Elevation for o in orofoi]
+        assert stathmes == sorted(stathmes), stathmes
+
+
 def test_anafora_md_xoris_apoklisi_syngollisis(deigma):
-    _trexe("anafora_md.py", str(deigma["ifc"].parent / "DOKIMI_ΑΝΑΦΟΡΑ.json"), str(deigma["riza"] / "x.md"))
+    """BLD-05b: η αναφορά βγαίνει και όταν η συγκόλληση δεν άλλαξε κανένα στοιχείο (αρχική τιμή 0.0 + r.get)."""
+    md = deigma["riza"] / "x.md"
+    _trexe("anafora_md.py", str(deigma["ifc"].parent / "DOKIMI_ΑΝΑΦΟΡΑ.json"), str(md))
+    assert "**0 σφάλματα**" in md.read_text(encoding="utf-8")
 
 
 def test_anafora_md(deigma):
     rep = json.loads((deigma["ifc"].parent / "DOKIMI_ΑΝΑΦΟΡΑ.json").read_text(encoding="utf-8"))
-    rep.setdefault("xeiroteri_apoklisi_syngollisis", 0.0)  # όπως στο πραγματικό μοντέλο (βλ. το xfail παραπάνω)
+    rep["xeiroteri_apoklisi_syngollisis"] = 0.002  # και με απόκλιση συγκόλλησης (όπως στο πραγματικό μοντέλο)
     js = deigma["riza"] / "ΑΝΑΦΟΡΑ_με_apoklisi.json"
     js.write_text(json.dumps(rep, ensure_ascii=False), encoding="utf-8")
     md = deigma["riza"] / "ΑΝΑΦΟΡΑ.md"

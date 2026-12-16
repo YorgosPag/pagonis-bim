@@ -13,7 +13,8 @@ c4d_se_ifc.py — C-03 της μετάβασης στο Blender / Bonsai (εγχ
     επίπεδο «Reference View»), κλάση κατά τους κανόνες `IFC_KATATAXI`, υλικό κατά όνομα με χρώμα,
     όνομα / διαδρομή / layer / User Data σε σύνολα ιδιοτήτων PGH_C4D / PGH_Στοιχείο·
   - κουφώματα (ΚΟΥΦΩΜΑ_*) → IfcWindow / IfcDoor με τα μέρη τους (IfcRelAggregates)· σκάλες → IfcStair·
-  - σταθερά GlobalId (uuid5 από PGH_ID), ώστε κάθε νέα μετατροπή να κρατά τις ίδιες ταυτότητες.
+  - σταθερά GlobalId (uuid5 από PGH_ID), ώστε κάθε νέα μετατροπή να κρατά τις ίδιες ταυτότητες·
+    σταθερά και τα GlobalId των 3 IfcRelAggregates της χωρικής δομής (έκδ. 1.0.1, εύρημα 1 του BLD-05).
 
 Δεν αλλάζει κανένα αρχείο εισόδου. Γράφει: <έξοδος>.ifc + <έξοδος>_ΑΝΑΦΟΡΑ.json / .md.
 
@@ -42,7 +43,7 @@ import ifcopenshell.api
 import ifcopenshell.guid
 import ifcopenshell.validate
 
-EKDOSI = '1.0 (16/12/2026)'
+EKDOSI = '1.0.1 (16/12/2026)'
 SCHEMA = 'IFC4X3_ADD2'
 NS = uuid.uuid5(uuid.NAMESPACE_URL, 'https://pagonis-ecobuild.gr/KOLEVO')
 MAX_LABEL = 255
@@ -241,8 +242,11 @@ def main():
     bld = api('root.create_entity', f, ifc_class='IfcBuilding', name='A')
     bld.GlobalId = gid('building/A')
     bld.LongName = 'Κτίριο Α'
-    api('aggregate.assign_object', f, products=[site], relating_object=project)
-    api('aggregate.assign_object', f, products=[bld], relating_object=site)
+    # σταθερά GlobalId και στις σχέσεις της χωρικής δομής (το assign_object δίνει τυχαίο — εύρημα 1 BLD-05)
+    rel = api('aggregate.assign_object', f, products=[site], relating_object=project)
+    rel.GlobalId = gid('xoriki_domi/project/site')
+    rel = api('aggregate.assign_object', f, products=[bld], relating_object=site)
+    rel.GlobalId = gid('xoriki_domi/site/building/A')
     site.ObjectPlacement = placement(f, None, (0, 0, 0))
     bld.ObjectPlacement = placement(f, site.ObjectPlacement, (0, 0, 0))
 
@@ -254,7 +258,9 @@ def main():
         st.LongName, st.Elevation = long, z
         st.ObjectPlacement = placement(f, bld.ObjectPlacement, (0, 0, z))
         storeys[n], elev[n] = st, z
-    api('aggregate.assign_object', f, products=[storeys[n] for n in sorted(storeys)], relating_object=bld)
+    rel = api('aggregate.assign_object', f, products=[storeys[n] for n in sorted(storeys)], relating_object=bld)
+    rel.GlobalId = gid('xoriki_domi/building/A/storeys')
+    rel.RelatedObjects = [storeys[n] for n in sorted(storeys)]   # σταθερή σειρά (το assign_object περνά από set)
 
     # υλικά + χρώματα
     mats, styles = {}, {}
@@ -285,7 +291,9 @@ def main():
     objs = D['objs']
     rep = {'eisodos': {'json': md5(jpath), 'bin': md5(bpath), 'stoixeia': len(objs), 'xronos_eksagwgis': D.get('xronos')},
            'klaseis': Counter(), 'proxy': [], 'dipla_pgh_id': [], 'kleista': 0, 'anoixta': 0, 'antistrofes': 0,
-           'ekfylismena_trigwna': 0, 'synola': Counter(), 'orofoi': Counter()}
+           'ekfylismena_trigwna': 0, 'synola': Counter(), 'orofoi': Counter(),
+           # αρχικές τιμές: γράφονται πάντα, και όταν η συγκόλληση δεν αλλάζει τίποτα (εύρημα 2 BLD-05)
+           'emvadon_pigis_mm2': 0.0, 'emvadon_ifc_mm2': 0.0, 'xeiroteri_apoklisi_syngollisis': 0.0}
     seen_pgh = Counter()
     asm_parts = defaultdict(list)
     sel = []

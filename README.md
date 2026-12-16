@@ -59,6 +59,7 @@ uv pip compile pyproject.toml --extra dev --universal --python-version 3.13 --ge
 .venv\Scripts\python -m pagonis_bim kanones --md anafora.md              # διασταύρωση κανόνων (BLD-04) + JSON Schema (BLD-07)
 .venv\Scripts\python -m pagonis_bim mitroo paragogi --claude <_CLAUDE> --exodos <φάκελος>   # ΣΥΜΠ-03: παραγόμενα σε ΑΛΛΟ φάκελο
 .venv\Scripts\python -m pagonis_bim kanonas neos --prosxedio <πρόχειρο.json>                   # ΣΥΜΠ-03: νέος κανόνας → PR
+.venv\Scripts\python -m pagonis_bim mitroo syngxronismos --claude <_CLAUDE> [--efarmogi]      # ΣΥΜΠ-03: μητρώο → _CLAUDE
 .venv\Scripts\python -m pytest --cov                                    # δοκιμές + κάλυψη (όσες θέλουν Blender παραλείπονται όπου λείπει)
 .venv\Scripts\python -m mypy                                            # τύποι (strict)
 .venv\Scripts\python -m ruff check . ; .venv\Scripts\python -m ruff format --check .
@@ -72,8 +73,35 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tests\powershell\trexe_peste
   `ΣΥΝΕΧΕΙΑ_ΝΕΑ_ΣΥΝΕΔΡΙΑ.md`, το `NK_PLAN` του `neo_ktirio.py` (ASCII), το `kanones_mitroo.json`· γραμμές ΙΣΤΟΡΙΚΟΥ /
   ημερολογίου από τα πεδία. Το `kanones_parametroi.json` μένει πίνακας τιμών (κλειδί `MITROO` = Κ-xxx).
 - **Ιστορικό = Git:** ένα commit ανά αλλαγή, μήνυμα `kanonas(Κ-xxx): …`, κλάδος `kanonas/k-xxx`, PR με έγκριση στο Telegram.
-- ⚠️ **ΦΑΣΗ Α (δοκιμή):** το `mitroo/` είναι στιγμιότυπο της μεταφοράς· **η πηγή μένει το `_CLAUDE` ως την έγκριση της
-  Φάσης Β** (κλείδωμα `ΣΥΜΠ-03_ΚΛΕΙΔΩΜΑ.md`, νέα μεταφορά από τα τότε αρχεία, μετά μόνο το μητρώο).
+- **Από τη Φάση Β (16/12/2026): το `mitroo/` είναι η ΜΟΝΗ πηγή.** Τα 4 παραγόμενα του `_CLAUDE` δεν αλλάζουν με το χέρι.
+
+### Πώς γράφει ο Claude κανόνα (GitOps — και με κλειστό υπολογιστή)
+Ο Claude δεν φτάνει στο `C:\pagonis-bim`. Ανοίγει **PR στο GitHub** (`YorgosPag/pagonis-bim`), κλάδος `kanonas/k-nnn`,
+μήνυμα commit `kanonas(Κ-nnn): <τίτλος>`:
+1. **Νέος κανόνας:** νέο `mitroo/K-nnn.json` (πρότυπο: `K-097.json` / `K-098.json`, μορφή `domimeno`) + μία γραμμή
+   `{"kanonas": "Κ-nnn"}` στο `mitroo/_nk_plan.json` (και στο `_synexeia.json`, αν μπαίνει στους ΠΑΓΙΟΥΣ ΚΑΝΟΝΕΣ).
+   Εναλλακτικά, όπου τρέχει Python: `kanonas neos --prosxedio <πρόχειρο.json>` κάνει όλα τα παραπάνω + PR.
+2. **Αφηγηματική προσθήκη σε ενότητα με `_egx.morfi: keimeno`** (π.χ. το ημερολόγιο έργου της §85): αλλαγή στο
+   `mitroo/K-nnn.md`, **όχι** στο εγχειρίδιο. Στους Κ-077…Κ-096 ισχύει το ΚΕΙΜΕΝΟ (`K-nnn.md`)· τα δομημένα πεδία του
+   `K-nnn.json` είναι μεταδεδομένα για τα scripts και δεν παράγουν κείμενο (δόμηση σταδιακά, ένα PR ανά κανόνα).
+3. CI (σχήμα + `tests/test_mitroo.py`) → έγκριση Γιώργου → merge (`--match-head-commit`).
+- **ΣΥΝΕΧΕΙΑ:** παραγόμενο είναι **μόνο** το μπλοκ «ΠΑΓΙΟΙ ΚΑΝΟΝΕΣ» (ανάμεσα στις σημάνσεις). Τα αριθμημένα σημεία, το
+  ΙΣΤΟΡΙΚΟ, το ημερολόγιο, η ΚΑΤΑΣΤΑΣΗ και τα αρχεία συνέχειας τα γράφει ο Claude όπως πριν.
+
+### Συγχρονισμός μητρώο → `_CLAUDE` (μετά από κάθε merge κανόνα)
+```
+.venv\Scripts\python -X utf8 -m pagonis_bim mitroo syngxronismos --claude <_CLAUDE>             # δοκιμή: τι θα άλλαζε
+.venv\Scripts\python -X utf8 -m pagonis_bim mitroo syngxronismos --claude <_CLAUDE> --efarmogi  # εγγραφή
+```
+- Μόνο από το `main`, με το `mitroo/` δεσμευμένο (`--apo-klado` μόνο για μετάβαση / δοκιμή).
+- **Φράχτης χειροκίνητης αλλαγής:** το παραγόμενο μέρος κάθε αρχείου πρέπει να βγαίνει από κάποια έκδοση του μητρώου στο
+  Git· αλλιώς **ΣΤΟΠ με αναφορά**, τίποτα δεν γράφεται (ποτέ αντικατάσταση).
+- Πριν από κάθε εγγραφή: αντίγραφο `_CLAUDE\scripts\_backup\<όνομα>_ΗΗΗΗ-ΜΜ-ΗΗ_ΩΩΛΛ.<ext>` και νέα μέτρηση md5 (αν το
+  αρχείο άλλαξε στο μεταξύ → ΣΤΟΠ).
+- **ΙΣΤΟΡΙΚΟ / ημερολόγιο από το `git log`:** για κάθε commit `kanonas(Κ-nnn): …` μία γραμμή στο `ΙΣΤΟΡΙΚΟ_CLAUDE.md`
+  (κλειδί: το σύντομο SHA — ποτέ διπλή) και, για νέο κανόνα, εγγραφή στο `_ΗΜΕΡΟΛΟΓΙΟ\ΗΗΗΗ-ΜΜ.md`.
+- Εκτέλεση: **χειροκίνητα από τον βοηθό του VS Code** μετά από κάθε merge κανόνα· αυτόματη (Task Scheduler) μόνο με απόφαση
+  του Γιώργου.
 
 ## Έλεγχοι σε κάθε PR (`.github/workflows/elegxoi-pr.yml`)
 `gitleaks` · `montela` · `ruff` (+ αναπαραγωγή του lock) · `pytest` (με κάλυψη) · `typoi` (mypy strict) · `pester`

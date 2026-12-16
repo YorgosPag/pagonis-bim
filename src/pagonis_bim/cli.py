@@ -9,7 +9,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from datetime import datetime
 from pathlib import Path
 
@@ -50,14 +50,21 @@ def _roi(a: argparse.Namespace) -> int:
 def _kanones(a: argparse.Namespace) -> int:
     from .kanones import anafora as an
     from .kanones.pigi import fortose
+    from .kanones.sxhma import epikyrosi_fakelou
 
-    pigi = fortose(Path(a.pigi))
-    d = an.dedomena(pigi)
+    try:
+        pigi = fortose(Path(a.pigi))
+        d = an.dedomena(pigi)
+        d["sxhma"] = epikyrosi_fakelou(Path(a.pigi))  # JSON Schema (BLD-07): ευρήματα ανά αρχείο
+    except (OSError, ValueError, SyntaxError) as e:  # λείπει / δεν διαβάζεται / άκυρο JSON ή Python
+        print(f"✗ κανόνες: {e}", file=sys.stderr)
+        return 2
     if a.json:
         Path(a.json).write_text(json.dumps(d, ensure_ascii=False, indent=2), encoding="utf-8")
     if a.md:
         Path(a.md).write_text(an.markdown(pigi, datetime.now().strftime("%d/%m/%Y")), encoding="utf-8")
-    print(f"κανόνες: {d['plithos']} · ευρήματα: {d['ana_kategoria'] or 'κανένα'}")
+    sxhma = {k: len(v) for k, v in d["sxhma"].items()}
+    print(f"κανόνες: {d['plithos']} · ευρήματα: {d['ana_kategoria'] or 'κανένα'} · σχήμα: {sxhma}")
     return 0
 
 
@@ -88,4 +95,5 @@ def _asfalis_konsola() -> None:
 def main(argv: Sequence[str] | None = None) -> int:
     _asfalis_konsola()
     a = kataskevi_parser().parse_args(argv)
-    return a.synartisi(a)
+    synartisi: Callable[[argparse.Namespace], int] = a.synartisi
+    return synartisi(a)

@@ -17,6 +17,7 @@ import json
 import sys
 import uuid
 from pathlib import Path
+from typing import Any
 
 import ifcopenshell
 import ifcopenshell.api.aggregate
@@ -76,7 +77,7 @@ def ftiaxe(diadromi: Path) -> Path:
     return diadromi
 
 
-def elegxos(diadromi: Path) -> dict:
+def elegxos(diadromi: Path) -> dict[str, Any]:
     """ifcopenshell.validate (σχήμα + κανόνες EXPRESS) και αποτύπωμα περιεχομένου."""
     logger = ifcopenshell.validate.json_logger()
     ifcopenshell.validate.validate(str(diadromi), logger, express_rules=True)

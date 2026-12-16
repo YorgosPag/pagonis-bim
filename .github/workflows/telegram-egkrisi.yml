@@ -1,14 +1,15 @@
-# Ειδοποίηση έγκρισης (ΡΟΗ-01, BLD-03): όταν ένα PR ανοίγει ή γίνεται ready_for_review, μήνυμα στο ΠΡΟΣΩΠΙΚΟ Telegram του
-# Γιώργου με το αποτέλεσμα των ελέγχων και κουμπιά Εγκρίνω / Απορρίπτω. Τα κουμπιά τα διαβάζει το ίδιο bot με το
-# pagonis-elegxoi (scripts/egkriseis_telegram.mjs στον υπολογιστή του γραφείου): ο κωδικός «b» μέσα στο κουμπί = pagonis-bim.
-# Τα scripts/telegram/*.mjs είναι ΑΝΤΙΓΡΑΦΟ του pagonis-elegxoi (md5 στο scripts/telegram/MD5SUMS) — αλλαγή μόνο εκεί πρώτα.
+# Ειδοποίηση έγκρισης (ΡΟΗ-01, BLD-03 · BLD-07): όταν ένα PR ανοίγει ή γίνεται ready_for_review, μήνυμα στο ΠΡΟΣΩΠΙΚΟ
+# Telegram του Γιώργου με το αποτέλεσμα των ελέγχων και κουμπιά Εγκρίνω / Απορρίπτω. Τα κουμπιά τα διαβάζει το ίδιο bot με
+# το pagonis-elegxoi (scripts/egkriseis_telegram.mjs στον υπολογιστή του γραφείου): ο κωδικός «b» μέσα στο κουμπί = pagonis-bim.
+# Ο κώδικας ζει σε ΜΙΑ πηγή: το κοινό action του pagonis-elegxoi, καρφωμένο σε SHA (BLD-07) — όχι πια αντίγραφο με md5 εδώ.
+# Προϋπόθεση: στο pagonis-elegxoi, Settings → Actions → General → Access → «Accessible from repositories owned by the user».
 # Χωρίς τα Secrets TELEGRAM_EGKRISI_TOKEN / TELEGRAM_EGKRISI_CHAT_ID: παραλείπεται με σημείωση, δεν αποτυγχάνει.
 #
 # ΑΣΦΑΛΕΙΑ (GitHub Security Lab, «Preventing pwn requests»): εδώ υπάρχει το κλειδί του bot, άρα ΚΑΝΕΝΑΣ κώδικας του PR
 # δεν τρέχει σε αυτή την εργασία.
 #   - pull_request_target: ο ορισμός του workflow έρχεται από το main, όχι από το PR.
-#   - checkout ΧΩΡΙΣ ref: φέρνει το main· το script που τρέχει είναι του main.
-#   - από το PR περνούν μόνο ΔΕΔΟΜΕΝΑ (τίτλος, κείμενο, sha) μέσω env, ποτέ μέσα σε εντολή του shell.
+#   - ΚΑΝΕΝΑ checkout: τρέχει μόνο ο κώδικας του pagonis-elegxoi στο καρφωμένο SHA.
+#   - από το PR περνούν μόνο ΔΕΔΟΜΕΝΑ (τίτλος, κείμενο, sha) ως inputs, που το action τα δίνει στο script ΜΟΝΟ μέσω env.
 #   ⚠️ ΠΟΤΕ checkout του head του PR σε αυτό το αρχείο· το ελέγχει το tests/test_ci_asfaleia.py.
 # Συνέπεια: το workflow ισχύει από το merge του στο main και μετά (το PR που το φέρνει δεν το τρέχει).
 name: Ειδοποίηση έγκρισης (Telegram)
@@ -25,31 +26,19 @@ permissions:
 
 jobs:
   eidopoiisi-telegram:
-    # το όνομα ΠΡΕΠΕΙ να μείνει ίδιο με το ERGASIA_TELEGRAM του scripts/telegram/egkriseis_koina.mjs
+    # το όνομα ΠΡΕΠΕΙ να μείνει ίδιο με το ERGASIA_TELEGRAM του egkriseis_koina.mjs στο pagonis-elegxoi
     name: eidopoiisi-telegram
     if: github.event.pull_request.draft == false
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: YorgosPag/pagonis-elegxoi/.github/actions/telegram-egkrisi@46d4cc30266d81e400ea921aa53f42203c45bb1c # pagonis-elegxoi 46d4cc3 (BLD-07· το repository δεν έχει ετικέτες εκδόσεων)
         with:
-          persist-credentials: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - name: Ετικέτα «αναμονή έγκρισης»
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-        run: gh pr edit "$PR_NUMBER" -R "$GITHUB_REPOSITORY" --add-label anamoni-egkrisis || echo "::warning::η ετικέτα anamoni-egkrisis δεν μπήκε"
-      - name: Μήνυμα έγκρισης στο Telegram
-        env:
-          TELEGRAM_EGKRISI_TOKEN: ${{ secrets.TELEGRAM_EGKRISI_TOKEN }}
-          TELEGRAM_EGKRISI_CHAT_ID: ${{ secrets.TELEGRAM_EGKRISI_CHAT_ID }}
-          GITHUB_TOKEN: ${{ github.token }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-          PR_TITLE: ${{ github.event.pull_request.title }}
-          PR_URL: ${{ github.event.pull_request.html_url }}
-          PR_BODY: ${{ github.event.pull_request.body }}
-          PR_SHA: ${{ github.event.pull_request.head.sha }}
-        run: node scripts/telegram/telegram_pr_minima.mjs
+          telegram-token: ${{ secrets.TELEGRAM_EGKRISI_TOKEN }}
+          telegram-chat-id: ${{ secrets.TELEGRAM_EGKRISI_CHAT_ID }}
+          github-token: ${{ github.token }}
+          pr-number: ${{ github.event.pull_request.number }}
+          pr-title: ${{ github.event.pull_request.title }}
+          pr-url: ${{ github.event.pull_request.html_url }}
+          pr-body: ${{ github.event.pull_request.body }}
+          pr-sha: ${{ github.event.pull_request.head.sha }}

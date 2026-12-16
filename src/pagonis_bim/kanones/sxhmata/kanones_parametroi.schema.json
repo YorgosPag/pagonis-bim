@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/YorgosPag/pagonis-bim/kanones_parametroi.schema.json",
+  "title": "Παράμετροι κανόνων (kanones_parametroi.json)",
+  "description": "Ένα κλειδί ανά κανόνα (κεφαλαία λατινικά), τιμή αντικείμενο. Το περιεχόμενο κάθε κανόνα είναι ελεύθερο· κλειδώνονται μόνο τα κοινά πεδία PIGI / KATASTASH όπου υπάρχουν. BLD-07.",
+  "type": "object",
+  "required": ["_PERIGRAFH", "_EKDOSH"],
+  "properties": {
+    "_PERIGRAFH": {"type": "string", "minLength": 1},
+    "_EKDOSH": {"type": "string", "pattern": "^v[0-9]+ "}
+  },
+  "propertyNames": {"pattern": "^_?[A-Z][A-Z0-9_]*$"},
+  "additionalProperties": {"$ref": "#/$defs/kanonas"},
+  "$defs": {
+    "kanonas": {
+      "type": "object",
+      "minProperties": 1,
+      "properties": {
+        "PIGI": {"type": "string", "minLength": 1},
+        "KATASTASH": {"type": "string", "minLength": 1}
+      }
+    }
+  }
+}

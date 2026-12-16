@@ -24,9 +24,12 @@ ONOMA_ERGOU = re.compile(r"^[A-Z0-9_]{1,40}$")
 def _trexe_ena(stadio: Stadio, eisodos: dict[str, Any], plaisio: Plaisio) -> tuple[Exodos, float]:
     arxi = time.perf_counter()
     try:
-        exodos = stadio.trexe(eisodos, plaisio)
-        if not isinstance(exodos, Exodos) or exodos.katastasi not in ("ok", "apotyxia"):
-            exodos = Exodos("apotyxia", f"μη έγκυρη έξοδος σταδίου: {exodos!r}")
+        # το Protocol δεν επιβάλλεται στον χρόνο εκτέλεσης: ένα πρόσθετο μπορεί να επιστρέψει οτιδήποτε
+        apotelesma: object = stadio.trexe(eisodos, plaisio)
+        if isinstance(apotelesma, Exodos) and apotelesma.katastasi in ("ok", "apotyxia"):
+            exodos = apotelesma
+        else:
+            exodos = Exodos("apotyxia", f"μη έγκυρη έξοδος σταδίου: {apotelesma!r}")
     except Exception as e:  # κάθε σφάλμα σταδίου = αποτυχία σταδίου, με ίχνος στην αναφορά
         exodos = Exodos("apotyxia", f"{type(e).__name__}: {e}")
     return exodos, round(time.perf_counter() - arxi, 3)

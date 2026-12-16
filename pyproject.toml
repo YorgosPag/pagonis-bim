@@ -1,0 +1,26 @@
+[project]
+name = "pagonis-bim"
+version = "0.1.0"
+description = "Ροή BIM του γραφείου Παγώνη: IFC 4.3, έλεγχοι έξω από το εργαλείο σχεδίασης, Blender χωρίς οθόνη (BLD-03)"
+requires-python = ">=3.13,<3.14"
+# Οι εξαρτήσεις είναι κλειδωμένες με hashes στο requirements.lock (pip install --require-hashes -r requirements.lock).
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers"
+markers = [
+  "blender: χρειάζεται το πραγματικό Blender (C:\\PAGONIS_BIM\\_TOOLS)· παραλείπεται όπου δεν υπάρχει (π.χ. CI)",
+]
+
+[tool.ruff]
+line-length = 120
+target-version = "py313"
+src = ["src", "tests", "tools"]
+extend-exclude = ["vendor"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "PTH", "RUF"]
+ignore = [
+  "RUF001", "RUF002", "RUF003",  # ελληνικοί χαρακτήρες σε κείμενα / σχόλια είναι σκόπιμοι
+]

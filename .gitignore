@@ -1,0 +1,23 @@
+# Περιβάλλον Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+
+# Μυστικά
+.env*
+*.pem
+*.key
+
+# Αρχεία μοντέλου: ΠΟΤΕ στο git (το ελέγχει και το CI: tools/elegxos_montelon.py)
+*.ifc
+*.ifczip
+*.blend
+*.blend1
+*.c4d
+*.glb
+*.gltf
+*.bin
+*.dwg
+*.dxf

@@ -1,0 +1,8 @@
+#!/bin/sh
+# Έλεγχος μυστικών πριν από κάθε commit. Χωρίς gitleaks δεν γίνεται commit.
+PATH="$PATH:$(cygpath -u "$LOCALAPPDATA" 2>/dev/null)/Programs/gitleaks"
+if ! command -v gitleaks >/dev/null 2>&1; then
+  echo "✗ Δεν βρέθηκε το gitleaks. Το commit σταμάτησε (δες README)." >&2
+  exit 1
+fi
+exec gitleaks git --pre-commit --staged --redact --no-banner

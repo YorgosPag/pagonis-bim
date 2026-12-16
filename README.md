@@ -17,6 +17,7 @@ src/pagonis_bim/
   blender/runner.py      script μέσα σε blender -b, με όριο χρόνου, log, κωδικό εξόδου
 tests/                   pytest
 tools/
+  antigrafo_bim.ps1      αντίγραφο ασφαλείας C:\PAGONIS_BIM\KOLEVO → F:\…\_BIM_ANTIGRAFA\<ημερομηνία>\
   elegxos_montelon.py    έλεγχος CI: κανένα αρχείο μοντέλου στο git
 ```
 
@@ -31,3 +32,12 @@ git config core.hooksPath .githooks        # gitleaks πριν από κάθε c
 .venv\Scripts\python -m pytest                                          # δοκιμές (όσες θέλουν Blender παραλείπονται όπου λείπει)
 .venv\Scripts\python -m ruff check . ; .venv\Scripts\python -m ruff format --check .
 ```
+
+## Αντίγραφα ασφαλείας
+```
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\antigrafo_bim.ps1
+```
+Χωρίς διαγραφές στον προορισμό. Ο F: είναι **FAT32**: αρχεία > 4 GB παραλείπονται ρητά και αναφέρονται (κωδικός εξόδου 2).
+**Πρόταση (δεν έχει εγκατασταθεί):** καθημερινή εκτέλεση από το Task Scheduler, π.χ.
+`schtasks /Create /TN "Pagonis\Antigrafo BIM" /SC DAILY /ST 21:00 /TR "powershell -NoProfile -ExecutionPolicy Bypass -File C:\pagonis-bim\tools\antigrafo_bim.ps1"`
+— μόνο μετά από έγκριση του Γιώργου.

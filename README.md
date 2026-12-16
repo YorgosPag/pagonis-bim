@@ -15,14 +15,17 @@ src/pagonis_bim/
   cli.py                 python -m pagonis_bim <εντολή>
   roi/                   Κ-094 Φ1: εξαγωγή → έλεγχοι → σύγκριση → πρόχειρο σελίδας (σήμερα μόνο ψεύτικα στάδια)
   blender/runner.py      script μέσα σε blender -b, με όριο χρόνου, log, κωδικό εξόδου
+  dokimes_ergaleion/     BLD-02: μικρό IFC 4.3 για τη δοκιμή εγκατάστασης
 tests/                   pytest
 tools/
   antigrafo_bim.ps1      αντίγραφο ασφαλείας C:\PAGONIS_BIM\KOLEVO → F:\…\_BIM_ANTIGRAFA\<ημερομηνία>\
   elegxos_montelon.py    έλεγχος CI: κανένα αρχείο μοντέλου στο git
+  egkatastasi_venv.ps1   .venv με Python 3.13 και πακέτα από το lock (με hashes)
 ```
 
-## Ρύθμιση (μία φορά, στον υπολογιστή του γραφείου)
+## Εγκατάσταση (μία φορά, στον υπολογιστή του γραφείου)
 ```
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\egkatastasi_venv.ps1
 git config core.hooksPath .githooks        # gitleaks πριν από κάθε commit
 ```
 

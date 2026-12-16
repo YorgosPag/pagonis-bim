@@ -126,3 +126,16 @@ def test_frahtes(tmp_path: Path) -> None:
     with pytest.raises(sy.SfalmaSyngxronismou, match="άλλαξε την ώρα"):
         sy.efarmogi(ap, claude, "t1")
     assert _diavase(claude / sy.EGX) == "allaxe stin pora\n"
+
+
+def test_ekdosi_ektos_head_stop(tmp_path: Path) -> None:
+    """Τα αρχεία βγήκαν από κλάδο χωρίς merge → συγχρονισμός από το main θα έσβηνε αλλαγές → ΣΤΟΠ."""
+    repo, mitroo, claude = _stisimo(tmp_path)
+    sy.efarmogi(sy.proetoimasia(claude, mitroo, repo=repo), claude, "t1")
+    _git(repo, "switch", "-q", "-c", "klados")
+    (mitroo / "K-001.md").write_bytes(b"\xce\xbd\xce\xad\xce\xbf\n\n")
+    _git(repo, "commit", "-q", "-am", "kanonas(Κ-001): στον κλάδο")
+    sy.efarmogi(sy.proetoimasia(claude, mitroo, apo_klado=True, repo=repo), claude, "t2")
+    _git(repo, "switch", "-q", "main")
+    with pytest.raises(sy.SfalmaSyngxronismou, match="ΔΕΝ περιέχεται στο HEAD"):
+        sy.proetoimasia(claude, mitroo, repo=repo)

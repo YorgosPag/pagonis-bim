@@ -35,6 +35,15 @@ ISTORIKO = "ΙΣΤΟΡΙΚΟ_CLAUDE.md"
 RE_COMMIT_KANONA = re.compile(r"^kanonas\((Κ-\d{3})\): (.*)$")
 
 
+DENTRO = "δέντρο εργασίας"
+
+
+def periexetai(rev: str, repo: Path) -> bool:
+    """Το commit `rev` είναι πρόγονος (ή ίδιο) του HEAD;"""
+    r = subprocess.run(["git", "merge-base", "--is-ancestor", rev, "HEAD"], cwd=repo, capture_output=True, check=False)
+    return r.returncode == 0
+
+
 class SfalmaSyngxronismou(RuntimeError):
     """Χειροκίνητη αλλαγή σε παραγόμενο, αδέσμευτο μητρώο ή αρχείο που άλλαξε την ώρα της εγγραφής."""
 
@@ -79,7 +88,7 @@ def git(*entoli: str, repo: Path = RIZA_REPO) -> str:
 
 def ekdoseis(fakelos: Path, repo: Path = RIZA_REPO, orio: int = 30) -> Iterator[tuple[str, Mitroo]]:
     """Το δέντρο εργασίας και μετά οι τελευταίες δεσμευμένες εκδόσεις του μητρώου (όλοι οι κλάδοι)."""
-    yield "δέντρο εργασίας", apothiki.diavase(fakelos)
+    yield DENTRO, apothiki.diavase(fakelos)
     sxetiko = fakelos.resolve().relative_to(repo.resolve()).as_posix()
     for rev in git("rev-list", "--all", "-n", str(orio), "--", sxetiko, repo=repo).split():
         arxeio = subprocess.run(["git", "archive", rev, sxetiko], cwd=repo, capture_output=True, check=True).stdout
@@ -220,6 +229,12 @@ def proetoimasia(claude: Path, fakelos: Path, apo_klado: bool = False, repo: Pat
         raise SfalmaSyngxronismou(
             "ΣΤΟΠ — το παραγόμενο μέρος δεν βγαίνει από καμία έκδοση του μητρώου (χειροκίνητη αλλαγή;): "
             + ", ".join(xeirokinita)
+        )
+    ektos_head = sorted({rev for rev in proeleysi.values() if rev and rev != DENTRO and not periexetai(rev, repo)})
+    if ektos_head:
+        raise SfalmaSyngxronismou(
+            f"ΣΤΟΠ — τα σημερινά αρχεία βγήκαν από την έκδοση {', '.join(ektos_head)}, που ΔΕΝ περιέχεται στο HEAD "
+            "(π.χ. συγχρονισμός από κλάδο που δεν έγινε merge): ο συγχρονισμός θα έσβηνε αλλαγές"
         )
     m = apothiki.diavase(fakelos)
     eggrafes = [Eggrafi(claude / o, keimena[o], k) for o, k in paragoga(m, keimena).items()]

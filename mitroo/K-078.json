@@ -4,14 +4,15 @@
  "nk_plan": "109",
  "json": "MITROO_KANONWN",
  "titlos": "Μητρώο κανόνων — μία πηγή, σταδιακή μετάβαση μέχρι να μη μένουν διπλά αρχεία",
- "keimeno": "Κάθε κανόνας γράφεται μία φορά στο μητρώο· εγχειρίδιο, NK_PLAN και json παράγονται αυτόματα με έλεγχο ταύτισης· κάθε απόφαση γράφεται αμέσως ως ΠΡΟΧΕΙΡΟΣ· μετάβαση Φ1–Φ4 μέχρι να μη μένει καμία διπλή χειρόγραφη εγγραφή.",
+ "keimeno": "Κάθε κανόνας γράφεται μία φορά στο μητρώο (από 16/12/2026 23:4x: pagonis-bim/mitroo, ένα αρχείο ανά κανόνα, αλλαγή μόνο με PR)· εγχειρίδιο, ΠΑΓΙΟΙ ΚΑΝΟΝΕΣ, NK_PLAN και kanones_mitroo.json παράγονται αυτόματα με έλεγχο ταύτισης· κάθε απόφαση γράφεται αμέσως ως ΠΡΟΧΕΙΡΟΣ· μετάβαση Φ1–Φ4 — ΤΕΛΟΣ 16/12/2026 23:4x.",
  "simeia": [
-  "1 μία πηγή: scripts\\kanones_mitroo.json",
+  "1 μία πηγή: pagonis-bim/mitroo (K-nnn.json + K-nnn.md) από 16/12/2026 23:4x· το scripts\\kanones_mitroo.json παράγεται",
   "2 καταστάσεις ΠΡΟΧΕΙΡΟΣ / ΕΓΚΕΚΡΙΜΕΝΟΣ / ΚΑΤΑΡΓΗΜΕΝΟΣ",
   "3 κάθε απόφαση αμέσως ως ΠΡΟΧΕΙΡΟΣ, πρώτα στο μητρώο",
   "4 παράγωγα με σήμανση και έλεγχο ταύτισης",
-  "5 μετάβαση Φ1–Φ4, τέλος = καμία διπλή χειρόγραφη εγγραφή",
-  "6 οι καταγραφές (ΙΣΤΟΡΙΚΟ, ημερολόγιο, ΚΑΤΑΣΤΑΣΗ, ΣΥΝΕΧΕΙΑ) δεν είναι κανόνες"
+  "5 μετάβαση Φ1–Φ4, τέλος = καμία διπλή χειρόγραφη εγγραφή — ΤΕΛΟΣ 16/12/2026 23:4x (ΣΥΜΠ-03 Φάση Β, PR #19)",
+  "6 οι καταγραφές (ΙΣΤΟΡΙΚΟ, ημερολόγιο, ΚΑΤΑΣΤΑΣΗ, ΣΥΝΕΧΕΙΑ) δεν είναι κανόνες",
+  "7 αλλαγή κανόνα: PR → έλεγχοι → «ΕΓΚΡΙΝΩ» Γιώργου → merge → mitroo syngxronismos· ιστορικό = Git"
  ],
  "entoli": [
   {
@@ -25,7 +26,7 @@
   "ISO/TR 10013:2021"
  ],
  "pedio": "όλοι οι κανόνες του γραφείου (εγχειρίδιο, scripts, json)",
- "ekdosi": 1,
+ "ekdosi": 2,
  "katastasi": "ΕΓΚΕΚΡΙΜΕΝΟΣ",
  "antikathista": [],
  "antikathistatai_apo": null,
@@ -34,6 +35,11 @@
    "ekdosi": 1,
    "pote": "15/12/2026 22:2x",
    "allagi": "νέος κανόνας· Φ1 ξεκίνησε"
+  },
+  {
+   "ekdosi": 2,
+   "pote": "16/12/2026 23:4x",
+   "allagi": "σημ. 1 / 5 / 7: μία πηγή = pagonis-bim/mitroo, αλλαγή μόνο με PR (ΣΥΜΠ-03 Φάση Β, PR #19)· Φ4 ΤΕΛΟΣ"
   }
  ],
  "_egx": {
@@ -41,8 +47,8 @@
   "epikefalida": "Μητρώο κανόνων — μία πηγή για εγχειρίδιο και script, σταδιακή μετάβαση μέχρι να μη μένουν διπλά αρχεία — καθολικός κανόνας (Γιώργος 15/12/2026 22:1x, φωνή)"
  },
  "_nk_plan": [
-  "MITROO KANONWN = MIA PIGI (katholikos kanonas): kathe kanonas mia eggrafi sto scripts/kanones_mitroo.json (kwdikos K-xxx = par egxeiridiou, NK_PLAN, kleidi json, titlos, keimeno, entoli Giorgou, vasi, pedio, ekdosi, katastasi PROXEIROS / EGKEKRIMENOS / KATARGIMENOS = WIP / Published / Archived, istoriko); kathe apofasi grafetai AMESWS ws PROXEIROS (kai oi kanones koufwmatwn, oxi pia sto telos tis syzitisis), EGKEKRIMENOS mono me egkrisi Giorgou, prwta sto mitroo; to egxeiridio (kefalaia kanonwn), to NK_PLAN kai oi parametroi tou kanones_parametroi.json PARAGONTAI aytomata apo to mitroo me simansi mi diorthwneis me to xeri + elegxos taytisis pou stamata se diafora; STADIAKI METAVASI: F1 mitroo + neoi kanones 77/78, F2 metafora kanonwn 1-76 kai NK 1-107 me anafora diplwn / antifasewn, F3 paragwgi + elegxos parallila me ta xeirografa, F4 TELOS: kamia xeirografi dipli eggrafi kanona, ta palia sto _ARXEIO; ISTORIKO / imerologio / KATASTASI / SYNEXEIA einai katagrafes (ixnos elegxou), oxi kanones. Vasi: ISO 19650-1/-2, ISO 9001:2015 7.5.2-7.5.3, ISO/TR 10013:2021",
-  "KANONAS (15/12/2026 22:1x; F1 ksekinise 22:2x)",
-  "egxeiridio 78; scripts/kanones_mitroo.json; kanones_parametroi.json MITROO_KANONWN"
+  "MITROO KANONWN = MIA PIGI (katholikos kanonas): kathe kanonas mia eggrafi sto mitroo - apo 16/12/2026 23:4x pagonis-bim/mitroo (K-nnn.json + .md, allagi MONO me PR -> elegxoi -> EGKRINW Giorgou -> merge -> mitroo syngxronismos; to scripts/kanones_mitroo.json paragetai) (kwdikos K-xxx = par egxeiridiou, NK_PLAN, kleidi json, titlos, keimeno, entoli Giorgou, vasi, pedio, ekdosi, katastasi PROXEIROS / EGKEKRIMENOS / KATARGIMENOS = WIP / Published / Archived, istoriko); kathe apofasi grafetai AMESWS ws PROXEIROS (kai oi kanones koufwmatwn, oxi pia sto telos tis syzitisis), EGKEKRIMENOS mono me egkrisi Giorgou, prwta sto mitroo; to egxeiridio (kefalaia kanonwn), to NK_PLAN kai oi parametroi tou kanones_parametroi.json PARAGONTAI aytomata apo to mitroo me simansi mi diorthwneis me to xeri + elegxos taytisis pou stamata se diafora; STADIAKI METAVASI: F1 mitroo + neoi kanones 77/78, F2 metafora kanonwn 1-76 kai NK 1-107 me anafora diplwn / antifasewn, F3 paragwgi + elegxos parallila me ta xeirografa, F4 TELOS: kamia xeirografi dipli eggrafi kanona, ta palia sto _ARXEIO; ISTORIKO / imerologio / KATASTASI / SYNEXEIA einai katagrafes (ixnos elegxou), oxi kanones. Vasi: ISO 19650-1/-2, ISO 9001:2015 7.5.2-7.5.3, ISO/TR 10013:2021",
+  "KANONAS (15/12/2026 22:1x; F1 ksekinise 22:2x; F4 TELOS 16/12/2026 23:4x - SYMP-03 Fasi B, PR #19)",
+  "egxeiridio 78; pagonis-bim/mitroo (pigi); scripts/kanones_mitroo.json (paragwgo); kanones_parametroi.json MITROO_KANONWN"
  ]
 }

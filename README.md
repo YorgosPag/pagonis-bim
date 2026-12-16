@@ -1,2 +1,33 @@
-# pagonis-bim
-Ροή BIM του γραφείου Παγώνη: IFC 4.3, έλεγχοι έξω από το εργαλείο σχεδίασης, Blender χωρίς οθόνη
+# pagonis-bim — ροή BIM του γραφείου (IFC 4.3, Blender χωρίς οθόνη)
+
+Ιδιωτικό repository. Δεν έχει καμία σχέση με το Nestor. Κανόνες για κάθε βοηθό: **`AGENTS.md`**.
+Πηγή: `_CLAUDE\ΠΡΟΣ_VSCODE_BLENDER_2026-12-16.md` (εισιτήρια BLD-00…06).
+
+## Αρχιτεκτονική (απόφαση Claude, §2 του κειμένου)
+- **Μία πηγή:** μοντέλο IFC 4.3 (`IFC4X3_ADD2`), χιλιοστά, γεωαναφορά `IfcMapConversion` → ΕΓΣΑ 87 (EPSG:2100).
+- **Έλεγχοι πάνω στο IFC, έξω από το εργαλείο σχεδίασης:** καθαρή Python 3.13 + IfcOpenShell — δοκιμάζονται στο CI.
+- **Blender 5.2 LTS + Bonsai** για σχεδίαση, σχέδια, αποδόσεις — **μόνο `blender -b`** (η κάρτα γραφικών του γραφείου δεν υποστηρίζεται).
+- **Κλειδωμένες εκδόσεις:** `C:\PAGONIS_BIM\_TOOLS\README.md` + `requirements.lock` (με hashes).
+
+## Δομή
+```
+src/pagonis_bim/
+  cli.py                 python -m pagonis_bim <εντολή>
+  roi/                   Κ-094 Φ1: εξαγωγή → έλεγχοι → σύγκριση → πρόχειρο σελίδας (σήμερα μόνο ψεύτικα στάδια)
+  blender/runner.py      script μέσα σε blender -b, με όριο χρόνου, log, κωδικό εξόδου
+tests/                   pytest
+tools/
+  elegxos_montelon.py    έλεγχος CI: κανένα αρχείο μοντέλου στο git
+```
+
+## Ρύθμιση (μία φορά, στον υπολογιστή του γραφείου)
+```
+git config core.hooksPath .githooks        # gitleaks πριν από κάθε commit
+```
+
+## Χρήση
+```
+.venv\Scripts\python -m pagonis_bim roi --ergo KOLEVO --dokimi           # αναφορά στο C:\PAGONIS_BIM\KOLEVO\LOGS\
+.venv\Scripts\python -m pytest                                          # δοκιμές (όσες θέλουν Blender παραλείπονται όπου λείπει)
+.venv\Scripts\python -m ruff check . ; .venv\Scripts\python -m ruff format --check .
+```

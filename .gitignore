@@ -1,9 +1,13 @@
 # Περιβάλλον Python
 .venv/
+.venv.palio-*/
 __pycache__/
 *.py[cod]
 .pytest_cache/
 .ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
 
 # Μυστικά
 .env*

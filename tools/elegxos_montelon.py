@@ -20,6 +20,9 @@ def apagoreymena(arxeia: Iterable[str]) -> list[str]:
 
 
 def main() -> int:
+    for roi in (sys.stdout, sys.stderr):  # κονσόλα Windows (cp1253): «✓ ✗» γίνονται «?», όχι κατάρρευση
+        if hasattr(roi, "reconfigure"):
+            roi.reconfigure(errors="replace")
     exodos = subprocess.run(["git", "ls-files", "-z"], check=True, capture_output=True).stdout
     arxeia = [a for a in exodos.decode("utf-8").split("\0") if a]
     lathi = apagoreymena(arxeia)

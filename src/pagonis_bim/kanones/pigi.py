@@ -43,7 +43,10 @@ def _json_me_diples(diadromi: Path, diples: list[str]) -> Any:
             d[k] = v
         return d
 
-    return json.loads(diadromi.read_text(encoding="utf-8"), object_pairs_hook=zeygi)
+    try:
+        return json.loads(diadromi.read_text(encoding="utf-8"), object_pairs_hook=zeygi)
+    except json.JSONDecodeError as e:  # με το όνομα του αρχείου: δύο JSON διαβάζονται στη σειρά
+        raise ValueError(f"{diadromi.name}: άκυρο JSON — {e}") from e
 
 
 def md5_arxeiou(diadromi: Path) -> str:

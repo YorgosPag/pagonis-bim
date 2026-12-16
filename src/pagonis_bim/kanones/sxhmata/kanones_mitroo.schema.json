@@ -1,0 +1,85 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/YorgosPag/pagonis-bim/kanones_mitroo.schema.json",
+  "title": "Μητρώο κανόνων Κ-xxx (kanones_mitroo.json, εγχ. §78)",
+  "description": "Τα πεδία κάθε κανόνα είναι όσα ορίζει το _SXHMA του ίδιου του αρχείου· οι καταστάσεις όσες ορίζει το _KATASTASEIS (το ελέγχει τεστ). BLD-07.",
+  "type": "object",
+  "required": ["_PERIGRAFH", "_SXHMA", "_KATASTASEIS", "_METAVASI", "kanones"],
+  "properties": {
+    "_PERIGRAFH": {"type": "string", "minLength": 1},
+    "_SXHMA": {"type": "object"},
+    "_KATASTASEIS": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {"type": "string"}
+    },
+    "_METAVASI": {"type": "object"},
+    "kanones": {
+      "type": "array",
+      "minItems": 1,
+      "items": {"$ref": "#/$defs/kanonas"}
+    }
+  },
+  "patternProperties": {
+    "^_[A-Z][A-Z0-9_]*$": true
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "kwdikos": {"type": "string", "pattern": "^Κ-[0-9]{3}$"},
+    "keimeno": {"type": "string", "minLength": 1},
+    "entoli": {
+      "type": "object",
+      "required": ["pote", "frasi"],
+      "properties": {
+        "pote": {"type": "string", "minLength": 1},
+        "frasi": {"type": "string", "minLength": 1}
+      },
+      "additionalProperties": false
+    },
+    "istoriko": {
+      "type": "object",
+      "required": ["ekdosi", "pote", "allagi"],
+      "properties": {
+        "ekdosi": {"type": "integer", "minimum": 1},
+        "pote": {"type": "string", "minLength": 1},
+        "allagi": {"type": "string", "minLength": 1}
+      },
+      "additionalProperties": false
+    },
+    "kanonas": {
+      "type": "object",
+      "required": [
+        "kwdikos", "egxeiridio", "nk_plan", "json", "titlos", "keimeno", "simeia", "entoli", "vasi", "pedio",
+        "ekdosi", "katastasi", "antikathista", "antikathistatai_apo", "istoriko"
+      ],
+      "properties": {
+        "kwdikos": {"$ref": "#/$defs/kwdikos"},
+        "egxeiridio": {"type": "string", "pattern": "^§[0-9]+$"},
+        "nk_plan": {"type": "string", "pattern": "^[0-9]+$"},
+        "json": {"type": "string", "pattern": "^[A-Z][A-Z0-9_]*$"},
+        "titlos": {"$ref": "#/$defs/keimeno"},
+        "keimeno": {"$ref": "#/$defs/keimeno"},
+        "simeia": {"type": "array", "items": {"$ref": "#/$defs/keimeno"}},
+        "entoli": {
+          "oneOf": [
+            {"$ref": "#/$defs/entoli"},
+            {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/entoli"}}
+          ]
+        },
+        "vasi": {
+          "oneOf": [
+            {"$ref": "#/$defs/keimeno"},
+            {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/keimeno"}}
+          ]
+        },
+        "pedio": {"$ref": "#/$defs/keimeno"},
+        "ekdosi": {"type": "integer", "minimum": 1},
+        "katastasi": {"enum": ["ΠΡΟΧΕΙΡΟΣ", "ΕΓΚΕΚΡΙΜΕΝΟΣ", "ΚΑΤΑΡΓΗΜΕΝΟΣ"]},
+        "antikathista": {"type": "array", "items": {"$ref": "#/$defs/keimeno"}},
+        "antikathistatai_apo": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/keimeno"}]},
+        "istoriko": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/istoriko"}}
+      },
+      "additionalProperties": false
+    }
+  }
+}

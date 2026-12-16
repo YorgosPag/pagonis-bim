@@ -1,49 +1,131 @@
-"""Ασφάλεια και συνέπεια των ελέγχων CI (BLD-03)."""
+"""Ασφάλεια και συνέπεια των ελέγχων CI (BLD-03 · BLD-07)."""
 
 from __future__ import annotations
 
-import hashlib
 import re
+import tomllib
 from pathlib import Path
 
 RIZA = Path(__file__).resolve().parents[1]
-TELEGRAM_YML = RIZA / ".github" / "workflows" / "telegram-egkrisi.yml"
-PR_YML = RIZA / ".github" / "workflows" / "elegxoi-pr.yml"
+WORKFLOWS = RIZA / ".github" / "workflows"
+TELEGRAM_YML = WORKFLOWS / "telegram-egkrisi.yml"
+PR_YML = WORKFLOWS / "elegxoi-pr.yml"
+SHA = re.compile(r"^[0-9a-f]{40}$")
 
 
 def _kodikas(yml: Path) -> str:
     return "\n".join(g for g in yml.read_text(encoding="utf-8").splitlines() if not g.lstrip().startswith("#"))
 
 
+def _uses(yml: Path) -> list[str]:
+    return [g.strip() for g in yml.read_text(encoding="utf-8").splitlines() if re.match(r"^\s+(- )?uses: ", g)]
+
+
 def test_telegram_workflow_den_trexei_kodika_tou_pr():
-    """Εκεί ζει το κλειδί του bot: ορισμός από το main, κανένα checkout άλλου ref, δεδομένα PR μόνο μέσω env."""
+    """Εκεί ζει το κλειδί του bot: ορισμός από το main, ΚΑΝΕΝΑ checkout, δεδομένα PR μόνο ως inputs (το action τα
+    περνά στο script μόνο μέσω env — το ελέγχει τεστ στο pagonis-elegxoi)."""
     k = _kodikas(TELEGRAM_YML)
     assert re.search(r"^ {2}pull_request_target:$", k, re.M)
     assert not re.search(r"^ {2}pull_request:$", k, re.M)
-    assert not re.search(r"^\s+ref:", k, re.M), "κανένα checkout του head του PR"
-    for g in (x for x in k.splitlines() if re.match(r"^\s+run:", x)):
-        assert "${{" not in g, f"δεδομένα του PR μόνο μέσω env: {g.strip()}"
+    assert "actions/checkout" not in k, "κανένα checkout: τρέχει μόνο ο κώδικας του pagonis-elegxoi στο SHA"
+    assert not re.search(r"^\s+ref:", k, re.M)
+    assert not re.search(r"^\s+(- )?run:", k, re.M), "καμία εντολή shell εδώ: όλα μέσα στο κοινό action"
 
 
-def test_onoma_ergasias_telegram_idio_me_to_script():
-    koina = (RIZA / "scripts" / "telegram" / "egkriseis_koina.mjs").read_text(encoding="utf-8")
-    onoma = re.search(r"ERGASIA_TELEGRAM = '([^']+)'", koina).group(1)
-    assert re.search(rf"^  {onoma}:\n(?:.*\n)*?    name: {onoma}$", TELEGRAM_YML.read_text(encoding="utf-8"), re.M)
+def test_telegram_apo_to_koino_action_se_sha():
+    """Μία πηγή (BLD-07): το action του pagonis-elegxoi, καρφωμένο σε SHA 40 ψηφίων — όχι κλάδος, όχι ετικέτα."""
+    uses = _uses(TELEGRAM_YML)
+    assert len(uses) == 1, uses
+    m = re.match(
+        r"- uses: YorgosPag/pagonis-elegxoi/\.github/actions/telegram-egkrisi@(\S+) # pagonis-elegxoi (\w+)", uses[0]
+    )
+    assert m and SHA.match(m.group(1)) and m.group(1).startswith(m.group(2)), uses[0]
+    assert not (RIZA / "scripts" / "telegram").exists(), "το παλιό αντίγραφο των scripts δεν επιστρέφει"
 
 
-def test_to_bot_xerei_ayto_to_repository():
-    koina = (RIZA / "scripts" / "telegram" / "egkriseis_koina.mjs").read_text(encoding="utf-8")
-    assert "b: 'YorgosPag/pagonis-bim'" in koina
+def test_onoma_ergasias_telegram():
+    """Το όνομα που εξαιρεί το bot από τη σύνοψη των ελέγχων (ERGASIA_TELEGRAM στο pagonis-elegxoi)."""
+    assert re.search(
+        r"^  eidopoiisi-telegram:\n(?:.*\n)*?    name: eidopoiisi-telegram$", TELEGRAM_YML.read_text("utf-8"), re.M
+    )
 
 
-def test_antigrafo_telegram_akeraio():
-    for g in (RIZA / "scripts" / "telegram" / "MD5SUMS").read_text(encoding="ascii").splitlines():
-        md5, onoma = g.split()
-        assert hashlib.md5((RIZA / "scripts" / "telegram" / onoma).read_bytes()).hexdigest() == md5, onoma
+def test_kathe_action_karfomeno_se_sha_me_sxolio_ekdosis():
+    plithos = 0
+    for yml in sorted(WORKFLOWS.glob("*.yml")):
+        for g in _uses(yml):
+            m = re.match(r"- uses: ([\w.-]+/[\w./-]+)@(\S+)\s+# (.+)$", g)
+            assert m, f"{yml.name}: χωρίς SHA ή χωρίς σχόλιο έκδοσης: {g}"
+            assert SHA.match(m.group(2)), f"{yml.name}: όχι SHA 40 ψηφίων: {g}"
+            assert re.match(r"v\d+\.\d+\.\d+$|pagonis-elegxoi [0-9a-f]{7}\b", m.group(3)), f"{yml.name}: σχόλιο: {g}"
+            plithos += 1
+    assert plithos >= 13, plithos
+
+
+def _entoles_shell(kodikas: str) -> list[str]:
+    """Το περιεχόμενο κάθε `run:` (μίας γραμμής ή μπλοκ `|`)."""
+    grammes, mplok, i = kodikas.splitlines(), [], 0
+    while i < len(grammes):
+        m = re.match(r"^(\s*)(- )?run:(.*)$", grammes[i])
+        i += 1
+        if not m:
+            continue
+        esoxi = len(m.group(1)) + len(m.group(2) or "")
+        kommati = [m.group(3)]
+        while i < len(grammes) and (not grammes[i].strip() or len(grammes[i]) - len(grammes[i].lstrip()) > esoxi):
+            kommati.append(grammes[i])
+            i += 1
+        mplok.append("\n".join(kommati))
+    return mplok
+
+
+def test_kamia_parembasi_ekfraseon_se_entoles_shell():
+    """Τιμές του GitHub (π.χ. sha του PR) μόνο μέσω env, ποτέ `${{ }}` μέσα σε `run:` (ούτε στους ελέγχους PR)."""
+    entoles = 0
+    for yml in sorted(WORKFLOWS.glob("*.yml")):
+        for e in _entoles_shell(_kodikas(yml)):
+            entoles += 1
+            assert "${{" not in e, f"{yml.name}: {e.strip()[:120]}"
+    assert entoles >= 10, entoles
+    assert _entoles_shell("  - run: |\n      echo ${{ x }}\n  - uses: y\n") == [" |\n      echo ${{ x }}"]
 
 
 def test_oi_elegxoi_tou_pr():
-    """Τα ονόματα που περιμένει η έγκριση: ruff, pytest, gitleaks, απαγόρευση μοντέλων (+ συντακτικό των .mjs)."""
+    """Τα ονόματα που περιμένει η έγκριση (και που θα ζητήσει η προστασία του main)."""
+    keimeno = PR_YML.read_text(encoding="utf-8")
+    ergasies = set(re.findall(r"^ {4}name: (\S+)$", keimeno, re.M))
+    assert {"gitleaks", "montela", "ruff", "pytest", "syntaxi", "typoi", "pester"} <= ergasies
+    assert keimeno.count("--require-hashes") >= 3
+    assert "--no-build-isolation -e ." in keimeno, "το πακέτο εγκαθίσταται κανονικά, χωρίς λήψη build backend"
+    assert "python -m pytest --cov" in keimeno and "python -m mypy" in keimeno
+    assert 'python-version: "3.13.17"' in keimeno and '3.13"' not in keimeno
+
+
+def test_lock_entoli_idia_se_readme_ci_kai_kefalida():
+    """Η εντολή του lock είναι μία: κεφαλίδα του requirements.lock = README = βήμα του CI."""
+    kefalida = (RIZA / "requirements.lock").read_text(encoding="utf-8").splitlines()[1].strip("# ").strip()
+    assert kefalida.startswith("uv pip compile pyproject.toml") and "--generate-hashes" in kefalida
+    assert kefalida in (RIZA / "README.md").read_text(encoding="utf-8")
+    ci = re.sub(r"\\\n\s*", "", PR_YML.read_text(encoding="utf-8"))
+    assert kefalida.replace("uv pip", "python -m uv pip") in ci
+
+
+def test_orio_kalypsis_dilomeno():
+    pyproject = tomllib.loads((RIZA / "pyproject.toml").read_text(encoding="utf-8"))
+    assert pyproject["tool"]["coverage"]["report"]["fail_under"] >= 80
+    assert pyproject["tool"]["mypy"]["strict"] is True
+
+
+def test_protasi_ruleset_main():
+    """Η πρόταση προστασίας του main (θέλει GitHub Pro): οι απαιτούμενοι έλεγχοι υπάρχουν ως εργασίες, χωρίς παράκαμψη,
+    χωρίς force push, χωρίς διαγραφή."""
+    import json
+
+    r = json.loads((RIZA / ".github" / "ruleset-main.json").read_text(encoding="utf-8"))
+    kanones = {k["type"]: k for k in r["rules"]}
+    assert {"deletion", "non_fast_forward", "required_status_checks"} <= set(kanones)
+    assert r["bypass_actors"] == [] and r["enforcement"] == "active"
+    elegxoi = {c["context"] for c in kanones["required_status_checks"]["parameters"]["required_status_checks"]}
+    assert elegxoi == {"gitleaks", "montela", "ruff", "pytest", "syntaxi"}
     ergasies = set(re.findall(r"^ {4}name: (\S+)$", PR_YML.read_text(encoding="utf-8"), re.M))
-    assert {"gitleaks", "montela", "ruff", "pytest", "syntaxi"} <= ergasies
-    assert "--require-hashes" in PR_YML.read_text(encoding="utf-8")
+    assert elegxoi <= ergasies

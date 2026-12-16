@@ -83,8 +83,8 @@ def neos_kanonas(m: Mitroo, prosxedio: dict[str, Any], pote: str | None = None) 
         "_egx": {"morfi": "domimeno", "keno_meta_titlo": True, "kenes_telos": 2},
         "_nk_plan": [
             prosxedio["nk_plan_keimeno"],
-            prosxedio.get("nk_plan_katastasi", "KANONAS"),
-            f"egx. {n}; kanones_mitroo.json K-{n:03d}; kanones_parametroi.json {prosxedio['json']}",
+            prosxedio.get("nk_plan_katastasi", "ISXYEI"),
+            f"egxeiridio {n}; kanones_parametroi.json {prosxedio['json']}; kanones_mitroo.json K-{n:03d}",
         ],
     }
     if prosxedio.get("synexeia"):

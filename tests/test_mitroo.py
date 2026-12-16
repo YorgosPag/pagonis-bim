@@ -108,7 +108,8 @@ def test_neos_kanonas_istoriko_hmerologio() -> None:
     egx = paragogi.egxeiridio(m, simansi=False)
     assert egx.startswith(EGX) and "## 3. Τρίτος — καθολικός κανόνας (Γιώργος 17/12/2026 09:00)" in egx
     assert "- **Βάση:** ISO 9001 · Κ-002 · Κ-003 στο μητρώο · NK_PLAN 04" in egx
-    assert "    ('04', 'TRITOS (K-003, egx. 3)', 'KANONAS'" in paragogi.neo_ktirio(NK, m)
+    nk_grammi = "    ('04', 'TRITOS (K-003, egx. 3)', 'ISXYEI', 'egxeiridio 3; kanones_parametroi.json TRITOS"
+    assert nk_grammi in paragogi.neo_ktirio(NK, m)
     assert "- **Κ-003:** τρίτος\n" in paragogi.synexeia(SYN, m)
     assert json.loads(paragogi.mitroo_json(m))["kanones"][-1]["kwdikos"] == "Κ-003"
     assert "Κ-003 Τρίτος" in kataxorisi.istoriko_grammi(k, "PR #20")

@@ -1,6 +1,6 @@
 {
  "_PERIGRAFH": "ΠΑΡΑΜΕΤΡΟΙ ΚΑΝΟΝΩΝ — μία πηγή για όλα τα scripts (C4D, AutoCAD, έλεγχοι, σελίδα). Μονάδες: εκατοστά. Αλλαγή τιμής ΜΟΝΟ εδώ (με έγκριση Γιώργου, αντίγραφο στο _backup, γραμμή στο ΙΣΤΟΡΙΚΟ) → ξανατρέχει η ΔΟΚΙΜΗ· τα scripts δεν ξαναγράφονται. Εγχειρίδιο ενότητα 54.",
- "_EKDOSH": "v138 — 16/12/2026 20:1x: BHMA_0.YPOLOGISTIS / YLIKO / VSCODE_KATASTASH από το BLD-00 + ΣΥΜΠ-06 σημ. 7–9· v137 — 16/12/2026 20:1x: METAVASI_BLENDER.BHMA_0.C01_EKSAGWGI + MONTELO_3D_SELIDA.BCF_01· v136 — 16/12/2026 20:0x: SYMPIESI_XRONOU.SEIRA ΣΥΜΠ-06 έκδ. 2 (λογισμικό, συγχρονισμός, αντίγραφα 3-2-1)· v135 — 16/12/2026 20:0x: METAVASI_BLENDER.BHMA_0 (έγκριση λήψεων, C-02 υφές) + SYMPIESI_XRONOU.SEIRA (ΣΥΜΠ-01 σε εξέλιξη, νέο ΣΥΜΠ-06)· v134 — 16/12/2026 19:5x: METAVASI_BLENDER.BHMA_0 (εκδόσεις, υπολογιστής, αρχιτεκτονική, καταμερισμός VS Code)· v133 — 16/12/2026 19:5x: SYMPIESI_XRONOU.SEIRA ΣΥΜΠ-05 → στη σειρά· v132 — 16/12/2026 19:3x: νέο SYMPIESI_XRONOU (Κ-096, εγχ. §96, NK_PLAN 130 — σειρά ΣΥΜΠ-01…05)· v131 — 16/12/2026 19:1x: HMIYP_ANOIXTH_PLEVRA.ELEGXOS_NOMOS (παραπομπές ελέγχου → Ν-001/006/009/010, βήμα 7α) + KOLOKYTHA.H05 → σελίδα 45.1.1· v130 — 16/12/2026 18:0x: νέο NOMOTHESIA_APOFASIZEI (Κ-095, εγχ. §95, NK_PLAN 129)· HMIYP_ANOIXTH_PLEVRA.ELEFTHERA_FERONTA → εφαρμόστηκε (nok_fylla 048fbe3a, ΟΡΙ-06)· v129 — 16/12/2026 17:5x: HMIYP_ANOIXTH_PLEVRA.ELEFTHERA_FERONTA (Ν-010 άρθρο 11 παρ. 6α) + H05_DWG (βήμα 5)· v128 — 16/12/2026 17:3x: νέο ROI_MONTELOU (Κ-094, εγχ. §94, NK_PLAN 128 — αυτόματη ροή με ένα κουμπί)· METAVASI_BLENDER.ENERGO_ERGO_C + APOGRAFH_ARXEIWN· v127 — 16/12/2026 17:0x: HMIYP_ANOIXTH_PLEVRA.KOLOKYTHA.H05 → ΕΦΑΡΜΟΣΤΗΚΕ στο μοντέλο (ΕΛΕΓΧΟΣ OK)· v126 — 16/12/2026 16:4x: ROH_01_GITHUB_TELEGRAM: διόρθωση κουμπιού (PR #5), τελική δοκιμή PR #7, αυτόματη εκκίνηση / επανεκκίνηση bot· v125 — 16/12/2026 16:3x: HMIYP_ANOIXTH_PLEVRA.STHQAIO_H05_LEPTOMEREIES (εγκοπή στέψης σε υδρορροή, δάπεδα ως την παρειά νέου τοίχου, σκαλοπάτια ως την παρειά)· KOLOKYTHA.H05 ΔΟΚΙΜΗ OK· v124 — 16/12/2026 16:2x: ROH_01_GITHUB_TELEGRAM → ΟΛΟΚΛΗΡΩΘΗΚΕ (C:\\pagonis-elegxoi, αυτόματος συγχρονισμός, όχι GitHub Pro)· METAVASI_BLENDER έκδοση 2 (αμέσως μετά την Η-05)· v123 — 16/12/2026 16:1x: νέο KALYTEROS_DROMOS (Κ-093, εγχ. §93, NK_PLAN 127 — καλύτερος δρόμος σε χρόνο και χρήματα)· v122 — 16/12/2026 16:1x: HMIYP_ANOIXTH_PLEVRA.ELEGXOS_DIORTHWSEIS (ποδιές, κοτσάνια δοκαριών) + STHQAIO_H05 + H05· v121 — 16/12/2026 15:5x: HMIYP_ANOIXTH_PLEVRA: ζιγκ-ζαγκ 13 εκ. = ποδιά F6-14 (λάθος ελέγχου)· ΝΑ στοιχείο 5ου προς έλεγχο (35,1% ή 38,6%)· v120 — 16/12/2026 15:4x: HMIYP_ANOIXTH_PLEVRA.KOLOKYTHA.H05 (probe: ≈35,1% ΟΡΙΑΚΟ, όχι 37,2%) + STHQAIO_GRAMMH· v119 — 16/12/2026 15:2x: νέο ROH_01_GITHUB_TELEGRAM (ΡΟΗ-01 δόθηκε στο VS Code)· v118 — 16/12/2026 15:1x: MONTELO_3D_SELIDA.ANEVASMA_PUBLIC → ΟΛΟΚΛΗΡΩΘΗΚΕ (VS Code, commit 8d59a6f, push main)· v117 — 16/12/2026 15:1x: HMIYP_ANOIXTH_PLEVRA.PERIGRAMMA (έρευνα συνεδρίας Η-05: περίγραμμα ΚΑΘΑΡΟ, Ν-010 σελ. 3· θερμοπρόσοψη (*))· v116 — 16/12/2026 15:0x: MONTELO_3D_SELIDA.EPIPEDA_MPARA (3D-ΕΠΙΠ εγκρίθηκε)· v115 — 16/12/2026 14:5x: MONTELO_3D_SELIDA.ANEVASMA_PUBLIC (ΑΝΕΒ-01 εγκρίθηκε)· v114 — 16/12/2026 14:5x: NOMOTHESIA_MITROO εφαρμογή σημ. 8 (Ν-009)· MONTELO_3D_SELIDA: σελίδα των 4 online· v113 — 16/12/2026 14:4x: NOMOTHESIA_MITROO έκδοση 3 (σημ. 8: λήψη μόνο από τον ίδιο τον επίσημο φορέα, ΦΕΚ από το Εθνικό Τυπογραφείο)· v112 — 16/12/2026 14:4x: NOMOTHESIA_MITROO έκδοση 2 (σημ. 7: μόνο επίσημες κρατικές πηγές)· HMIYP_ANOIXTH_PLEVRA: πηγές X6.4 → Τ.Ο. ΥΠΕΚΑ 2012 (Ν-010)· v111 — 16/12/2026 14:4x: NOMOTHESIA_MITROO → πρώτη εφαρμογή (ΜΗΤΡΩΟ_ΝΟΜΟΘΕΣΙΑΣ Ν-001…Ν-011 (η Ν-011 αφαιρέθηκε 14:4x, σημ. 7))· v110 — 16/12/2026 14:2x: νέο NOMOTHESIA_MITROO (Κ-092, εγχ. §92, NK_PLAN 126 — μητρώο νομοθεσίας)· v109 — 16/12/2026 14:1x: νέο HMIYP_ANOIXTH_PLEVRA (Κ-091, εγχ. §91, NK_PLAN 125)· MONTELO_3D_SELIDA και EKDOSEIS_SEMVER → εφαρμόστηκαν στη σελίδα 45.1.0· v108 — 16/12/2026 13:4x: νέο DIMOSIEYSI_SELIDWN (Κ-090, εγχ. §90, NK_PLAN 124 — ένα σημείο δημοσίευσης σελίδων· η σελίδα claude.ai v40 αποσύρθηκε)· v107 — 16/12/2026 13:2x: νέο EKDOSEIS_SEMVER (Κ-089, εγχ. §89, NK_PLAN 123 — εκδόσεις ΜΕΙΖΟΝ.ΕΛΑΣΣΟΝ.ΔΙΟΡΘΩΣΗ, η σελίδα ελέγχων από το 45.0.0)· v106 — 16/12/2026 13:2x: νέο KANONES_SELIDWN (Κ-088, εγχ. §88, NK_PLAN 122 — κανόνες Σ1–Σ14 για όλες τις σελίδες)· v105 — 16/12/2026 13:1x: YFOS_SELIDWN.EFARMOGI_v45 (κοινό ύφος στη σελίδα ελέγχων έκδ. 45 και στη μελέτη διαμερίσματος)· νέο PLIKTRA_ON_OFF (Κ-087, εγχ. §87, NK_PLAN 121)· v104 — 16/12/2026 11:3x: YFOS_SELIDWN.DOKIMI_2026_12_16 (Κ-084: yfos_pagonis v1.0.0, Inter / Inter Tight, WCAG 2.2 AA, δοκιμή σε 3 σελίδες)· v103 — 16/12/2026 10:4x–11:1x: νέο MONTELO_3D_SELIDA (Κ-086, εγχ. §86, NK_PLAN 120 — 3D του μοντέλου στη σελίδα ελέγχων, ΔΟΚΙΜΗ)· v102 — 16/12/2026 10:0x–10:2x: D4_DIAFORES Δ4-06 ΕΦΑΡΜΟΣΤΗΚΕ (όροφοι 1–6, svisimo_toixou.py)· νέα θέματα Δ4-13…15 (κουφώματα)· νέα κλειδιά KOYFWMATA_APODOSH_ANA_KLIMAKA (Κ-082), EMPORIKO_APO_MONTELO (Κ-083), YFOS_SELIDWN (Κ-084), METAVASI_BLENDER (Κ-085)· v101 — 16/12/2026 09:3x: νέο D4_DIAFORES (διαφορές διαμερίσματος 4 του 6ου ↔ A-FP06, Δ4-06…12· μέθοδος: τομή +1,10 κατά των HATCH· υδρορροές· γραμμοσκιάσεις σελίδας)· v100 — 16/12/2026 05:4x–08:2x: νέο NOK_EKSAGWGI_MONTELOU (eksagwgi_nok_c4d.py· νέα ονόματα εξωτερικών δαπέδων ΣΤΡΩΣΕΙΣ_ΥΠΟΒ_* / ΠΛΑΚΑΚΙ_ΗΜΙΥΠΑΙΘΡΙΟΥ_*· αποτελέσματα, σελίδα v44)· OROFOS6_D4.dwg (Δ4-03 / Δ4-04 στο A-FP06, DWG 08:16)· v99 — 16/12/2026 01:1x: KOYFWMATA_PROSWRINA_APO_MONTELO.efarmogi (53 κουφώματα)· v98 — 16/12/2026 01:0x: KOYFWMATA_PROSWRINA_APO_MONTELO.apografi· v97 — 16/12/2026 00:5x: νέο KOYFWMATA_PROSWRINA_APO_MONTELO (Κ-081, προσωρινός)· OROFOS6_D4.protasi_portes ΕΓΚΡΙΘΗΚΕ· v96 — 16/12/2026 00:4x: OROFOS6_D4.protasi_portes (ΘΥΡ-01 θωρακισμένη, ΘΥΡ-02 εσωτερική λουτρού, κουφώματα από βιβλιοθήκη)· v95 — 16/12/2026 00:3x: OROFOS6_D4 εφαρμόστηκε (Δ4-01…04) + εφαρμογή εγχ. 54 (χαμηλή ποδιά, τοίχοι 10)· v94 — 16/12/2026 00:1x: OROFOS6_D4.D4_03 έλεγχος πλάκας / ύψους / δόμησης· νέο D4_05 (οπή πλάκας 6ου)· v93 — 16/12/2026 00:0x: OROFOS6_D4.D4_04 = απόφαση (άνοιγμα εισόδου 110 × 220 στον νότιο τοίχο)· v92 — 15/12/2026 23:5x: νέο OROFOS6_D4 (Θ6-15: κάτοψη A-FP06 του διαμερίσματος 4 του 6ου → μοντέλο· ανάλυση, 3 αποφάσεις)· v91 — 15/12/2026 23:3x: VIVLIOTHIKI_YLIKWN.kalypsi.lastixa (40 ΣΥΣΤΗΜΑ_ΤΖΑΜΙΩΝ → ΚΟΥΦ_ΛΑΣΤΙΧΑ ως βάση· 0 επιφάνειες χωρίς υλικό)· v90 — 15/12/2026 23:3x: VIVLIOTHIKI_YLIKWN.kalypsi (75 τζάμια παραπέτου → υλικό σε όλο το αντικείμενο· 40 ΣΥΣΤΗΜΑ_ΤΖΑΜΙΩΝ προς έγκριση)· v89 — 15/12/2026 23:2x: VIVLIOTHIKI_YLIKWN.adeies_etiketes (75 άδειες ετικέτες σβήστηκαν)· v88 — 15/12/2026 23:2x: VIVLIOTHIKI_YLIKWN.vima_2 ΕΓΙΝΕ (ΥΛΙΚΑ_ΚΟΛΟΚΥΘΑ_P01, μετονομασία ΚΥΡΙΟΥ, ΜΠΛΕ → ΑΝΘΡΑΚΙ, 6 ΔΑΠΕΔΟ σβήστηκαν)· v87 — 15/12/2026 23:1x: VIVLIOTHIKI_YLIKWN.apantiseis Ε2–Ε4 από έλεγχο του μοντέλου (scripts ylika_e2e4_probe_c4d.py, ylika_e2e4b_probe_c4d.py)· όλες οι ερωτήσεις έκλεισαν, περιμένει έγκριση βήματος 2· v86 — 15/12/2026 23:0x: νέο EROTISEIS_KANONAS (§80, NK_PLAN 111, Κ-080 — ερωτήσεις μόνο όπου τα πρότυπα αφήνουν επιλογή) · VIVLIOTHIKI_YLIKWN.apantiseis Ε5–Ε7 κατά πρότυπο· v85 — 15/12/2026 23:0x: VIVLIOTHIKI_KANONAS.12_koina_ylika.onomasia + prothemata (Ε1 εγκρίθηκε, Κ-077 έκδ. 3) · VIVLIOTHIKI_YLIKWN.apantiseis Ε1· v84 — 15/12/2026 22:5x: νέο VIVLIOTHIKI_YLIKWN (§77 σημείο 12, βήμα 1: ανάγνωση υλικών ΚΥΡΙΟΥ, πρόταση ονομάτων προς έγκριση) · VIVLIOTHIKI_KOUFWMATWN.rolo_thermicco_proxeiro.anamoni_5103 (5103 P02 + 12 φωτογραφίες σε αναμονή)· v83 — 15/12/2026 22:4x: νέο SYNEDRIES_ORIA (§79, NK_PLAN 110, Κ-079 — όρια συνεδρίας / κείμενο συνέχειας)· v82 — 15/12/2026 22:3x: SYNEDRIA_PARADOSI (κείμενο για νέα συνεδρία: _CLAUDE\\ΠΡΟΣ_ΝΕΑ_ΣΥΝΕΔΡΙΑ_2026-12-15_ΚΟΥΦΩΜΑΤΑ.md)· v81 — 15/12/2026 22:3x: FENPLAST_PROSFORES.email_16 (εξωτερικό ρολό)· v80 — 15/12/2026 22:3x: email_thermicco ΣΤΑΛΘΗΚΕ· v79 — 15/12/2026 22:3x: rolo_thermicco_proxeiro.email_thermicco — + φυλλαράκια (ερ. 3) + εξωτερικό ρολό (ερ. 7), νέο θέμα· v78 — 15/12/2026 22:2x: VIVLIOTHIKI_KANONAS + σημεία 10–12 (σημείο εισαγωγής, όριο πολυγώνων, κοινά υλικά) · νέο MITROO_KANONWN (§78, Φ1: scripts\\kanones_mitroo.json) · ORTHOBLOCK_EKSWTERIKOI.email_kebe ΣΤΑΛΘΗΚΕ · email_thermicco (πρόχειρο) · roto_pigi_erevna: κατάλογος NX 2026 κατέβηκε· v77 — 15/12/2026 22:2x: VIVLIOTHIKI_KOUFWMATWN.rolo_thermicco_proxeiro → P02 (οδηγός ένα σώμα ανά πλευρά, αυτόματος έλεγχος κλειστού σώματος / όγκου / διατομής) + FENPLAST_PROSFORES.email_15 (ερώτημα 15 BIM / IFC / DWG / DXF, ερώτημα 12 → Thermicco 183 × 213)· v76 — 15/12/2026 22:1x: rolo_thermicco_proxeiro.elegxos_odigwn (οδηγός Γ, όχι δύο) + ORTHOBLOCK_EKSWTERIKOI.email_kebe (πρόχειρο r-2453421160821962475)· v75 — 15/12/2026 22:1x: VIVLIOTHIKI_KOUFWMATWN.roto_pigi_erevna (δεν υπάρχει δημόσιο 3D Roto NX· πρόταση: κατάλογοι PDF → ορατά εξαρτήματα)· v74 — 15/12/2026 22:0x: VIVLIOTHIKI_KANONAS (καθολικός κανόνας βιβλιοθήκης: μόνο ό,τι φαίνεται, instances, 3 επίπεδα λεπτομέρειας, παραμετρικές σχέσεις, δεδομένα, εκδόσεις, έλεγχος, IFC) — εγχ. §77, NK_PLAN 108· v73 — 15/12/2026 22:03: VIVLIOTHIKI_KOUFWMATWN.rolo_thermicco_proxeiro (ΡΟΛΟ_THERMICCO_183x213_ΠΡΟΧΕΙΡΟ_P01.c4d)· v72 — 15/12/2026 21:50: FENPLAST_PROSFORES.kouti_rolou_kataskeyastis (THERMICCO: 183 × 213, μόνωση 30, Usb 0,8)· v71 — 15/12/2026 21:42: FENPLAST_PROSFORES.odigos_rolou_fotografies (οδηγός ρολού PVC με βουρτσάκια· θέση κάτω από τον σύνδεσμο οδηγού του κουτιού)· v70 — 15/12/2026 21:38: FENPLAST_PROSFORES.kouti_rolou_fotografies.tomi_5103 (τομή αποτύπωσης P01: 212 × 183, XPS 20 προς το δωμάτιο)· v69 — 15/12/2026 21:23: FENPLAST_PROSFORES.kouti_rolou_fotografies (23 φωτογραφίες· ύψος ≈ 182 × βάθος ≈ 212, διόρθωση v68)· v68 — 15/12/2026 21:19: FENPLAST_PROSFORES.kouti_rolou_fotografies (φωτογραφίες κουτιού ρολού, πρώτη ανάγνωση ≈ 180 × 210)· v67 — 15/12/2026 21:1x: FENPLAST_PROSFORES.email (πρόχειρο με ερωτήματα 10–14)· v66 — 15/12/2026 21:0x: VIVLIOTHIKI_KOUFWMATWN.siderika_kanonas (εξαρτήματα σε χωριστά αρχεία, το κούφωμα τα καλεί)· v65 — 15/12/2026 21:0x: FENPLAST_PROSFORES (τι δίνει η Fenplast: IDEAL 4000 κάσα 140x01 + φύλλο 140x22 round-line, 4/16/4, Uw 1,57, ρολό PVC 183 × 183, σίτες, ανθρακί με μαύρα εξαρτήματα· μάρκα μηχανισμών άγνωστη)· v64 — 15/12/2026 20:5x: VIVLIOTHIKI_KOUFWMATWN (πρώτος τύπος ΚΟΥΦΩΜΑ_IDEAL_4000_ΜΟΝΟΦΥΛΛΟ P01, πραγματικές διατομές, παραμετρικό)· v63 — 15/12/2026 20:3x: ALUPLAST_IDEAL.ELEGXOS_KOUF_MONTELOU αποτέλεσμα (πραγματικό περίγραμμα, παραμόρφωση ×0,955 / ×1,134, τριπλό τζάμι) · αναφορά 5102· v62 — 15/12/2026 20:2x: ALUPLAST_IDEAL.TOMI_IDEAL4000 (πραγματικές διαστάσεις από PDF) + ELEGXOS_KOUF_MONTELOU (πρώτη εικόνα, probe)· v61 — 15/12/2026 20:1x: ALUPLAST_IDEAL.BIM_PAKETA.FBX (5 FBX για C4D μέσω Innerscene)· v60 — 15/12/2026 20:0x: ALUPLAST_IDEAL.BIM_PAKETA κατέβηκαν (Revit 2017, IDEAL 4000 / 7000)· v59 — 15/12/2026 20:0x: ALUPLAST_IDEAL.BIM_PAKETA (Revit με IDEAL 4000 / 7000 βρέθηκε στη διεθνή σελίδα aluplast)· v58 — 15/12/2026 19:5x: ALUPLAST_IDEAL.LIPSEIS (6 PDF κατέβηκαν, BIM 404) + LEPTOMEREIES_KATASKEYIS.PIGES· v57 — 15/12/2026 19:5x: ORTHOBLOCK_EKSWTERIKOI (όχι PLUS) + ALUPLAST_IDEAL (σελίδα 5100)· v56 — 15/12/2026 19:4x: LEPTOMEREIES_KATASKEYIS (φάκελος ΛΕΠΤΟΜΕΡΕΙΕΣ, κωδικοί ISO 19650, πραγματικά υλικά)· v55 — 15/12/2026 16:3x: ANO_01 (A-FP06 + DWG) + NOK_ORIA.DWG (μετατροπή σε DWG, έλεγχος επιστροφής ίδιος)· v54 — 15/12/2026 16:2x: MONTELO_C4D.YLIKO_FREATIWN (πυράντοχη γυψοσανίδα)· v53 — 15/12/2026 16:2x: NOK_ORIA (σκάλες ΑΠΡ, σελίδα v43) + ANO_01 (152 στα A-FP01…05)· v52 — 15/12/2026 15:4x: NOMOS_KATAGRAFIS (νόμος καταγραφής σε κάθε βήμα)· v51 — 15/12/2026 15:3x: EFARMOGI_DXF_2026_12_15.MONTELO_C4D (ενιαίο πέρασμα C4D)· v50 — 15/12/2026 15:1x: EFARMOGI_DXF_2026_12_15.DWG (ΑΠΡ σε DWG, έλεγχος επιστροφής ίδιος)· v49 — 15/12/2026 15:1x: APORROFISI_KOUZINWN.EFARMOGI_DXF_2026_12_15 (ΑΠΡ-01…04) + PROTASI_A502_A503 εγκρίθηκε 14:21· v48 — 15/12/2026 14:5x: KATOPSH_MELETHS.HTML.PINAKES_SYRTARI.PLHRES_YPSOS + STRWSEIS.ANA_EIDIKOTITA (ISO 13567 / NCS)· v47 — 15/12/2026 14:1x: SYMVOLO_VORRA (κανόνας γραφείου, ενιαίο σύμβολο παντού)· v46 — 15/12/2026 14:1x: KATOPSH_MELETHS.HTML.PINAKES_SYRTARI + PDF.EKDOSH_SELIDAS.QR· v45 — 15/12/2026 14:0x: STRWSEIS.YPO_OMADES.ASFALEIA + EYRHMATA.HOVER.PINAKES + PDF.EKDOSH_SELIDAS (εκκρεμότητα)· v44 — 15/12/2026 14:0x: KATOPSH_MELETHS.HTML.PROSORINES_DIASTASEIS.SWMA + STRWSEIS.YPO_OMADES + EYRHMATA.HOVER· v43 — 15/12/2026 13:5x: APORROFISI_KOUZINWN.SKALA_MEZONETAS_KANONAS + APOFASI_B402 (13:43) + PROTASI_A502_A503· v42 — 15/12/2026 13:0x: APORROFISI_KOUZINWN.SKALES_MEZONETWN + PTWSH_PIESHS + διόρθωση αποτελέσματος (σκάλες μεζονετών)· v41 — 15/12/2026 05:3x: APORROFISI_KOUZINWN (εγχ. 75, NK_PLAN 103)· v40 — 15/12/2026 05:0x: KATOPSH_MELETHS.HTML.SELIDA_ELEGXWN.KOUMPI (κουμπί «Κάτοψη μελέτης» στη σελίδα ελέγχων, έκδοση 42)· v39 — 15/12/2026 04:5x: KATOPSH_MELETHS.HTML.PINAKES_SYNDESMOI (γραμμές πινάκων → στοιχείο με απομόνωση) + SELIDA_ELEGXWN.KATASTASH· v38 — 15/12/2026 04:5x: KATOPSH_MELETHS.HTML.THESH_AKINHTOU.DIADRASH (hover / κλικ στο σκαρίφημα)· v37 — 15/12/2026 04:3x: KATOPSH_MELETHS.HTML.THESH_AKINHTOU (σκαρίφημα θέσης πάντα ορατό)· v36 — 15/12/2026 04:3x: KATOPSH_MELETHS.HTML.ZOUM (προς τον κέρσορα)· v35 — 15/12/2026 04:4x: KATOPSH_MELETHS.HTML.HLIOS_NYXTA (πραγματικός βορράς από το τοπογραφικό)· v34 — 15/12/2026 04:2x: KATOPSH_MELETHS.HTML.METRHSH (έλξεις, όλες οι προβολές) + PROSORINES_DIASTASEIS + DEIXE_STO_3D.XRWMA· v33 — 15/12/2026 04:1x: KATOPSH_MELETHS.HTML.SELIDA_ELEGXWN (κέλυφος + RTDB μετά τη σύνδεση, εγχ. 48)· v32 — 15/12/2026 04:0x: KATOPSH_MELETHS.HTML.EYRHMATA (BCF) / DEIXE_STO_3D / SYNERGEIA / VORRAS_3D / DHMOSIEYSH· διόρθωση πηγής METOPES_EPIPLWN· v31 — 15/12/2026 03:4x: KATOPSH_MELETHS.METOPES_EPIPLWN + THEMATA_MONTELOU + HTML.OPSEIS_3D / STRWSEIS + ANAPTYGMATA (οριζόντιες διαστάσεις, ζουμ, φίλτρα)· v30 — 15/12/2026 03:2x: KATOPSH_MELETHS.HTML.PROSVASH (3 επίπεδα) + ANAPTYGMATA· v29 — 15/12/2026 03:1x: KATOPSH_MELETHS.PINAKIDA_ISO7200 / SKARIFHMA_THESHS / PROSWPIKA_DEDOMENA / HTML· v28 — 15/12/2026 02:4x: KANONAS_SYZHTHSHS (εγχ. 0, Γιώργος 02:42 «Αυτό, αυτό βάλ' το ως κανόνα άμεσα.»)· v27 — 15/12/2026 02:4x: ARXEIO_DEIXNEI.KATOPSH_MELETHS: υλικά τομής ISO 128-3, στάθμες ISO 7519, κλίσεις, ασθενή / εξοπλισμός, κουφώματα, αναπτύγματα, υπομνήματα σε πίνακες + πινακίδα ISO 7200, εξώστες πάντα (02:38)· v26 — 15/12/2026 01:5x: ARXEIO_DEIXNEI.KATOPSH_MELETHS (ISO 129-1, ζώνες, IEC 60617)· v25 — 15/12/2026 01:4x: ARXEIO_DEIXNEI.VASH_YPOVATHRO κέλυφος (ISO 19650 / EN 17412-1)· STHLES_APOXETEYSHS.PROMELETH· v24 — 15/12/2026 01:3x: EPIPLA_SXHMATIKA.KOUZINA (71 §Ε) + ARXEIO_DEIXNEI φύλλα ντουλαπών / πόρτες συσκευών + ROH_METHODOS· TYPOS_DIAMERISMATOS (εγχ. 74)· v23 — 15/12/2026 01:2x: EPIPLA_SXHMATIKA.NTOULAPES_OS_TO_TAVANI (εγχ. 71 §Δ, Γιώργος 01:21)· v22 — 15/12/2026 01:1x: EPIPLA_SXHMATIKA.IERARXIA_DWMATIWN (εγχ. 71 §Γ, Γιώργος 01:14)· v21 — 15/12/2026 01:1x: EPIPLA_SXHMATIKA.ARXEIO_DEIXNEI.VASH_YPOVATHRO (εγχ. 71 §Β, Γιώργος 01:10)· v20 — 15/12/2026 01:0x: KOYFWMATA_PROTYPA.DIASTASEIS_STROGGYLES (εγχ. 66 §Β, Γιώργος 00:58)· v19 — 15/12/2026 00:5x: EPIPLA_SXHMATIKA.EPILOGH_LYSHS + ARXEIO_DEIXNEI (εγχ. 71 §Β) + THERMANSH_PSYXH (εγχ. 73)· v18 — 14/12/2026 23:5x: STHLES_APOXETEYSHS (εγχ. 72) + PORTA_LOUTROU.SYROMENH + PLYNTHRIO_SEIRA (εγχ. 71 §Α, Γιώργος 23:37)· v17 — 14/12/2026 23:3x: EPIPLA_SXHMATIKA.PORTA_LOUTROU.PROS_TA_EXW (εγχ. 71 §Α, Γιώργος 23:24)· v16 — 14/12/2026 22:5x: EPIPLA_SXHMATIKA.PORTA_LOUTROU (εγχ. 71 §Α, Γιώργος 22:37)· v15 — 14/12/2026 22:1x: KOYFWMATA_PROTYPA.EPILOGH_AGORASTH (εγχ. 66 §Α, Γιώργος 22:03)· v14 — 14/12/2026 21:5x: EPIPLA_SXHMATIKA (εγχ. 71, NK_PLAN 98 — Γιώργος 14/12/2026 20:35 «… κάνε κάποια έρευνα και να σιγουρευτούμε να μην ξαναγυρίζουμε.» · 21:13 «Οκ, συμφωνώ, προχώρα.» (στο μοντέλο C4D, δική τους κρυφή στρώση, μετά στα DWG) · 21:45 «Λοιπόν, πάμε, εγκρίνω. Προχώρα.» (λίστα))· v13 — 14/12/2026 21:1x: PLAKAKIA (εγχ. 70, NK_PLAN 97 — Γιώργος 14/12/2026 20:43 (φωνή) «… θελήσω τα πλακάκια αυτά να τα μεγαλώσω … ή να τις μειώσω ή να αλλάξω αναλογίες, τι γίνεται, έχει προβλεφθεί από το καθολικό σκριπτ ή όχι.» → 21:09 «Ναι, ξεκίνα.»)· v12 — 14/12/2026 19:5x: καταγραφή κανόνων της συζήτησης 18:4x–19:46 (Γιώργος 19:48 «Οκ, προχωράμε.» (καταγραφή όλων όσα συζητήθηκαν 18:4x–19:46)): SYMBASH_SKYRODEMATOS (εγχ. 65), PINAKAS_XYLOTYPOU πρόσθετα (64 §Α), KOYFWMATA_PROTYPA (66), FWTISMOS_AERISMOS (67), HM_YPODOMH (68), FORTISH_HO_KOINOXRHSTA (69)· v11 — 14/12/2026 18:50: ELEGXOS_EPIKALYPSEWN σωληνώσεις/διελεύσεις/χωνευτά (εγχ. 63 §Α) + PINAKAS_XYLOTYPOU (εγχ. 64, NK_PLAN 91)· v10 18:28 ELEGXOS_EPIKALYPSEWN",
+ "_EKDOSH": "v152 — 16/12/2026 22:2x: VSCODE_KATASTASH (BLD-05: vendor/claude_bim, ανανέωση snapshot)· v151 — 16/12/2026 22:2x: VSCODE_KATASTASH (ΕΝΙΑΙΟ 0–2, PR #13 Κ-097)· v150 — 16/12/2026 22:1x: SYMPIESI_XRONOU.SEIRA ΣΥΜΠ-03 → VS Code· v149 — 16/12/2026 22:0x: VSCODE_KATASTASH (όλα τα merge ✅)· v148 — 16/12/2026 22:0x: νέο XORIS_OTHONI (Κ-097 χωρίς οθόνη: Blender και AutoCAD)· v147 — 16/12/2026 21:5x: BHMA_0.VSCODE_KATASTASH (BLD-07, PR #7–#11 + elegxoi #10)· v146 — 16/12/2026 21:4x: YLIKO_APOFASI εγκρίθηκε, αγορά αργότερα (λίστα αγοράς)· v145 — 16/12/2026 21:4x: YLIKO_APOFASI.othoni (η οθόνη έχει DVI-D)· v144 — 16/12/2026 21:4x: YLIKO_APOFASI.othoni (σύνδεση VGA)· v143 — 16/12/2026 21:3x: BHMA_0.YLIKO_APOFASI (τροφοδοτικό Corsair VS650, πρόταση GT 1030 GDDR5)· v142 — 16/12/2026 21:2x: BHMA_0.C05_EPISIMI_PIGI (το IFC επίσημη πηγή του ελέγχου ΝΟΚ· CDE _CLAUDE\\BIM)· v141 — 16/12/2026 21:0x: BHMA_0.C04_PILOTOS (ο έλεγχος ΝΟΚ από το IFC: ίδια νούμερα με 45.1.1)· v140 — 16/12/2026 20:4x: BHMA_0.VSCODE_KATASTASH + BLD04_EYRHMATA· v139 — 16/12/2026 20:4x: νέο IFC_KATATAXI (κανόνες κατάταξης C4D → IFC 4.3) + BHMA_0.C03_METATROPEAS· v138 — 16/12/2026 20:1x: BHMA_0.YPOLOGISTIS / YLIKO / VSCODE_KATASTASH από το BLD-00 + ΣΥΜΠ-06 σημ. 7–9· v137 — 16/12/2026 20:1x: METAVASI_BLENDER.BHMA_0.C01_EKSAGWGI + MONTELO_3D_SELIDA.BCF_01· v136 — 16/12/2026 20:0x: SYMPIESI_XRONOU.SEIRA ΣΥΜΠ-06 έκδ. 2 (λογισμικό, συγχρονισμός, αντίγραφα 3-2-1)· v135 — 16/12/2026 20:0x: METAVASI_BLENDER.BHMA_0 (έγκριση λήψεων, C-02 υφές) + SYMPIESI_XRONOU.SEIRA (ΣΥΜΠ-01 σε εξέλιξη, νέο ΣΥΜΠ-06)· v134 — 16/12/2026 19:5x: METAVASI_BLENDER.BHMA_0 (εκδόσεις, υπολογιστής, αρχιτεκτονική, καταμερισμός VS Code)· v133 — 16/12/2026 19:5x: SYMPIESI_XRONOU.SEIRA ΣΥΜΠ-05 → στη σειρά· v132 — 16/12/2026 19:3x: νέο SYMPIESI_XRONOU (Κ-096, εγχ. §96, NK_PLAN 130 — σειρά ΣΥΜΠ-01…05)· v131 — 16/12/2026 19:1x: HMIYP_ANOIXTH_PLEVRA.ELEGXOS_NOMOS (παραπομπές ελέγχου → Ν-001/006/009/010, βήμα 7α) + KOLOKYTHA.H05 → σελίδα 45.1.1· v130 — 16/12/2026 18:0x: νέο NOMOTHESIA_APOFASIZEI (Κ-095, εγχ. §95, NK_PLAN 129)· HMIYP_ANOIXTH_PLEVRA.ELEFTHERA_FERONTA → εφαρμόστηκε (nok_fylla 048fbe3a, ΟΡΙ-06)· v129 — 16/12/2026 17:5x: HMIYP_ANOIXTH_PLEVRA.ELEFTHERA_FERONTA (Ν-010 άρθρο 11 παρ. 6α) + H05_DWG (βήμα 5)· v128 — 16/12/2026 17:3x: νέο ROI_MONTELOU (Κ-094, εγχ. §94, NK_PLAN 128 — αυτόματη ροή με ένα κουμπί)· METAVASI_BLENDER.ENERGO_ERGO_C + APOGRAFH_ARXEIWN· v127 — 16/12/2026 17:0x: HMIYP_ANOIXTH_PLEVRA.KOLOKYTHA.H05 → ΕΦΑΡΜΟΣΤΗΚΕ στο μοντέλο (ΕΛΕΓΧΟΣ OK)· v126 — 16/12/2026 16:4x: ROH_01_GITHUB_TELEGRAM: διόρθωση κουμπιού (PR #5), τελική δοκιμή PR #7, αυτόματη εκκίνηση / επανεκκίνηση bot· v125 — 16/12/2026 16:3x: HMIYP_ANOIXTH_PLEVRA.STHQAIO_H05_LEPTOMEREIES (εγκοπή στέψης σε υδρορροή, δάπεδα ως την παρειά νέου τοίχου, σκαλοπάτια ως την παρειά)· KOLOKYTHA.H05 ΔΟΚΙΜΗ OK· v124 — 16/12/2026 16:2x: ROH_01_GITHUB_TELEGRAM → ΟΛΟΚΛΗΡΩΘΗΚΕ (C:\\pagonis-elegxoi, αυτόματος συγχρονισμός, όχι GitHub Pro)· METAVASI_BLENDER έκδοση 2 (αμέσως μετά την Η-05)· v123 — 16/12/2026 16:1x: νέο KALYTEROS_DROMOS (Κ-093, εγχ. §93, NK_PLAN 127 — καλύτερος δρόμος σε χρόνο και χρήματα)· v122 — 16/12/2026 16:1x: HMIYP_ANOIXTH_PLEVRA.ELEGXOS_DIORTHWSEIS (ποδιές, κοτσάνια δοκαριών) + STHQAIO_H05 + H05· v121 — 16/12/2026 15:5x: HMIYP_ANOIXTH_PLEVRA: ζιγκ-ζαγκ 13 εκ. = ποδιά F6-14 (λάθος ελέγχου)· ΝΑ στοιχείο 5ου προς έλεγχο (35,1% ή 38,6%)· v120 — 16/12/2026 15:4x: HMIYP_ANOIXTH_PLEVRA.KOLOKYTHA.H05 (probe: ≈35,1% ΟΡΙΑΚΟ, όχι 37,2%) + STHQAIO_GRAMMH· v119 — 16/12/2026 15:2x: νέο ROH_01_GITHUB_TELEGRAM (ΡΟΗ-01 δόθηκε στο VS Code)· v118 — 16/12/2026 15:1x: MONTELO_3D_SELIDA.ANEVASMA_PUBLIC → ΟΛΟΚΛΗΡΩΘΗΚΕ (VS Code, commit 8d59a6f, push main)· v117 — 16/12/2026 15:1x: HMIYP_ANOIXTH_PLEVRA.PERIGRAMMA (έρευνα συνεδρίας Η-05: περίγραμμα ΚΑΘΑΡΟ, Ν-010 σελ. 3· θερμοπρόσοψη (*))· v116 — 16/12/2026 15:0x: MONTELO_3D_SELIDA.EPIPEDA_MPARA (3D-ΕΠΙΠ εγκρίθηκε)· v115 — 16/12/2026 14:5x: MONTELO_3D_SELIDA.ANEVASMA_PUBLIC (ΑΝΕΒ-01 εγκρίθηκε)· v114 — 16/12/2026 14:5x: NOMOTHESIA_MITROO εφαρμογή σημ. 8 (Ν-009)· MONTELO_3D_SELIDA: σελίδα των 4 online· v113 — 16/12/2026 14:4x: NOMOTHESIA_MITROO έκδοση 3 (σημ. 8: λήψη μόνο από τον ίδιο τον επίσημο φορέα, ΦΕΚ από το Εθνικό Τυπογραφείο)· v112 — 16/12/2026 14:4x: NOMOTHESIA_MITROO έκδοση 2 (σημ. 7: μόνο επίσημες κρατικές πηγές)· HMIYP_ANOIXTH_PLEVRA: πηγές X6.4 → Τ.Ο. ΥΠΕΚΑ 2012 (Ν-010)· v111 — 16/12/2026 14:4x: NOMOTHESIA_MITROO → πρώτη εφαρμογή (ΜΗΤΡΩΟ_ΝΟΜΟΘΕΣΙΑΣ Ν-001…Ν-011 (η Ν-011 αφαιρέθηκε 14:4x, σημ. 7))· v110 — 16/12/2026 14:2x: νέο NOMOTHESIA_MITROO (Κ-092, εγχ. §92, NK_PLAN 126 — μητρώο νομοθεσίας)· v109 — 16/12/2026 14:1x: νέο HMIYP_ANOIXTH_PLEVRA (Κ-091, εγχ. §91, NK_PLAN 125)· MONTELO_3D_SELIDA και EKDOSEIS_SEMVER → εφαρμόστηκαν στη σελίδα 45.1.0· v108 — 16/12/2026 13:4x: νέο DIMOSIEYSI_SELIDWN (Κ-090, εγχ. §90, NK_PLAN 124 — ένα σημείο δημοσίευσης σελίδων· η σελίδα claude.ai v40 αποσύρθηκε)· v107 — 16/12/2026 13:2x: νέο EKDOSEIS_SEMVER (Κ-089, εγχ. §89, NK_PLAN 123 — εκδόσεις ΜΕΙΖΟΝ.ΕΛΑΣΣΟΝ.ΔΙΟΡΘΩΣΗ, η σελίδα ελέγχων από το 45.0.0)· v106 — 16/12/2026 13:2x: νέο KANONES_SELIDWN (Κ-088, εγχ. §88, NK_PLAN 122 — κανόνες Σ1–Σ14 για όλες τις σελίδες)· v105 — 16/12/2026 13:1x: YFOS_SELIDWN.EFARMOGI_v45 (κοινό ύφος στη σελίδα ελέγχων έκδ. 45 και στη μελέτη διαμερίσματος)· νέο PLIKTRA_ON_OFF (Κ-087, εγχ. §87, NK_PLAN 121)· v104 — 16/12/2026 11:3x: YFOS_SELIDWN.DOKIMI_2026_12_16 (Κ-084: yfos_pagonis v1.0.0, Inter / Inter Tight, WCAG 2.2 AA, δοκιμή σε 3 σελίδες)· v103 — 16/12/2026 10:4x–11:1x: νέο MONTELO_3D_SELIDA (Κ-086, εγχ. §86, NK_PLAN 120 — 3D του μοντέλου στη σελίδα ελέγχων, ΔΟΚΙΜΗ)· v102 — 16/12/2026 10:0x–10:2x: D4_DIAFORES Δ4-06 ΕΦΑΡΜΟΣΤΗΚΕ (όροφοι 1–6, svisimo_toixou.py)· νέα θέματα Δ4-13…15 (κουφώματα)· νέα κλειδιά KOYFWMATA_APODOSH_ANA_KLIMAKA (Κ-082), EMPORIKO_APO_MONTELO (Κ-083), YFOS_SELIDWN (Κ-084), METAVASI_BLENDER (Κ-085)· v101 — 16/12/2026 09:3x: νέο D4_DIAFORES (διαφορές διαμερίσματος 4 του 6ου ↔ A-FP06, Δ4-06…12· μέθοδος: τομή +1,10 κατά των HATCH· υδρορροές· γραμμοσκιάσεις σελίδας)· v100 — 16/12/2026 05:4x–08:2x: νέο NOK_EKSAGWGI_MONTELOU (eksagwgi_nok_c4d.py· νέα ονόματα εξωτερικών δαπέδων ΣΤΡΩΣΕΙΣ_ΥΠΟΒ_* / ΠΛΑΚΑΚΙ_ΗΜΙΥΠΑΙΘΡΙΟΥ_*· αποτελέσματα, σελίδα v44)· OROFOS6_D4.dwg (Δ4-03 / Δ4-04 στο A-FP06, DWG 08:16)· v99 — 16/12/2026 01:1x: KOYFWMATA_PROSWRINA_APO_MONTELO.efarmogi (53 κουφώματα)· v98 — 16/12/2026 01:0x: KOYFWMATA_PROSWRINA_APO_MONTELO.apografi· v97 — 16/12/2026 00:5x: νέο KOYFWMATA_PROSWRINA_APO_MONTELO (Κ-081, προσωρινός)· OROFOS6_D4.protasi_portes ΕΓΚΡΙΘΗΚΕ· v96 — 16/12/2026 00:4x: OROFOS6_D4.protasi_portes (ΘΥΡ-01 θωρακισμένη, ΘΥΡ-02 εσωτερική λουτρού, κουφώματα από βιβλιοθήκη)· v95 — 16/12/2026 00:3x: OROFOS6_D4 εφαρμόστηκε (Δ4-01…04) + εφαρμογή εγχ. 54 (χαμηλή ποδιά, τοίχοι 10)· v94 — 16/12/2026 00:1x: OROFOS6_D4.D4_03 έλεγχος πλάκας / ύψους / δόμησης· νέο D4_05 (οπή πλάκας 6ου)· v93 — 16/12/2026 00:0x: OROFOS6_D4.D4_04 = απόφαση (άνοιγμα εισόδου 110 × 220 στον νότιο τοίχο)· v92 — 15/12/2026 23:5x: νέο OROFOS6_D4 (Θ6-15: κάτοψη A-FP06 του διαμερίσματος 4 του 6ου → μοντέλο· ανάλυση, 3 αποφάσεις)· v91 — 15/12/2026 23:3x: VIVLIOTHIKI_YLIKWN.kalypsi.lastixa (40 ΣΥΣΤΗΜΑ_ΤΖΑΜΙΩΝ → ΚΟΥΦ_ΛΑΣΤΙΧΑ ως βάση· 0 επιφάνειες χωρίς υλικό)· v90 — 15/12/2026 23:3x: VIVLIOTHIKI_YLIKWN.kalypsi (75 τζάμια παραπέτου → υλικό σε όλο το αντικείμενο· 40 ΣΥΣΤΗΜΑ_ΤΖΑΜΙΩΝ προς έγκριση)· v89 — 15/12/2026 23:2x: VIVLIOTHIKI_YLIKWN.adeies_etiketes (75 άδειες ετικέτες σβήστηκαν)· v88 — 15/12/2026 23:2x: VIVLIOTHIKI_YLIKWN.vima_2 ΕΓΙΝΕ (ΥΛΙΚΑ_ΚΟΛΟΚΥΘΑ_P01, μετονομασία ΚΥΡΙΟΥ, ΜΠΛΕ → ΑΝΘΡΑΚΙ, 6 ΔΑΠΕΔΟ σβήστηκαν)· v87 — 15/12/2026 23:1x: VIVLIOTHIKI_YLIKWN.apantiseis Ε2–Ε4 από έλεγχο του μοντέλου (scripts ylika_e2e4_probe_c4d.py, ylika_e2e4b_probe_c4d.py)· όλες οι ερωτήσεις έκλεισαν, περιμένει έγκριση βήματος 2· v86 — 15/12/2026 23:0x: νέο EROTISEIS_KANONAS (§80, NK_PLAN 111, Κ-080 — ερωτήσεις μόνο όπου τα πρότυπα αφήνουν επιλογή) · VIVLIOTHIKI_YLIKWN.apantiseis Ε5–Ε7 κατά πρότυπο· v85 — 15/12/2026 23:0x: VIVLIOTHIKI_KANONAS.12_koina_ylika.onomasia + prothemata (Ε1 εγκρίθηκε, Κ-077 έκδ. 3) · VIVLIOTHIKI_YLIKWN.apantiseis Ε1· v84 — 15/12/2026 22:5x: νέο VIVLIOTHIKI_YLIKWN (§77 σημείο 12, βήμα 1: ανάγνωση υλικών ΚΥΡΙΟΥ, πρόταση ονομάτων προς έγκριση) · VIVLIOTHIKI_KOUFWMATWN.rolo_thermicco_proxeiro.anamoni_5103 (5103 P02 + 12 φωτογραφίες σε αναμονή)· v83 — 15/12/2026 22:4x: νέο SYNEDRIES_ORIA (§79, NK_PLAN 110, Κ-079 — όρια συνεδρίας / κείμενο συνέχειας)· v82 — 15/12/2026 22:3x: SYNEDRIA_PARADOSI (κείμενο για νέα συνεδρία: _CLAUDE\\ΠΡΟΣ_ΝΕΑ_ΣΥΝΕΔΡΙΑ_2026-12-15_ΚΟΥΦΩΜΑΤΑ.md)· v81 — 15/12/2026 22:3x: FENPLAST_PROSFORES.email_16 (εξωτερικό ρολό)· v80 — 15/12/2026 22:3x: email_thermicco ΣΤΑΛΘΗΚΕ· v79 — 15/12/2026 22:3x: rolo_thermicco_proxeiro.email_thermicco — + φυλλαράκια (ερ. 3) + εξωτερικό ρολό (ερ. 7), νέο θέμα· v78 — 15/12/2026 22:2x: VIVLIOTHIKI_KANONAS + σημεία 10–12 (σημείο εισαγωγής, όριο πολυγώνων, κοινά υλικά) · νέο MITROO_KANONWN (§78, Φ1: scripts\\kanones_mitroo.json) · ORTHOBLOCK_EKSWTERIKOI.email_kebe ΣΤΑΛΘΗΚΕ · email_thermicco (πρόχειρο) · roto_pigi_erevna: κατάλογος NX 2026 κατέβηκε· v77 — 15/12/2026 22:2x: VIVLIOTHIKI_KOUFWMATWN.rolo_thermicco_proxeiro → P02 (οδηγός ένα σώμα ανά πλευρά, αυτόματος έλεγχος κλειστού σώματος / όγκου / διατομής) + FENPLAST_PROSFORES.email_15 (ερώτημα 15 BIM / IFC / DWG / DXF, ερώτημα 12 → Thermicco 183 × 213)· v76 — 15/12/2026 22:1x: rolo_thermicco_proxeiro.elegxos_odigwn (οδηγός Γ, όχι δύο) + ORTHOBLOCK_EKSWTERIKOI.email_kebe (πρόχειρο r-2453421160821962475)· v75 — 15/12/2026 22:1x: VIVLIOTHIKI_KOUFWMATWN.roto_pigi_erevna (δεν υπάρχει δημόσιο 3D Roto NX· πρόταση: κατάλογοι PDF → ορατά εξαρτήματα)· v74 — 15/12/2026 22:0x: VIVLIOTHIKI_KANONAS (καθολικός κανόνας βιβλιοθήκης: μόνο ό,τι φαίνεται, instances, 3 επίπεδα λεπτομέρειας, παραμετρικές σχέσεις, δεδομένα, εκδόσεις, έλεγχος, IFC) — εγχ. §77, NK_PLAN 108· v73 — 15/12/2026 22:03: VIVLIOTHIKI_KOUFWMATWN.rolo_thermicco_proxeiro (ΡΟΛΟ_THERMICCO_183x213_ΠΡΟΧΕΙΡΟ_P01.c4d)· v72 — 15/12/2026 21:50: FENPLAST_PROSFORES.kouti_rolou_kataskeyastis (THERMICCO: 183 × 213, μόνωση 30, Usb 0,8)· v71 — 15/12/2026 21:42: FENPLAST_PROSFORES.odigos_rolou_fotografies (οδηγός ρολού PVC με βουρτσάκια· θέση κάτω από τον σύνδεσμο οδηγού του κουτιού)· v70 — 15/12/2026 21:38: FENPLAST_PROSFORES.kouti_rolou_fotografies.tomi_5103 (τομή αποτύπωσης P01: 212 × 183, XPS 20 προς το δωμάτιο)· v69 — 15/12/2026 21:23: FENPLAST_PROSFORES.kouti_rolou_fotografies (23 φωτογραφίες· ύψος ≈ 182 × βάθος ≈ 212, διόρθωση v68)· v68 — 15/12/2026 21:19: FENPLAST_PROSFORES.kouti_rolou_fotografies (φωτογραφίες κουτιού ρολού, πρώτη ανάγνωση ≈ 180 × 210)· v67 — 15/12/2026 21:1x: FENPLAST_PROSFORES.email (πρόχειρο με ερωτήματα 10–14)· v66 — 15/12/2026 21:0x: VIVLIOTHIKI_KOUFWMATWN.siderika_kanonas (εξαρτήματα σε χωριστά αρχεία, το κούφωμα τα καλεί)· v65 — 15/12/2026 21:0x: FENPLAST_PROSFORES (τι δίνει η Fenplast: IDEAL 4000 κάσα 140x01 + φύλλο 140x22 round-line, 4/16/4, Uw 1,57, ρολό PVC 183 × 183, σίτες, ανθρακί με μαύρα εξαρτήματα· μάρκα μηχανισμών άγνωστη)· v64 — 15/12/2026 20:5x: VIVLIOTHIKI_KOUFWMATWN (πρώτος τύπος ΚΟΥΦΩΜΑ_IDEAL_4000_ΜΟΝΟΦΥΛΛΟ P01, πραγματικές διατομές, παραμετρικό)· v63 — 15/12/2026 20:3x: ALUPLAST_IDEAL.ELEGXOS_KOUF_MONTELOU αποτέλεσμα (πραγματικό περίγραμμα, παραμόρφωση ×0,955 / ×1,134, τριπλό τζάμι) · αναφορά 5102· v62 — 15/12/2026 20:2x: ALUPLAST_IDEAL.TOMI_IDEAL4000 (πραγματικές διαστάσεις από PDF) + ELEGXOS_KOUF_MONTELOU (πρώτη εικόνα, probe)· v61 — 15/12/2026 20:1x: ALUPLAST_IDEAL.BIM_PAKETA.FBX (5 FBX για C4D μέσω Innerscene)· v60 — 15/12/2026 20:0x: ALUPLAST_IDEAL.BIM_PAKETA κατέβηκαν (Revit 2017, IDEAL 4000 / 7000)· v59 — 15/12/2026 20:0x: ALUPLAST_IDEAL.BIM_PAKETA (Revit με IDEAL 4000 / 7000 βρέθηκε στη διεθνή σελίδα aluplast)· v58 — 15/12/2026 19:5x: ALUPLAST_IDEAL.LIPSEIS (6 PDF κατέβηκαν, BIM 404) + LEPTOMEREIES_KATASKEYIS.PIGES· v57 — 15/12/2026 19:5x: ORTHOBLOCK_EKSWTERIKOI (όχι PLUS) + ALUPLAST_IDEAL (σελίδα 5100)· v56 — 15/12/2026 19:4x: LEPTOMEREIES_KATASKEYIS (φάκελος ΛΕΠΤΟΜΕΡΕΙΕΣ, κωδικοί ISO 19650, πραγματικά υλικά)· v55 — 15/12/2026 16:3x: ANO_01 (A-FP06 + DWG) + NOK_ORIA.DWG (μετατροπή σε DWG, έλεγχος επιστροφής ίδιος)· v54 — 15/12/2026 16:2x: MONTELO_C4D.YLIKO_FREATIWN (πυράντοχη γυψοσανίδα)· v53 — 15/12/2026 16:2x: NOK_ORIA (σκάλες ΑΠΡ, σελίδα v43) + ANO_01 (152 στα A-FP01…05)· v52 — 15/12/2026 15:4x: NOMOS_KATAGRAFIS (νόμος καταγραφής σε κάθε βήμα)· v51 — 15/12/2026 15:3x: EFARMOGI_DXF_2026_12_15.MONTELO_C4D (ενιαίο πέρασμα C4D)· v50 — 15/12/2026 15:1x: EFARMOGI_DXF_2026_12_15.DWG (ΑΠΡ σε DWG, έλεγχος επιστροφής ίδιος)· v49 — 15/12/2026 15:1x: APORROFISI_KOUZINWN.EFARMOGI_DXF_2026_12_15 (ΑΠΡ-01…04) + PROTASI_A502_A503 εγκρίθηκε 14:21· v48 — 15/12/2026 14:5x: KATOPSH_MELETHS.HTML.PINAKES_SYRTARI.PLHRES_YPSOS + STRWSEIS.ANA_EIDIKOTITA (ISO 13567 / NCS)· v47 — 15/12/2026 14:1x: SYMVOLO_VORRA (κανόνας γραφείου, ενιαίο σύμβολο παντού)· v46 — 15/12/2026 14:1x: KATOPSH_MELETHS.HTML.PINAKES_SYRTARI + PDF.EKDOSH_SELIDAS.QR· v45 — 15/12/2026 14:0x: STRWSEIS.YPO_OMADES.ASFALEIA + EYRHMATA.HOVER.PINAKES + PDF.EKDOSH_SELIDAS (εκκρεμότητα)· v44 — 15/12/2026 14:0x: KATOPSH_MELETHS.HTML.PROSORINES_DIASTASEIS.SWMA + STRWSEIS.YPO_OMADES + EYRHMATA.HOVER· v43 — 15/12/2026 13:5x: APORROFISI_KOUZINWN.SKALA_MEZONETAS_KANONAS + APOFASI_B402 (13:43) + PROTASI_A502_A503· v42 — 15/12/2026 13:0x: APORROFISI_KOUZINWN.SKALES_MEZONETWN + PTWSH_PIESHS + διόρθωση αποτελέσματος (σκάλες μεζονετών)· v41 — 15/12/2026 05:3x: APORROFISI_KOUZINWN (εγχ. 75, NK_PLAN 103)· v40 — 15/12/2026 05:0x: KATOPSH_MELETHS.HTML.SELIDA_ELEGXWN.KOUMPI (κουμπί «Κάτοψη μελέτης» στη σελίδα ελέγχων, έκδοση 42)· v39 — 15/12/2026 04:5x: KATOPSH_MELETHS.HTML.PINAKES_SYNDESMOI (γραμμές πινάκων → στοιχείο με απομόνωση) + SELIDA_ELEGXWN.KATASTASH· v38 — 15/12/2026 04:5x: KATOPSH_MELETHS.HTML.THESH_AKINHTOU.DIADRASH (hover / κλικ στο σκαρίφημα)· v37 — 15/12/2026 04:3x: KATOPSH_MELETHS.HTML.THESH_AKINHTOU (σκαρίφημα θέσης πάντα ορατό)· v36 — 15/12/2026 04:3x: KATOPSH_MELETHS.HTML.ZOUM (προς τον κέρσορα)· v35 — 15/12/2026 04:4x: KATOPSH_MELETHS.HTML.HLIOS_NYXTA (πραγματικός βορράς από το τοπογραφικό)· v34 — 15/12/2026 04:2x: KATOPSH_MELETHS.HTML.METRHSH (έλξεις, όλες οι προβολές) + PROSORINES_DIASTASEIS + DEIXE_STO_3D.XRWMA· v33 — 15/12/2026 04:1x: KATOPSH_MELETHS.HTML.SELIDA_ELEGXWN (κέλυφος + RTDB μετά τη σύνδεση, εγχ. 48)· v32 — 15/12/2026 04:0x: KATOPSH_MELETHS.HTML.EYRHMATA (BCF) / DEIXE_STO_3D / SYNERGEIA / VORRAS_3D / DHMOSIEYSH· διόρθωση πηγής METOPES_EPIPLWN· v31 — 15/12/2026 03:4x: KATOPSH_MELETHS.METOPES_EPIPLWN + THEMATA_MONTELOU + HTML.OPSEIS_3D / STRWSEIS + ANAPTYGMATA (οριζόντιες διαστάσεις, ζουμ, φίλτρα)· v30 — 15/12/2026 03:2x: KATOPSH_MELETHS.HTML.PROSVASH (3 επίπεδα) + ANAPTYGMATA· v29 — 15/12/2026 03:1x: KATOPSH_MELETHS.PINAKIDA_ISO7200 / SKARIFHMA_THESHS / PROSWPIKA_DEDOMENA / HTML· v28 — 15/12/2026 02:4x: KANONAS_SYZHTHSHS (εγχ. 0, Γιώργος 02:42 «Αυτό, αυτό βάλ' το ως κανόνα άμεσα.»)· v27 — 15/12/2026 02:4x: ARXEIO_DEIXNEI.KATOPSH_MELETHS: υλικά τομής ISO 128-3, στάθμες ISO 7519, κλίσεις, ασθενή / εξοπλισμός, κουφώματα, αναπτύγματα, υπομνήματα σε πίνακες + πινακίδα ISO 7200, εξώστες πάντα (02:38)· v26 — 15/12/2026 01:5x: ARXEIO_DEIXNEI.KATOPSH_MELETHS (ISO 129-1, ζώνες, IEC 60617)· v25 — 15/12/2026 01:4x: ARXEIO_DEIXNEI.VASH_YPOVATHRO κέλυφος (ISO 19650 / EN 17412-1)· STHLES_APOXETEYSHS.PROMELETH· v24 — 15/12/2026 01:3x: EPIPLA_SXHMATIKA.KOUZINA (71 §Ε) + ARXEIO_DEIXNEI φύλλα ντουλαπών / πόρτες συσκευών + ROH_METHODOS· TYPOS_DIAMERISMATOS (εγχ. 74)· v23 — 15/12/2026 01:2x: EPIPLA_SXHMATIKA.NTOULAPES_OS_TO_TAVANI (εγχ. 71 §Δ, Γιώργος 01:21)· v22 — 15/12/2026 01:1x: EPIPLA_SXHMATIKA.IERARXIA_DWMATIWN (εγχ. 71 §Γ, Γιώργος 01:14)· v21 — 15/12/2026 01:1x: EPIPLA_SXHMATIKA.ARXEIO_DEIXNEI.VASH_YPOVATHRO (εγχ. 71 §Β, Γιώργος 01:10)· v20 — 15/12/2026 01:0x: KOYFWMATA_PROTYPA.DIASTASEIS_STROGGYLES (εγχ. 66 §Β, Γιώργος 00:58)· v19 — 15/12/2026 00:5x: EPIPLA_SXHMATIKA.EPILOGH_LYSHS + ARXEIO_DEIXNEI (εγχ. 71 §Β) + THERMANSH_PSYXH (εγχ. 73)· v18 — 14/12/2026 23:5x: STHLES_APOXETEYSHS (εγχ. 72) + PORTA_LOUTROU.SYROMENH + PLYNTHRIO_SEIRA (εγχ. 71 §Α, Γιώργος 23:37)· v17 — 14/12/2026 23:3x: EPIPLA_SXHMATIKA.PORTA_LOUTROU.PROS_TA_EXW (εγχ. 71 §Α, Γιώργος 23:24)· v16 — 14/12/2026 22:5x: EPIPLA_SXHMATIKA.PORTA_LOUTROU (εγχ. 71 §Α, Γιώργος 22:37)· v15 — 14/12/2026 22:1x: KOYFWMATA_PROTYPA.EPILOGH_AGORASTH (εγχ. 66 §Α, Γιώργος 22:03)· v14 — 14/12/2026 21:5x: EPIPLA_SXHMATIKA (εγχ. 71, NK_PLAN 98 — Γιώργος 14/12/2026 20:35 «… κάνε κάποια έρευνα και να σιγουρευτούμε να μην ξαναγυρίζουμε.» · 21:13 «Οκ, συμφωνώ, προχώρα.» (στο μοντέλο C4D, δική τους κρυφή στρώση, μετά στα DWG) · 21:45 «Λοιπόν, πάμε, εγκρίνω. Προχώρα.» (λίστα))· v13 — 14/12/2026 21:1x: PLAKAKIA (εγχ. 70, NK_PLAN 97 — Γιώργος 14/12/2026 20:43 (φωνή) «… θελήσω τα πλακάκια αυτά να τα μεγαλώσω … ή να τις μειώσω ή να αλλάξω αναλογίες, τι γίνεται, έχει προβλεφθεί από το καθολικό σκριπτ ή όχι.» → 21:09 «Ναι, ξεκίνα.»)· v12 — 14/12/2026 19:5x: καταγραφή κανόνων της συζήτησης 18:4x–19:46 (Γιώργος 19:48 «Οκ, προχωράμε.» (καταγραφή όλων όσα συζητήθηκαν 18:4x–19:46)): SYMBASH_SKYRODEMATOS (εγχ. 65), PINAKAS_XYLOTYPOU πρόσθετα (64 §Α), KOYFWMATA_PROTYPA (66), FWTISMOS_AERISMOS (67), HM_YPODOMH (68), FORTISH_HO_KOINOXRHSTA (69)· v11 — 14/12/2026 18:50: ELEGXOS_EPIKALYPSEWN σωληνώσεις/διελεύσεις/χωνευτά (εγχ. 63 §Α) + PINAKAS_XYLOTYPOU (εγχ. 64, NK_PLAN 91)· v10 18:28 ELEGXOS_EPIKALYPSEWN",
  "_NOMIKH_BASH": {
   "PROSVASIMOTHTA": "ν. 5306/2026 (ΦΕΚ Α΄ 88/08.06.2026) άρθρο 223 (πρώην ΝΟΚ άρθρο 26): προσβάσιμοι κοινόχρηστοι χώροι κατοικιών και «εύκολη μετατρεψιμότητα των κατοικιών» χωρίς να θίγεται ο φέρων οργανισμός",
   "TEXNIKES_PRODIAGRAFES": "ΥΑ ΥΠΕΝ/ΔΜΕΑΑΠ/99709/796/22.10.2021 (ΦΕΚ Β΄ 5045) «Σχεδιάζοντας για Όλους», άρθρο 5 §3γ (κτίρια κατοικίας)",
@@ -3280,7 +3280,7 @@
    "YLIKO": "τώρα 0 €· πριν από τη σχεδίαση του Β χρειάζεται κάρτα (NVIDIA GeForce 900+ / AMD GCN 4+, ≥ 2 GB) ή νέος υπολογιστής· η μητρική δέχεται κάρτα πλήρους ύψους (PCIe 3.0 x16)· ποια κάρτα χωρά το κρίνει το τροφοδοτικό (φωτογραφία ετικέτας) — τιμές από τρέχουσες πηγές τότε· απόφαση μετά τον πιλότο",
    "ARXEIO_VSCODE": "_CLAUDE\\ΠΡΟΣ_VSCODE_BLENDER_2026-12-16.md (md5 d92474f2b2263f195f544995dc58637c)",
    "EGKRISI_LHPSEWN": "Γιώργος 16/12/2026 19:5x (φωνή): «Εγκρίνω» — Blender 5.2.6 LTS (zip 406 MB), Bonsai 0.9.0-post1 (≈ 137 MB), Python 3.13.17 (μόνο αν λείπει), πακέτα PyPI (≈ 100 MB)· εκτέλεση από τον VS Code (BLD-02) όταν του γραφτεί «Εγκρίνω τις λήψεις»",
-   "VSCODE_KATASTASH": "BLD-00 ✅ (20:05) · BLD-01 ✅ (φάκελοι + antigrafo_bim.ps1, δοκιμή OK) · BLD-02 σε εξέλιξη (Blender 5.2.6 + Bonsai κατέβηκαν, sha256 OK, αποσυμπίεση) · μετά BLD-03, BLD-04",
+   "VSCODE_KATASTASH": "BLD-07 ✅ (21:4x, αναφορά ΑΠΟ_VSCODE_BLD-07_ΒΕΛΤΙΩΣΕΙΣ_2026-12-16.md): το #5 σπάστηκε σε 4 PR (ίδιο τελικό δέντρο) + 11 βελτιώσεις (εκτός της προστασίας main: δεν διατίθεται σε ιδιωτικό repo χωρίς GitHub Pro). PR ανοιχτά, όλοι οι έλεγχοι πράσινοι, κανένα merge: pagonis-bim #7 BLD-03 → #8 BLD-01 → #9 BLD-02 → #10 BLD-04 → pagonis-elegxoi #10 (κοινό action Telegram + Actions σε SHA) → pagonis-bim #11 BLD-07 (τελευταίο). PR #5 έκλεισε χωρίς merge (21:52). pagonis-elegxoi #9 έγινε merge 18:40 UTC. Γιώργος 21:4x: Access του pagonis-elegxoi → «Accessible from repositories owned by the user» ✅. Μένουν: merge με τη σειρά (έγκριση Γιώργου) · Secrets Telegram στο pagonis-bim (τα βάζει ο Γιώργος) · BLD-05 σε νέα συνεδρία VS Code. || MERGE ✅ (22:04, αναφορά ΑΠΟ_VSCODE_BLD-07_MERGE_2026-12-16.md): pagonis-bim #7, #8 (Γιώργος, UI) · #9 (75f686a) · #10 (11d91cc) · pagonis-elegxoi #10 (Γιώργος, 77da7bb) · pagonis-bim #11 — όλα merge commit με --match-head-commit, έλεγχοι πράσινοι (ξανατρεγμένοι χειροκίνητα πριν από #10 / #11), καμία σύγκρουση· εισιτήρια #1–#4, #6 έκλεισαν· main = BLD-07. Μένουν: Secrets TELEGRAM_EGKRISI_TOKEN + TELEGRAM_EGKRISI_CHAT_ID στο pagonis-bim (ίδιες τιμές με pagonis-elegxoi, τα βάζει ο Γιώργος) · αποφάσεις Γιώργου: GitHub Pro (προστασία main) · διατήρηση / εκτός γραφείου αντίγραφα (ΣΥΜΠ-06) · Task Scheduler (πρόταση) · διαγραφές: .venv.palio-2026-12-16_210453 (303 MB στον C:), userpref.blend.prin-bld07, κλάδοι που έγιναν merge · VS Code context ~85% → αναφορά παράδοσης + /clear · επόμενο BLD-05. || ΕΝΙΑΙΟ βήματα 0–2 (22:2x): handoff → ΑΠΟ_VSCODE_HANDOFF_BLD-07_2026-12-16.md (αρχικό σβήστηκε από Nestor)· userpref.blend.prin-bld07 σβήστηκε· κλάδοι merge σβήστηκαν (pagonis-bim 5, pagonis-elegxoi 6 στο GitHub + 4 τοπικά)· ΜΕΝΟΥΝ: 2 τοπικοί κλάδοι elegxoi σε φακέλους εργασίας C:\\pagonis-wt\\elegxoi-bld03 / -bld07 (καθαροί) · .venv.palio-2026-12-16_210453 (303 MB) — ο VS Code δεν σβήνει ολόκληρο φάκελο → τον σβήνει ο Γιώργος· C: 5,77 GB. Κ-097: εισιτήριο #12, PR #13 (AGENTS.md + README.md, 7/7 πράσινοι, head 8128443) → ΣΤΟΠ για έγκριση. Ερώτηση VS Code: πίνακας «Ποιος γράφει πού» (DWG/DXF μόνο Claude) έναντι Κ-097 → απάντηση Claude: ο πίνακας μένει· ο VS Code τρέχει accoreconsole ΜΟΝΟ με έτοιμο σενάριο .scr του Claude και έλεγχο .dwl — διευκρίνιση στο PR του BLD-05. || ΕΝΙΑΙΟ βήμα 3 (22:2x): PR #13 Κ-097 merge (e54b4fc)· φάκελοι εργασίας elegxoi-bld03/-bld07 αφαιρέθηκαν, κλάδοι σβήστηκαν· BLD-05: md5 όλα σωστά. Δύο συγκρούσεις → απόφαση Claude: (1) τα 3 scripts του Claude (c4d_se_ifc, anafora_md, ifc_se_nok_eisodoi) ΟΠΩΣ ΕΙΝΑΙ στο vendor/claude_bim/ (κώδικας άλλου ιδιοκτήτη = vendoring με MD5SUMS, χωρίς εξαιρέσεις ruff/mypy μέσα στο src/)· μεταφορά στο src/ με πλήρη ruff/mypy αργότερα, όταν ο Claude θα δουλεύει με PR (μετά το ΣΥΜΠ-03) — αλλάζει η διαδρομή του ΠΡΟΣ_VSCODE_BIM_ΠΑΡΑΔΟΣΗ_01· (2) ανανέωση του vendor/c4d_snapshot/kanones_parametroi.json από το τρέχον _CLAUDE (λείπει το IFC_KATATAXI) + MD5SUMS, αναφορά αν αλλάζουν νούμερα BLD-04. Γιώργος: σβήσιμο του .venv.palio (303 MB) με Shift+Delete, βήμα-βήμα.",
    "C02_YFES": {
     "pote": "16/12/2026 20:0x",
     "pou": "ΦΩΤΟΡΕΑΛΙΣΜΟΙ\\tex (ίδια ονόματα, ώστε το C4D να τις βρίσκει και στον φάκελο tex του έργου· το μοντέλο ΔΕΝ άλλαξε)",
@@ -3300,6 +3300,75 @@
      "ΜΟΝΤΕΛΟ_3D\\montelo_3d.bin md5 78fdc325c9fbc1c531595b70d2ccd1dd"
     ],
     "palia": "ΜΟΝΤΕΛΟ_3D\\_ARXEIO_eksagwgi_2026-12-16_1042\\"
+   },
+   "C03_METATROPEAS": {
+    "pote": "16/12/2026 20:4x",
+    "script": "scripts\\bim\\c4d_se_ifc.py (md5 8f6231fb611e61092355dc50ae9bac2c)",
+    "kanones": "IFC_KATATAXI (50 κανόνες)",
+    "exodos": "BIM_ΠΙΛΟΤΟΣ\\KOLEVO-PGE-A-ZZ-M3-A-0001.ifc (md5 b85f587e3ee935c5a5c1fe2bc9ca3373, IFC4X3_ADD2) + .ifczip (md5 fadf0f2604630f15e1a09a4d3e689af1)",
+    "apotelesma": "5.080 στοιχεία + 86 σύνολα (31 IfcWindow, 51 IfcDoor, 4 IfcStair), 8 όροφοι, 0 proxies, σχήμα 0 σφάλματα, γεωμετρία ίδια, 64 διπλά PGH_ID",
+    "epomeno": "C-04 ✅ (βλ. C04_PILOTOS)"
+   },
+   "BLD04_EYRHMATA": [
+    "NK_PLAN 112 / 114 / 115 χωρίς Κ-xxx",
+    "Κ-086: κατάσταση εκτός επιτρεπόμενης λίστας",
+    "Κ-091 / Κ-092: πεδία εκτός σχήματος",
+    "NK_PLAN 128 / 129: χωρίς πεδίο κατάστασης",
+    "διόρθωση από τον Claude στην πηγή (§78 Φ2) — ΕΚΚΡΕΜΕΙ"
+   ],
+   "C04_PILOTOS": {
+    "pote": "16/12/2026 21:0x",
+    "egkrisi": "Γιώργος «Να ξεκινήσει.»",
+    "script": "scripts\\bim\\ifc_se_nok_eisodoi.py (md5 2ebc4ed83abfad669d60c76aae724e4c)",
+    "eisodos": "BIM_ΠΙΛΟΤΟΣ\\KOLEVO-PGE-A-ZZ-M3-A-0001.ifc (md5 b85f587e3ee935c5a5c1fe2bc9ca3373)",
+    "exodoi_md5": {
+     "katopsi_montelou.txt": "0e5aa52e0ba415eef16917f3f41cc2f4",
+     "tomi_montelou.txt": "df1efed3cec4c2913aefec3412f3a1e5",
+     "stegasi_56.txt": "31fbb24cb18b3e67ecc657609ca80e11"
+    },
+    "apotelesma": "ίδια νούμερα με την 45.1.1 σε όλους τους ορόφους και όλα τα ακίνητα — ΦΥΛΛΑ_ΝΟΚ_ΑΝΑΦΟΡΑ.md ίδιο byte προς byte με το τρέξιμο από το C4D και με τη δημοσιευμένη 45.1.1 (εκτός από τη γραμμή ημερομηνίας), μητρώο ακινήτων csv ίδιο, json ίδιο εκτός ημερομηνίας, 7 PNG ίδια, DXF ίδια γεωμετρία (4ος: 3 κορυφές κατά 1 χιλ. από στρογγύλευση, κανένα εμβαδόν δεν αλλάζει)",
+    "noumera": "A-DI-2.03: μικτό 46.68 · δόμηση 45.26 · εμπορικό 47.56 · 2ος Α 224.43 / Β 151.56 · σενάριο Β περιθώριο 32.86 · Β35 υπέρβαση 1.00 · Η-05 38.5%",
+    "oria": "κτίριο Α 1ος–6ος· ισόγειο και Β από DWG· build_site δεν έτρεξε στη δοκιμή",
+    "anafora": "BIM_ΠΙΛΟΤΟΣ\\C-04_ΠΙΛΟΤΟΣ_ΝΟΚ_ΑΠΟ_IFC.md",
+    "epomeno": "C-05 ✅ (βλ. C05_EPISIMI_PIGI)"
+   },
+   "C05_EPISIMI_PIGI": {
+    "pote": "16/12/2026 21:2x",
+    "egkrisi": "Γιώργος «Εάν αυτό κάνουν τα μεγάλα γραφεία παγκοσμίως … τότε προχώρα»",
+    "pigi": "_CLAUDE\\BIM\\10_SHARED\\KOLEVO-PGE-A-ZZ-M3-A-0001.ifc (P01, S1, md5 b85f587e3ee935c5a5c1fe2bc9ca3373)",
+    "mitroo": "_CLAUDE\\BIM\\ΜΗΤΡΩΟ_ΜΟΝΤΕΛΩΝ.json",
+    "CDE": "_CLAUDE\\BIM\\10_SHARED (κοινή χρήση, έλεγχοι) / 30_ARCHIVED· WIP στο εργαλείο σχεδίασης (C:\\PAGONIS_BIM\\KOLEVO\\00_WIP για το Bonsai)",
+    "scripts": {
+     "nok_fylla.py": "333029fd1220c21edf82ba1d37dfa0fe",
+     "ergo_kolokytha.py": "ed010975dae81a75d35abc1d10d33e4a",
+     "bim/ifc_se_nok_eisodoi.py": "765ed63bee22a61a05ce13ba442bf46c"
+    },
+    "aposyrsi": "katopsi_montelou.py / tomi_montelou.py / stegasi_elegxos.py (κονσόλα C4D) και τα txt τους: δεν χρησιμοποιούνται· MODEL_KATOPSI/TOMI/COVER χωρίς MODEL_IFC = σταμάτημα",
+    "dokimi": "ίδια νούμερα με 45.1.1· katopsi.js: επίπεδο «Μοντέλο (τομή)» ±0,14% μήκος γραμμών (τρίγωνα αντί τετράπλευρα), χωρίς επίδραση σε εμβαδά",
+    "roi": "C4D → eksagwgi_3d_c4d.py → c4d_se_ifc.py → P02 στο 10_SHARED (P01 → 30_ARCHIVED) + μητρώο → nok_fylla",
+    "staging": "_CLAUDE\\BIM\\10_SHARED\\KOLEVO-PGE-A-ZZ-M3-A-0001.ifc + _CLAUDE\\scripts\\bim\\ifc_se_nok_eisodoi.py· pip ifcopenshell==0.9.0.post1",
+    "epomeno": "απόφαση υλικού (φωτογραφία τροφοδοτικού)· BLD-05 στον VS Code· BCF-01· το κτίριο Β κατευθείαν στο Bonsai"
+   },
+   "YLIKO_APOFASI": {
+    "pote": "16/12/2026 21:3x",
+    "trofodotiko": "Corsair VS650 (650 W, 80 PLUS, +12V ~52 A, PCIe 6+2)",
+    "dokimi_e": "Blender 5.2.6 GUI: Platform Unsupported (Radeon HD 5450)· blender -b OK",
+    "times_skroutz": {
+     "GT 1030 2GB": "100–125",
+     "RTX 3050 6GB": "325–370",
+     "RTX 5050 8GB": "≈560",
+     "RTX 5060 8GB": "570–720"
+    },
+    "protasi": "τώρα GT 1030 2GB GDDR5 (όχι DDR4, χωρίς καλώδιο ρεύματος)· καθάρισμα σκόνης· νέος υπολογιστής με RTX το 2027 πριν από 12/10/2027",
+    "apofasi": "ΕΓΚΡΙΘΗΚΕ 16/12/2026 21:44 (Γιώργος, φωνή) — αγορά σε επόμενο χρόνο",
+    "othoni": "οθόνη Samsung με είσοδο DVI-D (ελεύθερη) + VGA (σε χρήση) — φωτογραφία 21:41 → με την GT 1030 σύνδεση ψηφιακή με καλώδιο DVI-D σε DVI-D (ή HDMI σε DVI), χωρίς μετατροπέα",
+    "lista_agoras": [
+     "GeForce GT 1030 2GB GDDR5 (όχι DDR4), ~100–125 €",
+     "καλώδιο DVI-D σε DVI-D",
+     "καθάρισμα σκόνης με πεπιεσμένο αέρα πριν την τοποθέτηση"
+    ],
+    "meta_tin_topothetisi": "δοκιμή (ε) ξανά: C:\\PAGONIS_BIM\\_TOOLS\\blender-5.2.6\\blender.exe + Bonsai στην οθόνη· μετά σχεδίαση του Β στο Bonsai",
+    "neos_ypologistis": "2027, πριν από 12/10/2027 (λήξη ESU Windows 10)"
    }
   }
  },
@@ -3814,13 +3883,392 @@
    "κίνδυνος"
   ],
   "SEIRA": {
-   "ΣΥΜΠ-01": "▶ ΣΕ ΕΞΕΛΙΞΗ — βήμα 0 ✅ · λήψεις εγκρίθηκαν · VS Code BLD-00 σε εξέλιξη · Claude C-02 ✅, C-01 ✅, επόμενο C-03 μετατροπέας",
+   "ΣΥΜΠ-01": "▶ ΣΕ ΕΞΕΛΙΞΗ — βήμα 0 ✅ · VS Code BLD-00/01 ✅, BLD-02 σε εξέλιξη · Claude C-01 ✅, C-02 ✅, C-03 ✅ (IFC 4.3, 5.080 στοιχεία), επόμενο C-04 πιλότος",
    "ΣΥΜΠ-02": "στη σειρά, μετά το ΣΥΜΠ-01",
-   "ΣΥΜΠ-03": "στη σειρά",
+   "ΣΥΜΠ-03": "ΕΓΚΡΙΘΗΚΕ 16/12/2026 22:1x → βοηθός VS Code, μετά το BLD-05 (ΠΡΟΣ_VSCODE_ΕΝΙΑΙΟ_2026-12-16.md, βήμα 4)· ο Claude: εισιτήριο + ανεξάρτητος έλεγχος",
    "ΣΥΜΠ-04": "στη σειρά",
    "ΣΥΜΠ-05": "στη σειρά, μετά το Blender (Γιώργος 19:5x «Λοιπόν, βάλτο στη σειρά»)",
    "ΠΑΡ-Η05": "για αργότερα (Γιώργος)",
    "ΣΥΜΠ-06": "ΣΥΜΠ-06 έκδ. 2 — Λογισμικό, συγχρονισμός και αντίγραφα ασφαλείας όπως τα μεγάλα γραφεία (Γιώργος 16/12/2026 20:01, φωνή: «Ναι, θέλω οπωσδήποτε να το βάλεις και οτιδήποτε άλλο σχετικό κάνουν οι μεγάλοι παίκτες να το ενσωματώσουμε. Θέλω και εμείς να γίνουμε μεγάλοι παίκτες.»): (1) Προγράμματα μόνο στη θέση εγκατάστασης του συστήματος (C:), με τον επίσημο εγκαταστάτη ή το winget — ποτέ σε φάκελο δεδομένων ή συγχρονισμού· πρώτο το VS Code από το F:\\MyNewProgram (≈ 10′, έλεγχος πρώτα αν είναι φορητό με φάκελο data)· έξω και το Docker Desktop Installer.exe (580 MB) · (2) Μητρώο λογισμικού του γραφείου (ISO/IEC 19770-1): τι είναι εγκατεστημένο, έκδοση, άδεια, πού — αφετηρία η απογραφή BLD-00 · (3) Το Drive μόνο για δεδομένα· κώδικας με git στον C: και στο GitHub, ποτέ σε φάκελο συγχρονισμού (κίνδυνος φθοράς)· απογραφή του MyNewProgram σε τρεις ομάδες: έγγραφα (μένουν στο Drive) / κώδικας Nestor (→ GitHub, αν έχει git ή node_modules) / προγράμματα (έξω) · (4) Ο συγχρονισμός ΔΕΝ είναι αντίγραφο ασφαλείας (μια διαγραφή ή αλλοίωση περνά παντού): κανόνας 3-2-1 — 3 αντίγραφα, 2 διαφορετικά μέσα, 1 εκτός γραφείου, με εκδόσεις και δοκιμή επαναφοράς κάθε 3 μήνες (ISO/IEC 27001:2022 Α.8.13)· σήμερα: F: (εξωτερικός δίσκος USB) + Drive· λείπει τρίτο, χωριστό αντίγραφο με εκδόσεις — κόστος προς απόφαση Γιώργου όταν έρθει η σειρά · (5) Χώρος Drive: 49,17 / 100 GB + ≈ 14 GB τα ΕΡΓΑ → παρακολούθηση · (6) Ενημερώσεις ασφαλείας: Windows 10 στο ESU ως 12/10/2027 (έλεγχος στο BLD-00) και σχέδιο για μετά. Εκτέλεση: για αργότερα, με έγκριση των βημάτων, όταν δεν δουλεύει ο βοηθός του VS Code. (έκδ. 1, 19:5x: μόνο η μεταφορά του VS Code) · (7, 20:1x) C: SSD με 9,6 GB ελεύθερα (≈ 4 %) → ανάλυση χώρου (μόνο ανάγνωση) και καθαρισμός, στόχος ≥ 15–20 %· (8) λείπουν οι ενημερώσεις ασφαλείας Windows Οκτ.–Δεκ. 2026 → μετά τον χώρο, Windows Update (ΠΡΟΤΕΡΑΙΟΤΗΤΑ: ασφάλεια)· (9) F: σε FAT32 (όριο 4 GB) — για το αντίγραφο 3-2-1 δίσκος σε NTFS / exFAT"
   }
+ },
+ "IFC_KATATAXI": {
+  "_perigrafi": "Κατάταξη στοιχείων C4D → κλάσεις IFC 4.3 (IFC4X3_ADD2) για τον μετατροπέα c4d_se_ifc.py (C-03, εγχ. §85). Ο πρώτος κανόνας που ταιριάζει κερδίζει. onoma / layer / diadromi = κανονικές εκφράσεις (re.search στο όνομα χωρίς αρίθμηση, στο layer, στη διαδρομή C4D). Ό,τι δεν ταιριάζει → IfcBuildingElementProxy και αναφέρεται για έλεγχο. Αν το όνομα δεν ταιριάζει, ξαναδοκιμάζεται χωρίς τα προθέματα αλλαγών (Θ6-15_, Δ4-02_, ΔΙΑΦ-01_, Η-05_ …: PROTHEMATA_ALLAGWN).",
+  "ekdosi": 2,
+  "vasi": "ISO 16739-1:2024 (IFC 4.3 ADD2) · buildingSMART IFC Reference View · ISO 12006-2 · ISO 19650-1 · Κ-085 / §85",
+  "SYNOLA": [
+   {
+    "tmima": "^ΚΟΥΦΩΜΑ_.*(ΜΠΑΛΚΟΝΟΠΟΡΤΑ|ΠΟΡΤΑ)",
+    "klasi": "IfcDoor",
+    "typos": "DOOR"
+   },
+   {
+    "tmima": "^ΚΟΥΦΩΜΑ_",
+    "klasi": "IfcWindow",
+    "typos": "WINDOW"
+   },
+   {
+    "tmima": "^ΣΚΑΛΑ_",
+    "klasi": "IfcStair",
+    "typos": "USERDEFINED",
+    "objecttype": "ΣΚΑΛΑ_ΜΕΖΟΝΕΤΑΣ",
+    "meri": [
+     "IfcBuildingElementPart",
+     "IfcCovering",
+     "IfcRailing",
+     "IfcSlab",
+     "IfcMember"
+    ]
+   }
+  ],
+  "KANONES": [
+   {
+    "onoma": "^(ΦΥΛΛΑΡΑΚΙ|ΤΕΛΕΥΤΑΙΟ_ΦΥΛΛΑΡΑΚΙ|ΡΟΛΟ$|ΚΟΥΤΙ_ΡΟΛΟΥ|ΑΞΟΝΑΣ|ΟΔΗΓΟΣ|ΤΥΜΠΑΝΟ)",
+    "klasi": "IfcShadingDevice",
+    "typos": "SHUTTER"
+   },
+   {
+    "onoma": "^(ΣΥΣΤΗΜΑ_ΤΖΑΜΙΩΝ|ΥΑΛΟΠΙΝΑΚΑΣ)",
+    "klasi": "IfcPlate",
+    "typos": "USERDEFINED",
+    "objecttype": "ΥΑΛΟΠΙΝΑΚΑΣ"
+   },
+   {
+    "onoma": "^(ΧΕΡΟΥΛΙ|ΜΕΝΤΕΣΕΣ)",
+    "klasi": "IfcDiscreteAccessory",
+    "typos": "USERDEFINED",
+    "objecttype": "ΕΞΑΡΤΗΜΑ_ΚΟΥΦΩΜΑΤΟΣ"
+   },
+   {
+    "onoma": "^(ΜΑΡΜΑΡΟΠΟΔΙ|ΕΣΩΤ_ΠΟΔΙΑ)",
+    "klasi": "IfcCovering",
+    "typos": "USERDEFINED",
+    "objecttype": "ΠΟΔΙΑ"
+   },
+   {
+    "onoma": "^(ΤΕΛΑΡΟ|ΑΝΟΙΓΟΜΕΝΟ_ΦΥΛΛΟ|ΣΤΑΘΕΡΟ|ΠΗΧΑΚΙ|ΚΑΣΑ|ΔΙΑΧΩΡΙΣΤΙΚΟ|ΛΑΣΤΙΧ)",
+    "klasi": "IfcMember",
+    "typos": "USERDEFINED",
+    "objecttype": "ΠΡΟΦΙΛ_ΚΟΥΦΩΜΑΤΟΣ"
+   },
+   {
+    "onoma": "^(ΑΝΕΛΚΥΣΤΗΡΑΣ_ΠΟΡΤΑ|ΠΟΡΤΑ|ΠΟΡΤΑΚΙ|ΠΟΡΤΕΣ)",
+    "klasi": "IfcDoor",
+    "typos": "DOOR"
+   },
+   {
+    "onoma": "^ΚΟΛΩΝΑ",
+    "klasi": "IfcColumn",
+    "typos": "COLUMN"
+   },
+   {
+    "onoma": "^(ΔΟΚΑΡΙ|ΕΣΩΤ_ΔΟΚΑΡΙΑ)",
+    "klasi": "IfcBeam",
+    "typos": "BEAM"
+   },
+   {
+    "onoma": "^ΔΙΑΚΟΣΜΗΤΙΚ",
+    "klasi": "IfcMember",
+    "typos": "USERDEFINED",
+    "objecttype": "ΔΙΑΚΟΣΜΗΤΙΚΟ"
+   },
+   {
+    "onoma": "^ΠΡΕΚΙ_ΤΟΙΧΟΣ",
+    "klasi": "IfcWall",
+    "typos": "STANDARD"
+   },
+   {
+    "onoma": "^ΠΡΕΚΙ",
+    "klasi": "IfcBeam",
+    "typos": "LINTEL"
+   },
+   {
+    "onoma": "^ΣΕΝΑΖ",
+    "klasi": "IfcBeam",
+    "typos": "USERDEFINED",
+    "objecttype": "ΣΕΝΑΖ"
+   },
+   {
+    "onoma": "^ΤΟΙΧΕΙΟ",
+    "klasi": "IfcWall",
+    "typos": "SHEAR",
+    "ferwn": true
+   },
+   {
+    "onoma": "^ΣΤΗΘΑΙΟ",
+    "klasi": "IfcWall",
+    "typos": "PARAPET"
+   },
+   {
+    "onoma": "^(ΠΛΑΚΑ_ΣΤΕΓΗ|ΠΛΑΚΑ_ΣΤΕΓΗΣ)",
+    "klasi": "IfcSlab",
+    "typos": "ROOF"
+   },
+   {
+    "onoma": "^ΠΛΑΚΑ$",
+    "diadromi": "ΣΤΕΓΑΣΤΡΟ",
+    "klasi": "IfcSlab",
+    "typos": "ROOF"
+   },
+   {
+    "onoma": "^ΠΛΑΚΑ_OSB",
+    "klasi": "IfcPlate",
+    "typos": "SHEET"
+   },
+   {
+    "onoma": "^ΠΛΑΚΑ",
+    "diadromi": "^ΣΤΕΓΗ/",
+    "klasi": "IfcSlab",
+    "typos": "ROOF"
+   },
+   {
+    "onoma": "^ΠΛΑΚΑ",
+    "klasi": "IfcSlab",
+    "typos": "FLOOR"
+   },
+   {
+    "onoma": "^(ΤΟΙΧΟΣ|ΤΟΙΧΟΠΟΙΙΑ|ΕΣΩΤ_ΤΟΙΧΟΠΟΙΙΕΣ|ΜΕΣΟΤΟΙΧΟΣ|ΣΥΜΠΛΗΡΩΣΗ_ΚΟΛΩΝΑΣ|ΑΝΕΛΚΥΣΤΗΡΑΣ_ΤΟΙΧΟΣ|ΦΡΕΑΤΙΟ_ΑΠ|ΔΙΑΦ-\\d+_(ΜΕΣΟΤΟΙΧΙΑ|ΤΟΙΧΟΣ)|Θ\\d-\\d+.*ΤΟΙΧΟΣ)",
+    "layer": "^ΦΕΡΩΝ$",
+    "klasi": "IfcWall",
+    "typos": "SHEAR",
+    "ferwn": true
+   },
+   {
+    "onoma": "^(ΤΟΙΧΟΣ|ΤΟΙΧΟΠΟΙΙΑ|ΕΣΩΤ_ΤΟΙΧΟΠΟΙΙΕΣ|ΜΕΣΟΤΟΙΧΟΣ|ΣΥΜΠΛΗΡΩΣΗ_ΚΟΛΩΝΑΣ|ΑΝΕΛΚΥΣΤΗΡΑΣ_ΤΟΙΧΟΣ|ΦΡΕΑΤΙΟ_ΑΠ|ΔΙΑΦ-\\d+_(ΜΕΣΟΤΟΙΧΙΑ|ΤΟΙΧΟΣ)|Θ\\d-\\d+.*ΤΟΙΧΟΣ)",
+    "klasi": "IfcWall",
+    "typos": "STANDARD"
+   },
+   {
+    "onoma": "^ΣΚΑΛΙ",
+    "klasi": "IfcBuildingElementPart",
+    "typos": "USERDEFINED",
+    "objecttype": "ΣΚΑΛΙ"
+   },
+   {
+    "onoma": "^ΠΑΤΗΜΑ",
+    "klasi": "IfcCovering",
+    "typos": "FLOORING",
+    "objecttype": "ΠΑΤΗΜΑ"
+   },
+   {
+    "onoma": "^ΡΙΧΤΙ",
+    "klasi": "IfcCovering",
+    "typos": "CLADDING",
+    "objecttype": "ΡΙΧΤΙ"
+   },
+   {
+    "onoma": "^ΚΑΓΚΕΛΟ",
+    "klasi": "IfcRailing",
+    "typos": "GUARDRAIL"
+   },
+   {
+    "onoma": "^ΡΑΒΔΟΣ",
+    "klasi": "IfcMember",
+    "typos": "USERDEFINED",
+    "objecttype": "ΡΑΒΔΟΣ_ΚΙΓΚΛΙΔΩΜΑΤΟΣ"
+   },
+   {
+    "onoma": "^ΤΖΑΜΙ",
+    "layer": "^ΚΑΓΚΕΛΑ$",
+    "klasi": "IfcRailing",
+    "typos": "BALUSTRADE"
+   },
+   {
+    "onoma": "^(ΔΑΠΕΔΟ|ΠΛΑΚΑΚΙ|ΜΑΡΜΑΡΟ_ΔΙΑΔΡΟΜΟΥ)",
+    "klasi": "IfcCovering",
+    "typos": "FLOORING"
+   },
+   {
+    "onoma": "^(ΕΝΔΟΔΑΠΕΔΙΑ|ΕΠΙΣΤΡΩΣΗ|ΤΣΙΜΕΝΤΟΚΟΝΙΑ|ΣΤΡΩΣΕΙΣ_ΥΠΟΒ)",
+    "klasi": "IfcCovering",
+    "typos": "TOPPING"
+   },
+   {
+    "onoma": "^ΚΑΤΩΚΑΣΙ",
+    "klasi": "IfcCovering",
+    "typos": "USERDEFINED",
+    "objecttype": "ΚΑΤΩΚΑΣΙ"
+   },
+   {
+    "onoma": "^ΓΥΨΟΣΑΝΙΔΑ",
+    "klasi": "IfcCovering",
+    "typos": "CEILING"
+   },
+   {
+    "onoma": "^ΔΟΚΙΔΕΣ",
+    "klasi": "IfcBeam",
+    "typos": "JOIST"
+   },
+   {
+    "onoma": "^ΓΩΝΙΕΣ_ΣΤΗΡΙΞΗΣ",
+    "klasi": "IfcMember",
+    "typos": "USERDEFINED",
+    "objecttype": "ΓΩΝΙΑ_ΣΤΗΡΙΞΗΣ"
+   },
+   {
+    "onoma": "^ΠΥΡΟΦΡΑΓΜ",
+    "klasi": "IfcCovering",
+    "typos": "INSULATION",
+    "objecttype": "ΠΥΡΟΦΡΑΓΜΟΣ"
+   },
+   {
+    "onoma": "(ETICS|^ΕΠΙΣΤΡΟΦΗ)",
+    "klasi": "IfcCovering",
+    "typos": "CLADDING",
+    "objecttype": "ETICS"
+   },
+   {
+    "onoma": "^(ΑΣΦΑΛΤΟΠΑΝΟ|ΦΡΑΓΜΑ_ΥΔΡΑΤΜΩΝ)",
+    "klasi": "IfcCovering",
+    "typos": "MEMBRANE"
+   },
+   {
+    "onoma": "^ΜΟΝΩΣΗ",
+    "klasi": "IfcCovering",
+    "typos": "INSULATION"
+   },
+   {
+    "onoma": "ΠΕΤΡΟΒΑΜΒΑΚ",
+    "klasi": "IfcCovering",
+    "typos": "INSULATION"
+   },
+   {
+    "onoma": "ΜΑΡΜΑΡΟ_ΣΤΕΨΗΣ|^ΜΑΡΜΑΡΟ(_\\d.*)?$",
+    "klasi": "IfcCovering",
+    "typos": "COPING"
+   },
+   {
+    "onoma": "^(ΚΡΕΜΑΣΗ|ΚΟΡΔΟΝΙ)",
+    "klasi": "IfcCovering",
+    "typos": "MOLDING"
+   },
+   {
+    "onoma": "^ΧΡΩΜΑ",
+    "klasi": "IfcCovering",
+    "typos": "USERDEFINED",
+    "objecttype": "ΒΑΦΗ"
+   },
+   {
+    "onoma": "^ΑΛΟΥΜΙΝΙΟ",
+    "klasi": "IfcCovering",
+    "typos": "CLADDING"
+   },
+   {
+    "onoma": "^(ΣΠΟΤ|LED_ΣΠΟΤ)",
+    "klasi": "IfcLightFixture",
+    "typos": "POINTSOURCE"
+   },
+   {
+    "onoma": "^LED",
+    "klasi": "IfcLightFixture",
+    "typos": "USERDEFINED",
+    "objecttype": "ΤΑΙΝΙΑ_LED"
+   },
+   {
+    "onoma": "^ΥΔΡΟΡΡΟΗ",
+    "klasi": "IfcPipeSegment",
+    "typos": "RIGIDSEGMENT",
+    "objecttype": "ΥΔΡΟΡΡΟΗ"
+   },
+   {
+    "onoma": "^ΣΙΦΩΝΙ",
+    "klasi": "IfcWasteTerminal",
+    "typos": "ROOFDRAIN"
+   },
+   {
+    "onoma": "^ΣΤΟΜΙΑ_ΥΠΕΡΧΕΙΛ",
+    "klasi": "IfcWasteTerminal",
+    "typos": "USERDEFINED",
+    "objecttype": "ΣΤΟΜΙΟ_ΥΠΕΡΧΕΙΛΙΣΤΗ"
+   },
+   {
+    "onoma": "^ΚΟΥΦΩΜΑ_.*(ΜΠΑΛΚΟΝΟΠΟΡΤΑ|ΠΟΡΤΑ)",
+    "klasi": "IfcDoor",
+    "typos": "DOOR"
+   },
+   {
+    "onoma": "^ΚΟΥΦΩΜΑ_",
+    "klasi": "IfcWindow",
+    "typos": "WINDOW"
+   },
+   {
+    "onoma": ".",
+    "layer": "^ΤΟΙΧΟΠΟΙΙΕΣ$",
+    "klasi": "IfcWall",
+    "typos": "STANDARD"
+   }
+  ],
+  "OROFOI": {
+   "_perigrafi": "Στάθμη φέροντος L = L_OFS + n × L_STEP (εκ. C4D). Κωδικοί επιπέδων κατά ISO 19650 (00…06, RF).",
+   "L_OFS": -300.0,
+   "L_STEP": 300.0,
+   "LISTA": [
+    [
+     0,
+     "00",
+     "Ισόγειο (πυλωτή)"
+    ],
+    [
+     1,
+     "01",
+     "1ος όροφος"
+    ],
+    [
+     2,
+     "02",
+     "2ος όροφος"
+    ],
+    [
+     3,
+     "03",
+     "3ος όροφος"
+    ],
+    [
+     4,
+     "04",
+     "4ος όροφος"
+    ],
+    [
+     5,
+     "05",
+     "5ος όροφος"
+    ],
+    [
+     6,
+     "06",
+     "6ος όροφος"
+    ],
+    [
+     7,
+     "RF",
+     "Στέγη / δώμα"
+    ]
+   ]
+  },
+  "PROTHEMATA_ALLAGWN": "^((Θ\\d-\\d+[Α-Ω]?|Δ\\d-\\d+[Α-Ω]?|ΔΙΑΦ-\\d+|Η-\\d+)_)+",
+  "MITROO": "Κ-085",
+  "EGXEIRIDIO": "§85",
+  "NK_PLAN": "119",
+  "SCRIPT": "scripts\\bim\\c4d_se_ifc.py"
+ },
+ "XORIS_OTHONI": {
+  "_perigrafi": "Χωρίς οθόνη: Blender και AutoCAD (Κ-097, εγχ. §97, NK_PLAN 131)",
+  "KATASTASH": "ΕΓΚΕΚΡΙΜΕΝΟΣ 16/12/2026 22:0x",
+  "MITROO": "Κ-097",
+  "EGXEIRIDIO": "§97",
+  "NK_PLAN": "131",
+  "BLENDER": {
+   "entoli": "blender -b --python <script>",
+   "diadromi": "C:\\PAGONIS_BIM\\_TOOLS\\blender-5.2.6\\blender.exe",
+   "ekdosi": "5.2.6 LTS + Bonsai 0.9.0-post1"
+  },
+  "AUTOCAD": {
+   "ekdosi": "AutoCAD 2021 (αγγλικό, πλήρες — όχι LT)",
+   "entoli": "accoreconsole.exe /i <σχέδιο.dwg> /s <σενάριο.scr> /l en-US",
+   "klidoma": "έλεγχος για <σχέδιο>.dwl πριν από κάθε αλλαγή· αν υπάρχει → σταμάτημα",
+   "pou": "Windows του υπολογιστή (τερματικό VS Code ή μία εντολή)"
+  },
+  "OTHONI": "μόνο ο Γιώργος, όταν τη χρειάζεται· για τον Claude: PDF / PNG / 3D της σελίδας",
+  "EXAIRESI": "Cinema 4D R15 ως την απόσυρση (χωρίς scripts χωρίς οθόνη)"
  }
 }

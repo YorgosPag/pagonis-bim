@@ -1,0 +1,94 @@
+# Αυτόματοι έλεγχοι σε κάθε PR (ΡΟΗ-01, BLD-03). Τα ονόματα των εργασιών είναι τα ονόματα των ελέγχων που βλέπει η έγκριση.
+name: Έλεγχοι PR
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  gitleaks:
+    name: gitleaks
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GITLEAKS_VERSION: 8.30.1
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Εγκατάσταση gitleaks (με έλεγχο checksum)
+        run: |
+          base="https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}"
+          tgz="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -fsSLO "$base/$tgz"
+          curl -fsSLO "$base/gitleaks_${GITLEAKS_VERSION}_checksums.txt"
+          grep " $tgz\$" "gitleaks_${GITLEAKS_VERSION}_checksums.txt" | sha256sum -c -
+          tar -xzf "$tgz" gitleaks
+          rm -f "$tgz" "gitleaks_${GITLEAKS_VERSION}_checksums.txt"
+      - name: Μυστικά στα commits του PR
+        if: github.event_name == 'pull_request'
+        run: ./gitleaks git --redact --no-banner --log-opts="${{ github.event.pull_request.base.sha }}..${{ github.event.pull_request.head.sha }}"
+      - name: Μυστικά στα αρχεία του κλάδου
+        run: ./gitleaks dir --redact --no-banner .
+
+  montela:
+    name: montela
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Κανένα αρχείο μοντέλου στο git (.ifc .ifczip .blend .blend1 .c4d .glb .gltf .bin .dwg .dxf)
+        run: python tools/elegxos_montelon.py
+
+  ruff:
+    name: ruff
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Πακέτα από το lock (μόνο με hashes)
+        run: python -m pip install --require-hashes --no-deps -r requirements.lock
+      - name: ruff check
+        run: python -m ruff check --output-format=github .
+      - name: ruff format --check
+        run: python -m ruff format --check .
+
+  pytest:
+    name: pytest
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Πακέτα από το lock (μόνο με hashes)
+        run: python -m pip install --require-hashes --no-deps -r requirements.lock
+      - name: pytest (όσα θέλουν το πραγματικό Blender παραλείπονται εδώ)
+        run: python -m pytest
+
+  syntaxi:
+    name: syntaxi
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: node --check σε κάθε .mjs (ειδοποίηση Telegram)
+        run: |
+          git ls-files -z '*.js' '*.mjs' | while IFS= read -r -d '' f; do
+            node --check "$f" || { echo "::error file=$f::συντακτικό σφάλμα"; exit 1; }
+          done
+          echo "✓ $(git ls-files '*.js' '*.mjs' | wc -l) αρχεία χωρίς συντακτικό σφάλμα"

@@ -1,0 +1,49 @@
+name: Εργασία
+description: Μία εργασία = ένα εισιτήριο (ροή εισιτήριο → κλάδος → PR → έλεγχοι → έγκριση → merge)
+title: "[ΚΩΔΙΚΟΣ] "
+body:
+  - type: input
+    id: kodikos
+    attributes:
+      label: Κωδικός εργασίας
+      description: π.χ. BLD-03, BLD-04
+      placeholder: BLD-03
+    validations:
+      required: true
+  - type: textarea
+    id: ti
+    attributes:
+      label: Τι ζητείται
+    validations:
+      required: true
+  - type: textarea
+    id: kritiria
+    attributes:
+      label: Κριτήρια αποδοχής
+      description: Πότε θεωρείται τελειωμένη, με τρόπο που ελέγχεται
+      placeholder: |
+        - [ ] …
+    validations:
+      required: true
+  - type: textarea
+    id: arxeia
+    attributes:
+      label: Αρχεία
+      description: Ποια αρχεία του repository αλλάζουν (τα αρχεία του _CLAUDE τα αλλάζει μόνο ο Claude)
+    validations:
+      required: true
+  - type: textarea
+    id: elegxoi
+    attributes:
+      label: Έλεγχοι
+      description: ruff, pytest, δοκιμή σε blender -b, μετρήσεις
+    validations:
+      required: true
+  - type: input
+    id: pigi
+    attributes:
+      label: Πηγή
+      description: Αρχείο του Claude (όνομα) ή απόφαση του Γιώργου με ώρα
+      placeholder: ΠΡΟΣ_VSCODE_….md  ή  απόφαση Γιώργου 16/12/2026 14:25
+    validations:
+      required: true

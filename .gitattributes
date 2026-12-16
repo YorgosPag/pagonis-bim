@@ -1,0 +1,5 @@
+# Τα αντίγραφα του _CLAUDE και του pagonis-elegxoi μένουν byte προς byte ίδια (τα md5 τους ελέγχονται)
+vendor/** -text
+scripts/telegram/** -text
+# Τα scripts PowerShell με BOM και CRLF (PowerShell 5.1)
+*.ps1 -text

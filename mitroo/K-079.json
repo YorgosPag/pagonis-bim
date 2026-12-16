@@ -1,0 +1,47 @@
+{
+ "kwdikos": "Κ-079",
+ "egxeiridio": "§79",
+ "nk_plan": "110",
+ "json": "SYNEDRIES_ORIA",
+ "titlos": "Όρια συνεδρίας — νέα συνεδρία με κείμενο συνέχειας, για λιγότερα tokens",
+ "keimeno": "Μία συνεδρία ανά μεγάλο θέμα· νέα συνεδρία όταν κλείνει το θέμα, μετά από ≈ 3–4 ώρες έντονης δουλειάς ή όταν η συνομιλία συμπτυχθεί αυτόματα (όποιο έρθει πρώτο)· το λέει πρώτος ο Claude· τη νέα συνεδρία την ανοίγει ο Γιώργος με το κείμενο συνέχειας.",
+ "simeia": [
+  "1 μία συνεδρία ανά μεγάλο θέμα",
+  "2 σήματα: κλείσιμο θέματος / ≈ 3–4 ώρες έντονης δουλειάς / αυτόματη σύμπτυξη — όποιο πρώτο",
+  "3 ο Claude το λέει πρώτος, χωρίς να περιμένει ερώτηση",
+  "4 κείμενο συνέχειας _CLAUDE\\ΠΡΟΣ_ΝΕΑ_ΣΥΝΕΔΡΙΑ_<ημερομηνία>_<θέμα>.md + στη συνομιλία για επικόλληση",
+  "5 τη νέα συνεδρία την ανοίγει ο Γιώργος (ο Claude δεν μπορεί)",
+  "6 στο μεταξύ οικονομία: μεγάλα scripts, αποτελέσματα από clipboard / αρχείο, ανάγνωση μόνο των τμημάτων αρχείων που χρειάζονται, σύντομες απαντήσεις"
+ ],
+ "entoli": [
+  {
+   "pote": "15/12/2026 22:3x",
+   "frasi": "Γιώργος 15/12/2026 22:3x (φωνή): «… πρέπει να βάλουμε έναν κανόνα και γι’ αυτό. Να βάλουμε ένα όριο σωστό, ούτως ώστε να καταναλώνουμε όσο το δυνατόν λιγότερα tokens.» → «Ναι, θέλω να γραφτεί ως κανόνας.» → «Οκ, okay, τότε βάλε αυτούς τους κανόνες όλους για να τους γνωρίζουμε.»"
+  }
+ ],
+ "vasi": [
+  "δεν υπάρχει ειδικό πρότυπο για tokens· πρακτική διαχείρισης πλαισίου (context) των ομάδων που δουλεύουν με μοντέλα ΤΝ",
+  "παράδοση εργασίας τεκμηριωμένη: ISO 9001:2015 §7.5, ISO 19650-2 (ανταλλαγή πληροφορίας)"
+ ],
+ "pedio": "όλες οι συνεδρίες με τον Claude, σε κάθε έργο",
+ "ekdosi": 1,
+ "katastasi": "ΕΓΚΕΚΡΙΜΕΝΟΣ",
+ "antikathista": [],
+ "antikathistatai_apo": null,
+ "istoriko": [
+  {
+   "ekdosi": 1,
+   "pote": "15/12/2026 22:4x",
+   "allagi": "νέος κανόνας"
+  }
+ ],
+ "_egx": {
+  "morfi": "keimeno",
+  "epikefalida": "Όρια συνεδρίας — νέα συνεδρία με κείμενο συνέχειας, για λιγότερα tokens — καθολικός κανόνας (Γιώργος 15/12/2026 22:3x, φωνή)"
+ },
+ "_nk_plan": [
+  "ORIA SYNEDRIAS (katholikos kanonas, ligotera tokens): mia synedria ana megalo thema; nea synedria otan (a) kleinei to thema, (b) meta apo peripou 3-4 wres entonis doyleias, (g) i synomilia sympthyssetai aytomata - opoio erthei prwto; to leei prwtos o Claude xwris na perimenei erwtisi; keimeno synexeias _CLAUDE/PROS_NEA_SYNEDRIA_<imerominia>_<thema>.md kai sti synomilia gia epikollisi; ti nea synedria tin anoigei o Giorgos (o Claude den mporei); oikonomia: megala scripts, apotelesmata apo clipboard/arxeio, anagnwsi mono twn tmimatwn pou xreiazontai, syntomes apantiseis. Vasi: den yparxei eidiko protypo; ISO 9001:2015 7.5, ISO 19650-2 (paradosi pliroforirias)",
+  "KANONAS (15/12/2026 22:3x)",
+  "egxeiridio 79; kanones_mitroo.json K-079; kanones_parametroi.json SYNEDRIES_ORIA"
+ ]
+}

@@ -1,0 +1,46 @@
+{
+ "kwdikos": "Κ-086",
+ "egxeiridio": "§86",
+ "nk_plan": "120",
+ "json": "MONTELO_3D_SELIDA",
+ "titlos": "Το 3D του μοντέλου μέσα στη σελίδα ελέγχων: glTF / GLB ανά όροφο, «μακρινό» επίπεδο λεπτομέρειας, μόνο πίσω από σύνδεση",
+ "keimeno": "Το μοντέλο εξάγεται μόνο με ανάγνωση από το C4D, μετατρέπεται εκτός υπολογιστή σε ένα GLB ανά όροφο με το «μακρινό» επίπεδο λεπτομέρειας και φαίνεται στη σελίδα ελέγχων με τομές και κλικ → στοιχείο· ποτέ σε δημόσια σελίδα.",
+ "simeia": [
+  "1 Μορφή: glTF 2.0 / GLB (ISO/IEC 12113:2022), ένα αρχείο ανά όροφο, meshopt + quantization· φόρτωση μόνο ό,τι φαίνεται.",
+  "2 Ροή: eksagwgi_3d_c4d.py (C4D, μόνο ανάγνωση) → montelo_3d.bin/json → montelo_3d_glb.py (workspace) → GLB + JS ανά όροφο.",
+  "3 «Μακρινό» επίπεδο λεπτομέρειας (§77.4, §82.6): χωρίς μικροεξαρτήματα· κρυμμένα σε κουτί φεύγουν· τζάμια / ρολά ως όγκοι· απλοποίηση 0,5 εκ. (≤ ¼ λεπτότερου μεγέθους), προφίλ 1,5 εκ.· όριο §77.11 σε κάθε τρέξιμο.",
+  "4 Συντεταγμένες της κάτοψης της σελίδας (MODEL_TX)· στάθμες L / FFL / τομή +1,00.",
+  "5 Αριθμός στοιχείου σε κάθε τρίγωνο: κλικ → κωδικός, όνομα, layer, υλικό, όροφος, User Data.",
+  "6 Χρώματα των layers (όπως η κάτοψη) ή των υλικών.",
+  "7 Τομές: οριζόντια +1,00 και κατακόρυφη, με γέμισμα τομής (ISO 128-50)· φορά τριγώνων από τον προσημασμένο όγκο.",
+  "8 Ασφάλεια (§48): ποτέ σε δημόσια σελίδα ή στο claude.ai· αρχεία έξω από το ΕΛΕΓΧΟΙ· στη βάση /montela/<έργο>/<όροφος> με τον ίδιο κανόνα· sha256.",
+  "9 Παλιός υπολογιστής: σχεδίαση μόνο σε αλλαγή, pixel ratio ≤ 1,5.",
+  "10 Ύφος της σελίδας ελέγχων (§84)."
+ ],
+ "entoli": {
+  "pote": "16/12/2026 10:1x · 10:28",
+  "frasi": "«μπορούμε να έχουμε και 3D … να εμφανίζεται εδώ;» · «… στο Cinema 4D δυσκολεύομαι να εργαστώ λόγω της αδυναμίας του υπολογιστή.» · 10:28 «Διάβασε αυτό το κείμενο, και ύστερα ξεκίνα.»"
+ },
+ "vasi": "ISO/IEC 12113:2022 (glTF 2.0) · ISO 19650-1 · EN 17412-1:2020 · EN ISO 7519:2025 §5.3 · ISO 128-50 · ISO/IEC 27001 · §33, §48, §77, §82, §84, §85",
+ "pedio": "κάθε έργο με μοντέλο· η σελίδα ελέγχων (τοπικά και ιδιωτική)",
+ "ekdosi": 1,
+ "katastasi": "ΔΟΚΙΜΗ — περιμένει έγκριση",
+ "antikathista": [],
+ "antikathistatai_apo": null,
+ "istoriko": [
+  {
+   "ekdosi": 1,
+   "pote": "16/12/2026 11:1x",
+   "allagi": "νέος κανόνας μαζί με τη ΔΟΚΙΜΗ (ΔΟΚΙΜΗ_3D.html)"
+  }
+ ],
+ "_egx": {
+  "morfi": "keimeno",
+  "epikefalida": "Το 3D του μοντέλου μέσα στη σελίδα ελέγχων: glTF / GLB ανά όροφο, «μακρινό» επίπεδο λεπτομέρειας, μόνο πίσω από σύνδεση — καθολικός κανόνας (Γιώργος 16/12/2026, φωνή)"
+ },
+ "_nk_plan": [
+  "MONTELO 3D STH SELIDA ELEGXWN (K-086, egx. 86): eksagwgi_3d_c4d.py (C4D, mono anagnwsi) -> montelo_3d_glb.py (workspace) -> glTF 2.0 / GLB (ISO/IEC 12113) ana orofo, makrino LOD (egx. 77.4, 82.6; orio 77.11), syntetagmenes selidas (MODEL_TX), feature id ana trigwno (klik -> kwdikos/onoma/layer/User Data), tomes +1,00 kai katakoryfi me poche; pote se dimosia selida (egx. 48)",
+  "EFARMOSTIKE (16/12/2026 14:0x) - selida elegxwn 45.1.0: koumpi Provoli Katopsi/3D/Katopsi+3D, idios orofos; vivliothiki MONTELO_3D/elegxoi3d_three-0.170.0.js; selida twn 4: otan mpoun ta montela sti vasi (VS Code)",
+  "egxeiridio 86; kanones_parametroi.json MONTELO_3D_SELIDA; _CLAUDE\\MONTELO_3D\\DOKIMI_3D.html; Giorgos 16/12/2026 10:1x / 10:28"
+ ]
+}

@@ -1,0 +1,87 @@
+{
+ "kwdikos": "Κ-077",
+ "egxeiridio": "§77",
+ "nk_plan": "108",
+ "json": "VIVLIOTHIKI_KANONAS",
+ "titlos": "Βιβλιοθήκη στοιχείων 3D — καθολικός κανόνας",
+ "keimeno": "Κάθε στοιχείο της βιβλιοθήκης (κουφώματα, ρολά, εξαρτήματα, ποδιές) ακολουθεί 12 σημεία.",
+ "simeia": [
+  "1 ένα αρχείο ανά τύπο, FBX μόνο για μη πρόχειρα, εξαρτήματα χωριστά",
+  "2 μόνο ό,τι φαίνεται",
+  "3 instances, ποτέ αντίγραφα",
+  "4 τρία επίπεδα λεπτομέρειας με διακόπτη",
+  "5 παραμετρικές σχέσεις με το άνοιγμα, αναφορά πριν την εφαρμογή, εφαρμογή με έγκριση",
+  "6 δεδομένα μέσα στο στοιχείο",
+  "7 εκδόσεις P / C και καταστάσεις ISO 19650, στο κτίριο μόνο εγκεκριμένα",
+  "8 αυτόματος έλεγχος μετά από κάθε αλλαγή",
+  "9 ονομασία και κλάσεις IFC",
+  "10 σταθερό σημείο εισαγωγής",
+  "11 όριο πολυγώνων ανά επίπεδο λεπτομέρειας",
+  "12 κοινή βιβλιοθήκη υλικών — ονομασία ΚΑΤΗΓΟΡΙΑ_ΥΛΙΚΟ_ΔΙΑΦΟΡΟΠΟΙΗΣΗ (δομή <Type>_<Subtype>_<Differentiator> του Open / International BIM Object Standard §2.5) με προθέματα: ΦΕΡ_ φέρων · ΤΟΙΧ_ τοιχοποιίες / επενδύσεις / χρώματα · ΜΟΝ_ μονώσεις / στεγανώσεις · ΔΑΠ_ δάπεδα / σκάλες · ΛΙΘ_ λίθοι · ΜΕΤ_ μέταλλα · ΥΑΛ_ γυαλί · ΦΩΤ_ φωτισμός · ΥΔΡ_ ύδρευση / αποχέτευση / όμβρια · ΚΟΥΦ_ κουφώματα · ΘΥΡ_ πόρτες · ΒΟΗΘ_ βοηθητικά (μόνο στο ΚΥΡΙΟ, όχι στη βιβλιοθήκη)· ο κωδικός ταξινόμησης (ISO 12006-2) στα δεδομένα του υλικού, όχι στο όνομα"
+ ],
+ "entoli": [
+  {
+   "pote": "15/12/2026 21:57",
+   "frasi": "Γράψε ως καθολικό κανόνα στο εγχειρίδιο και στο script. Μόνο ό,τι φαίνεται, instances και επίπεδα λεπτομέρειας."
+  },
+  {
+   "pote": "15/12/2026 22:01",
+   "frasi": "Οπωσδήποτε θέλω να μπει καθολικός κανόνας … / Ναι, θέλω να μπει. (IFC)"
+  },
+  {
+   "pote": "15/12/2026 22:1x",
+   "frasi": "Θέλω ναι, να προστεθούν στον κανόνα (σημεία 10–12)"
+  },
+  {
+   "pote": "15/12/2026 23:01",
+   "frasi": "Λοιπόν, ε, αν το κάνουν οι μεγάλοι παίχτες έτσι, το δέχομαι. (προθέματα κατηγορίας υλικών, ερώτηση Ε1)"
+  }
+ ],
+ "vasi": [
+  "ISO 19650-1 / -2",
+  "EN 17412-1",
+  "ISO 16739-1",
+  "ISO 23386 / 23387",
+  "ISO 12006-2",
+  "BS 8541-1 / -3",
+  "NBS BIM Object Standard",
+  "Κτιριοδομικός Κανονισμός / ΚΕΝΑΚ (§67)",
+  "Open / International BIM Object Standard §2.5 (ονομασία υλικών)"
+ ],
+ "pedio": "κάθε στοιχείο βιβλιοθήκης, σε κάθε έργο",
+ "ekdosi": 3,
+ "katastasi": "ΕΓΚΕΚΡΙΜΕΝΟΣ",
+ "antikathista": [],
+ "antikathistatai_apo": null,
+ "istoriko": [
+  {
+   "ekdosi": 1,
+   "pote": "15/12/2026 22:0x",
+   "allagi": "σημεία 1–9"
+  },
+  {
+   "ekdosi": 2,
+   "pote": "15/12/2026 22:2x",
+   "allagi": "+ σημεία 10–12"
+  },
+  {
+   "ekdosi": 3,
+   "pote": "15/12/2026 23:0x",
+   "allagi": "σημείο 12: ονομασία υλικών με πρόθεμα κατηγορίας (Ε1 εγκρίθηκε)"
+  },
+  {
+   "ekdosi": 3,
+   "pote": "15/12/2026 23:19",
+   "allagi": "εφαρμογή σημείου 12: βιβλιοθήκη υλικών ΥΛΙΚΑ_ΚΟΛΟΚΥΘΑ_P01 + μετονομασία ΚΥΡΙΟΥ (έγκριση 23:13 «Ναι. Εγκρίνω.») — όχι αλλαγή κειμένου"
+  }
+ ],
+ "_egx": {
+  "morfi": "keimeno",
+  "epikefalida": "Βιβλιοθήκη στοιχείων 3D (κουφώματα, ρολά, σιδερικά, ποδιές κ.ά.): μόνο ό,τι φαίνεται, instances, επίπεδα λεπτομέρειας, παραμετρικές σχέσεις, δεδομένα, εκδόσεις, αυτόματος έλεγχος, IFC, σημείο εισαγωγής, όριο πολυγώνων, κοινά υλικά — καθολικός κανόνας (Γιώργος 15/12/2026 ≈ 21:5x–22:0x, φωνή)"
+ },
+ "_nk_plan": [
+  "VIVLIOTHIKI STOIXEIWN 3D (katholikos kanonas): (1) ena arxeio ana typo (C4D generator, FBX mono gia mi proxeira), ta eksartimata xwrista; (2) MONO O,TI FAINETAI (ekswteriko perigramma pragmatikwn diatomwn, oxi thalamoi/vides); (3) INSTANCES (render instance/XRef), pote antigrafa; (4) 3 EPIPEDA LEPTOMEREIAS kontino/meso/makrino me diakopti; (5) PARAMETRIKES SXESEIS: stathero to anoigma, ypsos koufwmatos = anoigma - kouti rolou - profil vasis - armoi, allagi stoixeiou -> epanypologismos olwn + anafora prin tin efarmogi (elaxista fwtismou/aerismou/ypsous portas egx. 67), efarmogi mono me egkrisi; (6) DEDOMENA sto stoixeio (kataskeyastis, kwdikos, Uw/Usb, RC, ixos, xrwma, pigi+anoxi, ekdosi, katastasi) -> pinakas koufwmatwn/posotites; (7) EKDOSEIS/KATASTASI ISO 19650: P01 proxeiro / C01 egkekrimeno, PROXEIRO / SE ELEGXO / EGKEKRIMENO, sto ktirio mono egkekrimena, proxeira simadevmena pantou xwris FBX; (8) AYTOMATOS ELEGXOS meta apo kathe allagi (sygkrouseis, ypsi, kanones) me anafora; (9) IFC onomasia/taksinomisi (IfcWindow, IfcDoor, IfcShadingDevice, IfcDiscreteAccessory, IfcCovering; Pset_WindowCommon) gia Blender/Bonsai kai meletites xwris ksanasxedio; (10) STATHERO SIMEIO EISAGWGIS (koufwma: kato aristeri ekswteriki gwnia kasas; rolo: aristeri akri, kato pleyra koutiou, ekswteriki opsi = panw ekswteriki akmi kasas; eksartima: simeio sterewsis; X platos, Y panw, Z mesa arnitiko, ekatosta); (11) ORIO POLYGWNWN (kontino: koufwma <= 20000, rolo <= 10000 ana metro, eksartima <= 2000; meso <= 25%, makrino <= 5% tou kontinou; o elegxos stamata an kseperastei); (12) KOINI VIVLIOTHIKI YLIKWN (ena yliko ana onoma se olo to ergo, xrwma me RAL/NCS/kwdiko kataskeyasti, sta stoixeia mono to onoma, pote antigrafo .1, proxeira ylika me (PROXEIRO)). Vasi: ISO 19650-1/-2, EN 17412-1, ISO 16739-1, ISO 23386/23387, ISO 12006-2, BS 8541-1/-3, NBS BIM Object Standard; (12) ONOMASIA YLIKWN KATHGORIA_YLIKO_DIAFOROPOIHSH (Open/International BIM Object Standard 2.5: Type_Subtype_Differentiator), prothemata FER_ TOIX_ MON_ DAP_ LIQ_ MET_ YAL_ FWT_ YDR_ KOYF_ QYR_ BOHQ_ (BOHQ_ mono sto KYRIO), kwdikos taksinomisis ISO 12006-2 sta dedomena, oxi sto onoma (egkrisi Giorgou 15/12/2026 23:01)",
+  "KANONAS (15/12/2026 22:0x, efarmogi stin oloklirwsi kathe stoixeiou; ROLO THERMICCO P02 22:18: (2) odigos ena swma ana pleyra, (8) elegxos kleistou swmatos / ogkou / diatomis se kathe ektelesi; YLIKA (12) vima 1 22:54: anagnwsi KYRIO 42 ylika, protasi onomatwn _CLAUDE/YLIKA_PROTASH_ONOMATWN_2026-12-15.md pros egkrisi, vima 2 meta tin egkrisi; 23:1x E2-E4 apo elegxo montelou (ylika_e2e4_probe_c4d.py, ylika_e2e4b_probe_c4d.py): MPLE = eswterikes epifaneies profil -> ANQRAKI, PERIMETRIKO_2 = diaxwristiko, PERIMETRIKO = sfragistiko akris (EN 1279), DAPEDO_1-6 kryfa kai 97 tis ekato kalymmena -> protasi svisimatos; VIMA 2 EGINE 23:19 (egkrisi 23:13, ylika_vima2_c4d.py): KTIRIO_KOLOKYQA/BIBLIOQHKH_YLIKWN/YLIKA_KOLOKYQA_P01.c4d 39 ylika + 7 yfes (tex, latinika), KYRIO mia anairesi: 34 metonomasies, MPLE -> ANQRAKI, 6 DAPEDO + ylika MPLE / DAPEDO svistikan, elegxos OK, Ctrl+S o Giorgos; scripts koufwmata / onomatologia / ylika / kouf_lib enimerwthikan; 23:2x 75 adeies etiketes ylikou (tzamia parapetou, Polygon Selection.1) svistikan, ylika_adeies_etiketes_c4d.py, mia anairesi, etiketes 4202 -> 4127; 23:3x elegxos kalypsis ylikwn (ylika_kalypsi_c4d.py): 75 tzamia parapetou -> YAL_TZAMI_PARAPETWN se olo to antikeimeno, menoun 40 SYSTHMA_TZAMIWN me 204 perimetrikes epifaneies xwris yliko (pithanws lastixa tzamiou) -> KOYF_LASTIXA ws vasi (egkrisi 23:33, ylika_lastixa_tzamiwn_c4d.py, mia anairesi, akalypta 8160 -> 0); neos elegxos olou tou KYRIOY: 0 epifaneies xwris yliko)",
+  "egxeiridio 77; kanones_parametroi.json VIVLIOTHIKI_KANONAS; scripts/kouf_lib_ideal4000_c4d.py, scripts/rolo_thermicco_c4d.py, scripts/ylika_vivliothiki_probe_c4d.py, scripts/leptomereies/gen_*.py"
+ ]
+}

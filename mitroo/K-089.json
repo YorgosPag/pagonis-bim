@@ -1,0 +1,44 @@
+{
+ "kwdikos": "Κ-089",
+ "egxeiridio": "§89",
+ "nk_plan": "123",
+ "json": "EKDOSEIS_SEMVER",
+ "titlos": "Αρίθμηση εκδόσεων κατά Semantic Versioning (ΜΕΙΖΟΝ.ΕΛΑΣΣΟΝ.ΔΙΟΡΘΩΣΗ)",
+ "keimeno": "Σελίδες, κοινό ύφος, κοινή βιβλιοθήκη και καθολικά scripts αριθμούνται ΜΕΙΖΟΝ.ΕΛΑΣΣΟΝ.ΔΙΟΡΘΩΣΗ· η σελίδα ελέγχων συνεχίζει από το 45.0.0.",
+ "simeia": [
+  "1 Αρίθμηση ΜΕΙΖΟΝ.ΕΛΑΣΣΟΝ.ΔΙΟΡΘΩΣΗ (Semantic Versioning 2.0.0) σε κάθε σελίδα του γραφείου, στο κοινό ύφος, στην κοινή βιβλιοθήκη και στα καθολικά scripts.",
+  "2 ΜΕΙΖΟΝ (1ο νούμερο): αλλαγή που σπάει τη συμβατότητα — δομή δεδομένων, σύνδεσμοι, τρόπος δουλειάς.",
+  "3 ΕΛΑΣΣΟΝ (2ο): νέα λειτουργία που δεν χαλάει τα παλιά (π.χ. κουμπί 3D, πίνακας διαμερισμάτων).",
+  "4 ΔΙΟΡΘΩΣΗ (3ο): διόρθωση λάθους ή νέα δεδομένα / νούμερα χωρίς νέα λειτουργία (με ετικέτα «ΝΟΚ» / «Εμπορικά» όταν άλλαξαν νούμερα).",
+  "5 Μετάβαση: η σημερινή έκδοση 45 της σελίδας ελέγχων γίνεται 45.0.0, για να μένει σωστή η σειρά στο ιστορικό εκδόσεων· η επόμενη ακολουθεί τον κανόνα (το κουμπί 3D → 45.1.0). Το κοινό ύφος είναι ήδη 1.0.0.",
+  "6 ΕΚΔΟΣΕΙΣ.json: το «v» γίνεται κείμενο «ΜΕΙΖΟΝ.ΕΛΑΣΣΟΝ.ΔΙΟΡΘΩΣΗ»· η ταξινόμηση γίνεται με τα τρία νούμερα (nok_fylla.py ekdoseis_selidas)· η σελίδα δείχνει «Έκδοση 45.1.0»."
+ ],
+ "entoli": {
+  "pote": "16/12/2026 13:2x",
+  "frasi": "«Αυτό αξίζει να το βάζουμε στις ιστοσελίδες, ναι ή όχι.» · «… με τα τρία νούμερα θα το κάνουμε ή όχι.» → «Ναι, βάλ' το.»"
+ },
+ "vasi": "Semantic Versioning 2.0.0 · ISO 19650-2 · §88 Σ14",
+ "pedio": "όλες οι σελίδες, το κοινό ύφος, η κοινή βιβλιοθήκη, τα καθολικά scripts",
+ "ekdosi": 1,
+ "katastasi": "ΕΓΚΕΚΡΙΜΕΝΟΣ",
+ "antikathista": [
+  "ακέραιος αριθμός έκδοσης σελίδας (v1…v45)"
+ ],
+ "antikathistatai_apo": null,
+ "istoriko": [
+  {
+   "ekdosi": 1,
+   "pote": "16/12/2026 13:2x",
+   "allagi": "νέος κανόνας (Γιώργος, φωνή)"
+  }
+ ],
+ "_egx": {
+  "morfi": "keimeno",
+  "epikefalida": "Αρίθμηση εκδόσεων κατά Semantic Versioning (ΜΕΙΖΟΝ.ΕΛΑΣΣΟΝ.ΔΙΟΡΘΩΣΗ) — καθολικός κανόνας (Γιώργος 16/12/2026, φωνή)"
+ },
+ "_nk_plan": [
+  "EKDOSEIS SEMVER (K-089, egx. 89): selides, koino yfos, koini vivliothiki kai katholika scripts me MAJOR.MINOR.PATCH (Semantic Versioning 2.0.0); MAJOR = spaei ti symvatotita, MINOR = nea leitourgia, PATCH = diorthwsi / nea noumera; i selida elegxwn synexizei apo to 45.0.0 (koumpi 3D -> 45.1.0); EKDOSEIS.json v = keimeno, taxinomisi me ta 3 noumera",
+  "EFARMOSTIKE (16/12/2026 14:0x) - selida 45.1.0; ekdoseis.py, ergo_js_enimerosi.py, anafora_elegxon.py, eidopoiisi_ekdosis.ps1 (Kleidi-Ekdosis)",
+  "egxeiridio 89; kanones_parametroi.json EKDOSEIS_SEMVER; Giorgos 16/12/2026 13:2x"
+ ]
+}

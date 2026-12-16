@@ -1,0 +1,1059 @@
+[
+ {
+  "grammi": [
+   "01",
+   "Kanonas koufwmatwn: telaro 3 ek. mesa, epistrofi EPS 3 ek., mia marmaropodia me nerostalakti, monofylla ews ~1 m apo to idio diplo me tentoma",
+   "ETOIMO",
+   "kouf_antikatastasi.py, kouf_egkopi.py, kouf_egkopi2.py, lampades.py, enotita 28/29"
+  ],
+  "esoxi": 1
+ },
+ {
+  "grammi": [
+   "02",
+   "O elegktis: ola ta elegxima mazi",
+   "ETOIMO",
+   "pgh.nk_elegxos()"
+  ],
+  "esoxi": 1
+ },
+ {
+  "grammi": [
+   "03",
+   "Katharismos protypou koufwmatwn sti vivliothiki (palies etiketes, mple, monofyllo protypo xwris kolona)",
+   "SXEDIO",
+   "ALUPLAST_IDEAL_4000.c4d, enotita 17"
+  ],
+  "esoxi": 1
+ },
+ {
+  "grammi": [
+   "04",
+   "Prodiagrafi DXF apo Tekton (layers, kleistes polygrammes, diastaseis anoigmatwn)",
+   "PRODIAGRAFI",
+   "enotita 29 - syzitisi me ton sxediasti"
+  ],
+  "esoxi": 1
+ },
+ {
+  "grammi": [
+   "05",
+   "Arxeio-protypo C4D (skeletos, 20 layers, ylika, vivliothiki koufwmatwn)",
+   "SXEDIO",
+   "synafeia.py syn_skeleton/syn_layers + vivliothikes"
+  ],
+  "esoxi": 1
+ },
+ {
+  "grammi": [
+   "06",
+   "Kentriko script me stathera bimata kai stasi gia egkrisi meta apo kathe bima",
+   "MERIKO",
+   "NK_SETTINGS BHMATA + nk_elegxos meta apo kathe bima"
+  ],
+  "esoxi": 1
+ },
+ {
+  "grammi": [
+   "07",
+   "Typikos orofos: enas teleios, antigrafo, meta mono oi diafores",
+   "SXEDIO",
+   "enotita 29"
+  ],
+  "esoxi": 1
+ },
+ {
+  "grammi": [
+   "08",
+   "Stathero set kamerwn kai fwtismou gia render (kai kameres elegxou ana typo koufwmatos)",
+   "SXEDIO",
+   "NK_SETTINGS KAMERES"
+  ],
+  "esoxi": 1
+ },
+ {
+  "grammi": [
+   "09",
+   "Aytomati prometrisi ana layer se Excel",
+   "SXEDIO",
+   "enotita 20/24"
+  ],
+  "esoxi": 1
+ },
+ {
+  "grammi": [
+   "10",
+   "Parametrika fylla emvadou NOK (egxrwma layers pano stis katopseis DXF tou Tekton, synola, senaria)",
+   "MERIKO",
+   "nok.py + nok_fylla.py (Python 3 sto workspace) -> _CLAUDE\\FYLLA_NOK"
+  ],
+  "esoxi": 1
+ },
+ {
+  "grammi": [
+   "11",
+   "Simeiwma telous syneddrias",
+   "ETOIMO",
+   "pgh.nk_shmeiwma()"
+  ],
+  "esoxi": 1
+ },
+ {
+  "grammi": [
+   "12",
+   "Instances gia osa epanalamvanontai (koufwmata, kagkela, spot, ydrorroes)",
+   "SXEDIO",
+   "enotita 29"
+  ],
+  "esoxi": 1
+ },
+ {
+  "grammi": [
+   "13",
+   "Elegxos geometrias (anoixta plegmata, akmes 3+, dipla polygwna, dipla antikeimena; diaperaseis kai aiwroumena ekremoun)",
+   "MERIKO",
+   "geometria_elegxos.py -> _CLAUDE\\geometria_elegxos.txt"
+  ],
+  "esoxi": 1
+ },
+ {
+  "grammi": [
+   "14",
+   "KENAK apo to montelo (U kai emvada kelyfous ana prosanatolismo)",
+   "SXEDIO",
+   "enotita 29"
+  ],
+  "esoxi": 1
+ },
+ {
+  "grammi": [
+   "15",
+   "Antallagi me ton statiko (DXF kannavou -> jylotypoi piso)",
+   "SXEDIO",
+   "enotita 21/29"
+  ],
+  "esoxi": 1
+ },
+ {
+  "grammi": [
+   "16",
+   "Pinakas koufwmatwn (kwdikos K1.. me anoigma, podia, fylla, rolo) pou odigei ton dimiourgo",
+   "SXEDIO",
+   "enotita 29"
+  ],
+  "esoxi": 1
+ },
+ {
+  "grammi": [
+   "17",
+   "Arxeio parametrwn ktiriou (ypsi orofwn, paxi, ETICS, epistrofi, marmaro)",
+   "MERIKO",
+   "NK_SETTINGS KTIRIO"
+  ],
+  "esoxi": 1
+ },
+ {
+  "grammi": [
+   "18",
+   "Vivliothiki ylikwn se jexwristo arxeio (onomata, prothemata, kwdikoi, xwris alpha)",
+   "SXEDIO",
+   "enotita 28"
+  ],
+  "esoxi": 1
+ },
+ {
+  "grammi": [
+   "19",
+   "Texnika mathimata syneddrias (sg/latinika, MCOMMAND_DELETE, tentoma, aktines, paths, konsola)",
+   "ETOIMO",
+   "enotita 29"
+  ],
+  "esoxi": 1
+ },
+ {
+  "grammi": [
+   "20",
+   "Monofyllo protypo sti vivliothiki (oxi apo diplo, xwris egkopes)",
+   "SXEDIO",
+   "me to 03"
+  ],
+  "esoxi": 1
+ },
+ {
+  "grammi": [
+   "21",
+   "Portes kai mpalkonoportes apo tin idia seira, me katwfli, kai eswterikes portes se diko tous layer",
+   "SXEDIO",
+   "enotita 29"
+  ],
+  "esoxi": 1
+ },
+ {
+  "grammi": [
+   "22",
+   "Eswterika teleiwmata lampadwn (sovas, eswteriki podia ana thesi koufwmatos)",
+   "SXEDIO",
+   "enotita 29"
+  ],
+  "esoxi": 1
+ },
+ {
+  "grammi": [
+   "23",
+   "Render elegxou meta apo kathe bima (kontina ana typo)",
+   "MERIKO",
+   "renders kouf_*"
+  ],
+  "esoxi": 1
+ },
+ {
+  "grammi": [
+   "24",
+   "Perivallon oikopedou gia render (edafos, pezodromio, geitonikoi ogkoi)",
+   "SXEDIO",
+   "enotita 29"
+  ],
+  "esoxi": 1
+ },
+ {
+  "grammi": [
+   "25",
+   "Ypenthymisi Ctrl+S kai syntomo simeiwma meta apo kathe gyro",
+   "ETOIMO",
+   "pgh.nk_shmeiwma()"
+  ],
+  "esoxi": 1
+ },
+ {
+  "grammi": [
+   "26",
+   "Ktirio B stin idia arxi syntetagmenwn: koinos armos sto DXF x -28.1, koini pilotis",
+   "SXEDIO",
+   "enotita 29"
+  ],
+  "esoxi": 1
+ },
+ {
+  "grammi": [
+   "27",
+   "Oikopedo kai edafos apo to topografiko: pezodromia, rampa, mprostinos kipos, oria",
+   "SXEDIO",
+   "enotita 29 (mazi me to 24)"
+  ],
+  "esoxi": 1
+ },
+ {
+  "grammi": [
+   "28",
+   "Ypogeio: o anelkystiras jekinaei apo ekei",
+   "SXEDIO",
+   "enotita 29"
+  ],
+  "esoxi": 1
+ },
+ {
+  "grammi": [
+   "29",
+   "Aytomatoi elegxoi kanonismou ana xwro: stithaia >=1.00, fwtismos, aerismos, platos thyrwn (AmeA), thalamos anelkystira, pyrasfaleia klimakostasiou",
+   "SXEDIO",
+   "enotita 29D (pososta kai oria mono apo ton isxyonta kanonismo, me pigi)"
+  ],
+  "esoxi": 1
+ },
+ {
+  "grammi": [
+   "30",
+   "Mathimata Kolokytha ws aytomatoi elegxoi: mple parathyra, alpha, diples etiketes, diples marmaropodies, lampades xwris monwsi (etoima sto nk_elegxos 3/4/9/10/11), lojo gyali (ekremei)",
+   "MERIKO",
+   "pgh.nk_elegxos()"
+  ],
+  "esoxi": 1
+ },
+ {
+  "sxolio": " # 13/12/2026 (Giorgos: \"na enimerwsoume plirws kai to katholiko script kai to egxeiridio\")"
+ },
+ {
+  "grammi": [
+   "31",
+   "DWG ana orofo me to protypo layers (NCS/AIA), filtra layers, kentriko arxeio me XREF overlay, layer states, nomiki vasi stin perigrafi kathe layer",
+   "ETOIMO",
+   "autocad_orofos.py (+ KENTRIKO), enotita 36"
+  ],
+  "esoxi": 1
+ },
+ {
+  "grammi": [
+   "32",
+   "Kleisto patari apothikis (Kwd. 206 par. 6 kth): toixoi 10, porta 0.70x2.20, preki, portaki, Knauf UA 100/40/2 ana <=0.40 se gwnies L50x50x5, OSB/3 18, gypsosanida 12.5",
+   "ETOIMO",
+   "patari_c4d.py (PAT_SETTINGS), patari_ypologismos.py, enotita 37"
+  ],
+  "esoxi": 1
+ },
+ {
+  "grammi": [
+   "33",
+   "Koinos kwdikos stoixeiou (PAT-nn) idios se arxeio ergou, C4D (onoma + User Data), DWG (layer, etiketa, yperSyndesmos) kai tefxos",
+   "ETOIMO",
+   "KLEISTA_PATARIA + autocad_orofos.py + patari_c4d.py, enotita 37"
+  ],
+  "esoxi": 1
+ },
+ {
+  "grammi": [
+   "34",
+   "Prwta to montelo, meta ta eggrafa: renders kai geometria apo antigrafo skinis, katopsi/tomes me kopsimo tis geometrias, tefxos PDF",
+   "ETOIMO",
+   "render_patari.py, patari_sxedia.py, patari_teuxos.py, enotita 37"
+  ],
+  "esoxi": 1
+ },
+ {
+  "grammi": [
+   "35",
+   "Enotita \"Pros elegxo\" (ti perimenei elegxo/egkrisi, apo poion, arxeio, katastasi), email ston elegkti mono proxeiro",
+   "ETOIMO",
+   "ISTORIKO 8a, KATASTASH ERGOY 3a"
+  ],
+  "esoxi": 1
+ },
+ {
+  "sxolio": " # 13/12/2026 apogeyma (Giorgos 14:16: 'na kataxwrithei kai sto katholiko script'): enotites 35 B, 38-48"
+ },
+ {
+  "grammi": [
+   "36",
+   "Kyria sxedia katopsis DWG A-FPnn: vasi Tekton + mono egkekrimenes allages me synnefo anatheorisis; oi elegxoi NOK diavazoun to DWG",
+   "ETOIMO",
+   "autocad_katopsi.py, enotita 38"
+  ],
+  "esoxi": 1
+ },
+ {
+  "grammi": [
+   "37",
+   "Koines syntetagmenes: topiko systima sxediwn + Helmert 2D se EGSA 87 (shared coordinates), topografiko se DWG",
+   "ETOIMO",
+   "georef.py (GEOREF), enotita 39"
+  ],
+  "esoxi": 1
+ },
+ {
+  "grammi": [
+   "38",
+   "Elegxos NOK mesa sto AutoCAD: egxrwma layers kai entoli NOK me ta idia keimena kai tin idia nomiki vasi me ti selida",
+   "ETOIMO",
+   "autocad_nok.py + autocad_nok.lsp, enotita 40"
+  ],
+  "esoxi": 1
+ },
+ {
+  "grammi": [
+   "39",
+   "Thermoprosopsi ana orofo (oria ana plaka, dentro ana orofo, epistrofes lampadwn)",
+   "ETOIMO",
+   "etics_orofoi.py (EO_SETTINGS), enotita 41"
+  ],
+  "esoxi": 1
+ },
+ {
+  "grammi": [
+   "40",
+   "Elegxos sympiwsis kyriwn DWG me ta DXF tou Tekton: ekdosi 2 = sygkrisi GEWMETRIAS (kalypsi, anoxi 1 xil.), anexartiti apo ti morfi tou protypou (lampades, gemismata, allagi layer); diafores me xontri grammi, morfi protypou se FMT-*",
+   "ETOIMO (ekd. 2, 14/12/2026 00:17)",
+   "sygkrisi_dwg_tekton.py + (pgh-batch-cmp), enotita 42"
+  ],
+  "esoxi": 1
+ },
+ {
+  "grammi": [
+   "41",
+   "Emporiko embado (mikto + ETICS, ekdosi 2) xwrista apo ta oria NOK",
+   "ETOIMO",
+   "nok_fylla.py emporiko(), EMPORIKO, enotita 43"
+  ],
+  "esoxi": 1
+ },
+ {
+  "grammi": [
+   "42",
+   "Anafora allagwn se kathe perasma DWG -> selida (kathe allagi katopsis kai kathe noumero, me metonomasies)",
+   "ETOIMO",
+   "allages_perasma.py, enotita 44"
+  ],
+  "esoxi": 1
+ },
+ {
+  "grammi": [
+   "43",
+   "Katopseis DWG mesa sto C4D apo mia pigi + koumpi ananewsis",
+   "ETOIMO",
+   "katopseis_dwg_data.py, katopseis_ananeosi.py, enotita 45"
+  ],
+  "esoxi": 1
+ },
+ {
+  "grammi": [
+   "44",
+   "Ejwportes diamerismatwn sto C4D (kopsimo toixou xwris svisimo polygwnwn, DOKIMI/EFARMOGI/ELEGXOS)",
+   "ETOIMO orofoi 1-4 (A1/A2/A3/A4, 13/12/2026 23:01); 5-6 ekkremei (PORT-01..05)",
+   "exoporta_c4d.py (EXO_ALL, EXO_IDS, UPPER, THRESH_MODE), exoporta_probe_c4d.py, enotita 46; ISTORIKO 15"
+  ],
+  "esoxi": 1
+ },
+ {
+  "grammi": [
+   "45",
+   "Koinos toixos klimakostasiou: domisi analogika sta diamerismata tou idiou ktiriou kai orofou; lithosomata kai emporiko = koinoxrista",
+   "ETOIMO",
+   "nok_fylla.py, KOINA_TOIXOI_DOMISI, enotita 35 B"
+  ],
+  "esoxi": 1
+ },
+ {
+  "grammi": [
+   "46",
+   "Mitrwo akinitwn: enas kwdikos ana akinito pantou (idios me tin efarmogi Pagonis), etiketes sta DWG, CSV/JSON me ta nea embada",
+   "ETOIMO",
+   "AKINITA, nok_fylla.py mitroo(), autocad_katopsi.py --etiketes, enotita 47"
+  ],
+  "esoxi": 1
+ },
+ {
+  "grammi": [
+   "47",
+   "Kentriko DWG = XREF stis kyries katopseis A-FPnn; sygkrisi me to montelo ws xexwristo XREF montelou",
+   "MERIKO",
+   "autocad_orofos.py kentriko(), enotita 36 - leipoun XREF montelou (ISTORIKO 8 AQ) kai C-TOPO"
+  ],
+  "esoxi": 1
+ },
+ {
+  "grammi": [
+   "48",
+   "Idiwtiki selida elegxwn gia tous synergates + aytomato anevasma kathe 10 lepta me arxeio katastasis kai dixtyi asfaleias",
+   "ETOIMO",
+   "C:\\pagonis-elegxoi (sygxronismos.mjs), enotita 48"
+  ],
+  "esoxi": 1
+ },
+ {
+  "grammi": [
+   "49",
+   "Eswteriki skala mezonetas: xwros skalas me platyskala/diadromous (kanonas A), se oles tis stathmes, kai i skala oxi mesa se louto",
+   "MERIKO",
+   "nok_fylla.py skala_xwros(), SKALA_XWROS, enotita 35 B - platyskalo panw epipedou: sxedio DWG (ISTORIKO 8 AK)"
+  ],
+  "esoxi": 1
+ },
+ {
+  "grammi": [
+   "50",
+   "Sofita sti selida: diko tis epipedo (roz), grammi ypologismou, meridio ana mezoneta; A-NOK layer A-AREA-NOK-SOFI",
+   "ETOIMO",
+   "nok_fylla.py sofita_merides(), autocad_nok.py LAYER_OF, enotita 27"
+  ],
+  "esoxi": 1
+ },
+ {
+  "grammi": [
+   "51",
+   "Sofita ana ktirio (SOFITES): kathe ktirio me to 1/2 tou dikou tou ypokeimenou, miktos orofos (domisi + sofita), A-NOK SOFI kai sta dyo",
+   "ETOIMO",
+   "nok_fylla.py sofites(), is_sof(), wx_sof(), sofita_merides(); enotita 27"
+  ],
+  "esoxi": 1
+ },
+ {
+  "grammi": [
+   "52",
+   "Ekdosi selidas + istoriko ekdosewn (ELEGXOI/EKDOSEIS.json -> ergo.js ekdosi/ekdoseis)",
+   "ETOIMO",
+   "nok_fylla.py ekdoseis_selidas(), elegxoi_viewer.html .ver/#vd; enotita 48"
+  ],
+  "esoxi": 1
+ },
+ {
+  "grammi": [
+   "53",
+   "Olokliri eswteriki skala + platyskalo afixis (platos = vathos = platos skalas) sto panw epipedo: PROTASI se xwristo sxedio, meta A-FP me kwdiko PLT-nn kai synnefo",
+   "ISXYEI (13/12/2026 18:46)",
+   "skales_platyskala.py -> protasi; egkrisi -> ergo SKALES_PLT (polygwna, mm) + SKALES_PLT_KOPES -> autocad_katopsi.py --plt (layer A-AREA-STRS kwdikos 251 + synnefo + kopes) -> nok_fylla plt_polys() enwnei me ti skala; i skala oxi se allo xwro me onoma; platyskalo oxi an anoigei porta; enotita 35 B"
+  ],
+  "esoxi": 1
+ },
+ {
+  "grammi": [
+   "54",
+   "Eidopoiisi twn 4 se nea ekdosi tis selidas: OXI email apo to pagonisenerg (Giorgos 13/12/2026 18:5x, to vlepei to logistirio); protasi Telegram bot (dwrean), kwdikos mono me DPAPI",
+   "ISXYEI (Telegram 13/12/2026 20:05)",
+   "EIDOPOIISI/eidopoiisi_ekdosis.ps1 (Telegram, token mono DPAPI); egxeiridio 48"
+  ],
+  "esoxi": 1
+ },
+ {
+  "grammi": [
+   "55",
+   "Omada ergou sti selida elegxwn: onoma, idiotita, tilefwno, email, fotografia (keno plaisio xwris fotografia)",
+   "ISXYEI",
+   "ergo OMADA/OMADA_DIR -> nok_fylla omada_selidas() -> ergo.js omada -> viewer #team; egxeiridio 48"
+  ],
+  "esoxi": 1
+ },
+ {
+  "grammi": [
+   "56",
+   "KANONAS GRAFEIOU (Giorgos 13/12/2026 20:23): to grafeio douleyei opws ta megala grafeia tou kosmou; OLA ta sxedia/protypa me vasi ta ISO, tipote proxeiro; prwta vriskoume to sxetiko ISO, meta sxediazoume; elliniki diataxi me pigi tis",
+   "ISXYEI",
+   "AUTOCAD/PROTYPO_AR/PRODIAGRAFES (par. 9-11); egxeiridio 49; mnimi (preferences)"
+  ],
+  "esoxi": 1
+ },
+ {
+  "grammi": [
+   "57",
+   "Protypo AR fasi 1: omada grammwn ISO 128-2 (1:100 0.18/0.35/0.70, 1:50 0.25/0.50/1.00), onomastika styl + STB 100/50, typoi ISO128-xx.y, lampades sta anoigmata (ISO 7519), gemismata kolones mayro / toixopoiia gkri (ISO 128-3, piso apo tis grammes), toixoi <=0.15 -> A-WALL-INTR, katharismos, styl diastasewn PGH-ISO (ISO 129-1)",
+   "A-FP00-06 DXF (13/12/2026 23:20, idia noumera); DWG 14/12/2026 00:00 (elegxos epistrofis idios)",
+   "scripts/autocad_protypo.py, protypo_proepiskopisi.py; PROTYPO_AR/DOKIMI_FASI1; egxeiridio 49"
+  ],
+  "esoxi": 1
+ },
+ {
+  "grammi": [
+   "58",
+   "Anafora elegxwn PDF/A-2b (ISO 19005-2) se kathe nea ekdosi: exwfyllo (arithmos ISO 19650 ...-CA-A-0001, katastasi S2, omada), synopsi, kathe orofos me katopsi + pinakes, nomiki vasi, istoriko; arxeio ana ekdosi; fakelos EXAGOGI exw apo to ELEGXOI",
+   "ETOIMO (13/12/2026 20:55; dianomi pros apofasi)",
+   "scripts/anafora_elegxon.py + anafora_elegxon.html; egxeiridio 48"
+  ],
+  "esoxi": 1
+ },
+ {
+  "grammi": [
+   "59",
+   "Organosi grafeiou opws ta megala grafeia: (1) koino perivallon dedomenwn ISO 19650 (onomata + katastaseis arxeiwn WIP/Shared/Published/Archive) AMESWS; (2) mitrwo sxediwn + diavivastika, (4) BIM/IFC ISO 16739 + elegxos sygkrousewn, (5) vivliothikes grafeiou = amesa; (3) poiotita ISO 9001, (6) sxedio ektelesis ana ergo = ekkremotites",
+   "APOFASI (13/12/2026 20:33-20:34)",
+   "PRODIAGRAFES AR par. 12.1"
+  ],
+  "esoxi": 1
+ },
+ {
+  "grammi": [
+   "60",
+   "Enaio skyrodema: stoixeia idiou ylikou (kolones, toixeia, dokoi) = ena perigramma + ena gemisma, xwris grammes enwsewn (S-COLS-JNT mi ektypwsimo), xwris epikalypseis; se DWG kai sto montelo/selida",
+   "A-FP00-06 DXF (13/12/2026 23:20); DWG 14/12/2026 00:00",
+   "autocad_protypo.py gemismata(); PRODIAGRAFES par. 12.2"
+  ],
+  "esoxi": 1
+ },
+ {
+  "grammi": [
+   "61",
+   "Stathera oria akinitwn (area plans, ISO 9836): kleistes polygrammes A-AREA-UNIT 252 / A-AREA-COMN 253 / A-AREA-SEMI 254 / A-AREA-STRS-SPCE 255 (+ A-AREA-STRS 251) me XDATA PGH_AREA (KODIKOS, OROFOS, EPIPEDO, embado, KATASTASI, RING) mesa stis kyries katopseis A-FPnn; o elegxos NOK kai to emporiko metroun panw sta oria, i morfi tou sxediou den allazei noumera; allagi mono me ORI-nn + synnefo + egkrisi; elegxos symfwnias me to egkekrimeno JSON (ORIA_TOL 0.01)",
+   "ISXYEI (13/12/2026 22:52 / 23:12)",
+   "oria_syllogi.py, oria_diamerismaton.py, oria_eisagogi.py, oria_kolones.py, oria_koina_oria.py, oria_sygkrisi.py, oria_eikones.py; nok_fylla.py oria_synthesi/oria_orofou/oria_egkekrimena/oria_elegxoi; ergo ORIA_*; AUTOCAD/ORIA_AKINITWN_<ERGO>.json; egxeiridio 50"
+  ],
+  "esoxi": 1
+ },
+ {
+  "grammi": [
+   "62",
+   "Kanonas 1: koinoxristos toixos klimakostasiou = MONO o,ti akoumpa ti skala (NOK 11 par. 6d; YPEKA Tefxos Texnikwn Odigiwn NOK 12/2012 s. 13: toixos pou perivallei to klimakostasio); to ypoloipo kommati toixou prosopsis anikei sto diamerisma",
+   "ISXYEI (13/12/2026 21:56 / 22:52)",
+   "nok_fylla.py, oria_diamerismaton.py; egxeiridio 35 B, 50"
+  ],
+  "esoxi": 1
+ },
+ {
+  "grammi": [
+   "63",
+   "Kolona komvou: kopi stin proektasi tou axona tis mesotoixias (enas axonas mesa stin kolona, mikos kata ton axona <= 0.60; dyo axones = tetartimorio); toixos pros skala i pros ta exw olos sto diamerisma",
+   "ISXYEI (13/12/2026 22:52)",
+   "oria_diamerismaton.py, oria_kolones.py; ergo ORIA_ALLAGES (ORI-01, ORI-02); egxeiridio 50"
+  ],
+  "esoxi": 1
+ },
+ {
+  "grammi": [
+   "64",
+   "Seira se kathe neo ktirio: PRWTA stathera oria (egkrisi), META i morfi twn sxediwn (protypo AR); kathe allagi morfis pernaei mono an o elegxos dinei AKRIBWS ta idia noumera (ana akinito, emporiko, mitrwo), me dokimi se antigrafa prin ta kyria",
+   "ISXYEI (13/12/2026 23:12)",
+   "egxeiridio 49, 50"
+  ],
+  "esoxi": 1
+ },
+ {
+  "grammi": [
+   "65",
+   "Dapeda: teliko (plakaki, laminate) kai endodapedio DEN pernoun katw apo kanenan toixo, toixio i kolona - to touvlo pataei stin plaka (R1); katwkasi ejwportas = marmaro 3 ek. +7..+10, apo katw endodapedio +0..+7 (R2); katwkasia eswterikwn thyrwn MAZI me tis eswterikes portes (vivliothiki)",
+   "ISXYEI (13/12/2026 23:23, orofoi 1-4)",
+   "egxeiridio 8; dapeda_c4d.py"
+  ],
+  "esoxi": 1
+ },
+ {
+  "grammi": [
+   "66",
+   "Diorthwsi dapedwn me ypologismo: probe (C4D, anagnwsi) -> diorthwsi (python3 + shapely ston ypologisti: nea geometria, anafora, katopsi PNG) -> C4D DOKIMI / EFARMOGI (1 anairesi) / ELEGXOS -> anexartitos 2os elegxos",
+   "ETOIMO (13/12/2026 23:23)",
+   "dapeda_probe_c4d.py, dapeda_diorthwsi.py, dapeda_c4d.py, dapeda_analysi.py; _CLAUDE/DAPEDA_C4D; egxeiridio 51"
+  ],
+  "esoxi": 1
+ },
+ {
+  "grammi": [
+   "67",
+   "Pigi sxediwn: kyria DWG A-FP (onomata xwrwn, toixoi, portes); ta DXF tou Tekton mono arxeio, oute gia onomata",
+   "ISXYEI (13/12/2026 23:11)",
+   "egxeiridio 1, 8; ISTORIKO 2"
+  ],
+  "esoxi": 1
+ },
+ {
+  "grammi": [
+   "68",
+   "Mia pigi alitheias = to montelo 3D: roi MONODROMI montelo -> katopseis DWG (ISO 19650); sto C4D ta DWG mono ypovathro elegxou; se kathe diafora apofasizei o Giorgos poio isxyei, kai an isxyei to DWG diorthwnetai prwta to montelo; ta stathera oria (61) den allazoun siwpila",
+   "ISXYEI (13/12/2026 23:29); roi DWG meta ton dromo 2",
+   "ISTORIKO 2; egxeiridio 52"
+  ],
+  "esoxi": 1
+ },
+ {
+  "grammi": [
+   "69",
+   "Sygkrisi montelou <-> kyriwn DWG ana orofo: katalogos diaforwn DIAF-nn (toixoi) / PORT-nn (ejwportes) me stili Apofasi kai sxedia ana orofo; ektos: anoigmata thyrwn, opseis <= 45 ek., lwrides <= 12 ek., dokoi; kwdikoi statheroi se kathe nea ekdosi",
+   "MERIKO (13/12/2026 23:38; i katigoria PORTA-DWG thelei diorthwsi)",
+   "symfwnia_montelou_dwg.py -> _CLAUDE/SYMFWNIA_C4D_DWG; egxeiridio 52"
+  ],
+  "esoxi": 1
+ },
+ {
+  "grammi": [
+   "70",
+   "PROSORINOS kanonas eythygrammisis montelou <-> katopsewn DWG (ligei me tin taytisi): esoterika + voreia/anatoliki opsi = DWG; dytiki/notia opsi = MONTELO (ejwterikoi toixoi, erker, ejwstes, diakosmitika); gwnies = erwtisi; kleklimenes plakes kai ta stoixeia toy montelou (ydrorroes, siphonia, spot, LED, portes, toixopoiies me senaz, ETICS, xrwmata, dapeda) menoun; kriteria lijis metrisima",
+   "ISXYEI PROSORINA (14/12/2026 00:18-00:29); ergaleio vimatos B: PROSXEDIO 14/12 01:2x",
+   "egxeiridio 53; ISTORIKO 15a, 15b; _CLAUDE/PROS_C4D_PARADOSI_0a; scripts/vima_b_protasi.py (zwnes a, tomi +1,10, ORI-nn prosxedio)"
+  ],
+  "esoxi": 1
+ },
+ {
+  "grammi": [
+   "71",
+   "Syntonismos parallilwn syneddriwn (ISO 19650): MIA skytali (mia syneddria kathe fora se montelo / DWG / ypologisti), armodiotites ana arxeio (enas syntaktis), grapti paradosi me md5 kai anoixta themata, statheroi kwdikoi (DIAF/PORT/ORI), apofaseis aytolexei me wra",
+   "ISXYEI (14/12/2026 00:50)",
+   "ISTORIKO 15a; egxeiridio 53"
+  ],
+  "esoxi": 1
+ },
+ {
+  "grammi": [
+   "72",
+   "Erker EKTOS domisis: nomiki vasi Kwdikas 5306/2026 arthro 206 par. 6 ie (kataskeves arthrwn 211, 212, 214) + 211 par. 5 (NOK 11 par. 6 ist + 16 par. 5), StE Ol. 146/2025 sk. 43; PROYPOTHESI: erker entos 211 par. 5 (<= 20% kathe opsis, proexoxi <= 0,80, 5d) - na metraei o elegxos ana opsi",
+   "KANONAS ISXYEI (vasi vrethike 14/12/2026 01:4x; sti selida apo tin ekdosi 41); elegxos 20% ana opsi: PRODIAGRAFI",
+   "egxeiridio 34; ISTORIKO 15b; nok_fylla ERKER_STI_DOMISI = False"
+  ],
+  "esoxi": 1
+ },
+ {
+  "grammi": [
+   "73",
+   "TOIXEIA (feron organismos) METRANE sti domisi opws oi kolones - kai sti metrisi apo to montelo (model_plan: FERWN/TOIXEIA -> COL) kai sta DWG (kwdikos 60); ektos mono oi toixoi plirwsis (lithoswmata, Kwdikas 206 par. 6ith; Egk. 45724/1558/2022)",
+   "ETOIMO (ekdosi 41, 14/12/2026 01:48)",
+   "egxeiridio 35 B; ISTORIKO 15b; scripts/nok_fylla.py model_plan"
+  ],
+  "esoxi": 1
+ },
+ {
+  "grammi": [
+   "74",
+   "AHX kato apo 35% (Kwdikas 197 par. 6, 206 par. 5b/5d/6a): protasi H-nn me stoxo >= 36% (ektos zwnis ORIAKO +-1%) - seira: koufwma/preki stin thesi tou (o lampas den metra), stithaio/kagkelo anti toixou, mikrotero vathos (B <= A/0.72 - P), kleisimo; PRIN apo stithaio ELEGXOS KATEYTHYNSIS: dromos/koinoxrhstos h akalyptos me apostasi >= Delta (piso) / delta (plagio) apo to orio (GEOREF.LOCAL_PLOT); ofelos sto B35 = emvado pou ginetai kanonikos AHX oso yparxei perithwrio sto 40%; prwta oi toixoi idioktisiwn/koufwmata sto montelo",
+   "MERIKO (ergaleio: _CLAUDE/PROSXEDIO_HMIYPAIQRIOI_35/ahx_sim.py; o elegxos kateythynsis den einai aytomatos - ekremei)",
+   "egxeiridio 30 ST kai 30 B.4; ISTORIKO 15b (02:26-02:3x); PROSXEDIO_HMIYPAIQRIOI_35"
+  ],
+  "esoxi": 1
+ },
+ {
+  "grammi": [
+   "75",
+   "Parametrikoi kanones thyrwn / prekiwn / senaz (prosvasimotita AmeA): OLES oi apostaseis sto scripts/kanones_parametroi.json (mia pigi) - thwrakismeni eisodos anoigma 110x220 (katharo >= 90, fyllo 100), eswterikes 100x220 (>= 85, fyllo 90, kai loutra/WC), voithitikes 70x220, preki 20 me edrasi 20 ana pleyra, senaz eswterikwn toixwn sti stathmi twn prekiwn opou o toixos synexizei pio psila; ta scripts diavazoun tis times, allagi timis xwris allagi script",
+   "ISXYEI (14/12/2026 14:04)",
+   "egxeiridio 54; NK_SETTINGS PARAMETROI + NOK THYRES_*; ISTORIKO 14/12 13:49-14:05"
+  ],
+  "esoxi": 1
+ },
+ {
+  "grammi": [
+   "76",
+   "Anelkystiras opws tha kataskeyastei: EN 81-20/50, EN 81-70 (thalamos >= 110x140), yparkto proion (KLEEMANN Kilkis: Design your Lift / Portal), thalamos me kathrepti, mpoutonieres mesa/ejw, rages, mixanismos, freatio apo to (mellontiko) ypogeio; prwta elegxos ypsous korifis (keklimenes plakes 6ou) kai lakkou",
+   "SXEDIO (14/12/2026 13:58, meta to v42)",
+   "ISTORIKO 14/12 13:58"
+  ],
+  "esoxi": 1
+ },
+ {
+  "grammi": [
+   "77",
+   "Stegi: keklimena dokaria STATHERIS diatomis (kato pareia parallili, katakoryfo = YPSOS_DIATOMHS/cos klisis, koilada YPSOS_KOILADAS) kai koryfes toixwn/senaz/prekiwn/toixeiwn/kolonwn akrivws stin kato pareia tis orofis (epafi/keno/dieisdysi apo to json EFARMOGH_STHN_OROFH); to ETICS akolouthei tin kato pareia; STOP se stithaio/stepsi/strwseis/ydrorroes/LED/portes",
+   "ISXYEI (14/12/2026 13:37-13:46; efarmogi 6os 14:27)",
+   "egxeiridio 55; scripts/vima_a6_2_c4d.py; kanones_parametroi.json DOKARIA_STEGHS + EFARMOGH_STHN_OROFH"
+  ],
+  "esoxi": 1
+ },
+ {
+  "grammi": [
+   "78",
+   "Kagkela: gwnies koupastwn kai vasewn me faltsogwnia 45 moires (ejwteriki pareia sto ejwteriko simeio tis gwnias, eswteriki sto eswteriko), xwris egkopi/epikalypsi; ravdos se toixo kovetai stin pareia, ravdos mesa se toixo fevgei",
+   "ISXYEI (14/12/2026 13:39 / 14:52; efarmogi 15:06)",
+   "egxeiridio 56; scripts/vima_a6_4_c4d.py"
+  ],
+  "esoxi": 1
+ },
+ {
+  "grammi": [
+   "79",
+   "Lampades koufwmatwn dipla se plaino toixo/toixeio/kolona: >= PROTIMWMENO (15) kanonika, AYTOMATO_MIN (10) aytomata, ME_EGKRISH_MIN (5) me synnefo kai egkrisi Giorgou, < 5 oxi (allazei to koufwma); elegxos me lista se montelo kai DWG",
+   "ISXYEI (14/12/2026 15:0x)",
+   "egxeiridio 57; kanones_parametroi.json LAMPADES_KOYFWMATWN; efarmogi me Q6-12"
+  ],
+  "esoxi": 1
+ },
+ {
+  "grammi": [
+   "80",
+   "Typos anoigmatos ana xwro: diimereysi/ypnos pros mpalkoni/imiypaithrio/veranta/dwma = mpalkonoporta ws to teliko dapedo me rolo; loytro/WC = parathyro me podia PODIA_APO_TELIKO_DAPEDO (160), adiafanes tzami; ypsi podias/senaz podias/prekiou apo to json",
+   "ISXYEI (14/12/2026 15:14 / 15:19)",
+   "egxeiridio 58; kanones_parametroi.json KOYFWMATA_ANA_XWRO; vima_a6_5_c4d.py (Q6-06); efarmogi me Q6-12"
+  ],
+  "esoxi": 1
+ },
+ {
+  "grammi": [
+   "81",
+   "Imiypaithrios/veranta/dwma pano apo thermaino xwro: anestrammeno dwma me XPS (= dwmatos), plaka ypobibasmeni (stroseis - teliko dapedo + 2), skalopati orofis sti grammi dokariou h psevdorofi, to dapedo tou kyriou xwrou den anevainei; stathmes 0 / -2 / -4, klisi 2%, katwfli <= 2 me grammiko kanali; exwstis provolos me thermodiakopi; elegxos montelou: lista xwrwn me thermaino apo katw",
+   "ISXYEI (14/12/2026 15:31)",
+   "egxeiridio 59; kanones_parametroi.json HMIYPAITHRIOS_PANW_APO_QERMAINOMENO; efarmogi me egx. 51 (dapeda) kai statiki meleti"
+  ],
+  "esoxi": 1
+ },
+ {
+  "grammi": [
+   "82",
+   "Elegxos montelou (mono anagnwsi): gia kathe ekswteriki epistrwsi orofou f ti yparxei apo katw ston f-1 (mono esoteriko = thermaino -> egx. 59; esoteriko kai ekswteriko mazi = sygkrousi montelou -> dapeda egx. 51; eksostis; keno/pylwti); plegma BHMA, lwrides <= LWRIDA apo to json; trexei meta ta dapeda kai meta apo kathe allagi katopsis me esoxi",
+   "ISXYEI (14/12/2026 15:43)",
+   "egxeiridio 59; kanones_parametroi.json HMIYPAITHRIOS_PANW_APO_QERMAINOMENO.ELEGXOS_MONTELOU; scripts ypokeimenoi_probe_c4d.py"
+  ],
+  "esoxi": 1
+ },
+ {
+  "grammi": [
+   "83",
+   "Prostasia apo ptwsi: kathe akmi eksosti/imiypaithriou/vatou dwmatos/klimakas se toixo h me kagkelo/tzami/stithaio se olo to mikos, ypsos >= 100 apo teliko dapedo, sympages <= 120, keno ravdwn <= 10, xwris klimaka anodou; aytomatos elegxos kagkela_probe_c4d.py me synnefa",
+   "ISXYEI (14/12/2026 15:4x)",
+   "egxeiridio 60; kanones_parametroi.json PROSTASIA_APO_PTWSH; Ktiriodomikos (B 3985/2023) arthro 13"
+  ],
+  "esoxi": 1
+ },
+ {
+  "grammi": [
+   "84",
+   "Strwseis kathe stoixeiou ws dedomena (kwdikos synthesis -> ylika, paxi, seira; UserData SYNTHESH sto montelo); tomes 1:50/1:20 kai leptomereies 1:20/1:10/1:5 vgainoun apo to montelo",
+   "ISXYEI (14/12/2026 15:46) - fylla me tis pinakides",
+   "egxeiridio 61; kanones_parametroi.json STRWSEIS_STOIXEIWN; ISO 19650 / ISO 16739 / ISO 5455"
+  ],
+  "esoxi": 1
+ },
+ {
+  "grammi": [
+   "85",
+   "Nees parametroi mono sto kanones_parametroi.json (oudetero JSON gia Python kai Nestor App); oi palies metaferontai meta ti v42 me elegxo oti den allazei kanena apotelesma",
+   "ISXYEI (14/12/2026 15:4x) - metafora meta ti v42",
+   "egxeiridio 62; kanones_parametroi.json PARAMETROI_SE_JSON"
+  ],
+  "esoxi": 1
+ },
+ {
+  "grammi": [
+   "86",
+   "Eniaia stathmi ypobibasmou: synexis ekswteriki epifaneia (imiypaithrios + eksostis) me klisi ws tin eleytheri akri -> MIA stathmi plakas se oli tin epifaneia (i megalyteri apaitisi), oxi skalopati mesa; elegxos xamilou simeiou (>= 17.5 me PIR 7 [89], prin 20 me XPS / >= 10 xwris); i monwsi ws ti grammi thermodiakopis; eksostis me thermodiakopi me ypsometriki diafora; o xwros apo katw xamilwnei (anafora ypsous), dokaria opsis kratoun tin kato pareia (statikos); lwrida plakas katw apo toixous orofou; zwnes < 40 enwnontai, lwrides < 70 fevgoun",
+   "ISXYEI (14/12/2026 16:46)",
+   "egxeiridio 59 A; kanones_parametroi.json HMIYPAITHRIOS_PANW_APO_QERMAINOMENO.ENIAIA_STATHMH; scripts/ypob_ypologismos.py"
+  ],
+  "esoxi": 1
+ },
+ {
+  "grammi": [
+   "87",
+   "Eksagwgi gia statiki meleti (Fespa/Tekton) apo to montelo C4D: katharo DXF ferontos ana orofo (kolones, toixeia, dokaria, plakes se xwrista layers) ws odigoi, PINAKAS YPSOMETRWN sta akra kathe keklimenou dokariou kai keklimenis plakas, tomi stegis, lista allagwn pou thelei statiko (ypobibasmenes plakes, nea anoigmata); xwris eisagwgi me to xeri",
+   "SXEDIO (14/12/2026 17:2x - otan einai etoimes oles oi katopseis)",
+   "ISTORIKO 14/12 17:2x; SYNEXEIA ekkremotita 14"
+  ],
+  "esoxi": 1
+ },
+ {
+  "grammi": [
+   "88",
+   "BIM se IFC (ISO 16739) me Blender + Bonsai (dwrean, anoixtou kwdika): prwta dokimi se mikro ergo (monokatoikia), meta apofasi; MIA pigi alitheias (C4D h IFC, oxi dyo); metafora me katataxi stoixeiwn apo onomata/layers kai strwseis (egx. 61 -> IfcMaterialLayerSet), organwsi kata ISO 19650; tomes/leptomereies/pinakes posotitwn apo to IFC, fwtorealismoi sto idio Blender",
+   "SXEDIO (14/12/2026 17:41 - sto stadio Blender, meta ti dokimi)",
+   "ISTORIKO 14/12 17:41; SYNEXEIA ekkremotita 16"
+  ],
+  "esoxi": 1
+ },
+ {
+  "grammi": [
+   "89",
+   "Monwsi imiypaithriou / eksosti / verantas panw apo thermainomeno xwro: PIR 7 ek. KATW apo ti stegawsi (THERMO DWMA; EN 13165, aerosteges alouminio, lambda_D <= 0.022, R_D >= 3.15, CS >= 150 kPa, DIN 4108-10 DAA dh) panw se fragma ydratmwn 0.5, OXI XPS anestrammeno; strwseis apo panw: plakaki+kolla 2, tsimentokonia 5, diaxwristiki, stegawsi 1, PIR 7, fragma 0.5, elafroskyrodema >= 3 -> katw apo to plakaki 17.5 (prin 20); U ~0.28 <= 0.35 (KENAK 2017 arthro 8 Pinakas G.1, zwni G); LIGOTERI monwsi OXI (5 ek. -> U ~0.56); megalytero lambda -> perissotero paxos kai neos ypologismos; panel kenou (VIP) aporrifthike (dyskolia, kostos); 5os ND: dwmatio 4ou 2.75 -> ~2.61 (me XPS 2.585)",
+   "ISXYEI (14/12/2026 18:06)",
+   "egxeiridio 59 B; kanones_parametroi.json HMIYPAITHRIOS_PANW_APO_QERMAINOMENO.STRWSEIS / MONWSH_EPILOGH / ENIAIA_STATHMH.STRWSH_MIN_ME_MONWSH; scripts/ypob_ypologismos.py, ypob_sxedio.py, lepti_monwsh.py"
+  ],
+  "esoxi": 1
+ },
+ {
+  "grammi": [
+   "90",
+   "Elegxos epikalypsewn kai enwsewn se OLO to montelo (kathe ontotita): KAMIA epikalypsi ektos apo osa apaitei i kataskeyi (EPITREPETAI: plegma ETICS/sova, tainies/membranes stegawsis/fragmatos stis allilokalypseis, oplismos; nea eksairesi mono me egkrisi); kategories: EPIKALYPSH (koinos ogkos, vathos > 0.1, ogkos > 1 cm3), KENO (antikristes epifaneies omorwn 0.1-2 ek., >= 25 cm2), XWRIS_STHRIXH (feromeno stoixeio pou den patai, > 50%), DIPLA (NK_PLAN 13); kryfa xwrista, eisodoi generator ektos; kamia aytomati diorthwsi (DOKIMI -> egkrisi -> EFARMOGI); trexei meta apo kathe vima kai prin NOK/statiki/IFC/fwtorealismous; ISO 19650-2, ISO 16739-1 (IfcRelInterferesElements), BCF; 18:35-18:37: swlines/ydrorroes allilokalyptontai MONO metaxy tous (moufa); o,ti pernaei (ydrorroi, sifwnio, stomio) h xwnevetai (spot, LED, kouti) DEN epikalyptei ton forea: opi/esoxi me xitwnio h thiki (IfcRelVoidsElement), alliws DIELEFSH_XWRIS_OPH; spot kollimeno xwris esoxi = XWNEYTO_XWRIS_ESOXH",
+   "ISXYEI (14/12/2026 18:09 / 18:37)",
+   "egxeiridio 63; kanones_parametroi.json ELEGXOS_EPIKALYPSEWN; scripts/epikalypseis_skan_c4d.py + epikalypseis_analysi.py"
+  ],
+  "esoxi": 1
+ },
+ {
+  "grammi": [
+   "91",
+   "Pinakas kai katopsi XYLOTYPOU ana skyrodetisi gia to synergeio (apo to montelo): DIELEFSEIS (xitwnia: ydrorroes, apoxeteysi, sifwnia, ydreysi, thermansi/psyxi, symp. klimatistikwn, aerismos, kausaeria, ilektrologika/asthenh, PV, fortisi HO, pyrosvesi; mesa apo dokari/kolona MONO me egkrisi statikou), OPES (freatia, klimakostasia, anelkystiras, thyrides), ESOXES/YPOBIBASMOI (egx. 59, ntouzieres, kanalia katwfliwn), FELIZOL (kanalia LED, NEROSTALAKTES se kathe provolo kai ekswteriko preki, kryfos fwtismos), ENSWMATWMENA (thikes spot, koutia orofis + swlinwseis plakas, agkyria kagkelwn/tzamiwn/tentwn, thermodiakopi provolwn, themeliaki geiwsi, agkyria asfaleias dwmatos, vaseis H/M, anelkystiras, anamones), pyrofragmoi/akoystiki, ypogeio (waterstops, stegana xitwnia), geometria (stathmes, klises, faltsa, armoi); oti leipei apo to montelo grafetai LEIPEI (simera ola ta H/M); FYLLO ELEGXOU prin apo kathe skyrodetisi (epivlepwn, fwtografies, ypografi); ELOT EN 13670, ISO 19650-2, ISO 16739-1; + 19:48 (64 A): seismikos armos A-B, kanalia agkyrwsis (Halfen) me thermodiakopi, pyrofragmos se KATHE dieleysi metaxy idioktisiwn/klimakostasiou, waterstops + lakkos anelkystira, apostates + kathgoria skyrodematos/ekthesis (EN 206), ypografi feronta-diktywn prin apo kathe plaka, xaraksi ISO 4463-1, armoi skyrodetisis, antivelos provolwn, oria swlinwn stin plaka, xekaloupwma/syntirisi, as-built, esoxes prekiwn rolwn, katwflia/podies, thermodiakopi akmwn opsis, kogxes metritwn/grammatokivwtiwn + anamones paroxwn (script: LEIPEI_PROSTHETA)",
+   "ISXYEI (14/12/2026 18:40 / 19:48) - script 1i ekdosi",
+   "egxeiridio 64; kanones_parametroi.json PINAKAS_XYLOTYPOU; scripts/xylotypos_pinakas.py"
+  ],
+  "esoxi": 1
+ },
+ {
+  "grammi": [
+   "92",
+   "SYMVASI SKYRODEMATOS sto montelo: i PLAKA menei oloklhri (kai panw apo dokaria/kolones/toixeia); apo to DOKARI montelopoieitai MONO i kremasi katw apo tin plaka (anestrammeno: mono to panw tmima); i KOLONA/TO TOIXEIO stamata stin katw pareia dokariou i plakas; dokari se dokari: to kyrio synexizei (egx. 63, kata ti statiki); kathe m3 mia fora, IFC xwris epikalypseis; diorthwsi twn ~600 epikalypsewn plakas x dokariwn/kolonwn me DOKIMI -> egkrisi -> EFARMOGI, oi plakes DEN allazoun; ISO 19650-2, ISO 16739-1",
+   "ISXYEI (14/12/2026 19:14 / 19:48) - script diorthwsis SXEDIO",
+   "egxeiridio 65; kanones_parametroi.json SYMBASH_SKYRODEMATOS"
+  ],
+  "esoxi": 1
+ },
+ {
+  "grammi": [
+   "93",
+   "KOUFWMATA: seires IDEAL 4000 (PROEPILOGI, Aluplast/Fenplast), IDEAL 7000 (epilogi, triplos), Alumil (megala syromena); fylla apo to platos (<= 80 monofyllo anoigoanaklinomeno, 80-160 difyllo, 160-240 syromeno i trifyllo, > 240 anypsoumeno syromeno); oria MONO apo katalogo/DoP (EN 14351-1), yperbasi = anafora oxi siwpili allagi; skiasi/sita/xeirismos idiotites kathe anoigmatos; elegxos epiplwsis (DIN 18011, ntoulapa 60, kyklos 150); KENAK 2017 zwni G Uw <= 2.40 (EN ISO 10077); yalopinakes: diplos low-e argo warm edge, iliakou elegxou N/D, triplos kat epilogi, asfaleias otan podia < 100 (EN 12600); ypertermansi (skiasi 0.70 N / 0.75 A-D); ixomeiwsi EN ISO 717-1; topothetisi RAL (keno 1-2); EN 12207 klasi 4 / 12208 / 12210 ana ypsos; RC2 (EN 1627); pyrantoxes EN 16034; PINAKAS koufwmatwn/thyrwn apo to montelo; 22:03 (66 A): EPILOGH AGORASTH syromeno / anoigomeno / stathero+anoigoanaklinomeno se kathe anoigma, elegxoi ana epilogi (aerismos >= 5% / fwtismos >= 10%, toxo fyllou x epipla egx. 71, Uw + EN 12207 klasi 4), protimisi stathero+anoigoanaklinomeno; 00:58 (66 B): koufwmata se strogqyla noumera (vima 5, protimisi 10), anoigma toixou = koufwma + 2 x keno topothetisis (1-2) aytomata, yparxonta anoigmata me keno > 2 -> protasi diorthwsis mono me egkrisi",
+   "ISXYEI (14/12/2026 19:48 / 22:03) - PRODIAGRAFI (oria seirwn, DIN 18011 ekkremoun)",
+   "egxeiridio 66; kanones_parametroi.json KOYFWMATA_PROTYPA (+ KOYFWMATA_ANA_XWRO)"
+  ],
+  "esoxi": 1
+ },
+ {
+  "grammi": [
+   "94",
+   "FWTISMOS / AERISMOS / YPSI: Ktiriodomikos (B 3985/2023) arthro 20 anoigmata fwtismou >= 10% katharou embadou, arthro 21 aerismos >= 5% (mono anoigomena), arthro 7 eleythero ypsos kyrias 2.40 (2.50 me NOK) / bohthitikis 2.20, arthro 11 skales 2.20; EN 17037 (300 lx 50% / 100 lx 95%, iliasmos 1.5 h); fwtismos asfaleias koinoxristwn EN 1838 (1 lx / 0.5 lx / 1 h); meleti aerismou PROS SYZHTHSH; script elegxou ana xwro apo katopseis + koufwmata",
+   "ISXYEI (14/12/2026 19:48) - script SXEDIO",
+   "egxeiridio 67; kanones_parametroi.json FWTISMOS_AERISMOS"
+  ],
+  "esoxi": 1
+ },
+ {
+  "grammi": [
+   "95",
+   "H/M YPODOMI: YPODOMH PANTA, EXOPLISMOS KAT EPILOGH ana kwdiko akinitou (Nestor App): megalyteroi swlines, vathia koutia, oudeteros se kathe diakopti, kouti+kalwdio se kathe rolo/aisthitira, ermario diktyou, 30% eleythero ston pinaka, anamones PV/mpatarias/fortisis; EN 50174 xwrista diktya, EN 50173-4 asteras; zwnes DIN 18015-3 (15-45 orofi/dapedo, 90-120 pagkos, 10-30 anoigmata); ypsi (prizes 30, diakoptes 105 / prosvasima 85, pagkos 110-115); episkepsima mpouat; KNX/Matter/Zigbee; rola + synagermos EN 50131; programma ana xwro: kouzina (DIN 18015-2), saloni, ypnodwmatio, loutro (HD 60364-7-701 zwnes 0/1/2, 2.25, 0.60, 30 mA), diadromos/eisodos, exwstes (IP44/IP65)",
+   "ISXYEI (14/12/2026 19:48) - PRODIAGRAFI (H/M leipoun apo to montelo)",
+   "egxeiridio 68; kanones_parametroi.json HM_YPODOMH"
+  ],
+  "esoxi": 1
+ },
+ {
+  "grammi": [
+   "96",
+   "FORTISI HO / APOTHIKES / STATHMEYSI / KOINOXRISTA: isxyei i aysteroteri diataxi - EPBD 2024/1275 arthro 14 (> 3 theseis: proikalwdiwsi >= 50%, kanali se oles, >= 1 simeio), n. 4710/2020 arthro 24; kentrikos pinakas fortisis me dynamiki diaxeirisi fortiou kai metriti ana thesi -> xrewsi sto diamerisma; HD 60364-7-722, IEC 61851-1; apothikes ypogeiou apo ton pinaka tou diamerismatos; theseis me kwdiko akinitou; koinoxrista: eisodos, klimakostasio (EN 1838), anelkystiras (EN 81-20/28), dwma (PV/iliakoi, EN 62305), koinoxristos pinakas me xwristous metrites, kogxi metritwn; PROS SYZHTHSH: 2 theseis podilatou ana diamerisma (EPBD)",
+   "ISXYEI (14/12/2026 19:48) - PRODIAGRAFI (n. 4710/2020 kai pyrasfaleia stathmeysis na epivevaiwthoun)",
+   "egxeiridio 69; kanones_parametroi.json FORTISH_HO_KOINOXRHSTA"
+  ],
+  "esoxi": 1
+ },
+ {
+  "grammi": [
+   "97",
+   "PLAKAKIA PARAMETRIKA: megethos X x Y (tetragwna i orthogwnia), armos (xil + xrwma), sxedio topothetisis (ISIO / SPASTO_1_2 / SPASTO_1_3, metatopisi <= 1/3 otan i pleyra > 45 ek.), koini arxi kanavou ana katoikia ston akona tis kyrias mpalkonoportas, IDIA mesa kai exw (armoi synexizoun saloni -> ekswstis -> imiypaithrios); MONO sto kanones_parametroi.json PLAKAKIA - kanena karfwto megethos; yfi 10 px/ek. me mia periodo sxediou, etiketa kyviki me megethos = miso tis epanalipsis, thesi stin koini arxi (syntetagmenes kosmou); elegxos xaraksis: kanena akraio kommati < 1/3, dokimi metatopisis misou plakakiou; onoma ylikou den allazei me to megethos (Blender), metonomasia 60X60 -> ESWT MONO me egkrisi; EN 14411 / ISO 13006 (BIa), ISO 10545, EN 12004-1 (C2, S1), EN 13888 (CG2 WA), DIN 51130 (R10 mesa / R11 exw), ELOT TP 1501-03-07-02-00, ISO 4463-1; paradotea: sxedio xaraksis plakidiwn ana katoikia + prometrisi (fyra)",
+   "ISXYEI (14/12/2026 21:09) - script SXEDIO",
+   "egxeiridio 70; kanones_parametroi.json PLAKAKIA; scripts/plakakia_c4d.py (SXEDIO)"
+  ],
+  "esoxi": 1
+ },
+ {
+  "grammi": [
+   "98",
+   "SXHMATIKA EPIPLA (test-fit): kathe katoikia pairnei koutia epiplwn (X x Y x H) + zwnes xrhshs prin kleidwsoun ta anoigmata; katalogos ana xwro sto json EPIPLA_SXHMATIKA (DIN 18011, London Housing Design Guide, DIN 18040-2): saloni, trapezaria (60 ana thesi), kouzina (pagkos 60, psygeio, panw ntoulapia oxi se toixo me parathyro), ypnodwmatio (krebati 160x205, zwnes 50/60, ntoulapa 220x65 oxi mprosta se parathyro), loutro, eisodos 130 / diadromos 90, exwsths; ksexnioyntai: plynthrio, pinakas, kaloriferi/AC, skoypa, apothikh >= 1 m2; elegxoi: koyti/zwnh x toxo portas-parathyroy, apostaseis 20/15, ypsos epiploy > podia, zwnh x toixos, elaxista plath; arxeio synafeias KOLOKYQA_EPIPLWSH (layer EPIPLWSH, render off), meta DWG A-FURN; dokimh se dyari se PROXEIRO, meta oloi oi typoi; 22:37 (71 A): PORTA LOUTROU/WC oxi dedomeni - dokimi se kathe thesi tou toixou (vima 5, kasa >= 10 apo gwnia) kai 4 fores, oles oi diataxeis (ntouziera gwnia 80x80-120x90, lekani >= 20 apo toixo/antikeimeno, zwnes 75x75 / 75x90, plyntirio proairetika), seira: ligoteres prosoxes > megalyteri ntouziera > ligoteroi ygroi toixoi; metakinisi portas mono me egkrisi (STOP); 23:24: fora pros ta exw ISOTIMH me 3 elegxous (anoixti 90 deg: perasma >= 70 / diadromos >= 90 = SYGKROUSH; fyllo x allo fyllo = SYGKROUSH; panw se kyria diadromi / gwnia xwris oratotita = PROSOXH); 23:37: SYROMENH XWNEYTH isotimh se loutro kai kathe eswteriki porta (kaseta ston toixo, tipota stereomeno panw tis); PLYNTHRIO seira: apothiki/esoxi diamerismatos > loutro (proepilogi, xwris sygkrousi) > kouzina, kai slim 60x45 / niptiras 50x40; 00:xx (71 B): epilogi lysis (filtro, vathmos me vari sto json, 3-4 dipla dipla, kleidwma ston kwdiko akinitou, idios typos = mia apofasi); to arxeio epiplwsis deixnei sto dapedo toxa, kyklo 150, diadromes, simeia ilektrologikwn (fwtistika ws symvola) kai ydraylikwn, zwnes loutrou, iliasmo; layer diastasewn; kwdikous epiplwn + pinaka posotitwn, ypsi, thea, fws ergasias, zwnes syntirisis, ekdosi KYRIOY, enallaktikes ana typo agorasti; exwstes / imiypaithrioi me ton idio kwdiko; 01:10: vasi = 3D kelyfos apo to KYRIO (elegxoi panw tou), DWG orofou ws ypovathro se kleidwmeno layer DWG_A-FPnn (anavei / svinei) gia tis diafores montelou - sxediou, stoxos DWG apo to montelo; 01:14 (71 G): ierarxia dwmatiwn: krevati stin kalyteri thesi (xwris na empodizei fyllo; an empodizei, syndyasmos krevati / komodina / ntoulapa wste na anoigoun ola ta fylla) > parathyra / mpalkonoportes me ola ta fylla > ntoulapa anoigomeni se olo to mikos > meros stathero + meros anoigomeno > oli syromeni; kostos (p.x. mikos ntoulapas) -> dyo lyseis, apofasi Giorgou; 01:21 (71 D): oles oi ntoulapes (ypnodwmatiwn, eisodou, apothikeusis) ws to tavani: ypsos = katharo ypsos sto apotypwma (kato pareia plakas, h dokariou an pernaei dokari), kato swma <= sqrt(H^2 - vathos^2) + patari me dika tou fylla, tapa 1-3; oxi klimatistiko / fws orofis / stomio pano apo ntoulapa; oxi vroxoi endodapedias apo kato (EN 1264); sterewsi ston toixo (EN 14749); se exwteriko toixo keno aerismou (ISO 13788); ektos ta ntoulapia kouzinas; 01:2x (71 B): to arxeio deixnei kai ta fylla ntoulapas (toxa sta anoigomena, rages + velos sta syromena) kai tis portes syskevwn kouzinas, fyllo ntoulapas x epiplo / fyllo portas = sygkrousi; diadromi >= 70 = pyrhnas meta apo diavrwsi 34.9 (oxi enwsi se gwnia); 01:2x (71 E): kouzina se kommatia 60 (ISO 3055 / EN 1116) me onomata syskevwn, dokimi sxhmatwn (eythygrammi, G, parallili, P, xersonisos / nisida >= 100-120), trigwno ergasias pleyra 120-275 synolo <= 790 (NKBA), pagkos neroxyti-estiwn >= 60, dipla sto psygeio >= 40, esties apo plaino toixo >= 30, plyntirio piatwn dipla ston neroxyti, portes syskevwn xwris xtypima, apporofitiras kai stili kouzinas (72), paroxes apo ti diataxi; 01:3x (71 B): kelyfos sto arxeio epiplwsis kata ISO 19650 / EN 17412-1: toixoi, kolones, toixeia, dokaria, dapeda / tavania me stathmes, anoigmata + koufwmata (podies, rola, fora fyllwn), exwstes (plaka, kagkelo), stiles / freatia otan yparxoun; OXI thermoprosopsi, diakosmitika, stegi, ydrorroes, strwseis; C4D R15: antigrafi me script, kleidwmeno layer, sfragida ekdosis KYRIOU (md5); 01:4x (71 B): katopsi meletis: diastaseis ISO 129-1 (eswterikes xwrwn, megethos epiplwn, krisimes apostaseis prasino / kokkino), zwnes imeras / nyxtas / exypiretisis, H/M simeia IEC 60617 (fwtistika, diakoptes, prizes, nero, apoxeteysi, freatia); 02:3x: diagrammisi ylikwn tomis ISO 128-3 (skyrodema skouro, ORTHOBLOCK, mesotoixia, koinoxristo, toyvlo 10, gypsosanida, ETICS, dokaria diakekommena), stathmes + katharo ypsos ISO 7519, kliseis (ntouziera 2%, exwstes 2%), RJ45 / TV, HP + KD + syllektes se texniko ntoulapi me zwni syntirisis 70, thermostates, anixneytis kapnou, thyrotileorasi, exaerismos loutrou, klimatistika me kwno; elegxos: tipota se anoigma / piso apo fyllo / se skyrodema; etiketes koufwmatwn + pinakas; exwstes / imiypaithrioi PANTA (02:38): plaka + kathari epifaneia ews to ETICS, stithaia, diastaseis, klisi 2% pros tin eleytheri akri, katwfli, exwterikes monades me zwni aera makria apo ti zwni nyxtas, oikodomiki grammi, grammi ston pinaka xwrwn; simadia anaptygmatwn se olous tous xwrous (anaptygmata = xwrista fylla); ypomnimata se PINAKES ana eidikotita (xwroi, epipla me kwdikous, ylika, simanseis, fwtismos, prizes, asthenh, ydraulika, koufwmata, pros apofasi) + pinakida ISO 7200; script kat_meletis.py; 03:1x: pinakida ISO 7200 katw dexia megali (logotypo, etaireia, Ergo > Ktirio > Orofos > Akinito, meletitis me AM TEE, ekdosi, katastasi, piges md5), skarifima thesis (axonometriko ktiriou + oikopedo + orofos, kleidi_thesis.py), oxi agorastis / synergeia sta sxedia (GDPR, ISO 19650), diastaseis koufwmatwn; selida HTML (meleti_html.py): menou strwsewn, 2D pan / zoom, 3D kouklospito three.js me tomi ypsous, klik -> plirofories, pinakes; idiwtiki (oxi montelo / DWG); 03:2x: prosvasi se 3 epipeda (endiaferomenos: kouklospito endeiktiki epiplwsi xwris H/M / asfaleia; agorastis meta to prosymfwno: prosopikos syndesmos; grafeio / synergeia: plires); anaptygmata toixwn sti selida (ISO 7519, zwnes DIN 18015-3, ypsi simeiwn), hover + click se katopsi / 3D / anaptygmata; 03:4x: metopa epiplwn (toxo se kathe anoigomeno fyllo ntoulapiou / ntoulapas / syskeyis, panw ntoulapia diakekommena, syrtaria = zwni elxis: kouzina 50, niptiras / TV 35, komodino 30; elegxos zwnis anoigmatos x allo epiplo sto idio ypsos; 3D koumpi anoigma fyllwn); anaptygmata: orizonties diastaseis (alysida ISO 129-1 apo gwnia / pareia anoigmatos) + zoum, filtra kai sta anaptygmata; 3D opseis toixwn A/B/G/D (apothikeymenes opseis, oxi symvola); 3D ypsos toixou opws sto KYRIO (stamata sti doko), themata montelou se kokkini strwsi; strwseis ISO 13567; pyxida vorra sto 3D; 04:0x: eyrimata elegxou = koumpia pou pane sto stoixeio (BCF / ISO 16739), koumpi Deixe sto 3D me apomonosi, endeixi ekdosis, koumpia provolis panta orata; prosvasi ana epipedo (Firebase Auth) prin apo dimosio hosting; 04:1x (48): selida meletis ston idio hosting ws kelyfos xwris dedomena (meleti.html?ergo=&akinito=, meleti_html.py --shell), dedomena se RTDB meletes/ergo/kwdikos (teleia se _) ws keimeno me tous idious kanones prosvasis, fortwsi meta ti syndesi (MELETI_LOAD); hosting / kanones / anevasma = voithos VS Code, syndesmoi = Claude; 04:2x: metrisi me elxeis (koryfi, meso akmis, katheta, akmi) se katopsi, 3D kai anaptygmata; prosorines diastaseis sto perasma (apostasi apo plisiestero toixo / pareia + ypsos); apomonosi me entono portokali kai perigramma, ta ypoloipa 12 tis ekato; 04:4x: ilios kai nyxta sto 3D: vorras apo to topografiko (-theta geoanaforas EGSA 87 + sygklisi mesimvrinwn TM87, Kolokytha -0.51 moires), ilios NOAA me imerominia / ora Europe/Athens kai skies (aorati plaka + exwstis epanw orofou), nyxta endeiktiki (oxi meleti fwtismou, EN 12464-1); 04:3x: zoum me rodela pros ton kersora se 3D, katopsi, anaptygmata; skarifima thesis (aksonometriko ktiriou me orofo / akinito, oikopedo, orofos) stin pinakida kai panta orato pano dexia; hover / klik sto skarifima: akinito (typos, orofos, emvadon perigrammatos, opseis me pragmatiko vorra, meleti nai / oxi), ktirio (orofoi, akinita), klik = ploigisi; diathesimotita apo Nestor App = ekkremotita; 04:5x: kathe grammi pinaka (xwroi, epipla, koufwmata, krisimes apostaseis, ylika, pros apofasi) = syndesmos sto stoixeio me apomonosi (katopsi ta ypoloipa 16 tis ekato, 3D opws to koumpi Deixe sto 3D, anaptygmata -> katopsi), BCF / ISO 16739; krisimes apostaseis me syntetagmenes grammis sta dedomena; 05:0x: koumpi Katopsi meletis stin korifi tis selidas elegxwn ana akinito me meleti (ergo_ergo.py MELETES -> nok_fylla.py -> ergo.js meletes; hosting meleti.html?ergo=&akinito=, topika to arxeio), ekdosi selidas 42; 14:0x (Giorgos 13:50-13:59): prosorines diastaseis apo to SWMA tou stoixeiou (opws Revit), oxi apo kwno / zwni / toxo, oi zwnes xwris diastaseis, ta fylla stin kleisti thesi; stoixeio panw ston toixo (klimatistiko) -> mono kata mikos tou toixou + kato pareia apo teliko dapedo + apostasi ws orofi / doko; menou: koutakia idiou megethous 18x18, kathe eidos diki tou strwsi (ISO 13567): Eksoplismos -> Kouzina / Ygieini / Syskeyes, Fylla -> Ntoulapia / Ntoulapes / Portes syskeywn, Themata montelou -> Dokoi / Toixoi, Ilektrikos pinakas sta Ilektrologika, Katanemitis diktyou sta Asthenh; hover se eyrima -> tonizei ta stoixeia stin katopsi / 3D xwris metakinisi provolis; anixneytis kapnou (EN 14604) kai thyrotileorasi (asthenh) xwrista; to idio hover kai stis grammes twn pinakwn; 14:05 ekkremotita PDF: trexousa provoli + set fyllwn, A3 vasiko / A4 opou xwraei, klimakes ISO 5455, ISO 7200, diagwnia katastasi, strwseis PDF (optional content ISO 32000-2), selidodeiktes, syndesmoi, oxi JavaScript / 3D PDF, PDF/A-2; QR se kathe fyllo pros ti zwntani selida; 14:1x pinakes se syrtari kato apo tin katopsi (koumpi Pinakes, 42%, ypsos me syrsimo 20-80%, kleisimo epistrefei, xwris skrolarisma, to stoixeio xwraei sto orato meros); 14:1x KANONAS GRAFEIOU: ENA symvolo vorra pantou (selida katopsi / 3D / skarifimata, PDF, PNG, DWG): kyklos navy #1f2f5c, velona voreia portokali #e65100 / notia gkri, B navy, pragmatikos vorras apo to topografiko; to palio velaki tis katopsis katargithike; 14:5x: provoli + syrtari se olo to ypsos tou parathyrou kato apo tin kefalida (opws Revit), syrtari 45% me syrsimo 15-75%, pinakida apo kato me skrol; 14:5x KANONAS GRAFEIOU: menou strwsewn ana eidikotita me kwdiko ISO 13567 kai seira NCS (S feron: kolones / toixia O/S / dokaria; A arxitektonika me zwnes diamerismatos; I epiplwsi; Q eksoplismos; F pyroprostasia; P ydraulika; M mixanologika; E ilektrologika; T asthenh), meta metriseis, teleytaio syntonismos (themata montelou ISO 19650); skyrodema pote sta arxitektonika",
+   "ISXYEI (14/12/2026 21:45 / 22:37 / 23:24 / 23:37 / 15/12 00:xx / 01:14 / 01:21 / 01:2x) - dokimh A2.3 (1 ypnodwmatio)",
+   "egxeiridio 71 + 71 A; kanones_parametroi.json EPIPLA_SXHMATIKA (+ PORTA_LOUTROU); scripts/epipla_sxhmatika.py + epipla_c4d.py + loutro_porta_meleti.py"
+  ],
+  "esoxi": 1
+ },
+ {
+  "grammi": [
+   "99",
+   "STHLES APOXETEYSHS / YDREYSH / FREATIA (ygros pyrhnas): promeleti (01:3x): o arxitektonas orizei theseis stilwn / freatiwn gia olo to ktirio prin ta sxedia pane ston mixanologo (protasi gia egkrisi); kathe loutro / WC / kouzina exei stili se freatio prin apo tin epiplwsi, isia se olous tous orofous; i meleti loutrou (71 A) pairnei to freatio ws stathero empodio, lekani kremasti me proteixio 15, syndesi lekanis-stilis mesa sto proteixio <= 100 otan to endodapedio einai lepto (montelo 9 ek.), lekani >= 20 apo freatio, kladoi 40-50 sto dapedo > 200 = PROSOXH; xwris stili: protasi thesis idias se olous tous orofous gia egkrisi Giorgou + mhxanologou; thyrida, pyrofragi, oxi se toixo ypnodwmatiou; ydreysi = elegxos xwrou (stiles, ntoulapi kolekter); STOP: montelo / DWG mono me egkrisi",
+   "ISXYEI (14/12/2026 23:37) - protasi A2.3 BA gwnia loutrou",
+   "egxeiridio 72; kanones_parametroi.json STHLES_APOXETEYSHS; scripts/loutro_porta_meleti.py; TOTEE 2412/86, 2411/86, EN 12056, EN 806"
+  ],
+  "esoxi": 1
+ },
+ {
+  "grammi": [
+   "100",
+   "THERMANSH / PSYXH / ZNX: proepilogi endodapedia + atomiki antlia thermotitas aera-nerou ana diamerisma, psyxi me klimatistika aera-aera (2 exwterikes monades); sxhmatika koutia (exwteriki monada me zwnes aera / syntirisis / thoryvou, eswteriki monada / doxeio, syllektis endodapedias, thermostatis ana xwro, klimatistiko eswteriko 2.10-2.20 me kwno aera); elegxoi: thoryvos EN 12102-1 x parathyra ypnodwmatiwn, aeras, psyktiko EN 378 (R290), symphyknwmata se sifwni, opsi / NOK, kradasmoi, varos / agkyria me thermodiakopi, syntirisi, mikos swlinwsewn, iliasmos, xwristi grammi + diakoptis apomonwsis, anypswsi, klimatistiko oxi panw apo krevati / kanape / grafeio; dapedo endodapedias ~9-12 ek. vs montelo 10 ek. = ekkremotita; montelo / DWG mono me egkrisi",
+   "ISXYEI (15/12/2026 00:3x) - PRODIAGRAFI (oria thoryvou GR ekkremoun)",
+   "egxeiridio 73; kanones_parametroi.json THERMANSH_PSYXH; EN 378, EN 14511, EN 14825, EN 12102-1, EN 16798-1, EN 1264, EN 12828, KENAK"
+  ],
+  "esoxi": 1
+ },
+ {
+  "grammi": [
+   "101",
+   "TYPOS DIAMERISMATOS: grafoume kwdikos - N ypnodwmatia (p.x. A2.3 - 1 ypnodwmatio), kai opou xreiazetai loutra / WC; oxi garsoniera / dyari / triari; xwris xwristo ypnodwmatio = stoudio; se sxedia, pinakes emvadwn, arxeia epiplwsis, keimena pros agorastes kai Nestor App (ekei mono me egkrisi)",
+   "ISXYEI (15/12/2026 01:2x)",
+   "egxeiridio 74; kanones_parametroi.json TYPOS_DIAMERISMATOS"
+  ]
+ },
+ {
+  "grammi": [
+   "102",
+   "SYZHTHSH OXI ENTOLH - TA PROTYPA PRWTA: oti leei o Giorgos se syzitisi (idea, paratirisi, mipws, ti les) einai thema syzitisis, oxi entoli; o Claude apanta prwta ti orizoun ta protypa (ISO / EN / ELOT / DIN, nomothesia) kai pws to kanoun ta megala grafeia, meta ti gnwmi tou; apoklisi apo protypo legetai kathara me protypo kai arthro; to protypo yperisxyei tis prosopikis protimisis, apoklisi mono me rito aitima, grammeni me aitiologisi; energeia mono me rhti egkrisi (xekina / nai, proxwra / kanto); lathi pou to protypo den epitrepei diorthwnontai mesa stin egkekrimeni douleia kai anaferontai",
+   "ISXYEI (15/12/2026 02:42)",
+   "egxeiridio 0; kanones_parametroi.json KANONAS_SYZHTHSHS"
+  ]
+ },
+ {
+  "grammi": [
+   "103",
+   "APORROFISI KOUZINWN: se kathe stoiva kouzinwn katakoryfo freatio ws pano apo ti stegi me xwristo xalybdino agwgo ana kouzina (D150 h 220x90, valvida antepistrofis, kapelo), pyroprostateymeno (PD 41/2018 6.6.1, pinakas 7: ktirio A EI 90) me thyrida, xwrista apo tin apoxeteysi, oxi apo ypnodwmatio (alliws ntoulapa me ixomonwsi), oxi opi se doko / kolona / toixeio; apo aporrofitira ews freatio <= 2.5-3 m kai <= 2 gwnies; oxi apo to klimakostasio, oxi oriziontia ews tin opsi apo kouzina sto vathos; apolixi pano apo ti stegi (NOK 19 par. 2b = Kwdikas 214); aeras anaplirwsis; enallaktiki anakykloforia + DIN 18017-3; megethos 30x60 (A) / 30x50 (B) + apoxeteysi 30x30; 15/12 05:3x: A 16 kouzines 1-4 akrivws i mia panw stin alli (AP-A1..A4), B 9 kouzines 1-3 (AP-B1..B3); AP-A3 panw sti doko 12.5 ek. -> metatopisi, AP-A2 toixos 5ou -> 7.5 ek., ypnodwmatia mezonetwn AP-A1, AP-B1, AP-B2; anwtatoi A5.02 A5.03 B4.02 diko agwgo apo ti stegi; 13:0x diorthwsi (Giorgos 12:57, othones Tekton 5ou / 6ou): eswterikes skales mezonetwn (A-AREA-STRS) - AP-A2, AP-A3, AP-B3 kai stiles ST-K1 / ST-K2 pefton panw se skala -> agwgoi strivoun stin orofi tou teleytaiou orofou me kouzina (0.4 / 1.75 / 2.4 m) h metakinisi skalas; elegxos se olous tous orofous me skales; ptwsi piesis agwgou 15-18 m -> mixanologos; 13:43 APOFASI B4.02 (Giorgos: Nai, proxwra): skala anapodi (ksekina voreia, afiksi notia), fanari 0.15 (apo 0.25), kladoi 0.70, 5 ek. notia, AP-B3 idia thesi se olous tous orofous, metallikoi epipedoi agwgoi 220x90 (EN 1505) se freatio 15 ek. EI, ypnodwmatio -0.1 m2, porta eisodou B4.02 den exei sxediastei (STOP); KANONAS: freatio panw se eswteriki skala mezonetas -> i stili menei isia, metakineitai / anapodogyrizetai i skala, oxi mirror olis tis mezonetas, strofi agwgou mono an den ginetai allios, plastiko mono aporrofitiras -> freatio, fanari >= 0.15, kladoi >= 0.60 (Ktiriodomikos 11 par. 2, protimisi >= 0.70); 13:5x protasi A5.02: freatio 15 ek. ston dytiko toixo, dytiko kommati skalas 15 ek. anatolika (fanari 0.15, klados 0.75); A5.03: freatio 25x60 sti notia gwnia dytika tis dokou, skala 25 ek. voreia",
+   "PROTASI PROMELETIS (15/12/2026 05:3x) - egkrisi Giorgou + mixanologou; montelo / DWG mono me egkrisi; B4.02 lysi egkrithike 15/12/2026 13:43, A5.02 / A5.03 egkrithikan 14:21 (Nai, se ola); kwdikos kai synnefo; 15:0x sta kyria DXF: APR-01 (B4.02 skala + freatio, A-FP04/05), APR-02 (B4.02 porta eisodou 100x210, A-FP04), APR-03 (A5.02, A-FP05/06), APR-04 (A5.03, A-FP05/06), freatia sto A-FLOR-OPEN, scripts/skales_efarmogi.py meta to h08_efarmogi kai prin to oria_eisagogi; ekkremoun: oria NOK A-AREA-STRS mono me egkrisi, freatia sti domisi (nomiki vasi), kwdikos portas, freatia orofwn 1-4 (A) / 1-3 (B), montelo C4D; 15:10 DWG egine (ObjectDBX DxfIn, elegxos epistrofis idios: ontotites / XDATA / A-AREA / freatia); 15:30 montelo C4D (eniaio perasma, perasma_skan_c4d.py -> perasma_sxedio.py -> perasma_efarmogi_c4d.py, nea energeia PTS): SKALA_MEZ_B +25 voreia, SKALA_MEZ_A dytiko kommati 15 anatolika, opes plakas / dapedwn 6ou, freatia AP_A2 / AP_A3 5os-6os, MP .3 anoigma 152 orofoi 2-5, anatolikos toixos 25 ws tin plaka orofoi 1-5; mi swsmeno, Ctrl+S o Giorgos",
+   "egxeiridio 75; kanones_parametroi.json APORROFISI_KOUZINWN; scripts/apor_load.py + apor_analysi.py + apor_sxedio.py + apor_mirror_B402.py + apor_skala_B402_anapodi.py + apor_skales_lysi.py; 16:0x oria NOK skalwn: PLT-03/07/04/11/10/14 apo tous idious metasximatismous (ergo SKALES_PLT allagi/hmeromhnia/palio), PLT-11 dytiki pleyra stin pareia loutrou; xwros skalas (SPCE) sto ORIA json; selida ekdosi 43; freatia DEN afairountai (nomiki vasi ekkremei); PORTES sta A-FP: fyllo KLEISTO + toxo sto A-DOOR + katwkasi stis ejwportes, alliws o elegxos vlepei anoixto to dwmatio; 16:21 ylko freatiwn (4 sto 5o-6o) -> GYPSOSANIDA_PYRANTOXH (klwnos GYPSOSANIDA) + UserData YLIKO, scripts/freatia_ylika_c4d.py, 1 anairesi, mi swsmeno"
+  ],
+  "esoxi": 1
+ },
+ {
+  "grammi": [
+   "104",
+   "NOMOS KATAGRAFIS SE KATHE BHMA: meta apo kathe vima (allagi montelou C4D, DXF / DWG, selidas, dedomenwn NOK, script, kathe apofasi / egkrisi), stin idia apantisi kai prin tin anafora: (1) EGXEIRIDIO, (2) katholiko script neo_ktirio.py NK_PLAN / KANONES_ERGOU + kefalida allagmenou script + kanones_parametroi.json (nea ekdosi), (3) ISTORIKO_CLAUDE.md (xronologio: wra, aytousia frasi, arxeia, md5), (4) imerologio ergou _HMEROLOGIO/YYYY-MM.md (apla ellinika, kwdikos YYYY-MM-DD/NN) kai _KATASTASH_ERGOU.md otan allazei kati anoixto, (5) SYNEXEIA_NEA_SYNEDRIA.md; antigrafo sto scripts/_backup prin; to vima den einai teleiwmeno an den graftoun; i anafora kleinei me grammi Katagrafi; apotyxia eggrafis anaferetai; xwristo xronologio den yparxei (13/12 14:23); vasi ISO 19650-1 par. 12 (CDE: anatheorisi, katastasi, istoriko) kai ISO 9001:2015 par. 7.5.3 (elegxos allagwn, diatirisi)",
+   "ETOIMO",
+   "apofasi Giorgou 15/12/2026 15:22 (fwni); egxeiridio 0; json NOMOS_KATAGRAFIS v52"
+  ],
+  "esoxi": 1
+ },
+ {
+  "grammi": [
+   "105",
+   "ANO-01: balkonoporta ypnodwmatiou x.3 anoigma 150 -> 152 (koufwma 150 + 2 x 1, egxeiridio 66 B) sta A-FP01-06 me synnefo (6os: egkrisi Giorgou 16:18); pareies 1 ek. i kathemia, symvolo koufwmatos 150; DWG A-FP01-06 + A-NOK 16:30 AutoCAD (ObjectDBX), elegxos epistrofis DWG->DXF 13/13 idio plithos ontotitwn ana layer/typo kai idia XDATA; montelo C4D orofoi 2-5 (15:30), orofos 1 kai 6 themata montelou",
+   "ISXYEI (15/12/2026 16:30) - DXF+DWG A-FP01-06; montelo MERIKO",
+   "scripts/ano01_efarmogi.py, scripts/autocad_ano_plt_epikollisi.txt; apofasi Giorgou 15/12/2026 01:05 + 15:43 + 16:18"
+  ],
+  "esoxi": 1
+ },
+ {
+  "grammi": [
+   "106",
+   "LEPTOMEREIES KATASKEYIS: kathe sxedio/selida leptomereias (HTML tomes, 3D, PNG, PDF) apothikevetai PANTA kai ston ypologisti sto _CLAUDE/LEPTOMEREIES/ me kwdiko ISO 19650-2 KOLEVO-PGN-ZZ-ZZ-DR-A-5xxx (51xx koufwmata, 52xx stegnwseis, 53xx toixopoiies/ETICS, 54xx dapeda, 55xx skales), ekdosi P01.. (proxeiro) / C01.. (egkrisi), palia sto _ARXEIO me imerominia, grammi sto MITRWO_LEPTOMEREIWN.md, script sto scripts/leptomereies/; to artifact einai mono gia thea; sta sxedia ta pragmatika ylika (ORTHOBLOCK KEBE seires 240 + BOND 3 mm, xwris katheto armo); arxeia kataskeyastwn (PDF/BIM/DWG) mono me egkrisi sto _CLAUDE/LEPTOMEREIES/_PIGES/<KATASKEYASTIS>/, h selida SP grafei ti katebike kai ti leipei, pinakas pigwn sto MITRWO (megethos, md5); prwti: ALUPLAST 6 PDF 15/12/2026 19:44",
+   "ISXYEI (15/12/2026 19:4x)",
+   "egxeiridio 76; kanones_parametroi.json LEPTOMEREIES_KATASKEYIS; scripts/leptomereies/gen.py, page.py, m3d.js; Giorgos 15/12/2026 fwni: Nai, na ginei katholikos kanonas"
+  ],
+  "esoxi": 1
+ },
+ {
+  "grammi": [
+   "107",
+   "ORTHOBLOCK KEBE ekswterikoi toixoi: OXI PLUS (xwris EPS stis opes, Giorgos 15/12/2026 19:40); ypopsifia 25 ek. K 250 (lamda 0,1743) / NK 250 (0,1818) / MK 250 (0,2284), ola <= 0,30 -> den prosmetrwntai sto SD (egx. 23); poio apo ta tria ekkremei; sxedia leptomereiwn me K 250",
+   "MERIKO (15/12/2026 19:5x)",
+   "egxeiridio 23; scripts/orthoblock.py OB_EKSW_YPOPSIFIA; kanones_parametroi.json ORTHOBLOCK_EKSWTERIKOI"
+  ],
+  "esoxi": 1
+ },
+ {
+  "kanonas": "Κ-077"
+ },
+ {
+  "kanonas": "Κ-078"
+ },
+ {
+  "kanonas": "Κ-079"
+ },
+ {
+  "kanonas": "Κ-080"
+ },
+ {
+  "grammi": [
+   "112",
+   "Q6-15 DIAMERISMA 4 TOY 6OY (pano epipedo A-ME-5.04) = katopsi A-FP06, ektos voreiou / notiou toixou kai ekswstwn: analysi 15/12/2026 23:5x - idia: dytikos toixos Q6-06, toixos loutrou pros saloni, toixoi notia tis skalas, erker, skala; leipoun: D4-01 anatolikos toixos 25 me mpalkonoporta 90 (koyzina -> ekswstis, egx. 58), D4-02 toixos skalas pros BA imiypaithrio me anoigma 140 (apofasi typou), D4-03 toixos loutrou 10 me porta (DWG 70 <-> egx. 54: 100/90/85, xwroun 95 - apofasi), D4-04 eisodos ston notio toixo (apofasi)",
+   "ANALYSH (15/12/2026 23:5x); D4-04 APOFASH 16/12/2026 00:00: eisodos thwrakismeni 110 x 220 sto notio toixo X 960.9-1070.9 (mono anoigma, porta = STOP); perimenoun 2 apofaseis (D4-03, D4-02); 16/12 00:1x elegxos D4-03: plaka panw apo ta skalia mono ws to 2o (eleythero ypsos 2.20, Ktiriodomikos 11 par. 4: 2.56/2.38/2.19/2.00/1.81), domisi +1.2 tm gia plaka ws to fanari - protasi porta sto notio toixo loutrou menei; NEO D4-05: plaka 6ou sto montelo skepazei skalia 1-4 -> opi kata DWG (perimenei egkrisi); EFARMOSTHKE 16/12/2026 00:3x (vima_d4_6_c4d.py, 26 nea, 1 anairesi, ELEGXOS OK): D4-01 mpalkonoporta 90 + ETICS, D4-02 parathyro 140 podia 100 + ETICS (kagkelo opis 121 pol. efygan), D4-03 porta 100 sto notio toixo loutrou + anatolikos symphags, D4-04 eisodos 110; menoun D4-05 kai egx. 52; 16/12 00:4x PROTASI PORTWN: THYR-01 thwrakismeni 110x220 RC2, THYR-02 eswteriki loutrou 100x220 anoigei pros ta exw, koufwmata apo vivliothiki IDEAL 4000 (parathyro skalas stathero - erwtisi a); DWG A-FP06 16/12/2026 05:4x (d4_6_dwg_efarmogi.py): D4-03 porta loutrou 70 sto anatoliko toixo svistike, THYR-02 100 / fyllo 90 sto notio toixo, D4-04 eisodos 110, synnefa + XDATA, toixoi kai oria idia; nea eksagwgi montelou + elegxoi NOK + selida v44 (anevike 06:09); AutoCAD DWG 08:16, elegxos epistrofis 8/8 idio",
+   "SYMFWNIA_C4D_DWG/6os_D4_ANALYSH_DWG_MONTELO_2026-12-15.md; kanones_parametroi.json OROFOS6_D4; Q6-15"
+  ]
+ },
+ {
+  "kanonas": "Κ-081"
+ },
+ {
+  "grammi": [
+   "114",
+   "NEA EKSAGWGI MONTELOU GIA TON ELEGXO NOK (egx. 31, 52): mia ektelesi scripts/eksagwgi_nok_c4d.py (MONO ANAGNWSI) = katopsi_montelou + tomi_montelou + stegasi_56 + dapeda_probe; meta nok_fylla, allages_perasma, autocad_nok, katopseis_dwg_data, symfwnia_montelou_dwg; kathe neo onoma dapedou (layer DAPEDA) prwta sti lista EXT/INT tou nok_fylla (16/12: STRWSEIS_YPOB_* kai PLAKAKI_HMIYPAITHRIOY_* = EXT)",
+   "ETOIMO 16/12/2026 05:45-05:56 (proigoumeni eksagwgi 13/12 02:46); selida v44: Ybridiko B 1740.26 (perithwrio 33.01), B35 1778.33 (+5.07); Mono DWG idia; symfwnia 47 themata, kleisan DIAF-02/10/35/46, PORT-01, KOYF-04/08, nea DIAF-51/52 = freatia APR-03/04 (A-FLOR-OPEN sto DWG)",
+   "scripts/eksagwgi_nok_c4d.py; scripts/nok_fylla.py kind(); egx. 31, 38, 52; kanones_parametroi.json NOK_EKSAGWGI_MONTELOU"
+  ]
+ },
+ {
+  "grammi": [
+   "115",
+   "SYGKRISI DIAMERISMATOS ME TO KYRIO DWG (egx. 52): tomi montelou +1,10 kata twn grammoskiasewn tou DWG (HATCH A-WALL-PATT + S-COLS-PATT), diafores ana antikeimeno, ydrorroes xwrista (STOP: protasi symvolou sta DWG); sti selida i Katopsi DWG na deixnei tis grammoskiaseis (load_dwg diavazei mono LINE/ARC)",
+   "ERGALEIO ETOIMO (16/12/2026 09:3x); Delta4-06 EFARMOSTHKE 16/12/2026 10:05 (orofoi 1-6, svisimo_toixou.py); Delta4-07..15 anoixta",
+   "scripts/d4_diafores_elegxos.py; PROS_NEA_SYNEDRIA_2026-12-16_D4_DIAFORES; Giorgos 16/12/2026 09:17 + 09:22"
+  ]
+ },
+ {
+  "kanonas": "Κ-082"
+ },
+ {
+  "kanonas": "Κ-083"
+ },
+ {
+  "kanonas": "Κ-084"
+ },
+ {
+  "kanonas": "Κ-085"
+ },
+ {
+  "kanonas": "Κ-086"
+ },
+ {
+  "kanonas": "Κ-087"
+ },
+ {
+  "kanonas": "Κ-088"
+ },
+ {
+  "kanonas": "Κ-089"
+ },
+ {
+  "kanonas": "Κ-090"
+ },
+ {
+  "kanonas": "Κ-091"
+ },
+ {
+  "kanonas": "Κ-092"
+ },
+ {
+  "kanonas": "Κ-093"
+ },
+ {
+  "kanonas": "Κ-094"
+ },
+ {
+  "kanonas": "Κ-095"
+ },
+ {
+  "kanonas": "Κ-096"
+ },
+ {
+  "kanonas": "Κ-097"
+ },
+ {
+  "kanonas": "Κ-098"
+ }
+]

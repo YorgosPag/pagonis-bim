@@ -1,0 +1,44 @@
+{
+ "kwdikos": "Κ-098",
+ "egxeiridio": "§98",
+ "nk_plan": "132",
+ "json": "DRIVE_ERGA",
+ "titlos": "Google Drive «ΕΡΓΑ»: εκεί δουλεύει ο Claude και κάθε βοηθός όταν ο Γιώργος δίνει εντολή εκτός γραφείου",
+ "keimeno": "Ο φάκελος F:\\Shared\\Pagonis - Ecobuild\\ΕΡΓΑ συγχρονίζεται με το Google Drive του Γιώργου (georgios.pagonis@gmail.com, φάκελος «ΕΡΓΑ»: https://drive.google.com/drive/folders/14z4Tsq9e1LlJhz0uEkMBNaOp7DvkduPx). Όταν ο Γιώργος δίνει εντολή χωρίς συνδεδεμένο υπολογιστή (π.χ. από το κινητό), ο Claude και κάθε βοηθός δουλεύει σε αυτόν τον φάκελο του Drive· οι διαδρομές κάτω από το ΕΡΓΑ είναι ίδιες.",
+ "simeia": [
+  "1 Αντιστοίχιση: F:\\Shared\\Pagonis - Ecobuild\\ΕΡΓΑ\\<διαδρομή> ⇔ Drive «ΕΡΓΑ»/<διαδρομή>, με τα ίδια ονόματα φακέλων.",
+  "2 Με συνδεδεμένο τον υπολογιστή του γραφείου: δουλειά εκεί (γρηγορότερα, πλήρως)· χωρίς: μέσω του Google Drive, με τον σύνδεσμο.",
+  "3 Από το Drive: ανάγνωση όλων και δημιουργία νέων αρχείων. Αλλαγή υπαρχόντων αρχείων μπορεί να την αρνηθεί το Drive → οι αλλαγές σε εγχειρίδιο / json / scripts γίνονται όταν συνδεθεί ο υπολογιστής, ή γράφονται ως νέο αρχείο προς ενσωμάτωση.",
+  "4 Blender, AutoCAD, Cinema 4D και scripts στον υπολογιστή: μόνο με τον υπολογιστή του γραφείου ανοιχτό και συνδεδεμένο.",
+  "5 Ο σύνδεσμος είναι ιδιωτικός (μόνο ο λογαριασμός του Γιώργου) και δεν κοινοποιείται.",
+  "6 Ποτέ αλλαγή του ίδιου αρχείου ταυτόχρονα από δύο θέσεις (Drive και υπολογιστή): κίνδυνος διπλού αντιγράφου σύγκρουσης. Τα νέα αρχεία φτάνουν στον υπολογιστή μετά τον συγχρονισμό."
+ ],
+ "entoli": {
+  "pote": "16/12/2026 22:3x (φωνή)",
+  "frasi": "«Θα ήθελα να βάλεις αυτό στους κανόνες μέσα … ούτως ώστε όταν λέω σε σένα ή σε οποιονδήποτε πράκτορα … να ξέρεις ότι πρέπει να μπεις στο Google Drive, να ξέρεις πού πρέπει να μπεις.»"
+ },
+ "vasi": "ISO 19650-1 (κοινός χώρος δεδομένων, μία θέση για όλους) · πρακτική μεγάλων: ένα κεντρικό αποθετήριο με πρόσβαση από παντού · Κ-093",
+ "pedio": "όλα τα έργα του φακέλου ΕΡΓΑ· κάθε βοηθός (Claude σε κάθε εφαρμογή, VS Code, άλλες συνεδρίες)",
+ "ekdosi": 1,
+ "katastasi": "ΕΓΚΕΚΡΙΜΕΝΟΣ",
+ "antikathista": [],
+ "antikathistatai_apo": null,
+ "istoriko": [
+  {
+   "ekdosi": 1,
+   "pote": "16/12/2026 22:3x",
+   "allagi": "νέος κανόνας (Γιώργος 22:3x, φωνή)· σύνδεσμος επιβεβαιωμένος μέσω Google Drive (φάκελος ΕΡΓΑ, syncFolder)"
+  }
+ ],
+ "_egx": {
+  "morfi": "domimeno",
+  "keno_meta_titlo": true,
+  "kenes_telos": 0,
+  "epikefalida": "Google Drive «ΕΡΓΑ»: εκεί δουλεύει ο Claude και κάθε βοηθός όταν ο Γιώργος δίνει εντολή εκτός γραφείου — καθολικός κανόνας (Γιώργος 16/12/2026 22:3x, φωνή)"
+ },
+ "_nk_plan": [
+  "GOOGLE DRIVE ERGA (K-098, egx. 98): o fakelos F:/Shared/Pagonis - Ecobuild/ERGA syngxronizetai me to Google Drive tou Giorgou (fakelos ERGA, id 14z4Tsq9e1LlJhz0uEkMBNaOp7DvkduPx); entoles xwris syndedemeno ypologisti (kinito) -> douleia ston fakelo tou Drive, idies diadromes; apo to Drive anagnosi + nea arxeia, allages yparxontwn otan syndethei o ypologistis; Blender / AutoCAD / C4D mono me ton ypologisti; o syndesmos idiotikos",
+  "APOFASI (16/12/2026 22:3x, Giorgos fwni) - ISXYEI",
+  "egxeiridio 98; kanones_parametroi.json DRIVE_ERGA; kanones_mitroo.json K-098; Giorgos 16/12/2026 22:3x (fwni)"
+ ]
+}

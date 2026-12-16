@@ -1,0 +1,48 @@
+{
+ "kwdikos": "Κ-085",
+ "egxeiridio": "§85",
+ "nk_plan": "119",
+ "json": "METAVASI_BLENDER",
+ "titlos": "Ολική μετάβαση από το Cinema 4D στο Blender (Bonsai / IFC) αμέσως μετά την Η-05 (έκδ. 1: μετά το κτίριο Α)",
+ "keimeno": "Μόλις κλείσει το κτίριο Α, το γραφείο περνά ολικά σε Blender με Bonsai (IFC) και το Cinema 4D αποσύρεται· πρώτα πιλότος σε ένα διαμέρισμα του Α, μετά το κτίριο Β κατευθείαν εκεί.",
+ "simeia": [
+  "1 Απόφαση: ολική μετάβαση σε Blender με Bonsai (IFC)· το Cinema 4D αποσύρεται οριστικά.",
+  "2 Πότε (έκδοση 2, 16/12/2026 16:1x): αμέσως μόλις κλείσει η Η-05, σε δικές της συνεδρίες — πρώτα ο πιλότος (3β), μετά το υπόλοιπο κτίριο Α στο Blender· ποτέ στη μέση εργασίας. (Έκδοση 1: μετά το κτίριο Α, πριν από το Β.)",
+  "3 Πώς: (α) το καθολικό script (NK_PLAN, μητρώο κανόνων, kanones_parametroi.json) σε Python 3 για Blender / Bonsai· (β) πιλότος σε ένα διαμέρισμα του Α — ίδια γεωμετρία, ίδιοι έλεγχοι (ΝΟΚ, συμφωνία DWG, επικαλύψεις), ίδια εμβαδά· (γ) το κτίριο Β κατευθείαν σε Blender / Bonsai, με IFC για ανταλλαγή και αρχείο· (δ) το Α περνά σε IFC όταν περάσει ο πιλότος.",
+  "4 Ως τη μετάβαση ισχύει η §18 (C4D η μία πηγή της γεωμετρίας, Blender μόνο για απόδοση)· με τη μετάβαση η §18 καταργείται και αντικαθίσταται από αυτήν (μία πηγή = το μοντέλο IFC στο Blender / Bonsai).",
+  "5 Ως τότε κάθε νέα δουλειά στο C4D γίνεται ώστε να περνά χωρίς απώλειες: ονόματα και κωδικοί, User Data → σύνολα ιδιοτήτων IFC, υλικά κατά όνομα."
+ ],
+ "entoli": {
+  "pote": "16/12/2026 10:1x",
+  "frasi": "«Οπότε καταχώρησέ το αυτό στο εγχειρίδιο, ούτως ώστε μόλις τελειώσουμε να κάνουμε μετάβαση στο Blender, ολική μετάβαση. Και να αφήσουμε στην άκρη μία για πάντα το Cinema 4D.» (μετά την ερώτηση «Πώς θα το έκαναν οι μεγάλοι παίκτες»)"
+ },
+ "vasi": "ISO 16739-1:2024 (IFC 4.3) · ISO 19650-1 / -2 · ISO 12006-2 · ISO 23386 / ISO 23387 (ιδιότητες αντικειμένων) · πρακτική μεγάλων γραφείων: αλλαγή εργαλείου σε νέο έργο / κτίριο μετά από πιλότο.",
+ "pedio": "όλη η μοντελοποίηση του γραφείου· αντικαθιστά την §18 με τη μετάβαση",
+ "ekdosi": 2,
+ "katastasi": "ΕΓΚΕΚΡΙΜΕΝΟΣ",
+ "antikathista": [
+  "§18 (με τη μετάβαση)"
+ ],
+ "antikathistatai_apo": null,
+ "istoriko": [
+  {
+   "ekdosi": 1,
+   "pote": "16/12/2026 10:2x",
+   "allagi": "νέος κανόνας (Γιώργος, φωνή)"
+  },
+  {
+   "ekdosi": 2,
+   "pote": "16/12/2026 16:1x",
+   "allagi": "σημ. 2: η μετάβαση αμέσως μετά την Η-05 (Γιώργος, φωνή: «Οκ, okay, τότε θα πάμε απευθείας στη μετάβαση στο Blender.»)"
+  }
+ ],
+ "_egx": {
+  "morfi": "keimeno",
+  "epikefalida": "Ολική μετάβαση από το Cinema 4D στο Blender (Bonsai / IFC) μετά το κτίριο Α, πριν από το κτίριο Β — καθολικός κανόνας (Γιώργος 16/12/2026, φωνή)"
+ },
+ "_nk_plan": [
+  "OLIKI METAVASI SE BLENDER / BONSAI (IFC) (K-085, egx. 85): meta to ktirio A kai prin to ktirio B; pilotos se ena diamerisma tou A (idia geometria, idioi elegxoi, idia emvada); katholiko script se Python 3 gia Blender; to B kateytheian se Blender/Bonsai me IFC; to Cinema 4D apo-syretai; ws tote isxyei i egx. 18 kai i douleia sto C4D ginetai xwris apwleies pros IFC",
+  "APOFASI (16/12/2026 10:1x) - efarmogi meta to ktirio A; EKDOSI 2 (16/12/2026 16:1x, Giorgos): AMESWS META TIN H-05 (prwta o pilotos, meta to ypoloipo ktirio A sto Blender); BHMA 0 OK (16/12/2026 19:5x): Blender 5.2.6 LTS + Bonsai 0.9.0-post1 + IfcOpenShell 0.9.0.post1 + Python 3.13; IFC4X3_ADD2 (ISO 16739-1:2024), mm, EPSG:2100; elegxoi se katharh Python panw sto IFC (ifctester / IDS 1.0); karta AMD Radeon HD 5450 katw apo to elaxisto -> GUI Blender oxi, blender -b nai; VS Code: PROS_VSCODE_BLENDER_2026-12-16.md (BLD-00..06), Claude C-01..C-05; json v134 BHMA_0; C-02 yfes OK, C-01 nea eksagwgi OK 20:07 (5080 stoixeia, montelo ametablito), json v137; C-03 OK 20:4x: scripts/bim/c4d_se_ifc.py + json IFC_KATATAXI -> BIM_PILOTOS/KOLEVO-PGE-A-ZZ-M3-A-0001.ifc (IFC4X3_ADD2, 5080 stoixeia + 86 synola, 0 sfalmata, geometria idia), json v139; C-04 pilotos OK 21:0x: scripts/bim/ifc_se_nok_eisodoi.py -> nok_fylla: idia noumera me 45.1.1 (A-DI-2.03 domisi 45.26, B perithwrio 32.86, B35 1.00, H-05 38.5%), json v141; C-05 OK 21:2x: to IFC episimi pigi tou elegxou NOK (ergo MODEL_IFC = _CLAUDE/BIM/10_SHARED/KOLEVO-PGE-A-ZZ-M3-A-0001.ifc P01 S1, nok_fylla -> ifc_se_nok_eisodoi.paragogi), palia roi C4D txt aposyrthike, BIM/MHTRWO_MONTELWN.json, json v142",
+  "egxeiridio 85; kanones_parametroi.json METAVASI_BLENDER; Giorgos 16/12/2026 10:1x"
+ ]
+}

@@ -2,6 +2,7 @@
 
 roi      --ergo KOLEVO --dokimi [--riza C:\\PAGONIS_BIM] [--apotyxia-se <στάδιο>]   (Κ-094 Φ1, BLD-03)
 kanones  [--pigi vendor/c4d_snapshot] [--md αναφορά.md] [--json αναφορά.json]     (BLD-04)
+mitroo   metafora | paragogi | elegxos  ·  kanonas neos --prosxedio <πρόχειρο.json>     (ΣΥΜΠ-03)
 """
 
 from __future__ import annotations
@@ -13,6 +14,8 @@ from collections.abc import Callable, Sequence
 from datetime import datetime
 from pathlib import Path
 
+from .mitroo.apothiki import FAKELOS_PROEPILOGI as MITROO_PROEPILOGI
+from .mitroo.entoles import prosthese_entoles
 from .roi import Plaisio, grapse_anafora, trexe_roi
 from .roi.ektelestis import ONOMA_ERGOU
 from .roi.stadia_dokimis import SEIRA, stadia_dokimis
@@ -82,6 +85,7 @@ def kataskevi_parser() -> argparse.ArgumentParser:
     k.add_argument("--md", help="αναφορά markdown")
     k.add_argument("--json", help="αναφορά JSON")
     k.set_defaults(synartisi=_kanones)
+    prosthese_entoles(sub, MITROO_PROEPILOGI)
     return ap
 
 

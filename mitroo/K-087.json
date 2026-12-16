@@ -1,0 +1,42 @@
+{
+ "kwdikos": "Κ-087",
+ "egxeiridio": "§87",
+ "nk_plan": "121",
+ "json": "PLIKTRA_ON_OFF",
+ "titlos": "Φίλτρα και επιλογές: πλήκτρα on/off (filter chips), όχι τικ",
+ "keimeno": "Σε όλες τις σελίδες τα φίλτρα «ανάβει / σβήνει» είναι πλήκτρα on/off σε ελεύθερο συνδυασμό· το πατημένο ξεχωρίζει όχι μόνο με χρώμα (✓ + περίγραμμα)· aria-pressed· ≥ 44 px.",
+ "simeia": [
+  "1 Πλήκτρα on/off (filter chips), όχι τικ, σε οποιονδήποτε συνδυασμό.",
+  "2 Μία επιλογή κάθε φορά = ομάδα πλήκτρων με ένα πατημένο.",
+  "3 Όχι μόνο χρώμα: ✓ + έντονο περίγραμμα (WCAG 1.4.1, 1.4.11).",
+  "4 aria-pressed, role=group, πληκτρολόγιο.",
+  "5 ≥ 44 px, εμφάνιση από το κοινό ύφος (§84).",
+  "6 Πλήκτρα πλοήγησης με άλλη μορφή από τα φίλτρα."
+ ],
+ "entoli": {
+  "pote": "16/12/2026 13:1x",
+  "frasi": "«Εγώ προτιμώ να έχει πλήκτρα. Αν αυτό είναι ένα πρότυπο το οποίο το δέχονται οι μεγάλοι, θα το ήθελα και εγώ …» · «Βεβαίως να μπει.»"
+ },
+ "vasi": "Material Design 3 Filter chips · Fluent UI Toggle button · WCAG 2.2 1.4.1 / 1.4.11 / 2.5.8 / 4.1.2 · WAI-ARIA 1.2 · ISO 9241-110",
+ "pedio": "όλες οι σελίδες του γραφείου",
+ "ekdosi": 1,
+ "katastasi": "ΕΓΚΕΚΡΙΜΕΝΟΣ",
+ "antikathista": [],
+ "antikathistatai_apo": null,
+ "istoriko": [
+  {
+   "ekdosi": 1,
+   "pote": "16/12/2026 13:1x",
+   "allagi": "νέος κανόνας (Γιώργος, φωνή)"
+  }
+ ],
+ "_egx": {
+  "morfi": "keimeno",
+  "epikefalida": "Φίλτρα και επιλογές: πλήκτρα on/off (filter chips), όχι τικ — καθολικός κανόνας (Γιώργος 16/12/2026 13:1x, φωνή)"
+ },
+ "_nk_plan": [
+  "PLIKTRA ON/OFF (FILTER CHIPS), OXI TIK (K-087, egx. 87): se oles tis selides ta filtra anavei/svinei einai pliktra on/off se eleythero syndyasmo; to patimeno xexwrizei oxi mono me xrwma (check + perigramma, WCAG 1.4.1/1.4.11); aria-pressed; >= 44 px; mia epilogi = omada me ena patimeno",
+  "EGKEKRIMENOS (16/12/2026 13:1x) - efarmogi sti fasi 2 tou egx. 84",
+  "egxeiridio 87; kanones_parametroi.json PLIKTRA_ON_OFF; Giorgos 16/12/2026 13:1x"
+ ]
+}

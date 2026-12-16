@@ -1,0 +1,50 @@
+{
+ "kwdikos": "Κ-081",
+ "egxeiridio": "§81",
+ "nk_plan": "113",
+ "json": "KOYFWMATA_PROSWRINA_APO_MONTELO",
+ "titlos": "Προσωρινός κανόνας εξωτερικών κουφωμάτων: από τα κουφώματα του μοντέλου, σε όλο το κτίριο",
+ "keimeno": "Μέχρι να έρθουν πλήρη στοιχεία από τη Fenplast, τα εξωτερικά κουφώματα (παράθυρα, μπαλκονόπορτες, ρολά) μπαίνουν σε όλο το κτίριο από τα κουφώματα που υπάρχουν ήδη στο ΚΥΡΙΟ, προσαρμοσμένα σε κάθε άνοιγμα.",
+ "simeia": [
+  "1 Ισχύς: από 16/12/2026 00:44 ως να έρθουν πλήρη στοιχεία κατασκευαστή (Fenplast — IDEAL 4000 P02, ρολό) και να εγκριθούν τα στοιχεία βιβλιοθήκης· τότε αντικαθίστανται όλα με ένα script, στο ίδιο σημείο εισαγωγής.",
+  "2 Τα εξωτερικά κουφώματα (παράθυρα, μπαλκονόπορτες, ρολά) μπαίνουν σε ΟΛΟ το κτίριο από τα κουφώματα που υπάρχουν ήδη στο ΚΥΡΙΟ (πρότυπα: δίφυλλο με ρολό της πρόσοψης, κουφώματα έρκερ, μονόφυλλο κλιμακοστασίου, ΣΥΣΤΗΜΑ_ΤΖΑΜΙΩΝ με τα λάστιχα).",
+  "3 Προσαρμογή στο άνοιγμα με τέντωμα που κρατά τις διατομές (μετακίνηση κορυφών πέρα από τα μέσα επίπεδα του προτύπου), ποτέ με κλιμάκωση· ίδια υλικά (ΚΟΥΦ_*).",
+  "4 Τύπος ανά χώρο κατά εγχ. 58: σαλόνι / κουζίνα / υπνοδωμάτιο προς εξώστη ή ημιυπαίθριο = μπαλκονόπορτα με ρολό· λουτρό / WC = παράθυρο, ποδιά 160, θαμπό τζάμι, χωρίς ρολό· παράθυρο σκάλας προς κενό = σταθερό τζάμι (έγκριση 16/12 00:44).",
+  "5 Θέση στο βάθος και σύνδεση με θερμοπρόσοψη / ποδιές όπως τα υπάρχοντα (εγχ. 66)· κωδικός και γραμμή στον πίνακα κουφωμάτων (IfcWindow / IfcDoor)· δεδομένο ΚΑΤΑΣΤΑΣΗ «ΠΡΟΣΩΡΙΝΟ — από κούφωμα του μοντέλου (Κ-081)».",
+  "6 ΔΟΚΙΜΗ (απογραφή όλων των ανοιγμάτων, ποιο έχει κούφωμα, ποιο πρότυπο, ποιο μέγεθος) → έγκριση → ΕΦΑΡΜΟΓΗ (1 αναίρεση) → ΕΛΕΓΧΟΣ. Οι πόρτες (θωρακισμένη, εσωτερικές) μένουν με τον εγχ. 77 (στοιχεία βιβλιοθήκης P01)."
+ ],
+ "entoli": [
+  {
+   "pote": "16/12/2026 00:44",
+   "frasi": "«Λοιπόν, εγκρίνω όλα, αλλά θα αλλάξουμε προσωρινά τον κανόνα των εξωτερικών κουφωμάτων. Ο κανόνας για τα εξωτερικά κουφώματα θα είναι ο εξής, μέχρι να πάρουμε στοιχεία πλήρη από τους κατασκευαστές για τα Fenplast. Θα χρησιμοποιήσουμε τα κουφώματα που ήδη υπάρχουν στο 3D μοντέλο μας. Οπότε θα θέλω να βάλεις και παράθυρα και μπαλκονόπορτες και … ρολά. Και αν μπορείς να τα βάλεις … σε όλο το κτίριο.»"
+  }
+ ],
+ "vasi": [
+  "εγχ. 58 (τύπος ανά χώρο)",
+  "εγχ. 66 (κουφώματα: θέση, ΚΕΝΑΚ, πίνακας)",
+  "εγχ. 77 (βιβλιοθήκη — εξαίρεση προσωρινή για τα εξωτερικά κουφώματα)",
+  "ISO 19650 (κατάσταση πληροφορίας: προσωρινό)",
+  "IFC IfcWindow / IfcDoor"
+ ],
+ "pedio": "ΚΟΛΟΚΥΘΑ_ΚΥΡΙΟ.c4d, όλο το κτίριο",
+ "ekdosi": 1,
+ "katastasi": "ΕΓΚΕΚΡΙΜΕΝΟΣ",
+ "antikathista": [],
+ "antikathistatai_apo": "Κ-077 (στοιχεία βιβλιοθήκης), όταν εγκριθούν",
+ "istoriko": [
+  {
+   "ekdosi": 1,
+   "pote": "16/12/2026 00:5x",
+   "allagi": "νέος, προσωρινός· έγκριση Γιώργου 00:44 (φωνή)"
+  }
+ ],
+ "_egx": {
+  "morfi": "keimeno",
+  "epikefalida": "Προσωρινός κανόνας εξωτερικών κουφωμάτων: από τα κουφώματα του μοντέλου, σε όλο το κτίριο (Γιώργος 16/12/2026 00:44, φωνή)"
+ },
+ "_nk_plan": [
+  "KOYFWMATA PROSWRINA APO TO MONTELO (K-081, egx. 81): ws na erthoun plhrh stoixeia Fenplast, ta exwterika koufwmata (parathyra, mpalkonoportes, rola) mpainoun se OLO to ktirio apo ta koufwmata pou yparxoun hdh sto KYRIO, me tentwma pou kratei tis diatomes; typos ana xwro egx. 58 (mpalkonoporta me rolo / loutro podia 160 thampo xwris rolo / skala stathero); DOKIMI (apografi anoigmatwn) -> egkrisi -> EFARMOGI -> ELEGXOS; antikathistantai apo ta stoixeia vivliothikis otan egkrithoun",
+  "EGKEKRIMENO PROSWRINO 16/12/2026 00:44; synexeia stin idia synedria (Giorgos 00:54, ektos grafeiou); APOGRAFI 00:58: 162 anoigmata DWG, 26 me koufwma, 64 xwris toixo sto montelo, 14 sympageis toixoi (egx. 52), proS topothetisi ~52; EFARMOSTHKE 16/12/2026 01:1x (kouf_topothetisi_c4d.py, 1 anairesi, ELEGXOS OK): 53 koufwmata (34 mpalkonoportes difylles, 17 monofylles - kai ta trifylla 2/3+1/3 - parathyro loutrou 6ou, stathero skalas D4-02); anoigmata apo to MONTELO (aktines); 9 xwris pareia, 14 sympageis - anoixta",
+  "kanones_mitroo.json K-081; kanones_parametroi.json KOYFWMATA_PROSWRINA_APO_MONTELO; PROS_NEA_SYNEDRIA_2026-12-16_KOYFWMATA_KTIRIOY.md"
+ ]
+}

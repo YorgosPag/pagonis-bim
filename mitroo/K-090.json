@@ -1,0 +1,42 @@
+{
+ "kwdikos": "Κ-090",
+ "egxeiridio": "§90",
+ "nk_plan": "124",
+ "json": "DIMOSIEYSI_SELIDWN",
+ "titlos": "Ένα μόνο σημείο δημοσίευσης για τις σελίδες έργου",
+ "keimeno": "Οι σελίδες έργου δημοσιεύονται μόνο στην ιδιωτική σελίδα πίσω από σύνδεση (pagonis-elegxoi)· καμία δεύτερη ζωντανή θέση· ό,τι αντικαθίσταται πάει στο Αρχείο.",
+ "simeia": [
+  "1 Κάθε σελίδα έργου (έλεγχοι, μελέτες ακινήτων, 3D, όσες έρθουν) δημοσιεύεται σε ΕΝΑ μόνο σημείο: την ιδιωτική σελίδα πίσω από σύνδεση (pagonis-elegxoi, §48)· δεύτερα ζωντανά αντίγραφα (claude.ai, Drive, HTML με email) δεν κρατιούνται.",
+  "2 Η κατάσταση «Δημοσιευμένο» του κοινού περιβάλλοντος δεδομένων είναι μία· ό,τι αντικαθίσταται πάει στο «Αρχείο» (PDF/A ανά έκδοση στο _CLAUDE\\ΕΞΑΓΩΓΗ\\_ARXEIO).",
+  "3 Σε συνεργάτες δίνεται μόνο ο σύνδεσμος της ιδιωτικής σελίδας, με πρόσβαση ανά email· η διανομή της αναφοράς PDF/A μένει προς απόφαση (§48).",
+  "4 Σελίδα που αποσύρεται: πρώτα αντίγραφο στο Αρχείο με έλεγχο sha256, μετά διαγραφή."
+ ],
+ "entoli": {
+  "pote": "16/12/2026 13:39",
+  "frasi": "«Τι θα έκαναν οι μεγάλοι παίκτες στη θέση μας παγκοσμίως.» → «Ωραία. Εφόσον το κάνουν αυτό οι μεγάλοι παίχτες παγκοσμίως, προχώρα.»"
+ },
+ "vasi": "ISO 19650-1:2018 §12 · ISO 19650-2 · ISO/IEC 27001 · ISO 19005-2 · §48 · §88 Σ6",
+ "pedio": "όλες οι σελίδες έργου του γραφείου (έλεγχοι, μελέτες, 3D)",
+ "ekdosi": 1,
+ "katastasi": "ΕΓΚΕΚΡΙΜΕΝΟΣ",
+ "antikathista": [
+  "δεύτερο αντίγραφο της σελίδας ελέγχων στο claude.ai (έκδοση 40, αποσύρθηκε 16/12/2026 13:4x)"
+ ],
+ "antikathistatai_apo": null,
+ "istoriko": [
+  {
+   "ekdosi": 1,
+   "pote": "16/12/2026 13:39",
+   "allagi": "νέος κανόνας (Γιώργος, φωνή)· εφαρμογή 13:4x: απόσυρση της σελίδας claude.ai v40"
+  }
+ ],
+ "_egx": {
+  "morfi": "keimeno",
+  "epikefalida": "Ένα μόνο σημείο δημοσίευσης για τις σελίδες έργου — καθολικός κανόνας (Γιώργος 16/12/2026 13:39, φωνή)"
+ },
+ "_nk_plan": [
+  "ENA SIMEIO DIMOSIEYSIS SELIDWN (K-090, egx. 90): kathe selida ergou (elegxoi, meletes, 3D) mono stin idiwtiki selida piso apo syndesi (pagonis-elegxoi, egx. 48); kanena deytero zwntano antigrafo (claude.ai, Drive, HTML me email); o,ti antikathistatai -> Arxeio (PDF/A ana ekdosi, _CLAUDE/EXAGWGI/_ARXEIO); aposyrsi = prwta antigrafo me elegxo sha256, meta diagrafi; ISO 19650-1 par. 12 (CDE)",
+  "EFARMOSTIKE (16/12/2026 13:4x) - i selida claude.ai v40 aposyrthike (antigrafo EXAGWGI/_ARXEIO/SELIDA_claude-ai_v40_APOSYRTHIKE_2026-12-16)",
+  "egxeiridio 90; kanones_parametroi.json DIMOSIEYSI_SELIDWN; Giorgos 16/12/2026 13:39"
+ ]
+}

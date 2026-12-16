@@ -1,0 +1,40 @@
+{
+ "kwdikos": "Κ-094",
+ "egxeiridio": "§94",
+ "nk_plan": "128",
+ "json": "ROI_MONTELOU",
+ "titlos": "Αυτόματη ροή μοντέλο → έλεγχοι → σελίδα → σχέδια («ένα κουμπί»)",
+ "keimeno": "Κάθε αλλαγή στο μοντέλο περνά με μία εντολή από εξαγωγή, ελέγχους, σύγκριση πριν / μετά και πρόχειρο νέας έκδοσης της σελίδας· δημοσίευση μόνο με «Εγκρίνω»· όπως στα μεγάλα γραφεία (ISO 19650 CDE, IDS, σχέδια από το μοντέλο). Χτίζεται στο Blender.",
+ "simeia": [
+  "1 Ροή: εξαγωγή → έλεγχοι (ΝΟΚ, IDS, επικαλύψεις, συμφωνία μοντέλου–DWG) → σύγκριση πριν / μετά → πρόχειρο σελίδας → Telegram «Εγκρίνω» → ανέβασμα → λίστα DWG → καταγραφή.",
+  "2 Αν άλλαξε κάτι που δεν έπρεπε: ΣΤΟΠ με αναφορά, τίποτα δεν δημοσιεύεται.",
+  "3 Χτίζεται στο Blender (Python 3, --background, IfcOpenShell / Bonsai), όχι στο C4D που αποσύρεται (Κ-085, Κ-093).",
+  "4 Φάσεις: Φ1 με τον πιλότο του Blender · Φ2 IDS του γραφείου + αυτόματη καταγραφή · Φ3 σχέδια από το μοντέλο.",
+  "5 Στον Γιώργο μένουν η έγκριση και ο οπτικός έλεγχος των σχεδίων."
+ ],
+ "entoli": {
+  "pote": "16/12/2026 17:2x",
+  "frasi": "«Όλη αυτή η διαδικασία μπορεί να αυτοματοποιηθεί, να γίνει πιο γρήγορη, ναι ή όχι.» (απάντηση: ναι) → «Καταχώρησέ το αυτό ότι θα το κάνουμε οπωσδήποτε, γιατί χάνουμε πάρα πολύ χρόνο. Δες … τις διαδικασίες, τα πρότυπα που οι μεγάλοι κάνουν αυτό το πράγμα, ώστε να το κάνουμε κι εμείς. Κουράστηκα να περιμένω.»"
+ },
+ "vasi": "ISO 19650-1 / -2:2018 · ISO 16739-1:2024 · buildingSMART IDS 1.0 (2024) · ISO 9001:2015 §8.5.1",
+ "pedio": "όλα τα έργα, κάθε αλλαγή στο μοντέλο",
+ "ekdosi": 1,
+ "katastasi": "ΕΓΚΕΚΡΙΜΕΝΟΣ",
+ "antikathista": [],
+ "antikathistatai_apo": null,
+ "istoriko": [
+  {
+   "ekdosi": 1,
+   "pote": "16/12/2026 17:3x",
+   "allagi": "νέος κανόνας (Γιώργος, φωνή 17:2x)· υλοποίηση με τη μετάβαση στο Blender"
+  }
+ ],
+ "_egx": {
+  "morfi": "keimeno",
+  "epikefalida": "Αυτόματη ροή μοντέλο → έλεγχοι → σελίδα → σχέδια, «ένα κουμπί» — καθολικός κανόνας (Γιώργος 16/12/2026 17:2x, φωνή)"
+ },
+ "_nk_plan": [
+  "AYTOMATI ROI MONTELOU - ENA KOUMPI (K-094, egx. 94): allagi sto montelo -> eksagwgi -> elegxoi (NOK, IDS, epikalypseis, symfwnia montelou-DWG) -> sygkrisi prin/meta (an allakse kati pou den eprepe: STOP, tipota den dimosieyetai) -> proxeiro neas ekdosis selidas (ola ta kommatia) -> egkrisi Telegram -> aytomato anevasma -> lista diorthwsewn DWG -> aytomati katagrafi; ISO 19650 CDE (elegxos prin apo kathe koinopoiisi), IDS buildingSMART, sxedia apo to montelo; xtizetai sto Blender (Python 3, --background, IfcOpenShell/Bonsai), oxi sto C4D; F1 me ton pilot",
+  "egxeiridio 94; kanones_parametroi.json ROI_MONTELOU; Giorgos 16/12/2026 17:2x"
+ ]
+}

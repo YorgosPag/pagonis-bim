@@ -1,0 +1,51 @@
+{
+ "kwdikos": "Κ-080",
+ "egxeiridio": "§80",
+ "nk_plan": "111",
+ "json": "EROTISEIS_KANONAS",
+ "titlos": "Ερωτήσεις μόνο όπου τα πρότυπα αφήνουν επιλογή — καθολικός κανόνας",
+ "keimeno": "Ο Claude δεν ρωτά για ό,τι ορίζουν τα διεθνή πρότυπα και η πρακτική των μεγάλων γραφείων, και δεν προτείνει επιλογές εκτός προτύπων.",
+ "simeia": [
+  "1 Καμία επιλογή εκτός προτύπων: ό,τι φτάνει ως επιλογή στον Γιώργο είναι σύμφωνο με τα διεθνή πρότυπα και με το πώς δουλεύουν τα μεγάλα γραφεία παγκοσμίως· ό,τι δεν είναι, δεν μπαίνει καν στην ερώτηση.",
+  "2 Όπου το πρότυπο ή η πρακτική των μεγάλων αποφασίζει, δεν γίνεται ερώτηση: ο Claude γράφει «ορίζει το [πρότυπο]: …» και το βάζει στην πρόταση του βήματος· εφαρμόζεται με την έγκριση του βήματος (ο κανόνας «ενέργεια μόνο με ρητή έγκριση» μένει).",
+  "3 Ερώτηση γίνεται μόνο όταν (α) τα πρότυπα αφήνουν πραγματική επιλογή (κόστος, αισθητική, εμπορική απόφαση, προτίμηση αγοραστή) — με τις επιλογές που δέχονται τα πρότυπα και τη σύσταση του Claude — ή (β) χρειάζεται στοιχείο που μόνο ο Γιώργος ξέρει και που ο Claude δεν βρίσκει μόνος του στα αρχεία, στο μοντέλο ή στα emails.",
+  "4 Δίπλα σε κάθε ερώτηση γράφεται αν είναι (α) ή (β)."
+ ],
+ "entoli": [
+  {
+   "pote": "15/12/2026 23:02",
+   "frasi": "Θέλω να γράψεις ως κανόνα ότι ποτέ δεν θα μου κάνεις ερωτήσεις που οι μεγάλοι παίκτες παγκοσμίως και τα διεθνή πρότυπα δεν τα ακολουθούν."
+  }
+ ],
+ "vasi": [
+  "κανόνας 15/12/2026 02:42 «τα πρότυπα πρώτα» (συζήτηση ≠ εντολή)",
+  "ISO 19650-1 / -2 (απαιτήσεις πληροφορίας από τα πρότυπα του έργου)",
+  "ISO 9001:2015 §8.3 (σχεδιασμός με βάση απαιτήσεις και πρότυπα)"
+ ],
+ "pedio": "κάθε ερώτηση του Claude προς τον Γιώργο, σε κάθε έργο",
+ "ekdosi": 1,
+ "katastasi": "ΕΓΚΕΚΡΙΜΕΝΟΣ",
+ "antikathista": [],
+ "antikathistatai_apo": null,
+ "istoriko": [
+  {
+   "ekdosi": 1,
+   "pote": "15/12/2026 23:0x",
+   "allagi": "νέος κανόνας"
+  },
+  {
+   "ekdosi": 1,
+   "pote": "15/12/2026 23:1x",
+   "allagi": "εφαρμογή: Ε5–Ε7 υλικών χωρίς ερώτηση· OSB (ΕΝ 300) στα επιτρεπτά λατινικά του §28 (onomatologia.py ALLOWED_LATIN)"
+  }
+ ],
+ "_egx": {
+  "morfi": "keimeno",
+  "epikefalida": "Ερωτήσεις μόνο όπου τα πρότυπα αφήνουν επιλογή — καθολικός κανόνας (Γιώργος 15/12/2026 23:02, φωνή)"
+ },
+ "_nk_plan": [
+  "EROTISEIS MONO OPOU TA PROTYPA AFINOUN EPILOGI (katholikos kanonas): (1) kamia epilogi ektos protypwn - o,ti ftanei ws epilogi ston Giorgo einai symfwno me ta diethni protypa kai tin praktiki twn megalwn grafeiwn; (2) opou to protypo apofasizei, oxi erwtisi - o Claude grafei orizei to protypo X kai to vazei stin protasi tou vimatos, efarmogi me tin egkrisi tou vimatos (o kanonas energeia mono me riti egkrisi menei); (3) erwtisi mono otan (a) ta protypa afinoun pragmatiki epilogi (kostos, aisthitiki, emporiki apofasi, protimisi agorasti) me epiloges entos protypwn kai systasi Claude, i (b) xreiazetai stoixeio pou mono o Giorgos kserei kai o Claude den vriskei monos tou se arxeia / montelo / emails; (4) dipla se kathe erwtisi (a) i (b). Prwti efarmogi: ylika E5 OSB (EN 300), E6 onoma proiontos (OBOS 2.5), E7 xrwma me kwdiko kataskeyasti - xwris erwtisi; E2-E4 (b): prwta script anagnwsis",
+  "KANONAS (15/12/2026 23:0x)",
+  "egxeiridio 80; kanones_mitroo.json K-080; kanones_parametroi.json EROTISEIS_KANONAS"
+ ]
+}

@@ -2,3 +2,5 @@
 vendor/** -text
 # Τα scripts PowerShell με BOM και CRLF (PowerShell 5.1)
 *.ps1 -text
+# Το μητρώο κανόνων (ΣΥΜΠ-03): τα σώματα του εγχειριδίου μένουν byte προς byte (η παραγωγή τα ελέγχει)
+mitroo/** -text

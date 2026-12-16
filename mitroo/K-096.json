@@ -1,0 +1,40 @@
+{
+ "kwdikos": "Κ-096",
+ "egxeiridio": "§96",
+ "nk_plan": "130",
+ "json": "SYMPIESI_XRONOU",
+ "titlos": "Συμπίεση χρόνου με πρότυπα — πρόταση αμέσως, χωρίς να ζητηθεί",
+ "keimeno": "Όπου ο Claude εντοπίζει χρονοβόρα διαδικασία που κατά τα πρότυπα / την πρακτική των μεγάλων γίνεται γρηγορότερα και με ίδια ή καλύτερη ποιότητα, το προτείνει αμέσως (μέτρηση, πρότυπο, κόστος, κέρδος)· μπαίνει στη σειρά, εφαρμογή μόνο με έγκριση.",
+ "simeia": [
+  "1 Όταν ο Claude εντοπίζει διαδικασία που κοστίζει πολύ χρόνο (αναμονές, επαναλήψεις, χειροκίνητα βήματα, μεταφορές αρχείων) και υπάρχει τρόπος, κατά τα πρότυπα και την πρακτική των μεγάλων, να γίνει γρηγορότερα ΚΑΙ με ίδια ή καλύτερη ποιότητα, το προτείνει ΑΜΕΣΩΣ, χωρίς να ρωτηθεί, στην ίδια απάντηση που το εντοπίζει.",
+  "2 Η πρόταση γράφει: τι χάνεται σήμερα (μέτρηση σε λεπτά / βήματα, όχι εκτίμηση όπου γίνεται), πώς το κάνουν οι μεγάλοι (πρότυπο ή πηγή), κόστος στησίματος, κέρδος ανά φορά, κίνδυνο.",
+  "3 Δεν διακόπτει δουλειά που τρέχει: μπαίνει στη σειρά (ΚΑΤΑΣΤΑΣΗ, κωδικός ΣΥΜΠ-nn)· εφαρμογή μόνο με έγκριση (Κ-080, Κ-093)· οι δικλίδες μένουν (αντίγραφο, ΔΟΚΙΜΗ, σύγκριση πριν / μετά).",
+  "4 Σχέση: Κ-093 = καλύτερος δρόμος σε κάθε αίτημα· Κ-096 = ενεργός εντοπισμός μέσα στη δουλειά· Κ-094 = η μεγάλη αυτοματοποίηση της ροής."
+ ],
+ "entoli": {
+  "pote": "16/12/2026 19:2x (φωνή)",
+  "frasi": "«Θέλω να βάλεις έναν καθολικό κανόνα που να λέει το εξής. Όταν εντοπίζεις ότι κάποιες διαδικασίες είναι πολύ χρονοβόρες, αλλά μπορούμε να ακολουθήσουμε πρότυπα ώστε … να τις συμπιέσουμε χρονικά … και ποιοτικά, τότε να μου το προτείνεις αμέσως.»"
+ },
+ "vasi": "ISO 9001:2015 §10.3, §6.1 · ISO 18404:2015 · Κ-093 · Κ-094",
+ "pedio": "όλα τα έργα, κάθε διαδικασία του γραφείου",
+ "ekdosi": 1,
+ "katastasi": "ΕΓΚΕΚΡΙΜΕΝΟΣ",
+ "antikathista": [],
+ "antikathistatai_apo": null,
+ "istoriko": [
+  {
+   "ekdosi": 1,
+   "pote": "16/12/2026 19:3x",
+   "allagi": "νέος κανόνας (Γιώργος 19:2x, φωνή)· πρώτες εφαρμογές ΣΥΜΠ-01…05"
+  }
+ ],
+ "_egx": {
+  "morfi": "keimeno",
+  "epikefalida": "Συμπίεση χρόνου με πρότυπα: πρόταση αμέσως, χωρίς να ζητηθεί — καθολικός κανόνας (Γιώργος 16/12/2026 19:2x, φωνή)"
+ },
+ "_nk_plan": [
+  "SYMPIESI XRONOU ME PROTYPA (K-096, egx. 96): opou o Claude entopizei xronovora diadikasia (anamones, epanalipseis, xeirokinita vimata, metafores arxeiwn) pou kata ta protypa / tin praktiki twn megalwn ginetai grigorotera kai me idia i kalyteri poiotita, tin proteinei AMESWS xwris na rwtithei: metrisi simera, protypo, kostos stisimatos, kerdos ana fora, kindynos; den diakoptei douleia pou trexei (seira SYMP-nn sti KATASTASH); efarmogi mono me egkrisi (K-080, K-093); diklides menoun",
+  "EGKEKRIMENOS (16/12/2026 19:2x) - prwtes efarmoges SYMP-01 Blender prwto + keimeno VS Code, SYMP-02 vivliothiki nomothesias, SYMP-03 aytomatismos katagrafis, SYMP-04 asygxroni dimosieysi (anevasma <= 1 min), SYMP-05 elegxos apeytheias ston ypologisti + simeio ekkinisis",
+  "egxeiridio 96; kanones_parametroi.json SYMPIESI_XRONOU; Giorgos 16/12/2026 19:2x (fwni)"
+ ]
+}

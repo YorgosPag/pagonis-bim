@@ -18,9 +18,12 @@ src/pagonis_bim/
   roi/                   Κ-094 Φ1: εξαγωγή → έλεγχοι → σύγκριση → πρόχειρο σελίδας (σήμερα μόνο ψεύτικα στάδια)
   kanones/               BLD-04: μητρώο / παράμετροι / NK_PLAN, στατική ανάγνωση, διασταύρωση
     sxhmata/             BLD-07: JSON Schema (Draft 2020-12) για μητρώο και παραμέτρους
+  mitroo/                ΣΥΜΠ-03: μητρώο ως μόνη πηγή — μεταφορά, παραγωγή, νέος κανόνας, git / PR
+    sxhmata/             ΣΥΜΠ-03: JSON Schema ενός κανόνα (mitroo/K-nnn.json)
   blender/runner.py      script μέσα σε blender -b, με όριο χρόνου, log, κωδικό εξόδου
   blender/xoris_online.py  BLD-07: κλείνει online πρόσβαση και απομακρυσμένα αποθετήρια extensions του Blender
   dokimes_ergaleion/     BLD-02: μικρό IFC 4.3 για τη δοκιμή εγκατάστασης
+mitroo/                  ΣΥΜΠ-03: ένα αρχείο ανά κανόνα (K-nnn.json + K-nnn.md) — ΦΑΣΗ Α (δοκιμή, βλ. παρακάτω)
 vendor/c4d_snapshot/     αντίγραφο από το _CLAUDE\scripts (ΠΟΤΕ αλλαγή εδώ· md5 στο MD5SUMS)
 tests/                   pytest · tests/powershell/ = Pester
 tools/
@@ -54,11 +57,23 @@ uv pip compile pyproject.toml --extra dev --universal --python-version 3.13 --ge
 ```
 .venv\Scripts\python -m pagonis_bim roi --ergo KOLEVO --dokimi           # αναφορά στο C:\PAGONIS_BIM\KOLEVO\LOGS\
 .venv\Scripts\python -m pagonis_bim kanones --md anafora.md              # διασταύρωση κανόνων (BLD-04) + JSON Schema (BLD-07)
+.venv\Scripts\python -m pagonis_bim mitroo paragogi --claude <_CLAUDE> --exodos <φάκελος>   # ΣΥΜΠ-03: παραγόμενα σε ΑΛΛΟ φάκελο
+.venv\Scripts\python -m pagonis_bim kanonas neos --prosxedio <πρόχειρο.json>                   # ΣΥΜΠ-03: νέος κανόνας → PR
 .venv\Scripts\python -m pytest --cov                                    # δοκιμές + κάλυψη (όσες θέλουν Blender παραλείπονται όπου λείπει)
 .venv\Scripts\python -m mypy                                            # τύποι (strict)
 .venv\Scripts\python -m ruff check . ; .venv\Scripts\python -m ruff format --check .
 powershell -NoProfile -ExecutionPolicy Bypass -File tests\powershell\trexe_pester.ps1   # Pester (Windows PowerShell 5.1)
 ```
+
+## Μητρώο κανόνων — μία πηγή (ΣΥΜΠ-03, docs-as-code)
+- **Πηγή:** `mitroo/` — ένας κανόνας = `K-nnn.json` (πεδία, JSON Schema `src/pagonis_bim/mitroo/sxhmata/kanonas.schema.json`)
+  + προαιρετικό `K-nnn.md` (το σώμα της ενότητας του εγχειριδίου, αυτούσιο). Πεδία με «_» = μόνο για την παραγωγή.
+- **Παραγόμενα** (σήμανση «ΠΑΡΑΓΟΜΕΝΟ — αλλαγή μόνο στο μητρώο»): `ΕΓΧΕΙΡΙΔΙΟ_ΚΤΙΡΙΟΥ.md`, η λίστα «ΠΑΓΙΟΙ ΚΑΝΟΝΕΣ» του
+  `ΣΥΝΕΧΕΙΑ_ΝΕΑ_ΣΥΝΕΔΡΙΑ.md`, το `NK_PLAN` του `neo_ktirio.py` (ASCII), το `kanones_mitroo.json`· γραμμές ΙΣΤΟΡΙΚΟΥ /
+  ημερολογίου από τα πεδία. Το `kanones_parametroi.json` μένει πίνακας τιμών (κλειδί `MITROO` = Κ-xxx).
+- **Ιστορικό = Git:** ένα commit ανά αλλαγή, μήνυμα `kanonas(Κ-xxx): …`, κλάδος `kanonas/k-xxx`, PR με έγκριση στο Telegram.
+- ⚠️ **ΦΑΣΗ Α (δοκιμή):** το `mitroo/` είναι στιγμιότυπο της μεταφοράς· **η πηγή μένει το `_CLAUDE` ως την έγκριση της
+  Φάσης Β** (κλείδωμα `ΣΥΜΠ-03_ΚΛΕΙΔΩΜΑ.md`, νέα μεταφορά από τα τότε αρχεία, μετά μόνο το μητρώο).
 
 ## Έλεγχοι σε κάθε PR (`.github/workflows/elegxoi-pr.yml`)
 `gitleaks` · `montela` · `ruff` (+ αναπαραγωγή του lock) · `pytest` (με κάλυψη) · `typoi` (mypy strict) · `pester`

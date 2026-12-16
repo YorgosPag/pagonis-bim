@@ -1,0 +1,45 @@
+{
+ "kwdikos": "Κ-097",
+ "egxeiridio": "§97",
+ "nk_plan": "131",
+ "json": "XORIS_OTHONI",
+ "titlos": "Χωρίς οθόνη: ο Claude δουλεύει στο Blender και στο AutoCAD χωρίς γραφικό περιβάλλον· την οθόνη την ανοίγει μόνο ο Γιώργος",
+ "keimeno": "Ο Claude δουλεύει στο Blender / Bonsai και στο AutoCAD χωρίς γραφικό περιβάλλον (headless), με scripts· το πρόγραμμα με οθόνη το ανοίγει μόνο ο Γιώργος, όταν το χρειάζεται ο ίδιος. Κέρδος: χρόνος (εκκίνηση σε δευτερόλεπτα, καμία αναμονή οθόνης), tokens (κανένα στιγμιότυπο), καμία εξάρτηση από την κάρτα γραφικών.",
+ "simeia": [
+  "1 Blender: `blender -b` (φορητό 5.2.6 στο C:\\PAGONIS_BIM\\_TOOLS\\blender-5.2.6) ή Blender / IfcOpenShell στο περιβάλλον εργασίας του Claude· Bonsai / IfcOpenShell με scripts Python. Κανένα παράθυρο.",
+  "2 AutoCAD 2021 (πλήρες, όχι LT — Γιώργος 16/12/2026 22:0x): `accoreconsole.exe` (AutoCAD Core Console) με σενάρια .scr / LISP πάνω σε DWG· τρέχει στα Windows του υπολογιστή (τερματικό του VS Code ή μία εντολή), χωρίς να ανοίγει το AutoCAD και χωρίς κάρτα γραφικών. Το AutoCAD του Γιώργου δεν χρειάζεται να είναι ανοιχτό.",
+  "3 Κλείδωμα: το DWG που αλλάζει δεν πρέπει να είναι ανοιχτό εκείνη την ώρα στο AutoCAD του Γιώργου (αρχείο .dwl δίπλα του)· ο Claude ελέγχει πρώτα και, αν είναι ανοιχτό, σταματά και ρωτά.",
+  "4 Δικλίδες ίδιες: αντίγραφο πριν, ΔΟΚΙΜΗ σε αντίγραφο → ΕΦΑΡΜΟΓΗ, σύγκριση πριν / μετά, καταγραφή (νόμος καταγραφής).",
+  "5 Ό,τι πρέπει να δει ο Γιώργος βγαίνει ως PDF / PNG ή στο 3D της σελίδας ελέγχων — δεν ανοίγει πρόγραμμα για χάρη του Claude. Χειρισμός οθόνης (computer use) μόνο όπου δεν υπάρχει δρόμος χωρίς οθόνη.",
+  "6 Εξαίρεση ως την απόσυρσή του: το Cinema 4D R15 δεν εκτελεί scripts χωρίς οθόνη → μένει όπως σήμερα (μία εξαγωγή από την κονσόλα του). Ο κανόνας του πληκτρολογίου (λατινικά πεζά, 14/12) ισχύει μόνο όταν χρησιμοποιείται γραφικό περιβάλλον.",
+  "7 Σχέση: Κ-093 (καλύτερος δρόμος), Κ-094 (ροή με ένα κουμπί, χωρίς οθόνη), Κ-096 (συμπίεση χρόνου)."
+ ],
+ "entoli": {
+  "pote": "16/12/2026 22:0x (φωνή)",
+  "frasi": "«Άρα βάλ' το ως κανόνα αυτό, ότι εσύ θα λειτουργείς και στο Blender και στο AutoCAD χωρίς οθόνη, και θα την ανοίγω μόνο εγώ όταν εγώ τη χρειάζομαι.»"
+ },
+ "vasi": "Autodesk AutoCAD Core Console (accoreconsole.exe, από το AutoCAD 2013) · Blender Manual «Command Line Arguments» (-b / --background) · πρακτική μεγάλων: μαζική επεξεργασία DWG και αυτόματοι έλεγχοι χωρίς οθόνη (CI) · Κ-093, Κ-094, Κ-096",
+ "pedio": "όλα τα έργα· κάθε δουλειά του Claude σε Blender / Bonsai / IfcOpenShell και AutoCAD",
+ "ekdosi": 1,
+ "katastasi": "ΕΓΚΕΚΡΙΜΕΝΟΣ",
+ "antikathista": [],
+ "antikathistatai_apo": null,
+ "istoriko": [
+  {
+   "ekdosi": 1,
+   "pote": "16/12/2026 22:0x",
+   "allagi": "νέος κανόνας (Γιώργος 22:0x, φωνή)"
+  }
+ ],
+ "_egx": {
+  "morfi": "domimeno",
+  "keno_meta_titlo": true,
+  "kenes_telos": 2,
+  "epikefalida": "Χωρίς οθόνη: ο Claude δουλεύει στο Blender και στο AutoCAD χωρίς γραφικό περιβάλλον — καθολικός κανόνας (Γιώργος 16/12/2026 22:0x, φωνή)"
+ },
+ "_nk_plan": [
+  "XORIS OTHONI (K-097, egx. 97): o Claude doulevei sto Blender kai sto AutoCAD xwris grafiko perivallon - blender -b / Bonsai / IfcOpenShell me scripts, AutoCAD 2021 (oxi LT) me accoreconsole.exe kai senaria .scr; tin othoni tin anoigei mono o Giorgos otan ti xreiazetai; elegxos klidomatos .dwl prin apo kathe allagi DWG; dikleides idies (antigrafo, DOKIMI -> EFARMOGI, sygkrisi prin / meta); apotelesmata pros elegxo se PDF / PNG / 3D selidas; exairesi C4D R15 ws tin aposyrsi",
+  "APOFASI (16/12/2026 22:0x, Giorgos fwni) - ISXYEI",
+  "egxeiridio 97; kanones_parametroi.json XORIS_OTHONI; kanones_mitroo.json K-097; Giorgos 16/12/2026 22:0x (fwni)"
+ ]
+}

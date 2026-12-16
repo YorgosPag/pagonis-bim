@@ -3,6 +3,7 @@
 mitroo metafora  --claude <_CLAUDE> [--mitroo mitroo]                 μία φορά: σημερινά αρχεία → μητρώο
 mitroo paragogi  --claude <_CLAUDE> --exodos <φάκελος> [--mitroo …]   τα παραγόμενα σε ΑΛΛΟ φάκελο + μέτρηση διαφορών
 mitroo elegxos   [--mitroo mitroo]                                      σχήμα + διασταύρωση
+mitroo syngxronismos --claude <_CLAUDE> [--efarmogi] [--apo-klado]     μητρώο → _CLAUDE (Φάση Β, Ε4)
 kanonas neos     --prosxedio <πρόχειρο.json> [--claude … --exodos …] [--xoris-git]
 """
 
@@ -17,12 +18,9 @@ from datetime import datetime
 from pathlib import Path
 
 from . import apothiki, git_roi, kataxorisi, paragogi
+from . import syngxronismos as sy
 from .metafora import Pigi, metafere
-
-EGX = "ΕΓΧΕΙΡΙΔΙΟ_ΚΤΙΡΙΟΥ.md"
-SYN = "ΣΥΝΕΧΕΙΑ_ΝΕΑ_ΣΥΝΕΔΡΙΑ.md"
-MIT = "scripts/kanones_mitroo.json"
-NK = "scripts/neo_ktirio.py"
+from .syngxronismos import EGX, MIT, NK, SYN
 
 
 def _diavase(fakelos: Path, onoma: str) -> str:
@@ -90,6 +88,32 @@ def _elegxos(a: argparse.Namespace) -> int:
     return 0
 
 
+def _syngxronismos(a: argparse.Namespace) -> int:
+    claude = Path(a.claude)
+    try:
+        ap = sy.proetoimasia(claude, Path(a.mitroo), apo_klado=a.apo_klado)
+    except (sy.SfalmaSyngxronismou, paragogi.SfalmaParagogis) as e:
+        print(f"✗ {e}", file=sys.stderr)
+        return 3
+    print(f"πηγή: μητρώο @ {ap.ekdosi} · προέλευση σημερινών παραγόμενων: {ap.proeleysi}")
+    for eg in ap.eggrafes:
+        f, b = diafores(eg.prin, eg.meta)
+        print(f"  {eg.diadromi.name}: −{f} / +{b} γραμμές · md5 {sy.md5(eg.prin)} → {sy.md5(eg.meta)}")
+    if not ap.eggrafes:
+        print("τίποτα να αλλάξει")
+    elif not a.efarmogi:
+        print("(δοκιμή — τίποτα δεν γράφτηκε· με --efarmogi γράφει, με αντίγραφο πριν)")
+    else:
+        try:
+            sy.efarmogi(ap, claude)
+        except sy.SfalmaSyngxronismou as e:
+            print(f"✗ {e}", file=sys.stderr)
+            return 3
+        for eg in ap.eggrafes:
+            print(f"✓ {eg.diadromi.name}" + "".join(f" · αντίγραφο {x.name}" for x in eg.antigrafa))
+    return 0
+
+
 def _neos(a: argparse.Namespace) -> int:
     xronoi: dict[str, float] = {}
     t = time.perf_counter()
@@ -142,13 +166,17 @@ def prosthese_entoles(sub: argparse._SubParsersAction[argparse.ArgumentParser], 
         ("metafora", _metafora, "σημερινά αρχεία του _CLAUDE → μητρώο (μία φορά)"),
         ("paragogi", _paragogi, "παραγόμενα σε άλλο φάκελο + μέτρηση διαφορών"),
         ("elegxos", _elegxos, "σχήμα + διασταύρωση του μητρώου"),
+        ("syngxronismos", _syngxronismos, "μητρώο → _CLAUDE, με έλεγχο χειροκίνητων αλλαγών + ιστορικό από το git"),
     ):
         p = msub.add_parser(onoma, help=voitheia)
         p.add_argument("--mitroo", default=str(mitroo_proepilogi))
         if onoma != "elegxos":
-            p.add_argument("--claude", required=True, help="ο φάκελος _CLAUDE (μόνο ανάγνωση)")
+            p.add_argument("--claude", required=True, help="ο φάκελος _CLAUDE")
         if onoma == "paragogi":
             p.add_argument("--exodos", required=True)
+        if onoma == "syngxronismos":
+            p.add_argument("--efarmogi", action="store_true", help="γράφει (χωρίς αυτό: μόνο τι θα άλλαζε)")
+            p.add_argument("--apo-klado", action="store_true", help="επιτρέπει κλάδο εκτός main (μετάβαση / δοκιμή)")
         p.set_defaults(synartisi=synartisi)
     kp = sub.add_parser("kanonas", help="νέος κανόνας με μία εντολή (ΣΥΜΠ-03)")
     ksub = kp.add_subparsers(dest="kanonas_entoli", required=True)

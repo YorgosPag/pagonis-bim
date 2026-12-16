@@ -20,7 +20,7 @@ L.append('|---|---|')
 L.append('| Σχήμα IFC (ifcopenshell.validate, IFC4X3_ADD2) | **%d σφάλματα** |' % r['elegxos_sxhmatos']['sfalmata'])
 if g:
     L.append('| Γεωμετρία ξαναδιαβασμένη από το IFC (ifcopenshell.geom) ↔ πηγή, %d στοιχεία | επιφάνεια: χειρότερη σχετική διαφορά %s · όγκος κλειστών: %s · πλαίσιο: %s χιλ. |' % (g['stoixeia'], g['emvadon_sxetiko'], g['ogkos_sxetiko'], g['bbox_xil']))
-L.append('| Συγκόλληση κορυφών στο 0,01 χιλ. | συνολική επιφάνεια %.2f → %.2f τ.μ. · χειρότερο στοιχείο %.4f %% · %d εκφυλισμένα τρίγωνα (μηδενικού εμβαδού) αφαιρέθηκαν |' % (r['emvadon_pigis_mm2'] / 1e6, r['emvadon_ifc_mm2'] / 1e6, 100 * r['xeiroteri_apoklisi_syngollisis'], r['ekfylismena_trigwna']))
+L.append('| Συγκόλληση κορυφών στο 0,01 χιλ. | συνολική επιφάνεια %.2f → %.2f τ.μ. · χειρότερο στοιχείο %.4f %% · %d εκφυλισμένα τρίγωνα (μηδενικού εμβαδού) αφαιρέθηκαν |' % (r.get('emvadon_pigis_mm2', 0.0) / 1e6, r.get('emvadon_ifc_mm2', 0.0) / 1e6, 100 * r.get('xeiroteri_apoklisi_syngollisis', 0.0), r.get('ekfylismena_trigwna', 0)))
 L.append('| Κλειστά στερεά / ανοιχτές επιφάνειες | %d / %d (όπως στο C4D) · %d στερεά με κάθετα προς τα μέσα διορθώθηκαν |' % (r['kleista'], r['anoixta'], r['antistrofes']))
 L.append('| Χωρίς κατάταξη (IfcBuildingElementProxy) | %d |' % r['proxy_plithos'])
 L.append('| Διπλά PGH_ID στο C4D (αντίγραφα αντικειμένων) | %d — πήραν δικό τους σταθερό GlobalId (PGH_ID#n) |' % len(r['dipla_pgh_id']))

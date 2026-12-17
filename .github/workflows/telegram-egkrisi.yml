@@ -32,7 +32,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: YorgosPag/pagonis-elegxoi/.github/actions/telegram-egkrisi@8d9264ed33938b89333c27c135b1622d3d841916 # pagonis-elegxoi 8d9264e (ΠΥΛΗ-01· το repository δεν έχει ετικέτες εκδόσεων)
+      - uses: YorgosPag/pagonis-elegxoi/.github/actions/telegram-egkrisi@9ddf8712fd2de5775ec2d69f3c53a7233b893a80 # pagonis-elegxoi 9ddf871 (ΠΥΛΗ-02· το repository δεν έχει ετικέτες εκδόσεων)
         with:
           telegram-token: ${{ secrets.TELEGRAM_EGKRISI_TOKEN }}
           telegram-chat-id: ${{ secrets.TELEGRAM_EGKRISI_CHAT_ID }}

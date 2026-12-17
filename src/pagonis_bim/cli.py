@@ -3,6 +3,7 @@
 roi      --ergo KOLEVO --dokimi [--riza C:\\PAGONIS_BIM] [--apotyxia-se <στάδιο>]   (Κ-094 Φ1, BLD-03)
 kanones  [--pigi vendor/c4d_snapshot] [--md αναφορά.md] [--json αναφορά.json]     (BLD-04)
 mitroo   metafora | paragogi | elegxos  ·  kanonas neos --prosxedio <πρόχειρο.json>     (ΣΥΜΠ-03)
+dedomena3d <μοντέλο.ifc> <φάκελος εξόδου> [--anatheorisi P03]                       (ΣΥΓ-Δ)
 """
 
 from __future__ import annotations
@@ -14,6 +15,7 @@ from collections.abc import Callable, Sequence
 from datetime import datetime
 from pathlib import Path
 
+from .dedomena3d import INDEX, exagogi, grapse
 from .mitroo.apothiki import FAKELOS_PROEPILOGI as MITROO_PROEPILOGI
 from .mitroo.entoles import prosthese_entoles
 from .roi import Plaisio, grapse_anafora, trexe_roi
@@ -71,6 +73,27 @@ def _kanones(a: argparse.Namespace) -> int:
     return 0
 
 
+def _dedomena3d(a: argparse.Namespace) -> int:
+    try:
+        apotelesma = exagogi(Path(a.ifc), a.anatheorisi)
+        grammena = grapse(apotelesma, Path(a.exodos))
+    except (
+        OSError,
+        ValueError,
+        RuntimeError,
+    ) as e:  # λείπει / δεν διαβάζεται το IFC, έξοδος εκτός σχήματος ή σε public
+        print(f"✗ dedomena3d: {e}", file=sys.stderr)
+        return 2
+    d = apotelesma.index
+    for o in d["orofoi"]:
+        print(f"{o['arxeio']}: {o['stoixeia']} στοιχεία · {o['bytes']} bytes · sha256 {o['sha256']}")
+    print(
+        f"{INDEX}: {len(d['orofoi'])} όροφοι · κάναβοι {len(d['kanavos'])} · έγγραφα {len(d['eggrafa'])} · "
+        f"βορράς από {d['voras']['pigi']} ({d['voras']['gonia_moires']}°) → {grammena[-1].parent}"
+    )
+    return 0
+
+
 def kataskevi_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(prog="python -m pagonis_bim", description="Ροή BIM του γραφείου Παγώνη")
     sub = ap.add_subparsers(dest="entoli", required=True)
@@ -85,6 +108,11 @@ def kataskevi_parser() -> argparse.ArgumentParser:
     k.add_argument("--md", help="αναφορά markdown")
     k.add_argument("--json", help="αναφορά JSON")
     k.set_defaults(synartisi=_kanones)
+    d = sub.add_parser("dedomena3d", help="δεδομένα IFC για το 3D: Pset / Qto, κάναβος, έγγραφα, βορράς (ΣΥΓ-Δ)")
+    d.add_argument("ifc", help="το μοντέλο (.ifc)")
+    d.add_argument("exodos", help="φάκελος εξόδου (ποτέ κάτω από public)")
+    d.add_argument("--anatheorisi", help="π.χ. P03 (γράφεται στο pigi_ifc, όπως στα GLB)")
+    d.set_defaults(synartisi=_dedomena3d)
     prosthese_entoles(sub, MITROO_PROEPILOGI)
     return ap
 

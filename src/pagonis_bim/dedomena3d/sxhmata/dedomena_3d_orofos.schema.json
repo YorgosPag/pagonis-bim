@@ -1,0 +1,61 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/YorgosPag/pagonis-bim/dedomena_3d_orofos.schema.json",
+  "title": "Δεδομένα IFC ενός ορόφου για το 3D (dedomena_3d_<όροφος>.json)",
+  "description": "ΣΥΓ-Δ. Ιδιότητες (Pset / Qto) και έγγραφα ανά GlobalId, για τα στοιχεία (IfcElement) και τους χώρους (IfcSpace) ενός ορόφου. Το κλειδί του ορόφου είναι το ίδιο με των GLB (0…6, st)· «xo» = στοιχεία χωρίς όροφο. Οι τιμές των ποσοτήτων είναι στις μονάδες του IFC (βλ. monades στο index).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["ekdosi_sxhmatos", "pigi_ifc_md5", "orofos", "stoixeia"],
+  "properties": {
+    "ekdosi_sxhmatos": {"const": 1},
+    "pigi_ifc_md5": {"type": "string", "pattern": "^[0-9a-f]{32}$"},
+    "orofos": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "onoma", "perigrafi", "global_id", "stathmi_m"],
+      "properties": {
+        "id": {"type": "string", "pattern": "^([0-9]+|st|xo|o[0-9]+)$"},
+        "onoma": {"type": ["string", "null"]},
+        "perigrafi": {"type": ["string", "null"]},
+        "global_id": {"anyOf": [{"$ref": "#/$defs/global_id"}, {"type": "null"}]},
+        "stathmi_m": {"type": ["number", "null"]}
+      }
+    },
+    "stoixeia": {
+      "type": "object",
+      "propertyNames": {"$ref": "#/$defs/global_id"},
+      "additionalProperties": {"$ref": "#/$defs/stoixeio"}
+    }
+  },
+  "$defs": {
+    "global_id": {"type": "string", "pattern": "^[0-9A-Za-z_$]{22}$"},
+    "omades": {
+      "description": "όνομα Pset ή Qto → (όνομα ιδιότητας → τιμή). Η τιμή είναι ό,τι έχει το IFC: κείμενο, αριθμός, λογική, null, λίστα ή αντικείμενο.",
+      "type": "object",
+      "propertyNames": {"minLength": 1},
+      "additionalProperties": {
+        "type": "object",
+        "propertyNames": {"minLength": 1},
+        "not": {"required": ["id"]}
+      }
+    },
+    "stoixeio": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["klasi", "onoma", "typos", "psets", "qtos", "eggrafa"],
+      "properties": {
+        "klasi": {"type": "string", "pattern": "^Ifc[A-Za-z0-9]+$"},
+        "onoma": {"type": ["string", "null"]},
+        "typos": {"type": ["string", "null"], "description": "PredefinedType (ή ObjectType όταν είναι USERDEFINED)"},
+        "psets": {"$ref": "#/$defs/omades"},
+        "qtos": {"$ref": "#/$defs/omades"},
+        "eggrafa": {
+          "description": "κλειδιά εγγράφων του index (eggrafa[].kleidi)",
+          "type": "array",
+          "items": {"type": "string", "pattern": "^E[0-9]{3,}$"},
+          "uniqueItems": true
+        }
+      }
+    }
+  }
+}

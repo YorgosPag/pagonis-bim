@@ -1,0 +1,180 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/YorgosPag/pagonis-bim/dedomena_3d_index.schema.json",
+  "title": "Ευρετήριο των δεδομένων IFC για το 3D (dedomena_3d_index.json)",
+  "description": "ΣΥΓ-Δ. Πηγή (IFC με md5 / sha256), όροφοι με bytes / sha256 κάθε αρχείου (όπως το montelo_3d_index.json των GLB), κάναβος, έγγραφα, βορράς, γεωαναφορά, οικόπεδο. Συντεταγμένες της σελίδας σε μέτρα: x = x_ifc, y = z_ifc, z = −y_ifc. Ό,τι λείπει από το IFC είναι κενή λίστα ή null.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["ekdosi_sxhmatos", "pigi_ifc", "syntetagmenes", "monades", "voras", "geoanafora", "oikopedo", "kanavos", "eggrafa", "orofoi"],
+  "properties": {
+    "ekdosi_sxhmatos": {"const": 1},
+    "pigi_ifc": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["arxeio", "anatheorisi", "md5", "sha256", "bytes", "schema", "prosarmogeas"],
+      "properties": {
+        "arxeio": {"type": "string", "minLength": 1},
+        "anatheorisi": {"type": ["string", "null"]},
+        "md5": {"type": "string", "pattern": "^[0-9a-f]{32}$"},
+        "sha256": {"$ref": "#/$defs/sha256"},
+        "bytes": {"type": "integer", "minimum": 1},
+        "schema": {"type": "string", "minLength": 1},
+        "prosarmogeas": {"type": "string", "minLength": 1}
+      }
+    },
+    "syntetagmenes": {"type": "string", "minLength": 1},
+    "monades": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["mikos_se_m", "mikos", "emvado", "ogkos"],
+      "properties": {
+        "mikos_se_m": {"type": "number", "exclusiveMinimum": 0, "description": "μονάδα μήκους του IFC σε μέτρα (mm → 0.001)"},
+        "mikos": {"type": ["string", "null"]},
+        "emvado": {"type": ["string", "null"]},
+        "ogkos": {"type": ["string", "null"]}
+      }
+    },
+    "voras": {
+      "description": "Ο βορράς στο επίπεδο της κάτοψης. pigi: TrueNorth (πραγματικός βορράς του IFC) · MapConversion (βορράς ΚΑΝΑΒΟΥ του χάρτη από το IfcMapConversion, χωρίς τη σύγκλιση των μεσημβρινών) · axonas_Y (το IFC δεν δίνει τίποτα: προεπιλογή του προτύπου).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["pigi", "true_north", "dianysma_ifc", "dianysma_selidas", "gonia_moires"],
+      "properties": {
+        "pigi": {"enum": ["TrueNorth", "MapConversion", "axonas_Y"]},
+        "true_north": {"anyOf": [{"$ref": "#/$defs/dianysma2"}, {"type": "null"}], "description": "οι DirectionRatios του IFC όπως είναι, ή null"},
+        "dianysma_ifc": {"$ref": "#/$defs/dianysma2", "description": "μοναδιαίο (x, y) του IFC"},
+        "dianysma_selidas": {"$ref": "#/$defs/dianysma2", "description": "μοναδιαίο (x, z) της σελίδας"},
+        "gonia_moires": {"type": "number", "minimum": -180, "maximum": 180, "description": "από τον άξονα +Y του IFC, θετική αριστερόστροφα"}
+      }
+    },
+    "geoanafora": {
+      "anyOf": [
+        {"type": "null"},
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["crs", "anatolika", "voreia", "ypsometro", "x_tetmimeni", "x_tetagmeni", "klimaka", "strofi_moires"],
+          "properties": {
+            "crs": {"type": ["string", "null"]},
+            "anatolika": {"type": "number"},
+            "voreia": {"type": "number"},
+            "ypsometro": {"type": "number"},
+            "x_tetmimeni": {"type": "number"},
+            "x_tetagmeni": {"type": "number"},
+            "klimaka": {"type": ["number", "null"]},
+            "strofi_moires": {"type": "number", "description": "στροφή του άξονα X του μοντέλου ως προς την ανατολή του χάρτη, θετική αριστερόστροφα"}
+          }
+        }
+      ]
+    },
+    "oikopedo": {
+      "anyOf": [
+        {"type": "null"},
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["global_id", "onoma", "ref_elevation_m", "geo_platos", "geo_mikos"],
+          "properties": {
+            "global_id": {"$ref": "#/$defs/global_id"},
+            "onoma": {"type": ["string", "null"]},
+            "ref_elevation_m": {"type": ["number", "null"], "description": "IfcSite.RefElevation σε μέτρα (απόλυτο υψόμετρο του ±0,00)"},
+            "geo_platos": {"type": ["number", "null"], "minimum": -90, "maximum": 90},
+            "geo_mikos": {"type": ["number", "null"], "minimum": -180, "maximum": 180}
+          }
+        }
+      ]
+    },
+    "kanavos": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["global_id", "onoma", "orofos", "axones"],
+        "properties": {
+          "global_id": {"$ref": "#/$defs/global_id"},
+          "onoma": {"type": ["string", "null"]},
+          "orofos": {"anyOf": [{"$ref": "#/$defs/kleidi_orofou"}, {"type": "null"}]},
+          "axones": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["etiketa", "omada", "kampyli", "arxi", "telos"],
+              "properties": {
+                "etiketa": {"type": ["string", "null"]},
+                "omada": {"enum": ["U", "V", "W"]},
+                "kampyli": {"type": "string", "pattern": "^Ifc[A-Za-z0-9]+$"},
+                "arxi": {"anyOf": [{"$ref": "#/$defs/simeio3"}, {"type": "null"}], "description": "null όταν η καμπύλη δεν είναι ευθεία (IfcPolyline / IfcLine)"},
+                "telos": {"anyOf": [{"$ref": "#/$defs/simeio3"}, {"type": "null"}]}
+              }
+            }
+          }
+        }
+      }
+    },
+    "eggrafa": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["kleidi", "eidos", "tautotita", "onoma", "perigrafi", "topothesia", "skopos", "eggrafo", "stoixeia"],
+        "properties": {
+          "kleidi": {"type": "string", "pattern": "^E[0-9]{3,}$"},
+          "eidos": {"enum": ["IfcDocumentReference", "IfcDocumentInformation"]},
+          "tautotita": {"type": ["string", "null"]},
+          "onoma": {"type": ["string", "null"]},
+          "perigrafi": {"type": ["string", "null"]},
+          "topothesia": {"type": ["string", "null"], "description": "σύνδεσμος ή διαδρομή (Location)"},
+          "skopos": {"type": ["string", "null"], "description": "Purpose (μόνο στο IfcDocumentInformation)"},
+          "eggrafo": {
+            "description": "το IfcDocumentInformation στο οποίο παραπέμπει η αναφορά, ή null",
+            "anyOf": [
+              {"type": "null"},
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["eidos", "tautotita", "onoma", "perigrafi", "topothesia", "eggrafo", "skopos"],
+                "properties": {
+                  "eidos": {"const": "IfcDocumentInformation"},
+                  "tautotita": {"type": ["string", "null"]},
+                  "onoma": {"type": ["string", "null"]},
+                  "perigrafi": {"type": ["string", "null"]},
+                  "topothesia": {"type": ["string", "null"]},
+                  "eggrafo": {"type": "null"},
+                  "skopos": {"type": ["string", "null"]}
+                }
+              }
+            ]
+          },
+          "stoixeia": {"description": "GlobalId όσων συνδέονται με το έγγραφο: στοιχεία, χώροι, αλλά και το έργο ή το κτίριο", "type": "array", "items": {"$ref": "#/$defs/global_id"}, "uniqueItems": true}
+        }
+      }
+    },
+    "orofoi": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "onoma", "perigrafi", "global_id", "stathmi_m", "arxeio", "stoixeia", "bytes", "sha256"],
+        "properties": {
+          "id": {"$ref": "#/$defs/kleidi_orofou"},
+          "onoma": {"type": ["string", "null"]},
+          "perigrafi": {"type": ["string", "null"]},
+          "global_id": {"anyOf": [{"$ref": "#/$defs/global_id"}, {"type": "null"}]},
+          "stathmi_m": {"type": ["number", "null"]},
+          "arxeio": {"type": "string", "pattern": "^dedomena_3d_([0-9]+|st|xo|o[0-9]+)\\.json$"},
+          "stoixeia": {"type": "integer", "minimum": 0},
+          "bytes": {"type": "integer", "minimum": 1},
+          "sha256": {"$ref": "#/$defs/sha256"}
+        }
+      }
+    }
+  },
+  "$defs": {
+    "global_id": {"type": "string", "pattern": "^[0-9A-Za-z_$]{22}$"},
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "kleidi_orofou": {"type": "string", "pattern": "^([0-9]+|st|xo|o[0-9]+)$"},
+    "dianysma2": {"type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2},
+    "simeio3": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3}
+  }
+}

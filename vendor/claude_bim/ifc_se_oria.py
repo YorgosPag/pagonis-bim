@@ -22,6 +22,9 @@ AUTOCAD\\ΟΡΙΑ_ΑΚΙΝΗΤΩΝ_<ΕΡΓΟ>.json στην ΙΔΙΑ μορφή 
 
 Χρήση:  python3 ifc_se_oria.py <μοντέλο.ifc> --prin <ΟΡΙΑ προηγούμενο.json> --exodos <ΟΡΙΑ νέο.json>
                                --ergo <ergo_kolokytha.py> [--anatheorisi P03] [--ktirio Α]
+ΦΥΛΑΚΑΣ (1.1, C-07 P04): αν ένα ίχνος έχει ακμή μικρότερη από την ανοχή ή γύρισμα (αιχμή), ΣΤΟΠ με λίστα — ποτέ σιωπηλά
+παράγωγο με χαλασμένη γεωμετρία. Ίδιος έλεγχος και ίδια ανοχή με τον καθαρισμό (ifc_allages.py: elattomata_daktyliou,
+anoxi_oriwn_mm → kanones_parametroi.json IFC_ALLAGES.ORIA_MIA_PIGI.ANOXI_GEOMETRIAS_MM — μία θέση, Κ-099).
 Το IFC και το --prin μόνο διαβάζονται. Ίδια είσοδος → ίδιο αρχείο (χρόνος παραγωγής = χρόνος κεφαλίδας του IFC).
 
 Βάση: ISO 16739-1:2024 (IfcSpace, IfcZone, IfcRelAggregates) · ISO 19650-1/-2 (μία πηγή, παράγωγα από το μοντέλο) ·
@@ -42,7 +45,10 @@ from shapely.geometry import Polygon
 from shapely.geometry.polygon import orient
 from shapely.ops import unary_union
 
-EKDOSI = '1.0 (17/12/2026)'
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from ifc_allages import anoxi_oriwn_mm, elattomata_daktyliou  # noqa: E402  (μία υλοποίηση του ελέγχου)
+
+EKDOSI = '1.1 (17/12/2026)'   # 1.1: φύλακας γεωμετρίας (C-07 P04)
 KAT = OrderedDict([(None, 'akinita'), ('ΗΜΙΥΠΑΙΘΡΙΟΣ', 'hmiypaiqrioi'), ('ΚΟΙΝΟΧΡΗΣΤΟΣ_ΤΟΙΧΟΣ_ΚΛΙΜΑΚΟΣΤΑΣΙΟΥ', 'koina_toixoi'),
                    ('ΧΩΡΟΣ_ΕΣΩΤΕΡΙΚΗΣ_ΣΚΑΛΑΣ', 'skales_plt')])
 
@@ -120,6 +126,8 @@ def main():
         zoni_ktirio[z.Name] = (uel.get_pset(z, 'PGH_Ακίνητο') or {}).get('Κτίριο')
     ana = OrderedDict()                       # όροφος → κατηγορία → [εγγραφές]
     cnt = OrderedDict((k, 0) for k in KAT.values())
+    tol_m = anoxi_oriwn_mm() / 1000.0
+    provlimata = []
     for sp in sorted(f.by_type('IfcSpace'), key=lambda s: s.GlobalId):
         if sp.ObjectType not in KAT or sp.Representation is None:
             continue
@@ -130,6 +138,11 @@ def main():
         pg = uel.get_pset(sp, 'PGH_Χώρος_ακινήτου') or {}
         ist = uel.get_pset(sp, 'PGH_Όρια_ιστορικό') or {}
         p = ixnos(sp, sc)
+        el = elattomata_daktyliou(list(p.exterior.coords)[:-1], tol_m)
+        for h in p.interiors:
+            el += elattomata_daktyliou(list(h.coords)[:-1], tol_m)
+        if el:
+            provlimata.append('%s (%s, όροφος %s): %s' % (sp.Name, sp.ObjectType or 'ΑΚΙΝΗΤΟ', fl, el[:4]))
         if kat == 'akinita':
             if zoni_ktirio.get(sp.Name) != ktirio:
                 continue
@@ -147,6 +160,9 @@ def main():
         ana.setdefault(fl, OrderedDict()).setdefault(kat, []).append(((e.get('kodikos') or e.get('idioktitis') or ''),
                                                                       round(c.x, 3), round(c.y, 3), e))
         cnt[kat] += 1
+    if provlimata:
+        raise SystemExit('ΣΤΟΠ (φύλακας γεωμετρίας, ανοχή %.1f χιλ.): %d ίχνη με ακμή < ανοχής ή γύρισμα — καθαρισμός στο IFC '
+                         '(ifc_allages.py katharismos_oriwn), όχι στο παράγωγο:\n  %s' % (tol_m * 1000, len(provlimata), '\n  '.join(provlimata)))
     # νέο αρχείο: ίδια μορφή· κτίριο του μοντέλου από το IFC, τα άλλα κτίρια ως έχουν
     N = OrderedDict()
     for k, v in O.items():
@@ -172,8 +188,18 @@ def main():
                 alla = [e for e in o.get(kat, []) if e.get('ktirio') != ktirio]
             else:
                 alla = [e for e in o.get(kat, []) if ktirio_apo_armo(e, armos) != ktirio]
+            for e in alla:                                              # φύλακας και για τα άλλα κτίρια (χωρίς IFC ακόμη)
+                for r in e['oria']:
+                    el = elattomata_daktyliou(r['ext'], tol_m) + [x for h in r.get('holes', []) for x in elattomata_daktyliou(h, tol_m)]
+                    if el:
+                        provlimata.append('%s %s όροφος %s (άλλο κτίριο, από το --prin): %s' % (
+                            kat, e.get('kodikos') or e.get('idioktitis') or '', fl, el[:4]))
             no[kat] = dik + alla
         N['orofoi'][fl] = no
+    if provlimata:
+        raise SystemExit('ΣΤΟΠ (φύλακας γεωμετρίας, ανοχή %.1f χιλ.): %d όρια άλλων κτιρίων με ακμή < ανοχής ή γύρισμα — '
+                         'καθαρισμός με το oria_katharismos_xoris_ifc.py (ίδια συνάρτηση, με έγκριση):\n  %s' % (
+                             tol_m * 1000, len(provlimata), '\n  '.join(provlimata)))
     for k, v in O.items():
         if k not in N and k != 'orofoi':
             N[k] = v

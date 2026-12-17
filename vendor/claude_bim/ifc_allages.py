@@ -24,11 +24,18 @@ ifc_allages.py — C-07 (εγχ. §85, Κ-085 · Κ-094 Φ1 · Κ-099): βιβλ
                    εσωτερικής σκάλας (IfcSpace PARTIAL «ΧΩΡΟΣ_ΕΣΩΤΕΡΙΚΗΣ_ΣΚΑΛΑΣ», μέρος του χώρου του διαμερίσματος —
                    IfcRelAggregates). Κτίριο από τον αρμό (ergo ARMOS_X). Layers ανά κατηγορία, κρυφά, με Identifier κατά
                    ISO 13567 = τα layers των DWG (A-AREA-UNIT / -SEMI / -COMN / -STRS-SPCE). Έγκριση / αλλαγή → PGH_Όρια_ιστορικό.
+  katharismos_oriwn (1.2, C-07 P04 — Γιώργος 17/12/2026 11:39 «εγώ το εγκρίνω») Καθαρή γεωμετρία σε ΟΛΑ τα IfcSpace ορίων
+                   (ακίνητα, ημιυπαίθριοι, κοινόχρηστοι τοίχοι, χώροι σκάλας): ακμή μικρότερη από την ανοχή → φεύγει η κορυφή που
+                   αλλάζει λιγότερο το εμβαδό· γύρισμα (αιχμή μηδενικού εμβαδού) → φεύγει η κορυφή της αιχμής. Τίποτα άλλο δεν
+                   αλλάζει (ούτε κορυφές σε ευθεία). Ανοχή: ΜΙΑ θέση — kanones_parametroi.json → IFC_ALLAGES.ORIA_MIA_PIGI.ANOXI_GEOMETRIAS_MM.
+                   Ίδιο GlobalId, ίδιο ύψος· νέο στερεό + Qto· σημείωση στο PGH_Όρια_ιστορικό.Καθαρισμός. ΣΤΟΠ αν το εμβαδό ενός
+                   χώρου αλλάξει πάνω από 0,001 τ.μ. ή αν το πολύγωνο δεν είναι έγκυρο.
 
 Χρήση:
   python3 ifc_allages.py <είσοδος.ifc> <έξοδος.ifc|.ifczip> --allages xoroi_akiniton,layers --anatheorisi P02
          --oria <ΟΡΙΑ_ΑΚΙΝΗΤΩΝ_ΚΟΛΟΚΥΘΑ.json> --ergo <ergo_kolokytha.py> [--xronos 2026-12-17T03:00:00] [--ktirio Α]
   python3 ifc_allages.py <P02.ifc> <P03.ifc> --allages xoroi_oriwn --anatheorisi P03 --oria <…json> --ergo <…py> --xronos …
+  python3 ifc_allages.py <P03.ifc> <P04.ifc> --allages katharismos_oriwn --anatheorisi P04 --xronos …
 Γράφει: <έξοδος> + <έξοδος>_ΑΝΑΦΟΡΑ.json. Σταθερά GlobalId (uuid5, ίδιος χώρος ονομάτων με το c4d_se_ifc.py) και
 σταθερός χρόνος κεφαλίδας (--xronos) → ίδια είσοδος δίνει ίδιο αρχείο, byte προς byte.
 
@@ -56,7 +63,7 @@ import ifcopenshell.util.element as uel
 import ifcopenshell.util.placement as upl
 import ifcopenshell.validate
 
-EKDOSI = '1.1 (17/12/2026)'   # 1.1: + xoroi_oriwn (C-07 · μία πηγή για τα όρια)
+EKDOSI = '1.2 (17/12/2026)'   # 1.1: + xoroi_oriwn (C-07 · μία πηγή για τα όρια) · 1.2: + katharismos_oriwn (P04)
 NS = uuid.uuid5(uuid.NAMESPACE_URL, 'https://pagonis-ecobuild.gr/KOLEVO')     # ίδιος με το c4d_se_ifc.py
 SXHMA = 'IFC4X3_ADD2'
 XOROI_LAYER = 'ΧΩΡΟΙ_ΑΚΙΝΗΤΩΝ'
@@ -597,12 +604,162 @@ def allagi_xoroi_oriwn(f, a, rep):
     return R
 
 
+# --------------------------------------------------------------------------------------- αλλαγή: katharismos_oriwn
+GYRISMA_COS = -0.999                              # γωνία > ~177,4° ανάμεσα σε διαδοχικές ακμές = γύρισμα (αιχμή)
+MEGISTI_ALLAGI_EMVADOU_MM2 = 1000.0               # 0,001 τ.μ. ανά χώρο — πάνω από αυτό ΣΤΟΠ (ο καθαρισμός δεν αλλάζει όρια)
+
+
+def anoxi_oriwn_mm():
+    """Ανοχή γεωμετρίας ορίων (χιλ.) — ΜΙΑ θέση (Κ-099): kanones_parametroi.json → IFC_ALLAGES.ORIA_MIA_PIGI.ANOXI_GEOMETRIAS_MM."""
+    here = os.path.dirname(os.path.abspath(__file__))
+    for p in (os.path.join(here, '..', 'kanones_parametroi.json'), os.path.join(here, 'kanones_parametroi.json')):
+        if os.path.isfile(p):
+            v = ((json.load(open(p, encoding='utf-8')).get('IFC_ALLAGES') or {}).get('ORIA_MIA_PIGI') or {}).get('ANOXI_GEOMETRIAS_MM')
+            if v is not None:
+                return float(v)
+    raise SystemExit('ΣΤΟΠ: λείπει IFC_ALLAGES.ORIA_MIA_PIGI.ANOXI_GEOMETRIAS_MM στο kanones_parametroi.json')
+
+
+def elattomata_daktyliou(coords, tol):
+    """Ανοιχτός δακτύλιος [(x, y)] → [(δείκτης, είδος, μήκη)]: ακμή < tol ή γύρισμα. Κοινό με το ifc_se_oria.py (φύλακας)."""
+    n, out = len(coords), []
+    for i in range(n):
+        (ax, ay), (bx, by), (cx, cy) = coords[i - 1], coords[i], coords[(i + 1) % n]
+        l1, l2 = float(np.hypot(bx - ax, by - ay)), float(np.hypot(cx - bx, cy - by))
+        if l2 < tol:
+            out.append((i, 'akmi', round(l1, 4), round(l2, 4)))
+        elif l1 > 0 and ((bx - ax) * (cx - bx) + (by - ay) * (cy - by)) / (l1 * l2) < GYRISMA_COS:
+            out.append((i, 'gyrisma', round(l1, 4), round(l2, 4)))
+    return out
+
+
+def katharise_daktylio(coords, tol):
+    """Αφαιρεί κορυφές ώσπου να μη μείνει ακμή < tol ή γύρισμα. Σε μικρή ακμή φεύγει η κορυφή (από τις δύο) που αλλάζει
+    λιγότερο το εμβαδό· σε γύρισμα φεύγει η κορυφή της αιχμής. Επιστρέφει (κορυφές, αφαιρέσεις)."""
+    pts = [tuple(map(float, p)) for p in coords]
+    log = []
+    while len(pts) > 3:
+        el = elattomata_daktyliou(pts, tol)
+        if not el:
+            break
+        i, eidos, l1, l2 = el[0]
+        n = len(pts)
+        if eidos == 'akmi':
+            cand = []
+            for j in (i, (i + 1) % n):
+                q = pts[:j] + pts[j + 1:]
+                cand.append((abs(Polygon(q).area - Polygon(pts).area), j))
+            j = min(cand)[1]
+        else:
+            j = i
+        log.append({'eidos': eidos, 'koryfi': [round(pts[j][0], 2), round(pts[j][1], 2)], 'mikoi_mm': [l1, l2]})
+        pts = pts[:j] + pts[j + 1:]
+    return pts, log
+
+
+def ixnos_topiko(fs):
+    """Τριγωνικό στερεό χώρου (πρίσμα του prisma()) → (Polygon κάτω όψης στο τοπικό σύστημα, χιλ., ύψος)."""
+    P = np.asarray(fs.Coordinates.CoordList, dtype=np.float64)
+    z0, z1 = float(P[:, 2].min()), float(P[:, 2].max())
+    tris = [Polygon([tuple(P[i, :2]) for i in t]) for t in np.asarray(fs.CoordIndex, dtype=np.int64) - 1
+            if all(abs(P[i, 2] - z0) < 1e-6 for i in t)]
+    g = shapely.ops.unary_union(tris)
+    if g.geom_type != 'Polygon':
+        raise SystemExit('ΣΤΟΠ: το ίχνος δεν είναι ένα πολύγωνο (%s)' % g.geom_type)
+    if abs(z0) > 1e-6:
+        raise SystemExit('ΣΤΟΠ: η κάτω όψη του χώρου δεν είναι στο 0 του τοπικού συστήματος (%.3f)' % z0)
+    return g, z1 - z0
+
+
+def orofos_xorou(sp):
+    """Ο όροφος ενός IfcSpace: άμεσα (ELEMENT) ή μέσω του χώρου του διαμερίσματος (PARTIAL, χώρος σκάλας)."""
+    agg = uel.get_aggregate(sp)
+    if agg is not None and agg.is_a('IfcSpace'):
+        agg = uel.get_aggregate(agg)
+    return agg.Name if agg is not None else None
+
+
+def istoriko_prosthese(f, sp, onoma, keimeno, key):
+    """Ιδιότητα στο PGH_Όρια_ιστορικό: στο υπάρχον σύνολο αν υπάρχει, αλλιώς νέο (pset())."""
+    for rel in sp.IsDefinedBy or []:
+        ps = getattr(rel, 'RelatingPropertyDefinition', None)
+        if ps is not None and ps.is_a('IfcPropertySet') and ps.Name == 'PGH_Όρια_ιστορικό':
+            ps.HasProperties = list(ps.HasProperties) + [f.create_entity('IfcPropertySingleValue', Name=onoma,
+                                                                         NominalValue=val(f, 'IfcText', keimeno))]
+            return ps
+    return pset(f, sp, 'PGH_Όρια_ιστορικό', [(onoma, 'IfcText', keimeno)], key)
+
+
+def allagi_katharismos_oriwn(f, a, rep):
+    import shapely.ops  # noqa: F401  (unary_union)
+    tol = anoxi_oriwn_mm()
+    R = rep.setdefault('katharismos_oriwn', OrderedDict())
+    R['anoxi_mm'] = tol
+    otypes = {None} | {K['otype'] for K in KATIGORIES.values()}
+    xoroi, allages_ = [], []
+    for sp in sorted(f.by_type('IfcSpace'), key=lambda s: s.GlobalId):
+        if sp.ObjectType not in otypes or sp.Representation is None:
+            continue
+        if sp.ObjectType is None and not (uel.get_pset(sp, 'PGH_Χώρος_ακινήτου') or {}).get('Κωδικός_ακινήτου'):
+            continue
+        fss = [it for r in sp.Representation.Representations if (r.RepresentationIdentifier or '') == 'Body'
+               for it in r.Items if it.is_a('IfcTriangulatedFaceSet')]
+        if len(fss) != 1:
+            raise SystemExit('ΣΤΟΠ: %s: %d στερεά Body (αναμενόταν 1)' % (sp.Name, len(fss)))
+        fs = fss[0]
+        g, H = ixnos_topiko(fs)
+        xoroi.append(sp.GlobalId)
+        ext, log = katharise_daktylio(list(g.exterior.coords)[:-1], tol)
+        holes = []
+        for h in g.interiors:
+            hc, hl = katharise_daktylio(list(h.coords)[:-1], tol)
+            holes.append(hc)
+            log += hl
+        if not log:
+            continue
+        g2 = Polygon(ext, holes)
+        if not g2.is_valid:
+            raise SystemExit('ΣΤΟΠ: %s: μη έγκυρο πολύγωνο μετά τον καθαρισμό (%s)' % (sp.Name, shapely.validation.explain_validity(g2)))
+        dA = g2.area - g.area
+        if abs(dA) > MEGISTI_ALLAGI_EMVADOU_MM2:
+            raise SystemExit('ΣΤΟΠ: %s: ο καθαρισμός αλλάζει το εμβαδό κατά %.1f χιλ.²' % (sp.Name, dA))
+        P, T, vol, kleisto = prisma(g2, H)
+        if not kleisto:
+            raise SystemExit('ΣΤΟΠ: %s: το νέο πρίσμα δεν κλείνει' % sp.Name)
+        palia = fs.Coordinates
+        fs.Coordinates = f.create_entity('IfcCartesianPointList3D', CoordList=[tuple(map(float, p)) for p in np.round(P, 2)])
+        fs.CoordIndex = [tuple(int(i) + 1 for i in t) for t in T]
+        f.remove(palia)
+        timi = {'GrossPerimeter': ('LengthValue', round(g2.exterior.length, 1)), 'GrossFloorArea': ('AreaValue', round(g2.area / 1e6, 4)),
+                'GrossVolume': ('VolumeValue', round(vol / 1e9, 4))}
+        for rel in sp.IsDefinedBy or []:
+            q = getattr(rel, 'RelatingPropertyDefinition', None)
+            if q is not None and q.is_a('IfcElementQuantity') and q.Name == 'Qto_SpaceBaseQuantities':
+                for x in q.Quantities:
+                    if x.Name in timi:
+                        setattr(x, timi[x.Name][0], float(timi[x.Name][1]))
+        keim = 'C-07 P04 (%s): καθαρισμός γεωμετρίας — %d κορυφές έφυγαν (ακμές / γυρίσματα < %.1f χιλ.), εμβαδό %+.1f χιλ.²' % (
+            a['xronos'][:10], len(log), tol, dA)
+        istoriko_prosthese(f, sp, 'Καθαρισμός', keim, 'katharismos/' + sp.GlobalId)
+        allages_.append(OrderedDict([('onoma', sp.Name), ('katigoria', sp.ObjectType or 'ΑΚΙΝΗΤΟ'), ('gid', sp.GlobalId),
+                                     ('orofos', orofos_xorou(sp)),
+                                     ('koryfes_prin', len(g.exterior.coords) - 1), ('koryfes_meta', len(ext)),
+                                     ('emvado_prin_m2', round(g.area / 1e6, 6)), ('emvado_meta_m2', round(g2.area / 1e6, 6)),
+                                     ('diafora_mm2', round(dA, 2)), ('afaireseis', log)]))
+    R['xoroi_elegxthikan'] = len(xoroi)
+    R['xoroi_allaxan'] = len(allages_)
+    R['xeiroteri_diafora_mm2'] = max([abs(x['diafora_mm2']) for x in allages_] + [0.0])
+    R['allages'] = allages_
+    return R
+
+
 def rx_code(code, lat):
     m = re.match(r'^([A-Z])-([A-Z]{2})-(Y?\d+)\.(\d{2,})$', code or '')
     return bool(m and m.group(1) == lat)
 
 
-ALLAGES = OrderedDict([('xoroi_akiniton', allagi_xoroi_akiniton), ('layers', allagi_layers), ('xoroi_oriwn', allagi_xoroi_oriwn)])
+ALLAGES = OrderedDict([('xoroi_akiniton', allagi_xoroi_akiniton), ('layers', allagi_layers), ('xoroi_oriwn', allagi_xoroi_oriwn),
+                       ('katharismos_oriwn', allagi_katharismos_oriwn)])
 
 
 # ------------------------------------------------------------------------------------------------------------ main

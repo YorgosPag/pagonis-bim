@@ -15,7 +15,8 @@
   Ροή ανά αίτημα χωρίς απάντηση:
     1. Κλείδωμα: ένα για όλο το script (`<Ergasia>\.kleidoma`, μία εκτέλεση accoreconsole τη φορά) και ένα ανά αίτημα
        (`<όνομα>.kleidoma` δίπλα του). Κλειδωμένο ⇒ το αφήνει για τον επόμενο γύρο.
-    2. Έλεγχοι ΠΡΙΝ από κάθε εκτέλεση: σενάριο στη λευκή λίστα + md5 · κάθε DXF + md5 · DXF και φάκελος εξόδου μόνο
+    2. Έλεγχοι ΠΡΙΝ από κάθε εκτέλεση: τύποι του JSON (`senario` / `senario_md5` / `fakelos_exodou` κείμενο ·
+       `arxeia` πίνακας με `dxf` / `md5` κείμενο — αλλιώς ΣΤΟΠ πριν από κάθε άλλο έλεγχο) · σενάριο στη λευκή λίστα + md5 · κάθε DXF + md5 · DXF και φάκελος εξόδου μόνο
        κάτω από τις ρίζες της λίστας, χωρίς `..` · κανένα `.dwl` / `.dwl2` δίπλα στο DXF ή στην έξοδο · ο φάκελος
        εξόδου ΔΕΝ είναι φάκελος πηγής (τα κύρια DWG ποτέ) · κανένα αρχείο εξόδου δεν υπάρχει ήδη.
     3. Ανά DXF: αντίγραφο σε `<Ergasia>\in.dxf` → md5 των ΑΝΤΙΓΡΑΦΩΝ (`in.dxf`, `senario.scr`) αμέσως πριν από το
@@ -25,9 +26,10 @@
     4. Απάντηση `<όνομα>_ΑΠΑΝΤΗΣΗ.json`: md5, χρόνοι, κωδικοί εξόδου, γραμμές σφάλματος, `profil_allagi`. Σφάλμα ⇒
        "katastasi": "ΣΤΟΠ" και ειδοποίηση Telegram (ποτέ σιωπηλά· αν αποτύχει κι αυτή, γράφεται στην απάντηση και ο
        κωδικός εξόδου είναι 1). Αλλαγή του προφίλ ⇒ επαναφορά + ειδοποίηση, ακόμη κι αν η μετατροπή πέτυχε.
-  Φύλακας προφίλ (εύρημα του (h)): πριν από κάθε accoreconsole διαβάζονται οι τιμές `FileDialog` και `CmdDia` (όσες
+  Φύλακας προφίλ (εύρημα του (h)): πριν από κάθε accoreconsole διαβάζονται οι τιμές `FileDialog` και `CommandDialogs` (όσες
   υπάρχουν) του κλειδιού `ProfilKleidi`· μετά — σε `finally`, άρα και μετά από λήξη χρόνου / `taskkill` — συγκρίνονται
   και, αν άλλαξαν, επανέρχονται οι τιμές του «πριν» (τιμή που δεν υπήρχε ⇒ σβήνεται). Αποτυχία επαναφοράς ⇒ ΣΤΟΠ.
+  Σημείωση: FILEDIA ↔ `FileDialog` και CMDDIA ↔ `CommandDialogs` στο AutoCAD 2021 (τιμή `CmdDia` δεν υπάρχει στο προφίλ).
   Κωδικός εξόδου: 0 = όλα εντάξει (ή τίποτα να γίνει) · 1 = τουλάχιστον ένα ΣΤΟΠ ή αποτυχία ειδοποίησης.
 
 .PARAMETER Lista
@@ -46,16 +48,18 @@ param(
   [string]$Ergasia = 'C:\tmp\pgh_dwg',
   [string]$Accoreconsole = 'C:\Program Files\Autodesk\AutoCAD 2021\accoreconsole.exe',
   [int]$OrioDeyteroleptwn = 900,
-  [string]$Lista = (Join-Path $PSScriptRoot 'aitimata_dwg_senaria.json'),
+  [string]$Lista = '',
   [string]$ProfilKleidi = 'HKCU:\Software\Autodesk\AutoCAD\R24.0\ACAD-4101:409\FixedProfile\General Configuration',
   [string]$EidopoiisiDokimis = ''
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
+# Στο PowerShell 5.1 το $PSScriptRoot είναι κενό στις προεπιλογές του param (ίδιο μοτίβο με το egkatastasi_venv.ps1).
+if (-not $Lista) { $Lista = Join-Path $PSScriptRoot 'aitimata_dwg_senaria.json' }
 
 $KATALIXI = '_ΑΠΑΝΤΗΣΗ'
 $UTF8 = New-Object System.Text.UTF8Encoding($false)
-$PROFIL_TIMES = @('FileDialog', 'CmdDia')
+$PROFIL_TIMES = @('FileDialog', 'CommandDialogs')  # CMDDIA ↔ CommandDialogs (AutoCAD 2021)
 
 function Md5([string]$p) { (Get-FileHash -LiteralPath $p -Algorithm MD5).Hash.ToLowerInvariant() }
 function Ora { (Get-Date).ToString('yyyy-MM-ddTHH:mm:ss') }
@@ -138,6 +142,27 @@ function FylakasProfil($prin, [string]$dxf) {
     $script:ProfilAllages.Add([ordered]@{ dxf = [IO.Path]::GetFileName($dxf); timi = $n
         prin = (KeimenoTimis $p); meta = (KeimenoTimis $m); epanafora = $epanafora })
   }
+}
+
+# Έλεγχος τύπων του αιτήματος, πριν από κάθε άλλο έλεγχο: αντικείμενο JSON · senario / senario_md5 / fakelos_exodou
+# κείμενο · arxeia πίνακας αντικειμένων με dxf / md5 κείμενο. Επιστρέφει λίστα σφαλμάτων (κενή = εντάξει).
+function ElegxosTypon($a) {
+  $s = New-Object System.Collections.Generic.List[string]
+  if ($a -isnot [Management.Automation.PSCustomObject]) { $s.Add('το αίτημα δεν είναι αντικείμενο JSON'); return , $s }
+  foreach ($k in 'senario', 'senario_md5', 'fakelos_exodou') {
+    $p = $a.PSObject.Properties[$k]
+    if (-not $p -or $p.Value -isnot [string]) { $s.Add("τύπος: το $k πρέπει να είναι κείμενο") }
+  }
+  $p = $a.PSObject.Properties['arxeia']
+  if (-not $p -or $p.Value -isnot [array]) { $s.Add('τύπος: το arxeia πρέπει να είναι πίνακας'); return , $s }
+  for ($i = 0; $i -lt $p.Value.Count; $i++) {
+    $x = $p.Value[$i]
+    foreach ($k in 'dxf', 'md5') {
+      $q = if ($x -is [Management.Automation.PSCustomObject]) { $x.PSObject.Properties[$k] } else { $null }
+      if (-not $q -or $q.Value -isnot [string]) { $s.Add("τύπος: το arxeia[$i].$k πρέπει να είναι κείμενο") }
+    }
+  }
+  return , $s
 }
 
 # Έλεγχοι πριν από κάθε εκτέλεση· επιστρέφει λίστα σφαλμάτων (κενή = εντάξει).
@@ -231,9 +256,12 @@ function Ekteleese([IO.FileInfo]$arxeio) {
   try {
     $lista = DiavaseLista
     $a = Get-Content -LiteralPath $arxeio.FullName -Raw -Encoding UTF8 | ConvertFrom-Json
-    $exodos = [string]$a.fakelos_exodou
-    if (-not $exodos) { throw 'λείπει το fakelos_exodou' }
-    $sfalmata = Elegxoi $a $exodos $lista
+    $sfalmata = ElegxosTypon $a
+    if (-not $sfalmata.Count) {
+      $exodos = [string]$a.fakelos_exodou
+      if (-not $exodos) { throw 'λείπει το fakelos_exodou' }
+      $sfalmata = Elegxoi $a $exodos $lista
+    }
     if ($sfalmata.Count) { $apantisi.sfalmata = @($sfalmata) }
     else {
       New-Item -ItemType Directory -Force -Path $Ergasia | Out-Null

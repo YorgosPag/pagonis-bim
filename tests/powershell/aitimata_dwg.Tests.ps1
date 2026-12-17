@@ -25,7 +25,7 @@ Describe 'aitimata_dwg.ps1' {
 
     # Νέο σενάριο δοκιμής: πηγή DXF με ελληνικά ονόματα, φάκελος αιτημάτων, έξοδος, φάκελος εργασίας.
     # + λευκή λίστα δοκιμής (το σενάριο της δοκιμής, ρίζα = ο φάκελος της δοκιμής) και ψεύτικο κλειδί προφίλ με
-    #   FileDialog = 1, CmdDia = 1 (DWORD), όπως στο πραγματικό μετά το (h).
+    #   FileDialog = 1, CommandDialogs = 1 (DWORD), όπως στο πραγματικό μετά το (h) (CMDDIA ↔ CommandDialogs, AutoCAD 2021).
     function NeaDokimi([string]$onoma, [int]$kodikos = 0, [string[]]$prin = @()) {
       $riza = Join-Path $TestDrive $onoma
       $d = [pscustomobject]@{
@@ -42,7 +42,7 @@ Describe 'aitimata_dwg.ps1' {
       $lista = [ordered]@{ senaria = @([ordered]@{ onoma = 'dwg_apo_dxf.scr'; md5 = (Md5 $d.Scr) }); rizes = @($riza) }
       [IO.File]::WriteAllText($d.Lista, ($lista | ConvertTo-Json -Depth 4), $script:Utf8)
       New-Item -Force -Path $d.Kleidi | Out-Null
-      foreach ($t in 'FileDialog', 'CmdDia') { New-ItemProperty -LiteralPath $d.Kleidi -Name $t -Value 1 -PropertyType DWord -Force | Out-Null }
+      foreach ($t in 'FileDialog', 'CommandDialogs') { New-ItemProperty -LiteralPath $d.Kleidi -Name $t -Value 1 -PropertyType DWord -Force | Out-Null }
       $d.Accore = PseftikoAccore $riza $kodikos ($prin | ForEach-Object { $_.Replace('{KLEIDI}', $d.Kleidi.Replace('HKCU:\', 'HKCU\')) })
       return $d
     }
@@ -230,6 +230,38 @@ Describe 'aitimata_dwg.ps1' {
     Prepei (-not (Test-Path -LiteralPath (Join-Path $d.Riza 'ΕΞΟΔΟΣ_2'))) "γράφτηκε με '..'"
   }
 
+  It 'χωρίς -Lista (όπως από το Task Scheduler) ⇒ διαβάζεται η λίστα του repository: το σενάριο της δοκιμής ΣΤΟΠ' {
+    $d = NeaDokimi 'xoris_lista'
+    Aitima $d 'a' @('A-FP01_ΚΟΛΟΚΥΘΑ_1ΟΣ')
+    $ErrorActionPreference = 'Continue'
+    & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $script:Script -Aitimata $d.Aitimata -Ergasia $d.Ergasia `
+      -Accoreconsole $d.Accore -ProfilKleidi $d.Kleidi -EidopoiisiDokimis $d.Eidopoiisi *> $null
+    Prepei ($LASTEXITCODE -eq 1) "κωδικός $LASTEXITCODE"
+    $a = Apantisi $d 'a'
+    Prepei ($null -ne $a) 'καμία απάντηση: το script δεν ξεκίνησε χωρίς -Lista'
+    Prepei ($a.katastasi -eq 'ΣΤΟΠ' -and ($a.sfalmata -join ' ') -match 'λευκής λίστας') "απάντηση: $($a.sfalmata -join ' | ')"
+    Prepei (-not (Test-Path -LiteralPath $d.Exodos)) 'έτρεξε μετατροπή'
+  }
+
+  # --- Έλεγχος τύπων του JSON (2ος έλεγχος του #43) ---
+
+  It 'λάθος τύποι στο αίτημα (arxeia αντικείμενο · md5 αριθμός) ⇒ ΣΤΟΠ πριν από κάθε άλλο έλεγχο, καμία εκτέλεση' {
+    $d = NeaDokimi 'typoi'
+    $dxf = Join-Path $d.Pigi 'A-FP01_ΚΟΛΟΚΥΘΑ_1ΟΣ.dxf'
+    $vasi = [ordered]@{ senario = $d.Scr; senario_md5 = (Md5 $d.Scr); fakelos_exodou = $d.Exodos }
+    $a1 = [ordered]@{} + $vasi; $a1.arxeia = [ordered]@{ dxf = $dxf; md5 = (Md5 $dxf) }
+    $a2 = [ordered]@{} + $vasi; $a2.arxeia = @([ordered]@{ dxf = $dxf; md5 = 12345 })
+    [IO.File]::WriteAllText((Join-Path $d.Aitimata 'a.json'), ($a1 | ConvertTo-Json -Depth 5), $script:Utf8)
+    [IO.File]::WriteAllText((Join-Path $d.Aitimata 'b.json'), ($a2 | ConvertTo-Json -Depth 5), $script:Utf8)
+    Prepei ((Trexe $d) -eq 1) 'κωδικός'
+    $a = Apantisi $d 'a'
+    Prepei ($a.katastasi -eq 'ΣΤΟΠ' -and ($a.sfalmata -join ' ') -match 'arxeia πρέπει να είναι πίνακας') "a: $($a.sfalmata -join ' | ')"
+    $b = Apantisi $d 'b'
+    Prepei ($b.katastasi -eq 'ΣΤΟΠ' -and ($b.sfalmata -join ' ') -match 'arxeia\[0\]\.md5') "b: $($b.sfalmata -join ' | ')"
+    Prepei (-not (Test-Path -LiteralPath $d.Exodos)) 'έτρεξε μετατροπή με λάθος τύπους'
+    Prepei ((Eidopoiisi $d) -match 'ΣΤΟΠ') 'καμία ειδοποίηση'
+  }
+
   # --- Υποχρεωτικό 2: md5 των ΑΝΤΙΓΡΑΦΩΝ αμέσως πριν από το accoreconsole (TOCTOU) ---
   # Το ψεύτικο, όσο «μετατρέπει» τον 1ο όροφο, αλλάζει την πηγή του 2ου (ήδη ελεγμένη) ⇒ ο 2ος ΔΕΝ πρέπει να τρέξει.
 
@@ -266,7 +298,7 @@ Describe 'aitimata_dwg.ps1' {
     Prepei ($a.katastasi -eq 'ΟΚ') "κατάσταση $($a.katastasi): $($a.sfalmata -join ' | ')"
     Prepei (@($a.profil_allagi).Count -eq 0) "profil_allagi: $($a.profil_allagi | ConvertTo-Json -Compress)"
     Prepei (-not (Eidopoiisi $d)) 'ειδοποίηση χωρίς αλλαγή'
-    Prepei ((Profil $d 'FileDialog') -eq 1 -and (Profil $d 'CmdDia') -eq 1) 'άλλαξαν οι τιμές'
+    Prepei ((Profil $d 'FileDialog') -eq 1 -and (Profil $d 'CommandDialogs') -eq 1) 'άλλαξαν οι τιμές'
   }
 
   It 'λήξη χρόνου ενώ το προφίλ άλλαξε ⇒ taskkill, επαναφορά του «πριν», profil_allagi, ειδοποίηση' {
@@ -280,7 +312,7 @@ Describe 'aitimata_dwg.ps1' {
     Prepei ($a.katastasi -eq 'ΣΤΟΠ') "κατάσταση $($a.katastasi)"
     Prepei ($a.arxeia[0].kodikos_exodou -eq 'ΛΗΞΗ ΧΡΟΝΟΥ') "κωδικός εξόδου $($a.arxeia[0].kodikos_exodou)"
     Prepei ((Profil $d 'FileDialog') -eq 1) "FileDialog = $(Profil $d 'FileDialog'): δεν επανήλθε"
-    Prepei ((Profil $d 'CmdDia') -eq 1) 'CmdDia'
+    Prepei ((Profil $d 'CommandDialogs') -eq 1) 'CommandDialogs'
     $al = @($a.profil_allagi)
     Prepei ($al.Count -eq 1) "profil_allagi: $($a.profil_allagi | ConvertTo-Json -Compress)"
     Prepei ($al[0].timi -eq 'FileDialog' -and $al[0].prin -match '^1 ' -and $al[0].meta -match '^0 ' -and $al[0].epanafora -eq 'ναι') `

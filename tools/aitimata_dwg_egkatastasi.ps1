@@ -22,11 +22,18 @@ $energeia = New-ScheduledTaskAction -Execute 'wscript.exe' -Argument "`"$vbs`" `
   -WorkingDirectory (Split-Path -Parent $PSScriptRoot)
 $enausma = New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME
 $enausma.Repetition = (New-ScheduledTaskTrigger -Once -At (Get-Date) -RepetitionInterval (New-TimeSpan -Minutes 1)).Repetition
+# Επανάληψη ΑΟΡΙΣΤΑ, ρητά: Duration = '' είναι το «Indefinitely» του Task Scheduler (ώστε να μη λήγει μετά από 1 ημέρα).
+# Επαληθεύεται μετά την καταχώριση (παρακάτω). ([TimeSpan]::MaxValue δίνει P99999999DT23H59M59S — δεν χρησιμοποιείται.)
+$enausma.Repetition.Duration = ''
 $rythmiseis = New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Hours 3) `
   -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
 $xristis = New-ScheduledTaskPrincipal -UserId $env:USERNAME -LogonType Interactive -RunLevel Limited
 Register-ScheduledTask -TaskPath '\Pagonis\' -TaskName 'Aitimata DWG' -Action $energeia -Trigger $enausma `
   -Settings $rythmiseis -Principal $xristis -Description 'ΣΥΜΠ-07 σημ. 2: αιτήματα DXF → DWG του Claude (pagonis-bim tools\aitimata_dwg.ps1)' -Force |
   Out-Null
+$epanalipsi = @((Get-ScheduledTask -TaskPath '\Pagonis\' -TaskName 'Aitimata DWG').Triggers)[0].Repetition
+if ($epanalipsi.Interval -ne 'PT1M' -or $epanalipsi.Duration) {
+  throw "η επανάληψη δεν είναι κάθε 1′ αόριστα: Interval=$($epanalipsi.Interval) Duration=$($epanalipsi.Duration)"
+}
 Start-ScheduledTask -TaskPath '\Pagonis\' -TaskName 'Aitimata DWG'
 Write-Host "[aitimata_dwg] εργασία \Pagonis\Aitimata DWG: κάθε 1′ · φάκελος $Aitimata"

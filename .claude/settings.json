@@ -1,0 +1,17 @@
+{
+  "autoCompactWindow": 200000,
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|resume|clear|compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"C:/pagonis-elegxoi/scripts/synexeia_loridas.mjs\" A",
+            "timeout": 30
+          }
+        ]
+      }
+    ]
+  }
+}

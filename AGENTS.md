@@ -17,6 +17,13 @@
    **Εξαίρεση κατά διαδρομή (ΠΥΛΗ-02):** η εξαίρεση `kanonas/…` ισχύει **μόνο** αν όλα τα αρχεία του PR (και τα παλιά ονόματα στις μετονομασίες) είναι κάτω από `mitroo/`· οτιδήποτε άλλο, ή άγνωστη λίστα αρχείων ⇒ χρειάζεται `elegxthike-claude`.
    **Νέο repository → πρώτα τα 2 Secrets** `TELEGRAM_EGKRISI_TOKEN` / `TELEGRAM_EGKRISI_CHAT_ID` (και η ετικέτα `elegxthike-claude`), αλλιώς η εργασία `eidopoiisi-telegram` βγαίνει **κόκκινη** («ΔΕΝ στάλθηκε ειδοποίηση — λείπει …»)· ποτέ σιωπηλή παράλειψη.
 
+## Ροή pull και συνεδρία (ΡΟΗ-02, μητρώο Κ-103)
+
+**Πηγή (το ΕΝΑ κείμενο):** `C:\pagonis-elegxoi\AGENTS.md`, ενότητα «Ροή pull και συνεδρία (ΡΟΗ-02)» ([GitHub](https://github.com/YorgosPag/pagonis-elegxoi/blob/main/AGENTS.md)). Εδώ δεν αντιγράφεται. Η σύνοψη του μητρώου (`mitroo/K-103.json`) παραπέμπει επίσης εκεί.
+
+- Αυτό το repository = **λωρίδα Α**: το παράθυρο του VS Code ανοίγει στο `C:\pagonis-bim`. Το `.claude/settings.json` (σύμπτυξη στα 200K + hook `SessionStart`) τρέχει `node C:\pagonis-elegxoi\scripts\synexeia_loridas.mjs A`. Ο κοινός κώδικας ζει σε **ένα** μέρος, στο pagonis-elegxoi.
+- Αναμονή απόφασης για PR αυτού του repository: `node C:\pagonis-elegxoi\scripts\anamoni_apofasis.mjs pagonis-bim <PR> Α`.
+
 ## Ποιος γράφει πού — ΠΟΤΕ τα ίδια αρχεία ταυτόχρονα
 
 | Χώρος | Γράφει | Διαβάζει |

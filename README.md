@@ -23,6 +23,8 @@ src/pagonis_bim/
   blender/runner.py      script μέσα σε blender -b, με όριο χρόνου, log, κωδικό εξόδου
   blender/xoris_online.py  BLD-07: κλείνει online πρόσβαση και απομακρυσμένα αποθετήρια extensions του Blender
   dokimes_ergaleion/     BLD-02: μικρό IFC 4.3 για τη δοκιμή εγκατάστασης
+  dedomena3d/            ΣΥΓ-Δ: δεδομένα IFC για το 3D (Pset / Qto ανά GlobalId, κάναβος, έγγραφα, βορράς), ανά όροφο
+    sxhmata/             ΣΥΓ-Δ: JSON Schema για το αρχείο ορόφου και για το index
 mitroo/                  ΣΥΜΠ-03: ένα αρχείο ανά κανόνα (K-nnn.json + K-nnn.md) — ΦΑΣΗ Α (δοκιμή, βλ. παρακάτω)
 vendor/c4d_snapshot/     αντίγραφο από το _CLAUDE\scripts (ΠΟΤΕ αλλαγή εδώ· md5 στο MD5SUMS)
 tests/                   pytest · tests/powershell/ = Pester
@@ -61,11 +63,26 @@ uv pip compile pyproject.toml --extra dev --universal --python-version 3.13 --ge
 .venv\Scripts\python -m pagonis_bim mitroo paragogi --claude <_CLAUDE> --exodos <φάκελος>   # ΣΥΜΠ-03: παραγόμενα σε ΑΛΛΟ φάκελο
 .venv\Scripts\python -m pagonis_bim kanonas neos --prosxedio <πρόχειρο.json>                   # ΣΥΜΠ-03: νέος κανόνας → PR
 .venv\Scripts\python -m pagonis_bim mitroo syngxronismos --claude <_CLAUDE> [--efarmogi]      # ΣΥΜΠ-03: μητρώο → _CLAUDE
+.venv\Scripts\python -m pagonis_bim dedomena3d <μοντέλο.ifc> <φάκελος> [--anatheorisi P03]     # ΣΥΓ-Δ: δεδομένα IFC για το 3D
 .venv\Scripts\python -m pytest --cov                                    # δοκιμές + κάλυψη (όσες θέλουν Blender παραλείπονται όπου λείπει)
 .venv\Scripts\python -m mypy                                            # τύποι (strict)
 .venv\Scripts\python -m ruff check . ; .venv\Scripts\python -m ruff format --check .
 powershell -NoProfile -ExecutionPolicy Bypass -File tests\powershell\trexe_pester.ps1   # Pester (Windows PowerShell 5.1)
 ```
+
+## Δεδομένα IFC για το 3D (ΣΥΓ-Δ)
+Η εντολή `dedomena3d` διαβάζει το IFC και γράφει, **ανά όροφο και με sha256 όπως τα GLB**:
+- `dedomena_3d_<όροφος>.json` — ιδιότητες (Pset / Qto) και έγγραφα ανά GlobalId, για στοιχεία και χώρους. Τα κλειδιά των
+  ορόφων είναι ίδια με των GLB (`0…6`, `st`)· `xo` = στοιχεία χωρίς όροφο (μόνο αν υπάρχουν).
+- `dedomena_3d_index.json` — πηγή (md5 / sha256 του IFC), όροφοι με `bytes` / `sha256`, κάναβος (IfcGrid), έγγραφα
+  (IfcDocumentReference / IfcDocumentInformation), βορράς (`voras`), γεωαναφορά (IfcMapConversion), οικόπεδο
+  (`RefElevation`, γεωγραφικό πλάτος / μήκος).
+
+Η μορφή ορίζεται **μία φορά**, στα δύο σχήματα του `src/pagonis_bim/dedomena3d/sxhmata/`· η έξοδος επικυρώνεται πριν
+γραφτεί. Συντεταγμένες της σελίδας σε μέτρα (x = x_ifc, y = z_ifc, z = −y_ifc). Ίδιο IFC ⇒ ίδια bytes. Ό,τι λείπει από
+το IFC βγαίνει ως κενή λίστα ή `null`. Ο βορράς παίρνεται με τη σειρά: `TrueNorth` · `IfcMapConversion` (βορράς κανάβου
+του χάρτη, **χωρίς** τη σύγκλιση των μεσημβρινών) · άξονας +Y — το πεδίο `voras.pigi` λέει ποιο ίσχυσε.
+Τα αρχεία πηγαίνουν στη βάση, **όχι** στο `public/`: η εντολή αρνείται φάκελο εξόδου κάτω από `public`.
 
 ## Μητρώο κανόνων — μία πηγή (ΣΥΜΠ-03, docs-as-code)
 - **Πηγή:** `mitroo/` — ένας κανόνας = `K-nnn.json` (πεδία, JSON Schema `src/pagonis_bim/mitroo/sxhmata/kanonas.schema.json`)

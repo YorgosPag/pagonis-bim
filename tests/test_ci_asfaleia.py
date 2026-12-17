@@ -43,6 +43,25 @@ def test_telegram_apo_to_koino_action_se_sha():
     assert not (RIZA / "scripts" / "telegram").exists(), "το παλιό αντίγραφο των scripts δεν επιστρέφει"
 
 
+def test_telegram_labeled_mono_gia_elegxthike_claude_ena_ena():
+    """ΠΥΛΗ-05 (ίδιο με το telegram-egkrisi.yml του pagonis-elegxoi): γεγονός «labeled»· runner μόνο για την ετικέτα
+    elegxthike-claude· δύο «labeled» του ίδιου PR ένα-ένα (το δεύτερο βρίσκει το ίχνος του πρώτου), χωρίς ακύρωση."""
+    k = _kodikas(TELEGRAM_YML)
+    assert re.search(r"^ {4}types: \[opened, reopened, ready_for_review, labeled\]$", k, re.M)
+    assert (
+        "    if: github.event.pull_request.draft == false && (github.event.action != 'labeled' || "
+        "github.event.label.name == 'elegxthike-claude')\n" in k
+    )
+    assert re.search(
+        r"^ {4}concurrency:\n"
+        r" {6}group: telegram-egkrisi-\$\{\{ github\.event\.action == 'labeled' && github\.event\.pull_request\.number"
+        r" \|\| github\.run_id \}\}\n"
+        r" {6}cancel-in-progress: false$",
+        k,
+        re.M,
+    )
+
+
 def test_akyrosi_elegxou_claude_se_neo_commit():
     """ΠΥΛΗ-01 σημ. 3: νέο commit ⇒ φεύγει η ετικέτα elegxthike-claude· μόνο αυτό — κανένα action, κανένας κώδικας."""
     k = _kodikas(WORKFLOWS / "akyrosi-elegxou.yml")

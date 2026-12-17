@@ -1,6 +1,7 @@
 # Ειδοποίηση έγκρισης (ΡΟΗ-01, BLD-03 · BLD-07): όταν ένα PR ανοίγει ή γίνεται ready_for_review, μήνυμα στο ΠΡΟΣΩΠΙΚΟ
 # Telegram του Γιώργου με το αποτέλεσμα των ελέγχων και κουμπιά Εγκρίνω / Απορρίπτω. Τα κουμπιά τα διαβάζει το ίδιο bot με
 # το pagonis-elegxoi (scripts/egkriseis_telegram.mjs στον υπολογιστή του γραφείου): ο κωδικός «b» μέσα στο κουμπί = pagonis-bim.
+# ΠΥΛΗ-05: και όταν μπαίνει η ετικέτα elegxthike-claude, ΝΕΟ μήνυμα «έτοιμο για έγκριση» για την έκδοση που ελέγχθηκε.
 # Ο κώδικας ζει σε ΜΙΑ πηγή: το κοινό action του pagonis-elegxoi, καρφωμένο σε SHA (BLD-07) — όχι πια αντίγραφο με md5 εδώ.
 # Προϋπόθεση: στο pagonis-elegxoi, Settings → Actions → General → Access → «Accessible from repositories owned by the user».
 # Χωρίς τα Secrets TELEGRAM_EGKRISI_TOKEN / TELEGRAM_EGKRISI_CHAT_ID: η εργασία ΑΠΟΤΥΓΧΑΝΕΙ (ΠΥΛΗ-01), ποτέ σιωπηλή παράλειψη.
@@ -16,7 +17,7 @@ name: Ειδοποίηση έγκρισης (Telegram)
 
 on:
   pull_request_target:
-    types: [opened, reopened, ready_for_review]
+    types: [opened, reopened, ready_for_review, labeled]
 
 permissions:
   contents: read
@@ -28,11 +29,16 @@ jobs:
   eidopoiisi-telegram:
     # το όνομα ΠΡΕΠΕΙ να μείνει ίδιο με το ERGASIA_TELEGRAM του egkriseis_koina.mjs στο pagonis-elegxoi
     name: eidopoiisi-telegram
-    if: github.event.pull_request.draft == false
+    # φίλτρο μόνο για να μη ξεκινά runner σε κάθε ετικέτα· την απόφαση την παίρνει το κοινό action
+    if: github.event.pull_request.draft == false && (github.event.action != 'labeled' || github.event.label.name == 'elegxthike-claude')
+    # δύο «labeled» του ίδιου PR τρέχουν ένα-ένα, ώστε το δεύτερο να βρίσκει το ίχνος του πρώτου· τα άλλα γεγονότα δεν περιμένουν
+    concurrency:
+      group: telegram-egkrisi-${{ github.event.action == 'labeled' && github.event.pull_request.number || github.run_id }}
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: YorgosPag/pagonis-elegxoi/.github/actions/telegram-egkrisi@9ddf8712fd2de5775ec2d69f3c53a7233b893a80 # pagonis-elegxoi 9ddf871 (ΠΥΛΗ-02· το repository δεν έχει ετικέτες εκδόσεων)
+      - uses: YorgosPag/pagonis-elegxoi/.github/actions/telegram-egkrisi@2fccb5a11c7194a66a8121bfc47ebbe8e9ae91dd # pagonis-elegxoi 2fccb5a (ΠΥΛΗ-05· το repository δεν έχει ετικέτες εκδόσεων)
         with:
           telegram-token: ${{ secrets.TELEGRAM_EGKRISI_TOKEN }}
           telegram-chat-id: ${{ secrets.TELEGRAM_EGKRISI_CHAT_ID }}

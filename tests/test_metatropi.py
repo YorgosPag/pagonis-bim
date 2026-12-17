@@ -31,6 +31,7 @@ SCRIPTS = (
     "ifc_se_nok_eisodoi.py",
     "ifc_se_oria.py",
     "montelo_3d_glb.py",
+    "oria_katharismos_xoris_ifc.py",
     "sygkrisi_glb.py",
     "sygkrisi_ifc.py",
 )

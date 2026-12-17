@@ -10,9 +10,13 @@ Describe 'aitimata_dwg.ps1' {
     function Prepei([bool]$sinthiki, [string]$minima) { if (-not $sinthiki) { throw $minima } }
     function Md5([string]$p) { (Get-FileHash -LiteralPath $p -Algorithm MD5).Hash.ToLowerInvariant() }
 
-    function PseftikoAccore([string]$fak, [int]$kodikos) {
+    # Ψεύτικο προφίλ AutoCAD: ΠΟΤΕ το πραγματικό. Ρίζα μοναδική ανά εκτέλεση, σβήνεται στο AfterAll.
+    $script:KleidiRiza = "HKCU:\Software\PagonisTest\aitimata_dwg_$([guid]::NewGuid().ToString('N'))"
+
+    # $prin: γραμμές που τρέχουν πριν από την «εργασία» του ψεύτικου (π.χ. αλλαγή προφίλ, αναμονή).
+    function PseftikoAccore([string]$fak, [int]$kodikos, [string[]]$prin = @()) {
       $p = Join-Path $fak 'accore_pseftiko.cmd'
-      $grammes = @('@echo off', 'echo AcCoreConsole: StdOutConsoleMode', 'set D=%~dp2')
+      $grammes = @('@echo off', 'echo AcCoreConsole: StdOutConsoleMode', 'set D=%~dp2') + $prin
       if ($kodikos -eq 0) { $grammes += @('echo DWG>"%D%out.dwg"', 'echo RT>"%D%out_rt.dxf"', 'echo Command: _.QUIT', 'exit /b 0') }
       else { $grammes += @('echo Error: invalid drawing', "exit /b $kodikos") }
       [IO.File]::WriteAllLines($p, $grammes, (New-Object System.Text.ASCIIEncoding))
@@ -20,11 +24,14 @@ Describe 'aitimata_dwg.ps1' {
     }
 
     # Νέο σενάριο δοκιμής: πηγή DXF με ελληνικά ονόματα, φάκελος αιτημάτων, έξοδος, φάκελος εργασίας.
-    function NeaDokimi([string]$onoma, [int]$kodikos = 0) {
+    # + λευκή λίστα δοκιμής (το σενάριο της δοκιμής, ρίζα = ο φάκελος της δοκιμής) και ψεύτικο κλειδί προφίλ με
+    #   FileDialog = 1, CmdDia = 1 (DWORD), όπως στο πραγματικό μετά το (h).
+    function NeaDokimi([string]$onoma, [int]$kodikos = 0, [string[]]$prin = @()) {
       $riza = Join-Path $TestDrive $onoma
       $d = [pscustomobject]@{
-        Pigi = Join-Path $riza 'ΠΗΓΗ'; Aitimata = Join-Path $riza '_ΑΙΤΗΜΑΤΑ_DWG'; Exodos = Join-Path $riza 'ΕΞΟΔΟΣ'
+        Riza = $riza; Pigi = Join-Path $riza 'ΠΗΓΗ'; Aitimata = Join-Path $riza '_ΑΙΤΗΜΑΤΑ_DWG'; Exodos = Join-Path $riza 'ΕΞΟΔΟΣ'
         Ergasia = Join-Path $riza 'ergasia'; Eidopoiisi = Join-Path $riza 'eidopoiisi.txt'; Accore = ''; Scr = ''
+        Lista = Join-Path $riza 'lista.json'; Kleidi = "$script:KleidiRiza\$onoma\General Configuration"; Orio = 900
       }
       New-Item -ItemType Directory -Force -Path $d.Pigi, $d.Aitimata | Out-Null
       foreach ($n in 'A-FP01_ΚΟΛΟΚΥΘΑ_1ΟΣ', 'A-FP02_ΚΟΛΟΚΥΘΑ_2ΟΣ') {
@@ -32,9 +39,15 @@ Describe 'aitimata_dwg.ps1' {
       }
       $d.Scr = Join-Path $riza 'dwg_apo_dxf.scr'
       [IO.File]::WriteAllText($d.Scr, "_.QUIT`n", $script:Utf8)
-      $d.Accore = PseftikoAccore $riza $kodikos
+      $lista = [ordered]@{ senaria = @([ordered]@{ onoma = 'dwg_apo_dxf.scr'; md5 = (Md5 $d.Scr) }); rizes = @($riza) }
+      [IO.File]::WriteAllText($d.Lista, ($lista | ConvertTo-Json -Depth 4), $script:Utf8)
+      New-Item -Force -Path $d.Kleidi | Out-Null
+      foreach ($t in 'FileDialog', 'CmdDia') { New-ItemProperty -LiteralPath $d.Kleidi -Name $t -Value 1 -PropertyType DWord -Force | Out-Null }
+      $d.Accore = PseftikoAccore $riza $kodikos ($prin | ForEach-Object { $_.Replace('{KLEIDI}', $d.Kleidi.Replace('HKCU:\', 'HKCU\')) })
       return $d
     }
+
+    function Profil($d, [string]$timi) { (Get-ItemProperty -LiteralPath $d.Kleidi -Name $timi).$timi }
 
     function Aitima($d, [string]$onoma, [string[]]$orofoi, [hashtable]$allages = @{}) {
       $arxeia = @($orofoi | ForEach-Object {
@@ -47,7 +60,8 @@ Describe 'aitimata_dwg.ps1' {
     function Trexe($d) {
       $ErrorActionPreference = 'Continue'
       & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $script:Script -Aitimata $d.Aitimata -Ergasia $d.Ergasia `
-        -Accoreconsole $d.Accore -EidopoiisiDokimis $d.Eidopoiisi *> $null
+        -Accoreconsole $d.Accore -Lista $d.Lista -ProfilKleidi $d.Kleidi -OrioDeyteroleptwn $d.Orio `
+        -EidopoiisiDokimis $d.Eidopoiisi *> $null
       return $LASTEXITCODE
     }
 
@@ -165,7 +179,7 @@ Describe 'aitimata_dwg.ps1' {
     try {
       $ErrorActionPreference = 'Continue'
       & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $script:Script -Aitimata $d.Aitimata -Ergasia $d.Ergasia `
-        -Accoreconsole $d.Accore *> $null
+        -Accoreconsole $d.Accore -Lista $d.Lista -ProfilKleidi $d.Kleidi *> $null
       $k = $LASTEXITCODE
     } finally { $env:LOCALAPPDATA = $palio }
     Prepei ($k -eq 1) "κωδικός $k"
@@ -179,5 +193,106 @@ Describe 'aitimata_dwg.ps1' {
     Prepei (-not (Test-Path -LiteralPath $d.Ergasia)) 'φτιάχτηκε φάκελος εργασίας χωρίς αίτημα'
     $d.Aitimata = Join-Path $TestDrive 'den_yparxei'
     Prepei ((Trexe $d) -eq 0) 'χωρίς φάκελο'
+  }
+
+  # --- Υποχρεωτικό 1 του ελέγχου του #43: λευκή λίστα σεναρίων + ρίζες διαδρομών ---
+
+  It 'άγνωστο σενάριο με ΣΩΣΤΟ md5 στο αίτημα ⇒ ΣΤΟΠ, καμία εκτέλεση, ειδοποίηση' {
+    $d = NeaDokimi 'agnosto_senario'
+    $allo = Join-Path $d.Riza 'allo.scr'
+    [IO.File]::WriteAllText($allo, "(command `"_.SHELL`" `"calc`")`n_.QUIT`n", $script:Utf8)
+    Aitima $d 'a' @('A-FP01_ΚΟΛΟΚΥΘΑ_1ΟΣ') @{ senario = $allo; senario_md5 = (Md5 $allo) }
+    Prepei ((Trexe $d) -eq 1) 'κωδικός'
+    $a = Apantisi $d 'a'
+    Prepei ($a.katastasi -eq 'ΣΤΟΠ' -and ($a.sfalmata -join ' ') -match 'λευκής λίστας') "απάντηση: $($a.sfalmata -join ' | ')"
+    Prepei (-not (Test-Path -LiteralPath $d.Exodos)) 'έτρεξε μετατροπή με άγνωστο σενάριο'
+    Prepei (-not (Test-Path -LiteralPath (Join-Path $d.Ergasia 'senario.scr'))) 'αντιγράφηκε το άγνωστο σενάριο'
+    Prepei ((Eidopoiisi $d) -match 'ΣΤΟΠ') 'καμία ειδοποίηση'
+  }
+
+  It 'φάκελος εξόδου εκτός των ριζών ⇒ ΣΤΟΠ, τίποτα δεν γράφεται εκεί' {
+    $d = NeaDokimi 'ektos_rizas'
+    $ektos = Join-Path $TestDrive 'ektos_rizas_exodos'
+    Aitima $d 'a' @('A-FP01_ΚΟΛΟΚΥΘΑ_1ΟΣ') @{ fakelos_exodou = $ektos }
+    Prepei ((Trexe $d) -eq 1) 'κωδικός'
+    $a = Apantisi $d 'a'
+    Prepei ($a.katastasi -eq 'ΣΤΟΠ' -and ($a.sfalmata -join ' ') -match 'εκτός των ριζών') "απάντηση: $($a.sfalmata -join ' | ')"
+    Prepei (-not (Test-Path -LiteralPath $ektos)) 'γράφτηκε εκτός ρίζας'
+  }
+
+  It "'..' στη διαδρομή ⇒ ΣΤΟΠ, ακόμη κι αν καταλήγει μέσα στη ρίζα" {
+    $d = NeaDokimi 'teleies'
+    $me = Join-Path $d.Exodos '..\ΕΞΟΔΟΣ_2'
+    Aitima $d 'a' @('A-FP01_ΚΟΛΟΚΥΘΑ_1ΟΣ') @{ fakelos_exodou = $me }
+    Prepei ((Trexe $d) -eq 1) 'κωδικός'
+    $a = Apantisi $d 'a'
+    Prepei ($a.katastasi -eq 'ΣΤΟΠ' -and ($a.sfalmata -join ' ') -match "'\.\.'") "απάντηση: $($a.sfalmata -join ' | ')"
+    Prepei (-not (Test-Path -LiteralPath (Join-Path $d.Riza 'ΕΞΟΔΟΣ_2'))) "γράφτηκε με '..'"
+  }
+
+  # --- Υποχρεωτικό 2: md5 των ΑΝΤΙΓΡΑΦΩΝ αμέσως πριν από το accoreconsole (TOCTOU) ---
+  # Το ψεύτικο, όσο «μετατρέπει» τον 1ο όροφο, αλλάζει την πηγή του 2ου (ήδη ελεγμένη) ⇒ ο 2ος ΔΕΝ πρέπει να τρέξει.
+
+  It 'το DXF αλλάζει μετά τον έλεγχο ⇒ ΣΤΟΠ πριν από την εκτέλεσή του· md5_eisodou = md5 του αντιγράφου' {
+    $d = NeaDokimi 'toctou_dxf' 0 @('if defined PGH_TEST_ALLAGI echo ALLAGI>>"%PGH_TEST_ALLAGI%"')
+    Aitima $d 'a' @('A-FP01_ΚΟΛΟΚΥΘΑ_1ΟΣ', 'A-FP02_ΚΟΛΟΚΥΘΑ_2ΟΣ')
+    $env:PGH_TEST_ALLAGI = Join-Path $d.Pigi 'A-FP02_ΚΟΛΟΚΥΘΑ_2ΟΣ.dxf'
+    try { $k = Trexe $d } finally { Remove-Item Env:\PGH_TEST_ALLAGI -ErrorAction SilentlyContinue }
+    Prepei ($k -eq 1) "κωδικός $k"
+    $a = Apantisi $d 'a'
+    Prepei ($a.katastasi -eq 'ΣΤΟΠ' -and ($a.sfalmata -join ' ') -match 'αντιγράφου in\.dxf') "απάντηση: $($a.sfalmata -join ' | ')"
+    Prepei (@($a.arxeia).Count -eq 1) "αρχεία $(@($a.arxeia).Count): εκτελέστηκε το αλλαγμένο DXF"
+    Prepei (-not (Test-Path -LiteralPath (Join-Path $d.Exodos 'DWG\A-FP02_ΚΟΛΟΚΥΘΑ_2ΟΣ.dwg'))) 'DWG από αλλαγμένο DXF'
+    Prepei ($a.arxeia[0].md5_eisodou -eq (Md5 (Join-Path $d.Pigi 'A-FP01_ΚΟΛΟΚΥΘΑ_1ΟΣ.dxf'))) 'md5_eisodou'
+    Prepei ((Eidopoiisi $d) -match 'ΣΤΟΠ') 'καμία ειδοποίηση'
+  }
+
+  It 'το αντίγραφο senario.scr αλλάζει μετά τον έλεγχο ⇒ ΣΤΟΠ πριν από την επόμενη εκτέλεση' {
+    $d = NeaDokimi 'toctou_scr' 0 @('echo (alert "x")>>"%~4"')
+    Aitima $d 'a' @('A-FP01_ΚΟΛΟΚΥΘΑ_1ΟΣ', 'A-FP02_ΚΟΛΟΚΥΘΑ_2ΟΣ')
+    Prepei ((Trexe $d) -eq 1) 'κωδικός'
+    $a = Apantisi $d 'a'
+    Prepei ($a.katastasi -eq 'ΣΤΟΠ' -and ($a.sfalmata -join ' ') -match 'αντιγράφου senario\.scr') "απάντηση: $($a.sfalmata -join ' | ')"
+    Prepei (@($a.arxeia).Count -eq 1) "αρχεία $(@($a.arxeia).Count)"
+  }
+
+  # --- Φύλακας προφίλ AutoCAD (εύρημα του (h)) — ΜΟΝΟ σε ψεύτικο κλειδί HKCU:\Software\PagonisTest\… ---
+
+  It 'καθαρή έξοδος χωρίς αλλαγή προφίλ ⇒ κενό profil_allagi, καμία ειδοποίηση, τιμές ίδιες' {
+    $d = NeaDokimi 'profil_kathari'
+    Aitima $d 'a' @('A-FP01_ΚΟΛΟΚΥΘΑ_1ΟΣ')
+    Prepei ((Trexe $d) -eq 0) 'κωδικός'
+    $a = Apantisi $d 'a'
+    Prepei ($a.katastasi -eq 'ΟΚ') "κατάσταση $($a.katastasi): $($a.sfalmata -join ' | ')"
+    Prepei (@($a.profil_allagi).Count -eq 0) "profil_allagi: $($a.profil_allagi | ConvertTo-Json -Compress)"
+    Prepei (-not (Eidopoiisi $d)) 'ειδοποίηση χωρίς αλλαγή'
+    Prepei ((Profil $d 'FileDialog') -eq 1 -and (Profil $d 'CmdDia') -eq 1) 'άλλαξαν οι τιμές'
+  }
+
+  It 'λήξη χρόνου ενώ το προφίλ άλλαξε ⇒ taskkill, επαναφορά του «πριν», profil_allagi, ειδοποίηση' {
+    $d = NeaDokimi 'profil_lixi' 0 @(
+      'reg add "{KLEIDI}" /v FileDialog /t REG_DWORD /d 0 /f >nul',
+      'ping -n 120 127.0.0.1 >nul')
+    $d.Orio = 5
+    Aitima $d 'a' @('A-FP01_ΚΟΛΟΚΥΘΑ_1ΟΣ')
+    Prepei ((Trexe $d) -eq 1) 'κωδικός'
+    $a = Apantisi $d 'a'
+    Prepei ($a.katastasi -eq 'ΣΤΟΠ') "κατάσταση $($a.katastasi)"
+    Prepei ($a.arxeia[0].kodikos_exodou -eq 'ΛΗΞΗ ΧΡΟΝΟΥ') "κωδικός εξόδου $($a.arxeia[0].kodikos_exodou)"
+    Prepei ((Profil $d 'FileDialog') -eq 1) "FileDialog = $(Profil $d 'FileDialog'): δεν επανήλθε"
+    Prepei ((Profil $d 'CmdDia') -eq 1) 'CmdDia'
+    $al = @($a.profil_allagi)
+    Prepei ($al.Count -eq 1) "profil_allagi: $($a.profil_allagi | ConvertTo-Json -Compress)"
+    Prepei ($al[0].timi -eq 'FileDialog' -and $al[0].prin -match '^1 ' -and $al[0].meta -match '^0 ' -and $al[0].epanafora -eq 'ναι') `
+      "profil_allagi: $($al[0] | ConvertTo-Json -Compress)"
+    Prepei ((Eidopoiisi $d) -match 'profil_allagi' -and (Eidopoiisi $d) -match 'FileDialog') "ειδοποίηση: $(Eidopoiisi $d)"
+  }
+
+  AfterAll {
+    Remove-Item -LiteralPath $script:KleidiRiza -Recurse -Force -ErrorAction SilentlyContinue
+    $goneas = 'HKCU:\Software\PagonisTest'
+    if ((Test-Path -LiteralPath $goneas) -and -not @(Get-ChildItem -LiteralPath $goneas).Count) {
+      Remove-Item -LiteralPath $goneas -Force
+    }
   }
 }

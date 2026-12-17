@@ -1,3 +1,9 @@
 c21c6716ccd448bcd7e8870808f9ef05  anafora_md.py
 4d658ee82a46c755f29152a15fd1eff1  c4d_se_ifc.py
+24aa05498cd7552e988b0759436e8c17  ifc_allages.py
+00d8a7f0abb2524b886e67fd085c6b8f  ifc_se_montelo3d.py
 765ed63bee22a61a05ce13ba442bf46c  ifc_se_nok_eisodoi.py
+ae877eba53618804ecd2dfc5db80f06f  ifc_se_oria.py
+181904105ccd1bb3c6652030ed3a4dc3  montelo_3d_glb.py
+5c109e48ca4a761340ede1979c4e07f9  sygkrisi_glb.py
+c4dd76e18a3fb73b55fb54ee4a052e67  sygkrisi_ifc.py

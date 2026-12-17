@@ -23,7 +23,17 @@ import pytest
 RIZA = Path(__file__).resolve().parents[1]
 CLAUDE_BIM = RIZA / "vendor" / "claude_bim"
 KANONES = RIZA / "vendor" / "c4d_snapshot" / "kanones_parametroi.json"
-SCRIPTS = ("anafora_md.py", "c4d_se_ifc.py", "ifc_se_nok_eisodoi.py")
+SCRIPTS = (
+    "anafora_md.py",
+    "c4d_se_ifc.py",
+    "ifc_allages.py",
+    "ifc_se_montelo3d.py",
+    "ifc_se_nok_eisodoi.py",
+    "ifc_se_oria.py",
+    "montelo_3d_glb.py",
+    "sygkrisi_glb.py",
+    "sygkrisi_ifc.py",
+)
 
 # κουτί: 8 κορυφές, 12 τρίγωνα, κάθε ακμή σε ακριβώς 2 τρίγωνα (κλειστό στερεό)
 TRIGONA_KOUTIOU = [

@@ -1,0 +1,14 @@
+{
+  "_perigrafi": "Λευκή λίστα του tools\\aitimata_dwg.ps1 (ΣΥΜΠ-07 σημ. 2, Κ-097). Αλλαγή ΜΟΝΟ με PR: έλεγχος Claude + «Εγκρίνω» Γιώργου. Σενάριο που δεν είναι εδώ (κατά md5) ⇒ ΣΤΟΠ, όποιο md5 κι αν γράφει το αίτημα. DXF εισόδου και fakelos_exodou ΜΟΝΟ κάτω από τις rizes (μετά από GetFullPath, χωρίς '..').",
+  "senaria": [
+    {
+      "onoma": "dwg_apo_dxf_v2.scr",
+      "md5": "db87be553065acc3192243c674f0dc85",
+      "perigrafi": "DXF → DWG 2018 (_.SAVEAS → C:\\tmp\\pgh_dwg\\out.dwg) + DXF ελέγχου (_.DXFOUT, 16 δεκαδικά → C:\\tmp\\pgh_dwg\\out_rt.dxf) + _.QUIT· δεν αγγίζει FILEDIA / CMDDIA. Του Claude (_CLAUDE\\AUTOCAD\\_SENARIA\\dwg_apo_dxf_v2.scr)."
+    }
+  ],
+  "rizes": [
+    "F:\\Shared\\Pagonis - Ecobuild\\ΕΡΓΑ\\ΖΕΡΒΑ_ΚΟΛΟΚΥΘΑ_ΣΜΥΡΝΗΣ_ΕΥΟΣΜΟΣ\\015_ΠΡΟΜΕΛΕΤΕΣ\\ΣΧΕΔΙΟ_ΓΡΗΓΟΡΗ\\ΦΩΤΟΡΕΑΛΙΣΜΟΙ\\_CLAUDE\\BIM",
+    "F:\\Shared\\Pagonis - Ecobuild\\ΕΡΓΑ\\ΖΕΡΒΑ_ΚΟΛΟΚΥΘΑ_ΣΜΥΡΝΗΣ_ΕΥΟΣΜΟΣ\\015_ΠΡΟΜΕΛΕΤΕΣ\\ΣΧΕΔΙΟ_ΓΡΗΓΟΡΗ\\ΦΩΤΟΡΕΑΛΙΣΜΟΙ\\_CLAUDE\\AUTOCAD"
+  ]
+}

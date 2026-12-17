@@ -113,7 +113,7 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - name: Pester (tools\antigrafo_bim.ps1, tools\egkatastasi_venv.ps1) — Windows PowerShell 5.1, όπως στο γραφείο
+      - name: Pester (tools\antigrafo_bim.ps1, tools\egkatastasi_venv.ps1, tools\aitimata_dwg.ps1) — Windows PowerShell 5.1, όπως στο γραφείο
         shell: powershell
         run: powershell -NoProfile -ExecutionPolicy Bypass -File tests\powershell\trexe_pester.ps1
 

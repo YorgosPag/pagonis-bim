@@ -1,0 +1,54 @@
+{
+ "kwdikos": "Κ-103",
+ "egxeiridio": "§103",
+ "nk_plan": "137",
+ "json": "ROI_PULL",
+ "titlos": "Ροή pull και συνεδρία: οι λωρίδες του VS Code τραβούν μόνες τους την επόμενη δουλειά",
+ "keimeno": "Οι λωρίδες του βοηθού του VS Code παίρνουν μόνες τους την επόμενη δουλειά από την ουρά `_CLAUDE\\ΣΕΙΡΑ_ΛΩΡΙΔΩΝ.md` και την απόφαση του Claude από το PR, χωρίς να τους επικολλά κείμενο ο Γιώργος. Πηγή του πλήρους κειμένου: `pagonis-elegxoi/AGENTS.md`, ενότητα «Ροή pull και συνεδρία (ΡΟΗ-02)», και τα κοινά scripts `C:\\pagonis-elegxoi\\scripts\\anamoni_apofasis.mjs` / `synexeia_loridas.mjs`. Εδώ μόνο σύνοψη· σε διαφορά, ισχύει η πηγή.",
+ "simeia": [
+  "1 Ουρά: `_CLAUDE\\ΣΕΙΡΑ_ΛΩΡΙΔΩΝ.md`, μία ενότητα ανά λωρίδα, τη γράφει μόνο ο Claude. Η λωρίδα παίρνει μόνο την πρώτη δική της γραμμή «ΕΓΚΡΙΘΗΚΕ»· «ΑΝΑΜΟΝΗ ΓΙΩΡΓΟΥ» ⇒ ΣΤΟΠ και ερώτηση.",
+  "2 Αρχείο συνέχειας `_CLAUDE\\ΑΠΟ_VSCODE\\ΣΥΝΕΧΕΙΑ_ΛΩΡΙΔΑ_<Α|Β>.md`: το γράφει η λωρίδα σε κάθε ΣΤΟΠ και πριν από κάθε αναμονή, με αντικατάσταση, ≤ 30 γραμμές.",
+  "3 Συνεδρία: `.claude/settings.json` με `autoCompactWindow` 200000 και hook `SessionStart` (startup|resume|clear|compact) → `synexeia_loridas.mjs`. Κάθε λωρίδα ανοίγει στον φάκελο του repository της: `C:\\pagonis-bim` = Α, `C:\\pagonis-elegxoi` = Β.",
+  "4 Μετά το ΣΤΟΠ ενός PR: `anamoni_apofasis.mjs <repository> <PR> <λωρίδα>` (κάθε 60″, ≤ 9′ ανά κλήση): ΑΛΛΑΓΕΣ ⇒ διόρθωση → νέο commit → αναφορά → ΣΤΟΠ· ΔΕΚΤΟ ⇒ αναμονή του merge· MERGED ⇒ βήματα μετά το merge → επόμενη γραμμή· ΚΛΕΙΣΤΟ ⇒ ΣΤΟΠ και ερώτηση· πάνω από 60′ ⇒ ένα μήνυμα Telegram και ΣΤΟΠ.",
+  "5 Απόφαση του Claude: πρώτη γραμμή του σχολίου ελέγχου `<!-- elegxos-claude apofasi=dekto|allages sha=<40 ψηφία> -->`· σήμανση για άλλο SHA δεν μετρά· η πύλη του merge μένει η ετικέτα (Κ-100).",
+  "6 Βαριές αναγνώσεις (μεγάλα logs, έξοδος CI, μεγάλα αρχεία) σε subagent.",
+  "7 Η λωρίδα ποτέ δεν κάνει merge και ποτέ δεν ξεκινά στοιχείο χωρίς «ΕΓΚΡΙΘΗΚΕ»· δύο λωρίδες ποτέ στο ίδιο αρχείο· ό,τι θέλει απόφαση του Γιώργου ⇒ ΣΤΟΠ και ερώτηση.",
+  "8 Σχέση: ΡΟΗ-01 · Κ-100 (πύλη ελέγχου) · Κ-102 (όριο χρόνου, καμία ορφανή διεργασία) · εισιτήριο pagonis-elegxoi #28."
+ ],
+ "entoli": {
+  "pote": "17/12/2026 18:45",
+  "frasi": "«Ναι, το εγκρίνω» · 18:46 «καλύτερα αυτοί από μόνοι τους να πηγαίνουν σε νέα συνεδρία και να κάνουν κατάλληλη μετάβαση… θα καταναλώνουμε και λιγότερα tokens»"
+ },
+ "vasi": [
+  "Kanban: σύστημα «pull» (η δουλειά τραβιέται από ουρά, δεν σπρώχνεται)",
+  "GitHub: ροή review των PR (σχόλιο → διόρθωση → νέο commit)",
+  "ISO 19650-2: ένα μητρώο",
+  "Τεκμηρίωση Claude Code: αυτόματη σύμπτυξη (`autoCompactWindow`), hook `SessionStart` με `compact`, subagents",
+  "ΡΟΗ-01",
+  "Κ-100",
+  "Κ-102"
+ ],
+ "pedio": "οι λωρίδες του βοηθού του VS Code στα repositories `pagonis-bim` και `pagonis-elegxoi`, και ο Claude στους ελέγχους των PR",
+ "ekdosi": 1,
+ "katastasi": "ΕΓΚΕΚΡΙΜΕΝΟΣ",
+ "antikathista": [],
+ "antikathistatai_apo": null,
+ "istoriko": [
+  {
+   "ekdosi": 1,
+   "pote": "17/12/2026 19:27",
+   "allagi": "νέος κανόνας"
+  }
+ ],
+ "_egx": {
+  "morfi": "domimeno",
+  "keno_meta_titlo": true,
+  "kenes_telos": 2
+ },
+ "_nk_plan": [
+  "ROI PULL (K-103, egx. 103): oi lorides tou VS Code travoun monoi tous douleia apo to SEIRA_LORIDON.md (mono ENKRITHIKE) kai tin apofasi tou Claude apo to PR (anamoni_apofasis.mjs: DEKTO / ALLAGES / MERGED / KLEISTO / ANAMONI, 60'' ana elegxo, <=9' ana klisi, 60' synolika -> Telegram + STOP); synexeia meta apo sympyknosi: hook SessionStart -> synexeia_loridas.mjs; pigi: pagonis-elegxoi/AGENTS.md. Vasi: Kanban pull, GitHub PR review, ISO 19650-2",
+  "ISXYEI",
+  "egxeiridio 103; kanones_parametroi.json ROI_PULL; kanones_mitroo.json K-103"
+ ],
+ "_synexeia": "- **ΡΟΗ PULL (Κ-103, εγχ. §103 — Γιώργος 17/12 18:45 «Ναι, το εγκρίνω»):** οι λωρίδες του VS Code παίρνουν μόνες τους την επόμενη γραμμή «ΕΓΚΡΙΘΗΚΕ» του `ΣΕΙΡΑ_ΛΩΡΙΔΩΝ.md` και την απόφαση του Claude από το PR (`anamoni_apofasis.mjs`)· ποτέ merge, ποτέ στοιχείο χωρίς «ΕΓΚΡΙΘΗΚΕ»· πηγή: `pagonis-elegxoi/AGENTS.md` (ΡΟΗ-02)."
+}

@@ -28,6 +28,7 @@ vendor/c4d_snapshot/     αντίγραφο από το _CLAUDE\scripts (ΠΟΤ�
 tests/                   pytest · tests/powershell/ = Pester
 tools/
   antigrafo_bim.ps1      αντίγραφο ασφαλείας C:\PAGONIS_BIM\KOLEVO → F:\…\_BIM_ANTIGRAFA\<ημερομηνία>\ + manifest sha256
+  aitimata_dwg.ps1       αιτήματα DXF → DWG του Claude (accoreconsole) · .vbs = ελαφρύς έλεγχος κάθε 1′ · _egkatastasi = Task Scheduler
   elegxos_montelon.py    έλεγχος CI: κανένα αρχείο μοντέλου στο git
   egkatastasi_venv.ps1   .venv με Python 3.13.17, πακέτα από το lock (με hashes) και pip install -e .
 ```
@@ -150,6 +151,20 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\antigrafo_bim.ps1
 **Πρόταση (δεν έχει εγκατασταθεί):** καθημερινή εκτέλεση από το Task Scheduler, π.χ.
 `schtasks /Create /TN "Pagonis\Antigrafo BIM" /SC DAILY /ST 21:00 /TR "powershell -NoProfile -ExecutionPolicy Bypass -File C:\pagonis-bim\tools\antigrafo_bim.ps1"`
 — μόνο μετά από έγκριση του Γιώργου.
+
+## Αιτήματα DWG (ΣΥΜΠ-07 σημ. 2 · Κ-097)
+Σειρά DXF → DWG **χωρίς παράδοση από τη συνομιλία**:
+1. Ο Claude γράφει αίτημα `_CLAUDE\AUTOCAD\_ΑΙΤΗΜΑΤΑ_DWG\<ΗΗΗΗ-ΜΜ-ΗΗ_ΩΩΛΛ>.json`:
+   `{ "senario": "<.scr>", "senario_md5": "…", "fakelos_exodou": "<φάκελος>", "arxeia": [ { "dxf": "<διαδρομή>", "md5": "…" } ] }`.
+   Το σενάριο (μόνο του Claude) ανοίγει `C:\tmp\pgh_dwg\in.dxf` και γράφει `C:\tmp\pgh_dwg\out.dwg` + `out_rt.dxf`.
+2. Η εργασία `\Pagonis\Aitimata DWG` (κάθε 1′· το `.vbs` κοιτά μόνο αν υπάρχει αίτημα χωρίς απάντηση) τρέχει το
+   `tools\aitimata_dwg.ps1`: κλείδωμα · έλεγχος σεναρίου, md5 και `.dwl` **πριν** από κάθε εκτέλεση · accoreconsole ανά
+   όροφο · `DWG\`, `RT\`, `LOG\` στον φάκελο εξόδου (όνομα = όνομα του DXF) · απάντηση `<ίδιο όνομα>_ΑΠΑΝΤΗΣΗ.json`.
+3. Σφάλμα ⇒ `"katastasi": "ΣΤΟΠ"` + ειδοποίηση Telegram (bot των εγκρίσεων)· ποτέ σιωπηλά. Τα κύρια DWG **ποτέ**: φάκελος
+   εξόδου = φάκελος πηγής ⇒ ΣΤΟΠ· τα αντικαθιστά ο Claude μετά τη σύγκριση.
+
+Εγκατάσταση της εργασίας (μία φορά, μετά το merge, από το `C:\pagonis-bim`):
+`powershell -NoProfile -ExecutionPolicy Bypass -File tools\aitimata_dwg_egkatastasi.ps1`
 
 ## Blender χωρίς online πρόσβαση (BLD-07)
 Το φορητό Blender (`C:\PAGONIS_BIM\_TOOLS\blender-5.2.6`): «Allow Online Access» κλειστό, το `extensions.blender.org`

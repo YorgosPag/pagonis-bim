@@ -82,6 +82,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tests\powershell\trexe_peste
 1. **Νέος κανόνας:** νέο `mitroo/K-nnn.json` (πρότυπο: `K-097.json` / `K-098.json`, μορφή `domimeno`) + μία γραμμή
    `{"kanonas": "Κ-nnn"}` στο `mitroo/_nk_plan.json` (και στο `_synexeia.json`, αν μπαίνει στους ΠΑΓΙΟΥΣ ΚΑΝΟΝΕΣ).
    Εναλλακτικά, όπου τρέχει Python: `kanonas neos --prosxedio <πρόχειρο.json>` κάνει όλα τα παραπάνω + PR.
+   **Σε worktree, το `kanonas neos` καλείται πάντα με `--mitroo <worktree>\mitroo`:** χωρίς αυτό, η προεπιλογή είναι το
+   `mitroo/` του εγκατεστημένου πακέτου (`C:\pagonis-bim\mitroo`) και ο κανόνας γράφεται στον κύριο φάκελο (ΡΟΗ-02 β).
 2. **Αφηγηματική προσθήκη σε ενότητα με `_egx.morfi: keimeno`** (π.χ. το ημερολόγιο έργου της §85): αλλαγή στο
    `mitroo/K-nnn.md`, **όχι** στο εγχειρίδιο. Στους Κ-077…Κ-096 ισχύει το ΚΕΙΜΕΝΟ (`K-nnn.md`)· τα δομημένα πεδία του
    `K-nnn.json` είναι μεταδεδομένα για τα scripts και δεν παράγουν κείμενο (δόμηση σταδιακά, ένα PR ανά κανόνα).

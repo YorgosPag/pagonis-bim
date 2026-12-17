@@ -28,3 +28,15 @@ def test_ena_keimeno_me_parapompi_stin_pigi() -> None:
     assert k["kwdikos"] == "Κ-103"
     assert k["katastasi"] == "ΕΓΚΕΚΡΙΜΕΝΟΣ"
     assert "pagonis-elegxoi/AGENTS.md" in k["keimeno"]
+
+
+def test_claude_md_kanei_import_to_agents_md() -> None:
+    """ΡΟΗ-02 (γ): το Claude Code φορτώνει παντού το CLAUDE.md, που κάνει import το AGENTS.md."""
+    grammes = (RIZA / "CLAUDE.md").read_text(encoding="utf-8").splitlines()
+    assert grammes == ["@AGENTS.md"]
+    assert (RIZA / "AGENTS.md").is_file()
+
+
+def test_readme_kanonas_neos_se_worktree_me_mitroo() -> None:
+    readme = (RIZA / "README.md").read_text(encoding="utf-8")
+    assert "Σε worktree, το `kanonas neos` καλείται πάντα με `--mitroo <worktree>\\mitroo`" in readme

@@ -1,0 +1,52 @@
+{
+ "kwdikos": "Κ-100",
+ "egxeiridio": "§100",
+ "nk_plan": "134",
+ "json": "PYLI_ELEGXOU",
+ "titlos": "Πύλη ελέγχου: κανένα merge πριν από τον ανεξάρτητο έλεγχο",
+ "keimeno": "Κάθε PR γίνεται merge μόνο αφού το ελέγξει άλλος από αυτόν που το έγραψε: για τα PR του βοηθού του VS Code, ο Claude, που βάζει την ετικέτα `elegxthike-claude` για το ίδιο commit. Χωρίς την ετικέτα το «Εγκρίνω» του bot δεν κάνει merge· κάθε νέο commit την αφαιρεί.",
+ "simeia": [
+  "1 Ετικέτα `elegxthike-claude`: τη βάζει ο Claude μόνο όταν ο έλεγχός του είναι «δεκτό» (αρχείο `ΠΡΟΣ_VSCODE_…_ΕΛΕΓΧΟΣ_CLAUDE_*.md`)· χωρίς αυτήν το «Εγκρίνω» στο Telegram απαντά «περιμένει τον έλεγχο του Claude» και δεν κάνει merge.",
+  "2 Νέο commit στο PR → η ετικέτα φεύγει αυτόματα (όπως το «dismiss stale approvals» του GitHub)· ο έλεγχος ξαναγίνεται για το νέο commit.",
+  "3 Εξαίρεση: τα PR κανόνων του Claude (κλάδος `kanonas/…`)· τα ελέγχουν το CI του μητρώου και η δοκιμή `mitroo syngxronismos` του βοηθού του VS Code, και τα εγκρίνει ο Γιώργος. Αν ο Claude ανοίξει άλλο είδος PR, νέα έκδοση αυτού του κανόνα (έλεγχος από τον βοηθό του VS Code).",
+  "4 Ισχύει και για τα δύο repositories του bot εγκρίσεων (`pagonis-elegxoi`, `pagonis-bim`). Το GitHub χωρίς Pro δεν το επιβάλλει στο κουμπί merge του GitHub Mobile· εκεί ισχύει ο ίδιος κανόνας: merge μόνο με την ετικέτα.",
+  "5 Αφορμή: το PR #12 του `pagonis-elegxoi` (3D Φ1) έγινε merge 17/12/2026 07:49, πριν από τον έλεγχο του Claude (χωρίς ζημιά).",
+  "6 Υλοποίηση στο bot: βοηθός του VS Code, εντολή «ΠΥΛΗ ΕΛΕΓΧΟΥ ΣΤΟ BOT» του `ΠΡΟΣ_VSCODE_3D_ΦΑΣΗ-1_ΕΛΕΓΧΟΣ_CLAUDE_2026-12-17.md`· ως τότε τον κανόνα τον τηρούν ο Γιώργος και οι βοηθοί.",
+  "7 Σχέση: ΡΟΗ-01 (εισιτήριο → PR → έλεγχοι → έγκριση → merge) · Κ-097 · Κ-099."
+ ],
+ "entoli": {
+  "pote": "17/12/2026 10:59 (φωνή)",
+  "frasi": "«Εγκρίνω.» → «Ναι και τα δύο.» (στην ερώτηση «Εγκρίνεις να μπει στο bot ο κανόνας ότι δεν γίνεται merge πριν από τον έλεγχο;»)"
+ },
+ "vasi": [
+  "GitHub: required pull request reviews και «dismiss stale pull request approvals when new commits are pushed»",
+  "ISO 19650-1:2018 §12 (έλεγχος πριν από τη μετάβαση στο ΚΟΙΝΟ)",
+  "ISO 9001:2015 §8.3.4 (έλεγχοι σχεδιασμού και ανάπτυξης: επαλήθευση πριν από την αποδέσμευση)",
+  "ΡΟΗ-01",
+  "Κ-099"
+ ],
+ "pedio": "όλα τα PR στα repositories του γραφείου (`pagonis-elegxoi`, `pagonis-bim`)· κάθε βοηθός (Claude, VS Code) και ο Γιώργος",
+ "ekdosi": 1,
+ "katastasi": "ΕΓΚΕΚΡΙΜΕΝΟΣ",
+ "antikathista": [],
+ "antikathistatai_apo": null,
+ "istoriko": [
+  {
+   "ekdosi": 1,
+   "pote": "17/12/2026 11:18",
+   "allagi": "νέος κανόνας"
+  }
+ ],
+ "_egx": {
+  "morfi": "domimeno",
+  "keno_meta_titlo": true,
+  "kenes_telos": 0,
+  "epikefalida": "Πύλη ελέγχου: κανένα merge πριν από τον ανεξάρτητο έλεγχο — καθολικός κανόνας (Γιώργος 17/12/2026 10:59, φωνή)"
+ },
+ "_nk_plan": [
+  "PYLI ELEGXOU (K-100, egx. 100): kanena merge xwris tin etiketa elegxthike-claude gia to idio commit (ektos kladoi kanonas/...); to bot egkrisewn arneitai to merge, neo commit -> i etiketa fevgei; GitHub Mobile: idios kanonas. Vasi: GitHub required reviews / dismiss stale approvals, ISO 19650-1 par. 12, ISO 9001:2015 8.3.4",
+  "ISXYEI",
+  "egxeiridio 100; kanones_parametroi.json PYLI_ELEGXOU; kanones_mitroo.json K-100"
+ ],
+ "_synexeia": "- **ΠΥΛΗ ΕΛΕΓΧΟΥ (Κ-100, εγχ. §100 — Γιώργος 17/12 10:59 «Εγκρίνω.» · «Ναι και τα δύο.»):** κανένα merge πριν από τον ανεξάρτητο έλεγχο — το «Εγκρίνω» δουλεύει μόνο με την ετικέτα `elegxthike-claude` για το ίδιο commit (εκτός από τα PR κανόνων `kanonas/…`)· νέο commit → η ετικέτα φεύγει· στο GitHub Mobile ο ίδιος κανόνας."
+}

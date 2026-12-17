@@ -112,6 +112,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tests\powershell\trexe_peste
 - **Ειδοποίηση Telegram:** το κοινό action του `pagonis-elegxoi` (`.github/actions/telegram-egkrisi`) καρφωμένο σε SHA —
   καμία πια αντιγραφή scripts με md5 εδώ. Προϋπόθεση: στο `pagonis-elegxoi`, Settings → Actions → General → Access →
   «Accessible from repositories owned by the user».
+- **Πύλη ελέγχου (ΠΥΛΗ-01):** merge μόνο με την ετικέτα `elegxthike-claude` (εκτός `kanonas/…`)· νέο commit ⇒ η ετικέτα
+  φεύγει (`akyrosi-elegxou.yml`). **Νέο repository → πρώτα τα 2 Secrets** (`TELEGRAM_EGKRISI_TOKEN` /
+  `TELEGRAM_EGKRISI_CHAT_ID`), αλλιώς η `eidopoiisi-telegram` βγαίνει κόκκινη — ποτέ σιωπηλή παράλειψη.
 
 ## Προστασία του `main` (ΠΡΟΤΑΣΗ — δεν εφαρμόζεται)
 Το GitHub **δεν** επιτρέπει προστασία κλάδου ούτε rulesets σε ιδιωτικό repository χωρίς **GitHub Pro** (απάντηση API 403,

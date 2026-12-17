@@ -1,0 +1,31 @@
+# Ακύρωση του ελέγχου Claude σε νέο commit (ΠΥΛΗ-01 σημ. 3 · GitHub «dismiss stale approvals»): ο έλεγχος του Claude
+# αφορά ΜΟΝΟ την έκδοση που είδε. Κάθε νέο commit στο PR (synchronize) βγάζει την ετικέτα elegxthike-claude, άρα το bot
+# του pagonis-elegxoi (scripts/egkriseis_telegram.mjs) δεν κάνει merge ως τον επόμενο έλεγχο. Ίδιο αρχείο και εκεί.
+#
+# ΑΣΦΑΛΕΙΑ (ίδιοι κανόνες με το telegram-egkrisi.yml): pull_request_target ⇒ ο ορισμός έρχεται από το main.
+#   - ΚΑΝΕΝΑ checkout, ΚΑΝΕΝΑΣ κώδικας (ούτε του PR ούτε του repository): μία εντολή gh που αφαιρεί μία ετικέτα.
+#   - από το PR περνά μόνο ο αριθμός του, μέσω env (ποτέ μέσα στην εντολή)· το ελέγχει τεστ.
+# Συνέπεια: το workflow ισχύει από το merge του στο main και μετά.
+name: Ακύρωση ελέγχου Claude σε νέο commit
+
+on:
+  pull_request_target:
+    types: [synchronize]
+
+permissions:
+  pull-requests: write
+  issues: write
+
+jobs:
+  akyrosi-elegxou-claude:
+    name: akyrosi-elegxou-claude
+    # μόνο όταν υπάρχει η ετικέτα· αλλιώς «skipped» (πράσινο), χωρίς καμία κλήση
+    if: contains(github.event.pull_request.labels.*.name, 'elegxthike-claude')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Αφαίρεση της ετικέτας elegxthike-claude
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: gh pr edit "$PR_NUMBER" -R "$GITHUB_REPOSITORY" --remove-label elegxthike-claude

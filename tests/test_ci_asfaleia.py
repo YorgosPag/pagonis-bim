@@ -43,6 +43,19 @@ def test_telegram_apo_to_koino_action_se_sha():
     assert not (RIZA / "scripts" / "telegram").exists(), "το παλιό αντίγραφο των scripts δεν επιστρέφει"
 
 
+def test_akyrosi_elegxou_claude_se_neo_commit():
+    """ΠΥΛΗ-01 σημ. 3: νέο commit ⇒ φεύγει η ετικέτα elegxthike-claude· μόνο αυτό — κανένα action, κανένας κώδικας."""
+    k = _kodikas(WORKFLOWS / "akyrosi-elegxou.yml")
+    assert re.search(r"^ {2}pull_request_target:\n {4}types: \[synchronize\]$", k, re.M), "ορισμός από το main"
+    assert not re.search(r"^ {2}pull_request:$", k, re.M)
+    assert "uses:" not in k, "κανένα action, κανένα checkout"
+    assert "if: contains(github.event.pull_request.labels.*.name, 'elegxthike-claude')" in k
+    assert [e.strip() for e in _entoles_shell(k)] == [
+        'gh pr edit "$PR_NUMBER" -R "$GITHUB_REPOSITORY" --remove-label elegxthike-claude'
+    ], "μία εντολή: μόνο αφαίρεση της ετικέτας"
+    assert re.search(r"^permissions:\n {2}pull-requests: write\n {2}issues: write\n", k, re.M)
+
+
 def test_onoma_ergasias_telegram():
     """Το όνομα που εξαιρεί το bot από τη σύνοψη των ελέγχων (ERGASIA_TELEGRAM στο pagonis-elegxoi)."""
     assert re.search(

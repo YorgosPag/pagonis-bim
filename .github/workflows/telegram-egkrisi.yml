@@ -3,7 +3,7 @@
 # το pagonis-elegxoi (scripts/egkriseis_telegram.mjs στον υπολογιστή του γραφείου): ο κωδικός «b» μέσα στο κουμπί = pagonis-bim.
 # Ο κώδικας ζει σε ΜΙΑ πηγή: το κοινό action του pagonis-elegxoi, καρφωμένο σε SHA (BLD-07) — όχι πια αντίγραφο με md5 εδώ.
 # Προϋπόθεση: στο pagonis-elegxoi, Settings → Actions → General → Access → «Accessible from repositories owned by the user».
-# Χωρίς τα Secrets TELEGRAM_EGKRISI_TOKEN / TELEGRAM_EGKRISI_CHAT_ID: παραλείπεται με σημείωση, δεν αποτυγχάνει.
+# Χωρίς τα Secrets TELEGRAM_EGKRISI_TOKEN / TELEGRAM_EGKRISI_CHAT_ID: η εργασία ΑΠΟΤΥΓΧΑΝΕΙ (ΠΥΛΗ-01), ποτέ σιωπηλή παράλειψη.
 #
 # ΑΣΦΑΛΕΙΑ (GitHub Security Lab, «Preventing pwn requests»): εδώ υπάρχει το κλειδί του bot, άρα ΚΑΝΕΝΑΣ κώδικας του PR
 # δεν τρέχει σε αυτή την εργασία.
@@ -32,7 +32,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: YorgosPag/pagonis-elegxoi/.github/actions/telegram-egkrisi@46d4cc30266d81e400ea921aa53f42203c45bb1c # pagonis-elegxoi 46d4cc3 (BLD-07· το repository δεν έχει ετικέτες εκδόσεων)
+      - uses: YorgosPag/pagonis-elegxoi/.github/actions/telegram-egkrisi@8d9264ed33938b89333c27c135b1622d3d841916 # pagonis-elegxoi 8d9264e (ΠΥΛΗ-01· το repository δεν έχει ετικέτες εκδόσεων)
         with:
           telegram-token: ${{ secrets.TELEGRAM_EGKRISI_TOKEN }}
           telegram-chat-id: ${{ secrets.TELEGRAM_EGKRISI_CHAT_ID }}

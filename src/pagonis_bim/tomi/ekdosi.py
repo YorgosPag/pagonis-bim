@@ -8,7 +8,7 @@ from __future__ import annotations
 import io
 from dataclasses import dataclass, field
 
-from ezdxf._options import options as ezdxf_options
+from ezdxf import options as ezdxf_options  # type: ignore[attr-defined]  # δημόσιο API
 from ezdxf.document import Drawing
 from ezdxf.filemanagement import new as neo_dxf
 from ezdxf.lldxf import const
@@ -21,36 +21,53 @@ GRAMMATOSEIRA = "arial.ttf"
 IOULIANI_SFRAGIDA = 2461041.0  # σταθερή «ώρα» στην κεφαλίδα (2026-12-18)
 GUID_STATHERO = "{00000000-0000-0000-0000-000000000000}"
 
-# (ACI, πάχος γραμμής σε 1/100 mm) ανά layer· τα S-BEAM, S-SLAB, A-FLOR-HRAL, A-ROOF δεν υπάρχουν ακόμη στο PROTYPO
-XARAKTIRISTIKA: dict[str, tuple[int, int]] = {
-    "S-COLS": (1, 35),
-    "S-WALL": (1, 35),
-    "S-BEAM": (1, 35),
-    "S-SLAB": (1, 35),
-    "A-WALL-EXTR": (7, 35),
-    "A-WALL-PRTY": (7, 35),
-    "A-WALL-INTR": (7, 35),
-    "A-WALL-INSL": (7, 18),
-    "A-GLAZ": (4, 18),
-    "A-DOOR": (4, 18),
-    "A-FLOR-BALC": (3, 18),
-    "A-FLOR-HRAL": (3, 18),
-    "A-FLOR-STRS": (3, 18),
-    "A-ROOF": (7, 35),
-    "A-ANNO-ELEV": (6, 18),
-    "A-WALL-PATT": (252, 18),
+# ISO 128-2: κλάση πάχους γραμμής → πάχος σε 1/100 mm ανά κλίμακα (Narrow / Wide / Extra wide)
+NARROW, WIDE, EXTRA = "N", "W", "X"
+PACHI_ANA_KLIMAKA: dict[int, dict[str, int]] = {
+    100: {NARROW: 18, WIDE: 35, EXTRA: 70},
+    50: {NARROW: 25, WIDE: 50, EXTRA: 100},
 }
-APLO_PATT = (15, 18)  # <layer>-PATT (μαύρο γέμισμα)
-AGNOSTO = (2, 18)  # A-ANNO-UNKN-<κλάση>
+
+
+def pachos(klasi: str, klimaka: int) -> int:
+    """Πάχος γραμμής σε 1/100 mm για κλάση και κλίμακα· ValueError για κλίμακα εκτός 1:50 / 1:100."""
+    if klimaka not in PACHI_ANA_KLIMAKA:
+        raise ValueError(
+            f"κλίμακα 1:{klimaka} χωρίς πάχη γραμμών (ISO 128-2)· επιτρέπονται: "
+            + ", ".join(f"1:{k}" for k in sorted(PACHI_ANA_KLIMAKA))
+        )
+    return PACHI_ANA_KLIMAKA[klimaka][klasi]
+
+
+# (ACI, κλάση πάχους) ανά layer· τα S-BEAM, S-SLAB, A-FLOR-HRAL, A-ROOF, A-FLOR-OTLN δεν υπάρχουν ακόμη στο PROTYPO
+XARAKTIRISTIKA: dict[str, tuple[int, str]] = {
+    "S-COLS": (1, EXTRA),
+    "S-WALL": (1, EXTRA),
+    "S-BEAM": (1, EXTRA),
+    "S-SLAB": (1, EXTRA),
+    "A-WALL-EXTR": (7, WIDE),
+    "A-WALL-PRTY": (7, WIDE),
+    "A-WALL-INTR": (7, WIDE),
+    "A-WALL-INSL": (7, NARROW),
+    "A-GLAZ": (4, NARROW),
+    "A-DOOR": (4, NARROW),
+    "A-FLOR-BALC": (3, NARROW),
+    "A-FLOR-HRAL": (3, NARROW),
+    "A-FLOR-STRS": (3, NARROW),
+    "A-ROOF": (7, WIDE),
+    "A-FLOR-OTLN": (3, NARROW),
+    "A-ANNO-ELEV": (6, NARROW),
+    "A-WALL-PATT": (252, NARROW),
+}
+APLO_PATT = (15, NARROW)  # <layer>-PATT (μαύρο γέμισμα)
+AGNOSTO = (2, NARROW)  # A-ANNO-UNKN-<κλάση>
 EPILOGES_SVG = {GEMISMA_MAVRO: "#000000", GEMISMA_GKRI: "#b4b4b4"}
 
 
-def xaraktiristika(layer: str) -> tuple[int, int]:
-    if layer in XARAKTIRISTIKA:
-        return XARAKTIRISTIKA[layer]
-    if layer.endswith("-PATT"):
-        return APLO_PATT
-    return AGNOSTO
+def xaraktiristika(layer: str, klimaka: int) -> tuple[int, int]:
+    """(ACI, πάχος σε 1/100 mm) του layer στην κλίμακα."""
+    aci, klasi = XARAKTIRISTIKA.get(layer) or (APLO_PATT if layer.endswith("-PATT") else AGNOSTO)
+    return aci, pachos(klasi, klimaka)
 
 
 @dataclass
@@ -101,7 +118,7 @@ def _dxf_bytes(z: Zichnos) -> bytes:
     doc.header["$VERSIONGUID"] = GUID_STATHERO
     doc.styles.add(STYLE_KEIMENOU, font=GRAMMATOSEIRA)
     for onoma in z.layers():
-        aci, lw = xaraktiristika(onoma)
+        aci, lw = xaraktiristika(onoma, z.klimaka)
         doc.layers.add(onoma, color=aci, lineweight=lw)
     msp = doc.modelspace()
     seira = []
@@ -167,7 +184,7 @@ def svg_bytes(z: Zichnos, titlos: str) -> bytes:
             f'data-layer="{layer}" data-guid="{guid}"/>'
         )
     for layer, guid, p in z.grammes:
-        lw = xaraktiristika(layer)[1] / 100
+        lw = xaraktiristika(layer, z.klimaka)[1] / 100
         out.append(
             f'<path d="{monopati(p)}" fill="none" stroke="#000000" stroke-width="{_arithmos(lw)}" '
             f'data-layer="{layer}" data-guid="{guid}"/>'

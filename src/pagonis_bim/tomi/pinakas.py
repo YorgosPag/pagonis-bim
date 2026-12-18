@@ -37,6 +37,7 @@ PINAKAS: tuple[tuple[str, str, str], ...] = (
     ("IfcDoor", OLO, "A-DOOR"),
     ("IfcCovering", "INSULATION", "A-WALL-INSL"),
     ("IfcCovering", "CLADDING", MONOSI),
+    ("IfcCovering", "FLOORING", "A-FLOR-OTLN"),  # NCS: περίγραμμα δαπέδου (ΤΟΜ-02.1β)
 )
 
 # στοιχείο που ανήκει (aggregate) σε έναν από αυτούς παίρνει το layer του γονέα (λαμπάδες, κάσα, σκαλιά…)
@@ -57,10 +58,9 @@ GEMISMA_XORIS = "xoris"
 GEMISMA_AGNOSTO = "agnosto"
 
 # κατηγορία υλικού (IfcMaterial.Category) → γέμισμα. Κλειδί: πεζά ΚΑΙ πρόθεμα του γραφείου πριν το «_».
-_MAVRO = {"concrete", "φερ"}
+_MAVRO = {"concrete", "steel", "φερ"}  # ISO 128-3: λεπτές τομές (και χαλύβδινες διατομές) μαύρες
 _GKRI = {"block", "brick", "stone", "masonry", "τοιχ"}
 _XORIS = {
-    "steel",
     "aluminium",
     "aluminum",
     "wood",

@@ -18,13 +18,15 @@ from typing import Any
 
 import ifcopenshell
 import ifcopenshell.geom
+import ifcopenshell.util.element as ue
+import ifcopenshell.util.placement as placement
 import ifcopenshell.util.unit as uu
 import numpy as np
 from jsonschema import Draft202012Validator
 
 from . import geometria as geo
 from . import pinakas as pk
-from .ekdosi import Zichnos, dxf_bytes, svg_bytes
+from .ekdosi import NARROW, Zichnos, dxf_bytes, pachos, svg_bytes
 from .orismos import Orismos, pigi_bytes, se_bytes
 
 EKDOSI_SXHMATOS = 1
@@ -75,17 +77,31 @@ def _kimeno_staxmis(sxetiko: float) -> str:
     return f"{sxetiko:+.2f}".replace(".", ",")
 
 
+def _ypsos_orofou(o: Any, monada: float) -> float:
+    """Z του ορόφου στον κόσμο: Elevation (ως προς το κτίριο) + κατακόρυφη θέση του IfcBuilding (ObjectPlacement)."""
+    gonea = ue.get_aggregate(o)
+    while gonea is not None and not gonea.is_a("IfcBuilding"):
+        gonea = ue.get_aggregate(gonea)
+    z_ktiriou = 0.0
+    if gonea is not None and gonea.ObjectPlacement is not None:
+        z_ktiriou = float(placement.get_local_placement(gonea.ObjectPlacement)[2][3]) * monada
+    return float(o.Elevation) * monada + z_ktiriou
+
+
+def _orofoi_kosmou(f: Any) -> list[tuple[Any, float]]:
+    monada = uu.calculate_unit_scale(f)
+    return [(o, _ypsos_orofou(o, monada)) for o in f.by_type("IfcBuildingStorey") if o.Elevation is not None]
+
+
 def _staxmes(f: Any, ymin: float, ymax: float) -> list[tuple[Any, float]]:
-    klimaka = uu.calculate_unit_scale(f)
-    orofoi = [(o, float(o.Elevation) * klimaka) for o in f.by_type("IfcBuildingStorey") if o.Elevation is not None]
+    orofoi = _orofoi_kosmou(f)
     orofoi.sort(key=lambda t: (t[1], t[0].GlobalId))
     return [t for t in orofoi if ymin - 1e-6 <= t[1] <= ymax + 1e-6] if orofoi else []
 
 
 def _mideniki_stathmi(f: Any) -> float:
     """±0,00 = δάπεδο ισογείου: ο χαμηλότερος όροφος με Elevation ≥ 0 (αλλιώς ο χαμηλότερος)."""
-    klimaka = uu.calculate_unit_scale(f)
-    ypsa = sorted(float(o.Elevation) * klimaka for o in f.by_type("IfcBuildingStorey") if o.Elevation is not None)
+    ypsa = sorted(y for _o, y in _orofoi_kosmou(f))
     if not ypsa:
         return 0.0
     return next((y for y in ypsa if y >= -1e-6), ypsa[0])
@@ -97,6 +113,7 @@ def _pigi_ifc(ifc: Path) -> dict[str, Any]:
 
 def tome(ifc: Path, orismos: Orismos, pigi_orismou: dict[str, Any] | None = None) -> Apotelesma:
     """Κάνει την τομή. FileNotFoundError / ValueError για λάθη εισόδου."""
+    pachos(NARROW, orismos.klimaka)  # κλίμακα χωρίς πάχη γραμμών ⇒ ValueError πριν από κάθε δουλειά
     ifc = Path(ifc)
     if not ifc.is_file():
         raise FileNotFoundError(f"δεν υπάρχει το IFC: {ifc}")

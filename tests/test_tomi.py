@@ -41,7 +41,7 @@ from pagonis_bim.tomi import (
 )
 from pagonis_bim.tomi import geometria as geo
 from pagonis_bim.tomi import pinakas as pk
-from pagonis_bim.tomi.ekdosi import Zichnos, dxf_bytes, svg_bytes
+from pagonis_bim.tomi.ekdosi import PACHI_ANA_KLIMAKA, XARAKTIRISTIKA, Zichnos, dxf_bytes, pachos, svg_bytes
 from pagonis_bim.tomi.orismos import epikyrosi as epikyrosi_orismou
 
 
@@ -59,7 +59,8 @@ def _ylika(f: Any, onoma: str, kategoria: str | None, *stoixeia: Any) -> None:
     ifcopenshell.api.material.assign_material(f, products=list(stoixeia), material=yliko)
 
 
-def ftiaxe_ifc(diadromi: Path, *, me_isexternal: bool | None = None) -> Path:
+def ftiaxe_ifc(diadromi: Path, *, me_isexternal: bool | None = None, z_ktiriou: float = 0.0) -> Path:
+    """z_ktiriou (μ.): κατακόρυφη θέση του IfcBuilding· τα στοιχεία ανεβαίνουν κατά το ίδιο ύψος στον κόσμο."""
     f = ifcopenshell.api.project.create_file(version="IFC4X3")
     ergo = ifcopenshell.api.root.create_entity(f, ifc_class="IfcProject", name="TOM dokimi")
     ifcopenshell.api.unit.assign_unit(f, length={"is_metric": True, "raw": "MILLIMETERS"})
@@ -67,10 +68,18 @@ def ftiaxe_ifc(diadromi: Path, *, me_isexternal: bool | None = None) -> Path:
     ctx = ifcopenshell.api.context.add_context(
         f, context_type="Model", context_identifier="Body", target_view="MODEL_VIEW", parent=model
     )
+
+    def kouti(el: Any, x: float, y: float, z: float, dx: float, dy: float, dz: float) -> None:
+        _kouti(f, ctx, el, x, y, z + z_ktiriou, dx, dy, dz)
+
     oikopedo = ifcopenshell.api.root.create_entity(f, ifc_class="IfcSite", name="Oikopedo")
     ktirio = ifcopenshell.api.root.create_entity(f, ifc_class="IfcBuilding", name="Ktirio")
     ifcopenshell.api.aggregate.assign_object(f, products=[oikopedo], relating_object=ergo)
     ifcopenshell.api.aggregate.assign_object(f, products=[ktirio], relating_object=oikopedo)
+    if z_ktiriou:
+        m = np.eye(4)
+        m[2, 3] = z_ktiriou
+        ifcopenshell.api.geometry.edit_object_placement(f, product=ktirio, matrix=m)
     orofoi = []
     for onoma, ypsos_mm in (("01", 0.0), ("02", 3000.0)):
         o = ifcopenshell.api.root.create_entity(f, ifc_class="IfcBuildingStorey", name=onoma)
@@ -85,10 +94,10 @@ def ftiaxe_ifc(diadromi: Path, *, me_isexternal: bool | None = None) -> Path:
         return e
 
     toixos = stoixeio("IfcWall", "Toixos", "STANDARD")
-    _kouti(f, ctx, toixos, 0.0, 0.0, 0.0, 4.0, 0.25, 3.0)
+    kouti(toixos, 0.0, 0.0, 0.0, 4.0, 0.25, 3.0)
     _ylika(f, "Toublo", "ΤΟΙΧ_ΤΟΥΒΛΟ", toixos)
     anoigma = ifcopenshell.api.root.create_entity(f, ifc_class="IfcOpeningElement", name="Anoigma")
-    _kouti(f, ctx, anoigma, 1.4, -0.1, 0.9, 1.2, 0.45, 1.2)
+    kouti(anoigma, 1.4, -0.1, 0.9, 1.2, 0.45, 1.2)
     ifcopenshell.api.feature.add_feature(f, feature=anoigma, element=toixos)
     if me_isexternal is not None:
         ps = ifcopenshell.api.pset.add_pset(f, product=toixos, name="Pset_WallCommon")
@@ -96,17 +105,17 @@ def ftiaxe_ifc(diadromi: Path, *, me_isexternal: bool | None = None) -> Path:
     parathyro = stoixeio("IfcWindow", "Parathyro")
     kasa = ifcopenshell.api.root.create_entity(f, ifc_class="IfcMember", predefined_type="STILE", name="Kasa")
     ifcopenshell.api.aggregate.assign_object(f, products=[kasa], relating_object=parathyro)
-    _kouti(f, ctx, kasa, 1.4, 0.05, 0.9, 1.2, 0.1, 0.1)
+    kouti(kasa, 1.4, 0.05, 0.9, 1.2, 0.1, 0.1)
     kolona = stoixeio("IfcColumn", "Kolona", "COLUMN")
-    _kouti(f, ctx, kolona, 1.8, 1.0, 0.0, 0.4, 0.4, 3.0)
+    kouti(kolona, 1.8, 1.0, 0.0, 0.4, 0.4, 3.0)
     _ylika(f, "Skyrodema", "ΦΕΡ_ΣΚΥΡΟΔΕΜΑ", kolona)
     plaka = stoixeio("IfcSlab", "Plaka", "FLOOR")
-    _kouti(f, ctx, plaka, 0.0, 0.0, 2.8, 4.0, 3.0, 0.2)
+    kouti(plaka, 0.0, 0.0, 2.8, 4.0, 3.0, 0.2)
     _ylika(f, "Skyrodema plakas", "concrete", plaka)
     agnosto = stoixeio("IfcBuildingElementProxy", "Agnosto")
-    _kouti(f, ctx, agnosto, 1.9, 2.0, 0.0, 0.2, 0.2, 0.5)
+    kouti(agnosto, 1.9, 2.0, 0.0, 0.2, 0.2, 0.5)
     exartima = stoixeio("IfcDiscreteAccessory", "Exartima")
-    _kouti(f, ctx, exartima, 1.9, 2.5, 0.0, 0.2, 0.2, 0.2)
+    kouti(exartima, 1.9, 2.5, 0.0, 0.2, 0.2, 0.2)
     diadromi = Path(diadromi)
     f.write(str(diadromi))
     return diadromi
@@ -258,6 +267,7 @@ ANAMENOMENOS: dict[tuple[str, str], str] = {
     ("IfcDoor", "*"): "A-DOOR",
     ("IfcCovering", "INSULATION"): "A-WALL-INSL",
     ("IfcCovering", "CLADDING"): "@MONOSI",
+    ("IfcCovering", "FLOORING"): "A-FLOR-OTLN",
 }
 
 
@@ -310,7 +320,8 @@ def test_paraleipseis_agnosta_kai_goneas() -> None:
         (["ΤΟΙΧ_ΤΟΥΒΛΟ"], "gkri"),
         (["brick"], "gkri"),
         (["ΜΟΝ_XPS"], "xoris"),
-        (["steel"], "xoris"),
+        (["steel"], "mavro"),  # ISO 128-3: χάλυβας μαύρο
+        (["wood"], "xoris"),
         (["ΤΟΙΧ_ΧΡΩΜΑ", "ΦΕΡ_ΣΕΝΑΖ"], "mavro"),
         (["κάτι_άγνωστο"], "agnosto"),
         (["ΜΟΝ_XPS", "κάτι_άγνωστο"], "agnosto"),
@@ -496,6 +507,75 @@ def test_svg_dxf_xoris_stoixeia() -> None:
     z = Zichnos(klimaka=100)
     assert b"<svg" in svg_bytes(z, "κενό <&>") and b"&lt;&amp;&gt;" in svg_bytes(z, "κενό <&>")
     assert ezdxf.read(__import__("io").StringIO(dxf_bytes(z).decode("utf-8"))) is not None
+
+
+# ---- ΤΟΜ-02.1β -----------------------------------------------------------------------------------------------------
+
+
+def test_dapeda_flooring_se_a_flor_otln() -> None:
+    f = ifcopenshell.api.project.create_file(version="IFC4X3")
+    nea = ifcopenshell.api.root.create_entity
+    assert pk.taxinomisi(nea(f, ifc_class="IfcCovering", predefined_type="FLOORING")).layer == "A-FLOR-OTLN"
+    for typos in ("MOLDING", "COPING", "MEMBRANE"):  # ό,τι άλλο μένει άγνωστο
+        k = pk.taxinomisi(nea(f, ifc_class="IfcCovering", predefined_type=typos))
+        assert k.layer is None and k.agnosto == "IfcCovering"
+    assert pk.taxinomisi(nea(f, ifc_class="IfcMember")).agnosto == "IfcMember"
+    xoris = tuple(r for r in pk.PINAKAS if r[1] != "FLOORING")
+    assert diaforetika(xoris) != []  # μετάλλαξη: χωρίς τη γραμμή το τεστ του πίνακα βγαίνει κόκκινο
+    assert "A-FLOR-OTLN" in XARAKTIRISTIKA
+
+
+@pytest.mark.parametrize(
+    ("klimaka", "klasi", "anamenomeno"),
+    [(100, "N", 18), (100, "W", 35), (100, "X", 70), (50, "N", 25), (50, "W", 50), (50, "X", 100)],
+)
+def test_pachi_grammon_iso_128_2(klimaka: int, klasi: str, anamenomeno: int) -> None:
+    assert pachos(klasi, klimaka) == anamenomeno
+
+
+def test_pachi_alli_klimaka_dinei_sfalma(ifc: Path) -> None:
+    assert set(PACHI_ANA_KLIMAKA) == {50, 100}
+    with pytest.raises(ValueError, match="1:75"):
+        pachos("N", 75)
+    with pytest.raises(ValueError, match="1:75"):
+        tome(ifc, apo_parametrous("x", 2.0, "+", 5.0, "A-A", klimaka=75))
+    with pytest.raises(ValueError, match="1:200"):
+        dxf_bytes(Zichnos(klimaka=200, grammes=[("S-COLS", "g", box(0, 0, 1, 1))]))
+
+
+def test_pachi_grammon_ana_klimaka_se_dxf_kai_svg(ifc: Path) -> None:
+    ap100 = tome(ifc, ORISMOS)
+    ap50 = tome(ifc, apo_parametrous("x", 2.0, "+", 5.0, "A-A", klimaka=50))
+    lw = {}
+    for k, ap in ((100, ap100), (50, ap50)):
+        doc = ezdxf.read(__import__("io").StringIO(ap.dxf.decode("utf-8")))
+        lw[k] = {la.dxf.name: la.dxf.lineweight for la in doc.layers}
+    assert lw[100]["S-COLS"] == 70 and lw[50]["S-COLS"] == 100  # Extra wide: τομή σκυροδέματος
+    assert lw[100]["A-WALL-PRTY"] == 35 and lw[50]["A-WALL-PRTY"] == 50  # Wide
+    assert lw[100]["A-GLAZ"] == 18 and lw[50]["A-GLAZ"] == 25  # Narrow
+    assert b'stroke-width="0.7"' in ap100.svg and b'stroke-width="1"' in ap50.svg
+
+
+def test_chalyvas_mavro_gemisma() -> None:
+    f = ifcopenshell.api.project.create_file(version="IFC4X3")
+    e = ifcopenshell.api.root.create_entity(f, ifc_class="IfcColumn")
+    _ylika(f, "Chalyvas", "steel", e)
+    assert pk.gemisma(e) == pk.GEMISMA_MAVRO
+    e2 = ifcopenshell.api.root.create_entity(f, ifc_class="IfcColumn")
+    _ylika(f, "Xylo", "wood", e2)
+    assert pk.gemisma(e2) == pk.GEMISMA_XORIS
+
+
+def test_staxmes_me_ktirio_metatopismeno_kata_z(tmp_path: Path) -> None:
+    ap0 = tome(ftiaxe_ifc(tmp_path / "a.ifc"), ORISMOS)
+    ap1 = tome(ftiaxe_ifc(tmp_path / "b.ifc", z_ktiriou=1.5), ORISMOS)
+    s0, s1 = ap0.dedomena["staxmes"], ap1.dedomena["staxmes"]
+    assert [(s["keimeno"], s["ypsometro_m"]) for s in s0] == [("±0,00", 0.0), ("+3,00", 3.0)]
+    # το σύμβολο πέφτει στο Z του κόσμου (Elevation + θέση κτιρίου), το κείμενο μένει σχετικό
+    assert [(s["keimeno"], s["ypsometro_m"], s["sxetiko_m"]) for s in s1] == [
+        ("±0,00", 1.5, 0.0),
+        ("+3,00", 4.5, 3.0),
+    ]
 
 
 # ---- εντολή ------------------------------------------------------------------------------------------------------

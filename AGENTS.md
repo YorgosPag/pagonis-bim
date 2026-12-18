@@ -23,6 +23,7 @@
 
 - Αυτό το repository = **λωρίδα Α**: το παράθυρο του VS Code ανοίγει στο `C:\pagonis-bim`. Το `.claude/settings.json` (σύμπτυξη στα 200K + hook `SessionStart`) τρέχει `node C:\pagonis-elegxoi\scripts\synexeia_loridas.mjs A`. Ο κοινός κώδικας ζει σε **ένα** μέρος, στο pagonis-elegxoi.
 - Αναμονή απόφασης για PR αυτού του repository: `node C:\pagonis-elegxoi\scripts\anamoni_apofasis.mjs pagonis-bim <PR> Α`.
+- **Ερωτήσεις της λωρίδας (ΕΡΩΤ-01):** πρότυπα, άδειες, καλές πρακτικές, «τι κάνουν οι μεγάλοι» και κάθε άλλη απορία πάνε **πρώτα** στον Claude-συντονιστή, όχι στον Γιώργο: `node C:\pagonis-elegxoi\scripts\erotiseis_loridon.mjs neo Α <αρχείο.md>` και μετά `… anamoni <n>`. Πηγή (το ΕΝΑ κείμενο): `C:\pagonis-elegxoi\AGENTS.md`, ενότητα «Ερωτήσεις λωρίδων (ΕΡΩΤ-01)». Ο συντονιστής κρίνει αν χρειάζεται ο Γιώργος (κόστος, στόχος, τρίτοι, ασαφή) και τότε του πάει μόνο του στο Telegram.
 
 ## Ποιος γράφει πού — ΠΟΤΕ τα ίδια αρχεία ταυτόχρονα
 

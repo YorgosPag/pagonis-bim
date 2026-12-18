@@ -1,0 +1,219 @@
+<?xml version='1.0' encoding='utf-8'?>
+<ids xmlns="http://standards.buildingsmart.org/IDS" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://standards.buildingsmart.org/IDS http://standards.buildingsmart.org/IDS/1.0/ids.xsd">
+    <info>
+        <title>KOLEVO — πληρότητα μοντέλου για 3D και κατασκευαστικά σχέδια</title>
+        <version>1.0</version>
+        <description>Επίπεδο πληροφορίας κατά EN ISO 7817-1:2024: ό,τι χρειάζεται για τον σκοπό, όχι περισσότερο. Αλλαγή μόνο με PR (ΔΕΔ-01).</description>
+        <date>2026-12-18</date>
+        <purpose>3D σελίδας, τομές, αναπτύγματα, πίνακες, ποσότητες</purpose>
+    </info>
+    <specifications>
+        <specification name="D01 Τοίχοι" ifcVersion="IFC4X3_ADD2" description="Τοίχοι: ιδιότητες, ποσότητες και υλικό (στρώσεις)">
+            <applicability minOccurs="0" maxOccurs="unbounded">
+                <entity>
+                    <name>
+                        <simpleValue>IFCWALL</simpleValue>
+                    </name>
+                </entity>
+            </applicability>
+            <requirements>
+                <property dataType="IFCBOOLEAN" cardinality="required" instructions="εξωτερικός / εσωτερικός: επιλογή γραμμής και στρώσεων στο ανάπτυγμα ΣΧΕ-01 και στην τομή ΤΟΜ-02">
+                    <propertySet>
+                        <simpleValue>Pset_WallCommon</simpleValue>
+                    </propertySet>
+                    <baseName>
+                        <simpleValue>IsExternal</simpleValue>
+                    </baseName>
+                </property>
+                <property dataType="IFCBOOLEAN" cardinality="required" instructions="φέρων / μη φέρων: διαφορετική απόδοση στην τομή ΤΟΜ-02 (S-WALL / A-WALL)">
+                    <propertySet>
+                        <simpleValue>Pset_WallCommon</simpleValue>
+                    </propertySet>
+                    <baseName>
+                        <simpleValue>LoadBearing</simpleValue>
+                    </baseName>
+                </property>
+                <property dataType="IFCLABEL" cardinality="optional" instructions="πυραντίσταση (EN 13501-2): προαιρετική, για τον πίνακα αδειοδότησης">
+                    <propertySet>
+                        <simpleValue>Pset_WallCommon</simpleValue>
+                    </propertySet>
+                    <baseName>
+                        <simpleValue>FireRating</simpleValue>
+                    </baseName>
+                </property>
+                <property dataType="IFCLENGTHMEASURE" cardinality="required" instructions="μήκος τοίχου: ανάπτυγμα ΣΧΕ-01 και ποσότητες ΔΕΔ-02">
+                    <propertySet>
+                        <simpleValue>Qto_WallBaseQuantities</simpleValue>
+                    </propertySet>
+                    <baseName>
+                        <simpleValue>Length</simpleValue>
+                    </baseName>
+                </property>
+                <property dataType="IFCLENGTHMEASURE" cardinality="required" instructions="ύψος τοίχου: ανάπτυγμα ΣΧΕ-01 και ποσότητες ΔΕΔ-02">
+                    <propertySet>
+                        <simpleValue>Qto_WallBaseQuantities</simpleValue>
+                    </propertySet>
+                    <baseName>
+                        <simpleValue>Height</simpleValue>
+                    </baseName>
+                </property>
+                <property dataType="IFCLENGTHMEASURE" cardinality="required" instructions="πάχος τοίχου: έλεγχος αθροίσματος στρώσεων με τη γεωμετρία (ΔΕΔ-02)">
+                    <propertySet>
+                        <simpleValue>Qto_WallBaseQuantities</simpleValue>
+                    </propertySet>
+                    <baseName>
+                        <simpleValue>Width</simpleValue>
+                    </baseName>
+                </property>
+                <material cardinality="required" instructions="υλικό ως IfcMaterialLayerSetUsage: στρώσεις τοίχου στο 3D και όγκοι ανά στρώση (ΔΕΔ-02)· το IDS 1.0 δεν ελέγχει την κλάση της συσχέτισης, τη δείχνει το ylika.eidos του dedomena3d" />
+            </requirements>
+        </specification>
+        <specification name="D02 Πλάκες" ifcVersion="IFC4X3_ADD2" description="Πλάκες: ιδιότητες, πάχος και υλικό (στρώσεις)">
+            <applicability minOccurs="0" maxOccurs="unbounded">
+                <entity>
+                    <name>
+                        <simpleValue>IFCSLAB</simpleValue>
+                    </name>
+                </entity>
+            </applicability>
+            <requirements>
+                <property dataType="IFCBOOLEAN" cardinality="required" instructions="εξωτερική / εσωτερική πλάκα: επιλογή γραμμής στην τομή ΤΟΜ-02">
+                    <propertySet>
+                        <simpleValue>Pset_SlabCommon</simpleValue>
+                    </propertySet>
+                    <baseName>
+                        <simpleValue>IsExternal</simpleValue>
+                    </baseName>
+                </property>
+                <property dataType="IFCBOOLEAN" cardinality="required" instructions="φέρουσα / μη φέρουσα: S-SLAB ή A-FLOR στην τομή ΤΟΜ-02">
+                    <propertySet>
+                        <simpleValue>Pset_SlabCommon</simpleValue>
+                    </propertySet>
+                    <baseName>
+                        <simpleValue>LoadBearing</simpleValue>
+                    </baseName>
+                </property>
+                <property dataType="IFCLENGTHMEASURE" cardinality="required" instructions="πάχος πλάκας: στάθμη SSL (ΣΤΑΘ-01) και έλεγχος αθροίσματος στρώσεων (ΔΕΔ-02)">
+                    <propertySet>
+                        <simpleValue>Qto_SlabBaseQuantities</simpleValue>
+                    </propertySet>
+                    <baseName>
+                        <simpleValue>Depth</simpleValue>
+                    </baseName>
+                </property>
+                <material cardinality="required" instructions="υλικό ως στρώσεις πλάκας: όγκοι ανά στρώση (ΔΕΔ-02)" />
+            </requirements>
+        </specification>
+        <specification name="D03 Πόρτες" ifcVersion="IFC4X3_ADD2" description="Πόρτες: διαστάσεις και ιδιότητες για τον πίνακα κουφωμάτων">
+            <applicability minOccurs="0" maxOccurs="unbounded">
+                <entity>
+                    <name>
+                        <simpleValue>IFCDOOR</simpleValue>
+                    </name>
+                </entity>
+            </applicability>
+            <requirements>
+                <attribute cardinality="required" instructions="πλάτος ανοίγματος: πίνακας κουφωμάτων ΣΧΕ-02 και ανάπτυγμα ΣΧΕ-01">
+                    <name>
+                        <simpleValue>OverallWidth</simpleValue>
+                    </name>
+                </attribute>
+                <attribute cardinality="required" instructions="ύψος ανοίγματος: πίνακας κουφωμάτων ΣΧΕ-02 και ανάπτυγμα ΣΧΕ-01">
+                    <name>
+                        <simpleValue>OverallHeight</simpleValue>
+                    </name>
+                </attribute>
+                <property dataType="IFCBOOLEAN" cardinality="required" instructions="εξωτερική / εσωτερική: ομαδοποίηση στον πίνακα κουφωμάτων ΣΧΕ-02">
+                    <propertySet>
+                        <simpleValue>Pset_DoorCommon</simpleValue>
+                    </propertySet>
+                    <baseName>
+                        <simpleValue>IsExternal</simpleValue>
+                    </baseName>
+                </property>
+            </requirements>
+        </specification>
+        <specification name="D04 Παράθυρα" ifcVersion="IFC4X3_ADD2" description="Παράθυρα: διαστάσεις και ιδιότητες για τον πίνακα κουφωμάτων">
+            <applicability minOccurs="0" maxOccurs="unbounded">
+                <entity>
+                    <name>
+                        <simpleValue>IFCWINDOW</simpleValue>
+                    </name>
+                </entity>
+            </applicability>
+            <requirements>
+                <attribute cardinality="required" instructions="πλάτος ανοίγματος: πίνακας κουφωμάτων ΣΧΕ-02 και ανάπτυγμα ΣΧΕ-01">
+                    <name>
+                        <simpleValue>OverallWidth</simpleValue>
+                    </name>
+                </attribute>
+                <attribute cardinality="required" instructions="ύψος ανοίγματος: πίνακας κουφωμάτων ΣΧΕ-02 και ανάπτυγμα ΣΧΕ-01">
+                    <name>
+                        <simpleValue>OverallHeight</simpleValue>
+                    </name>
+                </attribute>
+                <property dataType="IFCBOOLEAN" cardinality="required" instructions="εξωτερικό / εσωτερικό: ομαδοποίηση στον πίνακα κουφωμάτων ΣΧΕ-02">
+                    <propertySet>
+                        <simpleValue>Pset_WindowCommon</simpleValue>
+                    </propertySet>
+                    <baseName>
+                        <simpleValue>IsExternal</simpleValue>
+                    </baseName>
+                </property>
+            </requirements>
+        </specification>
+        <specification name="D05 Χώροι" ifcVersion="IFC4X3_ADD2" description="Χώροι: όνομα και εμβαδά για τα εμβαδά ΕΜΒ-01">
+            <applicability minOccurs="0" maxOccurs="unbounded">
+                <entity>
+                    <name>
+                        <simpleValue>IFCSPACE</simpleValue>
+                    </name>
+                </entity>
+            </applicability>
+            <requirements>
+                <attribute cardinality="required" instructions="κωδικός / όνομα χώρου: πίνακες εμβαδών ΕΜΒ-01">
+                    <name>
+                        <simpleValue>Name</simpleValue>
+                    </name>
+                </attribute>
+                <attribute cardinality="required" instructions="περιγραφή χώρου: πίνακες εμβαδών ΕΜΒ-01">
+                    <name>
+                        <simpleValue>LongName</simpleValue>
+                    </name>
+                </attribute>
+                <property dataType="IFCAREAMEASURE" cardinality="required" instructions="καθαρό εμβαδόν δαπέδου (DIN 277): ΕΜΒ-01">
+                    <propertySet>
+                        <simpleValue>Qto_SpaceBaseQuantities</simpleValue>
+                    </propertySet>
+                    <baseName>
+                        <simpleValue>NetFloorArea</simpleValue>
+                    </baseName>
+                </property>
+                <property dataType="IFCAREAMEASURE" cardinality="required" instructions="μικτό εμβαδόν δαπέδου: ΕΜΒ-01">
+                    <propertySet>
+                        <simpleValue>Qto_SpaceBaseQuantities</simpleValue>
+                    </propertySet>
+                    <baseName>
+                        <simpleValue>GrossFloorArea</simpleValue>
+                    </baseName>
+                </property>
+            </requirements>
+        </specification>
+        <specification name="D06 Όροφοι" ifcVersion="IFC4X3_ADD2" description="Όροφοι: στάθμη για FFL / SSL και τομές">
+            <applicability minOccurs="0" maxOccurs="unbounded">
+                <entity>
+                    <name>
+                        <simpleValue>IFCBUILDINGSTOREY</simpleValue>
+                    </name>
+                </entity>
+            </applicability>
+            <requirements>
+                <attribute cardinality="required" instructions="στάθμη ορόφου: FFL / SSL (ΣΤΑΘ-01) και στάθμες στην τομή ΤΟΜ-02">
+                    <name>
+                        <simpleValue>Elevation</simpleValue>
+                    </name>
+                </attribute>
+            </requirements>
+        </specification>
+    </specifications>
+</ids>

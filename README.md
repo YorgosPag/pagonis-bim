@@ -87,6 +87,32 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tests\powershell\trexe_peste
 του χάρτη, **χωρίς** τη σύγκλιση των μεσημβρινών) · άξονας +Y — το πεδίο `voras.pigi` λέει ποιο ίσχυσε.
 Τα αρχεία πηγαίνουν στη βάση, **όχι** στο `public/`: η εντολή αρνείται φάκελο εξόδου κάτω από `public`.
 
+## Δεδομένα υλικών και ποσοτήτων (ΔΕΔ-02)
+
+Η `dedomena3d` γράφει επιπλέον, με τον ίδιο ντετερμινισμό (ίδιο IFC ⇒ ίδια bytes, sha256 στο index): στα αρχεία ορόφου τα πεδία
+`ylika`, `posotites`, `taxinomisi` ανά GlobalId, και στο `ylika_synolo.json` το συγκεντρωτικό του κτιρίου. Μορφή: JSON Schema
+Draft 2020-12 (`sxhmata/`), έκδοση **`ekdosi_ylikon`** κατά Semantic Versioning (Κ-089, τώρα `1.0.0`) σε κάθε αρχείο· αλλαγή που
+σπάει αναγνώστες = νέα μείζων έκδοση. Μονάδες πάντα SI (`m`, `m2`, `m3`, `kg`), δεκαδικά με τελεία. Κώδικας: `dedomena3d/ylika.py`.
+
+| Πεδίο | Περιεχόμενο |
+|---|---|
+| `ylika.eidos` | `layer_set_usage` · `layer_set` · `constituent_set` · `profile_set` · `material_list` · `material` · `null` (χωρίς υλικό ⇒ κενή λίστα) |
+| `ylika.strosis[]` | `seira`, `onoma`, `yliko {onoma, kategoria (IfcMaterial.Category), idiotites (Pset_MaterialCommon)}`, `pachos_m`, `eksaeromenos` (IsVentilated), `ogkos_m3`, `emvado_m2` |
+| `ylika.usage` | `dieythynsi` (LayerSetDirection), `foros` (DirectionSense), `metatopisi_m` (OffsetFromReferenceLine) |
+| `ylika.synolo_pachous_m` · `pachos_geometrias_m` · `diafora_pachous_m` | άθροισμα στρώσεων · πάχος από το `Qto Width` ή τη γεωμετρία (AXIS2 → τοπικό y, AXIS3 → τοπικό z) · διαφορά (> 2 mm ⇒ `YLIKA-PACHOS-DIAFORA` στο `anafores_ylikon`, όχι σφάλμα) |
+| `posotites.<Qto_*BaseQuantities>.<ποσότητα>` | `timi`, `monada`, `pigi` = `ifc` (υπάρχει στο μοντέλο) ή `ypologismos` (βγήκε από τη γεωμετρία / τα χαρακτηριστικά), `methodos` (πώς) |
+| `taxinomisi[]` | `systima`, `ekdosi`, `kodikos`, `titlos` — κάθε `IfcClassificationReference` του στοιχείου, του τύπου και των υλικών του· **οποιοδήποτε** σύστημα |
+
+Τυπικά σύνολα: Wall, Slab, Column, Beam, Door, Window, Covering, Space, StairFlight, Railing. Ό,τι δεν υπάρχει στο IFC και δεν
+ορίζεται καθαρά από τη γεωμετρία **λείπει** (ποτέ σιωπηλή εκτίμηση). Όγκος στρώσης = όγκος στοιχείου (`NetVolume` ή γεωμετρία) ×
+πάχος / άθροισμα πάχους· σκέτο υλικό παίρνει όλο τον όγκο. Όγκος γεωμετρίας μεγαλύτερος από το περιβάλλον ορθογώνιο (ανοιχτό πλέγμα)
+απορρίπτεται με `POSOTITA-OGKOS-ASYMFONOS`.
+
+`ylika_synolo.json`: `ana_yliko[]` (υλικό, κατηγορία, `ogkos_m3`, `emvado_m2`, `stoixeia`), `ana_taxinomisi[]` (σύστημα / κωδικός, όγκος)
+και `ana_posotita[]` (κλάση · Qto · ποσότητα · μονάδα · άθροισμα) — κάθε αριθμός ανιχνεύεται στα GlobalId του. Παράδειγμα:
+`{"yliko": "Σκυρόδεμα", "kategoria": "concrete", "ogkos_m3": 4.2, "emvado_m2": 12.0, "stoixeia": ["…", "…"]}`.
+Ο προϋπολογισμός ζει αλλού (NestorApp) και διαβάζει αυτή τη μορφή· εδώ δεν υπάρχει τιμή ή κόστος.
+
 ## Στάθμες ορόφων (ΣΤΑΘ-01)
 
 Μία πηγή για 3D, τομές και αναπτύγματα: `src/pagonis_bim/dedomena3d/stathmes.py`. Ανά `IfcBuildingStorey`, σε μέτρα (κόσμος), ±0,00 = δάπεδο ισογείου:

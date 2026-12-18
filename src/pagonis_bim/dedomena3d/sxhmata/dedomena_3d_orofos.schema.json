@@ -8,6 +8,7 @@
   "required": ["ekdosi_sxhmatos", "pigi_ifc_md5", "orofos", "stoixeia"],
   "properties": {
     "ekdosi_sxhmatos": {"const": 1},
+    "ekdosi_ylikon": {"type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$", "description": "έκδοση σχήματος υλικών / ποσοτήτων κατά Semantic Versioning (Κ-089)"},
     "pigi_ifc_md5": {"type": "string", "pattern": "^[0-9a-f]{32}$"},
     "orofos": {
       "type": "object",
@@ -29,6 +30,82 @@
   },
   "$defs": {
     "global_id": {"type": "string", "pattern": "^[0-9A-Za-z_$]{22}$"},
+    "posotita": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["timi", "monada", "pigi", "methodos"],
+      "properties": {
+        "timi": {"type": "number"},
+        "monada": {"enum": ["m", "m2", "m3", "kg", "count", "s", ""]},
+        "pigi": {"enum": ["ifc", "ypologismos"]},
+        "methodos": {"type": ["string", "null"]}
+      }
+    },
+    "taxinomisi": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["systima", "ekdosi", "kodikos", "titlos"],
+      "properties": {
+        "systima": {"type": ["string", "null"]},
+        "ekdosi": {"type": ["string", "null"]},
+        "kodikos": {"type": ["string", "null"]},
+        "titlos": {"type": ["string", "null"]}
+      }
+    },
+    "yliko": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["onoma", "kategoria", "idiotites"],
+      "properties": {
+        "onoma": {"type": ["string", "null"]},
+        "kategoria": {"type": ["string", "null"]},
+        "idiotites": {"type": "object", "description": "Pset_MaterialCommon (π.χ. MassDensity)"}
+      }
+    },
+    "ylika": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["eidos", "onoma", "usage", "strosis", "synolo_pachous_m", "pachos_geometrias_m", "diafora_pachous_m"],
+      "properties": {
+        "eidos": {"enum": [null, "layer_set_usage", "layer_set", "constituent_set", "profile_set", "material_list", "material"]},
+        "onoma": {"type": ["string", "null"]},
+        "usage": {
+          "anyOf": [
+            {"type": "null"},
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["dieythynsi", "foros", "metatopisi_m"],
+              "properties": {
+                "dieythynsi": {"type": ["string", "null"]},
+                "foros": {"type": ["string", "null"]},
+                "metatopisi_m": {"type": "number"}
+              }
+            }
+          ]
+        },
+        "strosis": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["seira", "onoma", "yliko", "pachos_m", "eksaeromenos", "ogkos_m3", "emvado_m2"],
+            "properties": {
+              "seira": {"type": "integer", "minimum": 1},
+              "onoma": {"type": ["string", "null"]},
+              "yliko": {"anyOf": [{"type": "null"}, {"$ref": "#/$defs/yliko"}]},
+              "pachos_m": {"type": ["number", "null"]},
+              "eksaeromenos": {"type": ["boolean", "null"]},
+              "ogkos_m3": {"type": ["number", "null"]},
+              "emvado_m2": {"type": ["number", "null"]}
+            }
+          }
+        },
+        "synolo_pachous_m": {"type": ["number", "null"]},
+        "pachos_geometrias_m": {"type": ["number", "null"]},
+        "diafora_pachous_m": {"type": ["number", "null"]}
+      }
+    },
     "omades": {
       "description": "όνομα Pset ή Qto → (όνομα ιδιότητας → τιμή). Η τιμή είναι ό,τι έχει το IFC: κείμενο, αριθμός, λογική, null, λίστα ή αντικείμενο.",
       "type": "object",
@@ -49,6 +126,16 @@
         "typos": {"type": ["string", "null"], "description": "PredefinedType (ή ObjectType όταν είναι USERDEFINED)"},
         "psets": {"$ref": "#/$defs/omades"},
         "qtos": {"$ref": "#/$defs/omades"},
+        "ylika": {"$ref": "#/$defs/ylika"},
+        "posotites": {
+          "description": "τυπικά σύνολα Qto_*BaseQuantities → ποσότητα → τιμή σε SI (m, m2, m3, kg) με πηγή: ifc ή ypologismos",
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": {"$ref": "#/$defs/posotita"}
+          }
+        },
+        "taxinomisi": {"type": "array", "items": {"$ref": "#/$defs/taxinomisi"}},
         "eggrafa": {
           "description": "κλειδιά εγγράφων του index (eggrafa[].kleidi)",
           "type": "array",

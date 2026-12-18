@@ -8,6 +8,18 @@
   "required": ["ekdosi_sxhmatos", "pigi_ifc", "syntetagmenes", "monades", "voras", "geoanafora", "oikopedo", "kanavos", "eggrafa", "orofoi"],
   "properties": {
     "ekdosi_sxhmatos": {"const": 1},
+    "ekdosi_ylikon": {"type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$", "description": "έκδοση σχήματος υλικών / ποσοτήτων κατά Semantic Versioning (Κ-089)"},
+    "ylika_synolo": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["arxeio", "bytes", "sha256"],
+      "properties": {
+        "arxeio": {"const": "ylika_synolo.json"},
+        "bytes": {"type": "integer", "minimum": 0},
+        "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+      }
+    },
+    "anafores_ylikon": {"type": "array", "items": {"type": "string"}, "description": "γραμμές αναφοράς (π.χ. YLIKA-PACHOS-DIAFORA), όχι σφάλματα"},
     "pigi_ifc": {
       "type": "object",
       "additionalProperties": false,

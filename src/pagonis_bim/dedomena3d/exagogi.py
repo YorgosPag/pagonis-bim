@@ -29,14 +29,20 @@ import ifcopenshell.util.unit as uun
 from jsonschema import Draft202012Validator
 
 from . import stathmes as stathmes_m
+from . import ylika as ylika_m
 from .stathmes import orofos_tou as _orofos_tou
 
 EKDOSI_SXHMATOS = 1
 PROSARMOGEAS = "pagonis_bim.dedomena3d 1.0"
 INDEX = "dedomena_3d_index.json"
+SYNOLO = "ylika_synolo.json"
 XORIS_OROFO = "xo"  # στοιχεία που δεν ανήκουν σε κανέναν όροφο (αρχείο μόνο αν υπάρχουν)
 SYNTETAGMENES = "σελίδα, m: x = x_ifc · y = z_ifc · z = −y_ifc (όπως στα GLB)"
-SXHMATA = {"orofos": "dedomena_3d_orofos.schema.json", "index": "dedomena_3d_index.schema.json"}
+SXHMATA = {
+    "orofos": "dedomena_3d_orofos.schema.json",
+    "index": "dedomena_3d_index.schema.json",
+    "synolo": "ylika_synolo.schema.json",
+}
 _APAGOREYMENOS_FAKELOS = "public"  # προδιαγραφή: τα αρχεία πηγαίνουν στη βάση, όχι στο public/
 
 
@@ -338,9 +344,15 @@ def exagogi(ifc: Path, anatheorisi: str | None = None) -> Apotelesma:
     eggrafa, eggrafa_ana_gid = _eggrafa(f)
 
     ana_orofo: dict[str, dict[str, Any]] = {o["id"]: {} for o in orofoi}
-    for el in _stoixeia(f):
+    stoixeia = list(_stoixeia(f))
+    geometries = ylika_m.geometries(f, [e for e in stoixeia if ylika_m.klasi_qto(e) is not None])
+    anafores_ylikon: list[str] = []
+    ola: dict[str, dict[str, Any]] = {}
+    for el in stoixeia:
         orofos = _orofos_tou(el)
         kleidi = XORIS_OROFO if orofos is None else kleidia[orofos.id()]
+        yliko, posotites, taxinomisi, anafores = ylika_m.stoixeio(el, geometries.get(el.id()), klimaka)
+        anafores_ylikon += anafores
         ana_orofo.setdefault(kleidi, {})[el.GlobalId] = {
             "klasi": el.is_a(),
             "onoma": el.Name,
@@ -348,7 +360,11 @@ def exagogi(ifc: Path, anatheorisi: str | None = None) -> Apotelesma:
             "psets": _omades(el, posotites=False),
             "qtos": _omades(el, posotites=True),
             "eggrafa": eggrafa_ana_gid.get(el.GlobalId, []),
+            "ylika": yliko,
+            "posotites": posotites,
+            "taxinomisi": taxinomisi,
         }
+        ola[el.GlobalId] = ana_orofo[kleidi][el.GlobalId]
     if XORIS_OROFO in ana_orofo:
         orofoi.append({"id": XORIS_OROFO, "onoma": None, "perigrafi": None, "global_id": None, "stathmi_m": None})
 
@@ -358,6 +374,7 @@ def exagogi(ifc: Path, anatheorisi: str | None = None) -> Apotelesma:
         periexomeno = _se_bytes(
             {
                 "ekdosi_sxhmatos": EKDOSI_SXHMATOS,
+                "ekdosi_ylikon": ylika_m.SEMVER,
                 "pigi_ifc_md5": md5,
                 "orofos": dict(o),
                 "stoixeia": ana_orofo[o["id"]],
@@ -370,6 +387,18 @@ def exagogi(ifc: Path, anatheorisi: str | None = None) -> Apotelesma:
             "bytes": len(periexomeno),
             "sha256": hashlib.sha256(periexomeno).hexdigest(),
         }
+
+    synolo_keimeno = _se_bytes(
+        {
+            "ekdosi_sxhmatos": EKDOSI_SXHMATOS,
+            "ekdosi_ylikon": ylika_m.SEMVER,
+            "pigi_ifc_md5": md5,
+            "monades": "SI: m, m2, m3, kg",
+        }
+        | ylika_m.synolo(ola),
+        eswoxi=1,
+    )
+    arxeia[SYNOLO] = synolo_keimeno
 
     geoanafora = _geoanafora(f)
     index: dict[str, Any] = {
@@ -397,12 +426,20 @@ def exagogi(ifc: Path, anatheorisi: str | None = None) -> Apotelesma:
         "eggrafa": eggrafa,
         "orofoi": orofoi,
         "stathmes": stathmes_m.stathmes(f),
+        "ekdosi_ylikon": ylika_m.SEMVER,
+        "ylika_synolo": {
+            "arxeio": SYNOLO,
+            "bytes": len(synolo_keimeno),
+            "sha256": hashlib.sha256(synolo_keimeno).hexdigest(),
+        },
+        "anafores_ylikon": sorted(anafores_ylikon),
     }
     arxeia[INDEX] = _se_bytes(index, eswoxi=1)
 
     evrimata = [f"{INDEX} · {e}" for e in epikyrosi("index", index)]
+    evrimata += [f"{SYNOLO} · {e}" for e in epikyrosi("synolo", json.loads(arxeia[SYNOLO]))]
     for onoma, periexomeno in arxeia.items():
-        if onoma != INDEX:
+        if onoma not in (INDEX, SYNOLO):
             evrimata += [f"{onoma} · {e}" for e in epikyrosi("orofos", json.loads(periexomeno))]
     if evrimata:
         raise ValueError("η έξοδος δεν ταιριάζει με το σχήμα: " + " | ".join(evrimata[:10]))

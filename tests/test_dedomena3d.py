@@ -336,7 +336,7 @@ def test_ifc_xoris_kanavo_eggrafa_vora_dinei_kena_oxi_sfalma(tmp_path: Path) -> 
     (orofos,) = d["orofoi"]
     assert (orofos["id"], orofos["stoixeia"]) == ("o0", 1), "όνομα ορόφου εκτός «00…RF» → o<θέση>"
     (toixos,) = _orofos(ap, "o0")["stoixeia"].values()
-    assert toixos == {
+    assert {k: v for k, v in toixos.items() if k not in ("ylika", "posotites", "taxinomisi")} == {
         "klasi": "IfcWall",
         "onoma": "Toixos 01",
         "typos": "STANDARD",
@@ -344,6 +344,7 @@ def test_ifc_xoris_kanavo_eggrafa_vora_dinei_kena_oxi_sfalma(tmp_path: Path) -> 
         "qtos": {},
         "eggrafa": [],
     }
+    assert toixos["ylika"]["strosis"] == [] and toixos["taxinomisi"] == []  # ΔΕΔ-02: χωρίς υλικό ⇒ κενά
 
 
 def test_stoixeio_xoris_orofo_pigainei_sto_xo(tmp_path: Path) -> None:
@@ -418,7 +419,13 @@ def test_metallaxeis_tou_sxhmatos_einai_kokkines(plires: Path, eidos: str, allag
 def test_grapse_kai_arnisi_public(plires: Path, tmp_path: Path) -> None:
     ap = exagogi(plires)
     grammena = grapse(ap, tmp_path / "vasi")
-    assert [p.name for p in grammena] == ["dedomena_3d_0.json", "dedomena_3d_1.json", "dedomena_3d_st.json", INDEX]
+    assert [p.name for p in grammena] == [
+        "dedomena_3d_0.json",
+        "dedomena_3d_1.json",
+        "dedomena_3d_st.json",
+        "ylika_synolo.json",
+        INDEX,
+    ]
     assert all(p.read_bytes() == ap.arxeia[p.name] for p in grammena)
     with pytest.raises(ValueError, match="public"):
         grapse(ap, tmp_path / "Public" / "v3")

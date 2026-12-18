@@ -150,6 +150,26 @@
         }
       }
     },
+    "stathmes": {
+      "description": "ΣΤΑΘ-01 (προαιρετικό): FFL / SSL ανά όροφο σε μέτρα, ±0,00 = δάπεδο ισογείου, με την πηγή του SSL.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["global_id", "onoma", "ffl_m", "ffl_sxetiko_m", "pigi_ffl", "ssl_m", "ssl_sxetiko_m", "pigi_ssl", "diafora_ffl_ssl_m"],
+        "properties": {
+          "global_id": {"$ref": "#/$defs/global_id"},
+          "onoma": {"type": ["string", "null"]},
+          "ffl_m": {"type": "number"},
+          "ffl_sxetiko_m": {"type": "number"},
+          "pigi_ffl": {"type": "string"},
+          "ssl_m": {"type": ["number", "null"]},
+          "ssl_sxetiko_m": {"type": ["number", "null"]},
+          "pigi_ssl": {"anyOf": [{"$ref": "#/$defs/global_id"}, {"type": "null"}]},
+          "diafora_ffl_ssl_m": {"type": ["number", "null"]}
+        }
+      }
+    },
     "orofoi": {
       "type": "array",
       "items": {

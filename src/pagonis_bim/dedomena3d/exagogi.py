@@ -28,6 +28,9 @@ import ifcopenshell.util.placement as upl
 import ifcopenshell.util.unit as uun
 from jsonschema import Draft202012Validator
 
+from . import stathmes as stathmes_m
+from .stathmes import orofos_tou as _orofos_tou
+
 EKDOSI_SXHMATOS = 1
 PROSARMOGEAS = "pagonis_bim.dedomena3d 1.0"
 INDEX = "dedomena_3d_index.json"
@@ -101,16 +104,6 @@ def _omades(el: Any, *, posotites: bool) -> dict[str, dict[str, Any]]:
     return {
         str(onoma): {str(k): _timi(v) for k, v in idiotites.items() if k != "id"} for onoma, idiotites in omades.items()
     }
-
-
-def _orofos_tou(el: Any) -> Any | None:
-    """Ο όροφος ενός στοιχείου ή χώρου: χωρική ένταξη, αλλιώς προς τα πάνω μέσω των συνθέσεων (aggregates)."""
-    obj: Any = el
-    for _ in range(32):
-        obj = uel.get_container(obj) or uel.get_aggregate(obj)
-        if obj is None or obj.is_a("IfcBuildingStorey"):
-            return obj
-    return None
 
 
 def _pedio(e: Any, *onomata: str) -> Any:
@@ -403,6 +396,7 @@ def exagogi(ifc: Path, anatheorisi: str | None = None) -> Apotelesma:
         "kanavos": _kanavos(f, klimaka, kleidia),
         "eggrafa": eggrafa,
         "orofoi": orofoi,
+        "stathmes": stathmes_m.stathmes(f),
     }
     arxeia[INDEX] = _se_bytes(index, eswoxi=1)
 

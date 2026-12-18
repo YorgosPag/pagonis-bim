@@ -87,6 +87,14 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tests\powershell\trexe_peste
 του χάρτη, **χωρίς** τη σύγκλιση των μεσημβρινών) · άξονας +Y — το πεδίο `voras.pigi` λέει ποιο ίσχυσε.
 Τα αρχεία πηγαίνουν στη βάση, **όχι** στο `public/`: η εντολή αρνείται φάκελο εξόδου κάτω από `public`.
 
+## Στάθμες ορόφων (ΣΤΑΘ-01)
+
+Μία πηγή για 3D, τομές και αναπτύγματα: `src/pagonis_bim/dedomena3d/stathmes.py`. Ανά `IfcBuildingStorey`, σε μέτρα (κόσμος), ±0,00 = δάπεδο ισογείου:
+
+- **FFL** = `Elevation` + κατακόρυφη θέση του `IfcBuilding`· **SSL** = άνω παρειά της πλάκας του ορόφου από τη γεωμετρία (`IfcSlab` εκτός ROOF, έως 5 cm πάνω από το FFL), με την πηγή (GlobalId πλάκας) στο `pigi_ssl`.
+- Μπαίνουν στο `dedomena_3d_index.json` (προαιρετικό πεδίο `stathmes`) και τις χρησιμοποιεί το `tomi` για το `A-ANNO-ELEV`.
+- Όροφος χωρίς πλάκα ⇒ `STATHMI-XORIS-PLAKA`· FFL − SSL εκτός 0,00–0,25 μ. ⇒ `STATHMI-DIAFORA` (γραμμές αναφοράς, όχι σφάλματα).
+
 ## Πληρότητα κατά IDS (ΣΥΓ-09)
 Η εντολή `ids` ελέγχει το IFC με ένα αρχείο απαιτήσεων πληροφορίας **buildingSMART IDS 1.0** (`.ids`, XML) με το
 **ifctester** του IfcOpenShell, και γράφει:

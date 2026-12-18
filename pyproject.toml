@@ -74,7 +74,7 @@ ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
 # το ifcopenshell έχει τύπους μόνο σε μέρος του API (is_a, json_logger χωρίς τύπους)
-module = ["pagonis_bim.dokimes_ergaleion.mikro_ifc", "pagonis_bim.tomi.tomi", "pagonis_bim.tomi.pinakas"]
+module = ["pagonis_bim.dokimes_ergaleion.mikro_ifc", "pagonis_bim.tomi.tomi", "pagonis_bim.tomi.pinakas", "pagonis_bim.dedomena3d.stathmes"]
 disallow_untyped_calls = false
 
 [tool.ruff]

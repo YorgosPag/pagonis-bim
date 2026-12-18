@@ -69,12 +69,12 @@ pretty = true
 
 [[tool.mypy.overrides]]
 # χωρίς τύπους (stubs) στο PyPI
-module = ["ifcopenshell", "ifcopenshell.*", "ifctester", "ifctester.*", "bpy", "bonsai"]
+module = ["ifcopenshell", "ifcopenshell.*", "ifctester", "ifctester.*", "bpy", "bonsai", "shapely", "shapely.*"]
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
 # το ifcopenshell έχει τύπους μόνο σε μέρος του API (is_a, json_logger χωρίς τύπους)
-module = ["pagonis_bim.dokimes_ergaleion.mikro_ifc"]
+module = ["pagonis_bim.dokimes_ergaleion.mikro_ifc", "pagonis_bim.tomi.tomi", "pagonis_bim.tomi.pinakas"]
 disallow_untyped_calls = false
 
 [tool.ruff]

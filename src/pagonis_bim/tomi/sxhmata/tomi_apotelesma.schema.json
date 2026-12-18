@@ -1,0 +1,112 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "ΤΟΜ-02.1: αποτέλεσμα τομής",
+ "type": "object",
+ "additionalProperties": false,
+ "required": ["ekdosi_sxhmatos", "prosarmogeas", "pigi_ifc", "pigi_orismou", "orismos", "exodos", "layers", "stoixeia", "staxmes", "agnosta", "paraleipseis", "anafores"],
+ "properties": {
+  "ekdosi_sxhmatos": {"const": 1},
+  "prosarmogeas": {"type": "string"},
+  "pigi_ifc": {"$ref": "#/$defs/pigi"},
+  "pigi_orismou": {"$ref": "#/$defs/pigi"},
+  "orismos": {"type": "object"},
+  "exodos": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": ["dxf", "svg"],
+   "properties": {"dxf": {"$ref": "#/$defs/arxeio"}, "svg": {"$ref": "#/$defs/arxeio"}}
+  },
+  "layers": {
+   "type": "object",
+   "additionalProperties": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["grammes", "gemismata", "keimena"],
+    "properties": {
+     "grammes": {"type": "integer", "minimum": 0},
+     "gemismata": {"type": "integer", "minimum": 0},
+     "keimena": {"type": "integer", "minimum": 0}
+    }
+   }
+  },
+  "stoixeia": {
+   "type": "object",
+   "additionalProperties": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["klasi", "onoma", "layer", "gemisma", "emvado_tomis_m2"],
+    "properties": {
+     "klasi": {"type": "string"},
+     "onoma": {"type": ["string", "null"]},
+     "layer": {"type": "string"},
+     "gemisma": {"enum": ["mavro", "gkri", "xoris", "agnosto"]},
+     "emvado_tomis_m2": {"type": "number", "minimum": 0}
+    }
+   }
+  },
+  "staxmes": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["onoma", "ypsometro_m", "sxetiko_m", "keimeno"],
+    "properties": {
+     "onoma": {"type": ["string", "null"]},
+     "ypsometro_m": {"type": "number"},
+     "sxetiko_m": {"type": "number"},
+     "keimeno": {"type": "string"}
+    }
+   }
+  },
+  "agnosta": {
+   "type": "object",
+   "additionalProperties": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["sto_montelo", "tememena"],
+    "properties": {"sto_montelo": {"type": "integer", "minimum": 0}, "tememena": {"type": "integer", "minimum": 0}}
+   }
+  },
+  "paraleipseis": {
+   "type": "object",
+   "additionalProperties": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["plithos", "aitia"],
+    "properties": {"plithos": {"type": "integer", "minimum": 0}, "aitia": {"type": "string"}}
+   }
+  },
+  "anafores": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["kodikos", "plithos", "keimeno"],
+    "properties": {"kodikos": {"type": "string"}, "plithos": {"type": "integer", "minimum": 0}, "keimeno": {"type": "string"}}
+   }
+  }
+ },
+ "$defs": {
+  "pigi": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": ["arxeio", "bytes", "md5", "sha256"],
+   "properties": {
+    "arxeio": {"type": ["string", "null"]},
+    "bytes": {"type": "integer", "minimum": 0},
+    "md5": {"type": "string", "pattern": "^[0-9a-f]{32}$"},
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+   }
+  },
+  "arxeio": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": ["onoma", "bytes", "sha256"],
+   "properties": {
+    "onoma": {"type": "string"},
+    "bytes": {"type": "integer", "minimum": 0},
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+   }
+  }
+ }
+}

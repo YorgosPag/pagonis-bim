@@ -1,5 +1,6 @@
 {
-  "autoCompactWindow": 200000,
+  "model": "sonnet",
+  "autoCompactWindow": 100000,
   "hooks": {
     "SessionStart": [
       {
@@ -9,6 +10,61 @@
             "type": "command",
             "command": "node \"C:/pagonis-elegxoi/scripts/synexeia_loridas.mjs\" A",
             "timeout": 30
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"C:/pagonis-elegxoi/scripts/lorides.mjs\" stop A",
+            "timeout": 60
+          }
+        ]
+      }
+    ],
+    "StopFailure": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"C:/pagonis-elegxoi/scripts/lorides.mjs\" sfalma A",
+            "timeout": 30
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"C:/pagonis-elegxoi/scripts/lorides.mjs\" zoi A",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"C:/pagonis-elegxoi/scripts/lorides.mjs\" xekina A",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "Interrupt": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"C:/pagonis-elegxoi/scripts/lorides.mjs\" pausi A",
+            "timeout": 10
           }
         ]
       }

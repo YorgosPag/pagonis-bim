@@ -12,18 +12,15 @@
 3. **PR** με το πρότυπο: `Closes #n`, «Τι άλλαξε» (φτάνει ως περίληψη στο Telegram), δοκιμές, λίστα ελέγχου.
 4. **Έλεγχοι** (`.github/workflows/elegxoi-pr.yml`): **gitleaks**, **montela** (απαγόρευση αρχείων μοντέλου), **ruff** (+ αναπαραγωγή του lock), **pytest** (με όριο κάλυψης), **typoi** (mypy strict), **pester** (Windows), **syntaxi**. Κάθε action καρφωμένο σε SHA 40 ψηφίων με σχόλιο έκδοσης· η ειδοποίηση Telegram από το κοινό action του pagonis-elegxoi, επίσης σε SHA.
 5. **Έγκριση** μόνο από τον Γιώργο: κουμπί στο προσωπικό του Telegram (το bot του pagonis-elegxoi εξυπηρετεί και αυτό το repository) ή merge από το GitHub Mobile. Ο βοηθός **δεν** κάνει merge.
-6. **Merge** μόνο με πράσινους ελέγχους.
-   **Πύλη ελέγχου (ΠΥΛΗ-01):** merge **μόνο** με την ετικέτα `elegxthike-claude`, που τη βάζει ο Claude όταν ο έλεγχός του είναι «δεκτό» (εκτός από κλάδους `kanonas/…`)· χωρίς αυτήν το «Εγκρίνω» απαντά «⏳ περιμένει τον έλεγχο του Claude». Νέο commit στο PR ⇒ η ετικέτα φεύγει (`akyrosi-elegxou.yml`).
-   **Εξαίρεση κατά διαδρομή (ΠΥΛΗ-02):** η εξαίρεση `kanonas/…` ισχύει **μόνο** αν όλα τα αρχεία του PR (και τα παλιά ονόματα στις μετονομασίες) είναι κάτω από `mitroo/`· οτιδήποτε άλλο, ή άγνωστη λίστα αρχείων ⇒ χρειάζεται `elegxthike-claude`.
-   **Νέο repository → πρώτα τα 2 Secrets** `TELEGRAM_EGKRISI_TOKEN` / `TELEGRAM_EGKRISI_CHAT_ID` (και η ετικέτα `elegxthike-claude`), αλλιώς η εργασία `eidopoiisi-telegram` βγαίνει **κόκκινη** («ΔΕΝ στάλθηκε ειδοποίηση — λείπει …»)· ποτέ σιωπηλή παράλειψη.
+6. **Merge** μόνο με πράσινους ελέγχους **και** την ετικέτα `elegxthike-claude` (ΠΥΛΗ-01· εξαίρεση μόνο `kanonas/…` με αρχεία **μόνο** στο `mitroo/`, ΠΥΛΗ-02). Λεπτομέρειες: `C:\pagonis-elegxoi\docs\egkriseis.md`.
 
 ## Ροή pull και συνεδρία (ΡΟΗ-02, μητρώο Κ-103)
 
-**Πηγή (το ΕΝΑ κείμενο):** `C:\pagonis-elegxoi\AGENTS.md`, ενότητα «Ροή pull και συνεδρία (ΡΟΗ-02)» ([GitHub](https://github.com/YorgosPag/pagonis-elegxoi/blob/main/AGENTS.md)). Εδώ δεν αντιγράφεται. Η σύνοψη του μητρώου (`mitroo/K-103.json`) παραπέμπει επίσης εκεί.
+**Πηγή (το ΕΝΑ κείμενο):** `C:\pagonis-elegxoi\AGENTS.md` (σύνοψη) και `C:\pagonis-elegxoi\docs\lorides.md` (πλήρες: ΡΟΗ-02, ΡΟΗ-03, ΕΡΩΤ-01· [GitHub](https://github.com/YorgosPag/pagonis-elegxoi/blob/main/docs/lorides.md)). Εδώ δεν αντιγράφεται. Η σύνοψη του μητρώου (`mitroo/K-103.json`) παραπέμπει επίσης εκεί· σε διαφορά, ισχύει η πηγή.
 
-- Αυτό το repository = **λωρίδα Α**: το παράθυρο του VS Code ανοίγει στο `C:\pagonis-bim`. Το `.claude/settings.json` (σύμπτυξη στα 200K + hook `SessionStart`) τρέχει `node C:\pagonis-elegxoi\scripts\synexeia_loridas.mjs A`. Ο κοινός κώδικας ζει σε **ένα** μέρος, στο pagonis-elegxoi.
-- Αναμονή απόφασης για PR αυτού του repository: `node C:\pagonis-elegxoi\scripts\anamoni_apofasis.mjs pagonis-bim <PR> Α`.
-- **Ερωτήσεις της λωρίδας (ΕΡΩΤ-01):** πρότυπα, άδειες, καλές πρακτικές, «τι κάνουν οι μεγάλοι» και κάθε άλλη απορία πάνε **πρώτα** στον Claude-συντονιστή, όχι στον Γιώργο: `node C:\pagonis-elegxoi\scripts\erotiseis_loridon.mjs neo Α <αρχείο.md>` και μετά `… anamoni <n>`. Πηγή (το ΕΝΑ κείμενο): `C:\pagonis-elegxoi\AGENTS.md`, ενότητα «Ερωτήσεις λωρίδων (ΕΡΩΤ-01)». Ο συντονιστής κρίνει αν χρειάζεται ο Γιώργος (κόστος, στόχος, τρίτοι, ασαφή) και τότε του πάει μόνο του στο Telegram.
+- Αυτό το repository = **λωρίδα Α** (`C:\pagonis-bim`). Το `.claude/settings.json` ορίζει Sonnet, σύμπτυξη στα 100K και τα hooks της λωρίδας (`synexeia_loridas.mjs` στην αρχή, `lorides.mjs` για να μη μένει ποτέ σταματημένη). Ο κοινός κώδικας ζει σε **ένα** μέρος, στο pagonis-elegxoi.
+- **Καμία αναμονή άπρακτη (ΡΟΗ-03):** όταν περιμένει έλεγχο, merge, προδιαγραφή ή απόφαση, πιάνει την επόμενη εφικτή δουλειά (γραμμή «ΕΓΚΡΙΘΗΚΕ» ή εισιτήριο με `lorida-a` + `egkekrimeni-doulia`) και γυρίζει μετά. `node C:\pagonis-elegxoi\scripts\lorides.mjs pr Α` · τίποτα εφικτό: `… lorides.mjs anamoni Α`.
+- **Ερωτήσεις (ΕΡΩΤ-01):** κάθε απορία πάει **πρώτα** στον Claude-συντονιστή: `node C:\pagonis-elegxoi\scripts\erotiseis_loridon.mjs neo Α <αρχείο.md>`. Στον Γιώργο πάνε μόνο κόστος, στόχος, τρίτοι, ασαφή.
 
 ## Ποιος γράφει πού — ΠΟΤΕ τα ίδια αρχεία ταυτόχρονα
 

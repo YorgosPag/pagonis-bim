@@ -4,6 +4,7 @@ roi      --ergo KOLEVO --dokimi [--riza C:\\PAGONIS_BIM] [--apotyxia-se <στά�
 kanones  [--pigi vendor/c4d_snapshot] [--md αναφορά.md] [--json αναφορά.json]     (BLD-04)
 mitroo   metafora | paragogi | elegxos  ·  kanonas neos --prosxedio <πρόχειρο.json>     (ΣΥΜΠ-03)
 dedomena3d <μοντέλο.ifc> <φάκελος εξόδου> [--anatheorisi P03]                       (ΣΥΓ-Δ)
+ids      <μοντέλο.ifc> <κανόνες.ids> <φάκελος εξόδου> [--anatheorisi P03]           (ΣΥΓ-09)
 """
 
 from __future__ import annotations
@@ -16,6 +17,8 @@ from datetime import datetime
 from pathlib import Path
 
 from .dedomena3d import INDEX, exagogi, grapse
+from .ids import elegxos as ids_elegxos
+from .ids import grapse as ids_grapse
 from .mitroo.apothiki import FAKELOS_PROEPILOGI as MITROO_PROEPILOGI
 from .mitroo.entoles import prosthese_entoles
 from .roi import Plaisio, grapse_anafora, trexe_roi
@@ -94,6 +97,27 @@ def _dedomena3d(a: argparse.Namespace) -> int:
     return 0
 
 
+def _ids(a: argparse.Namespace) -> int:
+    try:
+        apotelesma = ids_elegxos(Path(a.ifc), Path(a.kanones), a.anatheorisi)
+        grammena = ids_grapse(apotelesma, Path(a.exodos))
+    except (OSError, ValueError) as e:  # λείπει / δεν διαβάζεται IFC ή IDS, IDS εκτός IDS 1.0, έξοδος σε public
+        print(f"✗ ids: {e}", file=sys.stderr)
+        return 2
+    d = apotelesma.dedomena
+    for p in d["prodiagrafes"]:
+        print(
+            f"{p['kodikos']} {p['katastasi']}: {p['onoma']} · εφαρμόσιμα {p['efarmosima']} · αποτυχίες {p['apotyxies']}"
+        )
+    s = d["synopsi"]
+    print(
+        f"{grammena[0].name}: {s['katastasi']} · προδιαγραφές {s['epityxeis']}/{s['prodiagrafes']} επιτυχείς · "
+        f"στοιχεία με ελλείψεις {s['stoixeia_me_elleipseis']}/{s['stoixeia']} · sha256 {apotelesma.sha256} "
+        f"→ {grammena[0].parent}"
+    )
+    return 0
+
+
 def kataskevi_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(prog="python -m pagonis_bim", description="Ροή BIM του γραφείου Παγώνη")
     sub = ap.add_subparsers(dest="entoli", required=True)
@@ -113,6 +137,12 @@ def kataskevi_parser() -> argparse.ArgumentParser:
     d.add_argument("exodos", help="φάκελος εξόδου (ποτέ κάτω από public)")
     d.add_argument("--anatheorisi", help="π.χ. P03 (γράφεται στο pigi_ifc, όπως στα GLB)")
     d.set_defaults(synartisi=_dedomena3d)
+    i = sub.add_parser("ids", help="έλεγχος πληρότητας κατά buildingSMART IDS 1.0 (ifctester), ανά GlobalId (ΣΥΓ-09)")
+    i.add_argument("ifc", help="το μοντέλο (.ifc)")
+    i.add_argument("kanones", help="οι απαιτήσεις πληροφορίας (.ids, IDS 1.0)")
+    i.add_argument("exodos", help="φάκελος εξόδου (ποτέ κάτω από public)")
+    i.add_argument("--anatheorisi", help="π.χ. P03 (γράφεται στο pigi_ifc)")
+    i.set_defaults(synartisi=_ids)
     prosthese_entoles(sub, MITROO_PROEPILOGI)
     return ap
 

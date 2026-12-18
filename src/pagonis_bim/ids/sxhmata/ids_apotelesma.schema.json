@@ -1,0 +1,136 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/YorgosPag/pagonis-bim/schemas/ids_apotelesma.schema.json",
+  "title": "ΣΥΓ-09: αποτέλεσμα ελέγχου πληρότητας κατά buildingSMART IDS 1.0",
+  "description": "Παράγεται από το pagonis_bim.ids (ifctester). Ντετερμινιστικό: ίδια IFC + IDS ⇒ ίδια bytes. Τα στοιχεία έχουν κλειδί το GlobalId, ή «#<γραμμή STEP>» για οντότητες χωρίς GlobalId.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["ekdosi_sxhmatos", "prosarmogeas", "protypo", "ergaleio", "pigi_ifc", "pigi_ids", "synopsi", "prodiagrafes", "stoixeia"],
+  "properties": {
+    "ekdosi_sxhmatos": {"const": 1},
+    "prosarmogeas": {"type": "string", "minLength": 1},
+    "protypo": {"const": "buildingSMART IDS 1.0"},
+    "ergaleio": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["onoma", "ekdosi", "adeia"],
+      "properties": {
+        "onoma": {"const": "ifctester"},
+        "ekdosi": {"type": "string", "minLength": 1},
+        "adeia": {"type": "string", "minLength": 1}
+      }
+    },
+    "pigi_ifc": {
+      "allOf": [{"$ref": "#/$defs/pigi"}],
+      "type": "object",
+      "required": ["anatheorisi", "sxhma"],
+      "properties": {
+        "anatheorisi": {"type": ["string", "null"]},
+        "sxhma": {"type": "string", "minLength": 1}
+      },
+      "unevaluatedProperties": false
+    },
+    "pigi_ids": {
+      "allOf": [{"$ref": "#/$defs/pigi"}],
+      "type": "object",
+      "required": ["titlos", "ekdosi", "imerominia"],
+      "properties": {
+        "titlos": {"$ref": "#/$defs/keimeno"},
+        "ekdosi": {"$ref": "#/$defs/keimeno"},
+        "imerominia": {"$ref": "#/$defs/keimeno"}
+      },
+      "unevaluatedProperties": false
+    },
+    "synopsi": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["katastasi", "prodiagrafes", "epityxeis", "apotyxies", "den_efarmozontai", "stoixeia", "stoixeia_me_elleipseis"],
+      "properties": {
+        "katastasi": {"enum": ["epityxia", "apotyxia"]},
+        "prodiagrafes": {"$ref": "#/$defs/plithos"},
+        "epityxeis": {"$ref": "#/$defs/plithos"},
+        "apotyxies": {"$ref": "#/$defs/plithos"},
+        "den_efarmozontai": {"$ref": "#/$defs/plithos"},
+        "stoixeia": {"$ref": "#/$defs/plithos"},
+        "stoixeia_me_elleipseis": {"$ref": "#/$defs/plithos"}
+      }
+    },
+    "prodiagrafes": {"type": "array", "items": {"$ref": "#/$defs/prodiagrafi"}},
+    "stoixeia": {
+      "type": "object",
+      "propertyNames": {"pattern": "^([0-9A-Za-z_$]{22}|#[0-9]+)$"},
+      "additionalProperties": {"$ref": "#/$defs/stoixeio"}
+    }
+  },
+  "$defs": {
+    "plithos": {"type": "integer", "minimum": 0},
+    "keimeno": {"type": ["string", "null"], "minLength": 1},
+    "katastasi": {"enum": ["epityxia", "apotyxia", "den_efarmozetai"]},
+    "kodikos_prodiagrafis": {"type": "string", "pattern": "^S[0-9]{3,}$"},
+    "kodikos_apaitisis": {"type": "string", "pattern": "^S[0-9]{3,}-A[0-9]{2,}$"},
+    "pigi": {
+      "type": "object",
+      "required": ["arxeio", "bytes", "md5", "sha256"],
+      "properties": {
+        "arxeio": {"type": "string", "minLength": 1},
+        "bytes": {"$ref": "#/$defs/plithos"},
+        "md5": {"type": "string", "pattern": "^[0-9a-f]{32}$"},
+        "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+      }
+    },
+    "apaitisi": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kodikos", "eidos", "perigrafi", "katastasi", "apotyxies"],
+      "properties": {
+        "kodikos": {"$ref": "#/$defs/kodikos_apaitisis"},
+        "eidos": {"enum": ["Entity", "Attribute", "Classification", "Property", "Material", "PartOf"]},
+        "perigrafi": {"type": "string", "minLength": 1},
+        "katastasi": {"$ref": "#/$defs/katastasi"},
+        "apotyxies": {"$ref": "#/$defs/plithos"}
+      }
+    },
+    "prodiagrafi": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kodikos", "onoma", "perigrafi", "odigies", "identifier", "plithikotita", "ekdoseis_ifc", "katastasi", "efarmogi", "efarmosima", "epityxeis", "apotyxies", "apaitiseis"],
+      "properties": {
+        "kodikos": {"$ref": "#/$defs/kodikos_prodiagrafis"},
+        "onoma": {"type": "string", "minLength": 1},
+        "perigrafi": {"$ref": "#/$defs/keimeno"},
+        "odigies": {"$ref": "#/$defs/keimeno"},
+        "identifier": {"$ref": "#/$defs/keimeno"},
+        "plithikotita": {"enum": ["required", "optional", "prohibited"]},
+        "ekdoseis_ifc": {"type": "array", "minItems": 1, "items": {"enum": ["IFC2X3", "IFC4", "IFC4X3_ADD2"]}},
+        "katastasi": {"$ref": "#/$defs/katastasi"},
+        "efarmogi": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}},
+        "efarmosima": {"$ref": "#/$defs/plithos"},
+        "epityxeis": {"$ref": "#/$defs/plithos"},
+        "apotyxies": {"$ref": "#/$defs/plithos"},
+        "apaitiseis": {"type": "array", "items": {"$ref": "#/$defs/apaitisi"}}
+      }
+    },
+    "elleipsi": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["prodiagrafi", "apaitisi", "aitia"],
+      "properties": {
+        "prodiagrafi": {"$ref": "#/$defs/kodikos_prodiagrafis"},
+        "apaitisi": {"oneOf": [{"$ref": "#/$defs/kodikos_apaitisis"}, {"type": "null"}]},
+        "aitia": {"type": "string", "minLength": 1}
+      }
+    },
+    "stoixeio": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["klasi", "onoma", "katastasi", "prodiagrafes", "elleipseis"],
+      "properties": {
+        "klasi": {"type": "string", "pattern": "^Ifc[A-Za-z0-9]+$"},
+        "onoma": {"$ref": "#/$defs/keimeno"},
+        "katastasi": {"enum": ["epityxia", "apotyxia"]},
+        "prodiagrafes": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/kodikos_prodiagrafis"}},
+        "elleipseis": {"type": "array", "items": {"$ref": "#/$defs/elleipsi"}}
+      }
+    }
+  }
+}

@@ -16,6 +16,9 @@ dependencies = [
   "ezdxf==1.4.5",
   "numpy==2.5.5",
   "jsonschema==4.26.0",
+  # ΣΥΓ-09: έλεγχος κατά buildingSMART IDS 1.0. LGPL-3.0-or-later· φέρνει το bcf-client (GPL-3.0), δεκτό από τον
+  # Γιώργο 18/12/2026 ΜΟΝΟ για χρήση στο γραφείο: τίποτα από αυτά δεν ανεβαίνει στη σελίδα ή δίνεται σε τρίτους.
+  "ifctester==0.9.0",
 ]
 
 [project.optional-dependencies]
@@ -66,7 +69,7 @@ pretty = true
 
 [[tool.mypy.overrides]]
 # χωρίς τύπους (stubs) στο PyPI
-module = ["ifcopenshell", "ifcopenshell.*", "bpy", "bonsai"]
+module = ["ifcopenshell", "ifcopenshell.*", "ifctester", "ifctester.*", "bpy", "bonsai"]
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]

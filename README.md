@@ -25,6 +25,8 @@ src/pagonis_bim/
   dokimes_ergaleion/     BLD-02: μικρό IFC 4.3 για τη δοκιμή εγκατάστασης
   dedomena3d/            ΣΥΓ-Δ: δεδομένα IFC για το 3D (Pset / Qto ανά GlobalId, κάναβος, έγγραφα, βορράς), ανά όροφο
     sxhmata/             ΣΥΓ-Δ: JSON Schema για το αρχείο ορόφου και για το index
+  ids/                   ΣΥΓ-09: έλεγχος πληρότητας κατά buildingSMART IDS 1.0 (ifctester) → αποτέλεσμα ανά GlobalId
+    sxhmata/             ΣΥΓ-09: JSON Schema του αποτελέσματος
 mitroo/                  ΣΥΜΠ-03: ένα αρχείο ανά κανόνα (K-nnn.json + K-nnn.md) — ΦΑΣΗ Α (δοκιμή, βλ. παρακάτω)
 vendor/c4d_snapshot/     αντίγραφο από το _CLAUDE\scripts (ΠΟΤΕ αλλαγή εδώ· md5 στο MD5SUMS)
 tests/                   pytest · tests/powershell/ = Pester
@@ -64,6 +66,7 @@ uv pip compile pyproject.toml --extra dev --universal --python-version 3.13 --ge
 .venv\Scripts\python -m pagonis_bim kanonas neos --prosxedio <πρόχειρο.json>                   # ΣΥΜΠ-03: νέος κανόνας → PR
 .venv\Scripts\python -m pagonis_bim mitroo syngxronismos --claude <_CLAUDE> [--efarmogi]      # ΣΥΜΠ-03: μητρώο → _CLAUDE
 .venv\Scripts\python -m pagonis_bim dedomena3d <μοντέλο.ifc> <φάκελος> [--anatheorisi P03]     # ΣΥΓ-Δ: δεδομένα IFC για το 3D
+.venv\Scripts\python -m pagonis_bim ids <μοντέλο.ifc> <κανόνες.ids> <φάκελος> [--anatheorisi P03]  # ΣΥΓ-09: πληρότητα κατά IDS
 .venv\Scripts\python -m pytest --cov                                    # δοκιμές + κάλυψη (όσες θέλουν Blender παραλείπονται όπου λείπει)
 .venv\Scripts\python -m mypy                                            # τύποι (strict)
 .venv\Scripts\python -m ruff check . ; .venv\Scripts\python -m ruff format --check .
@@ -83,6 +86,23 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tests\powershell\trexe_peste
 το IFC βγαίνει ως κενή λίστα ή `null`. Ο βορράς παίρνεται με τη σειρά: `TrueNorth` · `IfcMapConversion` (βορράς κανάβου
 του χάρτη, **χωρίς** τη σύγκλιση των μεσημβρινών) · άξονας +Y — το πεδίο `voras.pigi` λέει ποιο ίσχυσε.
 Τα αρχεία πηγαίνουν στη βάση, **όχι** στο `public/`: η εντολή αρνείται φάκελο εξόδου κάτω από `public`.
+
+## Πληρότητα κατά IDS (ΣΥΓ-09)
+Η εντολή `ids` ελέγχει το IFC με ένα αρχείο απαιτήσεων πληροφορίας **buildingSMART IDS 1.0** (`.ids`, XML) με το
+**ifctester** του IfcOpenShell, και γράφει:
+- `ids_apotelesma.json` — πηγές (md5 / sha256 του IFC και του IDS), σύνοψη, κάθε προδιαγραφή με τις απαιτήσεις της
+  (κωδικοί `S001`, `S001-A01`…, κατάσταση `epityxia` / `apotyxia` / `den_efarmozetai`), και **ανά GlobalId** κατάσταση και
+  ελλείψεις (προδιαγραφή, απαίτηση, αιτία), για τον χρωματισμό στο 3D. Οντότητες χωρίς GlobalId (π.χ. υλικά): κλειδί `#<γραμμή STEP>`.
+- `ids_apotelesma.json.sha256` — το sha256 του αρχείου (μορφή `sha256sum`).
+
+Η μορφή ορίζεται **μία φορά**, στο `src/pagonis_bim/ids/sxhmata/ids_apotelesma.schema.json`· η έξοδος επικυρώνεται πριν
+γραφτεί. Ίδια IFC + IDS ⇒ ίδια bytes. Το IDS επικυρώνεται πρώτα με το XSD του IDS 1.0· προδιαγραφή για άλλη έκδοση IFC
+δεν εφαρμόζεται (`den_efarmozetai`). Η έξοδος δεν γράφεται κάτω από `public`.
+Ποιες πληροφορίες απαιτεί το IDS του έργου: τις προτείνει ο Claude κατά τα πρότυπα και τις εγκρίνει ο Γιώργος.
+
+**Άδειες:** `ifctester` 0.9.0 = LGPL-3.0-or-later, χωρίς κόστος· η εξάρτησή του `bcf-client` = **GPL-3.0**, δεκτή από τον
+Γιώργο (18/12/2026) **μόνο για χρήση μέσα στο γραφείο**. Το ifctester και οι εξαρτήσεις του δεν μπαίνουν σε ό,τι ανεβαίνει
+στην ιστοσελίδα ή δίνεται σε τρίτους· στη σελίδα πηγαίνει μόνο το JSON του αποτελέσματος (δεδομένα).
 
 ## Μητρώο κανόνων — μία πηγή (ΣΥΜΠ-03, docs-as-code)
 - **Πηγή:** `mitroo/` — ένας κανόνας = `K-nnn.json` (πεδία, JSON Schema `src/pagonis_bim/mitroo/sxhmata/kanonas.schema.json`)

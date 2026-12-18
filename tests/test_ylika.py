@@ -97,9 +97,9 @@ def ftiaxe(diadromi: Path) -> Path:
         type="IfcMaterial",
         material=ifcopenshell.api.material.add_material(f, name="Ξύλο", category="wood"),
     )
-    # Qto μέσα στο μοντέλο (σε μονάδες του αρχείου, mm³): ψεύτικη τιμή για να φαίνεται η πηγή και η μετατροπή
+    # Qto μέσα στο μοντέλο: το assign_unit με μήκος mm δίνει όγκο σε m³ ⇒ η τιμή 7,0 είναι 7 m³ (όχι mm³)
     q = ifcopenshell.api.pset.add_qto(f, product=stylos, name="Qto_ColumnBaseQuantities")
-    ifcopenshell.api.pset.edit_qto(f, qto=q, properties={"GrossVolume": 7.0e9})  # mm³ ⇒ 7 m³
+    ifcopenshell.api.pset.edit_qto(f, qto=q, properties={"GrossVolume": 7.0})
     # δύο συστήματα ταξινόμησης στον ίδιο τοίχο
     for onoma, ekdosi, kodikos, titlos in (
         ("Uniclass 2015", "2023", "EF_25_10", "Walls"),
@@ -135,8 +135,8 @@ def test_toichos_triwn_strosewn_ogkoi_kai_synolo(tmp_path: Path) -> None:
     assert [s["ogkos_m3"] for s in u["strosis"]] == pytest.approx([2.4, 0.6, 0.6], abs=0.001)
     assert u["synolo_pachous_m"] == pytest.approx(0.3)
     assert u["usage"]["dieythynsi"] in ("AXIS2", "AXIS3", "AXIS1")
-    assert t["posotites"]["Qto_WallBaseQuantities"]["GrossVolume"]["pigi"] == "ypologismos"
-    assert t["posotites"]["Qto_WallBaseQuantities"]["GrossVolume"]["timi"] == pytest.approx(3.6, abs=0.001)
+    assert t["posotites"]["Qto_WallBaseQuantities"]["NetVolume"]["pigi"] == "ypologismos"
+    assert t["posotites"]["Qto_WallBaseQuantities"]["NetVolume"]["timi"] == pytest.approx(3.6, abs=0.001)
     ana = {e["yliko"]: e for e in json.loads(res.arxeia["ylika_synolo.json"])["ana_yliko"]}
     # σκυρόδεμα: τοίχος 2,4 + πλάκα (4·3·0,2·0,15/0,2 = 1,8) = 4,2
     assert ana["Σκυρόδεμα"]["ogkos_m3"] == pytest.approx(4.2, abs=0.001)
@@ -227,3 +227,39 @@ def test_sketo_yliko_pairnei_olo_ton_ogko(tmp_path: Path) -> None:
     assert b["eidos"] == "material" and b["strosis"][0]["ogkos_m3"] == pytest.approx(0.24, abs=0.001)
     ana = {e["yliko"]: e for e in json.loads(res.arxeia["ylika_synolo.json"])["ana_yliko"]}
     assert ana["Ξύλο"]["ogkos_m3"] == pytest.approx(0.24, abs=0.001) and ana["Ξύλο"]["kategoria"] == "wood"
+
+
+def _mikro(diadromi: Path, **monades: Any) -> Any:
+    f = ifcopenshell.api.project.create_file(version="IFC4X3")
+    ifcopenshell.api.root.create_entity(f, ifc_class="IfcProject", name="M")
+    ifcopenshell.api.unit.assign_unit(f, length={"is_metric": True, "raw": "MILLIMETERS"})
+    for typos, prothema in monades.items():
+        for u in f.by_type("IfcSIUnit"):
+            if u.UnitType == typos:
+                f.remove(u)
+        ifcopenshell.api.unit.add_si_unit(f, unit_type=typos, prefix=prothema)
+        ifcopenshell.api.unit.assign_unit(f, units=[f.by_type("IfcSIUnit")[-1]])
+    return f
+
+
+def test_klimakes_ana_megethos_mm_m2_m3() -> None:
+    """Η προεπιλογή του assign_unit: μήκος mm, εμβαδό m², όγκος m³ (το πιο συνηθισμένο αρχείο)."""
+    f = _mikro(Path("x"))
+    kl = yl.klimakes(f)
+    assert kl["m"] == pytest.approx(0.001) and kl["m2"] == pytest.approx(1.0) and kl["m3"] == pytest.approx(1.0)
+
+
+def test_klimakes_ogkos_se_mm3() -> None:
+    f = _mikro(Path("x"), VOLUMEUNIT="MILLI")
+    assert yl.klimakes(f)["m3"] == pytest.approx(1e-9)
+
+
+def test_taxinomisi_se_yliko_me_external_reference() -> None:
+    f = ifcopenshell.api.project.create_file(version="IFC4X3")
+    m = ifcopenshell.api.material.add_material(f, name="Σκυρόδεμα")
+    sy = f.createIfcClassification(Name="Uniclass 2015", Edition="2023")
+    ref = f.createIfcClassificationReference(Identification="Pr_20_93", Name="Concrete", ReferencedSource=sy)
+    f.createIfcExternalReferenceRelationship(RelatingReference=ref, RelatedResourceObjects=[m])
+    assert yl._taxinomisi(m) == [
+        {"systima": "Uniclass 2015", "ekdosi": "2023", "kodikos": "Pr_20_93", "titlos": "Concrete"}
+    ]

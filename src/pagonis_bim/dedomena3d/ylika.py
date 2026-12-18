@@ -18,11 +18,11 @@ import ifcopenshell.geom
 import ifcopenshell.util.element as uel
 import ifcopenshell.util.placement as upl
 import ifcopenshell.util.shape as ush
+import ifcopenshell.util.unit as uun
 import numpy as np
 
 ANOCHI_PACHOUS_M = 0.002  # διαφορά πάχους στρώσεων / γεωμετρίας πάνω από 2 mm ⇒ γραμμή αναφοράς
 SEMVER = "1.0.0"  # έκδοση σχήματος υλικών / ποσοτήτων (Κ-089): αλλαγή που σπάει αναγνώστες = νέα μείζων
-MONADES = {"m": 1, "m2": 2, "m3": 3}
 
 # κλάση → τυπικό σύνολο ποσοτήτων του IFC 4.3
 QTO_ANA_KLASI: dict[str, str] = {
@@ -52,8 +52,24 @@ def _str(x: float) -> float:
     return round(float(x), 6) + 0.0
 
 
-def _si(timi: float, monada: str, klimaka: float) -> float:
-    return _str(timi * klimaka ** MONADES.get(monada, 0))
+def klimakes_apo_mikos(klimaka: float) -> dict[str, float]:
+    """Κλίμακες SI όταν όλες οι μονάδες του αρχείου προκύπτουν από τη μονάδα μήκους (συνθετικές κλήσεις)."""
+    return {"m": klimaka, "m2": klimaka**2, "m3": klimaka**3, "kg": 1.0}
+
+
+def klimakes(f: Any) -> dict[str, float]:
+    """Κλίμακα προς SI **ανά μέγεθος**: το IFC ορίζει ξεχωριστή μονάδα για μήκος, εμβαδό, όγκο και μάζα
+    (π.χ. μήκος σε mm αλλά εμβαδό σε m² και όγκος σε m³)."""
+    return {
+        "m": float(uun.calculate_unit_scale(f, "LENGTHUNIT")),
+        "m2": float(uun.calculate_unit_scale(f, "AREAUNIT")),
+        "m3": float(uun.calculate_unit_scale(f, "VOLUMEUNIT")),
+        "kg": float(uun.calculate_unit_scale(f, "MASSUNIT")),
+    }
+
+
+def _si(timi: float, monada: str, kl: dict[str, float]) -> float:
+    return _str(timi * kl.get(monada, 1.0))
 
 
 def klasi_qto(el: Any) -> str | None:
@@ -63,7 +79,7 @@ def klasi_qto(el: Any) -> str | None:
     return None
 
 
-def _qto_apo_ifc(el: Any, onoma: str, klimaka: float) -> dict[str, dict[str, Any]]:
+def _qto_apo_ifc(el: Any, onoma: str, kl: dict[str, float]) -> dict[str, dict[str, Any]]:
     """Οι ποσότητες του συνόλου `onoma` όπως υπάρχουν στο IFC (στοιχείο, αλλιώς τύπος), σε SI."""
     apotelesma: dict[str, dict[str, Any]] = {}
     typos = uel.get_type(el)
@@ -85,7 +101,7 @@ def _qto_apo_ifc(el: Any, onoma: str, klimaka: float) -> dict[str, dict[str, Any
                     if timi is None:
                         continue
                     apotelesma[p.Name] = {
-                        "timi": _si(float(timi), monada, klimaka) if monada in MONADES else float(timi),
+                        "timi": _si(float(timi), monada, kl) if monada in kl else float(timi),
                         "monada": monada,
                         "pigi": "ifc",
                         "methodos": None,
@@ -132,7 +148,8 @@ def _ypologismos(el: Any, geometria: Any | None, klimaka: float, anafores: list[
             f"POSOTITA-OGKOS-ASYMFONOS {el.GlobalId}: όγκος γεωμετρίας {_str(ogkos)} m³ > περιβάλλον ορθογώνιο"
         )
     elif ogkos > 0:
-        vale("GrossVolume", ogkos, "m3", "όγκος γεωμετρίας (με τα ανοίγματα αφαιρεμένα)")
+        # NetVolume κατά Qto του IFC 4.3: με τα ανοίγματα αφαιρεμένα (το GrossVolume είναι χωρίς αφαίρεση)
+        vale("NetVolume", ogkos, "m3", "όγκος γεωμετρίας (με τα ανοίγματα αφαιρεμένα)")
     if el.is_a("IfcWall") or el.is_a("IfcSlab") or el.is_a("IfcSpace"):
         vale("Height" if not el.is_a("IfcSlab") else "Width", float(ush.get_z(g)), "m", "έκταση γεωμετρίας κατά z")
     return ap
@@ -159,10 +176,14 @@ def _yliko(m: Any) -> dict[str, Any]:
 
 def _taxinomisi(entotita: Any) -> list[dict[str, Any]]:
     ap: list[dict[str, Any]] = []
+    anaforas: list[Any] = []
     for sxesi in getattr(entotita, "HasAssociations", ()) or ():
-        if not sxesi.is_a("IfcRelAssociatesClassification"):
-            continue
-        a = sxesi.RelatingClassification
+        if sxesi.is_a("IfcRelAssociatesClassification"):
+            anaforas.append(sxesi.RelatingClassification)
+    # στα υλικά (IFC4 / 4.3) η ταξινόμηση δένεται με IfcExternalReferenceRelationship
+    for sxesi in getattr(entotita, "HasExternalReferences", ()) or ():
+        anaforas.append(sxesi.RelatingReference)
+    for a in anaforas:
         if not a.is_a("IfcClassificationReference"):
             continue
         pigi = getattr(a, "ReferencedSource", None)
@@ -245,7 +266,7 @@ def _bool(t: Any) -> bool | None:
 
 
 def stoixeio(
-    el: Any, geometria: Any | None, klimaka: float
+    el: Any, geometria: Any | None, klimaka: float, klimakes: dict[str, float] | None = None
 ) -> tuple[dict[str, Any], dict[str, dict[str, dict[str, Any]]], list[dict[str, Any]], list[str]]:
     """(ylika, posotites, taxinomisi, anafores) ενός στοιχείου."""
     anafores: list[str] = []
@@ -253,7 +274,7 @@ def stoixeio(
     posotites: dict[str, dict[str, dict[str, Any]]] = {}
     pesa: dict[str, dict[str, Any]] = {}
     if qto is not None:
-        pesa = _qto_apo_ifc(el, qto, klimaka)
+        pesa = _qto_apo_ifc(el, qto, klimakes or klimakes_apo_mikos(klimaka))
         for onoma, timi in _ypologismos(el, geometria, klimaka, anafores).items():
             pesa.setdefault(onoma, timi)
         posotites[qto] = dict(sorted(pesa.items()))
@@ -339,7 +360,7 @@ def synolo(stoixeia_ana_gid: dict[str, dict[str, Any]]) -> dict[str, Any]:
             ogkos_stoixeiou += st["ogkos_m3"]
             onoma = st["yliko"]["onoma"] or ""
             e = ana_yliko.setdefault(
-                onoma,
+                f"{onoma}|{st['yliko']['kategoria'] or ''}",
                 {
                     "yliko": onoma,
                     "kategoria": st["yliko"]["kategoria"],

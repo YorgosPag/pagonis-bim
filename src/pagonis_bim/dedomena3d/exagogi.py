@@ -345,13 +345,14 @@ def exagogi(ifc: Path, anatheorisi: str | None = None) -> Apotelesma:
 
     ana_orofo: dict[str, dict[str, Any]] = {o["id"]: {} for o in orofoi}
     stoixeia = list(_stoixeia(f))
+    kl_posotiton = ylika_m.klimakes(f)
     geometries = ylika_m.geometries(f, [e for e in stoixeia if ylika_m.klasi_qto(e) is not None])
     anafores_ylikon: list[str] = []
     ola: dict[str, dict[str, Any]] = {}
     for el in stoixeia:
         orofos = _orofos_tou(el)
         kleidi = XORIS_OROFO if orofos is None else kleidia[orofos.id()]
-        yliko, posotites, taxinomisi, anafores = ylika_m.stoixeio(el, geometries.get(el.id()), klimaka)
+        yliko, posotites, taxinomisi, anafores = ylika_m.stoixeio(el, geometries.get(el.id()), klimaka, kl_posotiton)
         anafores_ylikon += anafores
         ana_orofo.setdefault(kleidi, {})[el.GlobalId] = {
             "klasi": el.is_a(),

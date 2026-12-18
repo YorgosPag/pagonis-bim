@@ -1,0 +1,192 @@
+"""ΤΟΜ-02.1: έξοδοι της τομής — DXF R2018 (ezdxf) και SVG (δικός μας κώδικας).
+
+Ντετερμινιστικά: καμία ώρα, σταθερή σειρά.
+"""
+
+from __future__ import annotations
+
+import io
+from dataclasses import dataclass, field
+
+from ezdxf._options import options as ezdxf_options
+from ezdxf.document import Drawing
+from ezdxf.filemanagement import new as neo_dxf
+from ezdxf.lldxf import const
+from shapely.geometry import Polygon
+
+from .pinakas import GEMISMA_GKRI, GEMISMA_MAVRO
+
+STYLE_KEIMENOU = "GR-ARIAL"
+GRAMMATOSEIRA = "arial.ttf"
+IOULIANI_SFRAGIDA = 2461041.0  # σταθερή «ώρα» στην κεφαλίδα (2026-12-18)
+GUID_STATHERO = "{00000000-0000-0000-0000-000000000000}"
+
+# (ACI, πάχος γραμμής σε 1/100 mm) ανά layer· τα S-BEAM, S-SLAB, A-FLOR-HRAL, A-ROOF δεν υπάρχουν ακόμη στο PROTYPO
+XARAKTIRISTIKA: dict[str, tuple[int, int]] = {
+    "S-COLS": (1, 35),
+    "S-WALL": (1, 35),
+    "S-BEAM": (1, 35),
+    "S-SLAB": (1, 35),
+    "A-WALL-EXTR": (7, 35),
+    "A-WALL-PRTY": (7, 35),
+    "A-WALL-INTR": (7, 35),
+    "A-WALL-INSL": (7, 18),
+    "A-GLAZ": (4, 18),
+    "A-DOOR": (4, 18),
+    "A-FLOR-BALC": (3, 18),
+    "A-FLOR-HRAL": (3, 18),
+    "A-FLOR-STRS": (3, 18),
+    "A-ROOF": (7, 35),
+    "A-ANNO-ELEV": (6, 18),
+    "A-WALL-PATT": (252, 18),
+}
+APLO_PATT = (15, 18)  # <layer>-PATT (μαύρο γέμισμα)
+AGNOSTO = (2, 18)  # A-ANNO-UNKN-<κλάση>
+EPILOGES_SVG = {GEMISMA_MAVRO: "#000000", GEMISMA_GKRI: "#b4b4b4"}
+
+
+def xaraktiristika(layer: str) -> tuple[int, int]:
+    if layer in XARAKTIRISTIKA:
+        return XARAKTIRISTIKA[layer]
+    if layer.endswith("-PATT"):
+        return APLO_PATT
+    return AGNOSTO
+
+
+@dataclass
+class Zichnos:
+    """Ό,τι σχεδιάζεται, με σταθερή σειρά (layer, GlobalId)."""
+
+    klimaka: int
+    grammes: list[tuple[str, str, Polygon]] = field(default_factory=list)  # (layer, guid, πολύγωνο)
+    gemismata: list[tuple[str, str, Polygon, str]] = field(default_factory=list)  # + είδος γεμίσματος
+    keimena: list[tuple[str, float, float, str]] = field(default_factory=list)  # (layer, x, y, κείμενο)
+    sumvola: list[tuple[str, float, float]] = field(default_factory=list)  # σύμβολο στάθμης (layer, x, y)
+
+    def taxinomisi(self) -> None:
+        self.grammes.sort(key=lambda t: (t[0], t[1], t[2].bounds))
+        self.gemismata.sort(key=lambda t: (t[0], t[1], t[2].bounds))
+        self.keimena.sort()
+        self.sumvola.sort()
+
+    def layers(self) -> list[str]:
+        return sorted({t[0] for t in self.grammes} | {t[0] for t in self.gemismata} | {t[0] for t in self.keimena})
+
+
+def _koryfes(p: Polygon) -> list[list[tuple[float, float]]]:
+    return [list(p.exterior.coords)[:-1]] + [list(r.coords)[:-1] for r in p.interiors]
+
+
+def _ypsos_keimenou(klimaka: int) -> float:
+    return 0.0025 * klimaka  # 2,5 mm στο χαρτί
+
+
+def dxf_bytes(z: Zichnos) -> bytes:
+    """DXF R2018 με σταθερά μεταδεδομένα (ίδια είσοδος ⇒ ίδια bytes)."""
+    palio = ezdxf_options.write_fixed_meta_data_for_testing
+    ezdxf_options.write_fixed_meta_data_for_testing = True
+    try:
+        return _dxf_bytes(z)
+    finally:
+        ezdxf_options.write_fixed_meta_data_for_testing = palio
+
+
+def _dxf_bytes(z: Zichnos) -> bytes:
+    z.taxinomisi()
+    doc: Drawing = neo_dxf("R2018", setup=False)
+    doc.units = 6  # $INSUNITS = μέτρα
+    for kleidi in ("$TDCREATE", "$TDUCREATE", "$TDUPDATE", "$TDUUPDATE"):
+        doc.header[kleidi] = IOULIANI_SFRAGIDA
+    doc.header["$FINGERPRINTGUID"] = GUID_STATHERO
+    doc.header["$VERSIONGUID"] = GUID_STATHERO
+    doc.styles.add(STYLE_KEIMENOU, font=GRAMMATOSEIRA)
+    for onoma in z.layers():
+        aci, lw = xaraktiristika(onoma)
+        doc.layers.add(onoma, color=aci, lineweight=lw)
+    msp = doc.modelspace()
+    seira = []
+    for layer, _guid, p, _eidos in z.gemismata:
+        h = msp.add_hatch(dxfattribs={"layer": layer})
+        h.dxf.color = const.BYLAYER
+        h.set_solid_fill()
+        for i, koryfes in enumerate(_koryfes(p)):
+            h.paths.add_polyline_path(
+                koryfes, is_closed=True, flags=const.BOUNDARY_PATH_EXTERNAL if i == 0 else const.BOUNDARY_PATH_DEFAULT
+            )
+        seira.append(h.dxf.handle)
+    msp.set_redraw_order((handle, f"{i + 1:X}") for i, handle in enumerate(seira))  # γεμίσματα πάντα πίσω
+    for layer, _guid, p in z.grammes:
+        for koryfes in _koryfes(p):
+            msp.add_lwpolyline(koryfes, close=True, dxfattribs={"layer": layer, "color": const.BYLAYER})
+    ypsos = _ypsos_keimenou(z.klimaka)
+    for layer, x, y in z.sumvola:  # τρίγωνο στάθμης (πάνω-κάτω ± μισό ύψος κειμένου)
+        a = ypsos * 0.6
+        msp.add_lwpolyline([(x, y), (x - a, y + a), (x + a, y + a)], close=True, dxfattribs={"layer": layer})
+        msp.add_line((x - a * 1.5, y), (x + a * 1.5, y), dxfattribs={"layer": layer})
+    for layer, x, y, keimeno in z.keimena:
+        t = msp.add_text(keimeno, dxfattribs={"layer": layer, "style": STYLE_KEIMENOU, "height": ypsos})
+        t.set_placement((x, y))
+    stream = io.StringIO()
+    doc.write(stream)
+    return stream.getvalue().encode("utf-8")
+
+
+def _arithmos(x: float) -> str:
+    return f"{x:.3f}".rstrip("0").rstrip(".") if x else "0"
+
+
+def svg_bytes(z: Zichnos, titlos: str) -> bytes:
+    """SVG σε χιλιοστά χαρτιού (μέτρα × 1000 / κλίμακα), άξονας y προς τα πάνω."""
+    z.taxinomisi()
+    f = 1000.0 / z.klimaka
+    simeia = [(x, y) for _, _, p in z.grammes for x, y in p.exterior.coords]
+    simeia += [(x, y) for _, x, y in z.sumvola]
+    if not simeia:
+        simeia = [(0.0, 0.0), (1.0, 1.0)]
+    xs, ys = [s[0] for s in simeia], [s[1] for s in simeia]
+    pad = 1.5
+    x0, x1, y0, y1 = min(xs) - pad, max(xs) + pad + 1.5, min(ys) - pad, max(ys) + pad
+
+    def tr(x: float, y: float) -> str:
+        return f"{_arithmos((x - x0) * f)},{_arithmos((y1 - y) * f)}"
+
+    def monopati(p: Polygon) -> str:
+        return " ".join("M" + " L".join(tr(x, y) for x, y in k) + " Z" for k in _koryfes(p))
+
+    w, h = (x1 - x0) * f, (y1 - y0) * f
+    out = [
+        '<?xml version="1.0" encoding="UTF-8"?>',
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{_arithmos(w)}mm" height="{_arithmos(h)}mm" '
+        f'viewBox="0 0 {_arithmos(w)} {_arithmos(h)}">',
+        f"<title>{_ekfrasi(titlos)}</title>",
+        f'<rect width="{_arithmos(w)}" height="{_arithmos(h)}" fill="#ffffff"/>',
+    ]
+    for layer, guid, p, eidos in z.gemismata:
+        out.append(
+            f'<path d="{monopati(p)}" fill="{EPILOGES_SVG[eidos]}" fill-rule="evenodd" '
+            f'data-layer="{layer}" data-guid="{guid}"/>'
+        )
+    for layer, guid, p in z.grammes:
+        lw = xaraktiristika(layer)[1] / 100
+        out.append(
+            f'<path d="{monopati(p)}" fill="none" stroke="#000000" stroke-width="{_arithmos(lw)}" '
+            f'data-layer="{layer}" data-guid="{guid}"/>'
+        )
+    ypsos = _ypsos_keimenou(z.klimaka) * f
+    for layer, x, y in z.sumvola:
+        a = _ypsos_keimenou(z.klimaka) * 0.6
+        out.append(
+            f'<path d="M{tr(x, y)} L{tr(x - a, y + a)} L{tr(x + a, y + a)} Z" fill="none" stroke="#000000" '
+            f'stroke-width="0.18" data-layer="{layer}"/>'
+        )
+    for layer, x, y, keimeno in z.keimena:
+        out.append(
+            f'<text x="{tr(x, y).split(",")[0]}" y="{tr(x, y).split(",")[1]}" font-family="Arial" '
+            f'font-size="{_arithmos(ypsos)}" data-layer="{layer}">{_ekfrasi(keimeno)}</text>'
+        )
+    out.append("</svg>")
+    return ("\n".join(out) + "\n").encode("utf-8")
+
+
+def _ekfrasi(s: str) -> str:
+    return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")

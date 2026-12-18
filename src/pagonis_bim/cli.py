@@ -5,6 +5,7 @@ kanones  [--pigi vendor/c4d_snapshot] [--md αναφορά.md] [--json αναφ�
 mitroo   metafora | paragogi | elegxos  ·  kanonas neos --prosxedio <πρόχειρο.json>     (ΣΥΜΠ-03)
 dedomena3d <μοντέλο.ifc> <φάκελος εξόδου> [--anatheorisi P03]                       (ΣΥΓ-Δ)
 ids      <μοντέλο.ifc> <κανόνες.ids> <φάκελος εξόδου> [--anatheorisi P03]           (ΣΥΓ-09)
+tomi     <μοντέλο.ifc> (<ορισμός.json> | --axonas x|y --thesi μ --fora +|- --vathos μ) <φάκελος εξόδου>  (ΤΟΜ-02.1)
 """
 
 from __future__ import annotations
@@ -12,6 +13,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+import time
 from collections.abc import Callable, Sequence
 from datetime import datetime
 from pathlib import Path
@@ -24,6 +26,10 @@ from .mitroo.entoles import prosthese_entoles
 from .roi import Plaisio, grapse_anafora, trexe_roi
 from .roi.ektelestis import ONOMA_ERGOU
 from .roi.stadia_dokimis import SEIRA, stadia_dokimis
+from .tomi import apo_arxeio as tomi_apo_arxeio
+from .tomi import apo_parametrous as tomi_apo_parametrous
+from .tomi import grapse as tomi_grapse
+from .tomi import tome as tomi_tome
 
 RIZA_PROEPILOGI = Path(r"C:\PAGONIS_BIM")
 SNAPSHOT_PROEPILOGI = Path(__file__).resolve().parents[2] / "vendor" / "c4d_snapshot"
@@ -118,6 +124,39 @@ def _ids(a: argparse.Namespace) -> int:
     return 0
 
 
+def _tomi(a: argparse.Namespace) -> int:
+    t0 = time.perf_counter()
+    try:
+        if a.axonas is not None:
+            if len(a.ipoloipa) != 1:
+                raise ValueError("με --axonas δίνεται μόνο ο φάκελος εξόδου (χωρίς αρχείο ορισμού)")
+            if a.thesi is None or a.fora is None or a.vathos is None:
+                raise ValueError("με --axonas χρειάζονται και --thesi, --fora, --vathos")
+            orismos = tomi_apo_parametrous(a.axonas, a.thesi, a.fora, a.vathos, a.onoma, a.klimaka or 100)
+            pigi = None
+            exodos = a.ipoloipa[0]
+        else:
+            if len(a.ipoloipa) != 2:
+                raise ValueError("δώσε ορισμό τομής (.json) και φάκελο εξόδου, ή --axonas … και φάκελο εξόδου")
+            orismos, pigi = tomi_apo_arxeio(Path(a.ipoloipa[0]), a.klimaka)
+            exodos = a.ipoloipa[1]
+        apotelesma = tomi_tome(Path(a.ifc), orismos, pigi)
+        grammena = tomi_grapse(apotelesma, Path(exodos))
+    except (OSError, ValueError) as e:  # λείπει IFC / ορισμός, χαλασμένα αρχεία, έξοδος σε public
+        print(f"✗ tomi: {e}", file=sys.stderr)
+        return 2
+    d = apotelesma.dedomena
+    for layer, c in d["layers"].items():
+        print(f"{layer}: γραμμές {c['grammes']} · γεμίσματα {c['gemismata']} · κείμενα {c['keimena']}")
+    for k, v in d["agnosta"].items():
+        print(f"άγνωστο {k}: στο μοντέλο {v['sto_montelo']}, τομή {v['tememena']}")
+    print(
+        f"{grammena[0].name}: {len(d['stoixeia'])} στοιχεία · {len(d['staxmes'])} στάθμες · "
+        f"sha256 {apotelesma.sha256} · {time.perf_counter() - t0:.1f} s → {grammena[0].parent}"
+    )
+    return 0
+
+
 def kataskevi_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(prog="python -m pagonis_bim", description="Ροή BIM του γραφείου Παγώνη")
     sub = ap.add_subparsers(dest="entoli", required=True)
@@ -143,6 +182,18 @@ def kataskevi_parser() -> argparse.ArgumentParser:
     i.add_argument("exodos", help="φάκελος εξόδου (ποτέ κάτω από public)")
     i.add_argument("--anatheorisi", help="π.χ. P03 (γράφεται στο pigi_ifc)")
     i.set_defaults(synartisi=_ids)
+    t = sub.add_parser("tomi", help="κατακόρυφη τομή IFC → DXF / SVG / JSON, layers Κ-036 (ΤΟΜ-02.1)")
+    t.add_argument("ifc", help="το μοντέλο (.ifc)")
+    t.add_argument(
+        "ipoloipa", nargs="+", help="[ορισμός.json (ορισμός τομής ή όψη ΤΟΜ-01)] φάκελος-εξόδου (ποτέ public)"
+    )
+    t.add_argument("--axonas", choices=["x", "y"], help="επίπεδο κάθετο στον άξονα x|y του IFC (αντί για ορισμό)")
+    t.add_argument("--thesi", type=float, help="θέση του επιπέδου στον άξονα, σε μέτρα")
+    t.add_argument("--fora", choices=["+", "-"], help="Direction: προς το μέρος που ΔΕΝ φαίνεται")
+    t.add_argument("--vathos", type=float, help="βάθος σε μέτρα (Φάση 1: καταγράφεται μόνο)")
+    t.add_argument("--onoma", default="A-A", help="όνομα τομής (προεπιλογή A-A)")
+    t.add_argument("--klimaka", type=int, help="παρονομαστής κλίμακας (προεπιλογή 100)")
+    t.set_defaults(synartisi=_tomi)
     prosthese_entoles(sub, MITROO_PROEPILOGI)
     return ap
 

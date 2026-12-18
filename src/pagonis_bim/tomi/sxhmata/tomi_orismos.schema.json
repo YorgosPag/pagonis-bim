@@ -1,0 +1,36 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "ΤΟΜ-02: ορισμός κατακόρυφης τομής (άξονες IFC, μέτρα)",
+ "type": "object",
+ "additionalProperties": false,
+ "required": ["ekdosi_sxhmatos", "onoma", "epipedo", "vathos", "klimaka"],
+ "properties": {
+  "ekdosi_sxhmatos": {"const": 1},
+  "onoma": {"type": "string", "minLength": 1, "maxLength": 80},
+  "epipedo": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": ["location", "direction"],
+   "properties": {
+    "location": {"$ref": "#/$defs/dianysma"},
+    "direction": {"$ref": "#/$defs/dianysma"}
+   }
+  },
+  "vathos": {"type": "number", "exclusiveMinimum": 0},
+  "klimaka": {"type": "integer", "minimum": 1},
+  "oria": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": ["min", "max"],
+   "properties": {"min": {"type": "number"}, "max": {"type": "number"}}
+  }
+ },
+ "$defs": {
+  "dianysma": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": ["x", "y", "z"],
+   "properties": {"x": {"type": "number"}, "y": {"type": "number"}, "z": {"type": "number"}}
+  }
+ }
+}

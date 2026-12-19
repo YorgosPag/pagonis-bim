@@ -61,7 +61,7 @@ def test_lakkos_xoris_siphoni_kai_me_siphoni() -> None:
     # κεκλιμένο δάπεδο 2 % προς το (0,0) με λάκκο στο κέντρο, κλειστό από παντού
     r = analysi_trigonon(_deck(lakkos, sx), 1.5, [])
     assert r["limnasmata"], "ο λάκκος και η κλειστή γωνία πρέπει να δώσουν λίμνασμα"
-    r2 = analysi_trigonon(_deck(lakkos, sx), 1.5, [(3.0, 3.0), (0.0, 0.0)])
+    r2 = analysi_trigonon(_deck(lakkos, sx), 1.5, [(3.0, 3.0, 0.06), (0.0, 0.0, 0.0)])
     assert r2["limnasmata"] == []
 
 
@@ -125,3 +125,39 @@ def test_ntermin_ismos_cli_kai_apokopes(tmp_path: Path, capsys: pytest.CaptureFi
     with pytest.raises(FileNotFoundError):
         exagogi(tmp_path / "den.ifc")
     assert main(["limnasmata", str(tmp_path / "den.ifc"), str(ex)]) == 2
+
+
+def test_sxara_allou_orofou_den_svinei_limnasma() -> None:
+    kato = _deck(lambda x, y: 0.0)
+    pano = [tuple((x, y, z + 3.0) for x, y, z in t) for t in kato]
+    olo: list[Trigono] = [*kato, *pano]  # type: ignore[list-item]
+    # η σχάρα του κάτω δαπέδου (z = 0) δεν καλύπτει το πάνω (z = 3 m)
+    assert len(analysi_trigonon(kato, 1.5, [(3.0, 3.0, 0.0)])["limnasmata"]) == 0
+    r = analysi_trigonon(pano, 1.5, [(3.0, 3.0, 0.0)])  # type: ignore[arg-type]
+    assert len(r["limnasmata"]) == 1
+    r2 = analysi_trigonon(olo, 1.5, [(3.0, 3.0, 0.0)])
+    assert len(r2["limnasmata"]) == 1 and r2["limnasmata"][0]["thesi_m"][2] > 2.0
+
+
+def test_sxara_mesa_sto_orthogonio_alla_ekso_apo_gamma_limni() -> None:
+    # Γ: ρηχή αυλάκωση κατά μήκος του τοίχου x = 0 και του y = 0, κλειστή από παντού
+    def gamma(x: float, y: float) -> float:
+        return 0.0 if (x < 1.0 or y < 1.0) else 0.05
+
+    sx = ("x0", "x1", "y0", "y1")
+    r = analysi_trigonon(_deck(gamma, sx), 1.5, [(4.0, 4.0, 0.0)])  # στο ορθογώνιο της λίμνης, έξω από αυτήν
+    assert len(r["limnasmata"]) >= 1
+    r2 = analysi_trigonon(_deck(gamma, sx), 1.5, [(0.5, 0.5, 0.0)])
+    assert r2["limnasmata"] == []
+
+
+def test_ifc_me_wasteterminal(tmp_path: Path) -> None:
+    basi = ftiaxe(tmp_path / "b.ifc")
+    f = ifcopenshell.open(str(_plaka(basi, tmp_path / "p.ifc", True)))
+    sx = ifcopenshell.api.root.create_entity(f, ifc_class="IfcWasteTerminal", name="Sxara")
+    ifcopenshell.api.spatial.assign_container(f, products=[sx], relating_structure=f.by_type("IfcBuildingStorey")[0])
+    ifcopenshell.api.geometry.edit_object_placement(f, product=sx)
+    p = tmp_path / "me_sxara.ifc"
+    f.write(str(p))
+    d = exagogi(p).dedomena
+    assert d["elegxthikan"] == 1 and all(e["eidos"] == "klisi" for e in d["evrimata"])

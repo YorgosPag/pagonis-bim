@@ -4,7 +4,9 @@
 - «klisi»: τρίγωνα με κλίση μικρότερη από την ελάχιστη (εμβαδό και μέση κλίση).
 - «limnasma»: ομάδα τριγώνων (ίδιο ύψος) απ' όπου το νερό δεν βρίσκει έξοδο: ούτε χαμηλότερο γειτονικό τρίγωνο,
   ούτε ελεύθερη ακμή (ακμή χωρίς γειτονικό τρίγωνο ή με επιφάνεια που πέφτει προς τα κάτω = στάξιμο),
-  ούτε σχάρα / σιφώνι (IfcWasteTerminal) πάνω από την ομάδα. Ακμή με επιφάνεια που ανεβαίνει (στηθαίο) είναι κλειστή.
+  ούτε σχάρα / σιφώνι (IfcWasteTerminal) στο ύψος και πάνω στην ομάδα (όχι απλώς στην ίδια κάτοψη).
+Το «vathos_mm» είναι ΑΝΩ ΟΡΙΟ: από το χαμηλότερο τρίγωνο ως την κορυφή του χαμηλότερου στηθαίου.
+  Ακμή με επιφάνεια που ανεβαίνει (στηθαίο) είναι κλειστή.
 Όριο: στηθαία που είναι ξεχωριστά στοιχεία δεν φαίνονται από το στοιχείο της πλάκας (ελεύθερη ακμή).
 Ίδιο IFC ⇒ ίδια bytes (σταθερή σειρά, καμία ώρα εκτέλεσης).
 """
@@ -37,6 +39,11 @@ PIGI_KLISIS = "ΛΙΜ-01 (προεπιλογή 1,5 %, εκκρεμεί κανό�
 ORIO_GONIAS = 45.0
 _APAGOREYMENOS_FAKELOS = "public"
 _ZEPS = 1e-7
+# σχάρα / σιφώνι μετρά ως έξοδος μόνο στο ύψος της λίμνης: από APOLEIA_KATO κάτω ως APOLEIA_PANO πάνω (μέτρα),
+# ώστε η σχάρα ενός ορόφου να μην «σβήνει» το λίμνασμα του εξώστη από πάνω
+APOLEIA_KATO = 0.30
+APOLEIA_PANO = 0.10
+APOLEIA_APOSTASI = 0.15  # οριζόντια, από το πλησιέστερο τρίγωνο της λίμνης
 _AKRIVEIA = 4  # δεκαδικά του μέτρου στο κλείδωμα κορυφών
 Trigono = tuple[tuple[float, float, float], tuple[float, float, float], tuple[float, float, float]]
 
@@ -74,16 +81,16 @@ def _md(arxeio: Path, algorithmos: str) -> str:
     return h.hexdigest()
 
 
-def _kanonikos(t: Trigono) -> tuple[float, float, float, float]:
-    """(nz, εμβαδό, zκέντρου, —) του τριγώνου· nz = z της μοναδιαίας καθέτου."""
+def _kanonikos(t: Trigono) -> tuple[float, float, float]:
+    """(nz, εμβαδό, zκέντρου) του τριγώνου· nz = z της μοναδιαίας καθέτου."""
     (ax, ay, az), (bx, by, bz), (cx, cy, cz) = t
     ux, uy, uz = bx - ax, by - ay, bz - az
     vx, vy, vz = cx - ax, cy - ay, cz - az
     nx, ny, nz = uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx
     m = math.sqrt(nx * nx + ny * ny + nz * nz)
     if m < 1e-12:
-        return 0.0, 0.0, (az + bz + cz) / 3, 0.0
-    return nz / m, m / 2, (az + bz + cz) / 3, 0.0
+        return 0.0, 0.0, (az + bz + cz) / 3
+    return nz / m, m / 2, (az + bz + cz) / 3
 
 
 def _kleidi(p: tuple[float, float, float]) -> tuple[float, float, float]:
@@ -91,13 +98,13 @@ def _kleidi(p: tuple[float, float, float]) -> tuple[float, float, float]:
 
 
 def analysi_trigonon(
-    trigona: list[Trigono], elaxisti_klisi_pct: float, apoleies: list[tuple[float, float]]
+    trigona: list[Trigono], elaxisti_klisi_pct: float, apoleies: list[tuple[float, float, float]]
 ) -> dict[str, Any]:
     """Καθαρή ανάλυση πλέγματος: {'klisi': {...}|None, 'limnasmata': [{...}]}. Μήκη σε μέτρα."""
     cos_orio = math.cos(math.radians(ORIO_GONIAS))
-    tr = [tuple(_kleidi(p) for p in t) for t in trigona]
-    pliroforia = [_kanonikos(t) for t in tr]  # type: ignore[arg-type]
-    pano = [i for i, (nz, e, _z, _) in enumerate(pliroforia) if e > 0 and nz >= cos_orio]
+    tr: list[Trigono] = [(_kleidi(t[0]), _kleidi(t[1]), _kleidi(t[2])) for t in trigona]
+    pliroforia = [_kanonikos(t) for t in tr]
+    pano = [i for i, (nz, e, _z) in enumerate(pliroforia) if e > 0 and nz >= cos_orio]
     if not pano:
         return {"klisi": None, "limnasmata": []}
     pano_set = set(pano)
@@ -190,9 +197,11 @@ def analysi_trigonon(
         mel = limnes[r]
         meloi = set(mel)
         z0 = min(pliroforia[i][2] for i in mel)
-        xs = [p[0] for i in mel for p in tr[i]]
-        ys = [p[1] for i in mel for p in tr[i]]
-        if any(min(xs) - 0.15 <= x <= max(xs) + 0.15 and min(ys) - 0.15 <= y <= max(ys) + 0.15 for x, y in apoleies):
+        zmax = max(p[2] for i in mel for p in tr[i])
+        if any(
+            z0 - APOLEIA_KATO <= z <= zmax + APOLEIA_PANO and any(_konta(x, y, tr[i]) for i in mel)
+            for x, y, z in apoleies
+        ):
             continue
         # βάθος = ανύψωση από το χαμηλότερο σημείο ως το χαμηλότερο χείλος (πάνω ακμή στηθαίου)·
         # αν δεν υπάρχει στηθαίο, ως το πλησιέστερο ψηλότερο τρίγωνο
@@ -215,6 +224,24 @@ def analysi_trigonon(
         )
     limnasmata.sort(key=lambda d: (d["thesi_m"][2], d["thesi_m"][0], d["thesi_m"][1]))
     return {"klisi": klisi, "limnasmata": limnasmata}
+
+
+def _konta(x: float, y: float, t: Trigono) -> bool:
+    """Το σημείο (x, y) είναι μέσα στο τρίγωνο (κάτοψη) ή σε απόσταση ≤ APOLEIA_APOSTASI από αυτό."""
+    (ax, ay, _), (bx, by, _), (cx, cy, _) = t
+    d = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy)
+    if abs(d) > 1e-12:
+        u = ((by - cy) * (x - cx) + (cx - bx) * (y - cy)) / d
+        v = ((cy - ay) * (x - cx) + (ax - cx) * (y - cy)) / d
+        if u >= 0 and v >= 0 and u + v <= 1:
+            return True
+    for (px, py), (qx, qy) in (((ax, ay), (bx, by)), ((bx, by), (cx, cy)), ((cx, cy), (ax, ay))):
+        ex, ey = qx - px, qy - py
+        m2 = ex * ex + ey * ey
+        k = 0.0 if m2 == 0 else max(0.0, min(1.0, ((x - px) * ex + (y - py) * ey) / m2))
+        if math.hypot(x - (px + k * ex), y - (py + k * ey)) <= APOLEIA_APOSTASI:
+            return True
+    return False
 
 
 def _kentro(lista: list[Any]) -> list[float]:
@@ -263,12 +290,12 @@ def _trigona(f: Any, stoixeia: list[Any]) -> dict[int, list[Trigono]]:
     return ap
 
 
-def _apoleies(f: Any, kl_m: float) -> list[tuple[float, float]]:
+def _apoleies(f: Any, kl_m: float) -> list[tuple[float, float, float]]:
     ap = []
     for e in sorted(f.by_type("IfcWasteTerminal"), key=lambda x: str(x.GlobalId)):
         if getattr(e, "ObjectPlacement", None) is not None:
             m = upl.get_local_placement(e.ObjectPlacement)
-            ap.append((float(m[0][3]) * kl_m, float(m[1][3]) * kl_m))
+            ap.append((float(m[0][3]) * kl_m, float(m[1][3]) * kl_m, float(m[2][3]) * kl_m))
     return ap
 
 
@@ -316,7 +343,7 @@ def exagogi(ifc: Path, anatheorisi: str | None = None, elaxisti_klisi_pct: float
         if r["klisi"] is not None:
             evrimata.append({**koina, "eidos": "klisi", "vathos_mm": None, **r["klisi"]})
         for lim in r["limnasmata"]:
-            evrimata.append({**koina, "eidos": "limnasma", "klisi_pct": 0.0, **lim})
+            evrimata.append({**koina, "eidos": "limnasma", "klisi_pct": None, **lim})
     evrimata.sort(key=lambda d: (d["global_id"], d["eidos"], d["thesi_m"]))
     dedomena: dict[str, Any] = {
         "ekdosi_sxhmatos": EKDOSI_SXHMATOS,

@@ -44,7 +44,7 @@
           "onoma": {"type": ["string", "null"]},
           "orofos": {"type": ["string", "null"]},
           "eidos": {"enum": ["klisi", "limnasma"]},
-          "klisi_pct": {"type": "number"},
+          "klisi_pct": {"type": ["number", "null"]},
           "emvado_m2": {"type": "number", "minimum": 0},
           "vathos_mm": {"type": ["number", "null"]},
           "thesi_m": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3}

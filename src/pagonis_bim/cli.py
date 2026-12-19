@@ -5,6 +5,7 @@ kanones  [--pigi vendor/c4d_snapshot] [--md αναφορά.md] [--json αναφ�
 mitroo   metafora | paragogi | elegxos  ·  kanonas neos --prosxedio <πρόχειρο.json>     (ΣΥΜΠ-03)
 dedomena3d <μοντέλο.ifc> <φάκελος εξόδου> [--anatheorisi P03]                       (ΣΥΓ-Δ)
 ids      <μοντέλο.ifc> <κανόνες.ids> <φάκελος εξόδου> [--anatheorisi P03]           (ΣΥΓ-09)
+emvada   <μοντέλο.ifc> <φάκελος εξόδου> [--anatheorisi P03]                          (ΕΜΒ-01)
 tomi     <μοντέλο.ifc> (<ορισμός.json> | --axonas x|y --thesi μ --fora +|- --vathos μ) <φάκελος εξόδου>  (ΤΟΜ-02.1)
 """
 
@@ -19,6 +20,8 @@ from datetime import datetime
 from pathlib import Path
 
 from .dedomena3d import INDEX, exagogi, grapse
+from .emvada import exagogi as emvada_exagogi
+from .emvada import grapse as emvada_grapse
 from .ids import elegxos as ids_elegxos
 from .ids import grapse as ids_grapse
 from .mitroo.apothiki import FAKELOS_PROEPILOGI as MITROO_PROEPILOGI
@@ -124,6 +127,23 @@ def _ids(a: argparse.Namespace) -> int:
     return 0
 
 
+def _emvada(a: argparse.Namespace) -> int:
+    try:
+        apotelesma = emvada_exagogi(Path(a.ifc), a.anatheorisi)
+        grammena = emvada_grapse(apotelesma, Path(a.exodos))
+    except (OSError, ValueError) as e:
+        print(f"✗ emvada: {e}", file=sys.stderr)
+        return 2
+    d = apotelesma.dedomena
+    for ak in d["ana_akinito"]:
+        for t in ak["emvada"]:
+            print(
+                f"ακίνητο {ak['akinito']}: {t['orismos']} = {t['synolo_m2']} m² (χωρίς τιμή: {t['xoroi_xoris_timi']})"
+            )
+    print(f"{grammena[0].name}: χώροι {len(d['xoroi'])} · sha256 {apotelesma.sha256} → {grammena[0].parent}")
+    return 0
+
+
 def _tomi(a: argparse.Namespace) -> int:
     t0 = time.perf_counter()
     try:
@@ -182,6 +202,13 @@ def kataskevi_parser() -> argparse.ArgumentParser:
     i.add_argument("exodos", help="φάκελος εξόδου (ποτέ κάτω από public)")
     i.add_argument("--anatheorisi", help="π.χ. P03 (γράφεται στο pigi_ifc)")
     i.set_defaults(synartisi=_ids)
+    e = sub.add_parser(
+        "emvada", help="εμβαδά από το IFC με ρητό ορισμό: ΝΟΚ · εμπορικό Κ-083 · καθαρό DIN 277 (ΕΜΒ-01)"
+    )
+    e.add_argument("ifc", help="το μοντέλο (.ifc)")
+    e.add_argument("exodos", help="φάκελος εξόδου (ποτέ κάτω από public)")
+    e.add_argument("--anatheorisi", help="π.χ. P03 (γράφεται στο pigi_ifc)")
+    e.set_defaults(synartisi=_emvada)
     t = sub.add_parser("tomi", help="κατακόρυφη τομή IFC → DXF / SVG / JSON, layers Κ-036 (ΤΟΜ-02.1)")
     t.add_argument("ifc", help="το μοντέλο (.ifc)")
     t.add_argument(

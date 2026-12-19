@@ -147,6 +147,19 @@ Draft 2020-12 (`sxhmata/`), έκδοση **`ekdosi_ylikon`** κατά Semantic V
 `IfcDoor/WindowLiningProperties`· τα καλύπτει η αναφορά του ΔΕΔ-02 (`ylika`).
 **Αλλαγή μόνο με PR** (το `.ids` δεν αλλάζει με το χέρι εκτός PR)· τεστ: `tests/test_ids_ergou.py`.
 
+## Εμβαδά με ρητό ορισμό (ΕΜΒ-01)
+`python -m pagonis_bim emvada <μοντέλο.ifc> <φάκελος>` γράφει `emvada.json` (+ `.sha256`, σχήμα Draft 2020-12 στο
+`src/pagonis_bim/emvada/sxhmata/`, ίδιο IFC ⇒ ίδια bytes). Κάθε τιμή φέρει ένα πεδίο `orismos` από **κλειστή λίστα**:
+- `nok_domisi` — οι ελέγχοι ΝΟΚ έχουν ήδη πηγή· **δεν ξαναϋπολογίζεται εδώ** (τιμή `null` + αναφορά).
+- `emporiko_k083` — περίγραμμα τελειωμένου κελύφους (Κ-083)· χρειάζεται το αποτύπωμα της θερμοπρόσοψης και τα όρια
+  ιδιοκτησίας, δεν βγαίνει από τον χώρο μόνο του ⇒ προς το παρόν `null` + αναφορά `EMVADA-EMPORIKO-LEIPEI`.
+- `katharo_xorou_din277` — NRF: `Qto_SpaceBaseQuantities.NetFloorArea` του `IfcSpace`, αλλιώς η κάτω όψη της γεωμετρίας
+  του `IfcSpace`· στο εκατοστό του τ.μ., με `pigi` (`qto` / `ypologismos` / `leipei`).
+
+**Το DIN 277 είναι εσωτερική μέθοδος μέτρησης του γραφείου· δεν αντικαθιστά τον ΝΟΚ.** Ανά ακίνητο: το όνομα του
+`IfcZone` στο οποίο ανήκει ο χώρος (αλλιώς `null`)· άθροισμα ανά ορισμό και πλήθος χώρων χωρίς τιμή. Οι χώροι διαβάζονται
+από `IfcSpace`: αν το IFC δεν έχει, η αναφορά το λέει (`EMVADA-XOROI-LEIPOUN`).
+
 ## Τομές (ΤΟΜ-02, Φάση 1)
 
 `python -m pagonis_bim tomi <αρχείο.ifc> [ορισμός.json] <φάκελος-εξόδου> [--axonas x|y --thesi Θ --fora +|- --vathos Β --onoma ΟΝΟΜΑ --klimaka Ν]`

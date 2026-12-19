@@ -7,6 +7,7 @@ dedomena3d <μοντέλο.ifc> <φάκελος εξόδου> [--anatheorisi P03
 ids      <μοντέλο.ifc> <κανόνες.ids> <φάκελος εξόδου> [--anatheorisi P03]           (ΣΥΓ-09)
 emvada   <μοντέλο.ifc> <φάκελος εξόδου> [--anatheorisi P03]                          (ΕΜΒ-01)
 koufomata <μοντέλο.ifc> <φάκελος εξόδου> [--anatheorisi P03]                         (ΣΧΕ-02)
+kagkela  <μοντέλο.ifc> <φάκελος εξόδου> [--anatheorisi P03]                          (ΚΑΓ-01)
 sygkrisi <παλιό.ifc> <νέο.ifc> <φάκελος εξόδου>                                           (ΕΚΔ-01)
 tomi     <μοντέλο.ifc> (<ορισμός.json> | --axonas x|y --thesi μ --fora +|- --vathos μ) <φάκελος εξόδου>  (ΤΟΜ-02.1)
 """
@@ -26,6 +27,8 @@ from .emvada import exagogi as emvada_exagogi
 from .emvada import grapse as emvada_grapse
 from .ids import elegxos as ids_elegxos
 from .ids import grapse as ids_grapse
+from .kagkela import elegxos as kagkela_elegxos
+from .kagkela import grapse as kagkela_grapse
 from .koufomata import exagogi as koufomata_exagogi
 from .koufomata import grapse as koufomata_grapse
 from .mitroo.apothiki import FAKELOS_PROEPILOGI as MITROO_PROEPILOGI
@@ -165,6 +168,21 @@ def _koufomata(a: argparse.Namespace) -> int:
     return 0
 
 
+def _kagkela(a: argparse.Namespace) -> int:
+    try:
+        apotelesma = kagkela_elegxos(Path(a.ifc), a.anatheorisi)
+        grammena = kagkela_grapse(apotelesma, Path(a.exodos))
+    except (OSError, ValueError) as e:
+        print(f"✗ kagkela: {e}", file=sys.stderr)
+        return 2
+    s = apotelesma.dedomena["synopsi"]
+    print(
+        f"{grammena[0].name}: κάγκελα {s['kagkela']} · με σφάλμα {s['me_sfalma']} · σφάλματα {s['sfalmata']} · "
+        f"προειδοποιήσεις {s['proeidopoiiseis']} · sha256 {apotelesma.sha256} → {grammena[0].parent}"
+    )
+    return 0
+
+
 def _sygkrisi(a: argparse.Namespace) -> int:
     try:
         apotelesma = sygkrisi_exagogi(Path(a.palio), Path(a.neo))
@@ -250,6 +268,11 @@ def kataskevi_parser() -> argparse.ArgumentParser:
     k.add_argument("exodos", help="φάκελος εξόδου (ποτέ κάτω από public)")
     k.add_argument("--anatheorisi", help="π.χ. P03 (γράφεται στο pigi_ifc)")
     k.set_defaults(synartisi=_koufomata)
+    kg = sub.add_parser("kagkela", help="έλεγχος κάγκελων από το IFC → JSON / MD (ΚΑΓ-01, Κ-060, Κ-056)")
+    kg.add_argument("ifc", help="το μοντέλο (.ifc)")
+    kg.add_argument("exodos", help="φάκελος εξόδου (ποτέ κάτω από public)")
+    kg.add_argument("--anatheorisi", help="π.χ. P04 (γράφεται στο pigi_ifc)")
+    kg.set_defaults(synartisi=_kagkela)
     g = sub.add_parser("sygkrisi", help="σύγκριση δύο εκδόσεων IFC κατά GlobalId → JSON (ΕΚΔ-01)")
     g.add_argument("palio", help="η παλιά έκδοση (.ifc)")
     g.add_argument("neo", help="η νέα έκδοση (.ifc)")

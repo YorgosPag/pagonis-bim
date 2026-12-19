@@ -215,5 +215,24 @@
                 </attribute>
             </requirements>
         </specification>
+        <specification name="D07 Κάγκελα" ifcVersion="IFC4X3_ADD2" description="Κάγκελα: ύψος κουπαστής για τον έλεγχο κάγκελων ΚΑΓ-01 (Κ-060)">
+            <applicability minOccurs="0" maxOccurs="unbounded">
+                <entity>
+                    <name>
+                        <simpleValue>IFCRAILING</simpleValue>
+                    </name>
+                </entity>
+            </applicability>
+            <requirements>
+                <property dataType="IFCPOSITIVELENGTHMEASURE" cardinality="required" instructions="ύψος κουπαστής από τελικό δάπεδο (≥ 1,00, Κ-060): έλεγχος κάγκελων ΚΑΓ-01 και πίνακας κάγκελων">
+                    <propertySet>
+                        <simpleValue>Pset_RailingCommon</simpleValue>
+                    </propertySet>
+                    <baseName>
+                        <simpleValue>Height</simpleValue>
+                    </baseName>
+                </property>
+            </requirements>
+        </specification>
     </specifications>
 </ids>

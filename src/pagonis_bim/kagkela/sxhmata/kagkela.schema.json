@@ -1,0 +1,103 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pagonis-bim/kagkela.schema.json",
+  "title": "Έλεγχος κάγκελων από το IFC (ΚΑΓ-01)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["ekdosi_sxhmatos", "prosarmogeas", "pigi_ifc", "oria", "synopsi", "kagkela", "anafores"],
+  "$defs": {
+    "mikos": {"type": ["number", "null"]}
+  },
+  "properties": {
+    "ekdosi_sxhmatos": {"const": 1},
+    "prosarmogeas": {"type": "string"},
+    "pigi_ifc": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["arxeio", "bytes", "md5", "sha256", "sxhma", "anatheorisi"],
+      "properties": {
+        "arxeio": {"type": "string"},
+        "bytes": {"type": "integer", "minimum": 0},
+        "md5": {"type": "string", "pattern": "^[0-9a-f]{32}$"},
+        "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "sxhma": {"type": "string"},
+        "anatheorisi": {"type": ["string", "null"]}
+      }
+    },
+    "oria": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ypsos_min_m", "keno_max_m", "kato_systasi_m", "skali_m"],
+      "properties": {
+        "ypsos_min_m": {"type": "number"},
+        "keno_max_m": {"type": "number"},
+        "kato_systasi_m": {"type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2},
+        "skali_m": {"type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2}
+      }
+    },
+    "synopsi": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kagkela", "me_sfalma", "sfalmata", "proeidopoiiseis"],
+      "properties": {
+        "kagkela": {"type": "integer", "minimum": 0},
+        "me_sfalma": {"type": "integer", "minimum": 0},
+        "sfalmata": {"type": "integer", "minimum": 0},
+        "proeidopoiiseis": {"type": "integer", "minimum": 0}
+      }
+    },
+    "kagkela": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "global_id", "onoma", "orofos", "predefined_type", "typos", "pset_ypsos", "meri", "kommatia", "mikos_m",
+          "epifaneia_z_m", "ypsos_m", "ypsos_apo_ffl_m", "kato_keno_min_m", "kato_keno_max_m",
+          "keno_plirosis_max_m", "evrimata"
+        ],
+        "properties": {
+          "global_id": {"type": "string"},
+          "onoma": {"type": ["string", "null"]},
+          "orofos": {"type": ["string", "null"]},
+          "predefined_type": {"type": ["string", "null"]},
+          "typos": {"type": ["string", "null"]},
+          "pset_ypsos": {"$ref": "#/$defs/mikos"},
+          "meri": {"type": "object", "additionalProperties": {"type": "integer", "minimum": 1}},
+          "kommatia": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["orizontio", "katakoryfo", "plirosi", "allo"],
+            "properties": {
+              "orizontio": {"type": "integer", "minimum": 0},
+              "katakoryfo": {"type": "integer", "minimum": 0},
+              "plirosi": {"type": "integer", "minimum": 0},
+              "allo": {"type": "integer", "minimum": 0}
+            }
+          },
+          "mikos_m": {"$ref": "#/$defs/mikos"},
+          "epifaneia_z_m": {"$ref": "#/$defs/mikos"},
+          "ypsos_m": {"$ref": "#/$defs/mikos"},
+          "ypsos_apo_ffl_m": {"$ref": "#/$defs/mikos"},
+          "kato_keno_min_m": {"$ref": "#/$defs/mikos"},
+          "kato_keno_max_m": {"$ref": "#/$defs/mikos"},
+          "keno_plirosis_max_m": {"$ref": "#/$defs/mikos"},
+          "evrimata": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["kodikos", "varytita", "keimeno"],
+              "properties": {
+                "kodikos": {"type": "string", "pattern": "^KAG-[A-Z-]+$"},
+                "varytita": {"enum": ["sfalma", "proeidopoiisi"]},
+                "keimeno": {"type": "string"}
+              }
+            }
+          }
+        }
+      }
+    },
+    "anafores": {"type": "array", "items": {"type": "string"}}
+  }
+}

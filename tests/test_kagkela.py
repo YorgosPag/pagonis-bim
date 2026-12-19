@@ -1,0 +1,299 @@
+"""ΚΑΓ-01: έλεγχος κάγκελων από συνθετικό IFC (πλάκα, μάρμαρο ποδιάς, κάγκελα ως ενιαίο mesh ή με μέρη)."""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+import ifcopenshell
+import ifcopenshell.api.aggregate
+import ifcopenshell.api.context
+import ifcopenshell.api.geometry
+import ifcopenshell.api.project
+import ifcopenshell.api.pset
+import ifcopenshell.api.root
+import ifcopenshell.api.spatial
+import ifcopenshell.api.type
+import ifcopenshell.api.unit
+import pytest
+
+from pagonis_bim.cli import main
+from pagonis_bim.kagkela import ARXEIO, elegxos, epikyrosi, grapse, md_bytes
+
+Kouti = tuple[float, float, float, float, float, float]  # x0, y0, z0, x1, y1, z1 (m)
+
+_OPSEIS = [(0, 1, 2, 3), (4, 7, 6, 5), (0, 4, 5, 1), (1, 5, 6, 2), (2, 6, 7, 3), (3, 7, 4, 0)]
+
+
+def _korifes(k: Kouti) -> list[tuple[float, float, float]]:
+    x0, y0, z0, x1, y1, z1 = k
+    return [(x, y, z) for z in (z0, z1) for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y1))]
+
+
+def _mesh(koutia: list[Kouti]) -> tuple[list[Any], list[Any]]:
+    """Όλα τα κουτιά σε ΕΝΑ αντικείμενο αναπαράστασης (όπως η εξαγωγή από το C4D)."""
+    v: list[tuple[float, float, float]] = []
+    fa: list[tuple[int, ...]] = []
+    for k in koutia:
+        b = len(v)
+        v.extend(_korifes(k))
+        fa.extend(tuple(b + i for i in o) for o in _OPSEIS)
+    return [v], [fa]
+
+
+def kagkelo(
+    *,
+    y: float = 1.95,
+    x0: float = 0.0,
+    x1: float = 3.0,
+    z_kato: float = 0.07,
+    z_panw: float = 1.05,
+    vima: float = 0.10,
+    ravdos: float = 0.012,
+    endiamesi: float | None = None,
+) -> list[Kouti]:
+    """Κουπαστή 4×5 εκ., κάτω ράβδος 2×3 εκ. από z_kato, ράβδοι ανά `vima` (καθαρό = vima − ravdos)."""
+    koutia: list[Kouti] = [
+        (x0, y - 0.02, z_panw - 0.05, x1, y + 0.02, z_panw),
+        (x0, y - 0.01, z_kato, x1, y + 0.01, z_kato + 0.03),
+    ]
+    x = x0 + 0.05
+    while x + ravdos <= x1 - 0.04:
+        koutia.append((x, y - ravdos / 2, z_kato + 0.03, x + ravdos, y + ravdos / 2, z_panw - 0.05))
+        x += vima
+    if endiamesi is not None:
+        koutia.append((x0, y - 0.01, endiamesi, x1, y + 0.01, endiamesi + 0.03))
+    return koutia
+
+
+def ftiaxe(
+    diadromi: Path,
+    kagkela: dict[str, list[Kouti]],
+    *,
+    marmaro: bool = True,
+    domi: Callable[[Any, Any, Any], None] | None = None,
+) -> Path:
+    f = ifcopenshell.api.project.create_file(version="IFC4X3")
+    ergo = ifcopenshell.api.root.create_entity(f, ifc_class="IfcProject", name="KAG")
+    ifcopenshell.api.unit.assign_unit(f, length={"is_metric": True, "raw": "METERS"})
+    model = ifcopenshell.api.context.add_context(f, context_type="Model")
+    soma = ifcopenshell.api.context.add_context(
+        f, context_type="Model", context_identifier="Body", target_view="MODEL_VIEW", parent=model
+    )
+    ktirio = ifcopenshell.api.root.create_entity(f, ifc_class="IfcBuilding", name="K")
+    orofos = ifcopenshell.api.root.create_entity(f, ifc_class="IfcBuildingStorey", name="01")
+    orofos.Elevation = 0.0
+    ifcopenshell.api.aggregate.assign_object(f, products=[ktirio], relating_object=ergo)
+    ifcopenshell.api.aggregate.assign_object(f, products=[orofos], relating_object=ktirio)
+
+    def stoixeio(klasi: str, onoma: str, koutia: list[Kouti], **kw: Any) -> Any:
+        e = ifcopenshell.api.root.create_entity(f, ifc_class=klasi, name=onoma, **kw)
+        ifcopenshell.api.spatial.assign_container(f, products=[e], relating_structure=orofos)
+        ifcopenshell.api.geometry.edit_object_placement(f, product=e)
+        v, fa = _mesh(koutia)
+        rep = ifcopenshell.api.geometry.add_mesh_representation(f, context=soma, vertices=v, faces=fa)
+        ifcopenshell.api.geometry.assign_representation(f, product=e, representation=rep)
+        return e
+
+    stoixeio("IfcSlab", "Plaka", [(-1.0, -1.0, -0.2, 5.0, 2.0, 0.0)], predefined_type="FLOOR")
+    if marmaro:
+        stoixeio("IfcCovering", "Marmaro", [(-1.0, 1.85, 0.0, 5.0, 2.0, 0.03)], predefined_type="COPING")
+    for onoma, koutia in kagkela.items():
+        r = stoixeio("IfcRailing", onoma, koutia, predefined_type="GUARDRAIL")
+        if domi is not None:
+            domi(f, r, soma)
+    p = diadromi / "kagkela.ifc"
+    f.write(str(p))
+    return p
+
+
+def _evr(g: dict[str, Any]) -> set[str]:
+    return {e["kodikos"] for e in g["evrimata"]}
+
+
+def _ena(tmp_path: Path, koutia: list[Kouti], **kw: Any) -> dict[str, Any]:
+    d = elegxos(ftiaxe(tmp_path, {"K1": koutia}, **kw)).dedomena
+    assert len(d["kagkela"]) == 1
+    g: dict[str, Any] = d["kagkela"][0]
+    return g
+
+
+def test_sosto_kagkelo_xoris_sfalma(tmp_path: Path) -> None:
+    g = _ena(tmp_path, kagkelo())
+    assert g["ypsos_m"] == pytest.approx(1.02)
+    assert g["epifaneia_z_m"] == pytest.approx(0.03)
+    assert g["kato_keno_min_m"] == pytest.approx(0.04)
+    assert g["kato_keno_max_m"] == pytest.approx(0.04)
+    assert g["keno_plirosis_max_m"] == pytest.approx(0.088)
+    assert g["mikos_m"] == pytest.approx(3.0)
+    assert g["ypsos_apo_ffl_m"] == pytest.approx(1.05)
+    assert g["kommatia"]["orizontio"] == 2
+    assert g["orofos"] == "01"
+    sfalmata = {e["kodikos"] for e in g["evrimata"] if e["varytita"] == "sfalma"}
+    assert sfalmata == set()
+    # η δομή (μέρη, τύπος, Pset) λείπει ακόμα: προειδοποιήσεις της φάσης 2
+    assert {"KAG-DOMI-MERI", "KAG-DOMI-TYPOS", "KAG-DOMI-YPSOS"} <= _evr(g)
+
+
+def test_xamilo_kagkelo(tmp_path: Path) -> None:
+    assert "KAG-YPSOS" in _evr(_ena(tmp_path, kagkelo(z_panw=0.95)))
+
+
+def test_kato_rabdos_akoumpa_sto_marmaro(tmp_path: Path) -> None:
+    g = _ena(tmp_path, kagkelo(z_kato=0.03))
+    assert g["kato_keno_min_m"] == pytest.approx(0.0)
+    assert "KAG-KATO-AKOUMPA" in _evr(g)
+
+
+def test_kato_keno_megalo(tmp_path: Path) -> None:
+    g = _ena(tmp_path, kagkelo(z_kato=0.18))
+    assert g["kato_keno_max_m"] == pytest.approx(0.15)
+    assert "KAG-KATO-MEGALO" in _evr(g)
+
+
+def test_kato_keno_ektos_systasis(tmp_path: Path) -> None:
+    g = _ena(tmp_path, kagkelo(z_kato=0.05))
+    assert "KAG-KATO-SYSTASI" in _evr(g)
+    assert not {"KAG-KATO-AKOUMPA", "KAG-KATO-MEGALO"} & _evr(g)
+
+
+def test_keno_rabdon_megalo(tmp_path: Path) -> None:
+    g = _ena(tmp_path, kagkelo(vima=0.15))
+    assert g["keno_plirosis_max_m"] == pytest.approx(0.138)
+    assert "KAG-KENO-RAVDON" in _evr(g)
+
+
+def test_mia_ravdos_leipei(tmp_path: Path) -> None:
+    """Ένα μεγάλο κενό στη μέση πιάνεται, ακόμα κι αν οι γειτονικές ράβδοι είναι κοντά στις διπλανές τους."""
+    koutia = [k for i, k in enumerate(kagkelo()) if i != 12]
+    assert "KAG-KENO-RAVDON" in _evr(_ena(tmp_path, koutia))
+
+
+def test_skali_anarrixisis(tmp_path: Path) -> None:
+    assert "KAG-SKALI" in _evr(_ena(tmp_path, kagkelo(endiamesi=0.30)))
+
+
+def test_xoris_marmaro_metra_apo_tin_plaka(tmp_path: Path) -> None:
+    g = _ena(tmp_path, kagkelo(), marmaro=False)
+    assert g["epifaneia_z_m"] == pytest.approx(0.0)
+    assert g["kato_keno_min_m"] == pytest.approx(0.07)
+
+
+def test_kagkelo_sto_plai_tis_plakas(tmp_path: Path) -> None:
+    """Κάγκελο έξω από την πλάκα (στήριξη στο πλάι): η επιφάνεια βρίσκεται 10 εκ. δίπλα."""
+    g = _ena(tmp_path, kagkelo(y=2.05), marmaro=False)
+    assert g["epifaneia_z_m"] == pytest.approx(0.0)
+
+
+def test_xoris_epifaneia(tmp_path: Path) -> None:
+    g = _ena(tmp_path, kagkelo(y=3.0), marmaro=False)
+    assert g["ypsos_m"] is None
+    assert "KAG-XORIS-EPIFANEIA" in _evr(g)
+
+
+def test_gonia_me_epikalypsi_kai_skalopati(tmp_path: Path) -> None:
+    """Κ-056: δύο κάτω ράβδοι σε γωνία, η μία πάνω στην άλλη (επικάλυψη + σκαλοπάτι)."""
+    koutia = [
+        (0.0, 1.93, 0.07, 1.0, 1.97, 0.10),
+        (0.97, 0.5, 0.075, 1.01, 1.97, 0.105),
+        (0.0, 1.93, 1.0, 1.0, 1.97, 1.05),
+    ]
+    g = _ena(tmp_path, koutia)
+    gonies = [e["keimeno"] for e in g["evrimata"] if e["kodikos"] == "KAG-GONIA"]
+    assert len(gonies) == 1 and "σκαλοπάτι" in gonies[0]
+    assert "KAG-XORIS-PLIROSI" in _evr(g)
+
+
+def test_gonia_me_falsogonia_xoris_evrima(tmp_path: Path) -> None:
+    """Δύο ράβδοι σε γωνία που απλώς ακουμπούν (καμία επικάλυψη επιφάνειας) → κανένα KAG-GONIA."""
+    koutia = [(0.0, 1.93, 0.07, 1.0, 1.97, 0.10), (1.0, 0.5, 0.07, 1.04, 1.97, 0.10)]
+    assert "KAG-GONIA" not in _evr(_ena(tmp_path, koutia))
+
+
+def test_eniaio_soma(tmp_path: Path) -> None:
+    """Ένα μόνο κουτί (π.χ. τοιχίο ως κάγκελο): ύψος από το περίγραμμα, προειδοποίηση KAG-ENIAIO."""
+    g = _ena(tmp_path, [(0.0, 1.9, 0.03, 0.2, 2.0, 1.10)])
+    assert "KAG-ENIAIO" in _evr(g)
+    assert g["ypsos_m"] == pytest.approx(1.07)
+
+
+def _domi_plires(f: Any, r: Any, soma: Any, ypsos: float = 1.02) -> None:
+    typos = ifcopenshell.api.root.create_entity(f, ifc_class="IfcRailingType", name="Ράβδοι-πλάι")
+    ifcopenshell.api.type.assign_type(f, related_objects=[r], relating_type=typos)
+    ps = ifcopenshell.api.pset.add_pset(f, product=typos, name="Pset_RailingCommon")
+    ifcopenshell.api.pset.edit_pset(f, pset=ps, properties={"Height": ypsos, "IsExternal": True})
+    meli = []
+    for onoma, eidos in (("Κουπαστή", "MEMBER"), ("Ορθοστάτης", "POST"), ("Ορθοστάτης 2", "POST")):
+        m = ifcopenshell.api.root.create_entity(f, ifc_class="IfcMember", name=onoma, predefined_type=eidos)
+        meli.append(m)
+    ifcopenshell.api.aggregate.assign_object(f, products=meli, relating_object=r)
+
+
+def test_plires_domi_xoris_proeidopoiiseis_domis(tmp_path: Path) -> None:
+    g = _ena(tmp_path, kagkelo(), domi=_domi_plires)
+    assert g["typos"] == "Ράβδοι-πλάι"
+    assert g["pset_ypsos"] == pytest.approx(1.02)
+    assert g["meri"] == {"IfcMember.MEMBER": 1, "IfcMember.POST": 2}
+    assert not any(k.startswith("KAG-DOMI") for k in _evr(g))
+
+
+def test_pset_ypsos_diaforetiko_apo_geometria(tmp_path: Path) -> None:
+    g = _ena(tmp_path, kagkelo(), domi=lambda f, r, s: _domi_plires(f, r, s, ypsos=1.10))
+    assert "KAG-DOMI-YPSOS" in _evr(g)
+
+
+def test_xoris_geometria(tmp_path: Path) -> None:
+    p = ftiaxe(tmp_path, {})
+    f = ifcopenshell.open(str(p))
+    r = ifcopenshell.api.root.create_entity(f, ifc_class="IfcRailing", name="Κενό")
+    f.write(str(p))
+    d = elegxos(p).dedomena
+    assert d["kagkela"][0]["onoma"] == r.Name
+    assert "KAG-XORIS-GEOMETRIA" in _evr(d["kagkela"][0])
+
+
+def test_xoris_kagkela(tmp_path: Path) -> None:
+    d = elegxos(ftiaxe(tmp_path, {})).dedomena
+    assert d["kagkela"] == []
+    assert d["anafores"] == ["KAG-XORIS: το IFC δεν έχει IfcRailing"]
+
+
+def test_idio_ifc_idia_bytes_kai_sxhma(tmp_path: Path) -> None:
+    p = ftiaxe(tmp_path, {"K1": kagkelo(), "K2": kagkelo(z_kato=0.0, y=1.5)})
+    a, b = elegxos(p, "P04"), elegxos(p, "P04")
+    assert a.periexomeno == b.periexomeno
+    assert epikyrosi(a.dedomena) == []
+    assert a.dedomena["pigi_ifc"]["anatheorisi"] == "P04"
+    assert a.dedomena["synopsi"]["kagkela"] == 2
+    assert a.dedomena["synopsi"]["me_sfalma"] == 1
+    assert epikyrosi({"ekdosi_sxhmatos": 2}) != []
+
+
+def test_md_kai_grapse(tmp_path: Path) -> None:
+    a = elegxos(ftiaxe(tmp_path, {"K|1": kagkelo(z_kato=0.03)}), "P04")
+    md = md_bytes(a).decode("utf-8")
+    assert "| K\\|1 | 01 | 1.020 | 0.000–0.000 |" in md
+    assert "✗ KAG-KATO-AKOUMPA" in md and "αναθεώρηση P04" in md
+    grammena = grapse(a, tmp_path / "exodos")
+    assert [p.name for p in grammena] == [ARXEIO, "kagkela.md", f"{ARXEIO}.sha256"]
+    assert json.loads(grammena[0].read_text(encoding="utf-8")) == a.dedomena
+    assert grammena[2].read_text(encoding="ascii").startswith(a.sha256)
+    with pytest.raises(ValueError, match="public"):
+        grapse(a, tmp_path / "public" / "x")
+
+
+def test_md_xoris_kagkela(tmp_path: Path) -> None:
+    md = md_bytes(elegxos(ftiaxe(tmp_path, {}))).decode("utf-8")
+    assert "KAG-XORIS" in md
+
+
+def test_cli(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    p = ftiaxe(tmp_path, {"K1": kagkelo(z_kato=0.03)})
+    assert main(["kagkela", str(p), str(tmp_path / "ex")]) == 0
+    out = capsys.readouterr().out
+    assert "κάγκελα 1" in out and "σφάλματα 1" in out
+    assert main(["kagkela", str(tmp_path / "den_yparxei.ifc"), str(tmp_path / "ex")]) == 2
+    with pytest.raises(FileNotFoundError):
+        elegxos(tmp_path / "den_yparxei.ifc")

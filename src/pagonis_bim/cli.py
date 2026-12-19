@@ -8,6 +8,7 @@ ids      <μοντέλο.ifc> <κανόνες.ids> <φάκελος εξόδου>
 emvada   <μοντέλο.ifc> <φάκελος εξόδου> [--anatheorisi P03]                          (ΕΜΒ-01)
 koufomata <μοντέλο.ifc> <φάκελος εξόδου> [--anatheorisi P03]                         (ΣΧΕ-02)
 sygkrisi <παλιό.ifc> <νέο.ifc> <φάκελος εξόδου>                                           (ΕΚΔ-01)
+limnasmata <μοντέλο.ifc> <φάκελος εξόδου> [--elaxisti-klisi %] [--anatheorisi P03]     (ΛΙΜ-01)
 tomi     <μοντέλο.ifc> (<ορισμός.json> | --axonas x|y --thesi μ --fora +|- --vathos μ) <φάκελος εξόδου>  (ΤΟΜ-02.1)
 """
 
@@ -28,6 +29,8 @@ from .ids import elegxos as ids_elegxos
 from .ids import grapse as ids_grapse
 from .koufomata import exagogi as koufomata_exagogi
 from .koufomata import grapse as koufomata_grapse
+from .limnasmata import exagogi as limnasmata_exagogi
+from .limnasmata import grapse as limnasmata_grapse
 from .mitroo.apothiki import FAKELOS_PROEPILOGI as MITROO_PROEPILOGI
 from .mitroo.entoles import prosthese_entoles
 from .roi import Plaisio, grapse_anafora, trexe_roi
@@ -180,6 +183,21 @@ def _sygkrisi(a: argparse.Namespace) -> int:
     return 0
 
 
+def _limnasmata(a: argparse.Namespace) -> int:
+    try:
+        apotelesma = limnasmata_exagogi(Path(a.ifc), a.anatheorisi, a.elaxisti_klisi)
+        grammena = limnasmata_grapse(apotelesma, Path(a.exodos))
+    except (OSError, ValueError) as e:
+        print(f"✗ limnasmata: {e}", file=sys.stderr)
+        return 2
+    d = apotelesma.dedomena
+    print(
+        f"{grammena[0].name}: στοιχεία {d['elegxthikan']} · ευρήματα {len(d['evrimata'])} · "
+        f"sha256 {apotelesma.sha256} → {grammena[0].parent}"
+    )
+    return 0
+
+
 def _tomi(a: argparse.Namespace) -> int:
     t0 = time.perf_counter()
     try:
@@ -255,6 +273,12 @@ def kataskevi_parser() -> argparse.ArgumentParser:
     g.add_argument("neo", help="η νέα έκδοση (.ifc)")
     g.add_argument("exodos", help="φάκελος εξόδου (ποτέ κάτω από public)")
     g.set_defaults(synartisi=_sygkrisi)
+    li = sub.add_parser("limnasmata", help="κλίσεις και λιμνάσματα εκτεθειμένων επιφανειών από το IFC (ΛΙΜ-01)")
+    li.add_argument("ifc", help="το μοντέλο (.ifc)")
+    li.add_argument("exodos", help="φάκελος εξόδου (ποτέ κάτω από public)")
+    li.add_argument("--elaxisti-klisi", type=float, default=1.5, help="ελάχιστη κλίση σε %% (προεπιλογή 1,5)")
+    li.add_argument("--anatheorisi", help="π.χ. P03 (γράφεται στο pigi_ifc)")
+    li.set_defaults(synartisi=_limnasmata)
     t = sub.add_parser("tomi", help="κατακόρυφη τομή IFC → DXF / SVG / JSON, layers Κ-036 (ΤΟΜ-02.1)")
     t.add_argument("ifc", help="το μοντέλο (.ifc)")
     t.add_argument(

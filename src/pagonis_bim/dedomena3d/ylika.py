@@ -209,6 +209,10 @@ def taxinomisi_stoixeiou(el: Any) -> list[dict[str, Any]]:
         thesi.append(("typos", typos, None))
     yl = uel.get_material(el, should_skip_usage=False)
     if yl is not None:
+        if yl.is_a("IfcMaterialLayerSetUsage"):
+            yl = yl.ForLayerSet  # η ταξινόμηση δένεται στο σύνολο, όχι στο usage
+        elif yl.is_a("IfcMaterialProfileSetUsage"):
+            yl = yl.ForProfileSet
         if not yl.is_a("IfcMaterial"):
             thesi.append(("synolo_ylikon", yl, None))  # σύνολο υλικών: ο κωδικός αφορά όλο το στοιχείο
         thesi.extend(("yliko", m, m) for m in uel.get_materials(el))

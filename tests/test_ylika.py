@@ -347,7 +347,8 @@ def test_synolo_kodikos_se_stoixeio_kai_yliko_metraei_ogkou_mia_fora() -> None:
     assert {e["kodikos"]: e["ogkos_m3"] for e in yl.synolo(s)["ana_taxinomisi"]} == {"EF": 3.0}
 
 
-def test_taxinomisi_se_synolo_ylikon_apo_synolo_ylikon() -> None:
+@pytest.mark.parametrize("typos", ["IfcMaterialLayerSet", "IfcMaterialLayerSetUsage"])
+def test_taxinomisi_se_synolo_ylikon_apo_synolo_ylikon(typos: str) -> None:
     f = ifcopenshell.api.project.create_file(version="IFC4X3")
     ifcopenshell.api.root.create_entity(f, ifc_class="IfcProject", name="M")
     toichos = ifcopenshell.api.root.create_entity(f, ifc_class="IfcWall", name="T")
@@ -356,7 +357,7 @@ def test_taxinomisi_se_synolo_ylikon_apo_synolo_ylikon() -> None:
         ifcopenshell.api.material.add_layer(
             f, layer_set=s, material=ifcopenshell.api.material.add_material(f, name=onoma)
         )
-    ifcopenshell.api.material.assign_material(f, products=[toichos], type="IfcMaterialLayerSet", material=s)
+    ifcopenshell.api.material.assign_material(f, products=[toichos], type=typos, material=s)
     sy = f.createIfcClassification(Name="U", Edition="1")
     ref = f.createIfcClassificationReference(Identification="EF", Name="w", ReferencedSource=sy)
     f.createIfcExternalReferenceRelationship(RelatingReference=ref, RelatedResourceObjects=[s])

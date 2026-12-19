@@ -364,6 +364,33 @@ def test_taxinomisi_se_synolo_ylikon_apo_synolo_ylikon(typos: str) -> None:
     assert [(x["apo"], x["yliko"]) for x in yl.taxinomisi_stoixeiou(toichos)] == [("synolo_ylikon", None)]
 
 
+@pytest.mark.parametrize(
+    ("klasi", "set_type", "typos"),
+    [
+        ("IfcBeam", "IfcMaterialProfileSet", "IfcMaterialProfileSet"),
+        ("IfcBeam", "IfcMaterialProfileSet", "IfcMaterialProfileSetUsage"),
+        ("IfcColumn", "IfcMaterialConstituentSet", "IfcMaterialConstituentSet"),
+    ],
+)
+def test_taxinomisi_se_synolo_profil_kai_constituent(klasi: str, set_type: str, typos: str) -> None:
+    f = ifcopenshell.api.project.create_file(version="IFC4X3")
+    ifcopenshell.api.root.create_entity(f, ifc_class="IfcProject", name="M")
+    stoixeio = ifcopenshell.api.root.create_entity(f, ifc_class=klasi, name="Δ")
+    s = ifcopenshell.api.material.add_material_set(f, name="Σ", set_type=set_type)
+    for onoma in ("Α", "Β"):
+        yliko = ifcopenshell.api.material.add_material(f, name=onoma)
+        if set_type == "IfcMaterialProfileSet":
+            prof = f.createIfcRectangleProfileDef("AREA", onoma, None, 0.3, 0.5)
+            ifcopenshell.api.material.add_profile(f, profile_set=s, material=yliko, profile=prof)
+        else:
+            ifcopenshell.api.material.add_constituent(f, constituent_set=s, material=yliko)
+    ifcopenshell.api.material.assign_material(f, products=[stoixeio], type=typos, material=s)
+    sy = f.createIfcClassification(Name="U", Edition="1")
+    ref = f.createIfcClassificationReference(Identification="EF", Name="w", ReferencedSource=sy)
+    f.createIfcExternalReferenceRelationship(RelatingReference=ref, RelatedResourceObjects=[s])
+    assert [(x["apo"], x["yliko"]) for x in yl.taxinomisi_stoixeiou(stoixeio)] == [("synolo_ylikon", None)]
+
+
 def test_synolo_kodikos_se_synolo_ylikon_pairnei_ogkou_olou_tou_stoixeiou() -> None:
     taxin = [
         {

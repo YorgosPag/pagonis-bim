@@ -50,7 +50,7 @@
         "ekdosi": {"type": ["string", "null"]},
         "kodikos": {"type": ["string", "null"]},
         "titlos": {"type": ["string", "null"]},
-        "apo": {"enum": ["stoixeio", "typos", "yliko"], "description": "πού είναι δεμένη η ταξινόμηση"},
+        "apo": {"enum": ["stoixeio", "typos", "yliko", "synolo_ylikon"], "description": "πού είναι δεμένη η ταξινόμηση"},
         "yliko": {"type": ["string", "null"], "description": "όνομα υλικού όταν apo = yliko"},
         "yliko_kategoria": {"type": ["string", "null"], "description": "Category του υλικού όταν apo = yliko"}
       }

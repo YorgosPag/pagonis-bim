@@ -5,8 +5,9 @@
 - «limnasma»: ομάδα τριγώνων (ίδιο ύψος) απ' όπου το νερό δεν βρίσκει έξοδο: ούτε χαμηλότερο γειτονικό τρίγωνο,
   ούτε ελεύθερη ακμή (ακμή χωρίς γειτονικό τρίγωνο ή με επιφάνεια που πέφτει προς τα κάτω = στάξιμο),
   ούτε σχάρα / σιφώνι (IfcWasteTerminal) στο ύψος και πάνω στην ομάδα (όχι απλώς στην ίδια κάτοψη).
-Το «vathos_mm» είναι ΑΝΩ ΟΡΙΟ: από το χαμηλότερο τρίγωνο ως την κορυφή του χαμηλότερου στηθαίου.
   Ακμή με επιφάνεια που ανεβαίνει (στηθαίο) είναι κλειστή.
+Το «vathos_mm» είναι ΑΝΩ ΟΡΙΟ: από το χαμηλότερο τρίγωνο ως την κορυφή του χαμηλότερου στηθαίου.
+Ύψος σχάρας: το πάνω όριο της γεωμετρίας της (κόσμος)· χωρίς γεωμετρία, η αρχή του ObjectPlacement.
 Όριο: στηθαία που είναι ξεχωριστά στοιχεία δεν φαίνονται από το στοιχείο της πλάκας (ελεύθερη ακμή).
 Ίδιο IFC ⇒ ίδια bytes (σταθερή σειρά, καμία ώρα εκτέλεσης).
 """
@@ -291,11 +292,18 @@ def _trigona(f: Any, stoixeia: list[Any]) -> dict[int, list[Trigono]]:
 
 
 def _apoleies(f: Any, kl_m: float) -> list[tuple[float, float, float]]:
+    """(x, y, z) κάθε σχάρας σε μέτρα: x, y από τη θέση της, z = πάνω όριο της γεωμετρίας (αλλιώς η θέση)."""
+    sxares = sorted(f.by_type("IfcWasteTerminal"), key=lambda x: str(x.GlobalId))
+    geometria = _trigona(f, sxares)
     ap = []
-    for e in sorted(f.by_type("IfcWasteTerminal"), key=lambda x: str(x.GlobalId)):
+    for e in sxares:
         if getattr(e, "ObjectPlacement", None) is not None:
             m = upl.get_local_placement(e.ObjectPlacement)
-            ap.append((float(m[0][3]) * kl_m, float(m[1][3]) * kl_m, float(m[2][3]) * kl_m))
+            z = float(m[2][3]) * kl_m
+            tr = geometria.get(e.id())
+            if tr:
+                z = max(p[2] for t in tr for p in t)
+            ap.append((float(m[0][3]) * kl_m, float(m[1][3]) * kl_m, z))
     return ap
 
 

@@ -96,7 +96,16 @@ def _orofos(el: Any) -> Any | None:
     for _ in range(8):
         if o is None or o.is_a("IfcBuildingStorey"):
             return o
-        o = uel.get_container(o) or uel.get_aggregate(o)
+        nxt = uel.get_container(o) or uel.get_aggregate(o)
+        o = nxt if nxt is not None else (_tixos_anoigmatos(o) if o is el else None)
+    return None
+
+
+def _tixos_anoigmatos(el: Any) -> Any | None:
+    """Κούφωμα χωρίς άμεσο container: μέσω FillsVoids → IfcOpeningElement → VoidsElements → τοίχος."""
+    for r in getattr(el, "FillsVoids", ()) or ():
+        for v in getattr(r.RelatingOpeningElement, "VoidsElements", ()) or ():
+            return v.RelatingBuildingElement
     return None
 
 
@@ -110,16 +119,27 @@ def _xoros(el: Any) -> str | None:
 
 
 def _fylla(el: Any, klasi: str) -> int | None:
+    """Φύλλα: τα δικά του του στοιχείου (override)· αλλιώς του τύπου. Ποτέ άθροισμα και των δύο."""
     onoma = f"{klasi}PanelProperties"
     typos = uel.get_type(el)
-    proerxomena = list(getattr(typos, "HasPropertySets", None) or []) if typos is not None else []
-    proerxomena += [
+    apo_stoixeio = [
         r.RelatingPropertyDefinition
         for r in getattr(el, "IsDefinedBy", ()) or ()
         if hasattr(r, "RelatingPropertyDefinition")
     ]
-    n = sum(1 for p in proerxomena if p is not None and p.is_a(onoma))
-    return n or None
+    apo_typo = list(getattr(typos, "HasPropertySets", None) or []) if typos is not None else []
+    for lista in (apo_stoixeio, apo_typo):
+        n = sum(1 for p in lista if p is not None and p.is_a(onoma))
+        if n:
+            return n
+    return None
+
+
+def _z_stathmis(orofos: Any) -> float | None:
+    """Απόλυτο z του ορόφου (θέση του), αλλιώς το Elevation· σε μονάδες του αρχείου."""
+    if getattr(orofos, "ObjectPlacement", None) is not None:
+        return float(upl.get_local_placement(orofos.ObjectPlacement)[2][3])
+    return None if orofos.Elevation is None else float(orofos.Elevation)
 
 
 def _fora(operation_type: str | None) -> str | None:
@@ -148,9 +168,10 @@ def _grammi(el: Any, kl_m: float, anafores: list[str]) -> dict[str, Any]:
     platos = getattr(el, "OverallWidth", None)
     ypsos = getattr(el, "OverallHeight", None)
     podia = prekoi = None
-    if getattr(el, "ObjectPlacement", None) is not None and orofos is not None and orofos.Elevation is not None:
+    z_or = None if orofos is None else _z_stathmis(orofos)
+    if getattr(el, "ObjectPlacement", None) is not None and z_or is not None:
         z = float(upl.get_local_placement(el.ObjectPlacement)[2][3])
-        podia = _m((z - float(orofos.Elevation)) * kl_m)
+        podia = _m((z - z_or) * kl_m)
         if ypsos is not None:
             prekoi = _m(podia + float(ypsos) * kl_m)
     operation = getattr(el, "OperationType", None) if klasi == "IfcDoor" else getattr(el, "PartitioningType", None)
@@ -217,13 +238,18 @@ def _keli(x: Any) -> str:
     return "" if x is None else (f"{x:.3f}".rstrip("0").rstrip(".") if isinstance(x, float) else str(x))
 
 
+def _asfalis(keli: str) -> str:
+    """OWASP CSV Injection: κελί που αρχίζει με = + - @ παίρνει μπροστά «'» (μόνο στο CSV)."""
+    return "'" + keli if keli[:1] in ("=", "+", "-", "@") else keli
+
+
 def csv_bytes(a: Apotelesma) -> bytes:
     """CSV UTF-8 με BOM (για το Excel), κενό κελί = λείπει από το IFC."""
     s = io.StringIO()
     w = csv.writer(s, lineterminator="\n")
     w.writerow(STILES)
     for g in a.dedomena["koufomata"]:
-        w.writerow([_keli(g[k]) for k in STILES])
+        w.writerow([_asfalis(_keli(g[k])) if isinstance(g[k], str) else _keli(g[k]) for k in STILES])
     return b"\xef\xbb\xbf" + s.getvalue().encode("utf-8")
 
 

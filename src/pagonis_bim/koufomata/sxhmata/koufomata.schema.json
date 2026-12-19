@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pagonis-bim/koufomata.schema.json",
+  "title": "Πίνακας κουφωμάτων από το IFC (ΣΧΕ-02)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["ekdosi_sxhmatos", "prosarmogeas", "pigi_ifc", "stiles", "koufomata", "anafores"],
+  "properties": {
+    "ekdosi_sxhmatos": {"const": 1},
+    "prosarmogeas": {"type": "string"},
+    "pigi_ifc": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["arxeio", "bytes", "md5", "sha256", "sxhma", "anatheorisi"],
+      "properties": {
+        "arxeio": {"type": "string"},
+        "bytes": {"type": "integer", "minimum": 0},
+        "md5": {"type": "string", "pattern": "^[0-9a-f]{32}$"},
+        "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "sxhma": {"type": "string"},
+        "anatheorisi": {"type": ["string", "null"]}
+      }
+    },
+    "stiles": {"type": "array", "items": {"type": "string"}, "minItems": 1},
+    "koufomata": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "global_id", "klasi", "kodikos", "typos", "orofos", "xoros", "platos_m", "ypsos_m",
+          "podia_m", "prekoi_m", "fylla", "operation_type", "fora", "yliko_plaisiou", "yalopinakas"
+        ],
+        "properties": {
+          "global_id": {"type": "string"},
+          "klasi": {"enum": ["IfcDoor", "IfcWindow"]},
+          "kodikos": {"type": ["string", "null"], "description": "Tag, αλλιώς Name"},
+          "typos": {"type": ["string", "null"]},
+          "orofos": {"type": ["string", "null"]},
+          "xoros": {"type": ["string", "null"], "description": "από IfcRelSpaceBoundary· null αν δεν υπάρχει"},
+          "platos_m": {"type": ["number", "null"]},
+          "ypsos_m": {"type": ["number", "null"]},
+          "podia_m": {"type": ["number", "null"], "description": "κάτω όριο από τη στάθμη (Elevation) του ορόφου"},
+          "prekoi_m": {"type": ["number", "null"], "description": "πάνω όριο από τη στάθμη του ορόφου"},
+          "fylla": {"type": ["integer", "null"], "description": "πλήθος IfcDoor/WindowPanelProperties"},
+          "operation_type": {"type": ["string", "null"]},
+          "fora": {"enum": ["aristera", "dexia", null]},
+          "yliko_plaisiou": {"type": ["string", "null"]},
+          "yalopinakas": {"type": ["string", "null"]}
+        }
+      }
+    },
+    "anafores": {"type": "array", "items": {"type": "string"}}
+  }
+}

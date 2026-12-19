@@ -147,6 +147,10 @@ Draft 2020-12 (`sxhmata/`), έκδοση **`ekdosi_ylikon`** κατά Semantic V
 `IfcDoor/WindowLiningProperties`· τα καλύπτει η αναφορά του ΔΕΔ-02 (`ylika`).
 **Αλλαγή μόνο με PR** (το `.ids` δεν αλλάζει με το χέρι εκτός PR)· τεστ: `tests/test_ids_ergou.py`.
 
+## Πίνακας κουφωμάτων (ΣΧΕ-02, φάση 1)
+
+`python -m pagonis_bim koufomata <μοντέλο.ifc> <φάκελος> [--anatheorisi P03]` → `koufomata.json` (σχήμα, sha256), `.csv` (UTF-8 με BOM), `.dxf` (πίνακας, στυλ GR-ARIAL) και `.svg` προεπισκόπηση. Μία γραμμή ανά `IfcDoor` / `IfcWindow`: κωδικός (Tag / Name), τύπος, όροφος, χώρος (από `IfcRelSpaceBoundary`), πλάτος × ύψος, ποδιά / πρέκι από τη στάθμη του ορόφου, φύλλα, `OperationType` / `PartitioningType`, φορά, υλικό πλαισίου, υαλοπίνακας, GlobalId. Ό,τι λείπει από το IFC μένει κενό και γράφεται στις `anafores` (`KOUFOMA-LEIPEI`)· ποτέ εικασία. Σύμβολα ανά κλίμακα (Κ-082) και PDF: επόμενη φάση.
+
 ## Εμβαδά με ρητό ορισμό (ΕΜΒ-01)
 `python -m pagonis_bim emvada <μοντέλο.ifc> <φάκελος>` γράφει `emvada.json` (+ `.sha256`, σχήμα Draft 2020-12 στο
 `src/pagonis_bim/emvada/sxhmata/`, ίδιο IFC ⇒ ίδια bytes). Κάθε τιμή φέρει ένα πεδίο `orismos` από **κλειστή λίστα**:

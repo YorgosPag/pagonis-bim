@@ -6,6 +6,7 @@ mitroo   metafora | paragogi | elegxos  ·  kanonas neos --prosxedio <πρόχε
 dedomena3d <μοντέλο.ifc> <φάκελος εξόδου> [--anatheorisi P03]                       (ΣΥΓ-Δ)
 ids      <μοντέλο.ifc> <κανόνες.ids> <φάκελος εξόδου> [--anatheorisi P03]           (ΣΥΓ-09)
 emvada   <μοντέλο.ifc> <φάκελος εξόδου> [--anatheorisi P03]                          (ΕΜΒ-01)
+koufomata <μοντέλο.ifc> <φάκελος εξόδου> [--anatheorisi P03]                         (ΣΧΕ-02)
 tomi     <μοντέλο.ifc> (<ορισμός.json> | --axonas x|y --thesi μ --fora +|- --vathos μ) <φάκελος εξόδου>  (ΤΟΜ-02.1)
 """
 
@@ -24,6 +25,8 @@ from .emvada import exagogi as emvada_exagogi
 from .emvada import grapse as emvada_grapse
 from .ids import elegxos as ids_elegxos
 from .ids import grapse as ids_grapse
+from .koufomata import exagogi as koufomata_exagogi
+from .koufomata import grapse as koufomata_grapse
 from .mitroo.apothiki import FAKELOS_PROEPILOGI as MITROO_PROEPILOGI
 from .mitroo.entoles import prosthese_entoles
 from .roi import Plaisio, grapse_anafora, trexe_roi
@@ -144,6 +147,21 @@ def _emvada(a: argparse.Namespace) -> int:
     return 0
 
 
+def _koufomata(a: argparse.Namespace) -> int:
+    try:
+        apotelesma = koufomata_exagogi(Path(a.ifc), a.anatheorisi)
+        grammena = koufomata_grapse(apotelesma, Path(a.exodos))
+    except (OSError, ValueError) as e:
+        print(f"✗ koufomata: {e}", file=sys.stderr)
+        return 2
+    d = apotelesma.dedomena
+    print(
+        f"{grammena[0].name}: κουφώματα {len(d['koufomata'])} · αναφορές {len(d['anafores'])} · "
+        f"sha256 {apotelesma.sha256} → {grammena[0].parent}"
+    )
+    return 0
+
+
 def _tomi(a: argparse.Namespace) -> int:
     t0 = time.perf_counter()
     try:
@@ -209,6 +227,11 @@ def kataskevi_parser() -> argparse.ArgumentParser:
     e.add_argument("exodos", help="φάκελος εξόδου (ποτέ κάτω από public)")
     e.add_argument("--anatheorisi", help="π.χ. P03 (γράφεται στο pigi_ifc)")
     e.set_defaults(synartisi=_emvada)
+    k = sub.add_parser("koufomata", help="πίνακας κουφωμάτων από το IFC → JSON / CSV / DXF / SVG (ΣΧΕ-02)")
+    k.add_argument("ifc", help="το μοντέλο (.ifc)")
+    k.add_argument("exodos", help="φάκελος εξόδου (ποτέ κάτω από public)")
+    k.add_argument("--anatheorisi", help="π.χ. P03 (γράφεται στο pigi_ifc)")
+    k.set_defaults(synartisi=_koufomata)
     t = sub.add_parser("tomi", help="κατακόρυφη τομή IFC → DXF / SVG / JSON, layers Κ-036 (ΤΟΜ-02.1)")
     t.add_argument("ifc", help="το μοντέλο (.ifc)")
     t.add_argument(

@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/YorgosPag/pagonis-bim/ylika_synolo.schema.json",
+  "title": "Συγκεντρωτικό υλικών και ποσοτήτων του κτιρίου (ylika_synolo.json)",
+  "description": "ΔΕΔ-02. Ανά υλικό, ανά κωδικό ταξινόμησης και ανά ποσότητα Qto: άθροισμα σε SI (m, m2, m3, kg) και τα GlobalId που το αποτελούν, ώστε κάθε αριθμός να ανιχνεύεται στο στοιχείο. Έκδοση σχήματος κατά Semantic Versioning (ekdosi_ylikon)· αλλαγή που σπάει αναγνώστες = νέα μείζων έκδοση.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["ekdosi_sxhmatos", "ekdosi_ylikon", "pigi_ifc_md5", "monades", "ana_yliko", "ana_taxinomisi", "ana_posotita"],
+  "properties": {
+    "ekdosi_sxhmatos": {"const": 1},
+    "ekdosi_ylikon": {"type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$", "description": "έκδοση σχήματος υλικών / ποσοτήτων κατά Semantic Versioning (Κ-089)"},
+    "pigi_ifc_md5": {"type": "string", "pattern": "^[0-9a-f]{32}$"},
+    "monades": {"type": "string"},
+    "ana_yliko": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["yliko", "kategoria", "ogkos_m3", "emvado_m2", "stoixeia"],
+        "properties": {
+          "yliko": {"type": "string"},
+          "kategoria": {"type": ["string", "null"]},
+          "ogkos_m3": {"type": "number"},
+          "emvado_m2": {"type": "number"},
+          "stoixeia": {"type": "array", "items": {"$ref": "#/$defs/global_id"}}
+        }
+      }
+    },
+    "ana_taxinomisi": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["systima", "ekdosi", "kodikos", "titlos", "ogkos_m3", "stoixeia"],
+        "properties": {
+          "systima": {"type": ["string", "null"]},
+          "ekdosi": {"type": ["string", "null"]},
+          "kodikos": {"type": ["string", "null"]},
+          "titlos": {"type": ["string", "null"]},
+          "ogkos_m3": {"type": "number"},
+          "stoixeia": {"type": "array", "items": {"$ref": "#/$defs/global_id"}}
+        }
+      }
+    },
+    "ana_posotita": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["klasi", "qto", "posotita", "monada", "synolo", "stoixeia"],
+        "properties": {
+          "klasi": {"type": "string", "pattern": "^Ifc[A-Za-z0-9]+$"},
+          "qto": {"type": "string"},
+          "posotita": {"type": "string"},
+          "monada": {"enum": ["m", "m2", "m3", "kg", "count"]},
+          "synolo": {"type": "number"},
+          "stoixeia": {"type": "array", "items": {"$ref": "#/$defs/global_id"}}
+        }
+      }
+    }
+  },
+  "$defs": {
+    "global_id": {"type": "string", "pattern": "^[0-9A-Za-z_$]{22}$"}
+  }
+}

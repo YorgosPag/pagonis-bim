@@ -239,8 +239,8 @@ def _keli(x: Any) -> str:
 
 
 def _asfalis(keli: str) -> str:
-    """OWASP CSV Injection: κελί που αρχίζει με = + - @ παίρνει μπροστά «'» (μόνο στο CSV)."""
-    return "'" + keli if keli[:1] in ("=", "+", "-", "@") else keli
+    """OWASP CSV Injection: κελί που αρχίζει με = + - @ tab ή CR παίρνει μπροστά «'» (μόνο στο CSV)."""
+    return "'" + keli if keli[:1] in ("=", "+", "-", "@", "\t", "\r") else keli
 
 
 def csv_bytes(a: Apotelesma) -> bytes:

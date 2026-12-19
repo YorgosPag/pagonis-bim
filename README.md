@@ -153,7 +153,7 @@ Draft 2020-12 (`sxhmata/`), έκδοση **`ekdosi_ylikon`** κατά Semantic V
 
 ### Σύγκριση εκδόσεων IFC (ΕΚΔ-01)
 
-`python -m pagonis_bim sygkrisi <παλιό.ifc> <νέο.ifc> <φάκελος>` → `sygkrisi.json` (σχήμα, sha256). Ανά `IfcElement` κατά GlobalId: `neo` / `diagrafike` / `allaxe`, με είδος αλλαγής `geometria` (τοπικά τρίγωνα, χιλιοστά), `topothetisi` (πίνακας θέσης), `idiotites` (Pset/Qto + βασικά γνωρίσματα), `ylika` (υλικό / στρώσεις) και sha256 πριν / μετά. Σύνοψη ανά όροφο και κλάση. Ίδιο IFC ⇒ μηδέν αλλαγές· ίδια είσοδος ⇒ ίδια bytes. Τα IFC μένουν μόνο για ανάγνωση· η έξοδος δεν γράφεται κάτω από `public`.
+`python -m pagonis_bim sygkrisi <παλιό.ifc> <νέο.ifc> <φάκελος>` → `sygkrisi.json` (σχήμα, sha256). Ανά `IfcElement` κατά GlobalId: `neo` / `diagrafike` / `allaxe`, με είδος αλλαγής `geometria` (τοπικά τρίγωνα, χιλιοστά), `topothetisi` (πίνακας θέσης), `idiotites` (Pset/Qto + βασικά γνωρίσματα), `ylika` (υλικό / στρώσεις) και sha256 πριν / μετά. Σύνοψη ανά όροφο και κλάση. Ίδιο IFC ⇒ μηδέν αλλαγές· ίδια είσοδος ⇒ ίδια bytes. Συγκρίνονται τα `IfcElement` (όχι τα ανοίγματα `IfcFeatureElement`: η αλλαγή τους φαίνεται στον τοίχο-φορέα) και οι `IfcSpace`. Γνωστός περιορισμός: η γεωμετρία συγκρίνει τριγωνισμό· επανεξαγωγή που τριγωνίζει αλλιώς το ίδιο σχήμα δείχνει «geometria» χωρίς πραγματική αλλαγή. Τα IFC μένουν μόνο για ανάγνωση· η έξοδος δεν γράφεται κάτω από `public`.
 
 ## Εμβαδά με ρητό ορισμό (ΕΜΒ-01)
 `python -m pagonis_bim emvada <μοντέλο.ifc> <φάκελος>` γράφει `emvada.json` (+ `.sha256`, σχήμα Draft 2020-12 στο

@@ -22,7 +22,7 @@ import ifcopenshell.util.unit as uun
 import numpy as np
 
 ANOCHI_PACHOUS_M = 0.002  # διαφορά πάχους στρώσεων / γεωμετρίας πάνω από 2 mm ⇒ γραμμή αναφοράς
-SEMVER = "1.1.0"  # έκδοση σχήματος υλικών / ποσοτήτων (Κ-089): αλλαγή που σπάει αναγνώστες = νέα μείζων
+SEMVER = "1.2.0"  # έκδοση σχήματος υλικών / ποσοτήτων (Κ-089): αλλαγή που σπάει αναγνώστες = νέα μείζων
 
 # κλάση → τυπικό σύνολο ποσοτήτων του IFC 4.3
 QTO_ANA_KLASI: dict[str, str] = {
@@ -209,7 +209,8 @@ def taxinomisi_stoixeiou(el: Any) -> list[dict[str, Any]]:
         thesi.append(("typos", typos, None))
     yl = uel.get_material(el, should_skip_usage=False)
     if yl is not None:
-        thesi.append(("yliko", yl, None))
+        if not yl.is_a("IfcMaterial"):
+            thesi.append(("synolo_ylikon", yl, None))  # σύνολο υλικών: ο κωδικός αφορά όλο το στοιχείο
         thesi.extend(("yliko", m, m) for m in uel.get_materials(el))
     ap: list[dict[str, Any]] = []
     for apo, t, onoma_yl in thesi:
@@ -415,7 +416,7 @@ def synolo(stoixeia_ana_gid: dict[str, dict[str, Any]]) -> dict[str, Any]:
                 {k: t0[k] for k in ("systima", "ekdosi", "kodikos", "titlos")} | {"ogkos_m3": 0.0, "stoixeia": []},
             )
             if any(t.get("apo") != "yliko" for t in eggrafes):
-                e["ogkos_m3"] += ogkos_stoixeiou  # δεμένος στο στοιχείο ή στον τύπο: ο όγκος μετρά ΜΙΑ φορά
+                e["ogkos_m3"] += ogkos_stoixeiou  # στοιχείο, τύπος ή σύνολο υλικών: μία φορά
             else:
                 # μόνο σε υλικό(ά) ⇒ οι στρώσεις αυτών των (διαφορετικών) υλικών, κάθε στρώση μία φορά
                 yl_kleidia = {(t.get("yliko"), t.get("yliko_kategoria")) for t in eggrafes}

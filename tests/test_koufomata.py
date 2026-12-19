@@ -123,6 +123,14 @@ def test_csv_kena_keli(ifc: Path) -> None:
     assert x[grammes[0].index("platos_m")] == ""
 
 
+@pytest.mark.parametrize("arxi", ["=", "+", "-", "@", "\t", "\r"])
+def test_csv_injection_pliris_lista_owasp(ifc: Path, arxi: str) -> None:
+    res = exagogi(ifc)
+    res.dedomena["koufomata"][0]["kodikos"] = arxi + "X"
+    grammes = list(csv.reader(io.StringIO(csv_bytes(res).decode("utf-8-sig"), newline="")))
+    assert grammes[1][0] == "'" + arxi + "X"
+
+
 def test_grapse_kai_apagoreusi_public(ifc: Path, tmp_path: Path) -> None:
     a = exagogi(ifc)
     gr = grapse(a, tmp_path / "ex")
@@ -149,7 +157,13 @@ def test_cli(ifc: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> N
     assert main(["koufomata", str(tmp_path / "den.ifc"), str(tmp_path / "o")]) == 2
 
 
-def _mikro_ktirio(tmp_path: Path, z_ktiriou: float = 0.0) -> tuple[Any, Any, Any]:
+def _z(z: float) -> Any:
+    m = np.eye(4)
+    m[2, 3] = z
+    return m
+
+
+def _mikro_ktirio(z_ktiriou: float = 0.0) -> tuple[Any, Any, Any]:
     f = ifcopenshell.api.project.create_file(version="IFC4X3")
     ergo = ifcopenshell.api.root.create_entity(f, ifc_class="IfcProject", name="KO")
     ifcopenshell.api.unit.assign_unit(f)
@@ -159,18 +173,14 @@ def _mikro_ktirio(tmp_path: Path, z_ktiriou: float = 0.0) -> tuple[Any, Any, Any
     ifcopenshell.api.aggregate.assign_object(f, products=[ktirio], relating_object=ergo)
     ifcopenshell.api.aggregate.assign_object(f, products=[orofos], relating_object=ktirio)
     for e, z in ((ktirio, z_ktiriou), (orofos, 0.0)):
-        m = np.eye(4)
-        m[2, 3] = z
-        ifcopenshell.api.geometry.edit_object_placement(f, product=e, matrix=m)
+        ifcopenshell.api.geometry.edit_object_placement(f, product=e, matrix=_z(z))
     return f, ktirio, orofos
 
 
 def _thira(f: Any, orofos: Any, z: float, klasi: str = "IfcDoor", container: bool = True) -> Any:
     e = ifcopenshell.api.root.create_entity(f, ifc_class=klasi, name="Κ")
     e.OverallWidth, e.OverallHeight = 900.0, 2100.0
-    m = np.eye(4)
-    m[2, 3] = z
-    ifcopenshell.api.geometry.edit_object_placement(f, product=e, matrix=m)
+    ifcopenshell.api.geometry.edit_object_placement(f, product=e, matrix=_z(z))
     if container:
         ifcopenshell.api.spatial.assign_container(f, products=[e], relating_structure=orofos)
     return e
@@ -184,21 +194,15 @@ def _grapse_ifc(f: Any, tmp_path: Path) -> list[dict[str, Any]]:
 
 def test_podia_apo_thesi_orofou_ktirio_se_z_1_5(tmp_path: Path) -> None:
     """Κτίριο και όροφος στο απόλυτο z = 1,5 μ. (Elevation = 0): η ποδιά μετριέται από τη θέση του ορόφου."""
-    f, _ktirio, orofos = _mikro_ktirio(tmp_path, z_ktiriou=1.5)
+    f, _ktirio, orofos = _mikro_ktirio(z_ktiriou=1.5)
     ifcopenshell.api.geometry.edit_object_placement(f, product=orofos, matrix=_z(1.5))
     e = _thira(f, orofos, 1.6)
     (g,) = _grapse_ifc(f, tmp_path)
     assert e.is_a("IfcDoor") and g["podia_m"] == 0.1 and g["prekoi_m"] == 2.2
 
 
-def _z(z: float) -> Any:
-    m = np.eye(4)
-    m[2, 3] = z
-    return m
-
-
 def test_fylla_override_stoixeiou_kai_typou_xoris_diplometrisi(tmp_path: Path) -> None:
-    f, _k, orofos = _mikro_ktirio(tmp_path)
+    f, _k, orofos = _mikro_ktirio()
     e = _thira(f, orofos, 0.0)
     typos = ifcopenshell.api.root.create_entity(f, ifc_class="IfcDoorType", name="Τ")
     typos.HasPropertySets = [f.createIfcDoorPanelProperties(Name="a"), f.createIfcDoorPanelProperties(Name="b")]
@@ -213,7 +217,7 @@ def test_fylla_override_stoixeiou_kai_typou_xoris_diplometrisi(tmp_path: Path) -
 
 
 def test_orofos_via_anoigmatos(tmp_path: Path) -> None:
-    f, _ktirio, orofos = _mikro_ktirio(tmp_path)
+    f, _ktirio, orofos = _mikro_ktirio()
     toichos = ifcopenshell.api.root.create_entity(f, ifc_class="IfcWall", name="Τ")
     ifcopenshell.api.spatial.assign_container(f, products=[toichos], relating_structure=orofos)
     anoigma = ifcopenshell.api.root.create_entity(f, ifc_class="IfcOpeningElement", name="Ο")
@@ -228,7 +232,7 @@ def test_orofos_via_anoigmatos(tmp_path: Path) -> None:
 
 
 def test_xoros_apo_space_boundary(tmp_path: Path) -> None:
-    f, _k, orofos = _mikro_ktirio(tmp_path)
+    f, _k, orofos = _mikro_ktirio()
     e = _thira(f, orofos, 0.0)
     xoros = ifcopenshell.api.root.create_entity(f, ifc_class="IfcSpace", name="Σαλόνι")
     f.createIfcRelSpaceBoundary(GlobalId=ifcopenshell.guid.new(), RelatingSpace=xoros, RelatedBuildingElement=e)
@@ -236,7 +240,7 @@ def test_xoros_apo_space_boundary(tmp_path: Path) -> None:
 
 
 def test_yalopinakas_se_yliko_me_dyo_syntatika(tmp_path: Path) -> None:
-    f, _k, orofos = _mikro_ktirio(tmp_path)
+    f, _k, orofos = _mikro_ktirio()
     e = _thira(f, orofos, 0.0, "IfcWindow")
     s = ifcopenshell.api.material.add_material_set(f, name="Σ", set_type="IfcMaterialConstituentSet")
     for onoma in ("Αλουμίνιο", "Glazing 4-16-4"):
@@ -254,7 +258,7 @@ def test_mpalkonoporta_fora_null(ifc: Path) -> None:
 
 
 def test_csv_injection_mono_sto_csv(tmp_path: Path) -> None:
-    f, _k, orofos = _mikro_ktirio(tmp_path)
+    f, _k, orofos = _mikro_ktirio()
     e = _thira(f, orofos, 0.0)
     e.Tag = "=1+1"
     p = tmp_path / "m.ifc"

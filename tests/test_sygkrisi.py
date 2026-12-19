@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 
 import ifcopenshell
+import ifcopenshell.api.aggregate
 import ifcopenshell.api.geometry
 import ifcopenshell.api.material
 import ifcopenshell.api.pset
@@ -117,3 +118,16 @@ def test_aporriptei_public_kai_lipon_arxeio(basi: Path, tmp_path: Path) -> None:
     with pytest.raises(FileNotFoundError):
         exagogi(basi, tmp_path / "den_yparxei.ifc")
     assert main(["sygkrisi", str(basi), str(tmp_path / "den_yparxei.ifc"), str(tmp_path / "e")]) == 2
+
+
+def test_anoigmata_exairountai_xoroi_symperilamvanontai(basi: Path, tmp_path: Path) -> None:
+    f, neo = _apo(basi, tmp_path, "anoigma_xoros.ifc")
+    orofos = f.by_type("IfcBuildingStorey")[0]
+    anoigma = ifcopenshell.api.root.create_entity(f, ifc_class="IfcOpeningElement", name="Anoigma 01")
+    xoros = ifcopenshell.api.root.create_entity(f, ifc_class="IfcSpace", name="Xoros 01")
+    ifcopenshell.api.spatial.assign_container(f, products=[anoigma], relating_structure=orofos)
+    ifcopenshell.api.aggregate.assign_object(f, products=[xoros], relating_object=orofos)
+    f.write(str(neo))
+    d = exagogi(basi, neo).dedomena
+    assert [(s["klasi"], s["katastasi"]) for s in d["stoixeia"]] == [("IfcSpace", "neo")]
+    assert d["stoixeia"][0]["orofos"] == "Isogeio"

@@ -1,5 +1,9 @@
 """ΕΚΔ-01: σύγκριση δύο IFC κατά GlobalId → sygkrisi.json (νέο / διαγράφηκε / άλλαξε + είδος αλλαγής).
 
+Συγκρίνονται τα IfcElement (εκτός IfcFeatureElement / ανοίγματα) και τα IfcSpace. Η γεωμετρία
+υπολογίζεται με όλους τους πυρήνες (το αποτύπωμα ανά στοιχείο, άρα ο ντετερμινισμός, μένει ίδιος).
+Γνωστός περιορισμός: η γεωμετρία συγκρίνει τριγωνισμό· επανεξαγωγή που τριγωνίζει αλλιώς το ίδιο σχήμα
+(άλλη διαγώνιος σε τετράπλευρο) δείχνει «geometria» χωρίς πραγματική αλλαγή.
 Αποτύπωμα ανά στοιχείο (sha256): γεωμετρία (τοπική, μέτρα, στρογγύλευση 1 mm, ανεξάρτητη από σειρά κορυφών),
 τοποθέτηση (πίνακας θέσης στον κόσμο), ιδιότητες (Pset/Qto + βασικά γνωρίσματα, ταξινομημένα), υλικά.
 Ίδια είσοδος ⇒ ίδια bytes (καμία ώρα εκτέλεσης). Το IFC μένει πάντα μόνο για ανάγνωση.
@@ -9,6 +13,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import multiprocessing
 from collections import Counter
 from dataclasses import dataclass
 from functools import cache
@@ -92,7 +97,7 @@ def _geometries(f: Any, stoixeia: list[Any]) -> dict[int, str]:
         return ap
     rythmiseis = ifcopenshell.geom.settings()
     rythmiseis.set("use-world-coords", False)
-    it = ifcopenshell.geom.iterator(rythmiseis, f, 1, include=lista)
+    it = ifcopenshell.geom.iterator(rythmiseis, f, max(1, multiprocessing.cpu_count()), include=lista)
     if it.initialize():
         while True:
             forma = it.get()
@@ -148,10 +153,17 @@ def _ylika(el: Any) -> str:
     return _sha([sorted(m.Name or "" for m in uel.get_materials(el)), strosis])
 
 
+def _stoixeia_sygkrisis(f: Any) -> list[Any]:
+    """Στοιχεία και χώροι· τα ανοίγματα (IfcFeatureElement) όχι: η αλλαγή τους φαίνεται στον τοίχο-φορέα."""
+    stoixeia = [e for e in f.by_type("IfcElement") if not e.is_a("IfcFeatureElement")]
+    xoroi = [e for e in f.by_type("IfcSpace")]
+    return [*stoixeia, *xoroi]
+
+
 def _apotypomata(f: Any) -> tuple[dict[str, dict[str, Any]], list[str]]:
     kl_m = float(uun.calculate_unit_scale(f, "LENGTHUNIT"))
     stoixeia = sorted(
-        (e for e in f.by_type("IfcElement") if getattr(e, "GlobalId", None)), key=lambda e: str(e.GlobalId)
+        (e for e in _stoixeia_sygkrisis(f) if getattr(e, "GlobalId", None)), key=lambda e: str(e.GlobalId)
     )
     geo = _geometries(f, stoixeia)
     anafores: list[str] = []

@@ -229,7 +229,7 @@ def test_sketo_yliko_pairnei_olo_ton_ogko(tmp_path: Path) -> None:
     assert ana["Ξύλο"]["ogkos_m3"] == pytest.approx(0.24, abs=0.001) and ana["Ξύλο"]["kategoria"] == "wood"
 
 
-def _mikro(diadromi: Path, **monades: Any) -> Any:
+def _mikro(**monades: Any) -> Any:
     f = ifcopenshell.api.project.create_file(version="IFC4X3")
     ifcopenshell.api.root.create_entity(f, ifc_class="IfcProject", name="M")
     ifcopenshell.api.unit.assign_unit(f, length={"is_metric": True, "raw": "MILLIMETERS"})
@@ -244,13 +244,13 @@ def _mikro(diadromi: Path, **monades: Any) -> Any:
 
 def test_klimakes_ana_megethos_mm_m2_m3() -> None:
     """Η προεπιλογή του assign_unit: μήκος mm, εμβαδό m², όγκος m³ (το πιο συνηθισμένο αρχείο)."""
-    f = _mikro(Path("x"))
+    f = _mikro()
     kl = yl.klimakes(f)
     assert kl["m"] == pytest.approx(0.001) and kl["m2"] == pytest.approx(1.0) and kl["m3"] == pytest.approx(1.0)
 
 
 def test_klimakes_ogkos_se_mm3() -> None:
-    f = _mikro(Path("x"), VOLUMEUNIT="MILLI")
+    f = _mikro(VOLUMEUNIT="MILLI")
     assert yl.klimakes(f)["m3"] == pytest.approx(1e-9)
 
 
@@ -263,3 +263,85 @@ def test_taxinomisi_se_yliko_me_external_reference() -> None:
     assert yl._taxinomisi(m) == [
         {"systima": "Uniclass 2015", "ekdosi": "2023", "kodikos": "Pr_20_93", "titlos": "Concrete"}
     ]
+
+
+def test_kmima_syntatikou_ogkos() -> None:
+    f = ifcopenshell.api.project.create_file(version="IFC4X3")
+    ifcopenshell.api.root.create_entity(f, ifc_class="IfcProject", name="F")
+    ifcopenshell.api.unit.assign_unit(f)
+    el = ifcopenshell.api.root.create_entity(f, ifc_class="IfcColumn", name="S")
+    q = ifcopenshell.api.pset.add_qto(f, product=el, name="Qto_ColumnBaseQuantities")
+    ifcopenshell.api.pset.edit_qto(f, qto=q, properties={"NetVolume": 10.0})
+    synt = []
+    for onoma, kmima in (("Α", 0.7), ("Β", 0.3)):
+        m = ifcopenshell.api.material.add_material(f, name=onoma)
+        synt.append(f.createIfcMaterialConstituent(Name=onoma, Material=m, Fraction=kmima))
+    cs = f.createIfcMaterialConstituentSet(Name="CS", MaterialConstituents=synt)
+    f.createIfcRelAssociatesMaterial(GlobalId=ifcopenshell.guid.new(), RelatedObjects=[el], RelatingMaterial=cs)
+    ylika, *_ = yl.stoixeio(el, None, 1.0, yl.klimakes(f))
+    assert [x["ogkos_m3"] for x in ylika["strosis"]] == pytest.approx([7.0, 3.0])
+
+
+def _stoixeio_synolou(
+    klasi: str, strosis: list[tuple[str, str | None, float]], taxin: list[dict[str, Any]]
+) -> dict[str, Any]:
+    return {
+        "klasi": klasi,
+        "ylika": {
+            "strosis": [
+                {"yliko": {"onoma": o, "kategoria": k}, "ogkos_m3": v, "emvado_m2": None} for o, k, v in strosis
+            ]
+        },
+        "taxinomisi": taxin,
+        "posotites": {},
+    }
+
+
+def test_synolo_idio_onoma_alli_kategoria_dyo_grammes() -> None:
+    s = {"G1": _stoixeio_synolou("IfcWall", [("Χ", "concrete", 1.0), ("Χ", "steel", 2.0)], [])}
+    assert [(e["yliko"], e["kategoria"]) for e in yl.synolo(s)["ana_yliko"]] == [("Χ", "concrete"), ("Χ", "steel")]
+
+
+def test_synolo_kodikos_ylikou_athroizei_mono_tis_strosis_tou() -> None:
+    t_yl = {
+        "systima": "U",
+        "ekdosi": "1",
+        "kodikos": "Pr",
+        "titlos": "c",
+        "apo": "yliko",
+        "yliko": "Σκυρόδεμα",
+        "yliko_kategoria": None,
+    }
+    t_el = {
+        "systima": "U",
+        "ekdosi": "1",
+        "kodikos": "EF",
+        "titlos": "w",
+        "apo": "stoixeio",
+        "yliko": None,
+        "yliko_kategoria": None,
+    }
+    s = {"G1": _stoixeio_synolou("IfcWall", [("Σκυρόδεμα", None, 2.4), ("Μόνωση", None, 0.6)], [t_yl, t_el])}
+    ana = {e["kodikos"]: e["ogkos_m3"] for e in yl.synolo(s)["ana_taxinomisi"]}
+    assert ana == {"Pr": 2.4, "EF": 3.0}
+
+
+def test_klimaka_xronou_sto_klimakes() -> None:
+    assert yl.klimakes(_mikro())["s"] == pytest.approx(1.0)
+
+
+def test_synolo_kodikos_se_stoixeio_kai_typo_metraei_ogkou_mia_fora() -> None:
+    kw = {"systima": "U", "ekdosi": "1", "kodikos": "EF", "titlos": "w", "yliko": None, "yliko_kategoria": None}
+    taxin = [{**kw, "apo": "stoixeio"}, {**kw, "apo": "typos"}]
+    s = {"G1": _stoixeio_synolou("IfcWall", [("Σκυρόδεμα", None, 2.4), ("Μόνωση", None, 0.6)], taxin)}
+    assert {e["kodikos"]: e["ogkos_m3"] for e in yl.synolo(s)["ana_taxinomisi"]} == {"EF": 3.0}
+
+
+def test_synolo_kodikos_se_stoixeio_kai_yliko_metraei_ogkou_mia_fora() -> None:
+    kw = {"systima": "U", "ekdosi": "1", "kodikos": "EF", "titlos": "w"}
+    taxin = [
+        {**kw, "apo": "stoixeio", "yliko": None, "yliko_kategoria": None},
+        {**kw, "apo": "yliko", "yliko": "Σκυρόδεμα", "yliko_kategoria": None},
+    ]
+    s = {"G1": _stoixeio_synolou("IfcWall", [("Σκυρόδεμα", None, 2.4), ("Μόνωση", None, 0.6)], taxin)}
+    assert {e["kodikos"]: e["ogkos_m3"] for e in yl.synolo(s)["ana_taxinomisi"]} == {"EF": 3.0}

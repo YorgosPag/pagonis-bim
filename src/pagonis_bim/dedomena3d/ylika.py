@@ -22,7 +22,7 @@ import ifcopenshell.util.unit as uun
 import numpy as np
 
 ANOCHI_PACHOUS_M = 0.002  # διαφορά πάχους στρώσεων / γεωμετρίας πάνω από 2 mm ⇒ γραμμή αναφοράς
-SEMVER = "1.0.0"  # έκδοση σχήματος υλικών / ποσοτήτων (Κ-089): αλλαγή που σπάει αναγνώστες = νέα μείζων
+SEMVER = "1.1.0"  # έκδοση σχήματος υλικών / ποσοτήτων (Κ-089): αλλαγή που σπάει αναγνώστες = νέα μείζων
 
 # κλάση → τυπικό σύνολο ποσοτήτων του IFC 4.3
 QTO_ANA_KLASI: dict[str, str] = {
@@ -54,7 +54,7 @@ def _str(x: float) -> float:
 
 def klimakes_apo_mikos(klimaka: float) -> dict[str, float]:
     """Κλίμακες SI όταν όλες οι μονάδες του αρχείου προκύπτουν από τη μονάδα μήκους (συνθετικές κλήσεις)."""
-    return {"m": klimaka, "m2": klimaka**2, "m3": klimaka**3, "kg": 1.0}
+    return {"m": klimaka, "m2": klimaka**2, "m3": klimaka**3, "kg": 1.0, "s": 1.0}
 
 
 def klimakes(f: Any) -> dict[str, float]:
@@ -65,6 +65,7 @@ def klimakes(f: Any) -> dict[str, float]:
         "m2": float(uun.calculate_unit_scale(f, "AREAUNIT")),
         "m3": float(uun.calculate_unit_scale(f, "VOLUMEUNIT")),
         "kg": float(uun.calculate_unit_scale(f, "MASSUNIT")),
+        "s": float(uun.calculate_unit_scale(f, "TIMEUNIT")),
     }
 
 
@@ -202,26 +203,47 @@ def _taxinomisi(entotita: Any) -> list[dict[str, Any]]:
 
 def taxinomisi_stoixeiou(el: Any) -> list[dict[str, Any]]:
     """Ταξινομήσεις του στοιχείου, του τύπου του και των υλικών του· χωρίς διπλότυπα."""
-    thesi = [el]
+    thesi: list[tuple[str, Any, Any]] = [("stoixeio", el, None)]
     typos = uel.get_type(el)
     if typos is not None:
-        thesi.append(typos)
+        thesi.append(("typos", typos, None))
     yl = uel.get_material(el, should_skip_usage=False)
     if yl is not None:
-        thesi.append(yl)
-        thesi.extend(uel.get_materials(el))
+        thesi.append(("yliko", yl, None))
+        thesi.extend(("yliko", m, m) for m in uel.get_materials(el))
     ap: list[dict[str, Any]] = []
-    for t in thesi:
+    for apo, t, onoma_yl in thesi:
         for x in _taxinomisi(t):
+            x = {
+                **x,
+                "apo": apo,
+                "yliko": None if onoma_yl is None else onoma_yl.Name,
+                "yliko_kategoria": None if onoma_yl is None else getattr(onoma_yl, "Category", None),
+            }
             if x not in ap:
                 ap.append(x)
-    return sorted(ap, key=lambda x: (str(x["systima"]), str(x["kodikos"]), str(x["titlos"])))
+    return sorted(
+        ap,
+        key=lambda x: (
+            str(x["systima"]),
+            str(x["kodikos"]),
+            str(x["titlos"]),
+            x["apo"],
+            str(x["yliko"]),
+            str(x["yliko_kategoria"]),
+        ),
+    )
 
 
 def _sti(
-    onoma: str | None, yliko: Any, pachos: float | None = None, eksaeromenos: bool | None = None
+    onoma: str | None,
+    yliko: Any,
+    pachos: float | None = None,
+    eksaeromenos: bool | None = None,
+    kmima: float | None = None,
 ) -> dict[str, Any]:
     return {
+        "kmima": None if kmima is None else _str(kmima),
         "onoma": onoma,
         "yliko": None if yliko is None else _yliko(yliko),
         "pachos_m": pachos,
@@ -248,7 +270,12 @@ def _strosis_apo(yl: Any, klimaka: float) -> tuple[str | None, str | None, dict[
         ]
         return ("layer_set_usage" if usage is not None else "layer_set"), yl.LayerSetName, usage, strosis
     if yl.is_a("IfcMaterialConstituentSet"):
-        return "constituent_set", yl.Name, None, [_sti(c.Name, c.Material) for c in yl.MaterialConstituents or ()]
+        return (
+            "constituent_set",
+            yl.Name,
+            None,
+            [_sti(c.Name, c.Material, kmima=getattr(c, "Fraction", None)) for c in yl.MaterialConstituents or ()],
+        )
     if yl.is_a("IfcMaterialProfileSetUsage"):
         yl = yl.ForProfileSet
     if yl.is_a("IfcMaterialProfileSet"):
@@ -312,7 +339,12 @@ def stoixeio(
     else:
         for s in strosis:
             # σκέτο υλικό ⇒ όλος ο όγκος του στοιχείου είναι αυτού του υλικού (δεν υπάρχει τίποτα να μοιραστεί)
-            s["ogkos_m3"] = ogkos_el if eidos == "material" else None
+            if eidos == "material":
+                s["ogkos_m3"] = ogkos_el
+            elif eidos == "constituent_set" and ogkos_el is not None and s.get("kmima") is not None:
+                s["ogkos_m3"] = _str(ogkos_el * s["kmima"])  # IfcMaterialConstituent.Fraction
+            else:
+                s["ogkos_m3"] = None
             s["emvado_m2"] = None
     for i, s in enumerate(strosis, start=1):
         s["seira"] = i
@@ -373,11 +405,29 @@ def synolo(stoixeia_ana_gid: dict[str, dict[str, Any]]) -> dict[str, Any]:
             e["emvado_m2"] += st["emvado_m2"] or 0.0
             if gid not in e["stoixeia"]:
                 e["stoixeia"].append(gid)
+        ana_kleidi: dict[str, list[dict[str, Any]]] = {}
         for t in s["taxinomisi"]:
-            kleidi = f"{t['systima']}|{t['ekdosi']}|{t['kodikos']}"
-            e = ana_kodiko.setdefault(kleidi, {**t, "ogkos_m3": 0.0, "stoixeia": []})
-            e["ogkos_m3"] += ogkos_stoixeiou
-            e["stoixeia"].append(gid)
+            ana_kleidi.setdefault(f"{t['systima']}|{t['ekdosi']}|{t['kodikos']}", []).append(t)
+        for kleidi, eggrafes in ana_kleidi.items():
+            t0 = eggrafes[0]
+            e = ana_kodiko.setdefault(
+                kleidi,
+                {k: t0[k] for k in ("systima", "ekdosi", "kodikos", "titlos")} | {"ogkos_m3": 0.0, "stoixeia": []},
+            )
+            if any(t.get("apo") != "yliko" for t in eggrafes):
+                e["ogkos_m3"] += ogkos_stoixeiou  # δεμένος στο στοιχείο ή στον τύπο: ο όγκος μετρά ΜΙΑ φορά
+            else:
+                # μόνο σε υλικό(ά) ⇒ οι στρώσεις αυτών των (διαφορετικών) υλικών, κάθε στρώση μία φορά
+                yl_kleidia = {(t.get("yliko"), t.get("yliko_kategoria")) for t in eggrafes}
+                e["ogkos_m3"] += sum(
+                    st["ogkos_m3"]
+                    for st in s["ylika"]["strosis"]
+                    if st["yliko"] is not None
+                    and st["ogkos_m3"] is not None
+                    and (st["yliko"]["onoma"], st["yliko"]["kategoria"]) in yl_kleidia
+                )
+            if gid not in e["stoixeia"]:
+                e["stoixeia"].append(gid)
         for qto, posotites in s["posotites"].items():
             for onoma, p in posotites.items():
                 if p["monada"] not in ("m", "m2", "m3", "kg", "count"):

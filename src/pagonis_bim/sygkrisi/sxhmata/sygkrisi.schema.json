@@ -1,0 +1,85 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pagonis-bim/sygkrisi.schema.json",
+  "title": "Σύγκριση δύο εκδόσεων IFC κατά GlobalId (ΕΚΔ-01)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["ekdosi_sxhmatos", "prosarmogeas", "pigi_palio", "pigi_neo", "synopsi", "ana_orofo_klasi", "stoixeia", "anafores"],
+  "properties": {
+    "ekdosi_sxhmatos": {"const": 1},
+    "prosarmogeas": {"type": "string"},
+    "pigi_palio": {"$ref": "#/$defs/pigi"},
+    "pigi_neo": {"$ref": "#/$defs/pigi"},
+    "synopsi": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["neo", "diagrafike", "allaxe", "adiallaktes"],
+      "properties": {
+        "neo": {"type": "integer", "minimum": 0},
+        "diagrafike": {"type": "integer", "minimum": 0},
+        "allaxe": {"type": "integer", "minimum": 0},
+        "adiallaktes": {"type": "integer", "minimum": 0}
+      }
+    },
+    "ana_orofo_klasi": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["orofos", "klasi", "neo", "diagrafike", "allaxe"],
+        "properties": {
+          "orofos": {"type": ["string", "null"]},
+          "klasi": {"type": "string"},
+          "neo": {"type": "integer", "minimum": 0},
+          "diagrafike": {"type": "integer", "minimum": 0},
+          "allaxe": {"type": "integer", "minimum": 0}
+        }
+      }
+    },
+    "stoixeia": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["global_id", "katastasi", "klasi", "onoma", "orofos", "eidi_allagis", "prin", "meta"],
+        "properties": {
+          "global_id": {"type": "string"},
+          "katastasi": {"enum": ["neo", "diagrafike", "allaxe"]},
+          "klasi": {"type": "string"},
+          "onoma": {"type": ["string", "null"]},
+          "orofos": {"type": ["string", "null"]},
+          "eidi_allagis": {"type": "array", "items": {"enum": ["geometria", "idiotites", "topothetisi", "ylika"]}},
+          "prin": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/apotypoma"}]},
+          "meta": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/apotypoma"}]}
+        }
+      }
+    },
+    "anafores": {"type": "array", "items": {"type": "string"}}
+  },
+  "$defs": {
+    "sha": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "apotypoma": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["geometria", "idiotites", "topothetisi", "ylika"],
+      "properties": {
+        "geometria": {"$ref": "#/$defs/sha"},
+        "idiotites": {"$ref": "#/$defs/sha"},
+        "topothetisi": {"$ref": "#/$defs/sha"},
+        "ylika": {"$ref": "#/$defs/sha"}
+      }
+    },
+    "pigi": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["arxeio", "bytes", "md5", "sha256", "sxhma"],
+      "properties": {
+        "arxeio": {"type": "string"},
+        "bytes": {"type": "integer", "minimum": 0},
+        "md5": {"type": "string", "pattern": "^[0-9a-f]{32}$"},
+        "sha256": {"$ref": "#/$defs/sha"},
+        "sxhma": {"type": "string"}
+      }
+    }
+  }
+}

@@ -151,6 +151,10 @@ Draft 2020-12 (`sxhmata/`), έκδοση **`ekdosi_ylikon`** κατά Semantic V
 
 `python -m pagonis_bim koufomata <μοντέλο.ifc> <φάκελος> [--anatheorisi P03]` → `koufomata.json` (σχήμα, sha256), `.csv` (UTF-8 με BOM), `.dxf` (πίνακας, στυλ GR-ARIAL) και `.svg` προεπισκόπηση. Μία γραμμή ανά `IfcDoor` / `IfcWindow`: κωδικός (Tag / Name), τύπος, όροφος, χώρος (από `IfcRelSpaceBoundary`), πλάτος × ύψος, ποδιά / πρέκι από τη στάθμη του ορόφου, φύλλα, `OperationType` / `PartitioningType`, φορά, υλικό πλαισίου, υαλοπίνακας, GlobalId. Ό,τι λείπει από το IFC μένει κενό και γράφεται στις `anafores` (`KOUFOMA-LEIPEI`)· ποτέ εικασία. Σύμβολα ανά κλίμακα (Κ-082) και PDF: επόμενη φάση.
 
+### Σύγκριση εκδόσεων IFC (ΕΚΔ-01)
+
+`python -m pagonis_bim sygkrisi <παλιό.ifc> <νέο.ifc> <φάκελος>` → `sygkrisi.json` (σχήμα, sha256). Ανά `IfcElement` κατά GlobalId: `neo` / `diagrafike` / `allaxe`, με είδος αλλαγής `geometria` (τοπικά τρίγωνα, χιλιοστά), `topothetisi` (πίνακας θέσης), `idiotites` (Pset/Qto + βασικά γνωρίσματα), `ylika` (υλικό / στρώσεις) και sha256 πριν / μετά. Σύνοψη ανά όροφο και κλάση. Ίδιο IFC ⇒ μηδέν αλλαγές· ίδια είσοδος ⇒ ίδια bytes. Τα IFC μένουν μόνο για ανάγνωση· η έξοδος δεν γράφεται κάτω από `public`.
+
 ## Εμβαδά με ρητό ορισμό (ΕΜΒ-01)
 `python -m pagonis_bim emvada <μοντέλο.ifc> <φάκελος>` γράφει `emvada.json` (+ `.sha256`, σχήμα Draft 2020-12 στο
 `src/pagonis_bim/emvada/sxhmata/`, ίδιο IFC ⇒ ίδια bytes). Κάθε τιμή φέρει ένα πεδίο `orismos` από **κλειστή λίστα**:

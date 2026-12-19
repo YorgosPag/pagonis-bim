@@ -7,6 +7,7 @@ dedomena3d <μοντέλο.ifc> <φάκελος εξόδου> [--anatheorisi P03
 ids      <μοντέλο.ifc> <κανόνες.ids> <φάκελος εξόδου> [--anatheorisi P03]           (ΣΥΓ-09)
 emvada   <μοντέλο.ifc> <φάκελος εξόδου> [--anatheorisi P03]                          (ΕΜΒ-01)
 koufomata <μοντέλο.ifc> <φάκελος εξόδου> [--anatheorisi P03]                         (ΣΧΕ-02)
+sygkrisi <παλιό.ifc> <νέο.ifc> <φάκελος εξόδου>                                           (ΕΚΔ-01)
 tomi     <μοντέλο.ifc> (<ορισμός.json> | --axonas x|y --thesi μ --fora +|- --vathos μ) <φάκελος εξόδου>  (ΤΟΜ-02.1)
 """
 
@@ -32,6 +33,8 @@ from .mitroo.entoles import prosthese_entoles
 from .roi import Plaisio, grapse_anafora, trexe_roi
 from .roi.ektelestis import ONOMA_ERGOU
 from .roi.stadia_dokimis import SEIRA, stadia_dokimis
+from .sygkrisi import exagogi as sygkrisi_exagogi
+from .sygkrisi import grapse as sygkrisi_grapse
 from .tomi import apo_arxeio as tomi_apo_arxeio
 from .tomi import apo_parametrous as tomi_apo_parametrous
 from .tomi import grapse as tomi_grapse
@@ -162,6 +165,21 @@ def _koufomata(a: argparse.Namespace) -> int:
     return 0
 
 
+def _sygkrisi(a: argparse.Namespace) -> int:
+    try:
+        apotelesma = sygkrisi_exagogi(Path(a.palio), Path(a.neo))
+        grammena = sygkrisi_grapse(apotelesma, Path(a.exodos))
+    except (OSError, ValueError) as e:
+        print(f"✗ sygkrisi: {e}", file=sys.stderr)
+        return 2
+    sy = apotelesma.dedomena["synopsi"]
+    print(
+        f"{grammena[0].name}: νέα {sy['neo']} · διαγράφηκαν {sy['diagrafike']} · άλλαξαν {sy['allaxe']} · "
+        f"αναλλοίωτα {sy['adiallaktes']} · sha256 {apotelesma.sha256} → {grammena[0].parent}"
+    )
+    return 0
+
+
 def _tomi(a: argparse.Namespace) -> int:
     t0 = time.perf_counter()
     try:
@@ -232,6 +250,11 @@ def kataskevi_parser() -> argparse.ArgumentParser:
     k.add_argument("exodos", help="φάκελος εξόδου (ποτέ κάτω από public)")
     k.add_argument("--anatheorisi", help="π.χ. P03 (γράφεται στο pigi_ifc)")
     k.set_defaults(synartisi=_koufomata)
+    g = sub.add_parser("sygkrisi", help="σύγκριση δύο εκδόσεων IFC κατά GlobalId → JSON (ΕΚΔ-01)")
+    g.add_argument("palio", help="η παλιά έκδοση (.ifc)")
+    g.add_argument("neo", help="η νέα έκδοση (.ifc)")
+    g.add_argument("exodos", help="φάκελος εξόδου (ποτέ κάτω από public)")
+    g.set_defaults(synartisi=_sygkrisi)
     t = sub.add_parser("tomi", help="κατακόρυφη τομή IFC → DXF / SVG / JSON, layers Κ-036 (ΤΟΜ-02.1)")
     t.add_argument("ifc", help="το μοντέλο (.ifc)")
     t.add_argument(

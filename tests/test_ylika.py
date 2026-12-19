@@ -18,6 +18,7 @@ import ifcopenshell.api.pset
 import ifcopenshell.api.root
 import ifcopenshell.api.spatial
 import ifcopenshell.api.unit
+import ifcopenshell.util.element
 import numpy as np
 import pytest
 
@@ -388,6 +389,7 @@ def test_taxinomisi_se_synolo_profil_kai_constituent(klasi: str, set_type: str, 
     sy = f.createIfcClassification(Name="U", Edition="1")
     ref = f.createIfcClassificationReference(Identification="EF", Name="w", ReferencedSource=sy)
     f.createIfcExternalReferenceRelationship(RelatingReference=ref, RelatedResourceObjects=[s])
+    assert ifcopenshell.util.element.get_material(stoixeio, should_skip_usage=False).is_a(typos)
     assert [(x["apo"], x["yliko"]) for x in yl.taxinomisi_stoixeiou(stoixeio)] == [("synolo_ylikon", None)]
 
 

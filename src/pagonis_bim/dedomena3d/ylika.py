@@ -203,21 +203,36 @@ def _taxinomisi(entotita: Any) -> list[dict[str, Any]]:
 
 def taxinomisi_stoixeiou(el: Any) -> list[dict[str, Any]]:
     """Ταξινομήσεις του στοιχείου, του τύπου του και των υλικών του· χωρίς διπλότυπα."""
-    thesi: list[tuple[str, Any, str | None]] = [("stoixeio", el, None)]
+    thesi: list[tuple[str, Any, Any]] = [("stoixeio", el, None)]
     typos = uel.get_type(el)
     if typos is not None:
         thesi.append(("typos", typos, None))
     yl = uel.get_material(el, should_skip_usage=False)
     if yl is not None:
         thesi.append(("yliko", yl, None))
-        thesi.extend(("yliko", m, m.Name) for m in uel.get_materials(el))
+        thesi.extend(("yliko", m, m) for m in uel.get_materials(el))
     ap: list[dict[str, Any]] = []
     for apo, t, onoma_yl in thesi:
         for x in _taxinomisi(t):
-            x = {**x, "apo": apo, "yliko": onoma_yl}
+            x = {
+                **x,
+                "apo": apo,
+                "yliko": None if onoma_yl is None else onoma_yl.Name,
+                "yliko_kategoria": None if onoma_yl is None else getattr(onoma_yl, "Category", None),
+            }
             if x not in ap:
                 ap.append(x)
-    return sorted(ap, key=lambda x: (str(x["systima"]), str(x["kodikos"]), str(x["titlos"]), x["apo"], str(x["yliko"])))
+    return sorted(
+        ap,
+        key=lambda x: (
+            str(x["systima"]),
+            str(x["kodikos"]),
+            str(x["titlos"]),
+            x["apo"],
+            str(x["yliko"]),
+            str(x["yliko_kategoria"]),
+        ),
+    )
 
 
 def _sti(
@@ -390,21 +405,27 @@ def synolo(stoixeia_ana_gid: dict[str, dict[str, Any]]) -> dict[str, Any]:
             e["emvado_m2"] += st["emvado_m2"] or 0.0
             if gid not in e["stoixeia"]:
                 e["stoixeia"].append(gid)
+        ana_kleidi: dict[str, list[dict[str, Any]]] = {}
         for t in s["taxinomisi"]:
-            kleidi = f"{t['systima']}|{t['ekdosi']}|{t['kodikos']}"
+            ana_kleidi.setdefault(f"{t['systima']}|{t['ekdosi']}|{t['kodikos']}", []).append(t)
+        for kleidi, eggrafes in ana_kleidi.items():
+            t0 = eggrafes[0]
             e = ana_kodiko.setdefault(
                 kleidi,
-                {k: t[k] for k in ("systima", "ekdosi", "kodikos", "titlos")} | {"ogkos_m3": 0.0, "stoixeia": []},
+                {k: t0[k] for k in ("systima", "ekdosi", "kodikos", "titlos")} | {"ogkos_m3": 0.0, "stoixeia": []},
             )
-            if t.get("apo") == "yliko" and t.get("yliko") is not None:
-                # κωδικός υλικού ⇒ μόνο ο όγκος των στρώσεων / συστατικών με αυτό το υλικό
+            if any(t.get("apo") != "yliko" for t in eggrafes):
+                e["ogkos_m3"] += ogkos_stoixeiou  # δεμένος στο στοιχείο ή στον τύπο: ο όγκος μετρά ΜΙΑ φορά
+            else:
+                # μόνο σε υλικό(ά) ⇒ οι στρώσεις αυτών των (διαφορετικών) υλικών, κάθε στρώση μία φορά
+                yl_kleidia = {(t.get("yliko"), t.get("yliko_kategoria")) for t in eggrafes}
                 e["ogkos_m3"] += sum(
                     st["ogkos_m3"]
                     for st in s["ylika"]["strosis"]
-                    if st["yliko"] is not None and st["yliko"]["onoma"] == t["yliko"] and st["ogkos_m3"] is not None
+                    if st["yliko"] is not None
+                    and st["ogkos_m3"] is not None
+                    and (st["yliko"]["onoma"], st["yliko"]["kategoria"]) in yl_kleidia
                 )
-            elif t.get("apo") != "yliko":
-                e["ogkos_m3"] += ogkos_stoixeiou
             if gid not in e["stoixeia"]:
                 e["stoixeia"].append(gid)
         for qto, posotites in s["posotites"].items():

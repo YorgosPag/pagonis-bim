@@ -303,8 +303,24 @@ def test_synolo_idio_onoma_alli_kategoria_dyo_grammes() -> None:
 
 
 def test_synolo_kodikos_ylikou_athroizei_mono_tis_strosis_tou() -> None:
-    t_yl = {"systima": "U", "ekdosi": "1", "kodikos": "Pr", "titlos": "c", "apo": "yliko", "yliko": "Σκυρόδεμα"}
-    t_el = {"systima": "U", "ekdosi": "1", "kodikos": "EF", "titlos": "w", "apo": "stoixeio", "yliko": None}
+    t_yl = {
+        "systima": "U",
+        "ekdosi": "1",
+        "kodikos": "Pr",
+        "titlos": "c",
+        "apo": "yliko",
+        "yliko": "Σκυρόδεμα",
+        "yliko_kategoria": None,
+    }
+    t_el = {
+        "systima": "U",
+        "ekdosi": "1",
+        "kodikos": "EF",
+        "titlos": "w",
+        "apo": "stoixeio",
+        "yliko": None,
+        "yliko_kategoria": None,
+    }
     s = {"G1": _stoixeio_synolou("IfcWall", [("Σκυρόδεμα", None, 2.4), ("Μόνωση", None, 0.6)], [t_yl, t_el])}
     ana = {e["kodikos"]: e["ogkos_m3"] for e in yl.synolo(s)["ana_taxinomisi"]}
     assert ana == {"Pr": 2.4, "EF": 3.0}
@@ -312,3 +328,20 @@ def test_synolo_kodikos_ylikou_athroizei_mono_tis_strosis_tou() -> None:
 
 def test_klimaka_xronou_sto_klimakes() -> None:
     assert yl.klimakes(_mikro())["s"] == pytest.approx(1.0)
+
+
+def test_synolo_kodikos_se_stoixeio_kai_typo_metraei_ogkou_mia_fora() -> None:
+    kw = {"systima": "U", "ekdosi": "1", "kodikos": "EF", "titlos": "w", "yliko": None, "yliko_kategoria": None}
+    taxin = [{**kw, "apo": "stoixeio"}, {**kw, "apo": "typos"}]
+    s = {"G1": _stoixeio_synolou("IfcWall", [("Σκυρόδεμα", None, 2.4), ("Μόνωση", None, 0.6)], taxin)}
+    assert {e["kodikos"]: e["ogkos_m3"] for e in yl.synolo(s)["ana_taxinomisi"]} == {"EF": 3.0}
+
+
+def test_synolo_kodikos_se_stoixeio_kai_yliko_metraei_ogkou_mia_fora() -> None:
+    kw = {"systima": "U", "ekdosi": "1", "kodikos": "EF", "titlos": "w"}
+    taxin = [
+        {**kw, "apo": "stoixeio", "yliko": None, "yliko_kategoria": None},
+        {**kw, "apo": "yliko", "yliko": "Σκυρόδεμα", "yliko_kategoria": None},
+    ]
+    s = {"G1": _stoixeio_synolou("IfcWall", [("Σκυρόδεμα", None, 2.4), ("Μόνωση", None, 0.6)], taxin)}
+    assert {e["kodikos"]: e["ogkos_m3"] for e in yl.synolo(s)["ana_taxinomisi"]} == {"EF": 3.0}

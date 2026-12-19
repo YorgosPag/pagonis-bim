@@ -1,0 +1,100 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pagonis-bim/emvada.schema.json",
+  "title": "Εμβαδά από το IFC με ρητό ορισμό (ΕΜΒ-01)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["ekdosi_sxhmatos", "ekdosi_orismon", "prosarmogeas", "pigi_ifc", "orismoi", "xoroi", "ana_akinito", "anafores"],
+  "properties": {
+    "ekdosi_sxhmatos": {"const": 1},
+    "ekdosi_orismon": {"type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"},
+    "prosarmogeas": {"type": "string"},
+    "pigi_ifc": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["arxeio", "bytes", "md5", "sha256", "sxhma", "anatheorisi"],
+      "properties": {
+        "arxeio": {"type": "string"},
+        "bytes": {"type": "integer", "minimum": 0},
+        "md5": {"type": "string", "pattern": "^[0-9a-f]{32}$"},
+        "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "sxhma": {"type": "string"},
+        "anatheorisi": {"type": ["string", "null"]}
+      }
+    },
+    "orismoi": {
+      "description": "η κλειστή λίστα ορισμών· κάθε τιμή του αρχείου φέρει ένα από αυτά",
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 3,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["orismos", "perigrafi", "pigi_orismou"],
+        "properties": {
+          "orismos": {"$ref": "#/$defs/orismos"},
+          "perigrafi": {"type": "string"},
+          "pigi_orismou": {"type": "string"}
+        }
+      }
+    },
+    "xoroi": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["global_id", "onoma", "perigrafi", "orofos", "akinito", "emvada"],
+        "properties": {
+          "global_id": {"type": "string", "pattern": "^[0-9A-Za-z_$]{22}$"},
+          "onoma": {"type": ["string", "null"]},
+          "perigrafi": {"type": ["string", "null"]},
+          "orofos": {"type": ["string", "null"]},
+          "akinito": {"type": ["string", "null"], "description": "όνομα του IfcZone / IfcGroup στο οποίο ανήκει ο χώρος"},
+          "emvada": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"$ref": "#/$defs/timi"}}
+        }
+      }
+    },
+    "ana_akinito": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["akinito", "xoroi", "emvada"],
+        "properties": {
+          "akinito": {"type": ["string", "null"]},
+          "xoroi": {"type": "integer", "minimum": 0},
+          "emvada": {
+            "type": "array",
+            "minItems": 3,
+            "maxItems": 3,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["orismos", "synolo_m2", "xoroi_xoris_timi"],
+              "properties": {
+                "orismos": {"$ref": "#/$defs/orismos"},
+                "synolo_m2": {"type": ["number", "null"], "description": "άθροισμα των χώρων με τιμή· null αν κανένας"},
+                "xoroi_xoris_timi": {"type": "integer", "minimum": 0}
+              }
+            }
+          }
+        }
+      }
+    },
+    "anafores": {"type": "array", "items": {"type": "string"}}
+  },
+  "$defs": {
+    "orismos": {"enum": ["nok_domisi", "emporiko_k083", "katharo_xorou_din277"]},
+    "timi": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["orismos", "timi_m2", "pigi", "methodos"],
+      "properties": {
+        "orismos": {"$ref": "#/$defs/orismos"},
+        "timi_m2": {"type": ["number", "null"]},
+        "pigi": {"enum": ["qto", "ypologismos", "leipei"]},
+        "methodos": {"type": ["string", "null"]}
+      }
+    }
+  }
+}

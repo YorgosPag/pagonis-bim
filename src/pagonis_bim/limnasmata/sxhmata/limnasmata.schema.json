@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pagonis-bim/limnasmata.schema.json",
+  "title": "Κλίσεις και λιμνάσματα εκτεθειμένων επιφανειών από το IFC (ΛΙΜ-01)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["ekdosi_sxhmatos", "prosarmogeas", "pigi_ifc", "parametroi", "elegxthikan", "evrimata", "anafores"],
+  "properties": {
+    "ekdosi_sxhmatos": {"const": 1},
+    "prosarmogeas": {"type": "string"},
+    "pigi_ifc": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["arxeio", "bytes", "md5", "sha256", "sxhma", "anatheorisi"],
+      "properties": {
+        "arxeio": {"type": "string"},
+        "bytes": {"type": "integer", "minimum": 0},
+        "md5": {"type": "string", "pattern": "^[0-9a-f]{32}$"},
+        "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "sxhma": {"type": "string"},
+        "anatheorisi": {"type": ["string", "null"]}
+      }
+    },
+    "parametroi": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["elaxisti_klisi_pct", "orio_gonias_moiron", "pigi_klisis"],
+      "properties": {
+        "elaxisti_klisi_pct": {"type": "number", "minimum": 0},
+        "orio_gonias_moiron": {"type": "number"},
+        "pigi_klisis": {"type": "string"}
+      }
+    },
+    "elegxthikan": {"type": "integer", "minimum": 0},
+    "evrimata": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["global_id", "klasi", "onoma", "orofos", "eidos", "klisi_pct", "emvado_m2", "vathos_mm", "thesi_m"],
+        "properties": {
+          "global_id": {"type": "string"},
+          "klasi": {"type": "string"},
+          "onoma": {"type": ["string", "null"]},
+          "orofos": {"type": ["string", "null"]},
+          "eidos": {"enum": ["klisi", "limnasma"]},
+          "klisi_pct": {"type": ["number", "null"]},
+          "emvado_m2": {"type": "number", "minimum": 0},
+          "vathos_mm": {"type": ["number", "null"]},
+          "thesi_m": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3}
+        }
+      }
+    },
+    "anafores": {"type": "array", "items": {"type": "string"}}
+  }
+}

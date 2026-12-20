@@ -8,6 +8,7 @@ ids      <μοντέλο.ifc> <κανόνες.ids> <φάκελος εξόδου>
 emvada   <μοντέλο.ifc> <φάκελος εξόδου> [--anatheorisi P03]                          (ΕΜΒ-01)
 koufomata <μοντέλο.ifc> <φάκελος εξόδου> [--anatheorisi P03]                         (ΣΧΕ-02)
 fotistika <μοντέλο.ifc> <φάκελος εξόδου> [--anatheorisi P03]                         (ΦΩΤ-02)
+keluphos <μοντέλο.ifc> <φάκελος εξόδου> [--anatheorisi P04]                          (ΘΚΕ-01)
 kagkela  <μοντέλο.ifc> <φάκελος εξόδου> [--anatheorisi P03]                          (ΚΑΓ-01)
 toixoi   <μοντέλο.ifc> <νέο.ifc>                                                     (ΤΟΙΧ-01)
 sygkrisi <παλιό.ifc> <νέο.ifc> <φάκελος εξόδου>                                           (ΕΚΔ-01)
@@ -34,6 +35,8 @@ from .ids import elegxos as ids_elegxos
 from .ids import grapse as ids_grapse
 from .kagkela import elegxos as kagkela_elegxos
 from .kagkela import grapse as kagkela_grapse
+from .keluphos import exagogi as keluphos_exagogi
+from .keluphos import grapse as keluphos_grapse
 from .koufomata import exagogi as koufomata_exagogi
 from .koufomata import grapse as koufomata_grapse
 from .limnasmata import exagogi as limnasmata_exagogi
@@ -212,6 +215,21 @@ def _kagkela(a: argparse.Namespace) -> int:
     return 0
 
 
+def _keluphos(a: argparse.Namespace) -> int:
+    try:
+        apotelesma = keluphos_exagogi(Path(a.ifc), a.anatheorisi)
+        grammena = keluphos_grapse(apotelesma, Path(a.exodos))
+    except (OSError, ValueError) as e:
+        print(f"✗ keluphos: {e}", file=sys.stderr)
+        return 2
+    s = apotelesma.dedomena["synopsi"]
+    print(
+        f"{grammena[0].name}: στοιχεία {s['stoixeia']} · σφάλματα {s['sfalmata']} · "
+        f"προειδοποιήσεις {s['proeidopoiiseis']} · sha256 {apotelesma.sha256} → {grammena[0].parent}"
+    )
+    return 0
+
+
 def _fotistika(a: argparse.Namespace) -> int:
     try:
         apotelesma = fotistika_exagogi(Path(a.ifc), a.anatheorisi)
@@ -332,6 +350,11 @@ def kataskevi_parser() -> argparse.ArgumentParser:
     fo.add_argument("exodos", help="φάκελος εξόδου (ποτέ κάτω από public)")
     fo.add_argument("--anatheorisi", help="π.χ. P04 (γράφεται στο pigi_ifc)")
     fo.set_defaults(synartisi=_fotistika)
+    ke = sub.add_parser("keluphos", help="συνέχεια θερμομόνωσης στο κέλυφος: κενά, επικαλύψεις, z-fighting (ΘΚΕ-01)")
+    ke.add_argument("ifc", help="το μοντέλο (.ifc)")
+    ke.add_argument("exodos", help="φάκελος εξόδου (ποτέ κάτω από public)")
+    ke.add_argument("--anatheorisi", help="π.χ. P04 (γράφεται στο pigi_ifc)")
+    ke.set_defaults(synartisi=_keluphos)
     kg = sub.add_parser("kagkela", help="έλεγχος κάγκελων από το IFC → JSON / MD (ΚΑΓ-01, Κ-060, Κ-056)")
     kg.add_argument("ifc", help="το μοντέλο (.ifc)")
     kg.add_argument("exodos", help="φάκελος εξόδου (ποτέ κάτω από public)")

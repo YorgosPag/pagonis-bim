@@ -14,6 +14,7 @@ kagkela  <μοντέλο.ifc> <φάκελος εξόδου> [--anatheorisi P03] 
 toixoi   <μοντέλο.ifc> <νέο.ifc>                                                     (ΤΟΙΧ-01)
 sygkrisi <παλιό.ifc> <νέο.ifc> <φάκελος εξόδου>                                           (ΕΚΔ-01)
 limnasmata <μοντέλο.ifc> <φάκελος εξόδου> [--elaxisti-klisi %] [--anatheorisi P03]     (ΛΙΜ-01)
+katalogos-kopis <μοντέλο.ifc> <φάκελος εξόδου> [--anatheorisi P04]                   (ΚΑΤ-01 σημ. 3)
 tomi     <μοντέλο.ifc> (<ορισμός.json> | --axonas x|y --thesi μ --fora +|- --vathos μ) <φάκελος εξόδου>  (ΤΟΜ-02.1)
 """
 
@@ -38,6 +39,8 @@ from .ids import elegxos as ids_elegxos
 from .ids import grapse as ids_grapse
 from .kagkela import elegxos as kagkela_elegxos
 from .kagkela import grapse as kagkela_grapse
+from .katalogos import exagogi as katalogos_exagogi
+from .katalogos import grapse as katalogos_grapse
 from .keluphos import exagogi as keluphos_exagogi
 from .keluphos import grapse as keluphos_grapse
 from .koufomata import exagogi as koufomata_exagogi
@@ -180,6 +183,21 @@ def _koufomata(a: argparse.Namespace) -> int:
         f"{grammena[0].name}: κουφώματα {len(d['koufomata'])} · αναφορές {len(d['anafores'])} · "
         f"sha256 {apotelesma.sha256} → {grammena[0].parent}"
     )
+    return 0
+
+
+def _katalogos(a: argparse.Namespace) -> int:
+    try:
+        apotelesma = katalogos_exagogi(Path(a.ifc), a.anatheorisi)
+        grammena = katalogos_grapse(apotelesma, Path(a.exodos))
+    except (OSError, ValueError) as e:
+        print(f"✗ katalogos-kopis: {e}", file=sys.stderr)
+        return 2
+    d = apotelesma.dedomena
+    for o in d["orofoi"]:
+        m, k = o["synopsi"]["marmaro"], o["synopsi"]["kagkelo"]
+        print(f"{o['orofos']}: μάρμαρα {m['kommatia']} · κάγκελα {k['kommatia']} · γραμμές {len(o['grammes'])}")
+    print(f"{grammena[0].name}: αναφορές {len(d['anafores'])} · sha256 {apotelesma.sha256} → {grammena[0].parent}")
     return 0
 
 
@@ -367,6 +385,11 @@ def kataskevi_parser() -> argparse.ArgumentParser:
     k.add_argument("exodos", help="φάκελος εξόδου (ποτέ κάτω από public)")
     k.add_argument("--anatheorisi", help="π.χ. P03 (γράφεται στο pigi_ifc)")
     k.set_defaults(synartisi=_koufomata)
+    kk = sub.add_parser("katalogos-kopis", help="κατάλογος κοπής ανά όροφο: μάρμαρα και κάγκελα → JSON / CSV / HTML")
+    kk.add_argument("ifc", help="το μοντέλο (.ifc)")
+    kk.add_argument("exodos", help="φάκελος εξόδου (ποτέ κάτω από public)")
+    kk.add_argument("--anatheorisi", help="π.χ. P04 (γράφεται στο pigi_ifc)")
+    kk.set_defaults(synartisi=_katalogos)
     fo = sub.add_parser("fotistika", help="πίνακας φωτιστικών από το IFC → JSON / CSV / MD (ΦΩΤ-02)")
     fo.add_argument("ifc", help="το μοντέλο (.ifc)")
     fo.add_argument("exodos", help="φάκελος εξόδου (ποτέ κάτω από public)")

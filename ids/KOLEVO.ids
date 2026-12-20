@@ -215,12 +215,19 @@
                 </attribute>
             </requirements>
         </specification>
-        <specification name="D07 Κάγκελα" ifcVersion="IFC4X3_ADD2" description="Κάγκελα: ύψος κουπαστής για τον έλεγχο κάγκελων ΚΑΓ-01 (Κ-060)">
+        <specification name="D07 Κάγκελα" ifcVersion="IFC4X3_ADD2" description="Κάγκελα ασφαλείας (όχι HANDRAIL· το USERDEFINED λείπει επίτηδες: το ifctester ελέγχει τότε μόνο USERDEFINED): ύψος κουπαστής για τον έλεγχο κάγκελων ΚΑΓ-01 (Κ-060)">
             <applicability minOccurs="0" maxOccurs="unbounded">
                 <entity>
                     <name>
                         <simpleValue>IFCRAILING</simpleValue>
                     </name>
+                    <predefinedType>
+                        <xs:restriction xmlns:xs="http://www.w3.org/2001/XMLSchema" base="xs:string">
+                            <xs:enumeration value="GUARDRAIL" />
+                            <xs:enumeration value="BALUSTRADE" />
+                            <xs:enumeration value="NOTDEFINED" />
+                        </xs:restriction>
+                    </predefinedType>
                 </entity>
             </applicability>
             <requirements>

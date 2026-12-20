@@ -73,6 +73,7 @@ def ftiaxe(
     kagkela: dict[str, list[Kouti]],
     *,
     marmaro: bool = True,
+    eidos: str = "GUARDRAIL",
     domi: Callable[[Any, Any, Any], None] | None = None,
 ) -> Path:
     f = ifcopenshell.api.project.create_file(version="IFC4X3")
@@ -101,7 +102,7 @@ def ftiaxe(
     if marmaro:
         stoixeio("IfcCovering", "Marmaro", [(-1.0, 1.85, 0.0, 5.0, 2.0, 0.03)], predefined_type="COPING")
     for onoma, koutia in kagkela.items():
-        r = stoixeio("IfcRailing", onoma, koutia, predefined_type="GUARDRAIL")
+        r = stoixeio("IfcRailing", onoma, koutia, predefined_type=eidos)
         if domi is not None:
             domi(f, r, soma)
     p = diadromi / "kagkela.ifc"
@@ -135,6 +136,32 @@ def test_sosto_kagkelo_xoris_sfalma(tmp_path: Path) -> None:
     assert sfalmata == set()
     # η δομή (μέρη, τύπος, Pset) λείπει ακόμα: προειδοποιήσεις της φάσης 2
     assert {"KAG-DOMI-MERI", "KAG-DOMI-TYPOS", "KAG-DOMI-YPSOS"} <= _evr(g)
+
+
+def test_koupasti_skalas_xoris_orio_asfaleias(tmp_path: Path) -> None:
+    """HANDRAIL: ό,τι θα έβγαινε ψευδώς σφάλμα στο κάγκελο ασφαλείας γίνεται μία προειδοποίηση."""
+    koutia = kagkelo(z_panw=0.95, z_kato=0.18, vima=0.15)
+    g = elegxos(ftiaxe(tmp_path, {"K1": koutia}, eidos="HANDRAIL")).dedomena["kagkela"][0]
+    assert "KAG-KOUPASTI" in _evr(g)
+    assert not {"KAG-YPSOS", "KAG-KATO-MEGALO", "KAG-KENO-RAVDON", "KAG-SKALI"} & _evr(g)
+    assert not {e["kodikos"] for e in g["evrimata"] if e["varytita"] == "sfalma"}
+    # ίδια γεωμετρία ως GUARDRAIL: τα σφάλματα παραμένουν
+    (tmp_path / "g").mkdir()
+    d = _ena(tmp_path / "g", koutia)
+    assert {"KAG-YPSOS", "KAG-KATO-MEGALO", "KAG-KENO-RAVDON"} <= _evr(d)
+    assert "KAG-KOUPASTI" not in _evr(d)
+
+
+def test_kagkelo_dyo_tmimaton_xoris_psevdo_keno(tmp_path: Path) -> None:
+    """Ένα IfcRailing με δύο χωριστά τμήματα (κενό 1,40 μ. ανάμεσα): το κενό δεν μετρά ως κενό πλήρωσης."""
+    koutia = kagkelo(x0=0.0, x1=1.5) + kagkelo(x0=2.9, x1=4.4)
+    g = _ena(tmp_path, koutia)
+    assert "KAG-KENO-RAVDON" not in _evr(g)
+    assert g["keno_plirosis_max_m"] == pytest.approx(0.088)
+    # πραγματικό κενό μέσα σε τμήμα εξακολουθεί να πιάνεται
+    (tmp_path / "b").mkdir()
+    g2 = _ena(tmp_path / "b", [k for i, k in enumerate(koutia) if i != 5])
+    assert "KAG-KENO-RAVDON" in _evr(g2)
 
 
 def test_xamilo_kagkelo(tmp_path: Path) -> None:

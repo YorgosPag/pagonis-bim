@@ -31,6 +31,7 @@ from pagonis_bim.fotismos import (
     vima_kanavou,
 )
 from pagonis_bim.fotismos.exagogi import Fotistiko, simeia_epifaneias
+from pagonis_bim.fotistika.pinakas import phges_me_metasximatismo
 
 ISOTROPO = Fotometria((0.0,), (0.0, 90.0, 180.0), ((1000.0, 1000.0, 1000.0),))
 
@@ -321,6 +322,47 @@ def test_mapping_origin_tou_typou_efarmozetai(tmp_path: Path) -> None:
     assert d["fotistika"] == 1
     assert d["epifaneies"][0]["emax_lx"] > 2.0 * anti
     assert d["epifaneies"][0]["emax_lx"] == pytest.approx(anti * (2.5 / 1.5) ** 2, rel=0.1)
+
+
+def _dyo_mapped_items(tmp_path: Path, deftero_2d: bool = False) -> tuple[Any, Any]:
+    """Φωτιστικό με την πηγή στον τύπο και δύο ``IfcMappedItem`` στο ίδιο map (το δεύτερο στο x = 2)."""
+    basi = ftiaxe(tmp_path / "b.ifc")
+    f = ifcopenshell.open(str(_ifc(basi, tmp_path / "f.ifc")))
+    fx = next(x for x in f.by_type("IfcLightFixture") if x.Name == "Φ1")
+    _pigi_sto_typo(f, fx, 0.0)
+    mi1 = fx.Representation.Representations[0].Items[0]
+    if deftero_2d:
+        target = f.create_entity(
+            "IfcCartesianTransformationOperator2D",
+            LocalOrigin=f.create_entity("IfcCartesianPoint", Coordinates=(2.0, 0.0)),
+        )
+    else:
+        target = f.create_entity(
+            "IfcCartesianTransformationOperator3D",
+            LocalOrigin=f.create_entity("IfcCartesianPoint", Coordinates=(2.0, 0.0, 0.0)),
+        )
+    mi2 = f.create_entity("IfcMappedItem", MappingSource=mi1.MappingSource, MappingTarget=target)
+    fx.Representation.Representations[0].Items = [mi1, mi2]
+    return f, fx
+
+
+def test_dyo_mapped_items_dyo_piges(tmp_path: Path) -> None:
+    """Δύο IfcMappedItem στο ίδιο map ⇒ δύο πηγές, η καθεμία στη θέση του στόχου της."""
+    _, fx = _dyo_mapped_items(tmp_path)
+    anafores: list[str] = []
+    ap = phges_me_metasximatismo(fx, anafores)
+    assert len(ap) == 2 and anafores == []
+    xs = sorted(float(m[0][3]) for _, m in ap)
+    assert xs[1] - xs[0] == pytest.approx(2.0)  # σε μονάδες του μοντέλου, όσο το LocalOrigin του δεύτερου στόχου
+
+
+def test_mapping_target_2d_anafora(tmp_path: Path) -> None:
+    """Στόχος 2D δεν εφαρμόζεται σιωπηλά: αναφορά FOT-MAPPING-2D με το GlobalId."""
+    _, fx = _dyo_mapped_items(tmp_path, deftero_2d=True)
+    anafores: list[str] = []
+    ap = phges_me_metasximatismo(fx, anafores)
+    assert len(ap) == 2
+    assert len(anafores) == 1 and anafores[0].startswith(f"FOT-MAPPING-2D {fx.GlobalId}")
 
 
 def test_skotini_plaka_anafora_ana_globalid(tmp_path: Path) -> None:

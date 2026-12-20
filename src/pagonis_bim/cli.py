@@ -8,6 +8,7 @@ ids      <μοντέλο.ifc> <κανόνες.ids> <φάκελος εξόδου>
 emvada   <μοντέλο.ifc> <φάκελος εξόδου> [--anatheorisi P03]                          (ΕΜΒ-01)
 koufomata <μοντέλο.ifc> <φάκελος εξόδου> [--anatheorisi P03]                         (ΣΧΕ-02)
 fotistika <μοντέλο.ifc> <φάκελος εξόδου> [--anatheorisi P03]                         (ΦΩΤ-02)
+fotismos <μοντέλο.ifc> <φάκελος εξόδου> [--fotometria φάκελος] [--katigoria 5.1.1] [--mf 0.8]  (ΦΩΤ-02 φ.2)
 keluphos <μοντέλο.ifc> <φάκελος εξόδου> [--anatheorisi P04]                          (ΘΚΕ-01)
 kagkela  <μοντέλο.ifc> <φάκελος εξόδου> [--anatheorisi P03]                          (ΚΑΓ-01)
 toixoi   <μοντέλο.ifc> <νέο.ifc>                                                     (ΤΟΙΧ-01)
@@ -29,6 +30,8 @@ from pathlib import Path
 from .dedomena3d import INDEX, exagogi, grapse
 from .emvada import exagogi as emvada_exagogi
 from .emvada import grapse as emvada_grapse
+from .fotismos import exagogi as fotismos_exagogi
+from .fotismos import grapse as fotismos_grapse
 from .fotistika import exagogi as fotistika_exagogi
 from .fotistika import grapse as fotistika_grapse
 from .ids import elegxos as ids_elegxos
@@ -245,6 +248,24 @@ def _fotistika(a: argparse.Namespace) -> int:
     return 0
 
 
+def _fotismos(a: argparse.Namespace) -> int:
+    try:
+        fot = None if a.fotometria is None else Path(a.fotometria)
+        apotelesma = fotismos_exagogi(Path(a.ifc), a.anatheorisi, fot, a.katigoria, a.mf)
+        grammena = fotismos_grapse(apotelesma, Path(a.exodos))
+    except (OSError, ValueError) as e:
+        print(f"✗ fotismos: {e}", file=sys.stderr)
+        return 2
+    d = apotelesma.dedomena
+    apotyxia = sum(1 for e in d["epifaneies"] if not e["pernaei"])
+    print(
+        f"{grammena[0].name}: επιφάνειες {len(d['epifaneies'])} · κάτω από το EN 12464-2 {apotyxia} · "
+        f"φωτιστικά {d['fotistika']} · αναφορές {len(d['anafores'])} · sha256 {apotelesma.sha256} → "
+        f"{grammena[0].parent}"
+    )
+    return 0
+
+
 def _sygkrisi(a: argparse.Namespace) -> int:
     try:
         apotelesma = sygkrisi_exagogi(Path(a.palio), Path(a.neo))
@@ -350,6 +371,14 @@ def kataskevi_parser() -> argparse.ArgumentParser:
     fo.add_argument("exodos", help="φάκελος εξόδου (ποτέ κάτω από public)")
     fo.add_argument("--anatheorisi", help="π.χ. P04 (γράφεται στο pigi_ifc)")
     fo.set_defaults(synartisi=_fotistika)
+    fs = sub.add_parser("fotismos", help="φωτισμός εξωτερικών επιφανειών, σημείο προς σημείο (ΦΩΤ-02, EN 12464-2)")
+    fs.add_argument("ifc", help="το μοντέλο (.ifc)")
+    fs.add_argument("exodos", help="φάκελος εξόδου (ποτέ κάτω από public)")
+    fs.add_argument("--fotometria", help="φάκελος με τα .ldt / .ies που ονομάζει το IFC")
+    fs.add_argument("--katigoria", default="5.1.1", help="γραμμή του EN 12464-2 Πίν. 5.1 (προεπιλογή 5.1.1)")
+    fs.add_argument("--mf", type=float, default=0.8, help="συντελεστής συντήρησης (προεπιλογή 0,8)")
+    fs.add_argument("--anatheorisi", help="π.χ. P04 (γράφεται στο pigi_ifc)")
+    fs.set_defaults(synartisi=_fotismos)
     ke = sub.add_parser("keluphos", help="συνέχεια θερμομόνωσης στο κέλυφος: κενά, επικαλύψεις, z-fighting (ΘΚΕ-01)")
     ke.add_argument("ifc", help="το μοντέλο (.ifc)")
     ke.add_argument("exodos", help="φάκελος εξόδου (ποτέ κάτω από public)")

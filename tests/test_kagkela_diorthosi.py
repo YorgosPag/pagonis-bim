@@ -60,6 +60,7 @@ def ftiaxe(
     mm: bool = False,
     thesi: tuple[float, float, float] = (0.0, 0.0, 0.0),
     gyrismeno: bool = False,
+    marmara: list[Kouti] | None = None,
     onoma: str = "kagkela.ifc",
 ) -> Path:
     """Πλάκα, μάρμαρο ποδιάς (πάνω στο +0,03) και κάγκελα, το καθένα ένα IfcTriangulatedFaceSet."""
@@ -114,7 +115,7 @@ def ftiaxe(
 
     stoixeio("IfcSlab", "Plaka", [(-1.0, -1.0, -0.2, 5.0, 2.0, 0.0)], (0.0, 0.0, 0.0), predefined_type="FLOOR")
     if marmaro:
-        mar = [(-1.0, 1.85, 0.0, 5.0, 2.0, 0.03)]
+        mar = [(-1.0, 1.85, 0.0, 5.0, 2.0, 0.03), *(marmara or [])]
         stoixeio("IfcCovering", "Marmaro", mar, (0.0, 0.0, 0.0), predefined_type="COPING")
     for onoma_, koutia in kagkela.items():
         stoixeio("IfcRailing", onoma_, koutia, thesi, predefined_type=eidos)
@@ -241,3 +242,102 @@ def test_cli(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     assert anafora["synopsi"]["diorthothikan"] == 1
     assert "διορθώθηκαν 1" in capsys.readouterr().out
     assert main(["kagkela-keno", str(eis), str(eis)]) == 2
+
+
+def kagkelo_y(*, z_kato: float = 0.03, z_panw: float = 1.08, orthostatis: bool = True) -> list[Kouti]:
+    """Δεύτερο κάγκελο κατά y (x = 2,98), που φτάνει ως το y = 1,97: τα πλαίσια επικαλύπτονται στη γωνία."""
+    x = 2.98
+    koutia: list[Kouti] = [
+        (x - 0.02, 0.0, z_panw - 0.05, x + 0.02, 1.97, z_panw),
+        (x - 0.01, 0.0, z_kato, x + 0.01, 1.97, z_kato + 0.03),
+    ]
+    y = 0.05
+    while y + 0.012 <= 1.86:
+        koutia.append((x - 0.006, y, z_kato + 0.03, x + 0.006, y + 0.012, z_panw - 0.05))
+        y += 0.10
+    if orthostatis:
+        koutia.append(GONIAKOS)
+    return koutia
+
+
+GONIAKOS: Kouti = (2.962, 1.932, 0.06, 2.998, 1.968, 1.03)  # ορθοστάτης 3,6×3,6 εκ. στη γωνία
+MARMARO_Y: list[Kouti] = [(2.9, -1.0, 0.0, 3.05, 1.85, 0.03)]
+
+
+def _kouti_meta(f: Any, gid: str) -> Any:
+    """Κάλυμμα κάτοψης (shapely) της γεωμετρίας ενός μέρους στο νέο αρχείο (συντεταγμένες κόσμου, μέτρα)."""
+    from shapely.geometry import MultiPoint
+
+    e = f.by_guid(gid)
+    v, _ = elegxos_plegmata(f, [e])[e.id()]
+    return MultiPoint([tuple(x) for x in np.round(v[:, :2], 6)]).convex_hull, float(v[:, 0].max())
+
+
+def elegxos_plegmata(f: Any, stoixeia: list[Any]) -> Any:
+    from pagonis_bim.kagkela.elegxos import _plegmata
+
+    return _plegmata(f, stoixeia)
+
+
+def test_gonia_falt_kai_koinos_orthostatis(tmp_path: Path) -> None:
+    """ΚΑΤ-01 #151: δύο κάγκελα σε Γ, με επικάλυψη στη γωνία → φάλτσα 45°, ένας ορθοστάτης, κενό 2,5 εκ."""
+    k1 = [*kagkelo(), GONIAKOS]
+    eis = ftiaxe(tmp_path, {"K1": k1, "K2": kagkelo_y()}, marmara=MARMARO_Y)
+    ap = diorthosi(eis, tmp_path / "neo.ifc")
+    a = ap.anafora
+    assert a["synopsi"]["gonies"] == 1 and a["synopsi"]["diorthothikan"] == 2
+    gonia = a["gonies"][0]
+    g1, g2 = sorted(a["kagkela"], key=lambda g: g["onoma"])
+    assert gonia["kagkela"] == [g1["global_id"], g2["global_id"]] or gonia["kagkela"] == [
+        g2["global_id"],
+        g1["global_id"],
+    ]
+    assert gonia["energeia"] == "fali" and gonia["gonia_deg"] == pytest.approx(90.0)
+    assert gonia["simeio_m"] == pytest.approx([2.98, 1.95])
+    assert sorted((r["a"], r["b"]) for r in gonia["ravdoi"]) == [("BOTTOMRAIL", "BOTTOMRAIL"), ("HANDRAIL", "HANDRAIL")]
+    assert all(r["skali_m"] == pytest.approx(0.0) for r in gonia["ravdoi"])
+    assert gonia["koinoi_orthostates"] == ["POST"]
+    # μόνο ένας ορθοστάτης στη γωνία, και των δύο το κενό 2,5 εκ.
+    posts = [m for g in (g1, g2) for m in g["meri"] if m["eidos"] == "POST"]
+    assert len(posts) == 1
+    assert g1["keno_meta_m"] == pytest.approx(0.025) and g2["keno_meta_m"] == pytest.approx(0.025)
+    # οι ράβδοι δεν επικαλύπτονται πια και κλείνουν τη γωνία (εξωτερική ακμή στο 3,00)
+    f = ifcopenshell.open(str(ap.arxeio))
+    for eidos in ("HANDRAIL", "BOTTOMRAIL"):
+        (m1,) = [m for m in g1["meri"] if m["eidos"] == eidos]
+        (m2,) = [m for m in g2["meri"] if m["eidos"] == eidos]
+        assert "fali" in m1["allagi"] and "fali" in m2["allagi"]
+        k1_, x1 = _kouti_meta(f, m1["global_id"])
+        k2_, _ = _kouti_meta(f, m2["global_id"])
+        assert k1_.intersection(k2_).area == pytest.approx(0.0, abs=1e-9)
+        assert k1_.distance(k2_) == pytest.approx(0.0, abs=1e-9)
+        assert x1 == pytest.approx(3.0 if eidos == "HANDRAIL" else 2.99)
+        assert k1_.union(k2_).convex_hull.area >= k1_.area + k2_.area - 1e-9
+
+
+def test_gonia_entos_orion_ginetai_meri(tmp_path: Path) -> None:
+    """Κάγκελα με σωστό κενό: χωρίζονται σε μέρη μόνο για τη γωνία, χωρίς μετακίνηση."""
+    eis = ftiaxe(
+        tmp_path, {"K1": kagkelo(z_kato=0.055), "K2": kagkelo_y(z_kato=0.055, orthostatis=False)}, marmara=MARMARO_Y
+    )
+    ap = diorthosi(eis, tmp_path / "neo.ifc")
+    s = ap.anafora["synopsi"]
+    assert s["gonies"] == 1 and s["mono_gonia"] == 2 and s["entos"] == 0 and s["diorthothikan"] == 0
+    for g in ap.anafora["kagkela"]:
+        if g["energeia"] == "gonia":
+            assert g["dz_m"] == 0.0 and g["keno_meta_m"] == pytest.approx(0.025)
+            assert g["kato_ravdos_z_meta_m"] == g["kato_ravdos_z_prin_m"]
+
+
+def test_plirosi_einai_ifcplate(tmp_path: Path) -> None:
+    """ΚΑΤ-01 #151: γυαλί / λαμαρίνα ανάμεσα στις ράβδους → IfcPlate μέσα στην ομάδα του IfcRailing."""
+    y = 1.95
+    koutia = [*kagkelo()[:2], (0.1, y - 0.005, 0.06, 2.0, y + 0.005, 1.03)]
+    g, neo = _ena(tmp_path, koutia)
+    assert g["energeia"] == "diorthothike"
+    (pl,) = [m for m in g["meri"] if m["eidos"] == "INFILL"]
+    assert pl["allagi"] == "kato_akri"
+    f = ifcopenshell.open(str(neo))
+    e = f.by_guid(pl["global_id"])
+    assert e.is_a("IfcPlate") and e.PredefinedType == "USERDEFINED" and e.ObjectType == "INFILL"
+    assert e.Decomposes[0].RelatingObject.is_a("IfcRailing")

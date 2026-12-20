@@ -12,7 +12,7 @@ fotismos <μοντέλο.ifc> <φάκελος εξόδου> [--fotometria φάκ
 keluphos <μοντέλο.ifc> <φάκελος εξόδου> [--anatheorisi P04]                          (ΘΚΕ-01)
 kagkela  <μοντέλο.ifc> <φάκελος εξόδου> [--anatheorisi P03]                          (ΚΑΓ-01)
 toixoi   <μοντέλο.ifc> <νέο.ifc>                                                     (ΤΟΙΧ-01)
-kagkela-keno <μοντέλο.ifc> <νέο.ifc> [--keno 0.025]                                  (ΚΑΓ-01 διόρθωση)
+kagkela-keno <μοντέλο.ifc> <νέο.ifc> [--keno 0.025]                     (ΚΑΓ-01 διόρθωση, γωνίες ΚΑΤ-01)
 sygkrisi <παλιό.ifc> <νέο.ifc> <φάκελος εξόδου>                                           (ΕΚΔ-01)
 limnasmata <μοντέλο.ifc> <φάκελος εξόδου> [--elaxisti-klisi %] [--anatheorisi P03]     (ΛΙΜ-01)
 tomi     <μοντέλο.ifc> (<ορισμός.json> | --axonas x|y --thesi μ --fora +|- --vathos μ) <φάκελος εξόδου>  (ΤΟΜ-02.1)
@@ -217,7 +217,7 @@ def _kagkela_keno(a: argparse.Namespace) -> int:
     anafora.write_bytes(apotelesma.periexomeno)
     d = apotelesma.anafora
     for g in d["kagkela"]:
-        if g["energeia"] == "diorthothike":
+        if g["energeia"] in ("diorthothike", "gonia"):
             print(
                 f"{g['global_id']} {g['onoma']}: κενό {g['keno_prin_m']} → {g['keno_meta_m']} μ. · "
                 f"Δz {g['dz_m']} · μέρη {len(g['meri'])}"
@@ -225,7 +225,7 @@ def _kagkela_keno(a: argparse.Namespace) -> int:
     s = d["synopsi"]
     print(
         f"{apotelesma.arxeio.name}: κάγκελα {s['kagkela']} · διορθώθηκαν {s['diorthothikan']} · εντός {s['entos']} · "
-        f"παράκαμψη {s['paraleipsi']} · αναφορά {anafora.name}"
+        f"φάλτσες γωνίες {s['gonies']} · παράκαμψη {s['paraleipsi']} · αναφορά {anafora.name}"
     )
     return 0
 

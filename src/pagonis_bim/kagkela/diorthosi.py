@@ -6,19 +6,24 @@
 «ύψος κάτω ράβδου» του τύπου κάγκελου:
 
 * το mesh χωρίζεται σε συνεκτικά κομμάτια και το κάγκελο γίνεται **ομάδα** (``IfcRelAggregates``) από μέρη
-  ``IfcMember`` (κουπαστή, κάτω ράβδος, ενδιάμεσες ράβδοι, κάγκελα / ορθοστάτες, πλήρωση): ίδιο GlobalId, όνομα,
-  ιδιότητες και όροφος για το ``IfcRailing``· GlobalId των μερών ντετερμινιστικό από το κάγκελο και το κέντρο του
-  αρχικού κομματιού (στο εκατοστό)·
+  ``IfcMember`` (κουπαστή, κάτω ράβδος, ενδιάμεσες ράβδοι, κάγκελα / ορθοστάτες) και ``IfcPlate`` (πλήρωση):
+  ίδιο GlobalId, όνομα, ιδιότητες και όροφος για το ``IfcRailing``· GlobalId των μερών ντετερμινιστικό από το
+  κάγκελο και το κέντρο του αρχικού κομματιού (στο εκατοστό)·
 * η κάτω ράβδος μετακινείται κατακόρυφα ώστε το καθαρό κενό να γίνει ``keno`` (προεπιλογή 2,5 εκ.)· τα κομμάτια
   που πατούν πάνω της (κάγκελα) ή τη στηρίζουν από κάτω αλλάζουν μόνο στην άκρη που την ακουμπά (κονταίνουν ή
   μακραίνουν), όπως τα κάγκελα όταν αλλάζει το ύψος της κάτω ράβδου στον τύπο. Κουπαστή και ύψος δεν αλλάζουν
   (Κ-060)·
+* **γωνία** (ΚΑΤ-01 #151): δύο κάγκελα που οι οριζόντιες ράβδοι τους (κουπαστή, κάτω ράβδος, ενδιάμεσες) συναντιούνται
+  υπό γωνία (30°–150°) κόβονται **φάλτσα** στο κατακόρυφο επίπεδο της διχοτόμου, από το σημείο τομής των αξόνων:
+  καμία επικάλυψη, κανένα κενό, όπως η «mitre» ένωση των Revit / ArchiCAD· ορθοστάτες που πέφτουν ο ένας πάνω στον
+  άλλο γίνονται **ένας κοινός** (κρατιέται του πρώτου κάγκελου κατά GlobalId). Κάγκελο ήδη με σωστό κενό χωρίζεται σε
+  μέρη μόνο αν έχει τέτοια γωνία. Σκαλοπάτι ύψους μεταξύ ζευγαριών ράβδων μόνο γράφεται (Κ-060: το ύψος δεν αλλάζει)·
 * παράκαμψη (με αιτία στην αναφορά), χωρίς καμία αλλαγή: κουπαστή σκάλας (HANDRAIL), κάγκελο ήδη σε μέρη, όχι ένα
   ``IfcTriangulatedFaceSet``, τοποθέτηση όχι κατακόρυφη, ενιαίο σώμα, χωρίς επιφάνεια από κάτω, κενό ήδη μέσα στα
   όρια, ή σύγκρουση με άλλο μέρος μετά τη μετακίνηση.
 
 Η αναφορά γράφει ανά κάγκελο GlobalId, κενό πριν / μετά (μετρημένο ξανά στο νέο αρχείο με τον έλεγχο ΚΑΓ-01),
-μετακίνηση και τα μέρη με τα GlobalId τους.
+μετακίνηση και τα μέρη με τα GlobalId τους· και ανά γωνία τα δύο κάγκελα, σημείο, γωνία και τα ζευγάρια ράβδων.
 """
 
 from __future__ import annotations
@@ -49,12 +54,15 @@ from .elegxos import (
 )
 from .elegxos import elegxos as kagkela_elegxos
 
-PROSARMOGEAS = "pagonis_bim.kagkela.diorthosi 1.0"
+PROSARMOGEAS = "pagonis_bim.kagkela.diorthosi 1.1"
 KENO_STOXOS_M = 0.025  # ΚΑΓ-01 διόρθωση: καθαρό κενό κάτω ράβδου (εντολή συντονισμού 20/12/2026: 2–3 εκ.)
 KENO_ORIA_M = (0.02, 0.03)
 _EPAFI_M = 0.002  # κομμάτια σε απόσταση έως 2 χιλ. ακουμπούν
 _ELAXISTO_M = 0.01  # κανένα κομμάτι δεν κονταίνει κάτω από 1 εκ.
 _SYGKOLLISI_M = 1e-4
+_GONIA_ANOXI_M = 0.10  # η άκρη της ράβδου έως 10 εκ. από το σημείο τομής των αξόνων
+_GONIA_SIN_MIN = 0.5  # γωνία μεταξύ των ράβδων 30°–150°
+_KOINO_EMBADO_M2 = 1e-6  # ορθοστάτες που επικαλύπτονται σε κάτοψη
 
 
 @dataclass
@@ -65,6 +73,20 @@ class _Meros:
     eidos: str = "MEMBER"
     object_type: str | None = None
     allagi: str | None = None
+
+
+@dataclass
+class _Sxedio:
+    """Κάγκελο έτοιμο να γίνει μέρη (η εγγραφή γίνεται αφού λυθούν οι γωνίες)."""
+
+    r: Any
+    g: dict[str, Any]
+    sr: Any
+    fs: Any
+    m: NDArray[np.float64]
+    meri: list[_Meros]
+    entos: bool
+    gonies: int = 0
 
 
 def _faceset(r: Any) -> tuple[Any, Any] | str:
@@ -122,8 +144,8 @@ def _onomasia(meri: list[_Meros], kato: _Meros, koupasti: _Meros) -> None:
                 me.eidos = "POST"
             else:
                 me.eidos, me.object_type = "USERDEFINED", "BALUSTER"
-        elif me.k.eidos == "plirosi":
-            me.eidos = "PLATE"
+        elif me.k.eidos == "plirosi":  # ΚΑΤ-01: η πλήρωση είναι IfcPlate
+            me.eidos, me.object_type = "USERDEFINED", "INFILL"
 
 
 def _metakinisi(meri: list[_Meros], kato: _Meros, dz_m: float, kl_m: float) -> str | None:
@@ -204,7 +226,7 @@ def _ftiakse_meri(f: Any, r: Any, sr: Any, fs: Any, meri: list[_Meros], kl_m: fl
             ),
         )
         meros = f.create_entity(
-            "IfcMember",
+            "IfcPlate" if me.object_type == "INFILL" else "IfcMember",
             GlobalId=_guid(r.GlobalId, f"kag/{kleidi}"),
             OwnerHistory=r.OwnerHistory,
             Name=f"{r.Name or r.GlobalId}_{me.object_type or me.eidos}_{i:02d}",
@@ -243,7 +265,7 @@ def _ftiakse_meri(f: Any, r: Any, sr: Any, fs: Any, meri: list[_Meros], kl_m: fl
     return lista
 
 
-def _kagkelo(f: Any, r: Any, aktines: _Aktines, kl_m: float, keno: float) -> dict[str, Any]:
+def _kagkelo(r: Any, aktines: _Aktines, kl_m: float, keno: float) -> tuple[dict[str, Any], _Sxedio | None]:
     orofos = orofos_tou(r)
     g: dict[str, Any] = {
         "global_id": r.GlobalId,
@@ -260,47 +282,174 @@ def _kagkelo(f: Any, r: Any, aktines: _Aktines, kl_m: float, keno: float) -> dic
     }
     if getattr(r, "PredefinedType", None) == "HANDRAIL":
         g["aitia"] = "KOUPASTI"
-        return g
+        return g, None
     if _meri(r):
         g["aitia"] = "MERI"
-        return g
+        return g, None
     fset = _faceset(r)
     if isinstance(fset, str):
         g["aitia"] = fset
-        return g
+        return g, None
     sr, fs = fset
     m = _pinakas(r)
     if m is None:
         g["aitia"] = "OXI-KATAKORYFO"
-        return g
+        return g, None
     meri = _xorise(fs, m, kl_m)
     oriz = [me for me in meri if me.k.eidos == "orizontio"]
     if len(meri) < 2 or len(oriz) < 2:
         g["aitia"] = "ENIAIO"
-        return g
+        return g, None
     kato = min(oriz, key=lambda me: (me.k.zmin, -me.k.mikos))
     koupasti = max(oriz, key=lambda me: (me.k.zmax, me.k.mikos))
     epif = _epifaneies(aktines, kato.k)
     if not epif:
         g["aitia"] = "XORIS-EPIFANEIA"
-        return g
+        return g, None
     keno_prin = kato.k.zmin - max(epif)
     g["keno_prin_m"] = round(keno_prin, 3) + 0.0
     g["kato_ravdos_z_prin_m"] = round(kato.k.zmin, 3) + 0.0
     if KENO_ORIA_M[0] - 1e-6 <= keno_prin <= KENO_ORIA_M[1] + 1e-6:
+        # σωστό κενό: γίνεται μέρη μόνο αν βρεθεί σε γωνία (βλ. _gonies)
         g["energeia"], g["aitia"] = "entos", "ENTOS"
-        return g
+        _onomasia(meri, kato, koupasti)
+        return g, _Sxedio(r, g, sr, fs, m, meri, entos=True)
     dz = keno - keno_prin
     aitia = _metakinisi(meri, kato, dz, kl_m)
     if aitia is not None:
         g["aitia"] = aitia
-        return g
+        return g, None
     _onomasia(meri, kato, koupasti)
-    g["meri"] = _ftiakse_meri(f, r, sr, fs, meri, kl_m)
     g["energeia"] = "diorthothike"
     g["dz_m"] = round(dz, 3) + 0.0
     g["kato_ravdos_z_meta_m"] = round(kato.k.zmin + dz, 3) + 0.0
-    return g
+    return g, _Sxedio(r, g, sr, fs, m, meri, entos=False)
+
+
+def _apo_kosmo(w: NDArray[np.float64], m: NDArray[np.float64], kl_m: float) -> NDArray[np.float64]:
+    """Αντίστροφο του _kosmos: συντεταγμένες κόσμου (μέτρα) → τοπικές (μονάδες αρχείου)."""
+    return np.asarray((w / kl_m - m[:3, 3]) @ np.linalg.inv(m[:3, :3].T), dtype=np.float64)
+
+
+def _pros_gonia(
+    w: NDArray[np.float64], kentro: NDArray[np.float64], axonas: NDArray[np.float64], p: NDArray[np.float64]
+) -> NDArray[np.float64] | None:
+    """Ο άξονας με φορά προς το σημείο p, αν η μία άκρη της ράβδου είναι κοντά στο p· αλλιώς None."""
+    s = (w[:, :2] - p) @ axonas
+    a = axonas if abs(float(s.max())) <= abs(float(s.min())) else -axonas
+    s = (w[:, :2] - p) @ a
+    return a if abs(float(s.max())) <= _GONIA_ANOXI_M else None
+
+
+def _falt(
+    w: NDArray[np.float64], a: NDArray[np.float64], p: NDArray[np.float64], n: NDArray[np.float64]
+) -> NDArray[np.float64] | None:
+    """Η άκρη της ράβδου (κορυφές με τη μεγαλύτερη αξονική θέση) προβάλλεται κατά τον άξονα στο επίπεδο (p, n)."""
+    s = (w[:, :2] - p) @ a
+    akri = s >= s.max() - _EPAFI_M
+    t = -((w[akri, :2] - p) @ n) / float(n @ a)
+    if (~akri).any() and float((s[akri] + t).min()) <= float(s[~akri].max()) + _ELAXISTO_M:  # pragma: no cover
+        return None  # η φάλτσα θα «περνούσε» την άλλη άκρη: μόνο σε ράβδο πιο κοντή από το πλάτος της
+    neo = w.copy()
+    neo[akri, :2] += t[:, None] * a
+    return neo
+
+
+def _onoma(me: _Meros) -> str:
+    return me.object_type or me.eidos
+
+
+def _gonia(sa: _Sxedio, sb: _Sxedio, kl_m: float) -> dict[str, Any] | None:
+    """Φάλτσα ένωση των οριζόντιων ράβδων δύο κάγκελων και κοινοί ορθοστάτες· None αν δεν σχηματίζουν γωνία."""
+    wa = [_kosmos(me.simeia, sa.m, kl_m) for me in sa.meri]
+    wb = [_kosmos(me.simeia, sb.m, kl_m) for me in sb.meri]
+    ypopsifia: list[tuple[float, int, int]] = []
+    lyseis: dict[tuple[int, int], tuple[NDArray[np.float64], NDArray[np.float64], NDArray[np.float64]]] = {}
+    for i, ma in enumerate(sa.meri):
+        if ma.k.eidos != "orizontio":
+            continue
+        for j, mb in enumerate(sb.meri):
+            if mb.k.eidos != "orizontio" or ma.k.kalyma.distance(mb.k.kalyma) > _GONIA_ANOXI_M:
+                continue
+            za = (float(wa[i][:, 2].min()), float(wa[i][:, 2].max()))
+            zb = (float(wb[j][:, 2].min()), float(wb[j][:, 2].max()))
+            if min(za[1], zb[1]) - max(za[0], zb[0]) <= 0.0:  # όχι στο ίδιο ύψος
+                continue
+            a0, b0 = np.asarray(ma.k.axonas), np.asarray(mb.k.axonas)
+            det = float(a0[0] * b0[1] - a0[1] * b0[0])
+            if abs(det) < _GONIA_SIN_MIN:  # παράλληλες ή σχεδόν
+                continue
+            ca, cb = np.asarray(ma.k.kentro), np.asarray(mb.k.kentro)
+            t, _ = np.linalg.solve(np.column_stack([a0, -b0]), cb - ca)
+            p = ca + t * a0
+            a, b = _pros_gonia(wa[i], ca, a0, p), _pros_gonia(wb[j], cb, b0, p)
+            if a is None or b is None:
+                continue
+            ypopsifia.append((abs(sum(za) - sum(zb)) / 2, i, j))
+            lyseis[(i, j)] = (p, a, b)
+    if not ypopsifia:
+        return None
+    zeugaria: list[tuple[int, int]] = []
+    piasmena_a: set[int] = set()
+    piasmena_b: set[int] = set()
+    for _, i, j in sorted(ypopsifia):
+        if i not in piasmena_a and j not in piasmena_b:
+            zeugaria.append((i, j))
+            piasmena_a.add(i)
+            piasmena_b.add(j)
+    p0, a0, b0 = lyseis[zeugaria[0]]
+    gonia: dict[str, Any] = {
+        "kagkela": [sa.r.GlobalId, sb.r.GlobalId],
+        "simeio_m": [round(float(x), 3) + 0.0 for x in p0],
+        "gonia_deg": round(float(np.degrees(np.arccos(np.clip(a0 @ b0, -1.0, 1.0)))), 1) + 0.0,
+        "energeia": "fali",
+        "aitia": None,
+        "ravdoi": [],
+        "koinoi_orthostates": [],
+    }
+    nea: list[tuple[_Meros, NDArray[np.float64], _Meros, NDArray[np.float64]]] = []
+    for i, j in zeugaria:
+        p, a, b = lyseis[(i, j)]
+        n = (a - b) / float(np.linalg.norm(a - b))  # κάθετο στη διχοτόμο: η Α μένει από την αρνητική πλευρά
+        na, nb = _falt(wa[i], a, p, n), _falt(wb[j], b, p, n)
+        if na is None or nb is None:  # pragma: no cover - βλ. _falt
+            gonia["energeia"], gonia["aitia"] = "paraleipsi", "GONIA-SYGKROUSI"
+            return gonia
+        nea.append((sa.meri[i], na, sb.meri[j], nb))
+        gonia["ravdoi"].append(
+            {
+                "a": _onoma(sa.meri[i]),
+                "b": _onoma(sb.meri[j]),
+                "skali_m": round(float(wa[i][:, 2].max() - wb[j][:, 2].max()), 3) + 0.0,
+            }
+        )
+    for ma, na, mb, nb in nea:
+        for me, w, sx in ((ma, na, sa), (mb, nb, sb)):
+            me.simeia = _apo_kosmo(w, sx.m, kl_m)
+            me.allagi = "fali" if me.allagi is None else f"{me.allagi}+fali"
+    # ορθοστάτες στο ίδιο σημείο: μένει ένας, του πρώτου κάγκελου
+    orth_a = [me for me in sa.meri if me.k.eidos == "katakoryfo"]
+    diplo = [
+        me
+        for me in sb.meri
+        if me.k.eidos == "katakoryfo"
+        and any(ma.k.kalyma.intersection(me.k.kalyma).area > _KOINO_EMBADO_M2 for ma in orth_a)
+    ]
+    sb.meri = [me for me in sb.meri if all(me is not d for d in diplo)]
+    gonia["koinoi_orthostates"] = [_onoma(me) for me in diplo]
+    sa.gonies += 1
+    sb.gonies += 1
+    return gonia
+
+
+def _gonies(sxedia: list[_Sxedio], kl_m: float) -> list[dict[str, Any]]:
+    lista: list[dict[str, Any]] = []
+    for i, sa in enumerate(sxedia):
+        for sb in sxedia[i + 1 :]:
+            gonia = _gonia(sa, sb, kl_m)
+            if gonia is not None:
+                lista.append(gonia)
+    return lista
 
 
 def diorthosi(eisodos: Path, exodos: Path, keno: float = KENO_STOXOS_M) -> Apotelesma:
@@ -319,13 +468,27 @@ def diorthosi(eisodos: Path, exodos: Path, keno: float = KENO_STOXOS_M) -> Apote
     domika = _domika(f, kagkela_ids)
     plegmata = _plegmata(f, domika)
     aktines = _Aktines([plegmata[e.id()] for e in domika if e.id() in plegmata])
-    lista = [_kagkelo(f, r, aktines, kl_m, keno) for r in kagkela]
+    lista: list[dict[str, Any]] = []
+    sxedia: list[_Sxedio] = []
+    for r in kagkela:
+        g, sx = _kagkelo(r, aktines, kl_m, keno)
+        lista.append(g)
+        if sx is not None:
+            sxedia.append(sx)
+    gonies = _gonies(sxedia, kl_m)
+    for sx in sxedia:
+        if sx.entos and not sx.gonies:
+            continue
+        if sx.entos:
+            sx.g["energeia"], sx.g["aitia"], sx.g["dz_m"] = "gonia", None, 0.0
+            sx.g["kato_ravdos_z_meta_m"] = sx.g["kato_ravdos_z_prin_m"]
+        sx.g["meri"] = _ftiakse_meri(f, sx.r, sx.sr, sx.fs, sx.meri, kl_m)
     exodos.parent.mkdir(parents=True, exist_ok=True)
     f.write(str(exodos))
     # επαλήθευση: το νέο αρχείο μετριέται ξανά με τον έλεγχο ΚΑΓ-01
     meta = {g["global_id"]: g for g in kagkela_elegxos(exodos).dedomena["kagkela"]}
     for g in lista:
-        if g["energeia"] == "diorthothike":
+        if g["energeia"] in ("diorthothike", "gonia"):
             g["keno_meta_m"] = meta[g["global_id"]]["kato_keno_min_m"]
     lista.sort(key=lambda g: (str(g["orofos"]), str(g["onoma"]), g["global_id"]))
     aities: dict[str, int] = defaultdict(int)
@@ -341,8 +504,11 @@ def diorthosi(eisodos: Path, exodos: Path, keno: float = KENO_STOXOS_M) -> Apote
             "kagkela": len(lista),
             "diorthothikan": sum(1 for g in lista if g["energeia"] == "diorthothike"),
             "entos": sum(1 for g in lista if g["energeia"] == "entos"),
+            "mono_gonia": sum(1 for g in lista if g["energeia"] == "gonia"),
+            "gonies": sum(1 for x in gonies if x["energeia"] == "fali"),
             "paraleipsi": dict(sorted(aities.items())),
         },
         "kagkela": lista,
+        "gonies": gonies,
     }
     return Apotelesma(arxeio=exodos, anafora=anafora)

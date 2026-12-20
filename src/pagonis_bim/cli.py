@@ -10,6 +10,7 @@ koufomata <μοντέλο.ifc> <φάκελος εξόδου> [--anatheorisi P03]
 toixoi   <μοντέλο.ifc> <νέο.ifc>                                                     (ΤΟΙΧ-01)
 sygkrisi <παλιό.ifc> <νέο.ifc> <φάκελος εξόδου>                                           (ΕΚΔ-01)
 limnasmata <μοντέλο.ifc> <φάκελος εξόδου> [--elaxisti-klisi %] [--anatheorisi P03]     (ΛΙΜ-01)
+keluphos <μοντέλο.ifc> <φάκελος εξόδου> [--anatheorisi P04]                          (ΘΚΕ-01)
 tomi     <μοντέλο.ifc> (<ορισμός.json> | --axonas x|y --thesi μ --fora +|- --vathos μ) <φάκελος εξόδου>  (ΤΟΜ-02.1)
 """
 
@@ -28,6 +29,8 @@ from .emvada import exagogi as emvada_exagogi
 from .emvada import grapse as emvada_grapse
 from .ids import elegxos as ids_elegxos
 from .ids import grapse as ids_grapse
+from .keluphos import exagogi as keluphos_exagogi
+from .keluphos import grapse as keluphos_grapse
 from .koufomata import exagogi as koufomata_exagogi
 from .koufomata import grapse as koufomata_grapse
 from .limnasmata import exagogi as limnasmata_exagogi
@@ -206,6 +209,21 @@ def _sygkrisi(a: argparse.Namespace) -> int:
     return 0
 
 
+def _keluphos(a: argparse.Namespace) -> int:
+    try:
+        apotelesma = keluphos_exagogi(Path(a.ifc), a.anatheorisi)
+        grammena = keluphos_grapse(apotelesma, Path(a.exodos))
+    except (OSError, ValueError) as e:
+        print(f"✗ keluphos: {e}", file=sys.stderr)
+        return 2
+    s = apotelesma.dedomena["synopsi"]
+    print(
+        f"{grammena[0].name}: στοιχεία {s['stoixeia']} · σφάλματα {s['sfalmata']} · "
+        f"προειδοποιήσεις {s['proeidopoiiseis']} · sha256 {apotelesma.sha256} → {grammena[0].parent}"
+    )
+    return 0
+
+
 def _limnasmata(a: argparse.Namespace) -> int:
     try:
         apotelesma = limnasmata_exagogi(Path(a.ifc), a.anatheorisi, a.elaxisti_klisi)
@@ -306,6 +324,11 @@ def kataskevi_parser() -> argparse.ArgumentParser:
     li.add_argument("--elaxisti-klisi", type=float, default=1.5, help="ελάχιστη κλίση σε %% (προεπιλογή 1,5)")
     li.add_argument("--anatheorisi", help="π.χ. P03 (γράφεται στο pigi_ifc)")
     li.set_defaults(synartisi=_limnasmata)
+    ke = sub.add_parser("keluphos", help="συνέχεια θερμομόνωσης στο κέλυφος: κενά, επικαλύψεις, z-fighting (ΘΚΕ-01)")
+    ke.add_argument("ifc", help="το μοντέλο (.ifc)")
+    ke.add_argument("exodos", help="φάκελος εξόδου (ποτέ κάτω από public)")
+    ke.add_argument("--anatheorisi", help="π.χ. P04 (γράφεται στο pigi_ifc)")
+    ke.set_defaults(synartisi=_keluphos)
     t = sub.add_parser("tomi", help="κατακόρυφη τομή IFC → DXF / SVG / JSON, layers Κ-036 (ΤΟΜ-02.1)")
     t.add_argument("ifc", help="το μοντέλο (.ifc)")
     t.add_argument(

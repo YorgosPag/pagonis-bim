@@ -1,0 +1,127 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "ΣΧΕ-01: αναπτύγματα τοίχων χώρου (όψεις Α/Β/Γ/Δ)",
+ "type": "object",
+ "additionalProperties": false,
+ "required": ["ekdosi_sxhmatos", "prosarmogeas", "pigi_ifc", "xoros", "klimaka", "vathos_m", "opseis", "anafores"],
+ "properties": {
+  "ekdosi_sxhmatos": {"const": 1},
+  "prosarmogeas": {"type": "string", "pattern": "^pagonis_bim\\.anaptygmata "},
+  "pigi_ifc": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": ["arxeio", "bytes", "md5", "sha256"],
+   "properties": {
+    "arxeio": {"type": "string"},
+    "bytes": {"type": "integer", "minimum": 0},
+    "md5": {"type": "string", "pattern": "^[0-9a-f]{32}$"},
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+   }
+  },
+  "xoros": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": ["globalid", "onoma", "dapedo_m", "ypsos_cm", "orthogonios"],
+   "properties": {
+    "globalid": {"type": "string", "minLength": 22, "maxLength": 22},
+    "onoma": {"type": ["string", "null"]},
+    "dapedo_m": {"type": "number"},
+    "ypsos_cm": {"type": "integer", "minimum": 1},
+    "orthogonios": {"type": "boolean"}
+   }
+  },
+  "klimaka": {"type": "integer", "enum": [50, 100]},
+  "vathos_m": {"type": "number", "exclusiveMinimum": 0, "maximum": 0.5},
+  "opseis": {
+   "type": "array",
+   "minItems": 4,
+   "maxItems": 4,
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "onoma", "kodikos", "mikos_cm", "orismos", "arxeia", "tomi_sha256", "stoixeia", "alysida_cm", "anoigmata",
+     "exoplismos"
+    ],
+    "properties": {
+     "onoma": {"enum": ["Α", "Β", "Γ", "Δ"]},
+     "kodikos": {"enum": ["A", "B", "G", "D"]},
+     "mikos_cm": {"type": "integer", "minimum": 1},
+     "orismos": {"type": "object"},
+     "arxeia": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["dxf", "svg"],
+      "properties": {"dxf": {"$ref": "#/$defs/arxeio"}, "svg": {"$ref": "#/$defs/arxeio"}}
+     },
+     "tomi_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+     "stoixeia": {"type": "object", "additionalProperties": {"type": "string"}},
+     "alysida_cm": {"type": "array", "minItems": 1, "items": {"type": "integer", "minimum": 1}},
+     "anoigmata": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": ["globalid", "plirosi", "apo_cm", "eos_cm", "platos_cm", "podia_cm", "anw_cm"],
+       "properties": {
+        "globalid": {"type": "string"},
+        "plirosi": {
+         "oneOf": [
+          {"type": "null"},
+          {
+           "type": "object",
+           "additionalProperties": false,
+           "required": ["klasi", "globalid"],
+           "properties": {"klasi": {"type": "string"}, "globalid": {"type": "string"}}
+          }
+         ]
+        },
+        "apo_cm": {"type": "integer", "minimum": 0},
+        "eos_cm": {"type": "integer", "minimum": 0},
+        "platos_cm": {"type": "integer", "minimum": 1},
+        "podia_cm": {"type": "integer"},
+        "anw_cm": {"type": "integer"}
+       }
+      }
+     },
+     "exoplismos": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": ["globalid", "klasi", "onoma", "x_cm", "ypsos_cm"],
+       "properties": {
+        "globalid": {"type": "string"},
+        "klasi": {"enum": ["IfcOutlet", "IfcSanitaryTerminal"]},
+        "onoma": {"type": ["string", "null"]},
+        "x_cm": {"type": "integer", "minimum": 0},
+        "ypsos_cm": {"type": "integer"}
+       }
+      }
+     }
+    }
+   }
+  },
+  "anafores": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["kodikos", "keimeno"],
+    "properties": {"kodikos": {"type": "string"}, "keimeno": {"type": "string"}}
+   }
+  }
+ },
+ "$defs": {
+  "arxeio": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": ["onoma", "bytes", "sha256"],
+   "properties": {
+    "onoma": {"type": "string", "pattern": "^anaptygma_[A-Za-z0-9_-]+_[ABGD]\\.(dxf|svg)$"},
+    "bytes": {"type": "integer", "minimum": 1},
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+   }
+  }
+ }
+}

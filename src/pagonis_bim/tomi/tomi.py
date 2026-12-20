@@ -11,6 +11,7 @@ import hashlib
 import json
 import os
 from collections import Counter
+from collections.abc import Callable
 from functools import cache
 from importlib import resources
 from pathlib import Path
@@ -84,8 +85,17 @@ def _pigi_ifc(ifc: Path) -> dict[str, Any]:
     return pigi_bytes(ifc.read_bytes(), ifc.name)
 
 
-def tome(ifc: Path, orismos: Orismos, pigi_orismou: dict[str, Any] | None = None) -> Apotelesma:
-    """Κάνει την τομή. FileNotFoundError / ValueError για λάθη εισόδου."""
+def tome(
+    ifc: Path,
+    orismos: Orismos,
+    pigi_orismou: dict[str, Any] | None = None,
+    *,
+    simeioseis: Callable[[Zichnos], None] | None = None,
+) -> Apotelesma:
+    """Κάνει την τομή. FileNotFoundError / ValueError για λάθη εισόδου.
+
+    `simeioseis`: προσθέτει διαστάσεις / κείμενα στο σχέδιο πριν από την έξοδο (π.χ. αναπτύγματα ΣΧΕ-01).
+    """
     pachos(NARROW, orismos.klimaka)  # κλίμακα χωρίς πάχη γραμμών ⇒ ValueError πριν από κάθε δουλειά
     ifc = Path(ifc)
     if not ifc.is_file():
@@ -199,6 +209,9 @@ def tome(ifc: Path, orismos: Orismos, pigi_orismou: dict[str, Any] | None = None
                 {"onoma": o.Name, "ypsometro_m": round(y, 6), "sxetiko_m": round(y - miden, 6), "keimeno": keimeno}
             )
 
+    if simeioseis is not None:
+        simeioseis(z)
+
     anafores: list[dict[str, Any]] = []
     if elleipei_isexternal:
         anafores.append(
@@ -244,6 +257,8 @@ def tome(ifc: Path, orismos: Orismos, pigi_orismou: dict[str, Any] | None = None
         layers.setdefault(layer, {"grammes": 0, "gemismata": 0, "keimena": 0})["gemismata"] += 1
     for layer, _x, _y, _t in z.keimena:
         layers.setdefault(layer, {"grammes": 0, "gemismata": 0, "keimena": 0})["keimena"] += 1
+    for layer, _s in z.polygrammes:
+        layers.setdefault(layer, {"grammes": 0, "gemismata": 0, "keimena": 0})["grammes"] += 1
     agnosta = {
         k: {"sto_montelo": agnosta_montelo[k], "tememena": agnosta_tememena.get(k, 0)} for k in sorted(agnosta_montelo)
     }

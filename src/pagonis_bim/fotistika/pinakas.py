@@ -25,7 +25,9 @@ from typing import Any
 
 import ifcopenshell
 import ifcopenshell.util.element as uel
+import ifcopenshell.util.placement as upl
 import ifcopenshell.util.unit as uunit
+import numpy as np
 from jsonschema import Draft202012Validator
 
 from ..dedomena3d.stathmes import orofos_tou
@@ -88,7 +90,7 @@ def _keimeno(x: Any) -> str | None:
     return None if x is None or x == "" else str(x)
 
 
-def _phges_fotos(el: Any) -> list[Any]:
+def phges_fotos(el: Any) -> list[Any]:
     """Τα ``IfcLightSourceGoniometric`` της γεωμετρίας του στοιχείου, αλλιώς του τύπου (RepresentationMaps)."""
     reps: list[Any] = []
     if el.Representation is not None:
@@ -100,6 +102,32 @@ def _phges_fotos(el: Any) -> list[Any]:
     for rm in getattr(typos, "RepresentationMaps", None) or []:
         pigies.extend(i for i in rm.MappedRepresentation.Items if i.is_a("IfcLightSourceGoniometric"))
     return pigies
+
+
+def phges_me_metasximatismo(el: Any) -> list[tuple[Any, Any]]:
+    """Όπως ``phges_fotos``, αλλά κάθε πηγή με τον πίνακα 4×4 από τον χώρο της αναπαράστασης προς το στοιχείο.
+
+    Πηγή στο ίδιο το στοιχείο: μοναδιαίος. Πηγή στον τύπο (RepresentationMaps): ``MappingTarget`` του
+    ``IfcMappedItem`` του στοιχείου × αντίστροφο ``MappingOrigin`` (η αρχή της αναπαράστασης πάει στον στόχο).
+    """
+    ap: list[tuple[Any, Any]] = []
+    reps: list[Any] = [] if el.Representation is None else list(el.Representation.Representations)
+    ap.extend((i, np.eye(4)) for r in reps for i in r.Items if i.is_a("IfcLightSourceGoniometric"))
+    if ap:
+        return ap
+    mapped = [i for r in reps for i in r.Items if i.is_a("IfcMappedItem")]
+    typos = uel.get_type(el)
+    for rm in getattr(typos, "RepresentationMaps", None) or []:
+        pigies = [i for i in rm.MappedRepresentation.Items if i.is_a("IfcLightSourceGoniometric")]
+        if not pigies:
+            continue
+        m = np.linalg.inv(np.array(upl.get_axis2placement(rm.MappingOrigin), dtype=float))
+        for mi in mapped:
+            if mi.MappingSource == rm and mi.MappingTarget.is_a("IfcCartesianTransformationOperator3D"):
+                m = np.array(upl.get_cartesiantransformationoperator3d(mi.MappingTarget), dtype=float) @ m
+                break
+        ap.extend((i, m) for i in pigies)
+    return ap
 
 
 def _xoros(el: Any) -> str | None:
@@ -115,7 +143,7 @@ def _grammi(el: Any, anafores: list[str], klimaka_isxyos: float = 1.0) -> dict[s
     psets = uel.get_psets(el)  # του τύπου + του στοιχείου (το στοιχείο υπερισχύει)
     fot = psets.get("Pset_LightFixtureTypeCommon", {})
     hl = psets.get("Pset_ElectricalDeviceCommon", {})
-    pigies = _phges_fotos(el)
+    pigies = phges_fotos(el)
     roi = [float(p.LuminousFlux) for p in pigies if getattr(p, "LuminousFlux", None) is not None]
     temp = sorted({float(p.ColourTemperature) for p in pigies if getattr(p, "ColourTemperature", None) is not None})
     typos = uel.get_type(el)

@@ -261,14 +261,14 @@ def _orofos(el: Any) -> str | None:
     return None
 
 
-def _ektethimeno(el: Any) -> bool | None:
+def ektethimeno(el: Any) -> bool | None:
     for ps in uel.get_psets(el).values():
         if isinstance(ps, dict) and "IsExternal" in ps and ps["IsExternal"] is not None:
             return bool(ps["IsExternal"])
     return None
 
 
-def _trigona(f: Any, stoixeia: list[Any]) -> dict[int, list[Trigono]]:
+def trigona(f: Any, stoixeia: list[Any]) -> dict[int, list[Trigono]]:
     ap: dict[int, list[Trigono]] = {}
     lista = [e for e in stoixeia if getattr(e, "Representation", None) is not None]
     if not lista:
@@ -294,7 +294,7 @@ def _trigona(f: Any, stoixeia: list[Any]) -> dict[int, list[Trigono]]:
 def _apoleies(f: Any, kl_m: float) -> list[tuple[float, float, float]]:
     """(x, y, z) κάθε σχάρας σε μέτρα: x, y από τη θέση της, z = πάνω όριο της γεωμετρίας (αλλιώς η θέση)."""
     sxares = sorted(f.by_type("IfcWasteTerminal"), key=lambda x: str(x.GlobalId))
-    geometria = _trigona(f, sxares)
+    geometria = trigona(f, sxares)
     ap = []
     for e in sxares:
         if getattr(e, "ObjectPlacement", None) is not None:
@@ -324,14 +324,14 @@ def exagogi(ifc: Path, anatheorisi: str | None = None, elaxisti_klisi_pct: float
     ektethimena = []
     xoris = 0
     for e in stoixeia:
-        k = _ektethimeno(e)
+        k = ektethimeno(e)
         if k is None:
             xoris += 1
         elif k:
             ektethimena.append(e)
     if xoris:
         anafores.append(f"LIM-XORIS-ISEXTERNAL: {xoris} στοιχεία χωρίς IsExternal δεν ελέγχθηκαν")
-    trig = _trigona(f, ektethimena)
+    trig = trigona(f, ektethimena)
     apoleies = _apoleies(f, kl_m)
     evrimata: list[dict[str, Any]] = []
     elegxthikan = 0

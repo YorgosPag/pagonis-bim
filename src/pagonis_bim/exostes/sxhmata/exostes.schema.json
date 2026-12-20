@@ -1,0 +1,142 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pagonis-bim/exostes.schema.json",
+  "title": "Γεωμετρία εξωστών από το IFC (ΕΞΩ-ΓΕΩ-01)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["ekdosi_sxhmatos", "prosarmogeas", "pigi_ifc", "parametroi", "synopsi", "evrimata", "diorthosi",
+    "anafores"],
+  "$defs": {
+    "arxeio": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["arxeio", "sha256"],
+      "properties": {
+        "arxeio": {"type": "string"},
+        "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+      }
+    },
+    "kodikos": {"enum": ["EXO-FYLLO", "EXO-ANOIXTO", "EXO-MI-POLLAPLO", "EXO-PROSANATOLISMOS", "EXO-LEPTO"]}
+  },
+  "properties": {
+    "ekdosi_sxhmatos": {"const": 1},
+    "prosarmogeas": {"type": "string"},
+    "pigi_ifc": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["arxeio", "bytes", "md5", "sha256", "sxhma", "anatheorisi"],
+      "properties": {
+        "arxeio": {"type": "string"},
+        "bytes": {"type": "integer", "minimum": 0},
+        "md5": {"type": "string", "pattern": "^[0-9a-f]{32}$"},
+        "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "sxhma": {"type": "string"},
+        "anatheorisi": {"type": ["string", "null"]}
+      }
+    },
+    "parametroi": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ola", "klaseis", "lexeis_exosti", "elaxisto_paxos_m", "elaxista_ana_klasi_m", "pigi_paxous",
+        "anoxi_koryfis_m", "anoxi_epipedou_m"],
+      "properties": {
+        "ola": {"type": "boolean"},
+        "klaseis": {"type": "array", "items": {"type": "string"}},
+        "lexeis_exosti": {"type": "array", "items": {"type": "string"}},
+        "elaxisto_paxos_m": {"type": "number", "exclusiveMinimum": 0},
+        "elaxista_ana_klasi_m": {
+          "type": "object",
+          "propertyNames": {"pattern": "^Ifc[A-Za-z]+$"},
+          "additionalProperties": {"type": "number", "exclusiveMinimum": 0}
+        },
+        "pigi_paxous": {"type": ["string", "null"]},
+        "anoxi_koryfis_m": {"type": "number", "exclusiveMinimum": 0},
+        "anoxi_epipedou_m": {"type": "number", "exclusiveMinimum": 0}
+      }
+    },
+    "synopsi": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["stoixeia", "exostes", "ana_kodiko", "sfalmata", "proeidopoiiseis"],
+      "properties": {
+        "stoixeia": {"type": "integer", "minimum": 0},
+        "exostes": {"type": "integer", "minimum": 0},
+        "ana_kodiko": {
+          "type": "object",
+          "propertyNames": {"$ref": "#/$defs/kodikos"},
+          "additionalProperties": {"type": "integer", "minimum": 0}
+        },
+        "sfalmata": {"type": "integer", "minimum": 0},
+        "proeidopoiiseis": {"type": "integer", "minimum": 0}
+      }
+    },
+    "evrimata": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["kodikos", "varytita", "global_id", "klasi", "onoma", "orofos", "exostis", "thesi_m",
+          "akmes_oriou", "mikos_oriou_m", "emvado_m2", "paxos_m", "keimeno"],
+        "properties": {
+          "kodikos": {"$ref": "#/$defs/kodikos"},
+          "varytita": {"enum": ["sfalma", "proeidopoiisi"]},
+          "global_id": {"type": "string", "minLength": 22, "maxLength": 22},
+          "klasi": {"type": "string", "pattern": "^Ifc"},
+          "onoma": {"type": ["string", "null"]},
+          "orofos": {"type": ["string", "null"]},
+          "exostis": {"type": ["string", "null"]},
+          "thesi_m": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3},
+          "akmes_oriou": {"type": "integer", "minimum": 0},
+          "mikos_oriou_m": {"type": "number", "minimum": 0},
+          "emvado_m2": {"type": "number", "minimum": 0},
+          "paxos_m": {"type": ["number", "null"], "minimum": 0},
+          "keimeno": {"type": "string"}
+        }
+      }
+    },
+    "diorthosi": {
+      "oneOf": [
+        {"type": "null"},
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["eisodos", "exodos", "paxos_m", "pigi_paxous", "diorthomena", "parakampsi"],
+          "properties": {
+            "eisodos": {"$ref": "#/$defs/arxeio"},
+            "exodos": {"$ref": "#/$defs/arxeio"},
+            "paxos_m": {"type": "number", "exclusiveMinimum": 0},
+            "pigi_paxous": {"type": "string", "minLength": 1},
+            "diorthomena": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["global_id", "onoma", "emvado_m2", "z_topiko_m"],
+                "properties": {
+                  "global_id": {"type": "string"},
+                  "onoma": {"type": ["string", "null"]},
+                  "emvado_m2": {"type": "number", "minimum": 0},
+                  "z_topiko_m": {"type": "number"}
+                }
+              }
+            },
+            "parakampsi": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["global_id", "onoma", "aitia"],
+                "properties": {
+                  "global_id": {"type": "string"},
+                  "onoma": {"type": ["string", "null"]},
+                  "aitia": {"type": "string"}
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "anafores": {"type": "array", "items": {"type": "string"}}
+  }
+}

@@ -1,0 +1,192 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "ΦΩΤ-02 φάση 2: φωτισμός εξωτερικών επιφανειών",
+ "type": "object",
+ "additionalProperties": false,
+ "required": [
+  "ekdosi_sxhmatos",
+  "prosarmogeas",
+  "pigi_ifc",
+  "arxeia_fotometrias",
+  "parametroi",
+  "fotistika",
+  "epifaneies",
+  "anafores"
+ ],
+ "properties": {
+  "ekdosi_sxhmatos": {
+   "const": 1
+  },
+  "prosarmogeas": {
+   "type": "string"
+  },
+  "pigi_ifc": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "arxeio",
+    "bytes",
+    "sha256",
+    "sxhma",
+    "anatheorisi"
+   ],
+   "properties": {
+    "arxeio": {
+     "type": "string"
+    },
+    "bytes": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "sha256": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{64}$"
+    },
+    "sxhma": {
+     "type": "string"
+    },
+    "anatheorisi": {
+     "type": [
+      "string",
+      "null"
+     ]
+    }
+   }
+  },
+  "arxeia_fotometrias": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "arxeio",
+     "sha256"
+    ],
+    "properties": {
+     "arxeio": {
+      "type": "string"
+     },
+     "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+     }
+    }
+   }
+  },
+  "parametroi": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "katigoria",
+    "apaitisi",
+    "pigi_apaitisis",
+    "syntelestis_syntirisis",
+    "methodos"
+   ],
+   "properties": {
+    "katigoria": {
+     "type": "string"
+    },
+    "apaitisi": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "perigrafi",
+      "em_lx",
+      "uo"
+     ],
+     "properties": {
+      "perigrafi": {
+       "type": "string"
+      },
+      "em_lx": {
+       "type": "number"
+      },
+      "uo": {
+       "type": "number"
+      }
+     }
+    },
+    "pigi_apaitisis": {
+     "type": "string"
+    },
+    "syntelestis_syntirisis": {
+     "type": "number",
+     "exclusiveMinimum": 0,
+     "maximum": 1
+    },
+    "methodos": {
+     "type": "string"
+    }
+   }
+  },
+  "fotistika": {
+   "type": "integer",
+   "minimum": 0
+  },
+  "epifaneies": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "global_id",
+     "onoma",
+     "orofos",
+     "simeia",
+     "vima_m",
+     "em_lx",
+     "emin_lx",
+     "emax_lx",
+     "uo",
+     "pernaei"
+    ],
+    "properties": {
+     "global_id": {
+      "type": "string"
+     },
+     "onoma": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "orofos": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "simeia": {
+      "type": "integer",
+      "minimum": 1
+     },
+     "vima_m": {
+      "type": "number"
+     },
+     "em_lx": {
+      "type": "number"
+     },
+     "emin_lx": {
+      "type": "number"
+     },
+     "emax_lx": {
+      "type": "number"
+     },
+     "uo": {
+      "type": "number"
+     },
+     "pernaei": {
+      "type": "boolean"
+     }
+    }
+   }
+  },
+  "anafores": {
+   "type": "array",
+   "items": {
+    "type": "string"
+   }
+  }
+ }
+}

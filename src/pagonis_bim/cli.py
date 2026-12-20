@@ -11,6 +11,7 @@ fotistika <μοντέλο.ifc> <φάκελος εξόδου> [--anatheorisi P03]
 fotismos <μοντέλο.ifc> <φάκελος εξόδου> [--fotometria φάκελος] [--katigoria 5.1.1] [--mf 0.8]  (ΦΩΤ-02 φ.2)
 keluphos <μοντέλο.ifc> <φάκελος εξόδου> [--anatheorisi P04]                          (ΘΚΕ-01)
 kagkela  <μοντέλο.ifc> <φάκελος εξόδου> [--anatheorisi P03]                          (ΚΑΓ-01)
+plakes   <μοντέλο.ifc> <φάκελος εξόδου> [--anatheorisi P03]                          (ΠΛΑΚ-01)
 kagkela-statiki <μοντέλο.ifc> <φάκελος εξόδου> [--katigoria A] [--anatheorisi P03]   (ΚΑΓ-01, στατικός)
 toixoi   <μοντέλο.ifc> <νέο.ifc>                                                     (ΤΟΙΧ-01)
 sygkrisi <παλιό.ifc> <νέο.ifc> <φάκελος εξόδου>                                           (ΕΚΔ-01)
@@ -51,6 +52,8 @@ from .limnasmata import exagogi as limnasmata_exagogi
 from .limnasmata import grapse as limnasmata_grapse
 from .mitroo.apothiki import FAKELOS_PROEPILOGI as MITROO_PROEPILOGI
 from .mitroo.entoles import prosthese_entoles
+from .plakes import elegxos as plakes_elegxos
+from .plakes import grapse as plakes_grapse
 from .roi import Plaisio, grapse_anafora, trexe_roi
 from .roi.ektelestis import ONOMA_ERGOU
 from .roi.stadia_dokimis import SEIRA, stadia_dokimis
@@ -219,6 +222,22 @@ def _kagkela(a: argparse.Namespace) -> int:
     print(
         f"{grammena[0].name}: κάγκελα {s['kagkela']} · με σφάλμα {s['me_sfalma']} · σφάλματα {s['sfalmata']} · "
         f"προειδοποιήσεις {s['proeidopoiiseis']} · sha256 {apotelesma.sha256} → {grammena[0].parent}"
+    )
+    return 0
+
+
+def _plakes(a: argparse.Namespace) -> int:
+    try:
+        apotelesma = plakes_elegxos(Path(a.ifc), a.anatheorisi)
+        grammena = plakes_grapse(apotelesma, Path(a.exodos))
+    except (OSError, ValueError) as e:
+        print(f"✗ plakes: {e}", file=sys.stderr)
+        return 2
+    s = apotelesma.dedomena["synopsi"]
+    print(
+        f"{grammena[0].name}: φινιρίσματα {s['finirismata']} · χωρίς πλάκα {s['xoris_plaka']} "
+        f"({s['emvadon_xoris_plaka_m2']} m²) · αδιευκρίνιστα {s['agnosta']} · sha256 {apotelesma.sha256} "
+        f"→ {grammena[0].parent}"
     )
     return 0
 
@@ -410,6 +429,11 @@ def kataskevi_parser() -> argparse.ArgumentParser:
     kg.add_argument("exodos", help="φάκελος εξόδου (ποτέ κάτω από public)")
     kg.add_argument("--anatheorisi", help="π.χ. P04 (γράφεται στο pigi_ifc)")
     kg.set_defaults(synartisi=_kagkela)
+    pl = sub.add_parser("plakes", help="δάπεδα-φινιρίσματα χωρίς φέρουσα πλάκα από κάτω (ΠΛΑΚ-01)")
+    pl.add_argument("ifc", help="το μοντέλο (.ifc)")
+    pl.add_argument("exodos", help="φάκελος εξόδου (ποτέ κάτω από public)")
+    pl.add_argument("--anatheorisi", help="π.χ. P04 (γράφεται στο pigi_ifc)")
+    pl.set_defaults(synartisi=_plakes)
     ks = sub.add_parser("kagkela-statiki", help="στατικός έλεγχος κάγκελων: ορθοστάτης και αγκύρια (ΚΑΓ-01)")
     ks.add_argument("ifc", help="το μοντέλο (.ifc, μόνο ανάγνωση)")
     ks.add_argument("exodos", help="φάκελος εξόδου (ποτέ κάτω από public)")

@@ -11,6 +11,7 @@ import ifcopenshell.api.geometry
 import ifcopenshell.api.pset
 import ifcopenshell.api.root
 import ifcopenshell.api.spatial
+import numpy as np
 import pytest
 
 from pagonis_bim.cli import main
@@ -161,3 +162,62 @@ def test_ifc_me_wasteterminal(tmp_path: Path) -> None:
     f.write(str(p))
     d = exagogi(p).dedomena
     assert d["elegxthikan"] == 1 and all(e["eidos"] == "klisi" for e in d["evrimata"])
+
+
+def _lakkos_ifc(basi: Path, onoma: Path, sxares: list[tuple[tuple[float, float, float], bool]]) -> Path:
+    """Πλάκα με κλειστό λάκκο (στηθαίο γύρω γύρω)· σχάρες (θέση σε m, με γεωμετρία 5 εκ. ή χωρίς)."""
+    f = ifcopenshell.open(str(basi))
+    orofos = f.by_type("IfcBuildingStorey")[0]
+    kontext = f.by_type("IfcGeometricRepresentationSubContext")[0]
+    plaka = ifcopenshell.api.root.create_entity(f, ifc_class="IfcSlab", name="Εξώστης")
+    ifcopenshell.api.spatial.assign_container(f, products=[plaka], relating_structure=orofos)
+    ifcopenshell.api.geometry.edit_object_placement(f, product=plaka)
+    tr = _deck(_lakkos)
+    v = [p for t in tr for p in t]
+    fa = [(3 * i, 3 * i + 1, 3 * i + 2) for i in range(len(tr))]
+    anap = ifcopenshell.api.geometry.add_mesh_representation(f, context=kontext, vertices=[v], faces=[fa])
+    ifcopenshell.api.geometry.assign_representation(f, product=plaka, representation=anap)
+    ps = ifcopenshell.api.pset.add_pset(f, product=plaka, name="Pset_SlabCommon")
+    ifcopenshell.api.pset.edit_pset(f, pset=ps, properties={"IsExternal": True})
+    for (x, y, z), me_geometria in sxares:
+        sx = ifcopenshell.api.root.create_entity(f, ifc_class="IfcWasteTerminal", name="Σχάρα")
+        ifcopenshell.api.spatial.assign_container(f, products=[sx], relating_structure=orofos)
+        m = np.eye(4)
+        m[:3, 3] = (x, y, z)
+        ifcopenshell.api.geometry.edit_object_placement(f, product=sx, matrix=m, is_si=True)
+        if me_geometria:  # κουτί 10×10 εκ., από 1,00 κάτω από τη θέση ως 1,05 πάνω από αυτήν
+            k = [
+                (a, b, c) for c in (1.0, 1.05) for a, b in ((-0.05, -0.05), (0.05, -0.05), (0.05, 0.05), (-0.05, 0.05))
+            ]
+            opseis = [(0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)]
+            g = ifcopenshell.api.geometry.add_mesh_representation(f, context=kontext, vertices=[k], faces=[opseis])
+            ifcopenshell.api.geometry.assign_representation(f, product=sx, representation=g)
+    f.write(str(onoma))
+    return onoma
+
+
+def _lakkos(x: float, y: float) -> float:
+    return -0.03 * max(0.0, 2.0 - abs(x - 3) - abs(y - 3)) + 0.02 * (x + y)
+
+
+def _limnes(p: Path) -> int:
+    return sum(1 for e in exagogi(p).dedomena["evrimata"] if e["eidos"] == "limnasma")
+
+
+def test_ifc_sxara_svinei_limnasma(tmp_path: Path) -> None:
+    """Συνέχεια #103: κλειστός λάκκος ⇒ λίμνασμα· σχάρες στον λάκκο και στη γωνία ⇒ κανένα· 3 m κάτω ⇒ λίμνασμα."""
+    basi = ftiaxe(tmp_path / "b.ifc")
+    assert _limnes(_lakkos_ifc(basi, tmp_path / "xoris.ifc", [])) >= 1
+    sostes = [((3.0, 3.0, 0.06), False), ((0.0, 0.0, 0.0), False)]
+    assert _limnes(_lakkos_ifc(basi, tmp_path / "me.ifc", sostes)) == 0
+    xamiles = [((x, y, z - 3.0), g) for (x, y, z), g in sostes]
+    assert _limnes(_lakkos_ifc(basi, tmp_path / "xamila.ifc", xamiles)) >= 1
+
+
+def test_ifc_ypsos_sxaras_apo_ti_geometria(tmp_path: Path) -> None:
+    """Η θέση της σχάρας είναι 1 m κάτω από τη λίμνη, η γεωμετρία της φτάνει στο ύψος της: μετρά η γεωμετρία."""
+    basi = ftiaxe(tmp_path / "b.ifc")
+    sxares = [((3.0, 3.0, 0.06 - 1.05), True), ((0.0, 0.0, -1.05), True)]
+    assert _limnes(_lakkos_ifc(basi, tmp_path / "geo.ifc", sxares)) == 0
+    xoris_geometria = [(p, False) for p, _ in sxares]
+    assert _limnes(_lakkos_ifc(basi, tmp_path / "thesi.ifc", xoris_geometria)) >= 1

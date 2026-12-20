@@ -12,6 +12,7 @@ fotismos <μοντέλο.ifc> <φάκελος εξόδου> [--fotometria φάκ
 keluphos <μοντέλο.ifc> <φάκελος εξόδου> [--anatheorisi P04]                          (ΘΚΕ-01)
 kagkela  <μοντέλο.ifc> <φάκελος εξόδου> [--anatheorisi P03]                          (ΚΑΓ-01)
 plakes   <μοντέλο.ifc> <φάκελος εξόδου> [--anatheorisi P03]                          (ΠΛΑΚ-01)
+kagkela-statiki <μοντέλο.ifc> <φάκελος εξόδου> [--katigoria A] [--anatheorisi P03]   (ΚΑΓ-01, στατικός)
 toixoi   <μοντέλο.ifc> <νέο.ifc>                                                     (ΤΟΙΧ-01)
 sygkrisi <παλιό.ifc> <νέο.ifc> <φάκελος εξόδου>                                           (ΕΚΔ-01)
 limnasmata <μοντέλο.ifc> <φάκελος εξόδου> [--elaxisti-klisi %] [--anatheorisi P03]     (ΛΙΜ-01)
@@ -39,6 +40,9 @@ from .ids import elegxos as ids_elegxos
 from .ids import grapse as ids_grapse
 from .kagkela import elegxos as kagkela_elegxos
 from .kagkela import grapse as kagkela_grapse
+from .kagkela.statiki import KATIGORIA_PROEPILOGI, PINAKAS_6_12
+from .kagkela.statiki import elegxos as kagkela_statiki_elegxos
+from .kagkela.statiki import grapse as kagkela_statiki_grapse
 from .keluphos import exagogi as keluphos_exagogi
 from .keluphos import grapse as keluphos_grapse
 from .koufomata import exagogi as koufomata_exagogi
@@ -238,6 +242,22 @@ def _plakes(a: argparse.Namespace) -> int:
     return 0
 
 
+def _kagkela_statiki(a: argparse.Namespace) -> int:
+    try:
+        apotelesma = kagkela_statiki_elegxos(Path(a.ifc), a.katigoria, a.anatheorisi)
+        grammena = kagkela_statiki_grapse(apotelesma, Path(a.exodos))
+    except (OSError, ValueError) as e:
+        print(f"✗ kagkela-statiki: {e}", file=sys.stderr)
+        return 2
+    s = apotelesma.dedomena["synopsi"]
+    print(
+        f"{grammena[0].name}: κάγκελα {s['kagkela']} · ναι {s['nai']} · όχι {s['oxi']} · "
+        f"δεν ελέγχθηκαν {s['den_elegxthikan']} · σφάλματα {s['sfalmata']} · προειδοποιήσεις {s['proeidopoiiseis']} · "
+        f"sha256 {apotelesma.sha256} → {grammena[0].parent}"
+    )
+    return 0
+
+
 def _keluphos(a: argparse.Namespace) -> int:
     try:
         apotelesma = keluphos_exagogi(Path(a.ifc), a.anatheorisi)
@@ -414,6 +434,17 @@ def kataskevi_parser() -> argparse.ArgumentParser:
     pl.add_argument("exodos", help="φάκελος εξόδου (ποτέ κάτω από public)")
     pl.add_argument("--anatheorisi", help="π.χ. P04 (γράφεται στο pigi_ifc)")
     pl.set_defaults(synartisi=_plakes)
+    ks = sub.add_parser("kagkela-statiki", help="στατικός έλεγχος κάγκελων: ορθοστάτης και αγκύρια (ΚΑΓ-01)")
+    ks.add_argument("ifc", help="το μοντέλο (.ifc, μόνο ανάγνωση)")
+    ks.add_argument("exodos", help="φάκελος εξόδου (ποτέ κάτω από public)")
+    ks.add_argument(
+        "--katigoria",
+        choices=sorted(PINAKAS_6_12),
+        default=KATIGORIA_PROEPILOGI,
+        help="κατηγορία χρήσης EN 1991-1-1 Πίν. 6.12 όταν λείπει από το IFC (προεπιλογή A)",
+    )
+    ks.add_argument("--anatheorisi", help="π.χ. P04 (γράφεται στο pigi_ifc)")
+    ks.set_defaults(synartisi=_kagkela_statiki)
     tx = sub.add_parser("toixoi", help="ένας τοίχος = ένα IfcWall: χωρισμός ενιαίων ζωνών σε νέο IFC (ΤΟΙΧ-01)")
     tx.add_argument("ifc", help="το μοντέλο (.ifc, μόνο ανάγνωση)")
     tx.add_argument("exodos", help="το νέο IFC (+ αναφορά <όνομα>.toixoi.json δίπλα)")

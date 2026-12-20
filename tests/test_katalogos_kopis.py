@@ -128,13 +128,14 @@ def ftiaxe(diadromi: Path, *, mm: bool = False, onoma: str = "kopi.ifc") -> Path
     ifcopenshell.api.spatial.assign_container(f, products=[eniaio], relating_structure=orofoi["02"])
     sxima(eniaio, [(0.0, 0.0), (2.0, 0.0), (2.0, 0.04), (0.0, 0.04)], 6.0, 7.0)
     f.header.file_name.time_stamp = "2026-12-20T00:00:00"
-    p = diadromi / onoma
-    f.write(str(p))
-    return p
+    exodos = diadromi / onoma
+    f.write(str(exodos))
+    return exodos
 
 
 def _grammes(d: dict[str, Any], orofos: str) -> list[dict[str, Any]]:
-    return next(o["grammes"] for o in d["orofoi"] if o["orofos"] == orofos)
+    grammes: list[dict[str, Any]] = next(o["grammes"] for o in d["orofoi"] if o["orofos"] == orofos)
+    return grammes
 
 
 def test_katalogos_orofoi_kai_omades(tmp_path: Path) -> None:

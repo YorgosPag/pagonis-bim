@@ -4,9 +4,9 @@
   "title": "Εμβαδά από το IFC με ρητό ορισμό (ΕΜΒ-01)",
   "type": "object",
   "additionalProperties": false,
-  "required": ["ekdosi_sxhmatos", "ekdosi_orismon", "prosarmogeas", "pigi_ifc", "orismoi", "xoroi", "ana_akinito", "anafores"],
+  "required": ["ekdosi_sxhmatos", "ekdosi_orismon", "prosarmogeas", "pigi_ifc", "orismoi", "xoroi", "orofoi", "ana_akinito", "anafores"],
   "properties": {
-    "ekdosi_sxhmatos": {"const": 1},
+    "ekdosi_sxhmatos": {"const": 2},
     "ekdosi_orismon": {"type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"},
     "prosarmogeas": {"type": "string"},
     "pigi_ifc": {
@@ -51,6 +51,33 @@
           "orofos": {"type": ["string", "null"]},
           "akinito": {"type": ["string", "null"], "description": "όνομα του IfcZone / IfcGroup στο οποίο ανήκει ο χώρος"},
           "emvada": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"$ref": "#/$defs/timi"}}
+        }
+      }
+    },
+    "orofoi": {
+      "description": "εμπορικό εμβαδό Κ-083 ανά όροφο (ΕΜΒ-02α): περίγραμμα τελειωμένου κελύφους",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["global_id", "onoma", "emporiko_k083_m2", "efedreies"],
+        "properties": {
+          "global_id": {"type": "string", "pattern": "^[0-9A-Za-z_$]{22}$"},
+          "onoma": {"type": ["string", "null"]},
+          "emporiko_k083_m2": {"type": ["number", "null"], "description": "null αν ο όροφος δεν έχει τοίχο / χώρο στην τομή"},
+          "efedreies": {
+            "description": "τμήματα εξωτερικής παρειάς χωρίς θερμοπρόσοψη· σε αυτά μπήκε η σταθερή λωρίδα (Κ-083 σημ. 2)",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["toixos", "mikos_m"],
+              "properties": {
+                "toixos": {"type": "string", "pattern": "^[0-9A-Za-z_$]{22}$"},
+                "mikos_m": {"type": "number", "exclusiveMinimum": 0}
+              }
+            }
+          }
         }
       }
     },

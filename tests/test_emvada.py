@@ -83,7 +83,7 @@ def test_kathe_timi_exei_orismo_kai_oi_alloi_den_ypologizontai(tmp_path: Path) -
     for x in res.dedomena["xoroi"]:
         assert [t["orismos"] for t in x["emvada"]] == ["nok_domisi", "emporiko_k083", "katharo_xorou_din277"]
         assert _timi(x, "nok_domisi")["timi_m2"] is None and _timi(x, "emporiko_k083")["timi_m2"] is None
-    assert any(a.startswith("EMVADA-EMPORIKO-LEIPEI") for a in res.dedomena["anafores"])
+    assert any(a.startswith("EMVADA-EMPORIKO-ANA-OROFO") for a in res.dedomena["anafores"])
 
 
 def test_ana_akinito_athroisma_kai_xoris_akinito(tmp_path: Path) -> None:

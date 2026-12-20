@@ -229,6 +229,15 @@ PDF (κριτήριο του #109 «CSV + PDF ανά όροφο»), χωρίς �
 `IfcZone` στο οποίο ανήκει ο χώρος (αλλιώς `null`)· άθροισμα ανά ορισμό και πλήθος χώρων χωρίς τιμή. Οι χώροι διαβάζονται
 από `IfcSpace`: αν το IFC δεν έχει, η αναφορά το λέει (`EMVADA-XOROI-LEIPOUN`).
 
+## Σελίδα μελέτης από το IFC (ΜΕΛ-IFC, #72 · φάση 1α: σύγκριση)
+
+Αρχή «strangler»: το παραγόμενο από το IFC αρχείο μελέτης πρέπει να βγαίνει ίδιο με το χειροποίητο `<κωδικός>.json`,
+και η πηγή αλλάζει μόνο με μηδέν ανεξήγητες διαφορές. `pagonis_bim.meleti.sygkrise_arxeia(χειροποίητο, παραγόμενο)`
+→ `meleti_sygkrisi.json` (σχήμα `meleti/sxhmata/meleti_sygkrisi.schema.json`, επικύρωση πριν την εγγραφή, `.sha256`).
+Αριθμοί ίσοι με ανοχή 0,01 (1 εκ. / 0,01 τ.μ.)· λίστες ανά κλειδί (`global_id`, `GlobalId`, `id`, `kodikos`, `name`,
+το πρώτο μοναδικό), αλλιώς ανά θέση· είδη διαφοράς `timi`, `typos`, `mono_xeiropoiito`, `mono_paragomeno`, και
+μετρητές ανά πεδίο πρώτου επιπέδου (`rooms`, `walls`, …). Η εντολή `meleti sygkrisi` στο `cli.py` μένει για επόμενο PR.
+
 ## Τομές (ΤΟΜ-02, Φάσεις 1–2)
 
 `python -m pagonis_bim tomi <αρχείο.ifc> [ορισμός.json] <φάκελος-εξόδου> [--axonas x|y --thesi Θ --fora +|- --vathos Β --onoma ΟΝΟΜΑ --klimaka Ν --anatheorisi P01]`

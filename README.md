@@ -165,7 +165,15 @@ Draft 2020-12 (`sxhmata/`), έκδοση **`ekdosi_ylikon`** κατά Semantic V
 
 ## Πίνακας φωτιστικών (ΦΩΤ-02, φάση 1)
 
-`python -m pagonis_bim fotistika <μοντέλο.ifc> <φάκελος> [--anatheorisi P04]` → `fotistika.json` (σχήμα, sha256), `.csv` (UTF-8 με BOM) και `.md` (σύνοψη ανά όροφο και τύπο + πλήρης πίνακας). Ανά `IfcLightFixture`: κωδικός, τύπος, όροφος, χώρος, ισχύς (`Pset_LightFixtureTypeCommon.TotalWattage`), λαμπτήρες, φωτεινή ροή και θερμοκρασία χρώματος (`IfcLightSourceGoniometric` του στοιχείου ή του τύπου), IP / IK (`Pset_ElectricalDeviceCommon`). Το στοιχείο υπερισχύει του τύπου. Ό,τι λείπει μένει κενό και γράφεται στις αναφορές (`FOT-LEIPEI` για ισχύ, ροή, IP)· ποτέ εικασία. Ο υπολογισμός φωτισμού εξωτερικών χώρων (EN 12464-2) είναι η φάση 2 (παρακάτω).
+`python -m pagonis_bim fotistika <μοντέλο.ifc> <φάκελος> [--anatheorisi P04]` → `fotistika.json` (σχήμα, sha256), `.csv` (UTF-8 με BOM), `.md` (σύνοψη ανά όροφο και τύπο + πλήρης πίνακας) και `.html` (σελίδα εκτύπωσης A4 οριζόντια: σύνοψη και ένας πίνακας ανά όροφο σε νέα σελίδα, για το PDF). Ανά `IfcLightFixture`: κωδικός, τύπος, όροφος, χώρος, ισχύς (`Pset_LightFixtureTypeCommon.TotalWattage`), λαμπτήρες, φωτεινή ροή και θερμοκρασία χρώματος (`IfcLightSourceGoniometric` του στοιχείου ή του τύπου), IP / IK (`Pset_ElectricalDeviceCommon`). Το στοιχείο υπερισχύει του τύπου. Ό,τι λείπει μένει κενό και γράφεται στις αναφορές (`FOT-LEIPEI` για ισχύ, ροή, IP)· ποτέ εικασία. Ο υπολογισμός φωτισμού εξωτερικών χώρων (EN 12464-2) είναι η φάση 2 (παρακάτω).
+
+PDF (κριτήριο του #109 «CSV + PDF ανά όροφο»), χωρίς οθόνη και χωρίς νέα εξάρτηση, με τον Edge που έχουν ήδη τα Windows (PowerShell· οι διαδρομές πάντα πλήρεις):
+
+```powershell
+& "C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe" --headless --disable-gpu --no-pdf-header-footer --print-to-pdf="C:\<φάκελος>\fotistika.pdf" "C:\<φάκελος>\fotistika.html"
+```
+
+Το μέγεθος (A4 οριζόντια), τα περιθώρια και η αλλαγή σελίδας ανά όροφο ορίζονται στο ίδιο το `.html` (`@page`), άρα το PDF βγαίνει ίδιο κάθε φορά.
 
 ### Φωτισμός εξωστών (ΦΩΤ-02, φάση 2, EN 12464-2)
 

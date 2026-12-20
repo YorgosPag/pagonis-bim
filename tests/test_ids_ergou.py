@@ -12,6 +12,7 @@ import ifcopenshell.api.material
 import ifcopenshell.api.project
 import ifcopenshell.api.pset
 import ifcopenshell.api.root
+import ifcopenshell.api.type
 import ifcopenshell.api.unit
 import pytest
 
@@ -63,6 +64,14 @@ def _ifc(diadromi: Path, *, xoris: frozenset[str] = frozenset()) -> Path:
     if "kagkelo-ypsos" not in xoris:
         pset(k, "Pset_RailingCommon", {"Height": 1.05})
 
+    ft = api.root.create_entity(f, ifc_class="IfcLightFixtureType", name="ΦΤ1", predefined_type="DIRECTIONSOURCE")
+    if "fotistiko-isxys" not in xoris:
+        pset(ft, "Pset_LightFixtureTypeCommon", {"TotalWattage": 7.0})
+    fo = api.root.create_entity(f, ifc_class="IfcLightFixture", name="Φ1")
+    api.type.assign_type(f, related_objects=[fo], relating_type=ft)
+    if "fotistiko-ip" not in xoris:
+        pset(fo, "Pset_ElectricalDeviceCommon", {"IP_Code": "IP65"})
+
     o = api.root.create_entity(f, ifc_class="IfcBuildingStorey", name="Ισόγειο")
     if "orofos-stathmi" not in xoris:
         o.Elevation = 0.0
@@ -75,9 +84,9 @@ def _apotyxies(tmp_path: Path, **kw: Any) -> dict[str, int]:
     return {p["onoma"][:3]: p["apotyxies"] for p in r.dedomena["prodiagrafes"] if p["apotyxies"]}
 
 
-def test_to_ids_anoigei_kai_exei_epta_prodiagrafes(tmp_path: Path) -> None:
+def test_to_ids_anoigei_kai_exei_okto_prodiagrafes(tmp_path: Path) -> None:
     r = elegxos(_ifc(tmp_path / "m.ifc"), IDS)
-    assert r.dedomena["synopsi"]["prodiagrafes"] == 7
+    assert r.dedomena["synopsi"]["prodiagrafes"] == 8
     assert r.dedomena["pigi_ids"]["ekdosi"] == "1.0"
 
 
@@ -94,6 +103,8 @@ def test_plires_montelo_perna(tmp_path: Path) -> None:
         ("kouf-diastaseis", "D03"),
         ("orofos-stathmi", "D06"),
         ("kagkelo-ypsos", "D07"),
+        ("fotistiko-isxys", "D08"),
+        ("fotistiko-ip", "D08"),
     ],
 )
 def test_elleipsi_kokkinizei_ton_kanona(tmp_path: Path, xoris: str, kodikos: str) -> None:

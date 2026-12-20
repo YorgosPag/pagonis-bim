@@ -234,5 +234,32 @@
                 </property>
             </requirements>
         </specification>
+        <specification name="D08 Φωτιστικά" ifcVersion="IFC4X3_ADD2" description="Φωτιστικά: ισχύς και βαθμός προστασίας για τον πίνακα φωτιστικών ΦΩΤ-02">
+            <applicability minOccurs="0" maxOccurs="unbounded">
+                <entity>
+                    <name>
+                        <simpleValue>IFCLIGHTFIXTURE</simpleValue>
+                    </name>
+                </entity>
+            </applicability>
+            <requirements>
+                <property dataType="IFCPOWERMEASURE" cardinality="required" instructions="συνολική ισχύς (W), στο στοιχείο ή στον τύπο του: πίνακας φωτιστικών ΦΩΤ-02 και ενεργειακή μελέτη (ΚΕΝΑΚ)">
+                    <propertySet>
+                        <simpleValue>Pset_LightFixtureTypeCommon</simpleValue>
+                    </propertySet>
+                    <baseName>
+                        <simpleValue>TotalWattage</simpleValue>
+                    </baseName>
+                </property>
+                <property dataType="IFCLABEL" cardinality="required" instructions="βαθμός προστασίας IP (EN 60529), στο στοιχείο ή στον τύπο του: πίνακας φωτιστικών ΦΩΤ-02, φωτιστικά εξωστών IP65 (Κ-068)">
+                    <propertySet>
+                        <simpleValue>Pset_ElectricalDeviceCommon</simpleValue>
+                    </propertySet>
+                    <baseName>
+                        <simpleValue>IP_Code</simpleValue>
+                    </baseName>
+                </property>
+            </requirements>
+        </specification>
     </specifications>
 </ids>

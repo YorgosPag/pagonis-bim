@@ -19,7 +19,7 @@ permissions: {}
 jobs:
   eidopoiisi:
     name: eidopoiisi
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(vars.RUNS_ON || '"ubuntu-latest"') }}   # ΥΠΟΔ-01: self-hosted στο γραφείο με vars.RUNS_ON
     timeout-minutes: 5
     if: >-
       (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request'
@@ -37,6 +37,7 @@ jobs:
           REPO: ${{ github.event.repository.name }}
           PR: ${{ github.event.workflow_run.pull_requests[0].number }}
           ISSUE: ${{ github.event.issue.number }}
+        shell: bash   # ΥΠΟΔ-01: ίδιο shell σε Linux και Windows
         run: |
           if [ -z "$TOKEN" ]; then echo "Δεν υπάρχει SYNTONISTIS_TOKEN: παράλειψη."; exit 0; fi
           if [ -n "$PR" ]; then keimeno="repo=${REPO} pr=${PR}"; else keimeno="repo=${REPO} issue=${ISSUE}"; fi

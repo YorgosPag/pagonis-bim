@@ -15,14 +15,19 @@ plakes   <μοντέλο.ifc> <φάκελος εξόδου> [--anatheorisi P03] 
 kagkela-statiki <μοντέλο.ifc> <φάκελος εξόδου> [--katigoria A] [--anatheorisi P03]   (ΚΑΓ-01, στατικός)
 kagkela-vivliothiki <μοντέλο.ifc> <νέο.ifc> [--typos ΚΑΓΚΕΛΟ=KAG_RAVDOI_PLAI …] [--force] | --lista (ΚΑΓ-01)
 toixoi   <μοντέλο.ifc> <νέο.ifc>                                                     (ΤΟΙΧ-01)
+ydrorroes <μοντέλο.ifc> <νέο.ifc> [--klisi 0.02] [--perithorio 0.01]                 (ΔΙΚ-01)
+ydrorroes-elegxos <μοντέλο.ifc> <φάκελος εξόδου> [--klisi 0.02] [--anatheorisi P04]  (ΔΙΚ-01, μόνο έλεγχος)
 sygkrisi <παλιό.ifc> <νέο.ifc> <φάκελος εξόδου>                                           (ΕΚΔ-01)
 limnasmata <μοντέλο.ifc> <φάκελος εξόδου> [--elaxisti-klisi %] [--anatheorisi P03]     (ΛΙΜ-01)
-tomi     <μοντέλο.ifc> (<ορισμός.json> | --axonas x|y --thesi μ --fora +|- --vathos μ) <φάκελος εξόδου>  (ΤΟΜ-02.1)
+fora     <μοντέλο.ifc|.glb> [--diorthosi <νέο.ifc>] [--anafora <αναφορά.json>]           (ΦΟΡΑ-01)
+tomi     <μοντέλο.ifc> (<ορισμός.json> | --axonas x|y --thesi μ --fora +|- --vathos μ) <φάκελος εξόδου>
+         [--anatheorisi P01]                                                       (ΤΟΜ-02.1 / 02.2)
 """
 
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import sys
 import time
@@ -33,6 +38,8 @@ from pathlib import Path
 from .dedomena3d import INDEX, exagogi, grapse
 from .emvada import exagogi as emvada_exagogi
 from .emvada import grapse as emvada_grapse
+from .fora import elegxos as fora_elegxos
+from .fora import elegxos_glb as fora_elegxos_glb
 from .fotismos import exagogi as fotismos_exagogi
 from .fotismos import grapse as fotismos_grapse
 from .fotistika import exagogi as fotistika_exagogi
@@ -68,6 +75,9 @@ from .tomi import apo_arxeio as tomi_apo_arxeio
 from .tomi import apo_parametrous as tomi_apo_parametrous
 from .tomi import grapse as tomi_grapse
 from .tomi import tome as tomi_tome
+from .ydrorroes import diorthosi as ydrorroes_diorthosi
+from .ydrorroes.elegxos import elegxos as ydrorroes_elegxos
+from .ydrorroes.elegxos import grapse as ydrorroes_grapse
 
 RIZA_PROEPILOGI = Path(r"C:\PAGONIS_BIM")
 SNAPSHOT_PROEPILOGI = Path(__file__).resolve().parents[2] / "vendor" / "c4d_snapshot"
@@ -194,6 +204,39 @@ def _koufomata(a: argparse.Namespace) -> int:
     return 0
 
 
+def _ydrorroes_elegxos(a: argparse.Namespace) -> int:
+    try:
+        apotelesma = ydrorroes_elegxos(Path(a.ifc), klisi=a.klisi, anatheorisi=a.anatheorisi)
+        grammena = ydrorroes_grapse(apotelesma, Path(a.exodos))
+    except (OSError, ValueError) as e:
+        print(f"✗ ydrorroes-elegxos: {e}", file=sys.stderr)
+        return 2
+    s = apotelesma.dedomena["synolo"]
+    print(
+        f"{grammena[0].name}: αποτέλεσμα {s['apotelesma']} · σφάλματα {s['sfalmata']} · "
+        f"προειδοποιήσεις {s['proeidopoiiseis']} · σχάρες {s['syndedemenes']}/{s['sxares']} συνδεδεμένες · "
+        f"sha256 {hashlib.sha256(apotelesma.json_bytes).hexdigest()} → {grammena[0].parent}"
+    )
+    return 0
+
+
+def _ydrorroes(a: argparse.Namespace) -> int:
+    try:
+        apotelesma = ydrorroes_diorthosi(Path(a.ifc), Path(a.exodos), klisi=a.klisi, perithorio=a.perithorio)
+    except (OSError, ValueError) as e:
+        print(f"✗ ydrorroes: {e}", file=sys.stderr)
+        return 2
+    anafora = apotelesma.arxeio.with_name(apotelesma.arxeio.name + ".ydrorroes.json")
+    anafora.write_bytes(apotelesma.periexomeno)
+    s = apotelesma.anafora["synolo"]
+    print(
+        f"{apotelesma.arxeio.name}: αλυσίδες {s['alysides']} · γωνίες {s['gonies']} · ανοίγματα {s['anoigmata']} · "
+        f"νέα κομμάτια {s['nea_tmimata']} · θύρες {s['thyres']} · συνδέσεις {s['syndeseis']} · "
+        f"σχάρες χωρίς σύνδεση {len(s['sxares_asyndetes'])} · παρακάμφθηκαν {s['parakampsi']} · αναφορά {anafora.name}"
+    )
+    return 0
+
+
 def _toixoi(a: argparse.Namespace) -> int:
     try:
         apotelesma = toixoi_xorismos(Path(a.ifc), Path(a.exodos))
@@ -245,6 +288,38 @@ def _kagkela_vivliothiki(a: argparse.Namespace) -> int:
         print(f"⚠ {p}")
     print(f"{apotelesma.arxeio.name}: sha256 {d['exodos']['sha256']} · αναφορά {anafora.name}")
     return 0
+
+
+def _fora(a: argparse.Namespace) -> int:
+    montelo = Path(a.montelo)
+    diorthosi = Path(a.diorthosi) if a.diorthosi else None
+    try:
+        if montelo.suffix.lower() == ".glb":
+            if diorthosi is not None:
+                raise ValueError("το GLB μόνο ελέγχεται· η διόρθωση γίνεται στο IFC και το GLB ξαναβγαίνει")
+            apotelesma = fora_elegxos_glb(montelo)
+        else:
+            apotelesma = fora_elegxos(montelo, diorthosi)
+        if a.anafora:
+            Path(a.anafora).write_bytes(apotelesma.periexomeno)
+        elif apotelesma.arxeio is not None:
+            apotelesma.arxeio.with_name(apotelesma.arxeio.name + ".fora.json").write_bytes(apotelesma.periexomeno)
+    except (OSError, ValueError) as e:
+        print(f"✗ fora: {e}", file=sys.stderr)
+        return 2
+    d = apotelesma.anafora
+    for st in d["stoixeia"]:
+        print(
+            f"{st['global_id']} {st['onoma']}: τρίγωνα {st['trigona']} · αντιστροφές {st['antistrofes']} · "
+            f"συγκρούσεις {st['sygkrouseis']} · ακμές >2 τριγώνων {st['pollaples_akmes']} · "
+            f"όγκος {st['ogkos_prin']} → {st['ogkos_meta']}"
+        )
+    s = d["synopsi"]
+    print(
+        f"{montelo.name}: με πρόβλημα {s['me_provlima']} · αντιστροφές {s['antistrofes']} · μένουν {s['apomenoun']}"
+        + (f" · νέο {apotelesma.arxeio.name}" if apotelesma.arxeio is not None else "")
+    )
+    return 1 if apotelesma.lathos else 0
 
 
 def _kagkela(a: argparse.Namespace) -> int:
@@ -388,7 +463,7 @@ def _tomi(a: argparse.Namespace) -> int:
                 raise ValueError("δώσε ορισμό τομής (.json) και φάκελο εξόδου, ή --axonas … και φάκελο εξόδου")
             orismos, pigi = tomi_apo_arxeio(Path(a.ipoloipa[0]), a.klimaka)
             exodos = a.ipoloipa[1]
-        apotelesma = tomi_tome(Path(a.ifc), orismos, pigi)
+        apotelesma = tomi_tome(Path(a.ifc), orismos, pigi, a.anatheorisi)
         grammena = tomi_grapse(apotelesma, Path(exodos))
     except (OSError, ValueError) as e:  # λείπει IFC / ορισμός, χαλασμένα αρχεία, έξοδος σε public
         print(f"✗ tomi: {e}", file=sys.stderr)
@@ -400,6 +475,8 @@ def _tomi(a: argparse.Namespace) -> int:
         print(f"άγνωστο {k}: στο μοντέλο {v['sto_montelo']}, τομή {v['tememena']}")
     print(
         f"{grammena[0].name}: {len(d['stoixeia'])} στοιχεία · {len(d['staxmes'])} στάθμες · "
+        f"{d['piso']['grammes']} γραμμές πίσω (βάθος {d['piso']['vathos_m']} μ.) · "
+        f"{d['katastasi']['kodikos']}/{d['katastasi']['anatheorisi']} · "
         f"sha256 {apotelesma.sha256} · {time.perf_counter() - t0:.1f} s → {grammena[0].parent}"
     )
     return 0
@@ -500,6 +577,29 @@ def kataskevi_parser() -> argparse.ArgumentParser:
     tx.add_argument("ifc", help="το μοντέλο (.ifc, μόνο ανάγνωση)")
     tx.add_argument("exodos", help="το νέο IFC (+ αναφορά <όνομα>.toixoi.json δίπλα)")
     tx.set_defaults(synartisi=_toixoi)
+    fr = sub.add_parser("fora", help="φορά τριγώνων / κάθετες προς τα έξω: έλεγχος IFC ή GLB, διόρθωση IFC (ΦΟΡΑ-01)")
+    fr.add_argument("montelo", help="το μοντέλο (.ifc ή .glb, μόνο ανάγνωση)")
+    fr.add_argument("--diorthosi", help="νέο IFC με διορθωμένη φορά (+ αναφορά <όνομα>.fora.json δίπλα)")
+    fr.add_argument("--anafora", help="αναφορά JSON (προεπιλογή: δίπλα στο νέο IFC· στον έλεγχο, καμία)")
+    fr.set_defaults(synartisi=_fora)
+    yd = sub.add_parser(
+        "ydrorroes", help="υδρορροές: γωνίες, μούφες, θύρες, διέλευση πλάκας, κλίση σε νέο IFC (ΔΙΚ-01)"
+    )
+    yd.add_argument("ifc", help="το μοντέλο (.ifc, μόνο ανάγνωση)")
+    yd.add_argument("exodos", help="το νέο IFC (+ αναφορά <όνομα>.ydrorroes.json δίπλα)")
+    yd.add_argument(
+        "--klisi", type=float, default=0.02, help="ελάχιστη κλίση οριζοντίων (προεπιλογή 0.02 = 2 %%, Κ-105)"
+    )
+    yd.add_argument("--perithorio", type=float, default=0.01, help="άνοιγμα πλάκας = διατομή + περιθώριο (μ)")
+    yd.set_defaults(synartisi=_ydrorroes)
+    ye = sub.add_parser("ydrorroes-elegxos", help="υδρορροές / σχάρες: μόνο έλεγχος και αναφορά (ΔΙΚ-01)")
+    ye.add_argument("ifc", help="το μοντέλο (.ifc, μόνο ανάγνωση)")
+    ye.add_argument("exodos", help="φάκελος εξόδου (ποτέ κάτω από public)")
+    ye.add_argument(
+        "--klisi", type=float, default=0.02, help="ελάχιστη κλίση οριζοντίων (προεπιλογή 0.02 = 2 %%, Κ-105)"
+    )
+    ye.add_argument("--anatheorisi", help="π.χ. P04 (γράφεται στο pigi_ifc)")
+    ye.set_defaults(synartisi=_ydrorroes_elegxos)
     g = sub.add_parser("sygkrisi", help="σύγκριση δύο εκδόσεων IFC κατά GlobalId → JSON (ΕΚΔ-01)")
     g.add_argument("palio", help="η παλιά έκδοση (.ifc)")
     g.add_argument("neo", help="η νέα έκδοση (.ifc)")
@@ -513,7 +613,7 @@ def kataskevi_parser() -> argparse.ArgumentParser:
     )
     li.add_argument("--anatheorisi", help="π.χ. P03 (γράφεται στο pigi_ifc)")
     li.set_defaults(synartisi=_limnasmata)
-    t = sub.add_parser("tomi", help="κατακόρυφη τομή IFC → DXF / SVG / JSON, layers Κ-036 (ΤΟΜ-02.1)")
+    t = sub.add_parser("tomi", help="κατακόρυφη τομή IFC → DXF / SVG / JSON, layers Κ-036 (ΤΟΜ-02.1 / 02.2)")
     t.add_argument("ifc", help="το μοντέλο (.ifc)")
     t.add_argument(
         "ipoloipa", nargs="+", help="[ορισμός.json (ορισμός τομής ή όψη ΤΟΜ-01)] φάκελος-εξόδου (ποτέ public)"
@@ -521,9 +621,10 @@ def kataskevi_parser() -> argparse.ArgumentParser:
     t.add_argument("--axonas", choices=["x", "y"], help="επίπεδο κάθετο στον άξονα x|y του IFC (αντί για ορισμό)")
     t.add_argument("--thesi", type=float, help="θέση του επιπέδου στον άξονα, σε μέτρα")
     t.add_argument("--fora", choices=["+", "-"], help="Direction: προς το μέρος που ΔΕΝ φαίνεται")
-    t.add_argument("--vathos", type=float, help="βάθος σε μέτρα (Φάση 1: καταγράφεται μόνο)")
+    t.add_argument("--vathos", type=float, help="βάθος σε μέτρα: ως πού σχεδιάζεται ό,τι φαίνεται πίσω (A-SECT-MBND)")
     t.add_argument("--onoma", default="A-A", help="όνομα τομής (προεπιλογή A-A)")
     t.add_argument("--klimaka", type=int, help="παρονομαστής κλίμακας (προεπιλογή 100)")
+    t.add_argument("--anatheorisi", default="P01", help="αναθεώρηση P01 … P99 (κατάσταση S0, ISO 19650)")
     t.set_defaults(synartisi=_tomi)
     prosthese_entoles(sub, MITROO_PROEPILOGI)
     return ap

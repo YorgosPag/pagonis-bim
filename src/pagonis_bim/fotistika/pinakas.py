@@ -25,6 +25,7 @@ from typing import Any
 
 import ifcopenshell
 import ifcopenshell.util.element as uel
+import ifcopenshell.util.unit as uunit
 from jsonschema import Draft202012Validator
 
 from ..dedomena3d.stathmes import orofos_tou
@@ -71,7 +72,7 @@ def epikyrosi(dedomena: object) -> list[str]:
     return sorted(f"{e.json_path}: {e.message}" for e in Draft202012Validator(sxhma()).iter_errors(dedomena))
 
 
-def _md5_sha(arxeio: Path, algorithmos: str) -> str:
+def _hash(arxeio: Path, algorithmos: str) -> str:
     h = hashlib.new(algorithmos)
     with arxeio.open("rb") as roi:
         for kommati in iter(lambda: roi.read(1 << 20), b""):
@@ -110,7 +111,7 @@ def _xoros(el: Any) -> str | None:
     return None
 
 
-def _grammi(el: Any, anafores: list[str]) -> dict[str, Any]:
+def _grammi(el: Any, anafores: list[str], klimaka_isxyos: float = 1.0) -> dict[str, Any]:
     psets = uel.get_psets(el)  # του τύπου + του στοιχείου (το στοιχείο υπερισχύει)
     fot = psets.get("Pset_LightFixtureTypeCommon", {})
     hl = psets.get("Pset_ElectricalDeviceCommon", {})
@@ -125,7 +126,7 @@ def _grammi(el: Any, anafores: list[str]) -> dict[str, Any]:
         "typos": None if typos is None else _keimeno(typos.Name) or typos.GlobalId,
         "orofos": None if orofos is None else _keimeno(orofos.Name) or orofos.GlobalId,
         "xoros": _xoros(el),
-        "isxys_w": _arithmos(fot.get("TotalWattage")),
+        "isxys_w": _arithmos(None if fot.get("TotalWattage") is None else float(fot["TotalWattage"]) * klimaka_isxyos),
         "lamptires": None if fot.get("NumberOfSources") is None else int(fot["NumberOfSources"]),
         "roi_lm": _arithmos(sum(roi)) if roi else None,
         "thermokrasia_k": _arithmos(temp[0]) if len(temp) == 1 else None,
@@ -144,12 +145,12 @@ def _synopsi(lista: list[dict[str, Any]]) -> list[dict[str, Any]]:
     omades: dict[tuple[str, str], dict[str, Any]] = {}
     for g in lista:
         k = (str(g["orofos"] or "—"), str(g["typos"] or "—"))
-        o = omades.setdefault(k, {"orofos": k[0], "typos": k[1], "plithos": 0, "isxys_w": 0.0, "xoris_isxy": 0})
+        o = omades.setdefault(k, {"orofos": k[0], "typos": k[1], "plithos": 0, "isxys_w": None, "xoris_isxy": 0})
         o["plithos"] += 1
         if g["isxys_w"] is None:
             o["xoris_isxy"] += 1
         else:
-            o["isxys_w"] = round(o["isxys_w"] + g["isxys_w"], 3) + 0.0
+            o["isxys_w"] = round((o["isxys_w"] or 0.0) + g["isxys_w"], 3) + 0.0
     return [omades[k] for k in sorted(omades)]
 
 
@@ -163,7 +164,9 @@ def exagogi(ifc: Path, anatheorisi: str | None = None) -> Apotelesma:
     stoixeia: list[Any] = sorted(f.by_type("IfcLightFixture"), key=lambda e: str(e.GlobalId))
     if not stoixeia:
         anafores.append("FOT-XORIS: το IFC δεν έχει IfcLightFixture")
-    lista = [_grammi(e, anafores) for e in stoixeia]
+    # TotalWattage είναι IfcPowerMeasure στη μονάδα ισχύος του έργου (π.χ. kW)· οι αναφορές είναι σε W
+    klimaka = float(uunit.calculate_unit_scale(f, "POWERUNIT"))
+    lista = [_grammi(e, anafores, klimaka) for e in stoixeia]
     lista.sort(key=lambda g: (str(g["orofos"]), str(g["typos"]), str(g["kodikos"]), g["global_id"]))
     dedomena: dict[str, Any] = {
         "ekdosi_sxhmatos": EKDOSI_SXHMATOS,
@@ -171,8 +174,8 @@ def exagogi(ifc: Path, anatheorisi: str | None = None) -> Apotelesma:
         "pigi_ifc": {
             "arxeio": ifc.name,
             "bytes": ifc.stat().st_size,
-            "md5": _md5_sha(ifc, "md5"),
-            "sha256": _md5_sha(ifc, "sha256"),
+            "md5": _hash(ifc, "md5"),
+            "sha256": _hash(ifc, "sha256"),
             "sxhma": str(f.schema_identifier),
             "anatheorisi": anatheorisi,
         },
@@ -184,7 +187,9 @@ def exagogi(ifc: Path, anatheorisi: str | None = None) -> Apotelesma:
     lathi = epikyrosi(dedomena)
     if lathi:
         raise ValueError("το αποτέλεσμα δεν ταιριάζει στο σχήμα: " + "; ".join(lathi[:5]))
-    periexomeno = (json.dumps(dedomena, ensure_ascii=False, sort_keys=True, indent=1) + "\n").encode("utf-8")
+    periexomeno = (json.dumps(dedomena, ensure_ascii=False, sort_keys=True, indent=1, allow_nan=False) + "\n").encode(
+        "utf-8"
+    )
     return Apotelesma(dedomena=dedomena, periexomeno=periexomeno)
 
 

@@ -58,7 +58,7 @@
           "orofos": {"type": "string"},
           "typos": {"type": "string"},
           "plithos": {"type": "integer", "minimum": 1},
-          "isxys_w": {"type": "number", "minimum": 0},
+          "isxys_w": {"type": ["number", "null"], "minimum": 0},
           "xoris_isxy": {"type": "integer", "minimum": 0}
         }
       }

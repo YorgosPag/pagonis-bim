@@ -33,8 +33,8 @@ import numpy as np
 from jsonschema import Draft202012Validator
 
 from ..dedomena3d.stathmes import orofos_tou
-from ..fotistika.pinakas import _phges_fotos
-from ..limnasmata.exagogi import _ektethimeno, _trigona
+from ..fotistika.pinakas import phges_me_metasximatismo
+from ..limnasmata.exagogi import ektethimeno, trigona
 from .fotometria import Fotometria, diavase_arxeio
 
 EKDOSI_SXHMATOS = 1
@@ -185,7 +185,7 @@ def _fotistika(
     moires = float(uun.calculate_unit_scale(f, "PLANEANGLEUNIT")) * 180.0 / math.pi
     ap: list[Fotistiko] = []
     for el in sorted(f.by_type("IfcLightFixture"), key=lambda x: str(x.GlobalId)):
-        pigies = _phges_fotos(el)
+        pigies = phges_me_metasximatismo(el)
         if not pigies:
             anafores.append(f"FOT-XORIS-PIGI {el.GlobalId}: χωρίς IfcLightSourceGoniometric, δεν υπολογίστηκε")
             continue
@@ -193,7 +193,7 @@ def _fotistika(
             anafores.append(f"FOT-XORIS-THESI {el.GlobalId}: χωρίς ObjectPlacement")
             continue
         m_el = np.array(upl.get_local_placement(el.ObjectPlacement), dtype=float)
-        for pigi in pigies:
+        for pigi, m_xartis in pigies:
             roi = None if pigi.LuminousFlux is None else float(pigi.LuminousFlux)
             dianomi = pigi.LightDistributionDataSource
             try:
@@ -217,7 +217,7 @@ def _fotistika(
                 anafores.append(f"FOT-XORIS-FOTOMETRIA {el.GlobalId}: {e}")
                 continue
             m_p = np.array(upl.get_axis2placement(pigi.Position), dtype=float)
-            m = m_el @ m_p
+            m = m_el @ m_xartis @ m_p
             ap.append(Fotistiko(str(el.GlobalId), m[:3, 3] * kl_m, m[:3, :3], fm))
     return ap
 
@@ -243,11 +243,10 @@ def exagogi(
     anafores: list[str] = []
     arxeia: dict[str, str] = {}
     fotistika = _fotistika(f, kl_m, None if fotometria is None else Path(fotometria), anafores, arxeia)
-    plakes = sorted((e for e in f.by_type("IfcSlab") if _ektethimeno(e) is True), key=lambda e: str(e.GlobalId))
-    trig = _trigona(f, plakes)
+    plakes = sorted((e for e in f.by_type("IfcSlab") if ektethimeno(e) is True), key=lambda e: str(e.GlobalId))
+    trig = trigona(f, plakes)
     apaitisi = kat[katigoria]
     epifaneies: list[dict[str, Any]] = []
-    xoris_fos = 0
     for pl in plakes:
         simeia, vima = simeia_epifaneias(trig.get(pl.id(), []))
         if len(simeia) == 0:
@@ -255,7 +254,7 @@ def exagogi(
             continue
         e = fotismos_simeion(simeia, fotistika) * mf
         if float(e.max()) <= 0:
-            xoris_fos += 1
+            anafores.append(f"FOT-XORIS-FOS {pl.GlobalId}: εξωτερική πλάκα χωρίς φως από κανένα φωτιστικό")
             continue
         em = float(e.mean())
         uo = float(e.min()) / em
@@ -274,8 +273,6 @@ def exagogi(
                 "pernaei": bool(em >= apaitisi["em_lx"] and uo >= apaitisi["uo"]),
             }
         )
-    if xoris_fos:
-        anafores.append(f"FOT-XORIS-FOS: {xoris_fos} εξωτερικές πλάκες χωρίς φως από κανένα φωτιστικό")
     dedomena: dict[str, Any] = {
         "ekdosi_sxhmatos": EKDOSI_SXHMATOS,
         "prosarmogeas": PROSARMOGEAS,

@@ -264,3 +264,74 @@ def test_cli_kai_idia_bytes(tmp_path: Path, capsys: pytest.CaptureFixture[str]) 
     assert "Εξώστης Α1" in md and "✓" in md
     assert (tmp_path / "o1" / f"{ARXEIO}.sha256").is_file()
     assert main(["fotismos", str(tmp_path / "den.ifc"), str(tmp_path / "o3")]) == 2
+
+
+def _pigi_sto_typo(f: Any, fx: Any, origin_z: float) -> None:
+    """Μεταφέρει την πηγή του φωτιστικού σε RepresentationMap τύπου με ``MappingOrigin`` στο z = origin_z."""
+    pigi = fx.Representation.Representations[0].Items[0]
+    kontext = fx.Representation.Representations[0].ContextOfItems
+    rm = f.create_entity(
+        "IfcRepresentationMap",
+        MappingOrigin=f.create_entity(
+            "IfcAxis2Placement3D", Location=f.create_entity("IfcCartesianPoint", Coordinates=(0.0, 0.0, origin_z))
+        ),
+        MappedRepresentation=f.create_entity(
+            "IfcShapeRepresentation",
+            ContextOfItems=kontext,
+            RepresentationIdentifier="Lighting",
+            RepresentationType="LightSource",
+            Items=[pigi],
+        ),
+    )
+    typos = ifcopenshell.api.root.create_entity(f, ifc_class="IfcLightFixtureType", name="Τύπος")
+    typos.RepresentationMaps = [rm]
+    ifcopenshell.api.type.assign_type(f, related_objects=[fx], relating_type=typos)
+    fx.Representation = f.create_entity(
+        "IfcProductDefinitionShape",
+        Representations=[
+            f.create_entity(
+                "IfcShapeRepresentation",
+                ContextOfItems=kontext,
+                RepresentationIdentifier="Body",
+                RepresentationType="MappedRepresentation",
+                Items=[
+                    f.create_entity(
+                        "IfcMappedItem",
+                        MappingSource=rm,
+                        MappingTarget=f.create_entity(
+                            "IfcCartesianTransformationOperator3D",
+                            LocalOrigin=f.create_entity("IfcCartesianPoint", Coordinates=(0.0, 0.0, 0.0)),
+                        ),
+                    )
+                ],
+            )
+        ],
+    )
+
+
+def test_mapping_origin_tou_typou_efarmozetai(tmp_path: Path) -> None:
+    """MappingOrigin στο z = 1 ⇒ η πηγή κατεβαίνει 1 m (2,5 → 1,5 m πάνω από την πλάκα): πολύ πιο φωτεινά."""
+    basi = ftiaxe(tmp_path / "b.ifc")
+    f = ifcopenshell.open(str(_ifc(basi, tmp_path / "f.ifc")))
+    fx = next(x for x in f.by_type("IfcLightFixture") if x.Name == "Φ1")
+    anti = exagogi(tmp_path / "f.ifc").dedomena["epifaneies"][0]["emax_lx"]
+    _pigi_sto_typo(f, fx, 1.0 / float(uun.calculate_unit_scale(f, "LENGTHUNIT")))  # 1 m σε μονάδες του μοντέλου
+    f.write(str(tmp_path / "t.ifc"))
+    d = exagogi(tmp_path / "t.ifc").dedomena
+    assert d["fotistika"] == 1
+    assert d["epifaneies"][0]["emax_lx"] > 2.0 * anti
+    assert d["epifaneies"][0]["emax_lx"] == pytest.approx(anti * (2.5 / 1.5) ** 2, rel=0.1)
+
+
+def test_skotini_plaka_anafora_ana_globalid(tmp_path: Path) -> None:
+    """Πλάκα πάνω από το φωτιστικό δεν παίρνει φως: μία αναφορά με το GlobalId της."""
+    basi = ftiaxe(tmp_path / "b.ifc")
+    f = ifcopenshell.open(str(_ifc(basi, tmp_path / "f.ifc")))
+    pl = f.by_type("IfcSlab")[0]
+    m = np.eye(4)
+    m[:3, 3] = (0.0, 0.0, 10.0)
+    ifcopenshell.api.geometry.edit_object_placement(f, product=pl, matrix=m, is_si=True)
+    f.write(str(tmp_path / "s.ifc"))
+    d = exagogi(tmp_path / "s.ifc").dedomena
+    assert d["epifaneies"] == []
+    assert f"FOT-XORIS-FOS {pl.GlobalId}: εξωτερική πλάκα χωρίς φως από κανένα φωτιστικό" in d["anafores"]

@@ -76,7 +76,7 @@ ignore_missing_imports = true
 # το ifcopenshell έχει τύπους μόνο σε μέρος του API (is_a, json_logger χωρίς τύπους)
 module = ["pagonis_bim.dokimes_ergaleion.mikro_ifc", "pagonis_bim.tomi.tomi", "pagonis_bim.tomi.pinakas", "pagonis_bim.dedomena3d.stathmes",
     "pagonis_bim.dedomena3d.ylika",
-  "pagonis_bim.emvada.exagogi", "pagonis_bim.koufomata.exagogi", "pagonis_bim.fotistika.pinakas", "pagonis_bim.keluphos.elegxos", "pagonis_bim.kagkela.elegxos", "pagonis_bim.toixoi.xorismos", "pagonis_bim.sygkrisi.exagogi",
+  "pagonis_bim.emvada.exagogi", "pagonis_bim.koufomata.exagogi", "pagonis_bim.fotistika.pinakas", "pagonis_bim.keluphos.elegxos", "pagonis_bim.kagkela.elegxos", "pagonis_bim.plakes.elegxos", "pagonis_bim.toixoi.xorismos", "pagonis_bim.sygkrisi.exagogi",
   "pagonis_bim.limnasmata.exagogi", "pagonis_bim.exostes.elegxos"]
 disallow_untyped_calls = false
 

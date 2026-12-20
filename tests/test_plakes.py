@@ -31,7 +31,7 @@ def _ylikon(f: Any, onoma: str) -> Any:
     return ifcopenshell.api.material.add_material(f, name=onoma)
 
 
-def montelo(tmp_path: Path, *, plaka: bool = True, plaka_mikri: bool = False) -> Path:
+def montelo(tmp_path: Path, *, plaka: bool = True, plaka_mikri: bool = False, dyo: bool = False) -> Path:
     f = ifcopenshell.api.project.create_file(version="IFC4")
     p = ifcopenshell.api.root.create_entity(f, ifc_class="IfcProject", name="Δοκιμή")
     ifcopenshell.api.unit.assign_unit(f)
@@ -48,11 +48,18 @@ def montelo(tmp_path: Path, *, plaka: bool = True, plaka_mikri: bool = False) ->
     if plaka:
         pl = ifcopenshell.api.root.create_entity(f, ifc_class="IfcSlab", name="Πλάκα", predefined_type="FLOOR")
         ifcopenshell.api.material.assign_material(f, products=[pl], material=_ylikon(f, "Σκυρόδεμα C25/30"))
-        x1 = 1.0 if plaka_mikri else 4.0
+        x1 = 1.0 if plaka_mikri else (2.0 if dyo else 4.0)
         ifcopenshell.api.geometry.assign_representation(
             f, product=pl, representation=_kouti(f, body, 0, 0, -0.2, x1, 3, 0)
         )
         ifcopenshell.api.spatial.assign_container(f, products=[pl], relating_structure=of)
+        if dyo:
+            pl2 = ifcopenshell.api.root.create_entity(f, ifc_class="IfcSlab", name="Πλάκα 2", predefined_type="FLOOR")
+            ifcopenshell.api.material.assign_material(f, products=[pl2], material=_ylikon(f, "Σκυρόδεμα C25/30"))
+            ifcopenshell.api.geometry.assign_representation(
+                f, product=pl2, representation=_kouti(f, body, 2, 0, -0.2, 4, 3, 0)
+            )
+            ifcopenshell.api.spatial.assign_container(f, products=[pl2], relating_structure=of)
     dap = ifcopenshell.api.root.create_entity(f, ifc_class="IfcCovering", name="Δάπεδο", predefined_type="FLOORING")
     ifcopenshell.api.material.assign_material(f, products=[dap], material=_ylikon(f, "ΔΑΠ_Μάρμαρο"))
     ifcopenshell.api.geometry.assign_representation(f, product=dap, representation=_kouti(f, body, 0, 0, 0, 4, 3, 0.03))
@@ -60,6 +67,14 @@ def montelo(tmp_path: Path, *, plaka: bool = True, plaka_mikri: bool = False) ->
     ifc = tmp_path / "m.ifc"
     f.write(str(ifc))
     return ifc
+
+
+def test_dyo_misa_plakes_ok(tmp_path: Path) -> None:
+    d = elegxos(montelo(tmp_path, dyo=True)).dedomena
+    e = d["finirismata"][0]
+    assert e["katastasi"] == "ok"
+    assert e["epikalypsi"] == pytest.approx(1.0)
+    assert len(e["plakes"]) == 2
 
 
 def test_me_plaka_ok(tmp_path: Path) -> None:

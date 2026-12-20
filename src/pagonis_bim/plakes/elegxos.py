@@ -20,7 +20,6 @@ from typing import Any
 import ifcopenshell
 import ifcopenshell.geom
 import ifcopenshell.util.element as uel
-import ifcopenshell.util.unit as uun
 import numpy as np
 from numpy.typing import NDArray
 from shapely import Polygon
@@ -142,6 +141,7 @@ def _elegxos_finirismatos(el: Any, sx: _Sxhma | None, ferouses: list[tuple[Any, 
         "emvadon_m2": None,
         "epikalypsi": None,
         "plaka": None,
+        "plakes": [],
         "apostasi_m": None,
         "katastasi": "agnosti",
     }
@@ -149,22 +149,30 @@ def _elegxos_finirismatos(el: Any, sx: _Sxhma | None, ferouses: list[tuple[Any, 
         return eggrafi
     emvadon = float(sx.kalyma.area)
     eggrafi["emvadon_m2"] = _m(emvadon)
-    kalyteri: tuple[float, float, str, float] | None = None
+    kalyteri: tuple[float, float, str] | None = None
+    entos: list[tuple[str, Any]] = []
     for p, ps in ferouses:
         apostasi = sx.zmin - ps.zmax
         if not (APOSTASI_M[0] <= apostasi <= APOSTASI_M[1]):
             continue
         epik = float(sx.kalyma.intersection(ps.kalyma).area) / emvadon
+        if epik <= 0:
+            continue
+        entos.append((str(p.GlobalId), ps.kalyma))
         if kalyteri is None or epik > kalyteri[0]:
-            kalyteri = (epik, apostasi, str(p.GlobalId), emvadon)
+            kalyteri = (epik, apostasi, str(p.GlobalId))
     if kalyteri is None:
         eggrafi["epikalypsi"] = 0.0
         eggrafi["katastasi"] = "xoris_plaka"
         return eggrafi
-    eggrafi["epikalypsi"] = _m(min(kalyteri[0], 1.0))
+    # Επικάλυψη με την ΕΝΩΣΗ όλων των φερουσών πλακών μέσα στο εύρος απόστασης.
+    enosi = unary_union([k for _, k in entos])
+    epik_enosis = float(sx.kalyma.intersection(enosi).area) / emvadon
+    eggrafi["epikalypsi"] = _m(min(epik_enosis, 1.0))
     eggrafi["plaka"] = kalyteri[2]
+    eggrafi["plakes"] = sorted(g for g, _ in entos)
     eggrafi["apostasi_m"] = _m(kalyteri[1])
-    eggrafi["katastasi"] = "ok" if kalyteri[0] >= EPIKALYPSI_MIN else "xoris_plaka"
+    eggrafi["katastasi"] = "ok" if epik_enosis >= EPIKALYPSI_MIN else "xoris_plaka"
     return eggrafi
 
 
@@ -174,7 +182,7 @@ def elegxos(ifc: Path, anatheorisi: str | None = None) -> Apotelesma:
     if not ifc.is_file():
         raise FileNotFoundError(f"δεν υπάρχει το IFC: {ifc}")
     f = ifcopenshell.open(str(ifc))
-    _ = float(uun.calculate_unit_scale(f, "LENGTHUNIT"))
+    # Το ifcopenshell.geom δίνει ήδη μέτρα, άρα δεν χρειάζεται κλίμακα μονάδων.
     anafores: list[str] = []
     ola = sorted([*f.by_type("IfcCovering"), *f.by_type("IfcSlab")], key=lambda e: str(e.GlobalId))
     finirismata = [e for e in ola if _einai_finirisma(e)]

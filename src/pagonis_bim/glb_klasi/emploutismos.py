@@ -1,0 +1,252 @@
+"""ΚΛΑΣΗ-01 (#130): προσθήκη `ifc`, `typos`, `goneas` στα features των GLB της σελίδας, από το IFC (Κ-099).
+
+Για κάθε feature με `gid`:
+- `ifc`    = κλάση IFC του στοιχείου (`IfcWall`, `IfcColumn`, …)·
+- `typos`  = όνομα του IfcTypeObject (IfcRelDefinesByType), αλλιώς `ObjectType`, αλλιώς "" ·
+- `goneas` = GlobalId του γονέα στο IfcRelAggregates (όλο ↔ μέρος), μόνο αν ο γονέας δεν είναι χωρικό στοιχείο
+  (όροφος, κτίριο, …)· αλλιώς null.
+Όταν το `gid` είναι λίστα (ένας όγκος από πολλά στοιχεία), και τα τρία είναι λίστες με την ίδια σειρά.
+GlobalId που δεν υπάρχει στο IFC → null στα τρία πεδία και καταγραφή στην αναφορά.
+
+Αλλάζει **μόνο** το JSON chunk κάθε GLB· τα υπόλοιπα chunks (BIN, γεωμετρία) μένουν ίδια byte προς byte.
+Ξαναγράφονται το περιτύλιγμα `.js` και τα `bytes` / `sha256` του `montelo_3d_index.json` / `.js`.
+Τα υπόλοιπα αρχεία του φακέλου αντιγράφονται όπως είναι. Η είσοδος δεν αλλάζει ποτέ. Ντετερμινιστικό.
+Βάση: ISO/IEC 12113:2022 (glTF 2.0, δομή GLB) · ISO 16739-1:2024 (IFC 4.3: IfcRelDefinesByType, IfcRelAggregates).
+"""
+
+from __future__ import annotations
+
+import base64
+import hashlib
+import json
+import re
+import shutil
+import struct
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+import ifcopenshell
+import ifcopenshell.util.element
+
+ANAFORA = "glb_klasi.json"
+INDEX_JSON = "montelo_3d_index.json"
+INDEX_JS = "montelo_3d_index.js"
+_APAGOREYMENOS_FAKELOS = "public"
+_MAGIC = 0x46546C67
+_JSON = 0x4E4F534A
+_GLB = re.compile(r"^montelo_3d_(?P<fk>[A-Za-z0-9_]+)\.glb$")
+_XORIKA = ("IfcSpatialElement", "IfcSpatialStructureElement", "IfcContext")
+
+Pliroforia = tuple[str, str, str | None]
+
+
+@dataclass(frozen=True)
+class Apotelesma:
+    """Τι γράφτηκε: η αναφορά (dict) και τα αρχεία εξόδου με τη σειρά που γράφτηκαν."""
+
+    anafora: dict[str, Any]
+    arxeia: list[Path]
+
+
+def diavase_glb(data: bytes) -> tuple[dict[str, Any], list[tuple[int, bytes]]]:
+    """GLB → (JSON, όλα τα chunks με τη σειρά τους). Σφάλμα σε κάτι που δεν είναι GLB 2.0."""
+    if len(data) < 12:
+        raise ValueError("δεν είναι GLB: λιγότερα από 12 bytes")
+    magic, ekdosi, synolo = struct.unpack_from("<III", data, 0)
+    if magic != _MAGIC or ekdosi != 2 or synolo != len(data):
+        raise ValueError("δεν είναι GLB 2.0 (magic / έκδοση / μήκος)")
+    chunks: list[tuple[int, bytes]] = []
+    off = 12
+    while off < len(data):
+        if off + 8 > len(data):
+            raise ValueError("κομμένο chunk")
+        mikos, eidos = struct.unpack_from("<II", data, off)
+        if off + 8 + mikos > len(data):
+            raise ValueError("κομμένο chunk")
+        chunks.append((eidos, data[off + 8 : off + 8 + mikos]))
+        off += 8 + mikos
+    if not chunks or chunks[0][0] != _JSON:
+        raise ValueError("το πρώτο chunk του GLB δεν είναι JSON")
+    js = json.loads(chunks[0][1].decode("utf-8"))
+    if not isinstance(js, dict):
+        raise ValueError("το JSON του GLB δεν είναι αντικείμενο")
+    return js, chunks
+
+
+def grapse_glb(js: dict[str, Any], chunks: list[tuple[int, bytes]]) -> bytes:
+    """Νέο GLB: το JSON (συμπαγές, γέμισμα με κενά ως το 4) στη θέση του πρώτου chunk, τα άλλα όπως είναι."""
+    b = json.dumps(js, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    b += b" " * ((-len(b)) % 4)
+    meri = [struct.pack("<II", len(b), _JSON), b]
+    for eidos, dedomena in chunks[1:]:
+        meri += [struct.pack("<II", len(dedomena), eidos), dedomena]
+    soma = b"".join(meri)
+    return struct.pack("<III", _MAGIC, 2, 12 + len(soma)) + soma
+
+
+def _xoriko(e: Any) -> bool:
+    return any(e.is_a(k) for k in _XORIKA)
+
+
+def pliroforia(model: Any) -> dict[str, Pliroforia]:
+    """GlobalId → (κλάση, τύπος, GlobalId γονέα ή None) για κάθε IfcProduct του μοντέλου."""
+    apo: dict[str, Pliroforia] = {}
+    for e in model.by_type("IfcProduct"):
+        t = ifcopenshell.util.element.get_type(e)
+        typos = (t.Name if t is not None else None) or getattr(e, "ObjectType", None) or ""
+        g = ifcopenshell.util.element.get_aggregate(e)
+        goneas = g.GlobalId if g is not None and not _xoriko(g) else None
+        apo[e.GlobalId] = (e.is_a(), str(typos), goneas)
+    return apo
+
+
+def _emploutise_feature(ft: dict[str, Any], apo: dict[str, Pliroforia], agnosta: set[str]) -> bool:
+    """Γράφει ifc / typos / goneas στο feature. False αν δεν έχει gid."""
+    gid = ft.get("gid")
+    if isinstance(gid, str) and gid:
+        p = apo.get(gid)
+        if p is None:
+            agnosta.add(gid)
+        ft["ifc"], ft["typos"], ft["goneas"] = p if p is not None else (None, None, None)
+        return True
+    if isinstance(gid, list) and gid:
+        ps: list[Pliroforia | None] = []
+        for g in gid:
+            p = apo.get(g) if isinstance(g, str) else None
+            if p is None:
+                agnosta.add(str(g))
+            ps.append(p)
+        ft["ifc"] = [p[0] if p else None for p in ps]
+        ft["typos"] = [p[1] if p else None for p in ps]
+        ft["goneas"] = [p[2] if p else None for p in ps]
+        return True
+    return False
+
+
+def _features(js: dict[str, Any]) -> list[dict[str, Any]]:
+    return [
+        ft
+        for m in js.get("meshes", [])
+        for ft in ((m.get("extras") or {}).get("features") or [])
+        if isinstance(ft, dict)
+    ]
+
+
+def _perityligma(fk: str, sha: str, data: bytes) -> str:
+    b64 = base64.b64encode(data).decode("ascii")
+    kefali = f"/* montelo_3d_{fk}: GLB (glTF 2.0) base64 - internal only, never on a public page */\n"
+    if fk == "xoroi":
+        return kefali + f'ELEGXOI3D.xoroi({json.dumps(sha)},"{b64}");\n'
+    return kefali + f'ELEGXOI3D.orofos({json.dumps(fk)},{json.dumps(sha)},"{b64}");\n'
+
+
+def _sha(b: bytes) -> str:
+    return hashlib.sha256(b).hexdigest()
+
+
+def emploutise(eisodos: Path, ifc: Path, exodos: Path) -> Apotelesma:
+    """Διαβάζει τα `montelo_3d_*.glb` του φακέλου `eisodos`, τα εμπλουτίζει από το `ifc`, γράφει στο `exodos`."""
+    eisodos = Path(eisodos).resolve()
+    exodos = Path(exodos).resolve()
+    if not eisodos.is_dir():
+        raise ValueError(f"δεν υπάρχει ο φάκελος GLB: {eisodos}")
+    if exodos == eisodos or eisodos in exodos.parents:
+        raise ValueError("η έξοδος πρέπει να είναι άλλος φάκελος, έξω από την είσοδο (η είσοδος δεν αλλάζει ποτέ)")
+    if any(meros.lower() == _APAGOREYMENOS_FAKELOS for meros in exodos.parts):
+        raise ValueError(f"η έξοδος δεν γράφεται κάτω από «{_APAGOREYMENOS_FAKELOS}»: {exodos}")
+    glb = sorted(p for p in eisodos.iterdir() if p.is_file() and _GLB.match(p.name))
+    if not glb:
+        raise ValueError(f"κανένα montelo_3d_*.glb στο {eisodos}")
+    ifc_bytes = Path(ifc).read_bytes()
+    apo = pliroforia(ifcopenshell.open(str(ifc)))
+
+    exodos.mkdir(parents=True, exist_ok=True)
+    grammena: list[Path] = []
+    nea: dict[str, tuple[int, str]] = {}  # όνομα GLB → (bytes, sha256)
+    ana_glb: list[dict[str, Any]] = []
+    for p in glb:
+        fk = _GLB.match(p.name)["fk"]  # type: ignore[index]
+        palio = p.read_bytes()
+        js, chunks = diavase_glb(palio)
+        agnosta: set[str] = set()
+        fts = _features(js)
+        me_gid = sum(_emploutise_feature(ft, apo, agnosta) for ft in fts)
+        neo = grapse_glb(js, chunks)
+        sha = _sha(neo)
+        (exodos / p.name).write_bytes(neo)
+        js_arxeio = exodos / f"montelo_3d_{fk}.js"
+        js_arxeio.write_text(_perityligma(fk, sha, neo), encoding="ascii", newline="\n")
+        grammena += [exodos / p.name, js_arxeio]
+        nea[p.name] = (len(neo), sha)
+        ana_glb.append(
+            {
+                "arxeio": p.name,
+                "features": len(fts),
+                "me_gid": me_gid,
+                "xoris_gid": len(fts) - me_gid,
+                "agnosta_gid": sorted(agnosta),
+                "klaseis": _metrisi(fts),
+                "sha256_prin": _sha(palio),
+                "sha256_meta": sha,
+                "bytes_prin": len(palio),
+                "bytes_meta": len(neo),
+                "alla_chunks_idia": diavase_glb(neo)[1][1:] == chunks[1:],
+            }
+        )
+
+    grammena += _index(eisodos, exodos, nea)
+    paraleifthikan = {p.name for p in glb} | {f"montelo_3d_{_GLB.match(p.name)['fk']}.js" for p in glb}  # type: ignore[index]
+    paraleifthikan |= {INDEX_JSON, INDEX_JS, ANAFORA}
+    for p in sorted(eisodos.iterdir()):
+        if p.is_file() and p.name not in paraleifthikan and not p.name.startswith("_raw_"):
+            shutil.copyfile(p, exodos / p.name)
+            grammena.append(exodos / p.name)
+
+    anafora: dict[str, Any] = {
+        "v": 1,
+        "ergaleio": "pagonis_bim glb-klasi (ΚΛΑΣΗ-01, #130)",
+        "pigi_ifc": {"arxeio": Path(ifc).name, "sha256": _sha(ifc_bytes)},
+        "pedia": ["ifc", "typos", "goneas"],
+        "glb": ana_glb,
+        "synolo": {
+            "glb": len(ana_glb),
+            "features": sum(g["features"] for g in ana_glb),
+            "me_gid": sum(g["me_gid"] for g in ana_glb),
+            "agnosta_gid": len({x for g in ana_glb for x in g["agnosta_gid"]}),
+            "alla_chunks_idia": all(g["alla_chunks_idia"] for g in ana_glb),
+        },
+    }
+    p_ana = exodos / ANAFORA
+    p_ana.write_text(json.dumps(anafora, ensure_ascii=False, indent=1) + "\n", encoding="utf-8", newline="\n")
+    grammena.append(p_ana)
+    return Apotelesma(anafora, grammena)
+
+
+def _metrisi(fts: list[dict[str, Any]]) -> dict[str, int]:
+    m: dict[str, int] = {}
+    for ft in fts:
+        k = ft.get("ifc")
+        for x in k if isinstance(k, list) else [k]:
+            if isinstance(x, str):
+                m[x] = m.get(x, 0) + 1
+    return dict(sorted(m.items()))
+
+
+def _index(eisodos: Path, exodos: Path, nea: dict[str, tuple[int, str]]) -> list[Path]:
+    """Νέα bytes / sha256 στο index (όροφοι και χώροι), στην ίδια μορφή με τον παραγωγό."""
+    p = eisodos / INDEX_JSON
+    if not p.is_file():
+        return []
+    index = json.loads(p.read_text(encoding="utf-8"))
+    for o in index.get("orofoi", []):
+        onoma = f"montelo_3d_{o.get('id')}.glb"
+        if onoma in nea:
+            o["bytes"], o["sha256"] = nea[onoma]
+    x = index.get("xoroi")
+    if isinstance(x, dict) and x.get("arxeio") in nea:
+        x["bytes"], x["sha256"] = nea[x["arxeio"]]
+    pj, ps = exodos / INDEX_JSON, exodos / INDEX_JS
+    pj.write_text(json.dumps(index, ensure_ascii=False, indent=1), encoding="utf-8", newline="\n")
+    ps.write_text("ELEGXOI3D.index(" + json.dumps(index, ensure_ascii=False) + ");\n", encoding="utf-8", newline="\n")
+    return [pj, ps]

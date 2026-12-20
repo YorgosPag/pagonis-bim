@@ -15,6 +15,7 @@ toixoi   <μοντέλο.ifc> <νέο.ifc>                                      
 sygkrisi <παλιό.ifc> <νέο.ifc> <φάκελος εξόδου>                                           (ΕΚΔ-01)
 limnasmata <μοντέλο.ifc> <φάκελος εξόδου> [--elaxisti-klisi %] [--anatheorisi P03]     (ΛΙΜ-01)
 tomi     <μοντέλο.ifc> (<ορισμός.json> | --axonas x|y --thesi μ --fora +|- --vathos μ) <φάκελος εξόδου>  (ΤΟΜ-02.1)
+glb-klasi <φάκελος GLB> <μοντέλο.ifc> <φάκελος εξόδου>                                  (ΚΛΑΣΗ-01)
 """
 
 from __future__ import annotations
@@ -34,6 +35,7 @@ from .fotismos import exagogi as fotismos_exagogi
 from .fotismos import grapse as fotismos_grapse
 from .fotistika import exagogi as fotistika_exagogi
 from .fotistika import grapse as fotistika_grapse
+from .glb_klasi import emploutise as glb_klasi_emploutise
 from .ids import elegxos as ids_elegxos
 from .ids import grapse as ids_grapse
 from .kagkela import elegxos as kagkela_elegxos
@@ -330,6 +332,22 @@ def _tomi(a: argparse.Namespace) -> int:
     return 0
 
 
+def _glb_klasi(a: argparse.Namespace) -> int:
+    try:
+        ap = glb_klasi_emploutise(Path(a.glb), Path(a.ifc), Path(a.exodos)).anafora
+    except (OSError, ValueError, RuntimeError) as e:  # λείπει φάκελος / IFC, χαλασμένο GLB, έξοδος = είσοδος ή public
+        print(f"✗ glb-klasi: {e}", file=sys.stderr)
+        return 2
+    for g in ap["glb"]:
+        print(
+            f"{g['arxeio']}: {g['me_gid']}/{g['features']} features με gid · άγνωστα {len(g['agnosta_gid'])} · "
+            f"γεωμετρία ίδια {'ναι' if g['alla_chunks_idia'] else 'ΟΧΙ'} · sha256 {g['sha256_meta']}"
+        )
+    s = ap["synolo"]
+    print(f"σύνολο: {s['glb']} GLB · {s['me_gid']}/{s['features']} features · άγνωστα gid {s['agnosta_gid']}")
+    return 0 if s["alla_chunks_idia"] else 1
+
+
 def kataskevi_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(prog="python -m pagonis_bim", description="Ροή BIM του γραφείου Παγώνη")
     sub = ap.add_subparsers(dest="entoli", required=True)
@@ -419,6 +437,11 @@ def kataskevi_parser() -> argparse.ArgumentParser:
     t.add_argument("--onoma", default="A-A", help="όνομα τομής (προεπιλογή A-A)")
     t.add_argument("--klimaka", type=int, help="παρονομαστής κλίμακας (προεπιλογή 100)")
     t.set_defaults(synartisi=_tomi)
+    gk = sub.add_parser("glb-klasi", help="κλάση IFC, τύπος και γονέας στα features των GLB της σελίδας (ΚΛΑΣΗ-01)")
+    gk.add_argument("glb", help="φάκελος με τα montelo_3d_*.glb (δεν αλλάζει)")
+    gk.add_argument("ifc", help="το μοντέλο (.ifc) από το οποίο βγήκαν τα GLB")
+    gk.add_argument("exodos", help="νέος φάκελος εξόδου (όχι ο ίδιος, ποτέ public)")
+    gk.set_defaults(synartisi=_glb_klasi)
     prosthese_entoles(sub, MITROO_PROEPILOGI)
     return ap
 

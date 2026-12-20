@@ -24,7 +24,7 @@ from pagonis_bim.emvada import ARXEIO, epikyrosi, exagogi, grapse, sxhma
 
 def ftiaxe(diadromi: Path) -> Path:
     """Όροφος «01»: χώρος Χ1 (4 × 5 = 20,00 μ² από γεωμετρία), χώρος Χ2 (NetFloorArea 12,34 στο μοντέλο, χωρίς
-    γεωμετρία), χώρος Χ3 (τίποτα)· Χ1 και Χ2 στο ακίνητο «Α1»."""
+    γεωμετρία), χώρος Χ3 (τίποτα)· Χ1 και Χ2 στο ακίνητο «Α1»· Χ1 και Χ3 και στην πυροζώνη «ΠΥΡ-0»."""
     f = ifcopenshell.api.project.create_file(version="IFC4X3")
     ergo = ifcopenshell.api.root.create_entity(f, ifc_class="IfcProject", name="EM")
     ifcopenshell.api.unit.assign_unit(f)
@@ -50,7 +50,11 @@ def ftiaxe(diadromi: Path) -> Path:
     ifcopenshell.api.pset.edit_qto(f, qto=q, properties={"NetFloorArea": 12.34})
     ifcopenshell.api.aggregate.assign_object(f, products=[x1, x2, x3], relating_object=orofos)
     z = ifcopenshell.api.root.create_entity(f, ifc_class="IfcZone", name="Α1")
+    z.ObjectType = "AKINITO"
     ifcopenshell.api.group.assign_group(f, products=[x1, x2], group=z)
+    pyrozoni = ifcopenshell.api.root.create_entity(f, ifc_class="IfcZone", name="ΠΥΡ-0")  # πριν από το «Α1» αλφαβητικά
+    pyrozoni.ObjectType = "FIRESAFETY"
+    ifcopenshell.api.group.assign_group(f, products=[x1, x3], group=pyrozoni)
     f.write(str(diadromi))
     return diadromi
 
@@ -93,6 +97,31 @@ def test_ana_akinito_athroisma_kai_xoris_akinito(tmp_path: Path) -> None:
     din = next(e for e in ak["Α1"]["emvada"] if e["orismos"] == "katharo_xorou_din277")
     assert din["synolo_m2"] == pytest.approx(32.34, abs=0.01) and din["xoroi_xoris_timi"] == 0
     assert ak[None]["xoroi"] == 1 and ak[None]["emvada"][2]["xoroi_xoris_timi"] == 1
+
+
+def test_pyrozoni_den_einai_akinito(tmp_path: Path) -> None:
+    res = exagogi(ftiaxe(tmp_path / "a.ifc"))
+    assert _xoros(res, "Χ1")["akinito"] == "Α1" and _xoros(res, "Χ3")["akinito"] is None
+    assert not any(a.startswith("EMVADA-AKINITO") for a in res.dedomena["anafores"])
+
+
+def test_akinito_diplo_kai_xoris_simansi(tmp_path: Path) -> None:
+    ifc = ftiaxe(tmp_path / "a.ifc")
+    f = ifcopenshell.open(str(ifc))
+    x1 = next(x for x in f.by_type("IfcSpace") if x.Name == "Χ1")
+    z2 = ifcopenshell.api.root.create_entity(f, ifc_class="IfcZone", name="Α2")
+    z2.LongName = " akinito "
+    ifcopenshell.api.group.assign_group(f, products=[x1], group=z2)
+    f.write(str(ifc))
+    res = exagogi(ifc)
+    assert _xoros(res, "Χ1")["akinito"] == "Α1"
+    assert f"EMVADA-AKINITO-DIPLO {x1.GlobalId}: ο χώρος ανήκει σε 2 ακίνητα (Α1, Α2)" in res.dedomena["anafores"]
+    for z in f.by_type("IfcZone"):
+        z.ObjectType = z.LongName = None
+    f.write(str(ifc))
+    res = exagogi(ifc)
+    assert all(x["akinito"] is None for x in res.dedomena["xoroi"])
+    assert any(a.startswith("EMVADA-AKINITO-XORIS-SIMANSI: 3 IfcZone") for a in res.dedomena["anafores"])
 
 
 def test_orofos_kai_perigrafi(tmp_path: Path) -> None:

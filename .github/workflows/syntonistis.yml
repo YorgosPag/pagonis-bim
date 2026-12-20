@@ -1,0 +1,54 @@
+# ΓΕΓ-01 (YorgosPag/pagonis-elegxoi#101): ξυπνά τον Claude-συντονιστή ΜΟΝΟ όταν συμβαίνει κάτι (όχι με ρολόι κάθε ώρα), για οικονομία ορίου χρήσης.
+#   - τελείωσε ΠΡΑΣΙΝΟ το «Έλεγχοι PR» ενός PR  → «repo=<repo> pr=<n>»     (έλεγχος PR, ΠΥΛΗ-01)
+#   - μπήκε ετικέτα λωρίδας / ερώτησης σε εισιτήριο → «repo=<repo> issue=<n>» (ΕΡΩΤ-01, ΡΟΗ-03)
+# Καλεί το /fire του scheduled task του συντονιστή (https://platform.claude.com/docs/en/api/claude-code/routines-fire).
+# ΑΣΦΑΛΕΙΑ: κανένα checkout, κανένα action, καμία άδεια GITHUB_TOKEN· το κλειδί ΜΟΝΟ από secrets.SYNTONISTIS_TOKEN (το βάζει
+# ο Γιώργος)· από το γεγονός περνούν μόνο αριθμοί, μέσω env. Χωρίς κλειδί → παράλειψη χωρίς σφάλμα. Ίδιο αρχείο και στο
+# pagonis-elegxoi. Ισχύει από το merge στο main (workflow_run / issues τρέχουν πάντα τον ορισμό του main).
+name: Ειδοποίηση συντονιστή
+
+on:
+  workflow_run:
+    workflows: ["Έλεγχοι PR"]
+    types: [completed]
+  issues:
+    types: [labeled]
+
+permissions: {}
+
+jobs:
+  eidopoiisi:
+    name: eidopoiisi
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    if: >-
+      (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request'
+        && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.pull_requests[0].number)
+      || (github.event_name == 'issues'
+        && contains(fromJSON('["erotisi-loridas","lorida-a","lorida-b"]'), github.event.label.name)
+        && !contains(github.event.issue.labels.*.name, 'egkekrimeni-doulia'))
+    concurrency:
+      group: syntonistis-${{ github.event.workflow_run.pull_requests[0].number || github.event.issue.number }}
+      cancel-in-progress: true
+    steps:
+      - name: Κλήση του συντονιστή
+        env:
+          TOKEN: ${{ secrets.SYNTONISTIS_TOKEN }}
+          REPO: ${{ github.event.repository.name }}
+          PR: ${{ github.event.workflow_run.pull_requests[0].number }}
+          ISSUE: ${{ github.event.issue.number }}
+        run: |
+          if [ -z "$TOKEN" ]; then echo "Δεν υπάρχει SYNTONISTIS_TOKEN: παράλειψη."; exit 0; fi
+          if [ -n "$PR" ]; then keimeno="repo=${REPO} pr=${PR}"; else keimeno="repo=${REPO} issue=${ISSUE}"; fi
+          case "$keimeno" in
+            "repo=pagonis-elegxoi pr="[0-9]*|"repo=pagonis-bim pr="[0-9]*|"repo=pagonis-elegxoi issue="[0-9]*|"repo=pagonis-bim issue="[0-9]*) ;;
+            *) echo "Άκυρο κείμενο: $keimeno"; exit 1 ;;
+          esac
+          kodikos=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 30 -X POST \
+            "https://api.anthropic.com/v1/claude_code/routines/trig_01CiaSkAkDPrJ8c9uF7p3Grg/fire" \
+            -H "Authorization: Bearer ${TOKEN}" \
+            -H "anthropic-version: 2023-06-01" \
+            -H "Content-Type: application/json" \
+            -d "{\"text\": \"${keimeno}\"}")
+          echo "Απάντηση: ${kodikos} (${keimeno})"
+          [ "$kodikos" = "200" ]

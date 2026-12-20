@@ -161,3 +161,21 @@ def test_protasi_ruleset_main():
     assert elegxoi == {"gitleaks", "montela", "ruff", "pytest", "syntaxi"}
     ergasies = set(re.findall(r"^ {4}name: (\S+)$", PR_YML.read_text(encoding="utf-8"), re.M))
     assert elegxoi <= ergasies
+
+
+def test_eidopoiisi_syntonisti_mono_me_gegonos():
+    """ΓΕΓ-01 (YorgosPag/pagonis-elegxoi#101): ο συντονιστής ξυπνά μόνο με γεγονός (πράσινοι έλεγχοι PR ή ετικέτα
+    λωρίδας / ερώτησης), χωρίς ρολόι· καμία άδεια, κανένα checkout / action, κλειδί μόνο από secret."""
+    k = _kodikas(WORKFLOWS / "syntonistis.yml")
+    assert re.search(r'^ {2}workflow_run:\n {4}workflows: \["Έλεγχοι PR"\]\n {4}types: \[completed\]$', k, re.M)
+    assert re.search(r"^ {2}issues:\n {4}types: \[labeled\]$", k, re.M)
+    assert "schedule:" not in k and "cron:" not in k
+    assert re.search(r"^permissions: \{\}$", k, re.M)
+    assert "uses:" not in k and "pull_request_target" not in k
+    assert "github.event.workflow_run.conclusion == 'success'" in k
+    assert "!contains(github.event.issue.labels.*.name, 'egkekrimeni-doulia')" in k
+    assert "TOKEN: ${{ secrets.SYNTONISTIS_TOKEN }}" in k and "sk-ant-" not in k
+    (entoli,) = _entoles_shell(k)
+    assert 'if [ -z "$TOKEN" ]; then' in entoli and "exit 0; fi" in entoli
+    assert '"repo=pagonis-bim pr="[0-9]*' in entoli
+    assert "routines/trig_01CiaSkAkDPrJ8c9uF7p3Grg/fire" in entoli

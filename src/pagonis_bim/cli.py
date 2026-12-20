@@ -13,6 +13,7 @@ keluphos <μοντέλο.ifc> <φάκελος εξόδου> [--anatheorisi P04] 
 kagkela  <μοντέλο.ifc> <φάκελος εξόδου> [--anatheorisi P03]                          (ΚΑΓ-01)
 plakes   <μοντέλο.ifc> <φάκελος εξόδου> [--anatheorisi P03]                          (ΠΛΑΚ-01)
 kagkela-statiki <μοντέλο.ifc> <φάκελος εξόδου> [--katigoria A] [--anatheorisi P03]   (ΚΑΓ-01, στατικός)
+kagkela-vivliothiki <μοντέλο.ifc> <νέο.ifc> [--typos ΚΑΓΚΕΛΟ=KAG_RAVDOI_PLAI …] [--force] | --lista (ΚΑΓ-01)
 toixoi   <μοντέλο.ifc> <νέο.ifc>                                                     (ΤΟΙΧ-01)
 ydrorroes <μοντέλο.ifc> <νέο.ifc> [--klisi 0.02] [--perithorio 0.01]                 (ΔΙΚ-01)
 ydrorroes-elegxos <μοντέλο.ifc> <φάκελος εξόδου> [--klisi 0.02] [--anatheorisi P04]  (ΔΙΚ-01, μόνο έλεγχος)
@@ -50,6 +51,9 @@ from .kagkela import grapse as kagkela_grapse
 from .kagkela.statiki import KATIGORIA_PROEPILOGI, PINAKAS_6_12
 from .kagkela.statiki import elegxos as kagkela_statiki_elegxos
 from .kagkela.statiki import grapse as kagkela_statiki_grapse
+from .kagkela.vivliothiki import arxeio_anaforas as kagkela_arxeio_anaforas
+from .kagkela.vivliothiki import pinakas_md as kagkela_pinakas_typon
+from .kagkela.vivliothiki import vivliothiki as kagkela_vivliothiki
 from .keluphos import exagogi as keluphos_exagogi
 from .keluphos import grapse as keluphos_grapse
 from .koufomata import exagogi as koufomata_exagogi
@@ -251,6 +255,38 @@ def _toixoi(a: argparse.Namespace) -> int:
         f"{apotelesma.arxeio.name}: χωρίστηκαν {len(d['xorismenoi'])} · παρακάμφθηκαν {len(d['parakampsi'])} · "
         f"αναφορά {anafora.name}"
     )
+    return 0
+
+
+def _kagkela_vivliothiki(a: argparse.Namespace) -> int:
+    if a.lista:
+        print(kagkela_pinakas_typon(), end="")
+        return 0
+    if a.ifc is None or a.exodos is None:
+        print("✗ kagkela-vivliothiki: χρειάζονται <μοντέλο.ifc> και <νέο.ifc> (ή --lista)", file=sys.stderr)
+        return 2
+    anatheseis: dict[str, str] = {}
+    for zevgos in a.typos:
+        kagkelo, _, kodikos = zevgos.rpartition("=")
+        if not kagkelo or not kodikos:
+            print(f"✗ kagkela-vivliothiki: «{zevgos}»: γράψε ΚΑΓΚΕΛΟ=ΚΩΔΙΚΟΣ", file=sys.stderr)
+            return 2
+        anatheseis[kagkelo] = kodikos
+    try:
+        apotelesma = kagkela_vivliothiki(Path(a.ifc), Path(a.exodos), anatheseis, antikatastasi=a.force)
+    except (OSError, ValueError) as e:
+        print(f"✗ kagkela-vivliothiki: {e}", file=sys.stderr)
+        return 2
+    anafora = kagkela_arxeio_anaforas(apotelesma.arxeio)
+    anafora.write_bytes(apotelesma.periexomeno)
+    d = apotelesma.anafora
+    for t in d["typoi"]:
+        print(f"{t['kodikos']}: {t['energeia']} ({len(t['allages'])} αλλαγές)")
+    for an in d["anatheseis"]:
+        print(f"{an['kagkelo']} ({an['globalid']}): {an['apo'] or '—'} → {an['se']}")
+    for p in d["proeidopoiiseis"]:
+        print(f"⚠ {p}")
+    print(f"{apotelesma.arxeio.name}: sha256 {d['exodos']['sha256']} · αναφορά {anafora.name}")
     return 0
 
 
@@ -522,6 +558,21 @@ def kataskevi_parser() -> argparse.ArgumentParser:
     )
     ks.add_argument("--anatheorisi", help="π.χ. P04 (γράφεται στο pigi_ifc)")
     ks.set_defaults(synartisi=_kagkela_statiki)
+    kv = sub.add_parser(
+        "kagkela-vivliothiki", help="βιβλιοθήκη τύπων κάγκελου (IfcRailingType) και ανάθεση τύπου σε νέο IFC (ΚΑΓ-01)"
+    )
+    kv.add_argument("ifc", nargs="?", help="το μοντέλο (.ifc, μόνο ανάγνωση)")
+    kv.add_argument("exodos", nargs="?", help="το νέο IFC (+ αναφορά <όνομα>.vivliothiki.json δίπλα)")
+    kv.add_argument(
+        "--typos",
+        action="append",
+        default=[],
+        metavar="ΚΑΓΚΕΛΟ=ΚΩΔΙΚΟΣ",
+        help="ανάθεση τύπου σε IfcRailing (GlobalId ή Name)· επαναλαμβάνεται",
+    )
+    kv.add_argument("--force", action="store_true", help="αντικατάσταση εξόδου (και αναφοράς) που υπάρχει ήδη")
+    kv.add_argument("--lista", action="store_true", help="τύπωσε τον κατάλογο των τύπων (Markdown) και σταμάτα")
+    kv.set_defaults(synartisi=_kagkela_vivliothiki)
     tx = sub.add_parser("toixoi", help="ένας τοίχος = ένα IfcWall: χωρισμός ενιαίων ζωνών σε νέο IFC (ΤΟΙΧ-01)")
     tx.add_argument("ifc", help="το μοντέλο (.ifc, μόνο ανάγνωση)")
     tx.add_argument("exodos", help="το νέο IFC (+ αναφορά <όνομα>.toixoi.json δίπλα)")

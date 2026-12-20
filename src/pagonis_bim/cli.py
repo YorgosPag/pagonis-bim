@@ -17,6 +17,7 @@ toixoi   <μοντέλο.ifc> <νέο.ifc>                                      
 ydrorroes <μοντέλο.ifc> <νέο.ifc> [--klisi 0.02] [--perithorio 0.01]                 (ΔΙΚ-01)
 sygkrisi <παλιό.ifc> <νέο.ifc> <φάκελος εξόδου>                                           (ΕΚΔ-01)
 limnasmata <μοντέλο.ifc> <φάκελος εξόδου> [--elaxisti-klisi %] [--anatheorisi P03]     (ΛΙΜ-01)
+fora     <μοντέλο.ifc|.glb> [--diorthosi <νέο.ifc>] [--anafora <αναφορά.json>]           (ΦΟΡΑ-01)
 tomi     <μοντέλο.ifc> (<ορισμός.json> | --axonas x|y --thesi μ --fora +|- --vathos μ) <φάκελος εξόδου>
          [--anatheorisi P01]                                                       (ΤΟΜ-02.1 / 02.2)
 """
@@ -34,6 +35,8 @@ from pathlib import Path
 from .dedomena3d import INDEX, exagogi, grapse
 from .emvada import exagogi as emvada_exagogi
 from .emvada import grapse as emvada_grapse
+from .fora import elegxos as fora_elegxos
+from .fora import elegxos_glb as fora_elegxos_glb
 from .fotismos import exagogi as fotismos_exagogi
 from .fotismos import grapse as fotismos_grapse
 from .fotistika import exagogi as fotistika_exagogi
@@ -229,6 +232,38 @@ def _toixoi(a: argparse.Namespace) -> int:
         f"αναφορά {anafora.name}"
     )
     return 0
+
+
+def _fora(a: argparse.Namespace) -> int:
+    montelo = Path(a.montelo)
+    diorthosi = Path(a.diorthosi) if a.diorthosi else None
+    try:
+        if montelo.suffix.lower() == ".glb":
+            if diorthosi is not None:
+                raise ValueError("το GLB μόνο ελέγχεται· η διόρθωση γίνεται στο IFC και το GLB ξαναβγαίνει")
+            apotelesma = fora_elegxos_glb(montelo)
+        else:
+            apotelesma = fora_elegxos(montelo, diorthosi)
+        if a.anafora:
+            Path(a.anafora).write_bytes(apotelesma.periexomeno)
+        elif apotelesma.arxeio is not None:
+            apotelesma.arxeio.with_name(apotelesma.arxeio.name + ".fora.json").write_bytes(apotelesma.periexomeno)
+    except (OSError, ValueError) as e:
+        print(f"✗ fora: {e}", file=sys.stderr)
+        return 2
+    d = apotelesma.anafora
+    for st in d["stoixeia"]:
+        print(
+            f"{st['global_id']} {st['onoma']}: τρίγωνα {st['trigona']} · αντιστροφές {st['antistrofes']} · "
+            f"συγκρούσεις {st['sygkrouseis']} · ακμές >2 τριγώνων {st['pollaples_akmes']} · "
+            f"όγκος {st['ogkos_prin']} → {st['ogkos_meta']}"
+        )
+    s = d["synopsi"]
+    print(
+        f"{montelo.name}: με πρόβλημα {s['me_provlima']} · αντιστροφές {s['antistrofes']} · μένουν {s['apomenoun']}"
+        + (f" · νέο {apotelesma.arxeio.name}" if apotelesma.arxeio is not None else "")
+    )
+    return 1 if apotelesma.lathos else 0
 
 
 def _kagkela(a: argparse.Namespace) -> int:
@@ -471,6 +506,11 @@ def kataskevi_parser() -> argparse.ArgumentParser:
     tx.add_argument("ifc", help="το μοντέλο (.ifc, μόνο ανάγνωση)")
     tx.add_argument("exodos", help="το νέο IFC (+ αναφορά <όνομα>.toixoi.json δίπλα)")
     tx.set_defaults(synartisi=_toixoi)
+    fr = sub.add_parser("fora", help="φορά τριγώνων / κάθετες προς τα έξω: έλεγχος IFC ή GLB, διόρθωση IFC (ΦΟΡΑ-01)")
+    fr.add_argument("montelo", help="το μοντέλο (.ifc ή .glb, μόνο ανάγνωση)")
+    fr.add_argument("--diorthosi", help="νέο IFC με διορθωμένη φορά (+ αναφορά <όνομα>.fora.json δίπλα)")
+    fr.add_argument("--anafora", help="αναφορά JSON (προεπιλογή: δίπλα στο νέο IFC· στον έλεγχο, καμία)")
+    fr.set_defaults(synartisi=_fora)
     yd = sub.add_parser(
         "ydrorroes", help="υδρορροές: γωνίες, μούφες, θύρες, διέλευση πλάκας, κλίση σε νέο IFC (ΔΙΚ-01)"
     )

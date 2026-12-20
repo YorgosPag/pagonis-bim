@@ -8,6 +8,7 @@ ids      <μοντέλο.ifc> <κανόνες.ids> <φάκελος εξόδου>
 emvada   <μοντέλο.ifc> <φάκελος εξόδου> [--anatheorisi P03]                          (ΕΜΒ-01)
 koufomata <μοντέλο.ifc> <φάκελος εξόδου> [--anatheorisi P03]                         (ΣΧΕ-02)
 kagkela  <μοντέλο.ifc> <φάκελος εξόδου> [--anatheorisi P03]                          (ΚΑΓ-01)
+toixoi   <μοντέλο.ifc> <νέο.ifc>                                                     (ΤΟΙΧ-01)
 sygkrisi <παλιό.ifc> <νέο.ifc> <φάκελος εξόδου>                                           (ΕΚΔ-01)
 limnasmata <μοντέλο.ifc> <φάκελος εξόδου> [--elaxisti-klisi %] [--anatheorisi P03]     (ΛΙΜ-01)
 tomi     <μοντέλο.ifc> (<ορισμός.json> | --axonas x|y --thesi μ --fora +|- --vathos μ) <φάκελος εξόδου>  (ΤΟΜ-02.1)
@@ -41,6 +42,7 @@ from .roi.ektelestis import ONOMA_ERGOU
 from .roi.stadia_dokimis import SEIRA, stadia_dokimis
 from .sygkrisi import exagogi as sygkrisi_exagogi
 from .sygkrisi import grapse as sygkrisi_grapse
+from .toixoi import xorismos as toixoi_xorismos
 from .tomi import apo_arxeio as tomi_apo_arxeio
 from .tomi import apo_parametrous as tomi_apo_parametrous
 from .tomi import grapse as tomi_grapse
@@ -171,6 +173,27 @@ def _koufomata(a: argparse.Namespace) -> int:
     return 0
 
 
+def _toixoi(a: argparse.Namespace) -> int:
+    try:
+        apotelesma = toixoi_xorismos(Path(a.ifc), Path(a.exodos))
+    except (OSError, ValueError) as e:
+        print(f"✗ toixoi: {e}", file=sys.stderr)
+        return 2
+    anafora = apotelesma.arxeio.with_name(apotelesma.arxeio.name + ".toixoi.json")
+    anafora.write_bytes(apotelesma.periexomeno)
+    d = apotelesma.anafora
+    for orofos, o in d["ana_orofo"].items():
+        print(
+            f"όροφος {orofos}: τοίχοι {o['toixoi_prin']} → {o['toixoi_meta']} · όγκος {o['ogkos_prin']} → "
+            f"{o['ogkos_meta']} m³ · όχι ευθύγραμμοι {o['mi_eythygramma']}"
+        )
+    print(
+        f"{apotelesma.arxeio.name}: χωρίστηκαν {len(d['xorismenoi'])} · παρακάμφθηκαν {len(d['parakampsi'])} · "
+        f"αναφορά {anafora.name}"
+    )
+    return 0
+
+
 def _kagkela(a: argparse.Namespace) -> int:
     try:
         apotelesma = kagkela_elegxos(Path(a.ifc), a.anatheorisi)
@@ -291,6 +314,10 @@ def kataskevi_parser() -> argparse.ArgumentParser:
     kg.add_argument("exodos", help="φάκελος εξόδου (ποτέ κάτω από public)")
     kg.add_argument("--anatheorisi", help="π.χ. P04 (γράφεται στο pigi_ifc)")
     kg.set_defaults(synartisi=_kagkela)
+    tx = sub.add_parser("toixoi", help="ένας τοίχος = ένα IfcWall: χωρισμός ενιαίων ζωνών σε νέο IFC (ΤΟΙΧ-01)")
+    tx.add_argument("ifc", help="το μοντέλο (.ifc, μόνο ανάγνωση)")
+    tx.add_argument("exodos", help="το νέο IFC (+ αναφορά <όνομα>.toixoi.json δίπλα)")
+    tx.set_defaults(synartisi=_toixoi)
     g = sub.add_parser("sygkrisi", help="σύγκριση δύο εκδόσεων IFC κατά GlobalId → JSON (ΕΚΔ-01)")
     g.add_argument("palio", help="η παλιά έκδοση (.ifc)")
     g.add_argument("neo", help="η νέα έκδοση (.ifc)")

@@ -81,7 +81,7 @@ def test_proepilogi_k105_2pct_kai_1_8pct_einai_lathos() -> None:
     sx = ("x1", "y0", "y1")
     r = analysi_trigonon(_deck(lambda x, y: 0.018 * x, sx), ELAXISTI_KLISI_PCT, [])
     assert r["klisi"]["klisi_pct"] == pytest.approx(1.8, abs=0.01)
-    assert analysi_trigonon(_deck(lambda x, y: 0.021 * x, sx), ELAXISTI_KLISI_PCT, [])["klisi"] is None
+    assert analysi_trigonon(_deck(lambda x, y: 0.021 * x, sx), 2.0, [])["klisi"] is None
 
 
 def test_exostis_2pct_pros_klismeni_akmi_dinei_limnasma() -> None:
@@ -233,3 +233,16 @@ def test_ifc_ypsos_sxaras_apo_ti_geometria(tmp_path: Path) -> None:
     assert _limnes(_lakkos_ifc(basi, tmp_path / "geo.ifc", sxares)) == 0
     xoris_geometria = [(p, False) for p, _ in sxares]
     assert _limnes(_lakkos_ifc(basi, tmp_path / "thesi.ifc", xoris_geometria)) >= 1
+
+
+@pytest.mark.parametrize("plevra", [0.37, 1.0, 3.7])
+def test_klisi_akrivos_2pct_den_einai_evrima_kinitis_ypodiastolis(plevra: float) -> None:
+    def trigono(pct: float) -> list[Trigono]:
+        return [((0.0, 0.0, 0.0), (plevra, 0.0, pct / 100 * plevra), (0.0, plevra, 0.0))]
+
+    assert analysi_trigonon(trigono(2.0), 2.0, [])["klisi"] is None
+    # Η κλείδωση κορυφών στα 0,1 mm (_AKRIVEIA) δίνει ανάλυση ~0,03 % στα 0,37 m: εκεί το 1,99 % δεν διακρίνεται.
+    pct = 1.99 if plevra >= 1.0 else 1.9
+    r = analysi_trigonon(trigono(pct), 2.0, [])
+    assert r["klisi"] is not None
+    assert r["klisi"]["klisi_pct"] == pytest.approx(pct, abs=0.05)

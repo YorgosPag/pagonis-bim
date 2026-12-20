@@ -1,0 +1,306 @@
+"""ΕΞΩ-ΓΕΩ-01 (#54): εξώστες χωρίς πάχος / με ανοιχτά σόκορα και διόρθωση σε νέο IFC (συνθετικά IFC σε χιλιοστά)."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any
+
+import ifcopenshell
+import ifcopenshell.api.aggregate
+import ifcopenshell.api.context
+import ifcopenshell.api.geometry
+import ifcopenshell.api.project
+import ifcopenshell.api.pset
+import ifcopenshell.api.root
+import ifcopenshell.api.spatial
+import ifcopenshell.api.style
+import ifcopenshell.api.unit
+import ifcopenshell.geom
+import numpy as np
+import pytest
+
+from pagonis_bim.cli import main
+from pagonis_bim.exostes import (
+    ARXEIO,
+    ARXEIO_MD,
+    diorthosi,
+    epikyrosi,
+    exagogi,
+    grapse,
+    kodikoi_plegmatos,
+    metrisi,
+)
+
+_TRI_KOUTI = [
+    (0, 2, 1), (0, 3, 2), (4, 5, 6), (4, 6, 7), (0, 1, 5), (0, 5, 4),
+    (1, 2, 6), (1, 6, 5), (2, 3, 7), (2, 7, 6), (3, 0, 4), (3, 4, 7),
+]  # fmt: skip
+
+Mesh = tuple[list[tuple[float, float, float]], list[tuple[int, int, int]]]
+
+
+def kouti(x0: float, y0: float, z0: float, x1: float, y1: float, z1: float, xoris_pano: bool = False) -> Mesh:
+    simeia = [(x, y, z) for z in (z0, z1) for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y1))]
+    tri = [t for i, t in enumerate(_TRI_KOUTI) if not (xoris_pano and i in (2, 3))]
+    return simeia, [(a + 1, b + 1, c + 1) for a, b, c in tri]
+
+
+def fyllo(simeia2d: list[tuple[float, float]], z: float, tri: list[tuple[int, int, int]]) -> Mesh:
+    return [(x, y, z) for x, y in simeia2d], [(a + 1, b + 1, c + 1) for a, b, c in tri]
+
+
+ORTHOG = fyllo([(0, 0), (3000, 0), (3000, 1500), (0, 1500)], 0, [(0, 1, 2), (0, 2, 3)])
+GAMMA = fyllo(
+    [(0, 0), (2000, 0), (2000, 1000), (1000, 1000), (1000, 2000), (0, 2000)],
+    0,
+    [(0, 1, 2), (0, 2, 3), (0, 3, 5), (3, 4, 5)],
+)
+DAKTYLIOS = fyllo(
+    [(0, 0), (3000, 0), (3000, 3000), (0, 3000), (1000, 1000), (2000, 1000), (2000, 2000), (1000, 2000)],
+    0,
+    [(0, 1, 5), (0, 5, 4), (1, 2, 6), (1, 6, 5), (2, 3, 7), (2, 7, 6), (3, 0, 4), (3, 4, 7)],
+)
+
+# (κλάση, όνομα, πλέγμα, θέση (x, y, z, γωνία σε μοίρες), layer, γονέας-συναρμολόγημα)
+Orismos = tuple[str, str, Mesh, tuple[float, float, float, float], str | None, str | None]
+
+EXOSTIS_FYLLO: Orismos = ("IfcSlab", "ΕΞΩΣΤΗΣ_Α_ΠΛΑΚΑ", ORTHOG, (1000, 2000, 3000, 90), None, None)
+STHTHAIO_ANOIXTO: Orismos = (
+    "IfcWall", "Εξώστης Α στηθαίο", kouti(0, 0, 0, 3000, 100, 1000, xoris_pano=True), (0, 0, 3000, 0), None, None
+)  # fmt: skip
+EXOSTIS_KLEISTOS: Orismos = ("IfcSlab", "ΕΞΩΣΤΗΣ_Β", kouti(0, 0, 0, 2000, 1200, 150), (5000, 0, 3000, 0), None, None)
+PLAKA_OROFOU: Orismos = ("IfcSlab", "ΠΛΑΚΑ_ΟΡΟΦΟΥ", ORTHOG, (0, 0, 6000, 0), None, None)
+MELOS_LAYER: Orismos = ("IfcMember", "Μ1", kouti(0, 0, 0, 50, 50, 1000, xoris_pano=True), (0, 0, 0, 0), "ΕΞΩΣΤΕΣ", None)
+DAPEDO_SYNARM: Orismos = ("IfcCovering", "Δάπεδο", GAMMA, (8000, 0, 3000, 0), None, "ΕΞΩΣΤΗΣ Γ")
+PLAKA_GAMMA: Orismos = ("IfcSlab", "Εξωστης Δ", GAMMA, (12000, 0, 3000, 0), None, None)
+PLAKA_TRYPA: Orismos = ("IfcSlab", "ΕΞΩΣΤΗΣ_Ε", DAKTYLIOS, (16000, 0, 3000, 0), None, None)
+OLA = [EXOSTIS_FYLLO, STHTHAIO_ANOIXTO, EXOSTIS_KLEISTOS, PLAKA_OROFOU, MELOS_LAYER, DAPEDO_SYNARM, PLAKA_GAMMA]
+
+
+def ftiaxe(diadromi: Path, stoixeia: list[Orismos], onoma: str = "exostes.ifc") -> Path:
+    f = ifcopenshell.api.project.create_file(version="IFC4X3")
+    ergo = ifcopenshell.api.root.create_entity(f, ifc_class="IfcProject", name="EXO")
+    monades = ifcopenshell.api.unit.assign_unit(f)  # χιλιοστά
+    monades.Units = sorted(monades.Units, key=lambda u: u.id())
+    model = ifcopenshell.api.context.add_context(f, context_type="Model")
+    soma = ifcopenshell.api.context.add_context(
+        f, context_type="Model", context_identifier="Body", target_view="MODEL_VIEW", parent=model
+    )
+    ktirio = ifcopenshell.api.root.create_entity(f, ifc_class="IfcBuilding", name="K")
+    orofos = ifcopenshell.api.root.create_entity(f, ifc_class="IfcBuildingStorey", name="Α ΟΡΟΦΟΣ")
+    ifcopenshell.api.aggregate.assign_object(f, products=[ktirio], relating_object=ergo)
+    ifcopenshell.api.aggregate.assign_object(f, products=[orofos], relating_object=ktirio)
+    xroma = ifcopenshell.api.style.add_style(f, name="Μάρμαρο")
+    ifcopenshell.api.style.add_surface_style(
+        f,
+        style=xroma,
+        ifc_class="IfcSurfaceStyleShading",
+        attributes={"SurfaceColour": {"Red": 0.9, "Green": 0.9, "Blue": 0.8}},
+    )
+    for klasi, onoma_el, (simeia, tri), (x, y, z, gonia), layer, goneas in stoixeia:
+        el = ifcopenshell.api.root.create_entity(f, ifc_class=klasi, name=onoma_el)
+        if goneas is None:
+            ifcopenshell.api.spatial.assign_container(f, products=[el], relating_structure=orofos)
+        else:
+            syn = ifcopenshell.api.root.create_entity(f, ifc_class="IfcElementAssembly", name=goneas)
+            ifcopenshell.api.spatial.assign_container(f, products=[syn], relating_structure=orofos)
+            ifcopenshell.api.aggregate.assign_object(f, products=[el], relating_object=syn)
+        c, s = np.cos(np.radians(gonia)), np.sin(np.radians(gonia))
+        m = np.array([[c, -s, 0, x], [s, c, 0, y], [0, 0, 1, z], [0, 0, 0, 1]], dtype=float)
+        ifcopenshell.api.geometry.edit_object_placement(f, product=el, matrix=m, is_si=False)
+        cl = f.create_entity("IfcCartesianPointList3D", CoordList=simeia)
+        fs = f.create_entity("IfcTriangulatedFaceSet", Coordinates=cl, CoordIndex=tri)
+        sr = f.create_entity(
+            "IfcShapeRepresentation",
+            ContextOfItems=soma,
+            RepresentationIdentifier="Body",
+            RepresentationType="Tessellation",
+            Items=[fs],
+        )
+        el.Representation = f.create_entity("IfcProductDefinitionShape", Representations=[sr])
+        ifcopenshell.api.style.assign_item_style(f, item=fs, style=xroma)
+        if layer is not None:
+            f.create_entity("IfcPresentationLayerAssignment", Name=layer, AssignedItems=[sr])
+    p = diadromi / onoma
+    f.write(str(p))
+    return p
+
+
+def _kodikoi(a: Any) -> list[tuple[str, str | None]]:
+    return [(e["kodikos"], e["onoma"]) for e in a.dedomena["evrimata"]]
+
+
+def _tri(mesh: Mesh, klimaka: float = 0.001) -> Any:
+    simeia, tri = mesh
+    return (np.asarray(simeia) * klimaka)[np.asarray(tri) - 1]
+
+
+def test_metrisi_kouti_fyllo_anoixto() -> None:
+    k = metrisi(_tri(kouti(0, 0, 0, 2000, 1000, 200)))
+    assert k.kleisto and not k.epipedo and k.ogkos_m3 == pytest.approx(0.4)
+    assert k.paxos_m == pytest.approx(2 * 0.4 / (2 * 2 + 2 * 0.2 * 3), abs=1e-4)
+    assert kodikoi_plegmatos(k, 0.005) == []
+    assert kodikoi_plegmatos(k, 0.5) == ["EXO-LEPTO"]
+    f = metrisi(_tri(ORTHOG))
+    assert f.epipedo and f.akmes_oriou == 4 and f.mikos_oriou_m == pytest.approx(9.0)
+    assert kodikoi_plegmatos(f, 0.005) == ["EXO-FYLLO"]
+    a = metrisi(_tri(kouti(0, 0, 0, 1000, 1000, 1000, xoris_pano=True)))
+    assert a.akmes_oriou == 4 and kodikoi_plegmatos(a, 0.005) == ["EXO-ANOIXTO"]
+    assert metrisi(np.zeros((1, 3, 3))).trigona == 0
+    assert kodikoi_plegmatos(metrisi(np.zeros((1, 3, 3))), 0.005) == []
+
+
+def test_metrisi_mi_pollaplo_kai_antitheti_fora() -> None:
+    simeia, tri = kouti(0, 0, 0, 1000, 1000, 1000)
+    diplo = (simeia, [*tri, tri[0]])
+    assert kodikoi_plegmatos(metrisi(_tri(diplo)), 0.005) == ["EXO-MI-POLLAPLO"]
+    anapoda = (simeia, [tri[0][::-1], *tri[1:]])
+    p = metrisi(_tri(anapoda))
+    assert p.kleisto and p.antitheti_fora > 0
+    assert "EXO-PROSANATOLISMOS" in kodikoi_plegmatos(p, 0.005)
+
+
+def test_elegxos_exostes(tmp_path: Path) -> None:
+    a = exagogi(ftiaxe(tmp_path, OLA), "P04")
+    assert epikyrosi(a.dedomena) == []
+    k = _kodikoi(a)
+    assert ("EXO-FYLLO", "ΕΞΩΣΤΗΣ_Α_ΠΛΑΚΑ") in k
+    assert ("EXO-ANOIXTO", "Εξώστης Α στηθαίο") in k
+    assert ("EXO-ANOIXTO", "Μ1") in k  # αναγνώριση από το layer ΕΞΩΣΤΕΣ
+    assert ("EXO-FYLLO", "Δάπεδο") in k  # αναγνώριση από τον γονέα
+    assert ("EXO-FYLLO", "Εξωστης Δ") in k  # χωρίς τόνο
+    assert not any(o in ("ΕΞΩΣΤΗΣ_Β", "ΠΛΑΚΑ_ΟΡΟΦΟΥ") for _, o in k)
+    ana = {e["onoma"]: e for e in a.dedomena["evrimata"]}
+    assert ana["Δάπεδο"]["exostis"] == "ΕΞΩΣΤΗΣ Γ"
+    assert ana["Μ1"]["exostis"] == "ΕΞΩΣΤΕΣ"
+    assert ana["ΕΞΩΣΤΗΣ_Α_ΠΛΑΚΑ"]["orofos"] == "Α ΟΡΟΦΟΣ"
+    # τοπικό (0..3, 0..1.5) στραμμένο 90° γύρω από το (1, 2) ⇒ κέντρο (0.25, 3.5, 3)
+    assert ana["ΕΞΩΣΤΗΣ_Α_ΠΛΑΚΑ"]["thesi_m"] == pytest.approx([0.25, 3.5, 3.0])
+    s = a.dedomena["synopsi"]
+    assert s["stoixeia"] == 6 and s["exostes"] == 6 and s["proeidopoiiseis"] == 0
+    assert s["ana_kodiko"]["EXO-FYLLO"] == 3 and s["ana_kodiko"]["EXO-ANOIXTO"] == 2
+    assert a.dedomena["diorthosi"] is None
+    assert a.dedomena["pigi_ifc"]["anatheorisi"] == "P04"
+
+
+def test_ola_kai_elaxista(tmp_path: Path) -> None:
+    ifc = ftiaxe(tmp_path, OLA)
+    a = exagogi(ifc, ola=True)
+    assert ("EXO-FYLLO", "ΠΛΑΚΑ_ΟΡΟΦΟΥ") in _kodikoi(a)
+    assert next(e for e in a.dedomena["evrimata"] if e["onoma"] == "ΠΛΑΚΑ_ΟΡΟΦΟΥ")["exostis"] is None
+    with pytest.raises(ValueError, match="παραπομπή"):
+        exagogi(ifc, elaxista={"IfcSlab": 0.18})
+    with pytest.raises(ValueError, match="μη έγκυρο"):
+        exagogi(ifc, elaxista={"Slab": 0.18}, pigi_paxous="Σ-01")
+    b = exagogi(ifc, elaxista={"IfcSlab": 0.18}, pigi_paxous="Στατική μελέτη, σχ. Σ-03")
+    lepto = [e for e in b.dedomena["evrimata"] if e["kodikos"] == "EXO-LEPTO"]
+    assert [e["onoma"] for e in lepto] == ["ΕΞΩΣΤΗΣ_Β"] and "0.18" in lepto[0]["keimeno"]
+    assert b.dedomena["parametroi"]["pigi_paxous"] == "Στατική μελέτη, σχ. Σ-03"
+
+
+def test_xoris_exostes_anafora(tmp_path: Path) -> None:
+    a = exagogi(ftiaxe(tmp_path, [PLAKA_OROFOU]))
+    assert a.dedomena["evrimata"] == []
+    assert any(x.startswith("EXO-XORIS-EXOSTES") for x in a.dedomena["anafores"])
+    assert "Κανένα εύρημα." in a.md.decode("utf-8")
+
+
+def _orio(ifc: Path, onoma: str) -> tuple[Any, Any, Any, Any]:
+    f = ifcopenshell.open(str(ifc))
+    el = next(e for e in f.by_type("IfcProduct") if e.Name == onoma)
+    s = ifcopenshell.geom.settings()
+    s.set("use-world-coords", True)
+    g = ifcopenshell.geom.create_shape(s, el).geometry
+    v = np.asarray(g.verts).reshape(-1, 3)
+    return f, el, v.min(axis=0), v.max(axis=0)  # το f κρατά ζωντανό το el
+
+
+def test_diorthosi(tmp_path: Path) -> None:
+    ifc = ftiaxe(tmp_path, [*OLA, PLAKA_TRYPA])
+    prin = ifc.read_bytes()
+    exodos = tmp_path / "exodos" / "exostes_diorthomeno.ifc"
+    rec = diorthosi(ifc, exodos, 0.18, "Στατική μελέτη, σχ. Σ-03")
+    assert ifc.read_bytes() == prin  # η είσοδος μένει ίδια
+    assert {x["onoma"] for x in rec["diorthomena"]} == {"ΕΞΩΣΤΗΣ_Α_ΠΛΑΚΑ", "Εξωστης Δ"}
+    aities = {x["onoma"]: x["aitia"] for x in rec["parakampsi"]}
+    assert aities == {"Δάπεδο": "IfcCovering: αυτόματη διόρθωση μόνο για IfcSlab", "ΕΞΩΣΤΗΣ_Ε": "περίγραμμα με τρύπες"}
+    gamma = next(x for x in rec["diorthomena"] if x["onoma"] == "Εξωστης Δ")
+    assert gamma["emvado_m2"] == pytest.approx(3.0)
+    _f, el, kato, pano = _orio(exodos, "ΕΞΩΣΤΗΣ_Α_ΠΛΑΚΑ")
+    assert kato == pytest.approx([-0.5, 2.0, 2.82]) and pano == pytest.approx([1.0, 5.0, 3.0])
+    body = [r for r in el.Representation.Representations if r.RepresentationIdentifier == "Body"]
+    assert len(body) == 1 and body[0].Items[0].is_a("IfcExtrudedAreaSolid")
+    assert body[0].Items[0].StyledByItem  # το στυλ πέρασε στη νέα αναπαράσταση
+    # η διορθωμένη πλάκα δεν δίνει πια εύρημα· τα υπόλοιπα μένουν
+    meta = exagogi(exodos)
+    k = _kodikoi(meta)
+    assert not any(o in ("ΕΞΩΣΤΗΣ_Α_ΠΛΑΚΑ", "Εξωστης Δ") for _, o in k)
+    assert ("EXO-FYLLO", "Δάπεδο") in k and ("EXO-FYLLO", "ΕΞΩΣΤΗΣ_Ε") in k
+    # ντετερμινισμός: ίδια είσοδος ⇒ ίδια bytes
+    exodos2 = tmp_path / "b" / "exostes_diorthomeno.ifc"
+    rec2 = diorthosi(ifc, exodos2, 0.18, "Στατική μελέτη, σχ. Σ-03")
+    assert exodos2.read_bytes() == exodos.read_bytes() and rec2 == rec
+
+
+def test_diorthosi_layer_kai_global_id(tmp_path: Path) -> None:
+    ifc = ftiaxe(tmp_path, [("IfcSlab", "Π1", ORTHOG, (0, 0, 0, 0), "ΕΞΩΣΤΕΣ", None), PLAKA_GAMMA])
+    f = ifcopenshell.open(str(ifc))
+    gid = next(e.GlobalId for e in f.by_type("IfcSlab") if e.Name == "Π1")
+    exodos = tmp_path / "neo.ifc"
+    rec = diorthosi(ifc, exodos, 0.2, "Σ-03", global_ids=[gid])
+    assert [x["onoma"] for x in rec["diorthomena"]] == ["Π1"]
+    g = ifcopenshell.open(str(exodos))
+    ly = g.by_type("IfcPresentationLayerAssignment")[0]
+    assert [x.Items[0].is_a() for x in ly.AssignedItems] == ["IfcExtrudedAreaSolid"]
+
+
+def test_diorthosi_arnisi(tmp_path: Path) -> None:
+    ifc = ftiaxe(tmp_path, [EXOSTIS_FYLLO])
+    with pytest.raises(ValueError, match="νέο αρχείο"):
+        diorthosi(ifc, ifc, 0.18, "Σ-03")
+    with pytest.raises(ValueError, match="public"):
+        diorthosi(ifc, tmp_path / "public" / "x.ifc", 0.18, "Σ-03")
+    with pytest.raises(ValueError, match="θετικό"):
+        diorthosi(ifc, tmp_path / "x.ifc", 0, "Σ-03")
+    with pytest.raises(ValueError, match="παραπομπή"):
+        diorthosi(ifc, tmp_path / "x.ifc", 0.18, " ")
+    with pytest.raises(FileNotFoundError):
+        diorthosi(tmp_path / "den.ifc", tmp_path / "x.ifc", 0.18, "Σ-03")
+    with pytest.raises(FileNotFoundError):
+        exagogi(tmp_path / "den.ifc")
+
+
+def test_ntetermenismos_md_public(tmp_path: Path) -> None:
+    ifc = ftiaxe(tmp_path, OLA)
+    a, b = exagogi(ifc), exagogi(ifc)
+    assert a.periexomeno == b.periexomeno and a.md == b.md
+    grammena = grapse(a, tmp_path / "out")
+    assert [p.name for p in grammena] == [ARXEIO, ARXEIO_MD, f"{ARXEIO}.sha256"]
+    assert json.loads(grammena[0].read_text(encoding="utf-8")) == a.dedomena
+    assert a.sha256 in grammena[2].read_text(encoding="ascii")
+    md = a.md.decode("utf-8")
+    assert "| 1 |" in md and "EXO-FYLLO" in md
+    with pytest.raises(ValueError, match="public"):
+        grapse(a, tmp_path / "Public" / "x")
+
+
+def test_cli(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    ifc = ftiaxe(tmp_path, OLA)
+    assert main(["exostes", str(ifc), str(tmp_path / "r1")]) == 0
+    assert "exostes.json" in capsys.readouterr().out
+    neo = tmp_path / "neo.ifc"
+    args = ["exostes", str(ifc), str(tmp_path / "r2"), "--diorthosi-paxos", "0.18", "--pigi-paxous", "Σ-03"]
+    assert main([*args, "--exodos-ifc", str(neo), "--elaxisto-paxos", "IfcSlab=0,12"]) == 0
+    out = capsys.readouterr().out
+    assert "neo.ifc: διορθώθηκαν 2" in out and neo.is_file()
+    d = json.loads((tmp_path / "r2" / ARXEIO).read_text(encoding="utf-8"))
+    assert d["diorthosi"]["exodos"]["arxeio"] == "neo.ifc" and d["parametroi"]["elaxista_ana_klasi_m"] == {
+        "IfcSlab": 0.12
+    }
+    assert "## Διόρθωση" in (tmp_path / "r2" / ARXEIO_MD).read_text(encoding="utf-8")
+    assert main(args) == 2
+    assert "--exodos-ifc" in capsys.readouterr().err
+    assert main(["exostes", str(ifc), str(tmp_path / "r3"), "--exodos-ifc", str(neo)]) == 2
+    assert main(["exostes", str(ifc), str(tmp_path / "r3"), "--elaxisto-paxos", "IfcSlab"]) == 2
+    assert "ΚΛΑΣΗ=μέτρα" in capsys.readouterr().err

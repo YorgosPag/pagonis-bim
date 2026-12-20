@@ -11,6 +11,8 @@ fotistika <μοντέλο.ifc> <φάκελος εξόδου> [--anatheorisi P03]
 fotismos <μοντέλο.ifc> <φάκελος εξόδου> [--fotometria φάκελος] [--katigoria 5.1.1] [--mf 0.8]  (ΦΩΤ-02 φ.2)
 keluphos <μοντέλο.ifc> <φάκελος εξόδου> [--anatheorisi P04]                          (ΘΚΕ-01)
 kagkela  <μοντέλο.ifc> <φάκελος εξόδου> [--anatheorisi P03]                          (ΚΑΓ-01)
+exostes  <μοντέλο.ifc> <φάκελος εξόδου> [--ola] [--elaxisto-paxos IfcSlab=μ --pigi-paxous "…"]
+         [--diorthosi-paxos μ --pigi-paxous "…" --exodos-ifc <νέο.ifc> [--global-id …]]       (ΕΞΩ-ΓΕΩ-01)
 plakes   <μοντέλο.ifc> <φάκελος εξόδου> [--anatheorisi P03]                          (ΠΛΑΚ-01)
 kagkela-statiki <μοντέλο.ifc> <φάκελος εξόδου> [--katigoria A] [--anatheorisi P03]   (ΚΑΓ-01, στατικός)
 kagkela-vivliothiki <μοντέλο.ifc> <νέο.ifc> [--typos ΚΑΓΚΕΛΟ=KAG_RAVDOI_PLAI …] [--force] | --lista (ΚΑΓ-01)
@@ -38,6 +40,9 @@ from pathlib import Path
 from .dedomena3d import INDEX, exagogi, grapse
 from .emvada import exagogi as emvada_exagogi
 from .emvada import grapse as emvada_grapse
+from .exostes import diorthosi as exostes_diorthosi
+from .exostes import exagogi as exostes_exagogi
+from .exostes import grapse as exostes_grapse
 from .fora import elegxos as fora_elegxos
 from .fora import elegxos_glb as fora_elegxos_glb
 from .fotismos import exagogi as fotismos_exagogi
@@ -337,6 +342,54 @@ def _kagkela(a: argparse.Namespace) -> int:
     return 0
 
 
+def _elaxista(times: list[str]) -> dict[str, float]:
+    ap: dict[str, float] = {}
+    for t in times:
+        klasi, _, timi = t.partition("=")
+        try:
+            ap[klasi.strip()] = float(timi.replace(",", "."))
+        except ValueError:
+            raise ValueError(f"--elaxisto-paxos θέλει ΚΛΑΣΗ=μέτρα, π.χ. IfcSlab=0.12: {t}") from None
+    return ap
+
+
+def _exostes(a: argparse.Namespace) -> int:
+    try:
+        elaxista = _elaxista(a.elaxisto_paxos)
+        rec = None
+        if a.diorthosi_paxos is not None:
+            if not a.exodos_ifc or not a.pigi_paxous:
+                raise ValueError("η διόρθωση θέλει --exodos-ifc <νέο.ifc> και --pigi-paxous «παραπομπή»")
+            rec = exostes_diorthosi(
+                Path(a.ifc), Path(a.exodos_ifc), a.diorthosi_paxos, a.pigi_paxous, ola=a.ola, global_ids=a.global_id
+            )
+        elif a.exodos_ifc or a.global_id:
+            raise ValueError("τα --exodos-ifc / --global-id ισχύουν μόνο μαζί με --diorthosi-paxos")
+        apotelesma = exostes_exagogi(
+            Path(a.ifc),
+            a.anatheorisi,
+            ola=a.ola,
+            elaxista=elaxista,
+            pigi_paxous=a.pigi_paxous,
+            diorthosi=rec,
+        )
+        grammena = exostes_grapse(apotelesma, Path(a.exodos))
+    except (OSError, ValueError) as e:
+        print(f"✗ exostes: {e}", file=sys.stderr)
+        return 2
+    s = apotelesma.dedomena["synopsi"]
+    print(
+        f"{grammena[0].name}: στοιχεία {s['stoixeia']} · εξώστες {s['exostes']} · σφάλματα {s['sfalmata']} · "
+        f"προειδοποιήσεις {s['proeidopoiiseis']} · sha256 {apotelesma.sha256} → {grammena[0].parent}"
+    )
+    if rec is not None:
+        print(
+            f"{rec['exodos']['arxeio']}: διορθώθηκαν {len(rec['diorthomena'])} · όχι {len(rec['parakampsi'])} · "
+            f"sha256 {rec['exodos']['sha256']}"
+        )
+    return 0
+
+
 def _plakes(a: argparse.Namespace) -> int:
     try:
         apotelesma = plakes_elegxos(Path(a.ifc), a.anatheorisi)
@@ -537,6 +590,23 @@ def kataskevi_parser() -> argparse.ArgumentParser:
     ke.add_argument("exodos", help="φάκελος εξόδου (ποτέ κάτω από public)")
     ke.add_argument("--anatheorisi", help="π.χ. P04 (γράφεται στο pigi_ifc)")
     ke.set_defaults(synartisi=_keluphos)
+    ex = sub.add_parser("exostes", help="εξώστες: φύλλα χωρίς πάχος, ανοιχτά σόκορα / στηθαία· διόρθωση (ΕΞΩ-ΓΕΩ-01)")
+    ex.add_argument("ifc", help="το μοντέλο (.ifc, μόνο ανάγνωση)")
+    ex.add_argument("exodos", help="φάκελος αναφοράς (ποτέ κάτω από public)")
+    ex.add_argument("--anatheorisi", help="π.χ. P04 (γράφεται στο pigi_ifc)")
+    ex.add_argument("--ola", action="store_true", help="όλα τα στοιχεία των κλάσεων, όχι μόνο όσα λέγονται εξώστες")
+    ex.add_argument(
+        "--elaxisto-paxos",
+        action="append",
+        default=[],
+        metavar="ΚΛΑΣΗ=μ",
+        help="π.χ. IfcSlab=0.12 (θέλει --pigi-paxous)",
+    )
+    ex.add_argument("--pigi-paxous", help="παραπομπή για τα πάχη (σχέδιο / στατική μελέτη)")
+    ex.add_argument("--diorthosi-paxos", type=float, metavar="μ", help="πάχος για τις πλάκες-φύλλα (διόρθωση)")
+    ex.add_argument("--exodos-ifc", help="το ΝΕΟ IFC της διόρθωσης (ποτέ το ίδιο με την είσοδο)")
+    ex.add_argument("--global-id", action="append", help="μόνο αυτά τα στοιχεία στη διόρθωση (επαναλαμβάνεται)")
+    ex.set_defaults(synartisi=_exostes)
     kg = sub.add_parser("kagkela", help="έλεγχος κάγκελων από το IFC → JSON / MD (ΚΑΓ-01, Κ-060, Κ-056)")
     kg.add_argument("ifc", help="το μοντέλο (.ifc)")
     kg.add_argument("exodos", help="φάκελος εξόδου (ποτέ κάτω από public)")

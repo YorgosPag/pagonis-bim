@@ -129,7 +129,7 @@ def test_pinakas(tmp_path: Path) -> None:
     assert g["Φ-ΓΥΜΝΟ"]["xoros"] is None and g["Φ-ΓΥΜΝΟ"]["orofos"] == "01"
     assert d["synopsi"] == [
         {"orofos": "01", "typos": "=ΧΩΝΕΥΤΟ-LED", "plithos": 3, "isxys_w": 39.0, "xoris_isxy": 0},
-        {"orofos": "01", "typos": "—", "plithos": 1, "isxys_w": 0.0, "xoris_isxy": 1},
+        {"orofos": "01", "typos": "—", "plithos": 1, "isxys_w": None, "xoris_isxy": 1},
     ]
     gid = g["Φ-ΓΥΜΝΟ"]["global_id"]
     assert f"FOT-LEIPEI {gid}: κενά πεδία isxys_w, ip" in d["anafores"]
@@ -168,3 +168,74 @@ def test_cli(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     assert main(["fotistika", str(p), str(tmp_path / "ex")]) == 0
     assert "φωτιστικά 4" in capsys.readouterr().out
     assert main(["fotistika", str(tmp_path / "den.ifc"), str(tmp_path / "ex")]) == 2
+
+
+def _ftiaxe_kw(diadromi: Path) -> Path:
+    """Ίδιο IFC, αλλά με μονάδα ισχύος kW (#116)."""
+    p = ftiaxe(diadromi)
+    f = ifcopenshell.open(str(p))
+    monades = f.by_type("IfcUnitAssignment")[0]
+    kw = f.create_entity("IfcSIUnit", UnitType="POWERUNIT", Prefix="KILO", Name="WATT")
+    monades.Units = [*monades.Units, kw]
+    for ps in f.by_type("IfcPropertySet"):
+        for pr in ps.HasProperties:
+            if pr.Name == "TotalWattage":
+                pr.NominalValue = f.create_entity("IfcPowerMeasure", pr.NominalValue.wrappedValue / 1000.0)
+    p2 = diadromi / "fotistika_kw.ifc"
+    f.write(str(p2))
+    return p2
+
+
+def test_isxys_se_kw_metatrepetai_se_w(tmp_path: Path) -> None:
+    w = {g["kodikos"]: g["isxys_w"] for g in exagogi(ftiaxe(tmp_path)).dedomena["fotistika"]}
+    kw = {g["kodikos"]: g["isxys_w"] for g in exagogi(_ftiaxe_kw(tmp_path)).dedomena["fotistika"]}
+    assert kw == w
+    assert kw["Φ-01"] == pytest.approx(12.0)
+
+
+def test_omada_xoris_isxy_den_deixnei_miden(tmp_path: Path) -> None:
+    f = ifcopenshell.open(str(ftiaxe(tmp_path)))
+    for ps in list(f.by_type("IfcPropertySet")):
+        if ps.Name == "Pset_LightFixtureTypeCommon":
+            for pr in list(ps.HasProperties):
+                if pr.Name == "TotalWattage":
+                    pr.NominalValue = None
+    p = tmp_path / "xoris_isxy.ifc"
+    f.write(str(p))
+    a = exagogi(p)
+    assert all(o["isxys_w"] is None for o in a.dedomena["synopsi"])
+    assert "0 W" not in md_bytes(a).decode("utf-8")
+    assert epikyrosi(a.dedomena) == []
+
+
+def test_pigi_apo_typo_me_mapped_item_sto_stoixeio(tmp_path: Path) -> None:
+    """Το στοιχείο έχει IfcMappedItem· η πηγή φωτός βρίσκεται μόνο στα RepresentationMaps του τύπου."""
+    f = ifcopenshell.open(str(ftiaxe(tmp_path)))
+    typos = f.by_type("IfcLightFixtureType")[0]
+    rm = typos.RepresentationMaps[0]
+    e = next(x for x in f.by_type("IfcLightFixture") if x.Tag == "Φ-01")
+    mi = f.create_entity(
+        "IfcMappedItem",
+        MappingSource=rm,
+        MappingTarget=f.create_entity(
+            "IfcCartesianTransformationOperator3D",
+            LocalOrigin=f.create_entity("IfcCartesianPoint", Coordinates=(0.0, 0.0, 0.0)),
+        ),
+    )
+    e.Representation = f.create_entity(
+        "IfcProductDefinitionShape",
+        Representations=[
+            f.create_entity(
+                "IfcShapeRepresentation",
+                ContextOfItems=rm.MappedRepresentation.ContextOfItems,
+                RepresentationIdentifier="Body",
+                RepresentationType="MappedRepresentation",
+                Items=[mi],
+            )
+        ],
+    )
+    p = tmp_path / "mapped.ifc"
+    f.write(str(p))
+    g = next(x for x in exagogi(p).dedomena["fotistika"] if x["kodikos"] == "Φ-01")
+    assert g["roi_lm"] == 900.0
+    assert g["thermokrasia_k"] == 3000.0

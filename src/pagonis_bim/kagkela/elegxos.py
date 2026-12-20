@@ -567,8 +567,8 @@ def md_bytes(a: Apotelesma) -> bytes:
             f"| {_ekfr(g['onoma'] or g['global_id'])} | {_ekfr(g['orofos'] or '—')} | {_k(g['ypsos_m'])} | {kato} | "
             f"{_k(g['keno_plirosis_max_m'])} | {ev or '✓'} |"
         )
-    for anafora in d["anafores"]:
-        out.append(f"\n{anafora}")
+    if d["anafores"]:
+        out += ["", *[f"- {anafora}" for anafora in d["anafores"]]]
     return ("\n".join(out) + "\n").encode("utf-8")
 
 

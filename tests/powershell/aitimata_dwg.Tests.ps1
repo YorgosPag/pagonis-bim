@@ -304,13 +304,13 @@ Describe 'aitimata_dwg.ps1' {
   It 'λήξη χρόνου ενώ το προφίλ άλλαξε ⇒ taskkill, επαναφορά του «πριν», profil_allagi, ειδοποίηση' {
     $d = NeaDokimi 'profil_lixi' 0 @(
       'reg add "{KLEIDI}" /v FileDialog /t REG_DWORD /d 0 /f >nul',
-      'ping -n 120 127.0.0.1 >nul')
+      'set /p PGH_ANAMONI=')  # αναμονή χωρίς νέα διεργασία (όχι ping: 0xc0000142 υπό φόρτο στο γραφείο)
     $d.Orio = 5
     Aitima $d 'a' @('A-FP01_ΚΟΛΟΚΥΘΑ_1ΟΣ')
     Prepei ((Trexe $d) -eq 1) 'κωδικός'
     $a = Apantisi $d 'a'
     Prepei ($a.katastasi -eq 'ΣΤΟΠ') "κατάσταση $($a.katastasi)"
-    Prepei ($a.arxeia[0].kodikos_exodou -eq 'ΛΗΞΗ ΧΡΟΝΟΥ') "κωδικός εξόδου $($a.arxeia[0].kodikos_exodou)"
+    Prepei ($a.arxeia[0].kodikos_exodou -eq 'ΛΗΞΗ ΧΡΟΝΟΥ') "κωδικός εξόδου $($a.arxeia[0].kodikos_exodou): $($a.sfalmata -join ' | ')"
     Prepei ((Profil $d 'FileDialog') -eq 1) "FileDialog = $(Profil $d 'FileDialog'): δεν επανήλθε"
     Prepei ((Profil $d 'CommandDialogs') -eq 1) 'CommandDialogs'
     $al = @($a.profil_allagi)

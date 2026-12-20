@@ -197,6 +197,25 @@ Draft 2020-12 (`sxhmata/`), έκδοση **`ekdosi_ylikon`** κατά Semantic V
 `IfcZone` στο οποίο ανήκει ο χώρος (αλλιώς `null`)· άθροισμα ανά ορισμό και πλήθος χώρων χωρίς τιμή. Οι χώροι διαβάζονται
 από `IfcSpace`: αν το IFC δεν έχει, η αναφορά το λέει (`EMVADA-XOROI-LEIPOUN`).
 
+## Έπιπλα και φρεάτια της προμελέτης στο IFC (ΕΠΙΠ-01, φάση 1)
+
+```powershell
+python -m pagonis_bim epipla <κάτοψη.dxf> <μοντέλο.ifc> <φάκελος εξόδου> --orofos 01 [--monada-dxf mm|cm|m]
+```
+
+Διαβάζει τα block (INSERT) της κάτοψης και τα βάζει ως **νέο** IFC (`<όνομα>_epipla.ifc`), με αναφορά `epipla.json`
+(σχήμα `src/pagonis_bim/epipla/sxhmata/epipla.schema.json`). Το IFC εισόδου μόνο διαβάζεται.
+
+- Όνομα block → κλάση: πίνακας `src/pagonis_bim/epipla/pinakas.py` (ελληνικά με ή χωρίς τόνους, λατινικά, αγγλικά).
+  Είδη υγιεινής → `IfcSanitaryTerminal`, έπιπλα → `IfcFurniture`, με απλό στερεό (ορθογώνιο × τυπικό ύψος).
+- Κάθε έπιπλο μπαίνει **μέσα** στο `IfcSpace` που το περιέχει (αλλιώς στον όροφο και γράφεται στο `xoris_xoro`), με
+  `PGN_Meleti.Katastasi = PROTASI` και την πηγή (όνομα + md5 του DXF). Άγνωστα block → `agnosta`, δεν μπαίνουν.
+- Φρεάτια (block ή κλειστή πολυγραμμή σε επίπεδο «ΦΡΕΑΤ…» / «SHAFT»): ένα `IfcSpace` «Φρεάτιο» σε κάθε όροφο από τον
+  όροφο της κάτοψης και πάνω, και `IfcOpeningElement` σε κάθε πλάκα που διαπερνά.
+- Έλεγχος: `python -m pagonis_bim ids <έξοδος.ifc> src/pagonis_bim/epipla/sxhmata/epipla.ids <φάκελος>`.
+- Ίδια είσοδος → ίδιο αρχείο byte προς byte (σταθερά GlobalId).
+- Εκτός φάσης 1: φύλλα πορτών επίπλων, σύγκριση με τα χειροποίητα JSON, αλλαγή του IDS του έργου.
+
 ## Τομές (ΤΟΜ-02, Φάση 1)
 
 `python -m pagonis_bim tomi <αρχείο.ifc> [ορισμός.json] <φάκελος-εξόδου> [--axonas x|y --thesi Θ --fora +|- --vathos Β --onoma ΟΝΟΜΑ --klimaka Ν]`

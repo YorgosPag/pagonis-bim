@@ -16,12 +16,16 @@ permissions:
   pull-requests: write
   issues: write
 
+defaults:
+  run:
+    shell: bash   # ίδιο shell σε Linux και Windows (Git Bash στο γραφείο)
+
 jobs:
   akyrosi-elegxou-claude:
     name: akyrosi-elegxou-claude
     # μόνο όταν υπάρχει η ετικέτα· αλλιώς «skipped» (πράσινο), χωρίς καμία κλήση
     if: contains(github.event.pull_request.labels.*.name, 'elegxthike-claude')
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(vars.RUNS_ON || '"ubuntu-latest"') }}   # ΥΠΟΔ-01: self-hosted στο γραφείο με vars.RUNS_ON
     timeout-minutes: 5
     steps:
       - name: Αφαίρεση της ετικέτας elegxthike-claude

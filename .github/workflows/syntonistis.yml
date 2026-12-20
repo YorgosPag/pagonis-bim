@@ -16,10 +16,14 @@ on:
 
 permissions: {}
 
+defaults:
+  run:
+    shell: bash   # ίδιο shell σε Linux και Windows (Git Bash στο γραφείο)
+
 jobs:
   eidopoiisi:
     name: eidopoiisi
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(vars.RUNS_ON || '"ubuntu-latest"') }}   # ΥΠΟΔ-01: self-hosted στο γραφείο με vars.RUNS_ON
     timeout-minutes: 5
     if: >-
       (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request'

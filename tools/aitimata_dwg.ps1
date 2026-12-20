@@ -90,7 +90,9 @@ function Eidopoiise([string]$keimeno) {
 # Το accoreconsole γράφει UTF-16· ό,τι άλλο (π.χ. ψεύτικο των δοκιμών) διαβάζεται ως UTF-8.
 function DiavaseLog([string]$p) {
   if (-not (Test-Path -LiteralPath $p)) { return '' }
-  $b = [IO.File]::ReadAllBytes($p)
+  # Όχι ReadAllBytes (FileShare.Read): μετά από taskkill παιδί που δεν έχει κλείσει ακόμη κρατά το log για εγγραφή.
+  $fs = New-Object IO.FileStream($p, [IO.FileMode]::Open, [IO.FileAccess]::Read, ([IO.FileShare]'ReadWrite, Delete'))
+  try { $ms = New-Object IO.MemoryStream; $fs.CopyTo($ms); $b = $ms.ToArray() } finally { $fs.Dispose() }
   if ($b.Length -ge 2 -and ($b[1] -eq 0 -or ($b[0] -eq 0xFF -and $b[1] -eq 0xFE))) { return [Text.Encoding]::Unicode.GetString($b).Replace("`0", '') }
   return $UTF8.GetString($b)
 }
@@ -206,7 +208,11 @@ function TrexeAccore([string]$in, [string]$scr, [string]$log) {
   $p = Start-Process -FilePath 'cmd.exe' -ArgumentList '/c', $entoli -WindowStyle Hidden -PassThru
   $null = $p.Handle  # κρατά τη λαβή ώστε να διαβαστεί ο κωδικός εξόδου
   if ($p.WaitForExit($OrioDeyteroleptwn * 1000)) { return $p.ExitCode }
-  & taskkill.exe /PID $p.Id /T /F 2>&1 | Out-Null
+  # 5.1: μία γραμμή του taskkill στο stderr (π.χ. παιδί που έκλεισε ή κόλλησε) με 'Stop' ⇒ RemoteException αντί για
+  # TimeoutException, που βγαίνει από το Metatropi χωρίς εγγραφή. Εδώ μόνο 'Continue' και αναμονή να κλείσει το δέντρο.
+  $ErrorActionPreference = 'Continue'
+  & taskkill.exe /PID $p.Id /T /F *> $null
+  $null = $p.WaitForExit(10000)
   throw (New-Object TimeoutException "λήξη χρόνου ($OrioDeyteroleptwn s)")
 }
 

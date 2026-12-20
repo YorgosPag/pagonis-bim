@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pagonis-bim/fotistika.schema.json",
+  "title": "Πίνακας φωτιστικών από το IFC (ΦΩΤ-02)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["ekdosi_sxhmatos", "prosarmogeas", "pigi_ifc", "stiles", "fotistika", "synopsi", "anafores"],
+  "$defs": {
+    "arithmos": {"type": ["number", "null"]},
+    "keimeno": {"type": ["string", "null"]}
+  },
+  "properties": {
+    "ekdosi_sxhmatos": {"const": 1},
+    "prosarmogeas": {"type": "string"},
+    "pigi_ifc": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["arxeio", "bytes", "md5", "sha256", "sxhma", "anatheorisi"],
+      "properties": {
+        "arxeio": {"type": "string"},
+        "bytes": {"type": "integer", "minimum": 0},
+        "md5": {"type": "string", "pattern": "^[0-9a-f]{32}$"},
+        "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "sxhma": {"type": "string"},
+        "anatheorisi": {"type": ["string", "null"]}
+      }
+    },
+    "stiles": {"type": "array", "items": {"type": "string"}, "minItems": 1},
+    "fotistika": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["global_id", "kodikos", "typos", "orofos", "xoros", "isxys_w", "lamptires", "roi_lm",
+                     "thermokrasia_k", "ip", "ik"],
+        "properties": {
+          "global_id": {"type": "string"},
+          "kodikos": {"$ref": "#/$defs/keimeno"},
+          "typos": {"$ref": "#/$defs/keimeno"},
+          "orofos": {"$ref": "#/$defs/keimeno"},
+          "xoros": {"$ref": "#/$defs/keimeno"},
+          "isxys_w": {"$ref": "#/$defs/arithmos"},
+          "lamptires": {"type": ["integer", "null"], "minimum": 0},
+          "roi_lm": {"$ref": "#/$defs/arithmos"},
+          "thermokrasia_k": {"$ref": "#/$defs/arithmos"},
+          "ip": {"$ref": "#/$defs/keimeno"},
+          "ik": {"$ref": "#/$defs/keimeno"}
+        }
+      }
+    },
+    "synopsi": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["orofos", "typos", "plithos", "isxys_w", "xoris_isxy"],
+        "properties": {
+          "orofos": {"type": "string"},
+          "typos": {"type": "string"},
+          "plithos": {"type": "integer", "minimum": 1},
+          "isxys_w": {"type": "number", "minimum": 0},
+          "xoris_isxy": {"type": "integer", "minimum": 0}
+        }
+      }
+    },
+    "anafores": {"type": "array", "items": {"type": "string"}}
+  }
+}

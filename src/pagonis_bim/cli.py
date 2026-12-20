@@ -7,6 +7,7 @@ dedomena3d <μοντέλο.ifc> <φάκελος εξόδου> [--anatheorisi P03
 ids      <μοντέλο.ifc> <κανόνες.ids> <φάκελος εξόδου> [--anatheorisi P03]           (ΣΥΓ-09)
 emvada   <μοντέλο.ifc> <φάκελος εξόδου> [--anatheorisi P03]                          (ΕΜΒ-01)
 koufomata <μοντέλο.ifc> <φάκελος εξόδου> [--anatheorisi P03]                         (ΣΧΕ-02)
+fotistika <μοντέλο.ifc> <φάκελος εξόδου> [--anatheorisi P03]                         (ΦΩΤ-02)
 keluphos <μοντέλο.ifc> <φάκελος εξόδου> [--anatheorisi P04]                          (ΘΚΕ-01)
 kagkela  <μοντέλο.ifc> <φάκελος εξόδου> [--anatheorisi P03]                          (ΚΑΓ-01)
 toixoi   <μοντέλο.ifc> <νέο.ifc>                                                     (ΤΟΙΧ-01)
@@ -28,6 +29,8 @@ from pathlib import Path
 from .dedomena3d import INDEX, exagogi, grapse
 from .emvada import exagogi as emvada_exagogi
 from .emvada import grapse as emvada_grapse
+from .fotistika import exagogi as fotistika_exagogi
+from .fotistika import grapse as fotistika_grapse
 from .ids import elegxos as ids_elegxos
 from .ids import grapse as ids_grapse
 from .kagkela import elegxos as kagkela_elegxos
@@ -227,6 +230,21 @@ def _keluphos(a: argparse.Namespace) -> int:
     return 0
 
 
+def _fotistika(a: argparse.Namespace) -> int:
+    try:
+        apotelesma = fotistika_exagogi(Path(a.ifc), a.anatheorisi)
+        grammena = fotistika_grapse(apotelesma, Path(a.exodos))
+    except (OSError, ValueError) as e:
+        print(f"✗ fotistika: {e}", file=sys.stderr)
+        return 2
+    d = apotelesma.dedomena
+    print(
+        f"{grammena[0].name}: φωτιστικά {len(d['fotistika'])} · αναφορές {len(d['anafores'])} · "
+        f"sha256 {apotelesma.sha256} → {grammena[0].parent}"
+    )
+    return 0
+
+
 def _sygkrisi(a: argparse.Namespace) -> int:
     try:
         apotelesma = sygkrisi_exagogi(Path(a.palio), Path(a.neo))
@@ -327,6 +345,11 @@ def kataskevi_parser() -> argparse.ArgumentParser:
     k.add_argument("exodos", help="φάκελος εξόδου (ποτέ κάτω από public)")
     k.add_argument("--anatheorisi", help="π.χ. P03 (γράφεται στο pigi_ifc)")
     k.set_defaults(synartisi=_koufomata)
+    fo = sub.add_parser("fotistika", help="πίνακας φωτιστικών από το IFC → JSON / CSV / MD (ΦΩΤ-02)")
+    fo.add_argument("ifc", help="το μοντέλο (.ifc)")
+    fo.add_argument("exodos", help="φάκελος εξόδου (ποτέ κάτω από public)")
+    fo.add_argument("--anatheorisi", help="π.χ. P04 (γράφεται στο pigi_ifc)")
+    fo.set_defaults(synartisi=_fotistika)
     ke = sub.add_parser("keluphos", help="συνέχεια θερμομόνωσης στο κέλυφος: κενά, επικαλύψεις, z-fighting (ΘΚΕ-01)")
     ke.add_argument("ifc", help="το μοντέλο (.ifc)")
     ke.add_argument("exodos", help="φάκελος εξόδου (ποτέ κάτω από public)")

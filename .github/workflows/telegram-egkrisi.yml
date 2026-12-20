@@ -35,7 +35,7 @@ jobs:
     concurrency:
       group: telegram-egkrisi-${{ github.event.action == 'labeled' && github.event.pull_request.number || github.run_id }}
       cancel-in-progress: false
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(vars.RUNS_ON || '"ubuntu-latest"') }}   # ΥΠΟΔ-01: self-hosted στο γραφείο με vars.RUNS_ON
     timeout-minutes: 30
     steps:
       - uses: YorgosPag/pagonis-elegxoi/.github/actions/telegram-egkrisi@2fccb5a11c7194a66a8121bfc47ebbe8e9ae91dd # pagonis-elegxoi 2fccb5a (ΠΥΛΗ-05· το repository δεν έχει ετικέτες εκδόσεων)

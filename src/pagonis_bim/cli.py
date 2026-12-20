@@ -11,7 +11,10 @@ fotistika <μοντέλο.ifc> <φάκελος εξόδου> [--anatheorisi P03]
 fotismos <μοντέλο.ifc> <φάκελος εξόδου> [--fotometria φάκελος] [--katigoria 5.1.1] [--mf 0.8]  (ΦΩΤ-02 φ.2)
 keluphos <μοντέλο.ifc> <φάκελος εξόδου> [--anatheorisi P04]                          (ΘΚΕ-01)
 kagkela  <μοντέλο.ifc> <φάκελος εξόδου> [--anatheorisi P03]                          (ΚΑΓ-01)
+plakes   <μοντέλο.ifc> <φάκελος εξόδου> [--anatheorisi P03]                          (ΠΛΑΚ-01)
+kagkela-statiki <μοντέλο.ifc> <φάκελος εξόδου> [--katigoria A] [--anatheorisi P03]   (ΚΑΓ-01, στατικός)
 toixoi   <μοντέλο.ifc> <νέο.ifc>                                                     (ΤΟΙΧ-01)
+ydrorroes <μοντέλο.ifc> <νέο.ifc> [--klisi 0.02] [--perithorio 0.01]                 (ΔΙΚ-01)
 sygkrisi <παλιό.ifc> <νέο.ifc> <φάκελος εξόδου>                                           (ΕΚΔ-01)
 limnasmata <μοντέλο.ifc> <φάκελος εξόδου> [--elaxisti-klisi %] [--anatheorisi P03]     (ΛΙΜ-01)
 fora     <μοντέλο.ifc|.glb> [--diorthosi <νέο.ifc>] [--anafora <αναφορά.json>]           (ΦΟΡΑ-01)
@@ -41,6 +44,9 @@ from .ids import elegxos as ids_elegxos
 from .ids import grapse as ids_grapse
 from .kagkela import elegxos as kagkela_elegxos
 from .kagkela import grapse as kagkela_grapse
+from .kagkela.statiki import KATIGORIA_PROEPILOGI, PINAKAS_6_12
+from .kagkela.statiki import elegxos as kagkela_statiki_elegxos
+from .kagkela.statiki import grapse as kagkela_statiki_grapse
 from .keluphos import exagogi as keluphos_exagogi
 from .keluphos import grapse as keluphos_grapse
 from .koufomata import exagogi as koufomata_exagogi
@@ -50,6 +56,8 @@ from .limnasmata import exagogi as limnasmata_exagogi
 from .limnasmata import grapse as limnasmata_grapse
 from .mitroo.apothiki import FAKELOS_PROEPILOGI as MITROO_PROEPILOGI
 from .mitroo.entoles import prosthese_entoles
+from .plakes import elegxos as plakes_elegxos
+from .plakes import grapse as plakes_grapse
 from .roi import Plaisio, grapse_anafora, trexe_roi
 from .roi.ektelestis import ONOMA_ERGOU
 from .roi.stadia_dokimis import SEIRA, stadia_dokimis
@@ -60,6 +68,7 @@ from .tomi import apo_arxeio as tomi_apo_arxeio
 from .tomi import apo_parametrous as tomi_apo_parametrous
 from .tomi import grapse as tomi_grapse
 from .tomi import tome as tomi_tome
+from .ydrorroes import diorthosi as ydrorroes_diorthosi
 
 RIZA_PROEPILOGI = Path(r"C:\PAGONIS_BIM")
 SNAPSHOT_PROEPILOGI = Path(__file__).resolve().parents[2] / "vendor" / "c4d_snapshot"
@@ -186,6 +195,23 @@ def _koufomata(a: argparse.Namespace) -> int:
     return 0
 
 
+def _ydrorroes(a: argparse.Namespace) -> int:
+    try:
+        apotelesma = ydrorroes_diorthosi(Path(a.ifc), Path(a.exodos), klisi=a.klisi, perithorio=a.perithorio)
+    except (OSError, ValueError) as e:
+        print(f"✗ ydrorroes: {e}", file=sys.stderr)
+        return 2
+    anafora = apotelesma.arxeio.with_name(apotelesma.arxeio.name + ".ydrorroes.json")
+    anafora.write_bytes(apotelesma.periexomeno)
+    s = apotelesma.anafora["synolo"]
+    print(
+        f"{apotelesma.arxeio.name}: αλυσίδες {s['alysides']} · γωνίες {s['gonies']} · ανοίγματα {s['anoigmata']} · "
+        f"νέα κομμάτια {s['nea_tmimata']} · θύρες {s['thyres']} · συνδέσεις {s['syndeseis']} · "
+        f"σχάρες χωρίς σύνδεση {len(s['sxares_asyndetes'])} · παρακάμφθηκαν {s['parakampsi']} · αναφορά {anafora.name}"
+    )
+    return 0
+
+
 def _toixoi(a: argparse.Namespace) -> int:
     try:
         apotelesma = toixoi_xorismos(Path(a.ifc), Path(a.exodos))
@@ -250,6 +276,38 @@ def _kagkela(a: argparse.Namespace) -> int:
     print(
         f"{grammena[0].name}: κάγκελα {s['kagkela']} · με σφάλμα {s['me_sfalma']} · σφάλματα {s['sfalmata']} · "
         f"προειδοποιήσεις {s['proeidopoiiseis']} · sha256 {apotelesma.sha256} → {grammena[0].parent}"
+    )
+    return 0
+
+
+def _plakes(a: argparse.Namespace) -> int:
+    try:
+        apotelesma = plakes_elegxos(Path(a.ifc), a.anatheorisi)
+        grammena = plakes_grapse(apotelesma, Path(a.exodos))
+    except (OSError, ValueError) as e:
+        print(f"✗ plakes: {e}", file=sys.stderr)
+        return 2
+    s = apotelesma.dedomena["synopsi"]
+    print(
+        f"{grammena[0].name}: φινιρίσματα {s['finirismata']} · χωρίς πλάκα {s['xoris_plaka']} "
+        f"({s['emvadon_xoris_plaka_m2']} m²) · αδιευκρίνιστα {s['agnosta']} · sha256 {apotelesma.sha256} "
+        f"→ {grammena[0].parent}"
+    )
+    return 0
+
+
+def _kagkela_statiki(a: argparse.Namespace) -> int:
+    try:
+        apotelesma = kagkela_statiki_elegxos(Path(a.ifc), a.katigoria, a.anatheorisi)
+        grammena = kagkela_statiki_grapse(apotelesma, Path(a.exodos))
+    except (OSError, ValueError) as e:
+        print(f"✗ kagkela-statiki: {e}", file=sys.stderr)
+        return 2
+    s = apotelesma.dedomena["synopsi"]
+    print(
+        f"{grammena[0].name}: κάγκελα {s['kagkela']} · ναι {s['nai']} · όχι {s['oxi']} · "
+        f"δεν ελέγχθηκαν {s['den_elegxthikan']} · σφάλματα {s['sfalmata']} · προειδοποιήσεις {s['proeidopoiiseis']} · "
+        f"sha256 {apotelesma.sha256} → {grammena[0].parent}"
     )
     return 0
 
@@ -425,6 +483,22 @@ def kataskevi_parser() -> argparse.ArgumentParser:
     kg.add_argument("exodos", help="φάκελος εξόδου (ποτέ κάτω από public)")
     kg.add_argument("--anatheorisi", help="π.χ. P04 (γράφεται στο pigi_ifc)")
     kg.set_defaults(synartisi=_kagkela)
+    pl = sub.add_parser("plakes", help="δάπεδα-φινιρίσματα χωρίς φέρουσα πλάκα από κάτω (ΠΛΑΚ-01)")
+    pl.add_argument("ifc", help="το μοντέλο (.ifc)")
+    pl.add_argument("exodos", help="φάκελος εξόδου (ποτέ κάτω από public)")
+    pl.add_argument("--anatheorisi", help="π.χ. P04 (γράφεται στο pigi_ifc)")
+    pl.set_defaults(synartisi=_plakes)
+    ks = sub.add_parser("kagkela-statiki", help="στατικός έλεγχος κάγκελων: ορθοστάτης και αγκύρια (ΚΑΓ-01)")
+    ks.add_argument("ifc", help="το μοντέλο (.ifc, μόνο ανάγνωση)")
+    ks.add_argument("exodos", help="φάκελος εξόδου (ποτέ κάτω από public)")
+    ks.add_argument(
+        "--katigoria",
+        choices=sorted(PINAKAS_6_12),
+        default=KATIGORIA_PROEPILOGI,
+        help="κατηγορία χρήσης EN 1991-1-1 Πίν. 6.12 όταν λείπει από το IFC (προεπιλογή A)",
+    )
+    ks.add_argument("--anatheorisi", help="π.χ. P04 (γράφεται στο pigi_ifc)")
+    ks.set_defaults(synartisi=_kagkela_statiki)
     tx = sub.add_parser("toixoi", help="ένας τοίχος = ένα IfcWall: χωρισμός ενιαίων ζωνών σε νέο IFC (ΤΟΙΧ-01)")
     tx.add_argument("ifc", help="το μοντέλο (.ifc, μόνο ανάγνωση)")
     tx.add_argument("exodos", help="το νέο IFC (+ αναφορά <όνομα>.toixoi.json δίπλα)")
@@ -434,6 +508,16 @@ def kataskevi_parser() -> argparse.ArgumentParser:
     fr.add_argument("--diorthosi", help="νέο IFC με διορθωμένη φορά (+ αναφορά <όνομα>.fora.json δίπλα)")
     fr.add_argument("--anafora", help="αναφορά JSON (προεπιλογή: δίπλα στο νέο IFC· στον έλεγχο, καμία)")
     fr.set_defaults(synartisi=_fora)
+    yd = sub.add_parser(
+        "ydrorroes", help="υδρορροές: γωνίες, μούφες, θύρες, διέλευση πλάκας, κλίση σε νέο IFC (ΔΙΚ-01)"
+    )
+    yd.add_argument("ifc", help="το μοντέλο (.ifc, μόνο ανάγνωση)")
+    yd.add_argument("exodos", help="το νέο IFC (+ αναφορά <όνομα>.ydrorroes.json δίπλα)")
+    yd.add_argument(
+        "--klisi", type=float, default=0.02, help="ελάχιστη κλίση οριζοντίων (προεπιλογή 0.02 = 2 %%, Κ-105)"
+    )
+    yd.add_argument("--perithorio", type=float, default=0.01, help="άνοιγμα πλάκας = διατομή + περιθώριο (μ)")
+    yd.set_defaults(synartisi=_ydrorroes)
     g = sub.add_parser("sygkrisi", help="σύγκριση δύο εκδόσεων IFC κατά GlobalId → JSON (ΕΚΔ-01)")
     g.add_argument("palio", help="η παλιά έκδοση (.ifc)")
     g.add_argument("neo", help="η νέα έκδοση (.ifc)")

@@ -247,6 +247,19 @@ def test_pigi_apo_typo_me_mapped_item_sto_stoixeio(tmp_path: Path) -> None:
     assert g["thermokrasia_k"] == 3000.0
 
 
+def test_xoros_apo_referenced_in_structures(tmp_path: Path) -> None:
+    """#117: φωτιστικό στον όροφο, με αναφορά (IfcRelReferencedInSpatialStructure) στον εξώστη: ο χώρος βρίσκεται."""
+    f = ifcopenshell.open(str(ftiaxe(tmp_path)))
+    exostis = f.by_type("IfcSpace")[0]
+    e = next(x for x in f.by_type("IfcLightFixture") if x.Name == "Φ-ΓΥΜΝΟ")
+    assert not e.ReferencedInStructures and e.ContainedInStructure[0].RelatingStructure.is_a("IfcBuildingStorey")
+    ifcopenshell.api.spatial.reference_structure(f, products=[e], relating_structure=exostis)
+    p = tmp_path / "anafora.ifc"
+    f.write(str(p))
+    g = next(x for x in exagogi(p).dedomena["fotistika"] if x["kodikos"] == "Φ-ΓΥΜΝΟ")
+    assert g["xoros"] == "Εξώστης Α1" and g["orofos"] == "01"
+
+
 def test_html_gia_pdf(tmp_path: Path) -> None:
     """#116 / #109: σελίδα εκτύπωσης A4 οριζόντια, ένας πίνακας ανά όροφο, χωρίς νέα εξάρτηση."""
     p = ftiaxe(tmp_path)

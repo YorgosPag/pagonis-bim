@@ -309,6 +309,12 @@ def _gonies(oriz: list[_Kommati]) -> list[str]:
 # ---------------------------------------------------------------- IFC
 
 
+def _eidos(el: Any) -> str | None:
+    """PredefinedType κατά IFC: πρώτα του τύπου (το assign_type το μηδενίζει στο στοιχείο), USERDEFINED → ObjectType."""
+    eidos = uel.get_predefined_type(el)
+    return None if eidos is None else str(eidos)
+
+
 def _meri(r: Any) -> list[Any]:
     return [m for rel in getattr(r, "IsDecomposedBy", ()) or () for m in rel.RelatedObjects]
 
@@ -320,7 +326,7 @@ def _domi(r: Any) -> dict[str, Any]:
     meri = _meri(r)
     eidi_meron: dict[str, int] = {}
     for m in meri:
-        kleidi = f"{m.is_a()}.{getattr(m, 'PredefinedType', None) or 'NOTDEFINED'}"
+        kleidi = f"{m.is_a()}.{_eidos(m) or 'NOTDEFINED'}"
         eidi_meron[kleidi] = eidi_meron.get(kleidi, 0) + 1
     return {
         "typos": None if typos is None else (typos.Name or typos.GlobalId),
@@ -361,7 +367,7 @@ def _elegxos_kagkelou(
         "global_id": r.GlobalId,
         "onoma": r.Name,
         "orofos": None if orofos is None else (orofos.Name or orofos.GlobalId),
-        "predefined_type": getattr(r, "PredefinedType", None),
+        "predefined_type": _eidos(r),
         **domi,
         "kommatia": {e: sum(1 for k in kommatia if k.eidos == e) for e in _EIDI},
         "mikos_m": None,

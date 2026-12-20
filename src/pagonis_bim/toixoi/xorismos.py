@@ -9,7 +9,13 @@
   του Revit στο IFC. Κάθε μέρος: δικό του τριγωνικό στερεό, ίδιο PredefinedType / ObjectType, ίδιο υλικό, ίδιες
   ιδιότητες (κοινό ``IfcPropertySet``), ίδιο layer και στυλ, GlobalId ντετερμινιστικό από το αρχικό και το κέντρο του
   κομματιού (στο εκατοστό), ώστε η σύγκριση εκδόσεων (ΕΚΔ-01) να βρίσκει τα ίδια μέρη·
-* τοίχος με ανοίγματα (``IfcRelVoidsElement``) ή με άλλη γεωμετρία δεν αγγίζεται· γράφεται στην αναφορά.
+* τοίχος με άλλη γεωμετρία δεν αγγίζεται· γράφεται στην αναφορά.
+
+Φάση 3: τοίχος με ανοίγματα (``IfcRelVoidsElement``) χωρίζεται κι αυτός· κάθε άνοιγμα πηγαίνει στο μέρος με τη
+μεγαλύτερη επικάλυψη κουτιών (AABB) με τη γεωμετρία του ανοίγματος, μαζί με το κούφωμα που το γεμίζει
+(``IfcRelFillsElement``, μένει στο άνοιγμα). Άνοιγμα χωρίς γεωμετρία ή χωρίς επικάλυψη με κανένα μέρος ⇒ ο τοίχος
+μένει ακέραιος, με την αιτία στην αναφορά (ποτέ εικασία). Ο έλεγχος ``synektikotita`` ξαναμετρά το IFC εξόδου:
+κάθε ``IfcWall`` με γεωμετρία από τοίχους που δεν ακουμπούν μεταξύ τους είναι εύρημα (κριτήριο αποδοχής #108).
 
 Φάση 2 (``goneies.py``): κομμάτι σε σχήμα Γ / Τ / σταυρού χωρίζεται σε ευθύγραμμους τοίχους (ο μακρύτερος περνά
 από τη γωνία, όπως στο Revit / ArchiCAD), με έλεγχο όγκου· ό,τι δεν χωρίζεται με ακρίβεια μένει ακέραιο, μετριέται
@@ -29,7 +35,9 @@ from typing import Any
 
 import ifcopenshell
 import ifcopenshell.api.geometry
+import ifcopenshell.geom
 import ifcopenshell.guid
+import ifcopenshell.util.placement as upl
 import ifcopenshell.util.unit as uun
 import numpy as np
 from numpy.typing import NDArray
@@ -38,7 +46,7 @@ from shapely import MultiPoint, Polygon
 from ..dedomena3d.stathmes import orofos_tou
 from .goneies import lorides
 
-PROSARMOGEAS = "pagonis_bim.toixoi 2.0"
+PROSARMOGEAS = "pagonis_bim.toixoi 3.0"
 _NS = uuid.UUID("0b7e3c1e-6f0a-4a43-9d51-7d0c6a1b0108")  # ΤΟΙΧ-01: χώρος ονομάτων για τα GlobalId των μερών
 _EYTHYGRAMMO = 0.90
 
@@ -110,6 +118,43 @@ def _faceset(el: Any) -> tuple[Any, Any] | None:
     return body[0], body[0].Items[0]
 
 
+Kouti = tuple[NDArray[np.float64], NDArray[np.float64]]
+
+
+def _koutia_anoigmaton(toixos: Any, kl_m: float) -> list[tuple[Any, Kouti]] | str:
+    """(IfcRelVoidsElement, κουτί του ανοίγματος σε τοπικές συντεταγμένες του τοίχου) ή η αιτία αποτυχίας."""
+    rythmiseis = ifcopenshell.geom.settings()
+    rythmiseis.set("use-world-coords", True)
+    antistrofos = np.linalg.inv(upl.get_local_placement(toixos.ObjectPlacement))
+    koutia: list[tuple[Any, Kouti]] = []
+    for rel in sorted(toixos.HasOpenings, key=lambda r: str(r.RelatedOpeningElement.GlobalId)):
+        anoigma = rel.RelatedOpeningElement
+        if anoigma.Representation is None:
+            return f"άνοιγμα χωρίς γεωμετρία ({anoigma.GlobalId})"
+        sxima: Any = ifcopenshell.geom.create_shape(rythmiseis, anoigma)
+        v = np.asarray(sxima.geometry.verts, dtype=np.float64).reshape(-1, 3) / kl_m
+        v = v @ antistrofos[:3, :3].T + antistrofos[:3, 3]
+        koutia.append((rel, (v.min(axis=0), v.max(axis=0))))
+    return koutia
+
+
+def _epikalypsi_koution(a: Kouti, b: Kouti) -> float:
+    d = np.minimum(a[1], b[1]) - np.maximum(a[0], b[0])
+    return float(np.prod(d)) if bool((d > 0).all()) else 0.0
+
+
+def _antistoixisi(anoigmata: list[tuple[Any, Kouti]], meri: list[NDArray[np.float64]]) -> list[int] | str:
+    """Για κάθε άνοιγμα, ο δείκτης του μέρους με τη μεγαλύτερη επικάλυψη κουτιών (ισοπαλία: το πρώτο)."""
+    koutia = [(p.min(axis=0), p.max(axis=0)) for p in meri]
+    stoxoi: list[int] = []
+    for rel, k in anoigmata:
+        epik = [_epikalypsi_koution(k, km) for km in koutia]
+        if max(epik) <= 0:
+            return f"άνοιγμα εκτός κάθε κομματιού ({rel.RelatedOpeningElement.GlobalId})"
+        stoxoi.append(int(np.argmax(epik)))
+    return stoxoi
+
+
 def _antikatastasi_sxeseon(f: Any, palio: Any, nea: list[Any]) -> None:
     """Τα μέρη μπαίνουν δίπλα στο αρχικό σε υλικό, ιδιότητες, τύπο και ομάδες (όχι σε όροφο / σύνθεση)."""
     klaseis = ("IfcRelAssociatesMaterial", "IfcRelDefinesByProperties", "IfcRelDefinesByType", "IfcRelAssignsToGroup")
@@ -144,7 +189,9 @@ def _kommatia_toixou(
     return kommatia_, mi_eythygramma
 
 
-def _chorise(f: Any, toixos: Any, sr: Any, fs: Any, orofos: str, anafora: dict[str, Any]) -> int:
+def _chorise(
+    f: Any, toixos: Any, sr: Any, fs: Any, orofos: str, anafora: dict[str, Any], anoigmata: list[tuple[Any, Kouti]]
+) -> int:
     simeia = np.asarray(fs.Coordinates.CoordList, dtype=np.float64)
     tri = np.asarray(fs.CoordIndex, dtype=np.int64) - 1
     stats = anafora["ana_orofo"][orofos]
@@ -164,6 +211,12 @@ def _chorise(f: Any, toixos: Any, sr: Any, fs: Any, orofos: str, anafora: dict[s
         c = p.mean(axis=0)
         kentra.append(((round(c[0] / e), round(c[1] / e), round(c[2] / e)), p, t))
     kentra.sort(key=lambda k: k[0])
+    stoxoi = _antistoixisi(anoigmata, [p for _, p, _ in kentra]) if anoigmata else []
+    if isinstance(stoxoi, str):
+        anafora["parakampsi"].append({**onoma, "aitia": stoxoi})
+        stats["toixoi_meta"] += 1
+        stats["ogkos_meta"] += ogkos(simeia, tri)
+        return 0
     meri: list[Any] = []
     xrisimopoiimena: dict[str, int] = {}
     for kentro, p, t in kentra:
@@ -210,6 +263,9 @@ def _chorise(f: Any, toixos: Any, sr: Any, fs: Any, orofos: str, anafora: dict[s
         meri.append(meros)
         stats["ogkos_meta"] += ogkos(p, t)
     _antikatastasi_sxeseon(f, toixos, meri)
+    for (rel, _), i in zip(anoigmata, stoxoi, strict=True):
+        rel.RelatingBuildingElement = meri[i]
+        anafora["anoigmata"].append({"anoigma": rel.RelatedOpeningElement.GlobalId, "meros": meri[i].GlobalId})
     f.create_entity(
         "IfcRelAggregates",
         GlobalId=_guid(toixos.GlobalId, "omada"),
@@ -244,6 +300,7 @@ def xorismos(eisodos: Path, exodos: Path) -> Apotelesma:
         "parakampsi": [],
         "goneies": [],
         "goneies_parakampsi": [],
+        "anoigmata": [],
         "_ekatosto": 0.01 / kl_m,
         "_xiliosto": 0.001 / kl_m,
     }
@@ -255,12 +312,13 @@ def xorismos(eisodos: Path, exodos: Path) -> Apotelesma:
         onoma_orofou = "—" if orofos is None else str(orofos.Name or orofos.GlobalId)
         anafora["ana_orofo"][onoma_orofou]["toixoi_prin"] += 1
         fset = _faceset(toixos)
-        if fset is None or getattr(toixos, "HasOpenings", None):
-            aitia = "ανοίγματα" if fset is not None else "όχι ένα IfcTriangulatedFaceSet"
+        anoigmata = _koutia_anoigmaton(toixos, kl_m) if fset is not None and toixos.HasOpenings else []
+        if fset is None or isinstance(anoigmata, str):
+            aitia = anoigmata if isinstance(anoigmata, str) else "όχι ένα IfcTriangulatedFaceSet"
             anafora["parakampsi"].append({"global_id": toixos.GlobalId, "onoma": toixos.Name, "aitia": aitia})
             anafora["ana_orofo"][onoma_orofou]["toixoi_meta"] += 1
             continue
-        _chorise(f, toixos, fset[0], fset[1], onoma_orofou, anafora)
+        _chorise(f, toixos, fset[0], fset[1], onoma_orofou, anafora, anoigmata)
     exodos.parent.mkdir(parents=True, exist_ok=True)
     f.write(str(exodos))
     m3 = kl_m**3
@@ -271,3 +329,19 @@ def xorismos(eisodos: Path, exodos: Path) -> Apotelesma:
     del anafora["_ekatosto"], anafora["_xiliosto"]
     anafora["exodos"] = {"arxeio": exodos.name, "sha256": _sha(exodos)}
     return Apotelesma(arxeio=exodos, anafora=anafora)
+
+
+def synektikotita(ifc: Path) -> list[dict[str, Any]]:
+    """Κάθε ``IfcWall`` με τριγωνικό Body σε ≥ 2 συνεκτικά κομμάτια (τοίχοι που δεν ακουμπούν μεταξύ τους)."""
+    f = ifcopenshell.open(str(ifc))
+    evrimata: list[dict[str, Any]] = []
+    toixoi: list[Any] = sorted(f.by_type("IfcWall"), key=lambda e: str(e.GlobalId))
+    for toixos in toixoi:
+        fset = _faceset(toixos)
+        if fset is None:
+            continue
+        fs = fset[1]
+        n = len(kommatia(np.asarray(fs.CoordIndex, dtype=np.int64) - 1, np.asarray(fs.Coordinates.CoordList)))
+        if n > 1:
+            evrimata.append({"global_id": toixos.GlobalId, "onoma": toixos.Name, "kommatia": n})
+    return evrimata

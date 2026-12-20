@@ -241,7 +241,7 @@
                 </property>
             </requirements>
         </specification>
-        <specification name="D08 Φωτιστικά" ifcVersion="IFC4X3_ADD2" description="Φωτιστικά: ισχύς και βαθμός προστασίας για τον πίνακα φωτιστικών ΦΩΤ-02">
+        <specification name="D08 Φωτιστικά" ifcVersion="IFC4X3_ADD2" description="Φωτιστικά: ισχύς και βαθμός προστασίας για τον πίνακα φωτιστικών ΦΩΤ-02 (η φωτεινή ροή είναι στη γεωμετρία, IfcLightSourceGoniometric, που το IDS 1.0 δεν ελέγχει· την ελέγχει το FOT-LEIPEI του ΦΩΤ-02)">
             <applicability minOccurs="0" maxOccurs="unbounded">
                 <entity>
                     <name>

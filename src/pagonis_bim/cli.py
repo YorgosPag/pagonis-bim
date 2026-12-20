@@ -18,7 +18,8 @@ ydrorroes <μοντέλο.ifc> <νέο.ifc> [--klisi 0.02] [--perithorio 0.01]  
 sygkrisi <παλιό.ifc> <νέο.ifc> <φάκελος εξόδου>                                           (ΕΚΔ-01)
 limnasmata <μοντέλο.ifc> <φάκελος εξόδου> [--elaxisti-klisi %] [--anatheorisi P03]     (ΛΙΜ-01)
 fora     <μοντέλο.ifc|.glb> [--diorthosi <νέο.ifc>] [--anafora <αναφορά.json>]           (ΦΟΡΑ-01)
-tomi     <μοντέλο.ifc> (<ορισμός.json> | --axonas x|y --thesi μ --fora +|- --vathos μ) <φάκελος εξόδου>  (ΤΟΜ-02.1)
+tomi     <μοντέλο.ifc> (<ορισμός.json> | --axonas x|y --thesi μ --fora +|- --vathos μ) <φάκελος εξόδου>
+         [--anatheorisi P01]                                                       (ΤΟΜ-02.1 / 02.2)
 """
 
 from __future__ import annotations
@@ -406,7 +407,7 @@ def _tomi(a: argparse.Namespace) -> int:
                 raise ValueError("δώσε ορισμό τομής (.json) και φάκελο εξόδου, ή --axonas … και φάκελο εξόδου")
             orismos, pigi = tomi_apo_arxeio(Path(a.ipoloipa[0]), a.klimaka)
             exodos = a.ipoloipa[1]
-        apotelesma = tomi_tome(Path(a.ifc), orismos, pigi)
+        apotelesma = tomi_tome(Path(a.ifc), orismos, pigi, a.anatheorisi)
         grammena = tomi_grapse(apotelesma, Path(exodos))
     except (OSError, ValueError) as e:  # λείπει IFC / ορισμός, χαλασμένα αρχεία, έξοδος σε public
         print(f"✗ tomi: {e}", file=sys.stderr)
@@ -418,6 +419,8 @@ def _tomi(a: argparse.Namespace) -> int:
         print(f"άγνωστο {k}: στο μοντέλο {v['sto_montelo']}, τομή {v['tememena']}")
     print(
         f"{grammena[0].name}: {len(d['stoixeia'])} στοιχεία · {len(d['staxmes'])} στάθμες · "
+        f"{d['piso']['grammes']} γραμμές πίσω (βάθος {d['piso']['vathos_m']} μ.) · "
+        f"{d['katastasi']['kodikos']}/{d['katastasi']['anatheorisi']} · "
         f"sha256 {apotelesma.sha256} · {time.perf_counter() - t0:.1f} s → {grammena[0].parent}"
     )
     return 0
@@ -531,7 +534,7 @@ def kataskevi_parser() -> argparse.ArgumentParser:
     )
     li.add_argument("--anatheorisi", help="π.χ. P03 (γράφεται στο pigi_ifc)")
     li.set_defaults(synartisi=_limnasmata)
-    t = sub.add_parser("tomi", help="κατακόρυφη τομή IFC → DXF / SVG / JSON, layers Κ-036 (ΤΟΜ-02.1)")
+    t = sub.add_parser("tomi", help="κατακόρυφη τομή IFC → DXF / SVG / JSON, layers Κ-036 (ΤΟΜ-02.1 / 02.2)")
     t.add_argument("ifc", help="το μοντέλο (.ifc)")
     t.add_argument(
         "ipoloipa", nargs="+", help="[ορισμός.json (ορισμός τομής ή όψη ΤΟΜ-01)] φάκελος-εξόδου (ποτέ public)"
@@ -539,9 +542,10 @@ def kataskevi_parser() -> argparse.ArgumentParser:
     t.add_argument("--axonas", choices=["x", "y"], help="επίπεδο κάθετο στον άξονα x|y του IFC (αντί για ορισμό)")
     t.add_argument("--thesi", type=float, help="θέση του επιπέδου στον άξονα, σε μέτρα")
     t.add_argument("--fora", choices=["+", "-"], help="Direction: προς το μέρος που ΔΕΝ φαίνεται")
-    t.add_argument("--vathos", type=float, help="βάθος σε μέτρα (Φάση 1: καταγράφεται μόνο)")
+    t.add_argument("--vathos", type=float, help="βάθος σε μέτρα: ως πού σχεδιάζεται ό,τι φαίνεται πίσω (A-SECT-MBND)")
     t.add_argument("--onoma", default="A-A", help="όνομα τομής (προεπιλογή A-A)")
     t.add_argument("--klimaka", type=int, help="παρονομαστής κλίμακας (προεπιλογή 100)")
+    t.add_argument("--anatheorisi", default="P01", help="αναθεώρηση P01 … P99 (κατάσταση S0, ISO 19650)")
     t.set_defaults(synartisi=_tomi)
     prosthese_entoles(sub, MITROO_PROEPILOGI)
     return ap

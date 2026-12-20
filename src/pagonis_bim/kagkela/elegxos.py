@@ -56,6 +56,7 @@ _APAGOREYMENOS_FAKELOS = "public"
 YPSOS_MIN_M = 1.00
 KENO_MAX_M = 0.10  # σφαίρα 10 εκ. δεν περνά πουθενά (και κάτω από την κάτω ράβδο)
 KATO_SYSTASI_M = (0.03, 0.05)  # ΚΑΓ-01: απορροή, καθαρισμός, όχι διάβρωση· πρόταση 4 εκ.
+TMIMA_M = 0.50  # ακμή MST πάνω από 0,50 μ. = άλλο τμήμα κάγκελου, όχι κενό πλήρωσης
 AKOUMPA_M = 0.005  # κενό έως 5 χιλ. = ακουμπά
 SKALI_M = (0.10, 0.60)  # ζώνη αναρρίχησης (BS 6180)
 # κατάταξη κομματιών
@@ -256,23 +257,30 @@ def _epifaneies(aktines: _Aktines, k: _Kommati) -> list[float]:
     return ap
 
 
-def _mst_megisto(kalymata: list[Any]) -> tuple[float | None, int]:
-    """Μέγιστη ακμή του ελάχιστου γεννητικού δέντρου (Prim) με καθαρή απόσταση κάτοψης· (τιμή, πλήθος)."""
+def _mst_megisto(kalymata: list[Any]) -> tuple[float | None, int, float | None]:
+    """Μέγιστη ακμή του ελάχιστου γεννητικού δέντρου (Prim) με καθαρή απόσταση κάτοψης.
+
+    (μέγιστο κενό εντός τμήματος, πλήθος, μεγαλύτερο κενό πάνω από TMIMA_M ή None)."""
     n = len(kalymata)
     if n < 2:
-        return None, n
+        return None, n, None
     apost = np.array([[kalymata[i].distance(kalymata[j]) if i != j else 0.0 for j in range(n)] for i in range(n)])
     mesa = np.zeros(n, dtype=bool)
     mesa[0] = True
     kalytero = apost[0].copy()
     megisto = 0.0
+    anamesa: float | None = None
     for _ in range(n - 1):
         kalytero_exo = np.where(mesa, np.inf, kalytero)
         j = int(np.argmin(kalytero_exo))
-        megisto = max(megisto, float(kalytero_exo[j]))
+        akmi = float(kalytero_exo[j])
+        if akmi <= TMIMA_M:  # μεγαλύτερη ακμή = χωριστό τμήμα (π.χ. δύο πλευρές εξώστη), όχι κενό
+            megisto = max(megisto, akmi)
+        else:
+            anamesa = akmi if anamesa is None else max(anamesa, akmi)
         mesa[j] = True
         kalytero = np.minimum(kalytero, apost[j])
-    return megisto, n
+    return megisto, n, anamesa
 
 
 def _gonies(oriz: list[_Kommati]) -> list[str]:
@@ -369,6 +377,15 @@ def _elegxos_kagkelou(
         _evrima(evrimata, "KAG-XORIS-GEOMETRIA", "proeidopoiisi", "το κάγκελο δεν έχει γεωμετρία· κανένας έλεγχος")
         return g
     oriz = [k for k in kommatia if k.eidos == "orizontio"]
+    # κουπαστή σκάλας (HANDRAIL): όχι όρια ασφάλειας κάγκελου (ύψος 1,00, κάτω κενό, σκαλί, πλήρωση)
+    asfaleia = g["predefined_type"] != "HANDRAIL"
+    if not asfaleia:
+        _evrima(
+            evrimata,
+            "KAG-KOUPASTI",
+            "proeidopoiisi",
+            "κουπαστή (HANDRAIL): δεν εφαρμόζονται τα όρια ύψους / κενών κάγκελου ασφαλείας· μόνο αναφορά",
+        )
     zmax = max(k.zmax for k in kommatia)
     koupasti: _Kommati | None = None
     kato: _Kommati | None = None
@@ -396,14 +413,15 @@ def _elegxos_kagkelou(
         kena = [vasi.zmin - z for z in epif]
         kmin, kmax = max(0.0, min(kena)), max(0.0, max(kena))
         g["kato_keno_min_m"], g["kato_keno_max_m"] = _m(kmin), _m(kmax)
-        if ypsos < YPSOS_MIN_M - 1e-6:
+        if asfaleia and ypsos < YPSOS_MIN_M - 1e-6:
             _evrima(evrimata, "KAG-YPSOS", "sfalma", f"ύψος {ypsos:.3f} < {YPSOS_MIN_M:.2f} (Κ-060)")
-        if kmin <= AKOUMPA_M:
+        if asfaleia and kmin <= AKOUMPA_M:
             _evrima(evrimata, "KAG-KATO-AKOUMPA", "sfalma", f"η κάτω ράβδος ακουμπά (κενό {kmin * 1000:.0f} χιλ.)")
-        if kmax > KENO_MAX_M + 1e-6:
+        if asfaleia and kmax > KENO_MAX_M + 1e-6:
             _evrima(evrimata, "KAG-KATO-MEGALO", "sfalma", f"κενό κάτω {kmax * 100:.1f} εκ. > 10 εκ. (σφαίρα 10 εκ.)")
         if (
-            kmin > AKOUMPA_M
+            asfaleia
+            and kmin > AKOUMPA_M
             and kmax <= KENO_MAX_M + 1e-6
             and not (KATO_SYSTASI_M[0] - 1e-6 <= kmin and kmax <= KATO_SYSTASI_M[1] + 1e-6)
         ):
@@ -415,7 +433,7 @@ def _elegxos_kagkelou(
             )
         for k in oriz:
             panw = k.zmax - z_epif
-            if k is not koupasti and SKALI_M[0] < panw < SKALI_M[1]:
+            if asfaleia and k is not koupasti and SKALI_M[0] < panw < SKALI_M[1]:
                 _evrima(
                     evrimata,
                     "KAG-SKALI",
@@ -425,11 +443,19 @@ def _elegxos_kagkelou(
     if orofos is not None and orofos.id() in ffl:
         g["ypsos_apo_ffl_m"] = _m(zmax - ffl[orofos.id()])
     plirosi = [k.kalyma for k in kommatia if k.eidos in ("katakoryfo", "plirosi")]
-    keno, plithos = _mst_megisto(plirosi)
+    keno, plithos, keno_tmimaton = _mst_megisto(plirosi)
     g["keno_plirosis_max_m"] = _m(keno)
-    if keno is not None and keno > KENO_MAX_M + 1e-6:
+    if asfaleia and keno is not None and keno > KENO_MAX_M + 1e-6:
         _evrima(evrimata, "KAG-KENO-RAVDON", "sfalma", f"καθαρό κενό πλήρωσης {keno * 100:.1f} εκ. > 10 εκ.")
-    if plithos == 0 and oriz:
+    if asfaleia and keno_tmimaton is not None:
+        _evrima(
+            evrimata,
+            "KAG-TMIMA",
+            "proeidopoiisi",
+            f"κενό {keno_tmimaton * 100:.0f} εκ. > {TMIMA_M * 100:.0f} εκ. ανάμεσα σε τμήματα πλήρωσης: "
+            "δεν ελέγχεται ως κενό ράβδων· έλεγξε αν είναι χωριστά τμήματα ή λείπουν ράβδοι",
+        )
+    if asfaleia and plithos == 0 and oriz:
         _evrima(evrimata, "KAG-XORIS-PLIROSI", "proeidopoiisi", "χωρίς ράβδους ή γυαλί: δεν ελέγχεται κενό πλήρωσης")
     for keimeno in _gonies(oriz):
         _evrima(evrimata, "KAG-GONIA", "sfalma", keimeno + " (Κ-056)")

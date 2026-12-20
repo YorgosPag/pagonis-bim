@@ -15,6 +15,7 @@ plakes   <μοντέλο.ifc> <φάκελος εξόδου> [--anatheorisi P03] 
 kagkela-statiki <μοντέλο.ifc> <φάκελος εξόδου> [--katigoria A] [--anatheorisi P03]   (ΚΑΓ-01, στατικός)
 toixoi   <μοντέλο.ifc> <νέο.ifc>                                                     (ΤΟΙΧ-01)
 ydrorroes <μοντέλο.ifc> <νέο.ifc> [--klisi 0.02] [--perithorio 0.01]                 (ΔΙΚ-01)
+ydrorroes-elegxos <μοντέλο.ifc> <φάκελος εξόδου> [--klisi 0.02] [--anatheorisi P04]  (ΔΙΚ-01, μόνο έλεγχος)
 sygkrisi <παλιό.ifc> <νέο.ifc> <φάκελος εξόδου>                                           (ΕΚΔ-01)
 limnasmata <μοντέλο.ifc> <φάκελος εξόδου> [--elaxisti-klisi %] [--anatheorisi P03]     (ΛΙΜ-01)
 fora     <μοντέλο.ifc|.glb> [--diorthosi <νέο.ifc>] [--anafora <αναφορά.json>]           (ΦΟΡΑ-01)
@@ -25,6 +26,7 @@ tomi     <μοντέλο.ifc> (<ορισμός.json> | --axonas x|y --thesi μ -
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import sys
 import time
@@ -70,6 +72,8 @@ from .tomi import apo_parametrous as tomi_apo_parametrous
 from .tomi import grapse as tomi_grapse
 from .tomi import tome as tomi_tome
 from .ydrorroes import diorthosi as ydrorroes_diorthosi
+from .ydrorroes.elegxos import elegxos as ydrorroes_elegxos
+from .ydrorroes.elegxos import grapse as ydrorroes_grapse
 
 RIZA_PROEPILOGI = Path(r"C:\PAGONIS_BIM")
 SNAPSHOT_PROEPILOGI = Path(__file__).resolve().parents[2] / "vendor" / "c4d_snapshot"
@@ -192,6 +196,22 @@ def _koufomata(a: argparse.Namespace) -> int:
     print(
         f"{grammena[0].name}: κουφώματα {len(d['koufomata'])} · αναφορές {len(d['anafores'])} · "
         f"sha256 {apotelesma.sha256} → {grammena[0].parent}"
+    )
+    return 0
+
+
+def _ydrorroes_elegxos(a: argparse.Namespace) -> int:
+    try:
+        apotelesma = ydrorroes_elegxos(Path(a.ifc), klisi=a.klisi, anatheorisi=a.anatheorisi)
+        grammena = ydrorroes_grapse(apotelesma, Path(a.exodos))
+    except (OSError, ValueError) as e:
+        print(f"✗ ydrorroes-elegxos: {e}", file=sys.stderr)
+        return 2
+    s = apotelesma.dedomena["synolo"]
+    print(
+        f"{grammena[0].name}: αποτέλεσμα {s['apotelesma']} · σφάλματα {s['sfalmata']} · "
+        f"προειδοποιήσεις {s['proeidopoiiseis']} · σχάρες {s['syndedemenes']}/{s['sxares']} συνδεδεμένες · "
+        f"sha256 {hashlib.sha256(apotelesma.json_bytes).hexdigest()} → {grammena[0].parent}"
     )
     return 0
 
@@ -521,6 +541,14 @@ def kataskevi_parser() -> argparse.ArgumentParser:
     )
     yd.add_argument("--perithorio", type=float, default=0.01, help="άνοιγμα πλάκας = διατομή + περιθώριο (μ)")
     yd.set_defaults(synartisi=_ydrorroes)
+    ye = sub.add_parser("ydrorroes-elegxos", help="υδρορροές / σχάρες: μόνο έλεγχος και αναφορά (ΔΙΚ-01)")
+    ye.add_argument("ifc", help="το μοντέλο (.ifc, μόνο ανάγνωση)")
+    ye.add_argument("exodos", help="φάκελος εξόδου (ποτέ κάτω από public)")
+    ye.add_argument(
+        "--klisi", type=float, default=0.02, help="ελάχιστη κλίση οριζοντίων (προεπιλογή 0.02 = 2 %%, Κ-105)"
+    )
+    ye.add_argument("--anatheorisi", help="π.χ. P04 (γράφεται στο pigi_ifc)")
+    ye.set_defaults(synartisi=_ydrorroes_elegxos)
     g = sub.add_parser("sygkrisi", help="σύγκριση δύο εκδόσεων IFC κατά GlobalId → JSON (ΕΚΔ-01)")
     g.add_argument("palio", help="η παλιά έκδοση (.ifc)")
     g.add_argument("neo", help="η νέα έκδοση (.ifc)")

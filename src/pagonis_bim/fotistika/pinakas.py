@@ -104,11 +104,14 @@ def phges_fotos(el: Any) -> list[Any]:
     return pigies
 
 
-def phges_me_metasximatismo(el: Any) -> list[tuple[Any, Any]]:
+def phges_me_metasximatismo(el: Any, anafores: list[str] | None = None) -> list[tuple[Any, Any]]:
     """Όπως ``phges_fotos``, αλλά κάθε πηγή με τον πίνακα 4×4 από τον χώρο της αναπαράστασης προς το στοιχείο.
 
     Πηγή στο ίδιο το στοιχείο: μοναδιαίος. Πηγή στον τύπο (RepresentationMaps): ``MappingTarget`` του
-    ``IfcMappedItem`` του στοιχείου × αντίστροφο ``MappingOrigin`` (η αρχή της αναπαράστασης πάει στον στόχο).
+    ``IfcMappedItem`` του στοιχείου × αντίστροφο ``MappingOrigin`` (η αρχή της αναπαράστασης πάει στον στόχο),
+    μία φορά **ανά** ``IfcMappedItem`` που δείχνει στο ίδιο map. ``MappingTarget`` που δεν είναι
+    ``IfcCartesianTransformationOperator3D`` ⇒ αναφορά ``FOT-MAPPING-2D`` στο ``anafores`` και η πηγή του
+    ``IfcMappedItem`` δεν μετρά (ποτέ εικασία θέσης).
     """
     ap: list[tuple[Any, Any]] = []
     reps: list[Any] = [] if el.Representation is None else list(el.Representation.Representations)
@@ -121,12 +124,22 @@ def phges_me_metasximatismo(el: Any) -> list[tuple[Any, Any]]:
         pigies = [i for i in rm.MappedRepresentation.Items if i.is_a("IfcLightSourceGoniometric")]
         if not pigies:
             continue
-        m = np.linalg.inv(np.array(upl.get_axis2placement(rm.MappingOrigin), dtype=float))
-        for mi in mapped:
-            if mi.MappingSource == rm and mi.MappingTarget.is_a("IfcCartesianTransformationOperator3D"):
-                m = np.array(upl.get_cartesiantransformationoperator3d(mi.MappingTarget), dtype=float) @ m
-                break
-        ap.extend((i, m) for i in pigies)
+        m_origin = np.linalg.inv(np.array(upl.get_axis2placement(rm.MappingOrigin), dtype=float))
+        dika_tou = [mi for mi in mapped if mi.MappingSource == rm]
+        if not dika_tou:  # ο τύπος χωρίς IfcMappedItem στο στοιχείο: μόνο το MappingOrigin
+            ap.extend((i, m_origin) for i in pigies)
+            continue
+        for mi in dika_tou:
+            stoxos = mi.MappingTarget
+            if not stoxos.is_a("IfcCartesianTransformationOperator3D"):
+                if anafores is not None:
+                    anafores.append(
+                        f"FOT-MAPPING-2D {el.GlobalId}: MappingTarget {stoxos.is_a()} του IfcMappedItem "
+                        f"#{mi.id()} (όχι 3D), η πηγή του δεν υπολογίστηκε"
+                    )
+                continue
+            m = np.array(upl.get_cartesiantransformationoperator3d(stoxos), dtype=float) @ m_origin
+            ap.extend((i, m) for i in pigies)
     return ap
 
 

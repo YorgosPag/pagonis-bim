@@ -31,6 +31,7 @@ from pagonis_bim.fotismos import (
     vima_kanavou,
 )
 from pagonis_bim.fotismos.exagogi import Fotistiko, simeia_epifaneias
+from pagonis_bim.fotistika.pinakas import phges_me_metasximatismo
 
 ISOTROPO = Fotometria((0.0,), (0.0, 90.0, 180.0), ((1000.0, 1000.0, 1000.0),))
 
@@ -335,3 +336,59 @@ def test_skotini_plaka_anafora_ana_globalid(tmp_path: Path) -> None:
     d = exagogi(tmp_path / "s.ifc").dedomena
     assert d["epifaneies"] == []
     assert f"FOT-XORIS-FOS {pl.GlobalId}: εξωτερική πλάκα χωρίς φως από κανένα φωτιστικό" in d["anafores"]
+
+
+def _deftero_mapped_item(f: Any, fx: Any, stoxos: Any) -> None:
+    """Προσθέτει στο φωτιστικό δεύτερο ``IfcMappedItem`` στο ίδιο RepresentationMap, με τον δοσμένο στόχο."""
+    rep = fx.Representation.Representations[0]
+    rm = rep.Items[0].MappingSource
+    rep.Items = [*rep.Items, f.create_entity("IfcMappedItem", MappingSource=rm, MappingTarget=stoxos)]
+
+
+def test_dyo_mapped_items_dyo_piges(tmp_path: Path) -> None:
+    """Δύο IfcMappedItem στο ίδιο map ⇒ δύο πηγές, η καθεμία στη θέση του δικού της MappingTarget."""
+    basi = ftiaxe(tmp_path / "b.ifc")
+    f = ifcopenshell.open(str(_ifc(basi, tmp_path / "f.ifc")))
+    fx = next(x for x in f.by_type("IfcLightFixture") if x.Name == "Φ1")
+    ena_m = 1.0 / float(uun.calculate_unit_scale(f, "LENGTHUNIT"))
+    _pigi_sto_typo(f, fx, 0.0)
+    _deftero_mapped_item(
+        f,
+        fx,
+        f.create_entity(
+            "IfcCartesianTransformationOperator3D",
+            LocalOrigin=f.create_entity("IfcCartesianPoint", Coordinates=(ena_m, 0.0, 0.0)),
+        ),
+    )
+    anafores: list[str] = []
+    pigies = phges_me_metasximatismo(fx, anafores)
+    assert anafores == []
+    assert len(pigies) == 2
+    assert [tuple(np.round(m[:3, 3] / ena_m, 6)) for _, m in pigies] == [(0.0, 0.0, 0.0), (1.0, 0.0, 0.0)]
+    f.write(str(tmp_path / "d.ifc"))
+    d = exagogi(tmp_path / "d.ifc").dedomena
+    mono = exagogi(tmp_path / "f.ifc").dedomena
+    assert d["fotistika"] == 2
+    assert d["epifaneies"][0]["emax_lx"] > 1.5 * mono["epifaneies"][0]["emax_lx"]
+
+
+def test_mapping_target_2d_anafora(tmp_path: Path) -> None:
+    """MappingTarget 2D ⇒ αναφορά FOT-MAPPING-2D με το GlobalId, όχι σιωπή· η πηγή του δεν μετρά."""
+    basi = ftiaxe(tmp_path / "b.ifc")
+    f = ifcopenshell.open(str(_ifc(basi, tmp_path / "f.ifc")))
+    fx = next(x for x in f.by_type("IfcLightFixture") if x.Name == "Φ1")
+    _pigi_sto_typo(f, fx, 0.0)
+    rep = fx.Representation.Representations[0]
+    rep.Items[0].MappingTarget = f.create_entity(
+        "IfcCartesianTransformationOperator2D",
+        LocalOrigin=f.create_entity("IfcCartesianPoint", Coordinates=(0.0, 0.0)),
+    )
+    anafores: list[str] = []
+    assert phges_me_metasximatismo(fx, anafores) == []
+    assert len(anafores) == 1 and anafores[0].startswith(f"FOT-MAPPING-2D {fx.GlobalId}: ")
+    assert phges_me_metasximatismo(fx) == []  # χωρίς λίστα: καμία εξαίρεση
+    f.write(str(tmp_path / "m.ifc"))
+    d = exagogi(tmp_path / "m.ifc").dedomena
+    assert d["fotistika"] == 0
+    assert any(a.startswith(f"FOT-MAPPING-2D {fx.GlobalId}: ") for a in d["anafores"])
+    assert not any(a.startswith(f"FOT-XORIS-PIGI {fx.GlobalId}") for a in d["anafores"])

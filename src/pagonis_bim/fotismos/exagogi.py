@@ -185,9 +185,12 @@ def _fotistika(
     moires = float(uun.calculate_unit_scale(f, "PLANEANGLEUNIT")) * 180.0 / math.pi
     ap: list[Fotistiko] = []
     for el in sorted(f.by_type("IfcLightFixture"), key=lambda x: str(x.GlobalId)):
-        pigies = phges_me_metasximatismo(el)
-        if not pigies:
+        mapping_2d: list[str] = []
+        pigies = phges_me_metasximatismo(el, mapping_2d)
+        anafores.extend(mapping_2d)
+        if not pigies and not mapping_2d:
             anafores.append(f"FOT-XORIS-PIGI {el.GlobalId}: χωρίς IfcLightSourceGoniometric, δεν υπολογίστηκε")
+        if not pigies:
             continue
         if getattr(el, "ObjectPlacement", None) is None:
             anafores.append(f"FOT-XORIS-THESI {el.GlobalId}: χωρίς ObjectPlacement")

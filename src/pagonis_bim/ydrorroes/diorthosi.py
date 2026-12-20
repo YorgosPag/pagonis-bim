@@ -683,6 +683,9 @@ _SYNOLA = {
     "IfcRelAssociatesMaterial": "RelatedObjects",
     "IfcRelDefinesByProperties": "RelatedObjects",
     "IfcRelAggregates": "RelatedObjects",
+    # LIST στο IFC, αλλά για τις θύρες (IfcDistributionPort) η σειρά δεν έχει νόημα· το api τις φωλιάζει με
+    # σειρά που αλλάζει από τρέξιμο σε τρέξιμο (φάνηκε στο CI των Windows)
+    "IfcRelNests": "RelatedObjects",
 }
 
 

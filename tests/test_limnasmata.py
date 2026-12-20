@@ -72,6 +72,18 @@ def test_swstos_exostis_2pct_pros_eleftheri_akmi() -> None:
     assert r["limnasmata"] == []
 
 
+def test_proepilogi_k105_2pct_kai_1_8pct_einai_lathos() -> None:
+    from pagonis_bim.limnasmata import ELAXISTI_KLISI_PCT
+    from pagonis_bim.limnasmata.exagogi import PIGI_KLISIS
+
+    assert ELAXISTI_KLISI_PCT == 2.0
+    assert "Κ-105" in PIGI_KLISIS
+    sx = ("x1", "y0", "y1")
+    r = analysi_trigonon(_deck(lambda x, y: 0.018 * x, sx), ELAXISTI_KLISI_PCT, [])
+    assert r["klisi"]["klisi_pct"] == pytest.approx(1.8, abs=0.01)
+    assert analysi_trigonon(_deck(lambda x, y: 0.021 * x, sx), ELAXISTI_KLISI_PCT, [])["klisi"] is None
+
+
 def test_exostis_2pct_pros_klismeni_akmi_dinei_limnasma() -> None:
     r = analysi_trigonon(_deck(lambda x, y: 0.02 * x, ("x0", "x1", "y0", "y1")), 1.5, [])
     assert len(r["limnasmata"]) == 1

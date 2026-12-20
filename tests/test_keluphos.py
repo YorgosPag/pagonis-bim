@@ -70,10 +70,10 @@ TYLIGMA: Orismos = (
     "IfcBuildingElementProxy",
     "ΚΑΛΥΜΜΑ_ΚΟΛΩΝΑΣ",
     [
-        (1700, 1700, 2400, 1800, 2300, 2900),
-        (2200, 1700, 2400, 2300, 2300, 2900),
-        (1800, 1700, 2400, 2200, 1800, 2900),
-        (1800, 2200, 2400, 2200, 2300, 2900),
+        (1700, 1700, 2000, 1800, 2300, 2900),
+        (2200, 1700, 2000, 2300, 2300, 2900),
+        (1800, 1700, 2000, 2200, 1800, 2900),
+        (1800, 2200, 2000, 2200, 2300, 2900),
     ],
     None,
     None,
@@ -148,18 +148,27 @@ def test_a_fyllo_kommeno_gyro_apo_stylo_dinei_keno(tmp_path: Path) -> None:
     assert _kodikoi(a) == [("THKE-KENO", "ΚΟΛΩΝΑ_Κ1")]
     e = a.dedomena["evrimata"][0]
     assert e["varytita"] == "sfalma" and e["orofos"] == "ΠΙΛΟΤΗ" and e["klasi"] == "IfcColumn"
-    assert e["emvado_m2"] == pytest.approx(1.6 * 0.5, abs=0.03)  # 4 πλευρές × 0,50 (κάτω από το φύλλο ως −0,60)
-    assert e["thesi_m"][0] == pytest.approx(2.0, abs=0.01) and 2.4 < e["thesi_m"][2] < 2.9
+    assert e["emvado_m2"] == pytest.approx(1.6 * 0.9, abs=0.04)  # 4 πλευρές × 0,90 (κάτω από το φύλλο ως −1,00, Κ-104)
+    assert e["thesi_m"][0] == pytest.approx(2.0, abs=0.01) and 2.0 < e["thesi_m"][2] < 2.9
     s = a.dedomena["synopsi"]
     assert s["plakes_keluphous"] == 1 and s["stoixeia_monosis"] == 1 and s["sfalmata"] == 1
     assert epikyrosi(a.dedomena) == []
 
 
-def test_b_tyligma_060_den_dinei_keno(tmp_path: Path) -> None:
+def test_b_tyligma_100_den_dinei_keno(tmp_path: Path) -> None:
     a = exagogi(ftiaxe(tmp_path, [PLAKA, STYLOS, FYLLO_KOMMENO, TYLIGMA]))
     assert _kodikoi(a) == []
     assert a.dedomena["synopsi"]["stoixeia_monosis"] == 2  # το ένα από το PGH_C4D.Layer_C4D
     assert a.dedomena["synopsi"]["deigmata_keluphous"] > 0
+
+
+def test_b2_tyligma_060_dinei_keno_k104(tmp_path: Path) -> None:
+    # τύλιγμα μόνο ως −0,60 (η παλιά προσωρινή τιμή): κάτω από 1,00 m (Κ-104) μένει γυμνή ζώνη 0,40
+    konto = (TYLIGMA[0], TYLIGMA[1], [(*k[:2], 2400, *k[3:]) for k in TYLIGMA[2]], *TYLIGMA[3:])
+    a = exagogi(ftiaxe(tmp_path, [PLAKA, STYLOS, FYLLO_KOMMENO, konto]))
+    assert _kodikoi(a) == [("THKE-KENO", "ΚΟΛΩΝΑ_Κ1")]
+    assert a.dedomena["evrimata"][0]["emvado_m2"] == pytest.approx(1.6 * 0.4, abs=0.08)
+    assert a.dedomena["parametroi"]["elaxisto_mikos_m"] == 1.0
 
 
 def test_c_dokos_xoris_monosi_kato_apo_thermainomeni(tmp_path: Path) -> None:

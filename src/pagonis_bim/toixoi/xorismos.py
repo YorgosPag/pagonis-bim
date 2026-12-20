@@ -11,8 +11,9 @@
   κομματιού (στο εκατοστό), ώστε η σύγκριση εκδόσεων (ΕΚΔ-01) να βρίσκει τα ίδια μέρη·
 * τοίχος με ανοίγματα (``IfcRelVoidsElement``) ή με άλλη γεωμετρία δεν αγγίζεται· γράφεται στην αναφορά.
 
-Ο χωρισμός στις γωνίες και στις διασταυρώσεις (κομμάτι σε σχήμα Γ / Τ) είναι επόμενη φάση: τα κομμάτια που δεν
-είναι ευθύγραμμα (πλήρωση ελάχιστου ορθογωνίου κάτοψης < 90 %) μετριούνται στην αναφορά (``mi_eythygramma``).
+Φάση 2 (``goneies.py``): κομμάτι σε σχήμα Γ / Τ / σταυρού χωρίζεται σε ευθύγραμμους τοίχους (ο μακρύτερος περνά
+από τη γωνία, όπως στο Revit / ArchiCAD), με έλεγχο όγκου· ό,τι δεν χωρίζεται με ακρίβεια μένει ακέραιο, μετριέται
+(``mi_eythygramma``) και γράφεται με την αιτία (``goneies_parakampsi``).
 Όγκοι πριν / μετά ανά όροφο στην αναφορά (ίδιοι εξ ορισμού: κανένα τρίγωνο δεν αλλάζει).
 """
 
@@ -35,8 +36,9 @@ from numpy.typing import NDArray
 from shapely import MultiPoint, Polygon
 
 from ..dedomena3d.stathmes import orofos_tou
+from .goneies import lorides
 
-PROSARMOGEAS = "pagonis_bim.toixoi 1.0"
+PROSARMOGEAS = "pagonis_bim.toixoi 2.0"
 _NS = uuid.UUID("0b7e3c1e-6f0a-4a43-9d51-7d0c6a1b0108")  # ΤΟΙΧ-01: χώρος ονομάτων για τα GlobalId των μερών
 _EYTHYGRAMMO = 0.90
 
@@ -116,38 +118,61 @@ def _antikatastasi_sxeseon(f: Any, palio: Any, nea: list[Any]) -> None:
             rel.RelatedObjects = [*rel.RelatedObjects, *nea]
 
 
+def _kommatia_toixou(
+    simeia: NDArray[np.float64], tri: NDArray[np.int64], onoma: dict[str, Any], anafora: dict[str, Any]
+) -> tuple[list[tuple[NDArray[np.float64], NDArray[np.int64]]], int]:
+    """(σημεία, τρίγωνα από 0) ανά ευθύγραμμο τοίχο, και πόσα κομμάτια έμειναν μη ευθύγραμμα."""
+    kommatia_: list[tuple[NDArray[np.float64], NDArray[np.int64]]] = []
+    mi_eythygramma = 0
+    for om in kommatia(tri, simeia):
+        t = tri[om]
+        idx = np.unique(t)
+        neos = np.full(len(simeia), -1, dtype=np.int64)
+        neos[idx] = np.arange(len(idx))
+        p, tl = simeia[idx], neos[t]
+        if _eythygrammo(p):
+            kommatia_.append((p, tl))
+            continue
+        lor = lorides(p, tl, anafora["_xiliosto"], ogkos(p, tl))
+        if isinstance(lor, str):
+            anafora["goneies_parakampsi"].append({**onoma, "aitia": lor})
+            kommatia_.append((p, tl))
+            mi_eythygramma += 1
+        else:
+            anafora["goneies"].append({**onoma, "lorides": len(lor)})
+            kommatia_.extend(lor)
+    return kommatia_, mi_eythygramma
+
+
 def _chorise(f: Any, toixos: Any, sr: Any, fs: Any, orofos: str, anafora: dict[str, Any]) -> int:
     simeia = np.asarray(fs.Coordinates.CoordList, dtype=np.float64)
     tri = np.asarray(fs.CoordIndex, dtype=np.int64) - 1
-    omades = kommatia(tri, simeia)
     stats = anafora["ana_orofo"][orofos]
     stats["ogkos_prin"] += ogkos(simeia, tri)
+    onoma = {"global_id": toixos.GlobalId, "onoma": toixos.Name}
+    omades, mi_eythygramma = _kommatia_toixou(simeia, tri, onoma, anafora)
+    stats["mi_eythygramma"] += mi_eythygramma
     if len(omades) < 2:
         stats["toixoi_meta"] += 1
         stats["ogkos_meta"] += ogkos(simeia, tri)
-        if not _eythygrammo(simeia[np.unique(tri)]):
-            stats["mi_eythygramma"] += 1
         return 0
     styl = [s for s in f.get_inverse(fs) if s.is_a("IfcStyledItem")]
     layers = [ly for ly in f.get_inverse(sr) if ly.is_a("IfcPresentationLayerAssignment")]
-    kentra: list[tuple[tuple[int, int, int], NDArray[np.int64]]] = []
-    for om in omades:
-        t = tri[om]
-        c = simeia[np.unique(t)].mean(axis=0)
-        e = anafora["_ekatosto"]
-        kentra.append(((round(c[0] / e), round(c[1] / e), round(c[2] / e)), t))
+    kentra: list[tuple[tuple[int, int, int], NDArray[np.float64], NDArray[np.int64]]] = []
+    e = anafora["_ekatosto"]
+    for p, t in omades:
+        c = p.mean(axis=0)
+        kentra.append(((round(c[0] / e), round(c[1] / e), round(c[2] / e)), p, t))
     kentra.sort(key=lambda k: k[0])
     meri: list[Any] = []
     xrisimopoiimena: dict[str, int] = {}
-    for kentro, t in kentra:
-        idx = np.unique(t)
-        neos = {int(o): i for i, o in enumerate(idx)}
-        cl = f.create_entity("IfcCartesianPointList3D", CoordList=[tuple(map(float, simeia[i])) for i in idx])
+    for kentro, p, t in kentra:
+        cl = f.create_entity("IfcCartesianPointList3D", CoordList=[tuple(map(float, x)) for x in p])
         nfs = f.create_entity(
             "IfcTriangulatedFaceSet",
             Coordinates=cl,
             Closed=fs.Closed,
-            CoordIndex=[tuple(neos[int(i)] + 1 for i in tr) for tr in t],
+            CoordIndex=[tuple(int(i) + 1 for i in tr) for tr in t],
         )
         for s in styl:
             f.create_entity("IfcStyledItem", Item=nfs, Styles=s.Styles, Name=s.Name)
@@ -183,9 +208,7 @@ def _chorise(f: Any, toixos: Any, sr: Any, fs: Any, orofos: str, anafora: dict[s
             PredefinedType=toixos.PredefinedType,
         )
         meri.append(meros)
-        stats["ogkos_meta"] += ogkos(simeia, t)
-        if not _eythygrammo(simeia[idx]):
-            stats["mi_eythygramma"] += 1
+        stats["ogkos_meta"] += ogkos(p, t)
     _antikatastasi_sxeseon(f, toixos, meri)
     f.create_entity(
         "IfcRelAggregates",
@@ -219,7 +242,10 @@ def xorismos(eisodos: Path, exodos: Path) -> Apotelesma:
         ),
         "xorismenoi": [],
         "parakampsi": [],
+        "goneies": [],
+        "goneies_parakampsi": [],
         "_ekatosto": 0.01 / kl_m,
+        "_xiliosto": 0.001 / kl_m,
     }
     toixoi: list[Any] = sorted(f.by_type("IfcWall"), key=lambda e: str(e.GlobalId))
     for toixos in toixoi:
@@ -242,6 +268,6 @@ def xorismos(eisodos: Path, exodos: Path) -> Apotelesma:
         k: {**v, "ogkos_prin": round(v["ogkos_prin"] * m3, 4) + 0.0, "ogkos_meta": round(v["ogkos_meta"] * m3, 4) + 0.0}
         for k, v in sorted(anafora["ana_orofo"].items())
     }
-    del anafora["_ekatosto"]
+    del anafora["_ekatosto"], anafora["_xiliosto"]
     anafora["exodos"] = {"arxeio": exodos.name, "sha256": _sha(exodos)}
     return Apotelesma(arxeio=exodos, anafora=anafora)

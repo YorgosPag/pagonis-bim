@@ -11,10 +11,6 @@ on:
 permissions:
   contents: read
 
-defaults:
-  run:
-    shell: bash   # ίδιο shell σε Linux και Windows (Git Bash στο γραφείο)
-
 jobs:
   gitleaks:
     name: gitleaks
@@ -27,6 +23,7 @@ jobs:
         with:
           fetch-depth: 0
       - name: Εγκατάσταση gitleaks (με έλεγχο checksum)
+        shell: bash   # ΥΠΟΔ-01: ίδιο shell σε Linux και Windows
         run: |
           base="https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}"
           if [ "$RUNNER_OS" = "Windows" ]; then tgz="gitleaks_${GITLEAKS_VERSION}_windows_x64.zip"; else tgz="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"; fi
@@ -40,8 +37,10 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        shell: bash   # ΥΠΟΔ-01: ίδιο shell σε Linux και Windows
         run: ./gitleaks git --redact --no-banner --log-opts="$BASE_SHA..$HEAD_SHA"
       - name: Μυστικά στα αρχεία του κλάδου
+        shell: bash   # ΥΠΟΔ-01: ίδιο shell σε Linux και Windows
         run: ./gitleaks dir --redact --no-banner .
 
   montela:
@@ -56,10 +55,14 @@ jobs:
           python-version: "3.13.17"
       - name: Python 3.13.17 του γραφείου σε καθαρό venv (self-hosted· το setup-python θέλει διαχειριστή στα Windows)
         if: runner.environment == 'self-hosted'
+        env:
+          PYTHON_313: ${{ vars.PYTHON_313 }}
+        shell: bash   # ΥΠΟΔ-01: ίδιο shell σε Linux και Windows
         run: |
-          "${{ vars.PYTHON_313 }}" -m venv --clear .venv-ci
+          "$PYTHON_313" -m venv --clear .venv-ci
           cygpath -w "$PWD/.venv-ci/Scripts" >> "$GITHUB_PATH"
       - name: Κανένα αρχείο μοντέλου στο git (.ifc .ifczip .blend .blend1 .c4d .glb .gltf .bin .dwg .dxf)
+        shell: bash   # ΥΠΟΔ-01: ίδιο shell σε Linux και Windows
         run: python tools/elegxos_montelon.py
 
   ruff:
@@ -74,16 +77,23 @@ jobs:
           python-version: "3.13.17"
       - name: Python 3.13.17 του γραφείου σε καθαρό venv (self-hosted· το setup-python θέλει διαχειριστή στα Windows)
         if: runner.environment == 'self-hosted'
+        env:
+          PYTHON_313: ${{ vars.PYTHON_313 }}
+        shell: bash   # ΥΠΟΔ-01: ίδιο shell σε Linux και Windows
         run: |
-          "${{ vars.PYTHON_313 }}" -m venv --clear .venv-ci
+          "$PYTHON_313" -m venv --clear .venv-ci
           cygpath -w "$PWD/.venv-ci/Scripts" >> "$GITHUB_PATH"
       - name: Πακέτα από το lock (μόνο με hashes)
+        shell: bash   # ΥΠΟΔ-01: ίδιο shell σε Linux και Windows
         run: python -m pip install --require-hashes --no-deps -r requirements.lock
       - name: ruff check
+        shell: bash   # ΥΠΟΔ-01: ίδιο shell σε Linux και Windows
         run: python -m ruff check --output-format=github .
       - name: ruff format --check
+        shell: bash   # ΥΠΟΔ-01: ίδιο shell σε Linux και Windows
         run: python -m ruff format --check .
       - name: Το lock είναι αναπαραγώγιμο (ίδια εντολή με την κεφαλίδα του, byte προς byte)
+        shell: bash   # ΥΠΟΔ-01: ίδιο shell σε Linux και Windows
         run: |
           cp requirements.lock /tmp/requirements.lock.git
           python -m uv pip compile pyproject.toml --extra dev --universal --python-version 3.13 --generate-hashes \
@@ -102,15 +112,20 @@ jobs:
           python-version: "3.13.17"
       - name: Python 3.13.17 του γραφείου σε καθαρό venv (self-hosted· το setup-python θέλει διαχειριστή στα Windows)
         if: runner.environment == 'self-hosted'
+        env:
+          PYTHON_313: ${{ vars.PYTHON_313 }}
+        shell: bash   # ΥΠΟΔ-01: ίδιο shell σε Linux και Windows
         run: |
-          "${{ vars.PYTHON_313 }}" -m venv --clear .venv-ci
+          "$PYTHON_313" -m venv --clear .venv-ci
           cygpath -w "$PWD/.venv-ci/Scripts" >> "$GITHUB_PATH"
       - name: Πακέτα από το lock (μόνο με hashes) + το πακέτο (pip install -e ., χωρίς λήψη)
+        shell: bash   # ΥΠΟΔ-01: ίδιο shell σε Linux και Windows
         run: |
           python -m pip install --require-hashes --no-deps -r requirements.lock
           python -m pip install --no-deps --no-build-isolation -e .
           python -m pip check
       - name: pytest με κάλυψη (όριο στο pyproject.toml· όσα θέλουν το πραγματικό Blender παραλείπονται εδώ)
+        shell: bash   # ΥΠΟΔ-01: ίδιο shell σε Linux και Windows
         run: python -m pytest --cov --cov-report=term
 
   typoi:
@@ -125,14 +140,19 @@ jobs:
           python-version: "3.13.17"
       - name: Python 3.13.17 του γραφείου σε καθαρό venv (self-hosted· το setup-python θέλει διαχειριστή στα Windows)
         if: runner.environment == 'self-hosted'
+        env:
+          PYTHON_313: ${{ vars.PYTHON_313 }}
+        shell: bash   # ΥΠΟΔ-01: ίδιο shell σε Linux και Windows
         run: |
-          "${{ vars.PYTHON_313 }}" -m venv --clear .venv-ci
+          "$PYTHON_313" -m venv --clear .venv-ci
           cygpath -w "$PWD/.venv-ci/Scripts" >> "$GITHUB_PATH"
       - name: Πακέτα από το lock (μόνο με hashes) + το πακέτο
+        shell: bash   # ΥΠΟΔ-01: ίδιο shell σε Linux και Windows
         run: |
           python -m pip install --require-hashes --no-deps -r requirements.lock
           python -m pip install --no-deps --no-build-isolation -e .
       - name: mypy --strict (src, tools)
+        shell: bash   # ΥΠΟΔ-01: ίδιο shell σε Linux και Windows
         run: python -m mypy
 
   pester:
@@ -155,6 +175,7 @@ jobs:
         with:
           node-version: 22
       - name: node --check σε κάθε .js / .mjs (αν υπάρχουν)
+        shell: bash   # ΥΠΟΔ-01: ίδιο shell σε Linux και Windows
         run: |
           git ls-files -z '*.js' '*.mjs' | while IFS= read -r -d '' f; do
             node --check "$f" || { echo "::error file=$f::συντακτικό σφάλμα"; exit 1; }

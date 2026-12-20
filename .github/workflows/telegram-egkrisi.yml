@@ -25,10 +25,6 @@ permissions:
   pull-requests: write
   issues: write
 
-defaults:
-  run:
-    shell: bash   # ίδιο shell σε Linux και Windows (Git Bash στο γραφείο)
-
 jobs:
   eidopoiisi-telegram:
     # το όνομα ΠΡΕΠΕΙ να μείνει ίδιο με το ERGASIA_TELEGRAM του egkriseis_koina.mjs στο pagonis-elegxoi

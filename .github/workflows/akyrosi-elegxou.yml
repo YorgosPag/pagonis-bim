@@ -16,10 +16,6 @@ permissions:
   pull-requests: write
   issues: write
 
-defaults:
-  run:
-    shell: bash   # ίδιο shell σε Linux και Windows (Git Bash στο γραφείο)
-
 jobs:
   akyrosi-elegxou-claude:
     name: akyrosi-elegxou-claude
@@ -32,4 +28,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
+        shell: bash   # ΥΠΟΔ-01: ίδιο shell σε Linux και Windows
         run: gh pr edit "$PR_NUMBER" -R "$GITHUB_REPOSITORY" --remove-label elegxthike-claude

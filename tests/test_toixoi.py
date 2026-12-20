@@ -22,7 +22,7 @@ import numpy as np
 import pytest
 
 from pagonis_bim.cli import main
-from pagonis_bim.toixoi import kommatia, ogkos, xorismos
+from pagonis_bim.toixoi import kommatia, ogkos, synektikotita, xorismos
 from pagonis_bim.toixoi.goneies import lorides
 
 Kouti = tuple[float, float, float, float, float, float]
@@ -57,7 +57,7 @@ ZONI: list[Kouti] = [
 ]
 
 
-def ftiaxe(diadromi: Path, *, me_anoigma: bool = False) -> Path:
+def ftiaxe(diadromi: Path, *, me_anoigma: bool = False, anoigma: Kouti | None = None) -> Path:
     f = ifcopenshell.api.project.create_file(version="IFC4X3")
     ergo = ifcopenshell.api.root.create_entity(f, ifc_class="IfcProject", name="TOIX")
     ifcopenshell.api.unit.assign_unit(f)  # mm
@@ -102,6 +102,30 @@ def ftiaxe(diadromi: Path, *, me_anoigma: bool = False) -> Path:
     if me_anoigma:
         zoni2 = toixos("ΖΩΝΗ_ΜΕ_ΑΝΟΙΓΜΑ", ZONI[:2])
         op = ifcopenshell.api.root.create_entity(f, ifc_class="IfcOpeningElement", name="Ο1")
+        if anoigma is not None:
+            ifcopenshell.api.geometry.edit_object_placement(f, product=op)
+            simeia, tri = _mesh([anoigma])
+            cl = f.create_entity("IfcCartesianPointList3D", CoordList=simeia)
+            fs = f.create_entity("IfcTriangulatedFaceSet", Coordinates=cl, Closed=True, CoordIndex=tri)
+            op.Representation = f.create_entity(
+                "IfcProductDefinitionShape",
+                Representations=[
+                    f.create_entity(
+                        "IfcShapeRepresentation",
+                        ContextOfItems=soma,
+                        RepresentationIdentifier="Body",
+                        RepresentationType="Tessellation",
+                        Items=[fs],
+                    )
+                ],
+            )
+            porta = ifcopenshell.api.root.create_entity(f, ifc_class="IfcDoor", name="Π1")
+            f.create_entity(
+                "IfcRelFillsElement",
+                GlobalId=ifcopenshell.guid.new(),
+                RelatingOpeningElement=op,
+                RelatedBuildingElement=porta,
+            )
         f.create_entity(
             "IfcRelVoidsElement",
             GlobalId=ifcopenshell.guid.new(),
@@ -176,11 +200,41 @@ def test_globalid_statheria_kai_deftero_perasma(tmp_path: Path) -> None:
     assert ids(g.arxeio) == ids(a.arxeio) and g.anafora["xorismenoi"] == []
 
 
-def test_toixos_me_anoigma_den_aggizetai(tmp_path: Path) -> None:
+def _parakampsi(a: Any, onoma: str) -> str:
+    return str(next(p for p in a.anafora["parakampsi"] if p["onoma"] == onoma)["aitia"])
+
+
+def test_anoigma_xoris_geometria_den_aggizetai(tmp_path: Path) -> None:
     a = xorismos(ftiaxe(tmp_path, me_anoigma=True), tmp_path / "e.ifc")
-    assert {"onoma": "ΖΩΝΗ_ΜΕ_ΑΝΟΙΓΜΑ", "aitia": "ανοίγματα"}.items() <= next(
-        p for p in a.anafora["parakampsi"] if p["onoma"] == "ΖΩΝΗ_ΜΕ_ΑΝΟΙΓΜΑ"
-    ).items()
+    assert _parakampsi(a, "ΖΩΝΗ_ΜΕ_ΑΝΟΙΓΜΑ").startswith("άνοιγμα χωρίς γεωμετρία")
+    assert [s["onoma"] for s in synektikotita(a.arxeio)] == ["ΖΩΝΗ_ΜΕ_ΑΝΟΙΓΜΑ"]
+
+
+def test_anoigma_ektos_kommation_den_aggizetai(tmp_path: Path) -> None:
+    eisodos = ftiaxe(tmp_path, me_anoigma=True, anoigma=(9000.0, 9000.0, 0.0, 9900.0, 9100.0, 2100.0))
+    a = xorismos(eisodos, tmp_path / "e.ifc")
+    assert _parakampsi(a, "ΖΩΝΗ_ΜΕ_ΑΝΟΙΓΜΑ").startswith("άνοιγμα εκτός κάθε κομματιού")
+    o = a.anafora["ana_orofo"]["01"]
+    assert o["ogkos_meta"] == pytest.approx(o["ogkos_prin"])
+
+
+def test_anoigma_pigainei_sto_meros_tou(tmp_path: Path) -> None:
+    """Πόρτα στον δεύτερο (απομακρυσμένο) τοίχο της ζώνης: το άνοιγμα και το κούφωμα πάνε στο σωστό μέρος."""
+    eisodos = ftiaxe(tmp_path, me_anoigma=True, anoigma=(1000.0, 1990.0, 0.0, 1900.0, 2110.0, 2100.0))
+    assert {s["onoma"] for s in synektikotita(eisodos)} == {"ΕΣΩΤ_ΤΟΙΧΟΠΟΙΙΕΣ_10_1", "ΖΩΝΗ_ΜΕ_ΑΝΟΙΓΜΑ"}
+    a = xorismos(eisodos, tmp_path / "e.ifc")
+    f = ifcopenshell.open(str(a.arxeio))
+    op = f.by_type("IfcOpeningElement")[0]
+    meros = op.VoidsElements[0].RelatingBuildingElement
+    assert meros.Name.startswith("ΖΩΝΗ_ΜΕ_ΑΝΟΙΓΜΑ_") and uel.get_aggregate(meros).Name == "ΖΩΝΗ_ΜΕ_ΑΝΟΙΓΜΑ"
+    ys = np.asarray(meros.Representation.Representations[0].Items[0].Coordinates.CoordList)[:, 1]
+    assert ys.min() == 2000.0  # ο τοίχος στο y = 2000…2100
+    assert op.HasFillings[0].RelatedBuildingElement.Name == "Π1"
+    assert a.anafora["anoigmata"] == [{"anoigma": op.GlobalId, "meros": meros.GlobalId}]
+    assert synektikotita(a.arxeio) == []  # κριτήριο #108: κανένας τοίχος με ασύνδετα κομμάτια
+    logger = ifcopenshell.validate.json_logger()
+    ifcopenshell.validate.validate(str(a.arxeio), logger, express_rules=True)
+    assert logger.statements == []
 
 
 def test_lathi(tmp_path: Path) -> None:

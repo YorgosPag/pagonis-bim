@@ -1,0 +1,117 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pagonis-bim/kagkela_statiki.schema.json",
+  "title": "Στατικός έλεγχος κάγκελων από το IFC (ΚΑΓ-01)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["ekdosi_sxhmatos", "prosarmogeas", "pigi_ifc", "paradoxes", "synopsi", "kagkela", "anafores"],
+  "$defs": {
+    "arithmos": {"type": ["number", "null"]},
+    "plithos": {"type": "integer", "minimum": 0}
+  },
+  "properties": {
+    "ekdosi_sxhmatos": {"const": 1},
+    "prosarmogeas": {"type": "string"},
+    "pigi_ifc": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["arxeio", "bytes", "md5", "sha256", "sxhma", "anatheorisi"],
+      "properties": {
+        "arxeio": {"type": "string"},
+        "bytes": {"type": "integer", "minimum": 0},
+        "md5": {"type": "string", "pattern": "^[0-9a-f]{32}$"},
+        "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "sxhma": {"type": "string"},
+        "anatheorisi": {"type": ["string", "null"]}
+      }
+    },
+    "paradoxes": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["fortio_kn_m", "gamma_q", "gamma_m0", "fy_proepilogi_mpa", "pigi_fortiou"],
+      "properties": {
+        "fortio_kn_m": {"type": "number", "exclusiveMinimum": 0},
+        "gamma_q": {"type": "number"},
+        "gamma_m0": {"type": "number"},
+        "fy_proepilogi_mpa": {"type": "number"},
+        "pigi_fortiou": {"type": "string"}
+      }
+    },
+    "synopsi": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kagkela", "nai", "oxi", "den_elegxthikan", "sfalmata", "proeidopoiiseis"],
+      "properties": {
+        "kagkela": {"$ref": "#/$defs/plithos"},
+        "nai": {"$ref": "#/$defs/plithos"},
+        "oxi": {"$ref": "#/$defs/plithos"},
+        "den_elegxthikan": {"$ref": "#/$defs/plithos"},
+        "sfalmata": {"$ref": "#/$defs/plithos"},
+        "proeidopoiiseis": {"$ref": "#/$defs/plithos"}
+      }
+    },
+    "kagkela": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "global_id", "onoma", "orofos", "typos", "tropos_stirixis", "thermodiakopi", "moxlos_fortiou_m",
+          "platos_epirrois_m", "orthostates", "agkyria", "diatomi", "fy_mpa", "m_ed_knm", "elegxoi", "max_logos",
+          "perithorio", "apotelesma", "evrimata"
+        ],
+        "properties": {
+          "global_id": {"type": "string"},
+          "onoma": {"type": ["string", "null"]},
+          "orofos": {"type": ["string", "null"]},
+          "typos": {"type": ["string", "null"]},
+          "tropos_stirixis": {"type": ["string", "null"]},
+          "thermodiakopi": {"type": ["boolean", "null"]},
+          "moxlos_fortiou_m": {"$ref": "#/$defs/arithmos"},
+          "platos_epirrois_m": {"$ref": "#/$defs/arithmos"},
+          "orthostates": {"$ref": "#/$defs/plithos"},
+          "agkyria": {"$ref": "#/$defs/plithos"},
+          "diatomi": {"type": ["string", "null"]},
+          "fy_mpa": {"$ref": "#/$defs/arithmos"},
+          "m_ed_knm": {"$ref": "#/$defs/arithmos"},
+          "elegxoi": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["elegxos", "drasi", "antoxi", "monada", "logos"],
+              "properties": {
+                "elegxos": {
+                  "enum": [
+                    "orthostatis_kampsi", "profil", "agkyrio_efelkysmos", "agkyrio_diatmisi", "agkyrio_allilepidrasi"
+                  ]
+                },
+                "drasi": {"type": "number", "minimum": 0},
+                "antoxi": {"type": "number", "exclusiveMinimum": 0},
+                "monada": {"enum": ["kNm", "kNm/m", "kN", "-"]},
+                "logos": {"type": "number", "minimum": 0}
+              }
+            }
+          },
+          "max_logos": {"$ref": "#/$defs/arithmos"},
+          "perithorio": {"$ref": "#/$defs/arithmos"},
+          "apotelesma": {"enum": ["nai", "oxi", "den_elegxthike"]},
+          "evrimata": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["kodikos", "varytita", "keimeno"],
+              "properties": {
+                "kodikos": {"type": "string", "pattern": "^STAT-[A-Z-]+$"},
+                "varytita": {"enum": ["sfalma", "proeidopoiisi"]},
+                "keimeno": {"type": "string"}
+              }
+            }
+          }
+        }
+      }
+    },
+    "anafores": {"type": "array", "items": {"type": "string"}}
+  }
+}

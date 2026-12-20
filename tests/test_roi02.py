@@ -10,7 +10,7 @@ RIZA = Path(__file__).resolve().parents[1]
 
 def test_rythmiseis_synedrias_lorida_a() -> None:
     s = json.loads((RIZA / ".claude" / "settings.json").read_text(encoding="utf-8"))
-    assert s["autoCompactWindow"] == 100000  # ΡΟΗ-03: οικονομία (το ελάχιστο)
+    assert s["autoCompactWindow"] == 200000  # ΡΟΗ-03: οικονομία (#137: 200000)
     assert s["model"] == "sonnet"
     (omada,) = s["hooks"]["SessionStart"]
     assert sorted(omada["matcher"].split("|")) == ["clear", "compact", "resume", "startup"]

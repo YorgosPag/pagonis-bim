@@ -1,0 +1,106 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/YorgosPag/pagonis-bim/pigi/eggrafi.schema.json",
+  "title": "Εγγραφή τεκμηρίου ενός επίσημου εγγράφου (mitroo/piges/<kwdikos>.json, ΠΗΓ-01)",
+  "description": "Για κάθε επίσημο έγγραφο: το πλήρες κείμενο από τον φορέα ΚΑΙ η πράξη ισχύος από το Εθνικό Τυπογραφείο (ή ρητά «δεν δημοσιεύθηκε σε ΦΕΚ»). Για κάθε αρχείο: URL, ώρα λήψης UTC, μέγεθος, sha256, αντίγραφο εκτός git και στιγμιότυπο Wayback (ή η αιτία που απέτυχε). ISO 15489-1:2016 (αυθεντικότητα, ακεραιότητα), ISO 14721 (fixity με hash).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["kwdikos", "titlos", "foreas", "ekdosi", "egkrisi_lipsis", "keimeno", "praxi_isxyos", "elegxoi"],
+  "properties": {
+    "kwdikos": {"type": "string", "pattern": "^[A-Z0-9Α-Ω][A-Z0-9Α-Ω._-]*$", "description": "π.χ. ΤΟΤΕΕ-2412-86· και όνομα του αρχείου"},
+    "titlos": {"$ref": "#/$defs/keimeno"},
+    "foreas": {"$ref": "#/$defs/keimeno"},
+    "ekdosi": {"type": ["string", "null"], "minLength": 1, "description": "έκδοση / αριθμός, null αν δεν έχει"},
+    "egkrisi_lipsis": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["apo", "anafora"],
+      "properties": {
+        "apo": {"$ref": "#/$defs/keimeno"},
+        "anafora": {"$ref": "#/$defs/keimeno", "description": "πού δόθηκε η έγκριση (π.χ. σχόλιο εισιτηρίου)"}
+      }
+    },
+    "keimeno": {"$ref": "#/$defs/arxeio", "description": "το πλήρες κείμενο από τον φορέα που το εκδίδει"},
+    "praxi_isxyos": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["fek", "arxeio"],
+          "properties": {
+            "fek": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["arithmos", "teuxos", "imerominia"],
+              "properties": {
+                "arithmos": {"$ref": "#/$defs/keimeno"},
+                "teuxos": {"$ref": "#/$defs/keimeno"},
+                "imerominia": {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"}
+              }
+            },
+            "arxeio": {"$ref": "#/$defs/arxeio"}
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["den_fek", "pou_vrethike"],
+          "properties": {
+            "den_fek": {"const": "δεν δημοσιεύθηκε σε ΦΕΚ"},
+            "pou_vrethike": {"$ref": "#/$defs/keimeno"}
+          }
+        }
+      ]
+    },
+    "elegxoi": {
+      "type": "array",
+      "description": "περιοδικοί έλεγχοι (ίδιο URL, σύγκριση sha256)· μόνο προσθήκη, ποτέ σβήσιμο",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["pote_utc", "url", "apotelesma"],
+        "properties": {
+          "pote_utc": {"$ref": "#/$defs/utc"},
+          "url": {"$ref": "#/$defs/url"},
+          "apotelesma": {"enum": ["idio", "allaxe", "xathike"]},
+          "sha256": {"$ref": "#/$defs/sha256"}
+        }
+      }
+    }
+  },
+  "$defs": {
+    "keimeno": {"type": "string", "minLength": 1},
+    "url": {"type": "string", "pattern": "^https://[^\\s/]+/\\S*$"},
+    "utc": {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"},
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "arxeio": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["url", "lifthike_utc", "megethos", "sha256", "antigrafo", "wayback"],
+      "properties": {
+        "url": {"$ref": "#/$defs/url"},
+        "lifthike_utc": {"$ref": "#/$defs/utc"},
+        "megethos": {"type": "integer", "minimum": 1},
+        "sha256": {"$ref": "#/$defs/sha256"},
+        "antigrafo": {"$ref": "#/$defs/keimeno", "description": "σχετική διαδρομή του αντιγράφου στα δεδομένα του γραφείου (όχι στο git)"},
+        "wayback": {
+          "description": "στιγμιότυπο Internet Archive, ή η αιτία που απέτυχε: ποτέ σιωπή",
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["url"],
+              "properties": {"url": {"type": "string", "pattern": "^https://web\\.archive\\.org/web/[0-9]{14}/\\S+$"}}
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["sfalma"],
+              "properties": {"sfalma": {"$ref": "#/$defs/keimeno"}}
+            }
+          ]
+        }
+      }
+    }
+  }
+}

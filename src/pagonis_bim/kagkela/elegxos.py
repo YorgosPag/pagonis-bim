@@ -257,25 +257,30 @@ def _epifaneies(aktines: _Aktines, k: _Kommati) -> list[float]:
     return ap
 
 
-def _mst_megisto(kalymata: list[Any]) -> tuple[float | None, int]:
-    """Μέγιστη ακμή του ελάχιστου γεννητικού δέντρου (Prim) με καθαρή απόσταση κάτοψης· (τιμή, πλήθος)."""
+def _mst_megisto(kalymata: list[Any]) -> tuple[float | None, int, float | None]:
+    """Μέγιστη ακμή του ελάχιστου γεννητικού δέντρου (Prim) με καθαρή απόσταση κάτοψης.
+
+    (μέγιστο κενό εντός τμήματος, πλήθος, μεγαλύτερο κενό πάνω από TMIMA_M ή None)."""
     n = len(kalymata)
     if n < 2:
-        return None, n
+        return None, n, None
     apost = np.array([[kalymata[i].distance(kalymata[j]) if i != j else 0.0 for j in range(n)] for i in range(n)])
     mesa = np.zeros(n, dtype=bool)
     mesa[0] = True
     kalytero = apost[0].copy()
     megisto = 0.0
+    anamesa: float | None = None
     for _ in range(n - 1):
         kalytero_exo = np.where(mesa, np.inf, kalytero)
         j = int(np.argmin(kalytero_exo))
         akmi = float(kalytero_exo[j])
         if akmi <= TMIMA_M:  # μεγαλύτερη ακμή = χωριστό τμήμα (π.χ. δύο πλευρές εξώστη), όχι κενό
             megisto = max(megisto, akmi)
+        else:
+            anamesa = akmi if anamesa is None else max(anamesa, akmi)
         mesa[j] = True
         kalytero = np.minimum(kalytero, apost[j])
-    return megisto, n
+    return megisto, n, anamesa
 
 
 def _gonies(oriz: list[_Kommati]) -> list[str]:
@@ -438,10 +443,18 @@ def _elegxos_kagkelou(
     if orofos is not None and orofos.id() in ffl:
         g["ypsos_apo_ffl_m"] = _m(zmax - ffl[orofos.id()])
     plirosi = [k.kalyma for k in kommatia if k.eidos in ("katakoryfo", "plirosi")]
-    keno, plithos = _mst_megisto(plirosi)
+    keno, plithos, keno_tmimaton = _mst_megisto(plirosi)
     g["keno_plirosis_max_m"] = _m(keno)
     if asfaleia and keno is not None and keno > KENO_MAX_M + 1e-6:
         _evrima(evrimata, "KAG-KENO-RAVDON", "sfalma", f"καθαρό κενό πλήρωσης {keno * 100:.1f} εκ. > 10 εκ.")
+    if asfaleia and keno_tmimaton is not None:
+        _evrima(
+            evrimata,
+            "KAG-TMIMA",
+            "proeidopoiisi",
+            f"κενό {keno_tmimaton * 100:.0f} εκ. > {TMIMA_M * 100:.0f} εκ. ανάμεσα σε τμήματα πλήρωσης: "
+            "δεν ελέγχεται ως κενό ράβδων· έλεγξε αν είναι χωριστά τμήματα ή λείπουν ράβδοι",
+        )
     if asfaleia and plithos == 0 and oriz:
         _evrima(evrimata, "KAG-XORIS-PLIROSI", "proeidopoiisi", "χωρίς ράβδους ή γυαλί: δεν ελέγχεται κενό πλήρωσης")
     for keimeno in _gonies(oriz):

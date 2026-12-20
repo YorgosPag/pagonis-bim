@@ -157,11 +157,21 @@ def test_kagkelo_dyo_tmimaton_xoris_psevdo_keno(tmp_path: Path) -> None:
     koutia = kagkelo(x0=0.0, x1=1.5) + kagkelo(x0=2.9, x1=4.4)
     g = _ena(tmp_path, koutia)
     assert "KAG-KENO-RAVDON" not in _evr(g)
+    assert "KAG-TMIMA" in _evr(g)  # το μεγάλο κενό δεν χάνεται σιωπηλά: προειδοποίηση
     assert g["keno_plirosis_max_m"] == pytest.approx(0.088)
     # πραγματικό κενό μέσα σε τμήμα εξακολουθεί να πιάνεται
     (tmp_path / "b").mkdir()
     g2 = _ena(tmp_path / "b", [k for i, k in enumerate(koutia) if i != 5])
     assert "KAG-KENO-RAVDON" in _evr(g2)
+
+
+def test_keno_panw_apo_0_55_den_vgainei_kathario(tmp_path: Path) -> None:
+    """Λείπουν 5 ράβδοι στη σειρά: κενό > 0,55 μ. δεν είναι καθαρό αλλά προειδοποίηση KAG-TMIMA."""
+    koutia = kagkelo(x0=0.0, x1=1.5)
+    g = _ena(tmp_path, [k for i, k in enumerate(koutia) if i not in (4, 5, 6, 7, 8)])
+    assert "KAG-TMIMA" in _evr(g)
+    (tmp_path / "ok").mkdir()
+    assert "KAG-TMIMA" not in _evr(_ena(tmp_path / "ok", koutia))
 
 
 def test_xamilo_kagkelo(tmp_path: Path) -> None:

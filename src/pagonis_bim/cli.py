@@ -42,6 +42,7 @@ from .keluphos import exagogi as keluphos_exagogi
 from .keluphos import grapse as keluphos_grapse
 from .koufomata import exagogi as koufomata_exagogi
 from .koufomata import grapse as koufomata_grapse
+from .limnasmata import ELAXISTI_KLISI_PCT as LIM_ELAXISTI_KLISI
 from .limnasmata import exagogi as limnasmata_exagogi
 from .limnasmata import grapse as limnasmata_grapse
 from .mitroo.apothiki import FAKELOS_PROEPILOGI as MITROO_PROEPILOGI
@@ -401,7 +402,9 @@ def kataskevi_parser() -> argparse.ArgumentParser:
     li = sub.add_parser("limnasmata", help="κλίσεις και λιμνάσματα εκτεθειμένων επιφανειών από το IFC (ΛΙΜ-01)")
     li.add_argument("ifc", help="το μοντέλο (.ifc)")
     li.add_argument("exodos", help="φάκελος εξόδου (ποτέ κάτω από public)")
-    li.add_argument("--elaxisti-klisi", type=float, default=1.5, help="ελάχιστη κλίση σε %% (προεπιλογή 1,5)")
+    li.add_argument(
+        "--elaxisti-klisi", type=float, default=LIM_ELAXISTI_KLISI, help="ελάχιστη κλίση σε %% (προεπιλογή 2, Κ-105)"
+    )
     li.add_argument("--anatheorisi", help="π.χ. P03 (γράφεται στο pigi_ifc)")
     li.set_defaults(synartisi=_limnasmata)
     t = sub.add_parser("tomi", help="κατακόρυφη τομή IFC → DXF / SVG / JSON, layers Κ-036 (ΤΟΜ-02.1)")

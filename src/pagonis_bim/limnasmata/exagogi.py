@@ -35,8 +35,9 @@ EKDOSI_SXHMATOS = 1
 PROSARMOGEAS = "pagonis_bim.limnasmata 1.0"
 ARXEIO = "limnasmata.json"
 SXHMA = "limnasmata.schema.json"
-ELAXISTI_KLISI_PCT = 1.5  # τυπικά 1,5–2 % (ΛΙΜ-01)· η τιμή με πηγή θα έρθει από το μητρώο (ΠΗΓ-01)
-PIGI_KLISIS = "ΛΙΜ-01 (προεπιλογή 1,5 %, εκκρεμεί κανόνας μητρώου με πηγή ΠΗΓ-01)"
+ANOXI_KLISIS_PCT = 1e-6  # ανοχή κινητής υποδιαστολής: κλίση ακριβώς στο όριο (π.χ. 2,0 %) δεν είναι εύρημα
+ELAXISTI_KLISI_PCT = 2.0  # Κ-105 σημ. 1: ρύσεις ≥ 2 % στη μελέτη (DIN 18531, Flachdachrichtlinie §2.2)
+PIGI_KLISIS = "Κ-105 σημ. 1 · DIN 18531 / Flachdachrichtlinie §2.2 (μελέτη ≥ 2 %· έργο ≥ 1:80 κατά BS 6229 §4.4)"
 ORIO_GONIAS = 45.0
 _APAGOREYMENOS_FAKELOS = "public"
 _ZEPS = 1e-7
@@ -116,7 +117,10 @@ def analysi_trigonon(
 
     # κλίση
     xamili = [
-        i for i in pano if math.sqrt(max(0.0, 1 - pliroforia[i][0] ** 2)) / pliroforia[i][0] * 100 < elaxisti_klisi_pct
+        i
+        for i in pano
+        if math.sqrt(max(0.0, 1 - pliroforia[i][0] ** 2)) / pliroforia[i][0] * 100
+        < elaxisti_klisi_pct - ANOXI_KLISIS_PCT
     ]
     klisi = None
     if xamili:

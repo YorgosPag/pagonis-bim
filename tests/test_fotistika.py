@@ -247,6 +247,19 @@ def test_pigi_apo_typo_me_mapped_item_sto_stoixeio(tmp_path: Path) -> None:
     assert g["thermokrasia_k"] == 3000.0
 
 
+def test_xoris_pigi_fotos_leipei_roi(tmp_path: Path) -> None:
+    """#120: τη ροή δεν την ελέγχει το IDS (D08)· φωτιστικό χωρίς IfcLightSourceGoniometric βγάζει FOT-LEIPEI roi_lm."""
+    f = ifcopenshell.open(str(ftiaxe(tmp_path)))
+    typos = f.by_type("IfcLightFixtureType")[0]
+    typos.RepresentationMaps = None
+    p = tmp_path / "xoris_pigi.ifc"
+    f.write(str(p))
+    d = exagogi(p).dedomena
+    g = next(x for x in d["fotistika"] if x["kodikos"] == "Φ-01")
+    assert g["roi_lm"] is None and g["thermokrasia_k"] is None and g["isxys_w"] == 12.0
+    assert f"FOT-LEIPEI {g['global_id']}: κενά πεδία roi_lm" in d["anafores"]
+
+
 def test_xoros_apo_referenced_in_structures(tmp_path: Path) -> None:
     """#117: φωτιστικό στον όροφο, με αναφορά (IfcRelReferencedInSpatialStructure) στον εξώστη: ο χώρος βρίσκεται."""
     f = ifcopenshell.open(str(ftiaxe(tmp_path)))

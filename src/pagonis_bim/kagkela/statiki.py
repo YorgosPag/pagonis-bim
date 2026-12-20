@@ -1,7 +1,16 @@
 """ΚΑΓ-01 (#110): στατικός έλεγχος κάγκελων από το IFC → JSON + Markdown. Μόνο ανάγνωση.
 
-Φορτίο: οριζόντιο γραμμικό φορτίο στην κουπαστή q (προεπιλογή 0,74 kN/μ: Κτιριοδομικός άρθρο 13, 75 kp/μ·
-EN 1991-1-1 §6.4, Πίνακας 6.12), συντελεστής γQ = 1,5 (EN 1990). Ο ορθοστάτης είναι πρόβολος από τη βάση του.
+Προκαταρκτικός έλεγχος· δεν αντικαθιστά τη στατική μελέτη του αρμόδιου μηχανικού.
+
+Φορτίο: οριζόντιο γραμμικό φορτίο στην κουπαστή q_k = max(0,74 kN/μ, Πίνακας 6.12 της κατηγορίας χρήσης):
+Κτιριοδομικός άρθρο 13 §5 (ΦΕΚ 3985/Β/22-6-2023, 75 kp/μ) και EN 1991-1-1 §6.4, Πίνακας 6.12 (ελληνικές τιμές,
+ΦΕΚ 2692/Β/2008). Κατηγορία από ``PGH_Κάγκελο.ΚατηγορίαΧρήσης`` ή από την παράμετρο (προεπιλογή A, κατοικία).
+Συντελεστής γQ = 1,5 (EN 1990). Ο ορθοστάτης είναι πρόβολος από τη βάση του, με μοχλοβραχίονα το πραγματικό ύψος
+της κουπαστής από τη στάθμη στήριξης (συντηρητικά ως προς το όριο 1,10 μ του Κτιριοδομικού).
+
+Μονάδες: τα μήκη του ``PGH_Κάγκελο`` γράφονται ως ``IfcLengthMeasure`` / ``IfcPositiveLengthMeasure``, οι δυνάμεις
+ως ``IfcForceMeasure``, οι ροπές ανά μέτρο ως ``IfcLinearMomentMeasure``· ``IfcReal`` ή τιμή εκτός λογικών ορίων
+(a, H, e) δίνει ``STAT-MONADA`` και «δεν ελέγχθηκε».
 
 Ανά ``IfcRailing`` διαβάζονται (το στοιχείο υπερισχύει του τύπου ``IfcRailingType``):
 
@@ -18,14 +27,16 @@ EN 1991-1-1 §6.4, Πίνακας 6.12), συντελεστής γQ = 1,5 (EN 19
 Ορθοστάτες: μέρη ``IfcMember.POST`` (``IfcRelAggregates``, σε οποιοδήποτε βάθος). Διατομή από την
 ``IfcExtrudedAreaSolid`` του σώματος (ορθογωνική / κοίλη ορθογωνική / κυκλική / κοίλη κυκλική)· W_el = η μικρότερη
 από τους δύο άξονες (ο προσανατολισμός δεν ελέγχεται, άρα συντηρητικά). Ποιότητα χάλυβα από
-``Pset_MaterialSteel.YieldStress`` ή από το όνομα του υλικού (S235 / S275 / S355 …)· αλλιώς S235 με προειδοποίηση.
+``Pset_MaterialSteel.YieldStress`` ή από το όνομα του υλικού (S235 / S275 / S355 …)· αλλιώς σφάλμα ``STAT-YLIKO``
+και «δεν ελέγχθηκε» (π.χ. αλουμίνιο: δεν υποτίθεται χάλυβας).
 Αγκύρια: ``IfcMechanicalFastener.ANCHORBOLT`` μέσα στο κάγκελο ή στους ορθοστάτες του.
 
 Έλεγχοι (λόγος εκμετάλλευσης η = δράση / αντοχή, «ναι» όταν όλα η ≤ 1, περιθώριο = 1 − max η):
 
 * ορθοστάτης: M_Ed = γQ·q·a·H ≤ M_Rd = W_el·fy/γM0 (ελαστικά, γM0 = 1,0)·
-* αγκύρια (εκτός PAKTOSI): n ανά στήριξη, σε εφελκυσμό n_t = max(1, n // 2) (μία σειρά στο GYALI_U)·
-  N_Ed = M_Ed / (e·n_t), V_Ed = γQ·q·a / n· αλληλεπίδραση (N/N_Rd)^1,5 + (V/V_Rd)^1,5 ≤ 1 (EN 1992-4 §7.2.3)·
+* αγκύρια (εκτός PAKTOSI): n = τα λιγότερα ανά ορθοστάτη, σε εφελκυσμό n_t = max(1, n // 2) (μία σειρά στο
+  GYALI_U)· N_Ed = M_Ed / (e·n_t) (+ γQ·q·a / n στο PLAI, όπου το φορτίο τραβά αξονικά), V_Ed = γQ·q·a / n·
+  αλληλεπίδραση (N/N_Rd)^1,5 + (V/V_Rd)^1,5 ≤ 1 (EN 1992-4 §7.2.3)·
 * GYALI_U: προφίλ M_Ed = γQ·q·H ανά μέτρο ≤ ΡοπήΑντοχήςΠροφίλ· το γυαλί δεν ελέγχεται εδώ (EN 16612)·
 * PAKTOSI: χωρίς αγκύρια· η πάκτωση ελέγχεται από τη στατική μελέτη (προειδοποίηση).
 
@@ -59,10 +70,43 @@ SXHMA = "kagkela_statiki.schema.json"
 _APAGOREYMENOS_FAKELOS = "public"
 
 PSET = "PGH_Κάγκελο"
-FORTIO_KN_M = 0.74  # Κτιριοδομικός άρθρο 13: 75 kp/μ· EN 1991-1-1 Πίνακας 6.12
+FORTIO_KTIRIODOMIKOS_KN_M = 0.74  # Κτιριοδομικός άρθρο 13 §5: 75 kp/μ
+# EN 1991-1-1 Πίνακας 6.12, ελληνικές τιμές (ΦΕΚ 2692/Β/2008)· E: ελάχιστο· F, G: Παράρτημα B (εκτός)
+PINAKAS_6_12: dict[str, float] = {
+    "A": 0.5,
+    "B": 0.5,
+    "C1": 0.5,
+    "C2": 1.0,
+    "C3": 1.0,
+    "C4": 1.0,
+    "D": 1.0,
+    "C5": 3.0,
+    "E": 2.0,
+}
+KATIGORIA_PROEPILOGI = "A"
+PIGI_FORTIOU = (
+    "q_k = max(Κτιριοδομικός άρθρο 13 §5, ΥΠΕΝ/ΔΑΟΚΑ/66006/2360/2023, ΦΕΚ 3985/Β/22-6-2023: 75 kp/μ ≈ 0,74 kN/μ · "
+    "EN 1991-1-1 §6.4 Πίνακας 6.12 ανά κατηγορία χρήσης, ελληνικές τιμές ΦΕΚ 2692/Β/2008)"
+)
+SIMEIOSEIS = (
+    "Ο έλεγχος είναι προκαταρκτικός· δεν αντικαθιστά τη στατική μελέτη του αρμόδιου μηχανικού.",
+    "PANW: το ύψος μετριέται από το τελικό δάπεδο· ο μοχλοβραχίονας ως τη στήριξη υποεκτιμάται κατά 5–7 %.",
+    "Οι ακτίνες των γωνιών της κοίλης διατομής αγνοούνται: η ροπή αδράνειας υπερεκτιμάται κατά 2–5 %.",
+    "Δεν ελέγχονται η τάξη διατομής και το βέλος.",
+    "Δεν λαμβάνεται υπόψη η μόχλευση (prying) της πλάκας βάσης στα αγκύρια.",
+    "PLAI: το V_Ed = γQ·q·a / n κρατιέται συντηρητικά, αντί για το ίδιο βάρος που δεν μοντελοποιείται.",
+)
 GAMMA_Q = 1.5
 GAMMA_M0 = 1.0
-FY_PROEPILOGI_MPA = 235.0
+ORIA_ORTHOSTATES_M = (0.3, 3.0)
+ORIA_AGKYRIA_GYALI_M = (0.05, 1.0)
+ORIA_YPSOUS_M = (0.5, 1.6)
+ORIA_E_M = (0.02, 0.5)
+_DEKTOI_TYPOI: dict[str, tuple[str, ...]] = {
+    "mikos": ("IfcLengthMeasure", "IfcPositiveLengthMeasure"),
+    "dynami": ("IfcForceMeasure",),
+    "ropi": ("IfcLinearMomentMeasure",),
+}
 TROPOI = ("PLAI", "PANW", "TOIXIO", "GYALI_U", "PAKTOSI")
 _ME_AGKYRIA = ("PLAI", "PANW", "TOIXIO", "GYALI_U")
 _POIOTITA = re.compile(r"\bS\s?(235|275|355|420|460)\b", re.IGNORECASE)
@@ -192,6 +236,25 @@ def _yliko(el: Any, m: _Monades) -> tuple[float | None, str | None]:
     return None, None
 
 
+def _idiotites(el: Any, onoma_pset: str) -> dict[str, Any]:
+    """{όνομα: NominalValue} από το pset του τύπου και μετά του στοιχείου (το στοιχείο υπερισχύει)."""
+    psets: list[Any] = []
+    typos = uel.get_type(el)
+    if typos is not None:
+        psets.extend(ps for ps in (typos.HasPropertySets or ()) if ps.is_a("IfcPropertySet"))
+    for rel in getattr(el, "IsDefinedBy", ()) or ():
+        if rel.is_a("IfcRelDefinesByProperties") and rel.RelatingPropertyDefinition.is_a("IfcPropertySet"):
+            psets.append(rel.RelatingPropertyDefinition)
+    timi: dict[str, Any] = {}
+    for ps in psets:
+        if ps.Name != onoma_pset:
+            continue
+        for idiotita in ps.HasProperties or ():
+            if idiotita.is_a("IfcPropertySingleValue") and idiotita.NominalValue is not None:
+                timi[idiotita.Name] = idiotita.NominalValue
+    return timi
+
+
 def _evrima(evrimata: list[dict[str, str]], kodikos: str, varytita: str, keimeno: str) -> None:
     evrimata.append({"kodikos": kodikos, "varytita": varytita, "keimeno": keimeno})
 
@@ -206,28 +269,66 @@ def _eleg(onoma: str, drasi: float, antoxi: float, monada: str) -> dict[str, Any
     }
 
 
-def _kagkelo(r: Any, q_kn_m: float, m: _Monades) -> dict[str, Any]:
+def fortio(katigoria: str) -> tuple[float, str]:
+    """(q_k kN/μ, ποια πηγή κυβερνά) = max(Κτιριοδομικός 0,74 · EN 1991-1-1 Πίνακας 6.12 της κατηγορίας)."""
+    q_pinaka = PINAKAS_6_12[katigoria]
+    if q_pinaka > FORTIO_KTIRIODOMIKOS_KN_M:
+        return q_pinaka, f"EN 1991-1-1 Πίνακας 6.12, κατηγορία {katigoria} (ΦΕΚ 2692/Β/2008)"
+    return FORTIO_KTIRIODOMIKOS_KN_M, "Κτιριοδομικός άρθρο 13 §5 (ΦΕΚ 3985/Β/22-6-2023)"
+
+
+def _kagkelo(r: Any, katigoria_proepilogi: str, m: _Monades) -> dict[str, Any]:
     evrimata: list[dict[str, str]] = []
     psets = uel.get_psets(r)  # και του τύπου· το στοιχείο υπερισχύει
     pgh = psets.get(PSET, {})
+    pgh_typoi = _idiotites(r, PSET)
+    koina_typoi = _idiotites(r, "Pset_RailingCommon")
     typos = uel.get_type(r)
     orofos = orofos_tou(r)
     meri = _meri(r)
     orthostates = [e for e in meri if e.is_a("IfcMember") and uel.get_predefined_type(e) == "POST"]
     agkyria = [e for e in meri if e.is_a("IfcMechanicalFastener") and uel.get_predefined_type(e) == "ANCHORBOLT"]
+    lathos_monadas: set[str] = set()
 
-    def mikos(onoma: str) -> float | None:
-        x = _arithmos(pgh.get(onoma))
-        return None if x is None or x <= 0 else x * m.mikos
+    def metro(onoma: str, eidos: str, oria: tuple[float, float] | None = None, pigi: str = PSET) -> float | None:
+        """Τιμή με μονάδα (μήκος → m, δύναμη → kN, ροπή ανά μέτρο → kNm/m). IfcReal κ.λπ. → STAT-MONADA."""
+        nominal = (koina_typoi if pigi == "Pset_RailingCommon" else pgh_typoi).get(onoma)
+        if nominal is None:
+            return None
+        dektoi = _DEKTOI_TYPOI[eidos]
+        if nominal.is_a() not in dektoi:
+            lathos_monadas.add(onoma)
+            _evrima(
+                evrimata,
+                "STAT-MONADA",
+                "sfalma",
+                f"{pigi}.{onoma}: {nominal.is_a()} χωρίς μονάδα· γράψε το ως {' / '.join(dektoi)}",
+            )
+            return None
+        x = _arithmos(nominal.wrappedValue)
+        if x is None or x <= 0:
+            return None
+        klimaka = {"mikos": m.mikos, "dynami": m.dynami / 1000, "ropi": m.ropi_ana_m / 1000}[eidos]
+        x *= klimaka
+        if oria is not None and not oria[0] <= x <= oria[1]:
+            lathos_monadas.add(onoma)
+            _evrima(
+                evrimata,
+                "STAT-MONADA",
+                "sfalma",
+                f"{pigi}.{onoma} = {x:.4g} m, εκτός λογικών ορίων {oria[0]:g}–{oria[1]:g} m: έλεγξε τις μονάδες",
+            )
+            return None
+        return x
 
-    def dynami(onoma: str) -> float | None:
-        x = _arithmos(pgh.get(onoma))
-        return None if x is None or x <= 0 else x * m.dynami / 1000  # kN
+    def leipei(onoma: str, kodikos: str, keimeno: str) -> None:
+        if onoma not in lathos_monadas:  # το STAT-MONADA το έχει ήδη πει
+            _evrima(evrimata, kodikos, "sfalma", keimeno)
 
     tropos = pgh.get("ΤρόποςΣτήριξης")
     tropos = str(tropos).strip().upper() if tropos is not None else None
-    ypsos = _arithmos(psets.get("Pset_RailingCommon", {}).get("Height"))
-    moxlos = mikos("ΜοχλοβραχίοναςΦορτίου") or (None if ypsos is None or ypsos <= 0 else ypsos * m.mikos)
+    katigoria_ifc = pgh.get("ΚατηγορίαΧρήσης")
+    katigoria = str(katigoria_ifc).strip().upper() if katigoria_ifc is not None else katigoria_proepilogi
     thermodiakopi = pgh.get("Θερμοδιακοπή")
     g: dict[str, Any] = {
         "global_id": r.GlobalId,
@@ -236,7 +337,10 @@ def _kagkelo(r: Any, q_kn_m: float, m: _Monades) -> dict[str, Any]:
         "typos": None if typos is None else (typos.Name or typos.GlobalId),
         "tropos_stirixis": tropos,
         "thermodiakopi": thermodiakopi if isinstance(thermodiakopi, bool) else None,
-        "moxlos_fortiou_m": _str(moxlos),
+        "katigoria": katigoria,
+        "fortio_kn_m": None,
+        "fortio_kyvernai": None,
+        "moxlos_fortiou_m": None,
         "platos_epirrois_m": None,
         "orthostates": len(orthostates),
         "agkyria": len(agkyria),
@@ -249,9 +353,26 @@ def _kagkelo(r: Any, q_kn_m: float, m: _Monades) -> dict[str, Any]:
         "apotelesma": "den_elegxthike",
         "evrimata": evrimata,
     }
+
+    def telos() -> dict[str, Any]:
+        evrimata.sort(key=lambda x: (x["kodikos"], x["keimeno"]))
+        return g
+
     if uel.get_predefined_type(r) == "HANDRAIL":  # και από τον τύπο
         _evrima(evrimata, "STAT-KOUPASTI", "proeidopoiisi", "κουπαστή σκάλας (HANDRAIL): εκτός ελέγχου κάγκελου")
-        return g
+        return telos()
+    if katigoria not in PINAKAS_6_12:
+        _evrima(
+            evrimata,
+            "STAT-KATIGORIA",
+            "sfalma",
+            f"άγνωστη {PSET}.ΚατηγορίαΧρήσης ({katigoria}): μία από {', '.join(PINAKAS_6_12)} "
+            "(F, G: EN 1991-1-1 Παράρτημα B, στατική μελέτη)",
+        )
+        return telos()
+    q_k, kyvernai = fortio(katigoria)
+    g["fortio_kn_m"] = _str(q_k)
+    g["fortio_kyvernai"] = kyvernai
     if tropos not in TROPOI:
         _evrima(
             evrimata,
@@ -260,11 +381,17 @@ def _kagkelo(r: Any, q_kn_m: float, m: _Monades) -> dict[str, Any]:
             f"λείπει ή είναι άγνωστο το {PSET}.ΤρόποςΣτήριξης ({tropos}): "
             f"ένα από {', '.join(TROPOI)} στο IfcRailingType",
         )
-        return g
+        return telos()
+    moxlos_plai = metro("ΜοχλοβραχίοναςΦορτίου", "mikos", ORIA_YPSOUS_M)
+    moxlos = moxlos_plai or metro("Height", "mikos", ORIA_YPSOUS_M, pigi="Pset_RailingCommon")
+    g["moxlos_fortiou_m"] = _str(moxlos)
     if moxlos is None:
-        _evrima(evrimata, "STAT-YPSOS", "sfalma", "λείπει το Pset_RailingCommon.Height (μοχλοβραχίονας του φορτίου)")
-        return g
-    if tropos == "PLAI" and mikos("ΜοχλοβραχίοναςΦορτίου") is None:
+        if not lathos_monadas & {"Height", "ΜοχλοβραχίοναςΦορτίου"}:
+            _evrima(
+                evrimata, "STAT-YPSOS", "sfalma", "λείπει το Pset_RailingCommon.Height (μοχλοβραχίονας του φορτίου)"
+            )
+        return telos()
+    if tropos == "PLAI" and moxlos_plai is None:
         _evrima(
             evrimata,
             "STAT-MOXLOS-PLAI",
@@ -273,26 +400,29 @@ def _kagkelo(r: Any, q_kn_m: float, m: _Monades) -> dict[str, Any]:
             "ως την κάτω στήριξη",
         )
     gyali = tropos == "GYALI_U"
-    a = mikos("ΑπόστασηΑγκυρίων" if gyali else "ΑπόστασηΟρθοστατών")
+    onoma_a = "ΑπόστασηΑγκυρίων" if gyali else "ΑπόστασηΟρθοστατών"
+    a = metro(onoma_a, "mikos", ORIA_AGKYRIA_GYALI_M if gyali else ORIA_ORTHOSTATES_M)
     if a is None:
-        onoma = "ΑπόστασηΑγκυρίων" if gyali else "ΑπόστασηΟρθοστατών"
-        _evrima(evrimata, "STAT-APOSTASI", "sfalma", f"λείπει το {PSET}.{onoma} (πλάτος επιρροής)")
-        return g
+        leipei(onoma_a, "STAT-APOSTASI", f"λείπει το {PSET}.{onoma_a} (πλάτος επιρροής)")
+        return telos()
     g["platos_epirrois_m"] = _str(a)
-    q = GAMMA_Q * q_kn_m  # kN/m σχεδιασμού
+    q = GAMMA_Q * q_k  # kN/m σχεδιασμού
     m_ed = q * a * moxlos  # kNm ανά ορθοστάτη / σταθμό αγκυρίων
     g["m_ed_knm"] = _str(m_ed)
     elegxoi: list[dict[str, Any]] = []
     ellipeis = False
     if gyali:
         _evrima(evrimata, "STAT-GYALI", "proeidopoiisi", "το γυαλί δεν ελέγχεται εδώ (EN 16612 / στατική μελέτη)")
-        m_rd_profil = _arithmos(pgh.get("ΡοπήΑντοχήςΠροφίλ"))
-        if m_rd_profil is None or m_rd_profil <= 0:
-            keimeno = f"λείπει το {PSET}.ΡοπήΑντοχήςΠροφίλ (ανά μέτρο, από τον κατασκευαστή)"
-            _evrima(evrimata, "STAT-PROFIL", "sfalma", keimeno)
+        m_rd_profil = metro("ΡοπήΑντοχήςΠροφίλ", "ropi")
+        if m_rd_profil is None:
+            leipei(
+                "ΡοπήΑντοχήςΠροφίλ",
+                "STAT-PROFIL",
+                f"λείπει το {PSET}.ΡοπήΑντοχήςΠροφίλ (ανά μέτρο, από τον κατασκευαστή)",
+            )
             ellipeis = True
         else:
-            elegxoi.append(_eleg("profil", q * moxlos, m_rd_profil * m.ropi_ana_m / 1000, "kNm/m"))
+            elegxoi.append(_eleg("profil", q * moxlos, m_rd_profil, "kNm/m"))
     else:
         if not orthostates:
             _evrima(evrimata, "STAT-ORTHOSTATES", "sfalma", "χωρίς ορθοστάτες IfcMember.POST: δεν ελέγχεται η κάμψη")
@@ -313,18 +443,19 @@ def _kagkelo(r: Any, q_kn_m: float, m: _Monades) -> dict[str, Any]:
                 fy, yliko = _yliko(asthenis, m)
                 if fy is None:
                     fy, yliko = _yliko(r, m)
+                g["diatomi"] = f"{perigrafi} (W_el {w_el * 1e6:.2f} cm³)" + (f" · {yliko}" if yliko else "")
                 if fy is None:
-                    fy = FY_PROEPILOGI_MPA
                     _evrima(
                         evrimata,
                         "STAT-YLIKO",
-                        "proeidopoiisi",
-                        f"χωρίς ποιότητα χάλυβα στο υλικό: S235 (fy {FY_PROEPILOGI_MPA:.0f} MPa)· βάλε "
-                        "Pset_MaterialSteel.YieldStress ή όνομα υλικού με S235 / S275 / S355",
+                        "sfalma",
+                        "χωρίς ποιότητα υλικού στον ορθοστάτη (π.χ. αλουμίνιο ή χάλυβας χωρίς ποιότητα): βάλε "
+                        "Pset_MaterialSteel.YieldStress ή όνομα υλικού S235 / S275 / S355",
                     )
-                g["diatomi"] = f"{perigrafi} (W_el {w_el * 1e6:.2f} cm³)" + (f" · {yliko}" if yliko else "")
-                g["fy_mpa"] = _str(fy, 1)
-                elegxoi.append(_eleg("orthostatis_kampsi", m_ed, w_el * fy * 1e3 / GAMMA_M0, "kNm"))
+                    ellipeis = True
+                else:
+                    g["fy_mpa"] = _str(fy, 1)
+                    elegxoi.append(_eleg("orthostatis_kampsi", m_ed, w_el * fy * 1e3 / GAMMA_M0, "kNm"))
     if tropos == "PAKTOSI":
         _evrima(
             evrimata,
@@ -332,10 +463,9 @@ def _kagkelo(r: Any, q_kn_m: float, m: _Monades) -> dict[str, Any]:
             "proeidopoiisi",
             "πάκτωση σε φωλιά: χωρίς αγκύρια· η πάκτωση και το σκυρόδεμα ελέγχονται από τη στατική μελέτη",
         )
-    elif tropos in _ME_AGKYRIA:
-        stathmoi = 1 if gyali else max(1, len(orthostates))
-        e = mikos("ΜοχλοβραχίοναςΑγκυρίων")
-        n_rd, v_rd = dynami("ΑντοχήΕφελκυσμούΑγκυρίου"), dynami("ΑντοχήΔιάτμησηςΑγκυρίου")
+    elif tropos in _ME_AGKYRIA and (gyali or orthostates):
+        e = metro("ΜοχλοβραχίοναςΑγκυρίων", "mikos", ORIA_E_M)
+        n_rd, v_rd = metro("ΑντοχήΕφελκυσμούΑγκυρίου", "dynami"), metro("ΑντοχήΔιάτμησηςΑγκυρίου", "dynami")
         if not agkyria:
             _evrima(
                 evrimata,
@@ -352,33 +482,38 @@ def _kagkelo(r: Any, q_kn_m: float, m: _Monades) -> dict[str, Any]:
                     ("ΑντοχήΕφελκυσμούΑγκυρίου", n_rd),
                     ("ΑντοχήΔιάτμησηςΑγκυρίου", v_rd),
                 )
-                if x is None
+                if x is None and o not in lathos_monadas
             ]
-            _evrima(evrimata, "STAT-AGKYRIA-DEDOMENA", "sfalma", f"λείπουν από το {PSET}: " + ", ".join(leipoun))
+            if leipoun:
+                _evrima(evrimata, "STAT-AGKYRIA-DEDOMENA", "sfalma", f"λείπουν από το {PSET}: " + ", ".join(leipoun))
             ellipeis = True
         else:
-            n = len(agkyria) // stathmoi if not gyali else 1
+            n = 1 if gyali else _agkyria_ana_orthostati(orthostates, agkyria, evrimata)
             if n < 1:
                 _evrima(
                     evrimata,
                     "STAT-AGKYRIA-PLITHOS",
                     "sfalma",
-                    f"{len(agkyria)} αγκύρια για {stathmoi} ορθοστάτες: λιγότερα από ένα ανά ορθοστάτη",
+                    f"{len(agkyria)} αγκύρια για {len(orthostates)} ορθοστάτες: ορθοστάτης χωρίς αγκύριο",
                 )
                 ellipeis = True
             else:
                 n_t = 1 if gyali else max(1, n // 2)
                 n_ed = m_ed / (e * n_t)
                 v_ed = q * a / n
+                if tropos == "PLAI":  # το οριζόντιο φορτίο τραβά τα αγκύρια αξονικά από την παρειά της πλάκας
+                    n_ed += q * a / n
                 elegxoi.append(_eleg("agkyrio_efelkysmos", n_ed, n_rd, "kN"))
                 elegxoi.append(_eleg("agkyrio_diatmisi", v_ed, v_rd, "kN"))
                 alliles = (n_ed / n_rd) ** 1.5 + (v_ed / v_rd) ** 1.5
                 elegxoi.append(_eleg("agkyrio_allilepidrasi", alliles, 1.0, "-"))
+    if lathos_monadas:
+        ellipeis = True
     g["elegxoi"] = elegxoi
     if elegxoi:
         max_logos = max(float(x["logos"]) for x in elegxoi)
         g["max_logos"] = _str(max_logos)
-        g["perithorio"] = _str(1 - max_logos)
+        g["perithorio"] = None if ellipeis else _str(1 - max_logos)
         if max_logos > 1 + 1e-9:
             xeiroteros = max(elegxoi, key=lambda x: float(x["logos"]))
             _evrima(
@@ -392,17 +527,40 @@ def _kagkelo(r: Any, q_kn_m: float, m: _Monades) -> dict[str, Any]:
         g["apotelesma"] = "nai" if g["max_logos"] <= 1 else "oxi"
     elif elegxoi and g["max_logos"] > 1:
         g["apotelesma"] = "oxi"
-    evrimata.sort(key=lambda x: (x["kodikos"], x["keimeno"]))
-    return g
+    return telos()
 
 
-def elegxos(ifc: Path, fortio_kn_m: float = FORTIO_KN_M, anatheorisi: str | None = None) -> Apotelesma:
+def _agkyria_ana_orthostati(orthostates: list[Any], agkyria: list[Any], evrimata: list[dict[str, str]]) -> int:
+    """Τα λιγότερα αγκύρια ανά ορθοστάτη (το V_Ed / N_Ed του πιο φορτωμένου, όχι ο μέσος όρος)."""
+    ana = [sum(1 for x in _meri(p) if x in agkyria) for p in orthostates]
+    ektos = len(agkyria) - sum(ana)
+    if ektos:
+        _evrima(
+            evrimata,
+            "STAT-AGKYRIA-ANISA",
+            "proeidopoiisi",
+            f"{ektos} αγκύρια δεν ανήκουν σε ορθοστάτη: υποτέθηκε ομοιόμορφη κατανομή "
+            f"({len(agkyria)} // {len(orthostates)})· βάλ' τα ως μέρη (IfcRelAggregates) του ορθοστάτη τους",
+        )
+        return len(agkyria) // len(orthostates)
+    if len(set(ana)) > 1:
+        _evrima(
+            evrimata,
+            "STAT-AGKYRIA-ANISA",
+            "proeidopoiisi",
+            f"άνισα αγκύρια ανά ορθοστάτη ({min(ana)}–{max(ana)}): ο έλεγχος με τα λιγότερα ({min(ana)})",
+        )
+    return min(ana)
+
+
+def elegxos(ifc: Path, katigoria: str = KATIGORIA_PROEPILOGI, anatheorisi: str | None = None) -> Apotelesma:
     """Διαβάζει το IFC και ελέγχει στατικά κάθε IfcRailing. Τίποτα δεν γράφεται εδώ."""
     ifc = Path(ifc)
     if not ifc.is_file():
         raise FileNotFoundError(f"δεν υπάρχει το IFC: {ifc}")
-    if not (math.isfinite(fortio_kn_m) and fortio_kn_m > 0):
-        raise ValueError(f"το φορτίο πρέπει να είναι θετικό: {fortio_kn_m}")
+    katigoria = katigoria.strip().upper()
+    if katigoria not in PINAKAS_6_12:
+        raise ValueError(f"άγνωστη κατηγορία χρήσης {katigoria}: μία από {', '.join(PINAKAS_6_12)}")
     f = ifcopenshell.open(str(ifc))
     monades = _Monades(
         mikos=float(uun.calculate_unit_scale(f, "LENGTHUNIT")),
@@ -412,7 +570,7 @@ def elegxos(ifc: Path, fortio_kn_m: float = FORTIO_KN_M, anatheorisi: str | None
     )
     kagkela = sorted(f.by_type("IfcRailing"), key=lambda e: str(e.GlobalId))
     anafores = [] if kagkela else ["STAT-XORIS: το IFC δεν έχει IfcRailing"]
-    lista = [_kagkelo(r, fortio_kn_m, monades) for r in kagkela]
+    lista = [_kagkelo(r, katigoria, monades) for r in kagkela]
     lista.sort(key=lambda g: (str(g["orofos"]), str(g["onoma"]), g["global_id"]))
     synopsi = {
         "kagkela": len(lista),
@@ -434,11 +592,13 @@ def elegxos(ifc: Path, fortio_kn_m: float = FORTIO_KN_M, anatheorisi: str | None
             "anatheorisi": anatheorisi,
         },
         "paradoxes": {
-            "fortio_kn_m": _str(fortio_kn_m),
+            "katigoria_proepilogi": katigoria,
+            "fortio_ktiriodomikos_kn_m": FORTIO_KTIRIODOMIKOS_KN_M,
+            "pinakas_6_12_kn_m": dict(PINAKAS_6_12),
             "gamma_q": GAMMA_Q,
             "gamma_m0": GAMMA_M0,
-            "fy_proepilogi_mpa": FY_PROEPILOGI_MPA,
-            "pigi_fortiou": "Κτιριοδομικός άρθρο 13 (75 kp/μ)· EN 1991-1-1 §6.4, Πίνακας 6.12",
+            "pigi_fortiou": PIGI_FORTIOU,
+            "simeioseis": list(SIMEIOSEIS),
         },
         "synopsi": synopsi,
         "kagkela": lista,
@@ -471,14 +631,15 @@ def md_bytes(a: Apotelesma) -> bytes:
         f"Πηγή: `{d['pigi_ifc']['arxeio']}` · sha256 `{d['pigi_ifc']['sha256']}`"
         + (f" · αναθεώρηση {d['pigi_ifc']['anatheorisi']}" if d["pigi_ifc"]["anatheorisi"] else ""),
         "",
-        f"Φορτίο κουπαστής q = {p['fortio_kn_m']:.2f} kN/μ ({p['pigi_fortiou']}) · γQ = {p['gamma_q']} · "
-        f"γM0 = {p['gamma_m0']}",
+        f"Φορτίο κουπαστής {p['pigi_fortiou']} · κατηγορία χρήσης (προεπιλογή) {p['katigoria_proepilogi']} · "
+        f"γQ = {p['gamma_q']} · γM0 = {p['gamma_m0']}",
         "",
         f"Κάγκελα {s['kagkela']} · ναι {s['nai']} · όχι {s['oxi']} · δεν ελέγχθηκαν {s['den_elegxthikan']} · "
         f"σφάλματα {s['sfalmata']} · προειδοποιήσεις {s['proeidopoiiseis']}",
         "",
-        "| Όνομα | Όροφος | Στήριξη | H | a | M_Ed (kNm) | Λόγοι η | Αποτέλεσμα | Περιθώριο | Ευρήματα |",
-        "|---|---|---|---|---|---|---|---|---|---|",
+        "| Όνομα | Όροφος | Στήριξη | Κατ. | q_k (kN/μ) | H | a | M_Ed (kNm) | Λόγοι η | Αποτέλεσμα | Περιθώριο | "
+        "Ευρήματα |",
+        "|---|---|---|---|---|---|---|---|---|---|---|---|",
     ]
     for g in d["kagkela"]:
         logoi = "<br>".join(f"{x['elegxos']} {x['logos']:.2f}" for x in g["elegxoi"]) or "—"
@@ -488,11 +649,13 @@ def md_bytes(a: Apotelesma) -> bytes:
         )
         out.append(
             f"| {_ekfr(g['onoma'] or g['global_id'])} | {_ekfr(g['orofos'] or '—')} | {g['tropos_stirixis'] or '—'} | "
-            f"{_k(g['moxlos_fortiou_m'])} | {_k(g['platos_epirrois_m'])} | {_k(g['m_ed_knm'])} | {logoi} | "
+            f"{_ekfr(g['katigoria'] or '—')} | {_k(g['fortio_kn_m'])} | {_k(g['moxlos_fortiou_m'])} | "
+            f"{_k(g['platos_epirrois_m'])} | {_k(g['m_ed_knm'])} | {logoi} | "
             f"{_APOTELESMA_MD[g['apotelesma']]} | {perithorio} | {ev or '✓'} |"
         )
     for anafora in d["anafores"]:
         out.append(f"\n{anafora}")
+    out.extend(["", "Σημειώσεις:", "", *(f"- {x}" for x in p["simeioseis"])])
     return ("\n".join(out) + "\n").encode("utf-8")
 
 

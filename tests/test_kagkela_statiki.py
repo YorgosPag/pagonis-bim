@@ -3,6 +3,7 @@
 Υπολογισμός με το χέρι (PANW, q 0,74 · γQ 1,5 · a 1,20 · H 1,10): M_Ed = 1,11 × 1,20 × 1,10 = 1,4652 kNm.
 SHS 50×50×4: I = (50⁴ − 42⁴)/12 = 261.525 mm⁴, W = 10.461 mm³, M_Rd (S235) = 2,458 kNm → η 0,596.
 4 αγκύρια, e 0,10, n_t 2: N_Ed = 7,326 kN / N_Rd 10 → η 0,733· V_Ed = 0,333 / 8 → 0,042· αλληλεπίδραση 0,636.
+Οι τιμές γράφονται τυποποιημένες (IfcLengthMeasure, IfcForceMeasure, IfcLinearMomentMeasure), όπως τις ζητά ο έλεγχος.
 """
 
 from __future__ import annotations
@@ -26,7 +27,17 @@ import ifcopenshell.api.unit
 import pytest
 
 from pagonis_bim.cli import main
-from pagonis_bim.kagkela.statiki import ARXEIO, PSET, elegxos, epikyrosi, grapse, md_bytes, ropi_antistasis
+from pagonis_bim.kagkela.statiki import (
+    ARXEIO,
+    PSET,
+    SIMEIOSEIS,
+    elegxos,
+    epikyrosi,
+    fortio,
+    grapse,
+    md_bytes,
+    ropi_antistasis,
+)
 
 _PANW: dict[str, Any] = {
     "ΤρόποςΣτήριξης": "PANW",
@@ -36,6 +47,26 @@ _PANW: dict[str, Any] = {
     "ΑντοχήΔιάτμησηςΑγκυρίου": 8000.0,
     "Θερμοδιακοπή": True,
 }
+
+
+def _typopoiimenes(f: ifcopenshell.file, timés: dict[str, Any], k: float, omes: bool) -> dict[str, Any]:
+    """Μήκη × k ως IfcLengthMeasure, αντοχές ως IfcForceMeasure (N), ροπή ως IfcLinearMomentMeasure (Nm/m).
+
+    Με `omes` οι αριθμοί μένουν απλοί float, δηλαδή IfcReal χωρίς μονάδα.
+    """
+    exodos: dict[str, Any] = {}
+    for o, x in timés.items():
+        if not isinstance(x, float) or omes:
+            exodos[o] = x
+        elif o.startswith(("Απόσταση", "Μοχλοβραχίονας")):
+            exodos[o] = f.createIfcLengthMeasure(x * k)
+        elif o.startswith("Αντοχή"):
+            exodos[o] = f.createIfcForceMeasure(x)
+        elif o == "ΡοπήΑντοχήςΠροφίλ":
+            exodos[o] = f.createIfcLinearMomentMeasure(x)
+        else:
+            exodos[o] = x
+    return exodos
 
 
 def ftiaxe(
@@ -55,6 +86,7 @@ def ftiaxe(
     eidos: str = "GUARDRAIL",
     xiliosta: bool = False,
     xoris_kagkela: bool = False,
+    omes: bool = False,
 ) -> Path:
     """Ένα IfcRailing με IfcRailingType (Pset_RailingCommon + PGH_Κάγκελο), ορθοστάτες POST και αγκύρια."""
     k = 1000.0 if xiliosta else 1.0
@@ -81,15 +113,11 @@ def ftiaxe(
             ps = ifcopenshell.api.pset.add_pset(f, product=typos, name="Pset_RailingCommon")
             ifcopenshell.api.pset.edit_pset(f, pset=ps, properties={"Height": ypsos * k})
         if pgh is not None:
-            timés = {
-                o: (x * k if o.startswith(("Απόσταση", "Μοχλοβραχίονας")) and isinstance(x, float) else x)
-                for o, x in pgh.items()
-            }
             ps = ifcopenshell.api.pset.add_pset(f, product=typos, name=PSET)
-            ifcopenshell.api.pset.edit_pset(f, pset=ps, properties=timés)
+            ifcopenshell.api.pset.edit_pset(f, pset=ps, properties=_typopoiimenes(f, pgh, k, omes))
         if pgh_stoixeiou is not None:
             ps = ifcopenshell.api.pset.add_pset(f, product=r, name=PSET)
-            ifcopenshell.api.pset.edit_pset(f, pset=ps, properties=pgh_stoixeiou)
+            ifcopenshell.api.pset.edit_pset(f, pset=ps, properties=_typopoiimenes(f, pgh_stoixeiou, k, omes))
         ylikο = None
         if yliko is not None:
             ylikο = ifcopenshell.api.material.add_material(f, name=yliko, category="steel")
@@ -155,6 +183,8 @@ def test_panw_ypologismos_me_to_xeri(tmp_path: Path) -> None:
     assert g["apotelesma"] == "nai"
     assert g["perithorio"] == pytest.approx(0.267, abs=1e-3)
     assert g["evrimata"] == []
+    assert (g["katigoria"], g["fortio_kn_m"]) == ("A", 0.74)
+    assert "Κτιριοδομικός" in g["fortio_kyvernai"]
 
 
 def test_adynamos_orthostatis_oxi(tmp_path: Path) -> None:
@@ -177,6 +207,9 @@ def test_plai_moxlovraxionas(tmp_path: Path) -> None:
     assert "STAT-MOXLOS-PLAI" not in _evr(g2)
     assert g2["moxlos_fortiou_m"] == pytest.approx(1.30)
     assert g2["m_ed_knm"] == pytest.approx(1.11 * 1.2 * 1.3, abs=1e-3)
+    # με το χέρι: N_Ed = 1,7316 / (0,10 × 2) + 1,11 × 1,20 / 4 = 8,658 + 0,333 = 8,991 kN → η 0,899
+    assert _logos(g2, "agkyrio_efelkysmos") == pytest.approx(0.899, abs=1e-3)
+    assert _logos(g2, "agkyrio_diatmisi") == pytest.approx(0.042, abs=1e-3)
 
 
 def test_toixio_me_solina(tmp_path: Path) -> None:
@@ -252,6 +285,7 @@ def test_elleipsi_me_aneparkeia_einai_oxi(tmp_path: Path) -> None:
     profil = ("IfcRectangleHollowProfileDef", {"XDim": 0.04, "YDim": 0.04, "WallThickness": 0.003})
     g = _ena(tmp_path, pgh=_PANW, profil=profil, agkyria_ana=0)
     assert g["apotelesma"] == "oxi"
+    assert g["perithorio"] is None  # με ελλείψεις το περιθώριο δεν δίνεται
 
 
 def test_orthostates_xoris_diatomi_kai_xoris_orthostates(tmp_path: Path) -> None:
@@ -278,8 +312,13 @@ def test_yliko_apo_pset_kai_proepilogi(tmp_path: Path) -> None:
     g2 = _ena(tmp_path / "b", pgh=_PANW, yliko="S355 γαλβανισμένος")
     assert g2["fy_mpa"] == pytest.approx(355.0)
     g3 = _ena(tmp_path / "c", pgh=_PANW, yliko=None)
-    assert g3["fy_mpa"] == pytest.approx(235.0)
-    assert "STAT-YLIKO" in _evr(g3)
+    assert g3["fy_mpa"] is None
+    assert [e["varytita"] for e in g3["evrimata"] if e["kodikos"] == "STAT-YLIKO"] == ["sfalma"]
+    assert g3["apotelesma"] == "den_elegxthike"
+    assert "orthostatis_kampsi" not in {x["elegxos"] for x in g3["elegxoi"]}
+    g4 = _ena(tmp_path / "d", pgh=_PANW, yliko="Αλουμίνιο 6063")
+    assert "STAT-YLIKO" in _evr(g4)
+    assert g4["apotelesma"] == "den_elegxthike"
 
 
 def test_stoixeio_yperisxyei_typou(tmp_path: Path) -> None:
@@ -327,7 +366,7 @@ def test_xoris_kagkela_kai_lathi(tmp_path: Path) -> None:
     with pytest.raises(FileNotFoundError):
         elegxos(tmp_path / "den_yparxei.ifc")
     with pytest.raises(ValueError):
-        elegxos(tmp_path / "statiki.ifc", fortio_kn_m=0.0)
+        elegxos(tmp_path / "statiki.ifc", katigoria="Z")
 
 
 def test_grapse_ntetermistiko_kai_public(tmp_path: Path) -> None:
@@ -339,6 +378,11 @@ def test_grapse_ntetermistiko_kai_public(tmp_path: Path) -> None:
     assert grammena[2].read_text(encoding="ascii").split()[0] == a.sha256
     md = md_bytes(a).decode("utf-8")
     assert "✓ ναι" in md and "27 %" in md and "P04" in md
+    assert "ΦΕΚ 3985/Β/22-6-2023" in md and "ΦΕΚ 2692/Β/2008" in md
+    assert "δεν αντικαθιστά τη στατική μελέτη" in md
+    p = a.dedomena["paradoxes"]
+    assert p["simeioseis"] == list(SIMEIOSEIS)
+    assert "fy_proepilogi_mpa" not in p
     with pytest.raises(ValueError):
         grapse(a, tmp_path / "public" / "x")
 
@@ -346,9 +390,83 @@ def test_grapse_ntetermistiko_kai_public(tmp_path: Path) -> None:
 def test_cli(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     ifc = ftiaxe(tmp_path, pgh=_PANW)
     prin = ifc.read_bytes()
-    assert main(["kagkela-statiki", str(ifc), str(tmp_path / "o"), "--fortio", "1.0"]) == 0
+    assert main(["kagkela-statiki", str(ifc), str(tmp_path / "o"), "--katigoria", "C2"]) == 0
     assert ifc.read_bytes() == prin  # η είσοδος δεν αλλάζει
     assert "ναι 1" in capsys.readouterr().out
     d = json.loads((tmp_path / "o" / ARXEIO).read_text(encoding="utf-8"))
-    assert d["paradoxes"]["fortio_kn_m"] == 1.0
+    assert d["paradoxes"]["katigoria_proepilogi"] == "C2"
+    assert d["kagkela"][0]["fortio_kn_m"] == 1.0
     assert main(["kagkela-statiki", str(tmp_path / "x.ifc"), str(tmp_path / "o2")]) == 2
+
+
+def test_fortio_ana_katigoria() -> None:
+    """q = max(0,74, Πίν. 6.12): ο Κτιριοδομικός κυβερνά ως 0,74, ο ευρωκώδικας από 1,0 και πάνω."""
+    assert fortio("A") == (0.74, "Κτιριοδομικός άρθρο 13 §5 (ΦΕΚ 3985/Β/22-6-2023)")
+    assert fortio("C1")[0] == 0.74
+    q, kyvernai = fortio("C2")
+    assert q == 1.0 and "Πίνακας 6.12, κατηγορία C2" in kyvernai
+    assert fortio("C5")[0] == 3.0
+    assert fortio("E")[0] == 2.0
+
+
+def test_katigoria_apo_to_ifc(tmp_path: Path) -> None:
+    """Η κατηγορία του IFC υπερισχύει της προεπιλογής· C5 → 3,0 kN/μ, M_Ed 3 / 0,74 φορές μεγαλύτερη."""
+    g = _ena(tmp_path / "a", pgh={**_PANW, "ΚατηγορίαΧρήσης": "C5"})
+    assert (g["katigoria"], g["fortio_kn_m"]) == ("C5", 3.0)
+    assert g["m_ed_knm"] == pytest.approx(1.5 * 3.0 * 1.2 * 1.1, abs=1e-3)
+    assert g["apotelesma"] == "oxi"
+    g2 = _ena(tmp_path / "b", pgh={**_PANW, "ΚατηγορίαΧρήσης": "Χ9"})
+    assert "STAT-KATIGORIA" in _evr(g2)
+    assert g2["apotelesma"] == "den_elegxthike"
+
+
+def test_monades_ifcreal_den_elegxetai(tmp_path: Path) -> None:
+    """Έργο σε χιλιοστά με απλούς αριθμούς (IfcReal): δεν μαντεύεται μονάδα → STAT-MONADA, δεν ελέγχθηκε."""
+    g = _ena(tmp_path, pgh=_PANW, xiliosta=True, omes=True)
+    assert "STAT-MONADA" in _evr(g)
+    assert "STAT-APOSTASI" not in _evr(g)  # δεν διπλομετριέται ως «λείπει»
+    assert g["apotelesma"] == "den_elegxthike"
+    assert g["perithorio"] is None
+
+
+def test_monades_ektos_orion(tmp_path: Path) -> None:
+    """Απόσταση 12 μ (π.χ. χιλιοστά γραμμένα ως μέτρα /100) → εκτός λογικών ορίων."""
+    g = _ena(tmp_path / "a", pgh={**_PANW, "ΑπόστασηΟρθοστατών": 12.0})
+    assert any(e["kodikos"] == "STAT-MONADA" and "λογικών ορίων" in e["keimeno"] for e in g["evrimata"])
+    assert g["apotelesma"] == "den_elegxthike"
+    g2 = _ena(tmp_path / "b", pgh={**_PANW, "ΜοχλοβραχίοναςΑγκυρίων": 1.0})
+    assert "STAT-MONADA" in _evr(g2)
+    g3 = _ena(tmp_path / "c", pgh=_PANW, ypsos=3.0)
+    assert "STAT-MONADA" in _evr(g3)
+
+
+def test_agkyria_anisa_ana_orthostati(tmp_path: Path) -> None:
+    """Ορθοστάτες με 4, 4 και 2 αγκύρια: ο έλεγχος παίρνει το 2 (το δυσμενέστερο) με προειδοποίηση."""
+    f = ifcopenshell.open(str(ftiaxe(tmp_path, pgh=_PANW)))
+    for onoma in ("A2.2", "A2.3"):
+        ifcopenshell.api.root.remove_product(
+            f, product=next(a for a in f.by_type("IfcMechanicalFastener") if a.Name == onoma)
+        )
+    f.write(str(tmp_path / "b.ifc"))
+    g = elegxos(tmp_path / "b.ifc").dedomena["kagkela"][0]
+    assert "STAT-AGKYRIA-ANISA" in _evr(g)
+    # n_t = 1: N_Ed = 1,4652 / 0,10 = 14,652 kN → η 1,465
+    assert _logos(g, "agkyrio_efelkysmos") == pytest.approx(1.465, abs=1e-3)
+    assert g["apotelesma"] == "oxi"
+
+
+def test_agkyria_ektos_orthostati(tmp_path: Path) -> None:
+    """Αγκύρια στο ίδιο το κάγκελο, όχι κάτω από ορθοστάτη: προειδοποίηση και ισοκατανομή."""
+    f = ifcopenshell.open(str(ftiaxe(tmp_path, pgh=_PANW, agkyria_ana=0)))
+    r = f.by_type("IfcRailing")[0]
+    agk = [
+        ifcopenshell.api.root.create_entity(
+            f, ifc_class="IfcMechanicalFastener", name=f"A{i}", predefined_type="ANCHORBOLT"
+        )
+        for i in range(12)
+    ]
+    ifcopenshell.api.aggregate.assign_object(f, products=agk, relating_object=r)
+    f.write(str(tmp_path / "b.ifc"))
+    g = elegxos(tmp_path / "b.ifc").dedomena["kagkela"][0]
+    assert "STAT-AGKYRIA-ANISA" in _evr(g)
+    assert _logos(g, "agkyrio_efelkysmos") == pytest.approx(0.733, abs=1e-3)

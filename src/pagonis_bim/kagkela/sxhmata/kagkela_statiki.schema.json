@@ -28,13 +28,21 @@
     "paradoxes": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["fortio_kn_m", "gamma_q", "gamma_m0", "fy_proepilogi_mpa", "pigi_fortiou"],
+      "required": [
+        "katigoria_proepilogi", "fortio_ktiriodomikos_kn_m", "pinakas_6_12_kn_m", "gamma_q", "gamma_m0",
+        "pigi_fortiou", "simeioseis"
+      ],
       "properties": {
-        "fortio_kn_m": {"type": "number", "exclusiveMinimum": 0},
+        "katigoria_proepilogi": {"type": "string"},
+        "fortio_ktiriodomikos_kn_m": {"type": "number", "exclusiveMinimum": 0},
+        "pinakas_6_12_kn_m": {
+          "type": "object",
+          "additionalProperties": {"type": "number", "exclusiveMinimum": 0}
+        },
         "gamma_q": {"type": "number"},
         "gamma_m0": {"type": "number"},
-        "fy_proepilogi_mpa": {"type": "number"},
-        "pigi_fortiou": {"type": "string"}
+        "pigi_fortiou": {"type": "string"},
+        "simeioseis": {"type": "array", "items": {"type": "string"}}
       }
     },
     "synopsi": {
@@ -56,8 +64,8 @@
         "type": "object",
         "additionalProperties": false,
         "required": [
-          "global_id", "onoma", "orofos", "typos", "tropos_stirixis", "thermodiakopi", "moxlos_fortiou_m",
-          "platos_epirrois_m", "orthostates", "agkyria", "diatomi", "fy_mpa", "m_ed_knm", "elegxoi", "max_logos",
+          "global_id", "onoma", "orofos", "typos", "tropos_stirixis", "thermodiakopi", "katigoria", "fortio_kn_m",
+          "fortio_kyvernai", "moxlos_fortiou_m", "platos_epirrois_m", "orthostates", "agkyria", "diatomi", "fy_mpa", "m_ed_knm", "elegxoi", "max_logos",
           "perithorio", "apotelesma", "evrimata"
         ],
         "properties": {
@@ -67,6 +75,9 @@
           "typos": {"type": ["string", "null"]},
           "tropos_stirixis": {"type": ["string", "null"]},
           "thermodiakopi": {"type": ["boolean", "null"]},
+          "katigoria": {"type": ["string", "null"]},
+          "fortio_kn_m": {"$ref": "#/$defs/arithmos"},
+          "fortio_kyvernai": {"type": ["string", "null"]},
           "moxlos_fortiou_m": {"$ref": "#/$defs/arithmos"},
           "platos_epirrois_m": {"$ref": "#/$defs/arithmos"},
           "orthostates": {"$ref": "#/$defs/plithos"},

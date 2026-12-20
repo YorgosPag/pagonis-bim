@@ -11,7 +11,7 @@ fotistika <μοντέλο.ifc> <φάκελος εξόδου> [--anatheorisi P03]
 fotismos <μοντέλο.ifc> <φάκελος εξόδου> [--fotometria φάκελος] [--katigoria 5.1.1] [--mf 0.8]  (ΦΩΤ-02 φ.2)
 keluphos <μοντέλο.ifc> <φάκελος εξόδου> [--anatheorisi P04]                          (ΘΚΕ-01)
 kagkela  <μοντέλο.ifc> <φάκελος εξόδου> [--anatheorisi P03]                          (ΚΑΓ-01)
-kagkela-statiki <μοντέλο.ifc> <φάκελος εξόδου> [--fortio 0.74] [--anatheorisi P03]   (ΚΑΓ-01, στατικός)
+kagkela-statiki <μοντέλο.ifc> <φάκελος εξόδου> [--katigoria A] [--anatheorisi P03]   (ΚΑΓ-01, στατικός)
 toixoi   <μοντέλο.ifc> <νέο.ifc>                                                     (ΤΟΙΧ-01)
 sygkrisi <παλιό.ifc> <νέο.ifc> <φάκελος εξόδου>                                           (ΕΚΔ-01)
 limnasmata <μοντέλο.ifc> <φάκελος εξόδου> [--elaxisti-klisi %] [--anatheorisi P03]     (ΛΙΜ-01)
@@ -39,6 +39,7 @@ from .ids import elegxos as ids_elegxos
 from .ids import grapse as ids_grapse
 from .kagkela import elegxos as kagkela_elegxos
 from .kagkela import grapse as kagkela_grapse
+from .kagkela.statiki import KATIGORIA_PROEPILOGI, PINAKAS_6_12
 from .kagkela.statiki import elegxos as kagkela_statiki_elegxos
 from .kagkela.statiki import grapse as kagkela_statiki_grapse
 from .keluphos import exagogi as keluphos_exagogi
@@ -224,7 +225,7 @@ def _kagkela(a: argparse.Namespace) -> int:
 
 def _kagkela_statiki(a: argparse.Namespace) -> int:
     try:
-        apotelesma = kagkela_statiki_elegxos(Path(a.ifc), a.fortio, a.anatheorisi)
+        apotelesma = kagkela_statiki_elegxos(Path(a.ifc), a.katigoria, a.anatheorisi)
         grammena = kagkela_statiki_grapse(apotelesma, Path(a.exodos))
     except (OSError, ValueError) as e:
         print(f"✗ kagkela-statiki: {e}", file=sys.stderr)
@@ -412,7 +413,12 @@ def kataskevi_parser() -> argparse.ArgumentParser:
     ks = sub.add_parser("kagkela-statiki", help="στατικός έλεγχος κάγκελων: ορθοστάτης και αγκύρια (ΚΑΓ-01)")
     ks.add_argument("ifc", help="το μοντέλο (.ifc, μόνο ανάγνωση)")
     ks.add_argument("exodos", help="φάκελος εξόδου (ποτέ κάτω από public)")
-    ks.add_argument("--fortio", type=float, default=0.74, help="φορτίο κουπαστής kN/μ (προεπιλογή 0,74)")
+    ks.add_argument(
+        "--katigoria",
+        choices=sorted(PINAKAS_6_12),
+        default=KATIGORIA_PROEPILOGI,
+        help="κατηγορία χρήσης EN 1991-1-1 Πίν. 6.12 όταν λείπει από το IFC (προεπιλογή A)",
+    )
     ks.add_argument("--anatheorisi", help="π.χ. P04 (γράφεται στο pigi_ifc)")
     ks.set_defaults(synartisi=_kagkela_statiki)
     tx = sub.add_parser("toixoi", help="ένας τοίχος = ένα IfcWall: χωρισμός ενιαίων ζωνών σε νέο IFC (ΤΟΙΧ-01)")

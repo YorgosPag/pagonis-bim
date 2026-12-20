@@ -348,3 +348,27 @@ def test_md_anafores_se_lista(tmp_path: Path) -> None:
     a = elegxos(ftiaxe(tmp_path, {}))
     keimeno = md_bytes(a).decode("utf-8")
     assert "\n- KAG-XORIS: το IFC δεν έχει IfcRailing\n" in keimeno
+
+
+def test_eidos_apo_ton_typo(tmp_path: Path) -> None:
+    """Το PredefinedType του IfcRailingType ισχύει (το assign_type το μηδενίζει στο στοιχείο): HANDRAIL και POST."""
+
+    def domi(f: Any, r: Any, soma: Any) -> None:
+        typos = ifcopenshell.api.root.create_entity(f, ifc_class="IfcRailingType", name="Κ", predefined_type="HANDRAIL")
+        ifcopenshell.api.type.assign_type(f, related_objects=[r], relating_type=typos)
+        m = ifcopenshell.api.root.create_entity(f, ifc_class="IfcMember", name="P")
+        mtypos = ifcopenshell.api.root.create_entity(
+            f, ifc_class="IfcMemberType", name="Ορθοστάτης", predefined_type="POST"
+        )
+        ifcopenshell.api.type.assign_type(f, related_objects=[m], relating_type=mtypos)
+        ifcopenshell.api.aggregate.assign_object(f, products=[m], relating_object=r)
+
+    koutia = kagkelo(z_panw=0.95, z_kato=0.18, vima=0.15)
+    ifc = ftiaxe(tmp_path, {"K1": koutia}, domi=domi)
+    r = ifcopenshell.open(str(ifc)).by_type("IfcRailing")[0]
+    assert r.PredefinedType is None  # η αιτία του λάθους: η τιμή μένει μόνο στον τύπο
+    g = elegxos(ifc).dedomena["kagkela"][0]
+    assert g["predefined_type"] == "HANDRAIL"
+    assert g["meri"] == {"IfcMember.POST": 1}
+    assert "KAG-KOUPASTI" in _evr(g)
+    assert "KAG-YPSOS" not in _evr(g)

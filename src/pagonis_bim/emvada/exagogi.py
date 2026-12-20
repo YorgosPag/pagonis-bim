@@ -2,8 +2,8 @@
 
 Κλειστή λίστα ορισμών (ένα πεδίο `orismos` σε κάθε τιμή):
   nok_domisi            οι ελέγχοι ΝΟΚ έχουν ήδη δική τους πηγή· εδώ δεν ξαναϋπολογίζεται (τιμή null + αναφορά)
-  emporiko_k083         περίγραμμα τελειωμένου κελύφους (Κ-083)· ΔΕΝ υπολογίζεται από τον χώρο μόνο του (χρειάζεται την
-                        πραγματική θερμοπρόσοψη και τα όρια ιδιοκτησίας)· null + αναφορά μέχρι να οριστεί η πηγή
+  emporiko_k083         περίγραμμα τελειωμένου κελύφους (Κ-083)· ανά όροφο στο `ana_orofo` (ΕΜΒ-02α, `emporiko.py`)·
+                        ανά χώρο / ακίνητο null + αναφορά μέχρι τη μοιρασιά ανά ακίνητο (ΕΜΒ-02β)
   katharo_xorou_din277  NRF: καθαρό εμβαδό δαπέδου χώρου· `Qto_SpaceBaseQuantities.NetFloorArea` του IfcSpace, αλλιώς
                         από την κάτω όψη της γεωμετρίας του IfcSpace
 
@@ -31,9 +31,11 @@ import ifcopenshell.util.unit as uun
 import numpy as np
 from jsonschema import Draft202012Validator
 
-EKDOSI_SXHMATOS = 1
-EKDOSI_ORISMON = "1.0.0"
-PROSARMOGEAS = "pagonis_bim.emvada 1.0"
+from .emporiko import ana_orofo
+
+EKDOSI_SXHMATOS = 2
+EKDOSI_ORISMON = "1.1.0"
+PROSARMOGEAS = "pagonis_bim.emvada 1.1"
 ARXEIO = "emvada.json"
 SXHMA = "emvada.schema.json"
 _APAGOREYMENOS_FAKELOS = "public"
@@ -231,8 +233,8 @@ def exagogi(ifc: Path, anatheorisi: str | None = None) -> Apotelesma:
     if xoroi:
         anafores.append("EMVADA-NOK-ANAFORA: το nok_domisi δεν ξαναϋπολογίζεται εδώ· η τιμή είναι στους ελέγχους ΝΟΚ")
         anafores.append(
-            "EMVADA-EMPORIKO-LEIPEI: το emporiko_k083 χρειάζεται το αποτύπωμα θερμοπρόσοψης (Κ-083)· δεν υπολογίζεται "
-            "από τον χώρο μόνο του"
+            "EMVADA-EMPORIKO-LEIPEI: το emporiko_k083 ανά χώρο / ακίνητο θέλει τη μοιρασιά ανά ακίνητο (ΕΜΒ-02β)· "
+            "η τιμή ανά όροφο είναι στο ana_orofo"
         )
     omades: dict[str | None, list[dict[str, Any]]] = {}
     for xo in xoroi:
@@ -266,6 +268,7 @@ def exagogi(ifc: Path, anatheorisi: str | None = None) -> Apotelesma:
         "orismoi": [dict(o) for o in ORISMOI],
         "xoroi": xoroi,
         "ana_akinito": ana_akinito,
+        "ana_orofo": ana_orofo(f, anafores),
         "anafores": sorted(set(anafores)),
     }
     evrimata = epikyrosi(dedomena)

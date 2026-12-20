@@ -23,6 +23,7 @@ import pytest
 
 from pagonis_bim.cli import main
 from pagonis_bim.toixoi import kommatia, ogkos, xorismos
+from pagonis_bim.toixoi.goneies import lorides
 
 Kouti = tuple[float, float, float, float, float, float]
 _TRI = [
@@ -135,8 +136,8 @@ def test_xorismos_zonis(tmp_path: Path) -> None:
     zoni = next(w for w in f.by_type("IfcWall") if w.Name == "ΕΣΩΤ_ΤΟΙΧΟΠΟΙΙΕΣ_10_1")
     assert zoni.Representation is None
     meri = [m for r in zoni.IsDecomposedBy for m in r.RelatedObjects]
-    assert len(meri) == 3
-    assert {m.Name for m in meri} == {f"ΕΣΩΤ_ΤΟΙΧΟΠΟΙΙΕΣ_10_1_0{i}" for i in (1, 2, 3)}
+    assert len(meri) == 4  # δύο ευθύγραμμοι + το Γ σε δύο τοίχους (φάση 2)
+    assert {m.Name for m in meri} == {f"ΕΣΩΤ_ΤΟΙΧΟΠΟΙΙΕΣ_10_1_0{i}" for i in (1, 2, 3, 4)}
     ly = f.by_type("IfcPresentationLayerAssignment")[0]
     for m in meri:
         assert m.PredefinedType == "PARTITIONING"
@@ -146,18 +147,19 @@ def test_xorismos_zonis(tmp_path: Path) -> None:
         sr = m.Representation.Representations[0]
         assert sr in ly.AssignedItems
         assert [s.Styles[0].Name for s in f.get_inverse(sr.Items[0]) if s.is_a("IfcStyledItem")] == ["Τούβλο"]
-        assert len(sr.Items[0].Coordinates.CoordList) in (8, 14)
+        assert len(sr.Items[0].Coordinates.CoordList) == 8
     assert uel.get_container(zoni).Name == "01"
     # μόνο αναφερόμενα σημεία· η παλιά αναπαράσταση έφυγε από το layer
     assert all(len(r.Items[0].Coordinates.CoordList) < 30 for r in ly.AssignedItems)
     o = a.anafora["ana_orofo"]["01"]
-    assert o["toixoi_prin"] == 3 and o["toixoi_meta"] == 5
+    assert o["toixoi_prin"] == 3 and o["toixoi_meta"] == 6
     assert o["ogkos_meta"] == pytest.approx(o["ogkos_prin"])
-    assert o["mi_eythygramma"] == 1
+    assert o["mi_eythygramma"] == 0
+    assert a.anafora["goneies"] == [{"global_id": zoni.GlobalId, "onoma": zoni.Name, "lorides": 2}]
     logger = ifcopenshell.validate.json_logger()
     ifcopenshell.validate.validate(str(a.arxeio), logger, express_rules=True)
     assert logger.statements == []
-    assert a.anafora["xorismenoi"] == [{"global_id": zoni.GlobalId, "onoma": zoni.Name, "meri": 3}]
+    assert a.anafora["xorismenoi"] == [{"global_id": zoni.GlobalId, "onoma": zoni.Name, "meri": 4}]
     assert [p["onoma"] for p in a.anafora["parakampsi"]] == ["ΕΞΩΘΗΣΗ"]
 
 
@@ -195,5 +197,83 @@ def test_cli(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     out = capsys.readouterr().out
     assert "χωρίστηκαν 1" in out
     anafora = json.loads((tmp_path / "ex" / "neo.ifc.toixoi.json").read_text(encoding="utf-8"))
-    assert anafora["ana_orofo"]["01"]["toixoi_meta"] == 5
+    assert anafora["ana_orofo"]["01"]["toixoi_meta"] == 6
     assert main(["toixoi", str(eisodos), str(eisodos)]) == 2
+
+
+def _np(koutia: list[Kouti], gonia: float = 0.0) -> tuple[np.ndarray[Any, Any], np.ndarray[Any, Any]]:
+    simeia, tri = _mesh(koutia)
+    s = np.asarray(simeia, dtype=np.float64)
+    c, si = np.cos(gonia), np.sin(gonia)
+    s[:, :2] = s[:, :2] @ np.asarray([[c, si], [-si, c]])
+    return s, np.asarray(tri, dtype=np.int64) - 1
+
+
+def _diastaseis(lor: list[Any]) -> list[tuple[int, int]]:
+    """(μήκος, πάχος) σε mm ανά λωρίδα, ταξινομημένα."""
+    out = []
+    for p, _ in lor:
+        d = sorted(np.hypot(*(p[i, :2] - p[0, :2])) for i in (1, 3))
+        out.append((round(d[1]), round(d[0])))
+    return sorted(out)
+
+
+@pytest.mark.parametrize("gonia", [0.0, 0.5235987755982988, 1.2])
+def test_gamma_se_dyo_eythygrammous(gonia: float) -> None:
+    s, t = _np(ZONI[2:], gonia)
+    lor = lorides(s, t, 1.0, ogkos(s, t))
+    assert isinstance(lor, list)
+    assert _diastaseis(lor) == [(900, 100), (1000, 100)]  # ο ένας περνά από τη γωνία, ο άλλος κουμπώνει
+    assert sum(ogkos(p, tr) for p, tr in lor) == pytest.approx(ogkos(s, t))
+
+
+def test_tau_kai_diaforetika_paxi() -> None:
+    # Τ: οριζόντιος 5 m × 25 εκ. και κάθετος 10 εκ. που ξεκινά από τη μέση του (κοινή επιφάνεια, όχι κοινές κορυφές)
+    tau: list[Kouti] = [(0.0, 0.0, 0.0, 5000.0, 250.0, 3000.0), (2000.0, 250.0, 0.0, 2100.0, 3250.0, 3000.0)]
+    s, t = _np(tau)
+    lor = lorides(s, t, 1.0, ogkos(s, t))
+    assert isinstance(lor, list) and _diastaseis(lor) == [(3000, 100), (5000, 250)]
+
+
+def test_metavlito_ypsos_menei_akeraio() -> None:
+    # Γ με τον έναν βραχίονα χαμηλότερο κατά 1 m στη μισή του έκταση ⇒ ο όγκος των πρισμάτων δεν ταιριάζει
+    g: list[Kouti] = [(0.0, 0.0, 0.0, 4000.0, 100.0, 3000.0), (3900.0, 100.0, 0.0, 4000.0, 1000.0, 3000.0)]
+    s, t = _np(g)
+    psila = s[:, 0] < 2000
+    s[psila & (s[:, 2] > 0), 2] = 2000.0
+    lor = lorides(s, t, 1.0, ogkos(s, t))
+    assert isinstance(lor, str) and lor.startswith("μεταβλητό ύψος")
+
+
+def test_loxos_den_xorizetai() -> None:
+    # κάτοψη τραπεζίου (λοξή πλευρά) ⇒ όχι ορθογωνική
+    simeia = [(0, 0), (4000, 0), (3000, 1000), (0, 1000)]
+    s = np.asarray([(x, y, z) for z in (0.0, 3000.0) for x, y in simeia], dtype=np.float64)
+    t = np.asarray(
+        [(0, 2, 1), (0, 3, 2), (4, 5, 6), (4, 6, 7), (0, 1, 5), (0, 5, 4),
+         (1, 2, 6), (1, 6, 5), (2, 3, 7), (2, 7, 6), (3, 0, 4), (3, 4, 7)], dtype=np.int64
+    )  # fmt: skip
+    assert "ορθογωνική" in str(lorides(s, t, 1.0, ogkos(s, t)))
+
+
+def test_ena_orthogonio_kai_kenh_katopsi() -> None:
+    s, t = _np([ZONI[0]])
+    assert lorides(s, t, 1.0, ogkos(s, t)) == "ένα μόνο ορθογώνιο"
+    katheto = np.asarray([(0, 0, 0), (1000, 0, 0), (1000, 0, 3000)], dtype=np.float64)
+    assert lorides(katheto, np.asarray([(0, 1, 2)]), 1.0, 1.0) == "η κάτοψη δεν είναι ένα πολύγωνο"
+
+
+def test_parakampsi_gonias_stin_anafora(tmp_path: Path) -> None:
+    f = ifcopenshell.open(str(ftiaxe(tmp_path)))
+    zoni = next(w for w in f.by_type("IfcWall") if w.Name == "ΕΣΩΤ_ΤΟΙΧΟΠΟΙΙΕΣ_10_1")
+    fs = zoni.Representation.Representations[0].Items[0]
+    cl = [list(p) for p in fs.Coordinates.CoordList]
+    for p in cl:  # ο κάθετος βραχίονας του Γ γίνεται λοξός (μετακίνηση της άκρης του)
+        if p[1] == 1000.0:
+            p[0] += 300.0
+    fs.Coordinates.CoordList = [tuple(p) for p in cl]
+    p2 = tmp_path / "loxo.ifc"
+    f.write(str(p2))
+    a = xorismos(p2, tmp_path / "loxo_ex.ifc")
+    assert a.anafora["ana_orofo"]["01"]["mi_eythygramma"] == 1
+    assert [g["onoma"] for g in a.anafora["goneies_parakampsi"]] == ["ΕΣΩΤ_ΤΟΙΧΟΠΟΙΙΕΣ_10_1"]

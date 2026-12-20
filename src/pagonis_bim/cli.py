@@ -12,6 +12,7 @@ fotismos <μοντέλο.ifc> <φάκελος εξόδου> [--fotometria φάκ
 keluphos <μοντέλο.ifc> <φάκελος εξόδου> [--anatheorisi P04]                          (ΘΚΕ-01)
 kagkela  <μοντέλο.ifc> <φάκελος εξόδου> [--anatheorisi P03]                          (ΚΑΓ-01)
 toixoi   <μοντέλο.ifc> <νέο.ifc>                                                     (ΤΟΙΧ-01)
+marmara-kommatia <μοντέλο.ifc> <νέο.ifc> [--megisto-mikos 1.50] [--armos 0.003]   (ΚΑΤ-01 σημ. 2)
 sygkrisi <παλιό.ifc> <νέο.ifc> <φάκελος εξόδου>                                           (ΕΚΔ-01)
 limnasmata <μοντέλο.ifc> <φάκελος εξόδου> [--elaxisti-klisi %] [--anatheorisi P03]     (ΛΙΜ-01)
 tomi     <μοντέλο.ifc> (<ορισμός.json> | --axonas x|y --thesi μ --fora +|- --vathos μ) <φάκελος εξόδου>  (ΤΟΜ-02.1)
@@ -45,6 +46,9 @@ from .koufomata import grapse as koufomata_grapse
 from .limnasmata import ELAXISTI_KLISI_PCT as LIM_ELAXISTI_KLISI
 from .limnasmata import exagogi as limnasmata_exagogi
 from .limnasmata import grapse as limnasmata_grapse
+from .marmara import ARMOS_M as MARMARA_ARMOS
+from .marmara import MEGISTO_MIKOS_M as MARMARA_MEGISTO
+from .marmara import kommatia as marmara_kommatia
 from .mitroo.apothiki import FAKELOS_PROEPILOGI as MITROO_PROEPILOGI
 from .mitroo.entoles import prosthese_entoles
 from .roi import Plaisio, grapse_anafora, trexe_roi
@@ -200,6 +204,29 @@ def _toixoi(a: argparse.Namespace) -> int:
     print(
         f"{apotelesma.arxeio.name}: χωρίστηκαν {len(d['xorismenoi'])} · παρακάμφθηκαν {len(d['parakampsi'])} · "
         f"αναφορά {anafora.name}"
+    )
+    return 0
+
+
+def _marmara(a: argparse.Namespace) -> int:
+    try:
+        apotelesma = marmara_kommatia(Path(a.ifc), Path(a.exodos), a.megisto_mikos, a.armos)
+    except (OSError, ValueError) as e:
+        print(f"✗ marmara-kommatia: {e}", file=sys.stderr)
+        return 2
+    anafora = apotelesma.arxeio.with_name(apotelesma.arxeio.name + ".marmara_kommatia.json")
+    anafora.write_bytes(apotelesma.periexomeno)
+    d = apotelesma.anafora
+    for g in d["marmara"]:
+        if g["energeia"] == "kommatia":
+            mikoi = ", ".join(f"{k['mikos_m']:.3f}" for k in g["kommatia"])
+            print(
+                f"{g['global_id']} {g['onoma']}: κομμάτια {len(g['kommatia'])} ({mikoi} μ.) · γωνίες {g['gonies_deg']}"
+            )
+    s = d["synopsi"]
+    print(
+        f"{apotelesma.arxeio.name}: μάρμαρα {s['marmara']} · κόπηκαν {s['kopikan']} · κομμάτια {s['kommatia']} · "
+        f"παράκαμψη {s['paraleipsi']} · αναφορά {anafora.name}"
     )
     return 0
 
@@ -394,6 +421,12 @@ def kataskevi_parser() -> argparse.ArgumentParser:
     tx.add_argument("ifc", help="το μοντέλο (.ifc, μόνο ανάγνωση)")
     tx.add_argument("exodos", help="το νέο IFC (+ αναφορά <όνομα>.toixoi.json δίπλα)")
     tx.set_defaults(synartisi=_toixoi)
+    mk = sub.add_parser("marmara-kommatia", help="μάρμαρο ποδιάς σε κομμάτια κοπής με αρμούς και φάλτσα, σε νέο IFC")
+    mk.add_argument("ifc", help="το μοντέλο (.ifc, μόνο ανάγνωση)")
+    mk.add_argument("exodos", help="το νέο IFC (+ αναφορά <όνομα>.marmara_kommatia.json δίπλα)")
+    mk.add_argument("--megisto-mikos", type=float, default=MARMARA_MEGISTO, help="μέγιστο μήκος κομματιού σε μ.")
+    mk.add_argument("--armos", type=float, default=MARMARA_ARMOS, help="αρμός μεταξύ κομματιών σε μ.")
+    mk.set_defaults(synartisi=_marmara)
     g = sub.add_parser("sygkrisi", help="σύγκριση δύο εκδόσεων IFC κατά GlobalId → JSON (ΕΚΔ-01)")
     g.add_argument("palio", help="η παλιά έκδοση (.ifc)")
     g.add_argument("neo", help="η νέα έκδοση (.ifc)")

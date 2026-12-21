@@ -42,7 +42,7 @@ import ifcopenshell.util.element as uel
 import numpy as np
 from jsonschema import Draft202012Validator
 from numpy.typing import NDArray
-from shapely import MultiPoint, Polygon
+from shapely import MultiPoint, Point, Polygon
 
 from ..dedomena3d.stathmes import orofoi_kosmou, orofos_tou
 
@@ -77,6 +77,11 @@ _SKALOPATI_M = 0.002
 _VATHOS_AKTINAS = 0.50  # επιφάνεια πιο βαθιά από 0,50 κάτω από την κάτω ράβδο ⇒ όχι «πατά»
 _PLAGIA_M = 0.10  # αν δεν βρεθεί κάτω, δοκιμή ±10 εκ. κάθετα στη ράβδο (κάγκελο στο πλάι της πλάκας)
 _PERIOXI_M = 0.60  # τριγωνίζονται μόνο δομικά έως 0,60 από το κουτί κάποιου κάγκελου (#118)
+# κενό στις άκρες προς τοίχο / κολόνα / άλλο κάγκελο (BS 6180, σφαίρα 10 εκ., #110 / #118 σημ. 4)
+_AKRI_ZONI_M = 0.60  # εμπόδιο έως 0,60 μπροστά από ελεύθερη άκρη ⇒ μετριέται το κενό· πιο μακριά: ελεύθερη άκρη
+_AKRI_ENOSI_M = 0.05  # άκρη κουπαστής έως 5 εκ. από άλλη κουπαστή του ίδιου κάγκελου = γωνία, όχι άκρη
+_AKRI_LORIDA_M = 0.05  # μισό πλάτος της λωρίδας μπροστά από την άκρη
+_AKRI_PANW_APO_EPIF_M = 0.02  # εμπόδια μόνο πάνω από την επιφάνεια που πατά (όχι το μάρμαρο / η πλάκα)
 
 
 @dataclass(frozen=True)
@@ -345,6 +350,54 @@ def _gonies(oriz: list[_Kommati]) -> list[str]:
     return sorted(ap)
 
 
+def _akres(koupastes: list[_Kommati]) -> list[tuple[tuple[float, float], tuple[float, float]]]:
+    """(άκρη, μοναδιαίο προς τα έξω) για κάθε άκρη κουπαστής που δεν ενώνεται με άλλη κουπαστή (γωνία)."""
+    ap: list[tuple[tuple[float, float], tuple[float, float]]] = []
+    for i, k in enumerate(koupastes):
+        cx, cy = k.kentro
+        ax, ay = k.axonas
+        for s in (-1.0, 1.0):
+            akri = (cx + s * ax * k.mikos / 2, cy + s * ay * k.mikos / 2)
+            if any(Point(akri).distance(m.kalyma) <= _AKRI_ENOSI_M for j, m in enumerate(koupastes) if j != i):
+                continue
+            ap.append((akri, (s * ax, s * ay)))
+    return ap
+
+
+def _keno_akris(
+    akri: tuple[float, float],
+    exo: tuple[float, float],
+    z: tuple[float, float],
+    aktines: _Aktines,
+    alla: list[_Kommati],
+) -> float | None:
+    """Απόσταση από την άκρη έως το πρώτο εμπόδιο μπροστά της (λωρίδα ±5 εκ., έως 0,60), μέσα στη ζώνη ύψους z.
+
+    Εμπόδια: τρίγωνα δομικών (τοίχος, κολόνα, στηθαίο) και κομμάτια άλλων κάγκελων. None = ελεύθερη άκρη.
+    """
+    (px, py), (ux, uy) = akri, exo
+    nx, ny = -uy * _AKRI_LORIDA_M, ux * _AKRI_LORIDA_M
+    tx, ty = px + ux * _AKRI_ZONI_M, py + uy * _AKRI_ZONI_M
+    lorida = Polygon([(px + nx, py + ny), (tx + nx, ty + ny), (tx - nx, ty - ny), (px - nx, py - ny)])
+    xmin, ymin, xmax, ymax = lorida.bounds
+    geometries: list[Any] = []
+    if len(aktines.tri):
+        zt = aktines.tri[:, :, 2]
+        m = (
+            (aktines.xmin <= xmax)
+            & (aktines.xmax >= xmin)
+            & (aktines.ymin <= ymax)
+            & (aktines.ymax >= ymin)
+            & (zt.max(axis=1) > z[0])
+            & (zt.min(axis=1) < z[1])
+        )
+        geometries.extend(MultiPoint([tuple(q) for q in tr[:, :2]]).convex_hull for tr in aktines.tri[m])
+    geometries.extend(k.kalyma for k in alla if k.zmax > z[0] and k.zmin < z[1])
+    simeio = Point(px, py)
+    apostaseis = [simeio.distance(g.intersection(lorida)) for g in geometries if g.intersects(lorida)]
+    return min(apostaseis) if apostaseis else None
+
+
 # ---------------------------------------------------------------- IFC
 
 
@@ -428,21 +481,28 @@ def _evrima(evrimata: list[dict[str, str]], kodikos: str, varytita: str, keimeno
     evrimata.append({"kodikos": kodikos, "varytita": varytita, "keimeno": keimeno})
 
 
+def _kommatia_kagkelou(r: Any, plegmata: dict[int, tuple[NDArray[np.float64], NDArray[np.int64]]]) -> list[_Kommati]:
+    kommatia: list[_Kommati] = []
+    for el in (r, *_meri(r)):
+        if el.id() in plegmata:
+            v, t = plegmata[el.id()]
+            kommatia.extend(_katataxi(p) for p in _kommatia(v, t))
+    return kommatia
+
+
 def _elegxos_kagkelou(
     r: Any,
     plegmata: dict[int, tuple[NDArray[np.float64], NDArray[np.int64]]],
     aktines: _Aktines,
     ffl: dict[int, float],
     kl_m: float,
+    alla: list[_Kommati] | None = None,
 ) -> dict[str, Any]:
+    """`alla`: κομμάτια των άλλων κάγκελων (για το κενό στις άκρες)."""
     evrimata: list[dict[str, str]] = []
     orofos = orofos_tou(r)
     domi = _domi(r)
-    kommatia: list[_Kommati] = []
-    for el in (r, *_meri(r)):
-        if el.id() in plegmata:
-            v, t = plegmata[el.id()]
-            kommatia.extend(_katataxi(p) for p in _kommatia(v, t))
+    kommatia = _kommatia_kagkelou(r, plegmata)
     g: dict[str, Any] = {
         "global_id": r.GlobalId,
         "onoma": r.Name,
@@ -553,6 +613,19 @@ def _elegxos_kagkelou(
         )
     if asfaleia and plithos == 0 and oriz:
         _evrima(evrimata, "KAG-XORIS-PLIROSI", "proeidopoiisi", "χωρίς ράβδους ή γυαλί: δεν ελέγχεται κενό πλήρωσης")
+    if asfaleia and koupasti is not None:
+        z_kato = (max(epif) if epif else min(k.zmin for k in kommatia)) + _AKRI_PANW_APO_EPIF_M
+        koupastes = [k for k in oriz if abs(k.zmax - koupasti.zmax) <= 0.02]
+        for akri, exo in _akres(koupastes):
+            keno_akris = _keno_akris(akri, exo, (z_kato, zmax), aktines, alla or [])
+            if keno_akris is not None and keno_akris > KENO_MAX_M + 1e-6:
+                _evrima(
+                    evrimata,
+                    "KAG-AKRI-KENO",
+                    "sfalma",
+                    f"κενό {keno_akris * 100:.1f} εκ. > 10 εκ. στην άκρη ({akri[0]:.2f}, {akri[1]:.2f}) "
+                    "προς τοίχο / κολόνα / άλλο κάγκελο (σφαίρα 10 εκ., BS 6180)",
+                )
     for keimeno in _gonies(oriz):
         _evrima(evrimata, "KAG-GONIA", "sfalma", keimeno + " (Κ-056)")
     if not domi["meri"]:
@@ -601,7 +674,13 @@ def elegxos(ifc: Path, anatheorisi: str | None = None, *, ola_ta_domika: bool = 
     ffl = {o.id(): z for o, z in orofoi_kosmou(f)}
     if not kagkela:
         anafores.append("KAG-XORIS: το IFC δεν έχει IfcRailing")
-    lista = [_elegxos_kagkelou(r, plegmata, aktines, ffl, kl_m) for r in kagkela]
+    kommatia_ana = {int(r.id()): _kommatia_kagkelou(r, plegmata) for r in kagkela}
+    lista = [
+        _elegxos_kagkelou(
+            r, plegmata, aktines, ffl, kl_m, [k for i, ks in kommatia_ana.items() if i != int(r.id()) for k in ks]
+        )
+        for r in kagkela
+    ]
     lista.sort(key=lambda g: (str(g["orofos"]), str(g["onoma"]), g["global_id"]))
     synopsi = {
         "kagkela": len(lista),

@@ -76,6 +76,7 @@ def ftiaxe(
     eidos: str = "GUARDRAIL",
     domi: Callable[[Any, Any, Any], None] | None = None,
     ekdosi: str = "IFC4X3",
+    toixoi: dict[str, list[Kouti]] | None = None,
 ) -> Path:
     f = ifcopenshell.api.project.create_file(version=ekdosi)
     ergo = ifcopenshell.api.root.create_entity(f, ifc_class="IfcProject", name="KAG")
@@ -102,6 +103,8 @@ def ftiaxe(
     stoixeio("IfcSlab", "Plaka", [(-1.0, -1.0, -0.2, 5.0, 2.0, 0.0)], predefined_type="FLOOR")
     if marmaro:
         stoixeio("IfcCovering", "Marmaro", [(-1.0, 1.85, 0.0, 5.0, 2.0, 0.03)], predefined_type="COPING")
+    for onoma, koutia in (toixoi or {}).items():
+        stoixeio("IfcWall", onoma, koutia)
     for onoma, koutia in kagkela.items():
         r = stoixeio("IfcRailing", onoma, koutia, predefined_type=eidos)
         if domi is not None:
@@ -493,3 +496,61 @@ def test_cli_ola_ta_domika(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -
     assert main(["kagkela", str(p), str(tmp_path / "b"), "--ola-ta-domika"]) == 0
     out = capsys.readouterr().out.splitlines()
     assert out[0].split("sha256 ")[1].split()[0] == out[1].split("sha256 ")[1].split()[0]
+
+
+def _akri(tmp_path: Path, toixoi: dict[str, list[Kouti]], kagkela: dict[str, list[Kouti]] | None = None) -> list[str]:
+    d = elegxos(ftiaxe(tmp_path, kagkela or {"K1": kagkelo()}, toixoi=toixoi)).dedomena
+    return [e["keimeno"] for g in d["kagkela"] for e in g["evrimata"] if e["kodikos"] == "KAG-AKRI-KENO"]
+
+
+def test_akri_konta_ston_toixo_xoris_evrima(tmp_path: Path) -> None:
+    """#110 / #118 σημ. 4: η άκρη 5 εκ. από τον τοίχο: σφαίρα 10 εκ. δεν περνά."""
+    assert _akri(tmp_path, {"T": [(-0.25, 1.0, 0.0, -0.05, 2.5, 2.6)]}) == []
+
+
+def test_akri_makria_apo_ton_toixo(tmp_path: Path) -> None:
+    keimena = _akri(tmp_path, {"T": [(-0.40, 1.0, 0.0, -0.20, 2.5, 2.6)]})
+    assert len(keimena) == 1
+    assert "κενό 20.0 εκ." in keimena[0] and "(0.00, 1.95)" in keimena[0]
+
+
+def test_akri_kai_stis_dyo_meries(tmp_path: Path) -> None:
+    toixoi = {"T1": [(-0.40, 1.0, 0.0, -0.20, 2.5, 2.6)], "T2": [(3.15, 1.0, 0.0, 3.35, 2.5, 2.6)]}
+    keimena = _akri(tmp_path, toixoi)
+    assert sorted(k.split(" εκ.")[0] for k in keimena) == ["κενό 15.0", "κενό 20.0"]
+
+
+def test_akri_eleftheri_kai_parallilos_toixos(tmp_path: Path) -> None:
+    """Τοίχος πιο μακριά από 0,60 ή παράλληλος δίπλα στο κάγκελο: δεν είναι κενό άκρης."""
+    assert _akri(tmp_path, {}) == []
+    assert _akri(tmp_path, {"T": [(-1.00, 1.0, 0.0, -0.70, 2.5, 2.6)]}) == []
+    assert _akri(tmp_path, {"T": [(-1.0, 2.20, 0.0, 5.0, 2.40, 2.6)]}) == []
+
+
+def test_akri_xamilo_empodio_kato_apo_to_kagkelo(tmp_path: Path) -> None:
+    """Εμπόδιο μόνο ως την επιφάνεια που πατά (π.χ. σενάζ στο ύψος του μαρμάρου) δεν κλείνει το κενό."""
+    assert len(_akri(tmp_path, {"T": [(-0.40, 1.0, -0.2, -0.20, 2.5, 0.03)]})) == 0
+    assert (
+        len(_akri(tmp_path, {"T": [(-0.40, 1.0, -0.2, -0.20, 2.5, 0.03)], "T2": [(-0.30, 1.0, 0.0, -0.08, 2.5, 2.6)]}))
+        == 0
+    )
+
+
+def test_akri_dyo_kagkela_sti_seira(tmp_path: Path) -> None:
+    """Δύο κάγκελα στη σειρά: 3 εκ. ανάμεσα = εντάξει· 20 εκ. = σφάλμα και στα δύο."""
+    assert _akri(tmp_path, {}, {"K1": kagkelo(x1=3.0), "K2": kagkelo(x0=3.03, x1=5.0)}) == []
+    keimena = _akri(tmp_path, {}, {"K1": kagkelo(x1=3.0), "K2": kagkelo(x0=3.20, x1=5.0)})
+    assert len(keimena) == 2 and all("κενό 20.0 εκ." in k for k in keimena)
+
+
+def test_akri_gonia_den_einai_akri(tmp_path: Path) -> None:
+    """Κάγκελο Γ: η γωνία δεν είναι ελεύθερη άκρη, ακόμα κι αν ένας τοίχος είναι 20 εκ. πιο πέρα."""
+    # δεύτερο σκέλος κάθετο, στο x = 3,00 (από το kagkelo με εναλλαγή x ↔ y)
+    katheto = [(x0, y0, z0, x1, y1, z1) for (y0, x0, z0, y1, x1, z1) in kagkelo(y=3.0, x0=0.0, x1=1.95)]
+    toixoi = {"T": [(3.20, 0.0, 0.0, 3.40, 2.5, 2.6)]}
+    assert _akri(tmp_path, toixoi, {"K1": kagkelo(x0=0.0, x1=3.0) + katheto}) == []
+
+
+def test_akri_koupasti_skalas_xoris_elegxo(tmp_path: Path) -> None:
+    ifc = ftiaxe(tmp_path, {"K1": kagkelo()}, toixoi={"T": [(-0.40, 1.0, 0.0, -0.20, 2.5, 2.6)]}, eidos="HANDRAIL")
+    assert "KAG-AKRI-KENO" not in _evr(elegxos(ifc).dedomena["kagkela"][0])

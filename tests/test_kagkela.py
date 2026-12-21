@@ -590,3 +590,40 @@ def test_akri_koupasti_skalas_xoris_elegxo(tmp_path: Path) -> None:
     ifc = ftiaxe(tmp_path, {"K1": kagkelo()}, toixoi={"T": [TOIXOS_20]}, eidos="HANDRAIL")
     evr = _evr(elegxos(ifc).dedomena["kagkela"][0])
     assert "KAG-AKRI-KENO" not in evr and "KAG-AKRI-ELEFTHERI" not in evr
+
+
+def test_akri_kekklimeni_sfina(tmp_path: Path) -> None:
+    """Κεκλιμένη σφήνα (σκάλα / ράμπα / σοφίτα): 3 εκ. από την άκρη με ύψος 0,20, ανεβαίνει ως 2,60 στα 0,80.
+    Κάθε τρίγωνο κόβεται στη φέτα· στο +1,0 η σφήνα απέχει ~0,29 ⇒ κενό ~34 εκ. από την πρώτη ράβδο."""
+    import re
+
+    p = ftiaxe(tmp_path, {"K1": kagkelo()})
+    f = ifcopenshell.open(str(p))
+    orofos: Any = f.by_type("IfcBuildingStorey")[0]
+    soma: Any = next(c for c in f.by_type("IfcGeometricRepresentationSubContext") if c.ContextIdentifier == "Body")
+    e = ifcopenshell.api.root.create_entity(f, ifc_class="IfcWall", name="Sfina")
+    ifcopenshell.api.spatial.assign_container(f, products=[e], relating_structure=orofos)
+    ifcopenshell.api.geometry.edit_object_placement(f, product=e)
+    v = [
+        (-0.03, 1.0, 0.0), (-0.80, 1.0, 0.0), (-0.80, 1.0, 2.6), (-0.03, 1.0, 0.2),
+        (-0.03, 2.5, 0.0), (-0.80, 2.5, 0.0), (-0.80, 2.5, 2.6), (-0.03, 2.5, 0.2),
+    ]  # fmt: skip
+    fa: list[Any] = [(0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)]
+    rep = ifcopenshell.api.geometry.add_mesh_representation(f, context=soma, vertices=[v], faces=[fa])
+    ifcopenshell.api.geometry.assign_representation(f, product=e, representation=rep)
+    f.write(str(p))
+    a = elegxos(p)
+    assert a.periexomeno == elegxos(p, ola_ta_domika=True).periexomeno
+    keimena = [x["keimeno"] for g in a.dedomena["kagkela"] for x in g["evrimata"] if x["kodikos"] == "KAG-AKRI-KENO"]
+    assert len(keimena) == 1 and "(0.00, 1.95)" in keimena[0]
+    m = re.search(r"κενό ([0-9.]+) εκ\.", keimena[0])
+    assert m is not None and float(m.group(1)) == pytest.approx(33.0, abs=2.0)  # 32,1: φέτα +0,95–1,00
+
+
+def test_akri_kagkelo_kata_y(tmp_path: Path) -> None:
+    """Κάγκελο κατά τον άξονα y, χωρίς μάρμαρο: ίδιο κενό 25 εκ. με το κατά x."""
+    kat = [(y0, x0, z0, y1, x1, z1) for (x0, y0, z0, x1, y1, z1) in kagkelo(y=0.5)]
+    p = ftiaxe(tmp_path, {"K1": kat}, toixoi={"T": [(0.0, -0.40, 0.0, 1.0, -0.20, 2.6)]}, marmaro=False)
+    d = elegxos(p).dedomena
+    keimena = [x["keimeno"] for g in d["kagkela"] for x in g["evrimata"] if x["kodikos"] == "KAG-AKRI-KENO"]
+    assert len(keimena) == 1 and "κενό 25.0 εκ." in keimena[0]

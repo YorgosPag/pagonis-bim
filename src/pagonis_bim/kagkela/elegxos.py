@@ -380,6 +380,25 @@ def _probolies(geometria: Any, akri: tuple[float, float], exo: tuple[float, floa
     return [(x - px) * ux + (y - py) * uy for x, y, *_ in simeia]
 
 
+def _kopi_z(tr: NDArray[np.float64], za: float, zb: float) -> list[tuple[float, float]]:
+    """Το τρίγωνο κομμένο στη ζώνη za ≤ z ≤ zb (δύο επίπεδα, Sutherland–Hodgman), ως σημεία κάτοψης."""
+    poly = [tuple(float(c) for c in q) for q in tr]
+    for orio, panw in ((za, True), (zb, False)):
+        nea: list[tuple[float, ...]] = []
+        for i, a in enumerate(poly):
+            b = poly[(i + 1) % len(poly)]
+            ma, mb = (a[2] >= orio) if panw else (a[2] <= orio), (b[2] >= orio) if panw else (b[2] <= orio)
+            if ma:
+                nea.append(a)
+            if ma != mb:
+                t = (orio - a[2]) / (b[2] - a[2])
+                nea.append(tuple(a[j] + t * (b[j] - a[j]) for j in range(3)))
+        poly = nea
+        if not poly:
+            return []
+    return [(q[0], q[1]) for q in poly]
+
+
 def _topiko(akri: tuple[float, float], exo: tuple[float, float], piso: float, mprosta: float, misos: float) -> Any:
     """Ορθογώνιο κατά μήκος της `exo`: από −piso ως +mprosta, πλάτος ±misos."""
     (px, py), (ux, uy) = akri, exo
@@ -407,12 +426,8 @@ def _keno_akris(
     lorida = _topiko(akri, exo, _AKRI_PISO_M, _AKRI_ZONI_M, _AKRI_LORIDA_M)
     x0, y0, x1, y1 = lorida.bounds
     topiki = aktines.perioxi(x0, y0, x1, y1, z[0], z[1])
-    empodia: list[tuple[float, float, list[float]]] = []  # (zmin, zmax, προβολές μέσα στη λωρίδα)
-    for tr in topiki.tri:
-        g = MultiPoint([tuple(q) for q in tr[:, :2]]).convex_hull
-        if g.intersects(lorida):
-            pr = _probolies(g.intersection(lorida), akri, exo)
-            empodia.append((float(tr[:, 2].min()), float(tr[:, 2].max()), pr))
+    trigona = [tr for tr in topiki.tri if MultiPoint([tuple(q) for q in tr[:, :2]]).convex_hull.intersects(lorida)]
+    empodia: list[tuple[float, float, list[float]]] = []  # άλλα κάγκελα: (zmin, zmax, προβολές μέσα στη λωρίδα)
     for k in alla:
         if k.kalyma.intersects(lorida):
             empodia.append((k.zmin, k.zmax, _probolies(k.kalyma.intersection(lorida), akri, exo)))
@@ -427,7 +442,13 @@ def _keno_akris(
             continue  # χωρίς μέλος στη φέτα (π.χ. κάτω από την κάτω ράβδο): άλλος έλεγχος
         e = max(akro)
         # κάθε εμπόδιο ως διάστημα προβολών [min, max]· όσα τελειώνουν πίσω από το ακραίο μέλος δεν μετρούν
-        mprosta = [max(min(pr), e) - e for a, b, pr in empodia if a < zb and b > za and pr and max(pr) >= e]
+        # κάθε τρίγωνο κομμένο στη φέτα (κεκλιμένη σφήνα / σκάλα / ράμπα μετρά μόνο όπου υπάρχει στη φέτα)
+        fetes = [
+            (za, zb, _probolies(MultiPoint(q).convex_hull.intersection(lorida), akri, exo))
+            for q in (_kopi_z(tr, za, zb) for tr in trigona)
+            if q
+        ]
+        mprosta = [max(min(pr), e) - e for a, b, pr in [*empodia, *fetes] if a < zb and b > za and pr and max(pr) >= e]
         if mprosta:
             vrethike = True
             keno = min(mprosta)

@@ -70,8 +70,18 @@ ELAXISTO_PAXOS_M = 0.005  # ανοχή γεωμετρίας, όχι πάχος �
 ANOXI_KORYFIS_M = 1e-4
 ANOXI_EPIPEDOU_M = 1e-3
 ANOXI_ORIZONTIOU = 0.999  # |n_z| της κάθετης του φύλλου για «οριζόντιο»
-KODIKOI = ("EXO-FYLLO", "EXO-ANOIXTO", "EXO-MI-POLLAPLO", "EXO-PROSANATOLISMOS", "EXO-LEPTO", "EXO-SYGKROUSI")
-_PROEIDOPOIISEIS = ("EXO-MI-POLLAPLO", "EXO-PROSANATOLISMOS")
+KODIKOI = (
+    "EXO-FYLLO",
+    "EXO-ANOIXTO",
+    "EXO-MI-POLLAPLO",
+    "EXO-PROSANATOLISMOS",
+    "EXO-LEPTO",
+    "EXO-SYGKROUSI",
+    "EXO-DIPLI-PLAKA",
+)
+_PROEIDOPOIISEIS = ("EXO-MI-POLLAPLO", "EXO-PROSANATOLISMOS", "EXO-DIPLI-PLAKA")
+ANOXI_DIPLIS_M = 0.02  # απόσταση σε κάτοψη για «ακουμπούν»
+ANOXI_STATHMIS_M = 0.01  # διαφορά στάθμης κορυφής για «ίδια πλάκα»
 _APAGOREYMENOS_FAKELOS = "public"
 
 Pinakas = NDArray[np.float64]
@@ -297,6 +307,56 @@ def _keli(x: object) -> str:
     return str(x if x is not None else "—").replace("|", "\\|").replace("\n", " ")
 
 
+def _kato(tri: Pinakas) -> Any:
+    """Προβολή ενός πλέγματος στην κάτοψη (ένωση των τριγώνων)."""
+    ps = [Polygon(t[:, :2]) for t in tri if abs(_emvado2d(t)) > 1e-9]
+    return shapely.union_all([p.buffer(0) for p in ps]) if ps else Polygon()
+
+
+def _emvado2d(t: Pinakas) -> float:
+    return float(0.5 * ((t[1, 0] - t[0, 0]) * (t[2, 1] - t[0, 1]) - (t[2, 0] - t[0, 0]) * (t[1, 1] - t[0, 1])))
+
+
+@dataclass(frozen=True)
+class DipliPlaka:
+    """Δύο πλάκες εξώστη που ακουμπούν σε κάτοψη με ίδια στάθμη κορυφής, και η κοινή τους ακμή."""
+
+    a: Any
+    b: Any
+    idios_exostis: bool  # ίδια ετικέτα εξώστη (π.χ. κομμάτια κάτω από την ίδια ΠΛΑΚΑ_ΕΞΩΣΤΗ)
+    thesi_m: tuple[float, float, float]  # μέσο της κοινής ακμής, στη στάθμη κορυφής
+    mikos_m: float  # μήκος της κοινής ακμής
+
+
+def dipli_plaka(stoixeia: list[tuple[Any, str | None, Pinakas]]) -> list[DipliPlaka]:
+    """Ζεύγη πλακών με όνομα εξώστη που ακουμπούν σε κάτοψη (≤ ANOXI_DIPLIS_M) και έχουν ίδια στάθμη κορυφής
+    (≤ ANOXI_STATHMIS_M). Η σύγκριση γίνεται ανά στοιχείο: και κομμάτια του ΙΔΙΟΥ εξώστη (ίδια ετικέτα) μετρούν."""
+    plakes = [(el, ex, tri) for el, ex, tri in stoixeia if ex is not None and el.is_a("IfcSlab")]
+    kato = [(el, ex, float(tri[:, :, 2].max()), _kato(tri)) for el, ex, tri in plakes]
+    zeugaria: list[DipliPlaka] = []
+    for i, (a, ea, za, pa) in enumerate(kato):
+        zoni = pa.buffer(ANOXI_DIPLIS_M)  # μία φορά ανά πλάκα
+        for b, eb, zb, pb in kato[i + 1 :]:
+            if a is b or abs(za - zb) > ANOXI_STATHMIS_M:
+                continue
+            if not zoni.intersects(pb):
+                continue
+            # κοινή ακμή: το κομμάτι του περιγράμματος της b μέσα στη ζώνη της a (εκεί μπαίνει η ένωση, όχι LED)
+            akmi = pb.boundary.intersection(zoni)
+            kentro = (akmi if not akmi.is_empty else zoni.intersection(pb)).centroid
+            z = round(max(za, zb), 3) + 0.0
+            zeugaria.append(
+                DipliPlaka(
+                    a=a,
+                    b=b,
+                    idios_exostis=ea == eb,
+                    thesi_m=(round(float(kentro.x), 3) + 0.0, round(float(kentro.y), 3) + 0.0, z),
+                    mikos_m=round(float(akmi.length), 3) + 0.0,
+                )
+            )
+    return zeugaria
+
+
 _KEIMENA = {
     "EXO-FYLLO": "φύλλο χωρίς πάχος (όλες οι κορυφές σε ένα επίπεδο)",
     "EXO-ANOIXTO": "ανοιχτό πλέγμα: λείπουν όψεις ({akmes} ακμές ορίου, {mikos} m)",
@@ -304,6 +364,9 @@ _KEIMENA = {
     "EXO-PROSANATOLISMOS": "{n} ακμές με όψεις αντίθετης φοράς",
     "EXO-LEPTO": "πάχος {paxos} m < ελάχιστο {elaxisto} m",
     "EXO-SYGKROUSI": "κοινός όγκος {cm3:.0f} cm³ με {allo} ({allo_onoma}): στερεό μέσα σε άλλο",
+    "EXO-DIPLI-PLAKA": "ο εξώστης είναι σπασμένος σε περισσότερες από μία πλάκες (ίδια στάθμη, ακουμπούν)",
+    "EXO-DIPLI-PLAKA-GEITONES": "δύο γειτονικοί εξώστες ακουμπούν στην ίδια στάθμη (π.χ. διαχωριστικό διαμερισμάτων)· "
+    "έλεγχος αν πρέπει να είναι μία πλάκα",
 }
 
 
@@ -471,6 +534,30 @@ def exagogi(
         anafores.append(
             f"EXO-SYGKROUSI-MERIKO: ο κοινός όγκος ελέγχθηκε μόνο σε {len(sterea)}/{me_geometria} στοιχεία "
             "(κλειστά στερεά)· τα ανοιχτά / μη πολλαπλά δεν ελέγχονται για σύγκρουση"
+        )
+    for dp in dipli_plaka([(e, x, geometria[e.id()]) for e, x in lista if e.id() in geometria]):
+        a, b = dp.a, dp.b
+        orofos_a = orofos_tou(a)
+        keimeno_dp = _KEIMENA["EXO-DIPLI-PLAKA" if dp.idios_exostis else "EXO-DIPLI-PLAKA-GEITONES"]
+        evrimata.append(
+            {
+                "kodikos": "EXO-DIPLI-PLAKA",
+                "varytita": "proeidopoiisi",
+                "global_id": str(a.GlobalId),
+                "klasi": a.is_a(),
+                "onoma": str(a.Name) if a.Name else None,
+                "orofos": str(orofos_a.Name) if orofos_a is not None and orofos_a.Name else None,
+                "exostis": exostis_tou(a),
+                "thesi_m": list(dp.thesi_m),
+                "akmes_oriou": 0,
+                "mikos_oriou_m": dp.mikos_m,
+                "emvado_m2": 0.0,
+                "paxos_m": None,
+                "allo_global_id": str(b.GlobalId),
+                "koinos_ogkos_m3": None,
+                "idios_exostis": dp.idios_exostis,
+                "keimeno": f"{keimeno_dp} — μαζί με {b.GlobalId} ({exostis_tou(b)}), κοινή ακμή {dp.mikos_m} m",
+            }
         )
     evrimata.sort(key=lambda e: (e["orofos"] or "", e["exostis"] or "", e["global_id"], KODIKOI.index(e["kodikos"])))
     dedomena: dict[str, Any] = {

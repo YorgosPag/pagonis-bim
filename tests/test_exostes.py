@@ -410,3 +410,70 @@ def test_cli_elegxoi_prin_ti_diorthosi(tmp_path: Path, capsys: pytest.CaptureFix
         assert main(["exostes", str(ifc), str(r), *diorth, str(r / onoma), "--force"]) == 2
         assert "συμπίπτει" in capsys.readouterr().err
     assert not r.exists()
+
+
+class _Plaka:
+    def __init__(self, gid: str) -> None:
+        self.GlobalId = gid
+
+    def is_a(self, klasi: str) -> bool:
+        return klasi == "IfcSlab"
+
+
+def _tri_orthogonio(x0: float, x1: float, z: float) -> Any:
+    p = [(x0, 0, z), (x1, 0, z), (x1, 1, z), (x0, 1, z)]
+    return np.array([[p[0], p[1], p[2]], [p[0], p[2], p[3]]], dtype=float)
+
+
+def test_dipli_plaka() -> None:
+    from pagonis_bim.exostes.elegxos import dipli_plaka
+
+    a, b, c, d, e = (_Plaka(g) for g in "abcde")
+    ok = dipli_plaka(
+        [
+            (a, "ΕΞΩΣΤΗΣ_1_01", _tri_orthogonio(0, 2, 3.0)),
+            (b, "ΕΞΩΣΤΗΣ_1_02", _tri_orthogonio(2.01, 4, 3.0)),  # ακουμπά, ίδια στάθμη, άλλος εξώστης
+            (c, "ΕΞΩΣΤΗΣ_1_03", _tri_orthogonio(4.01, 6, 3.5)),  # άλλη στάθμη
+            (d, "ΕΞΩΣΤΗΣ_1_04", _tri_orthogonio(10, 12, 3.0)),  # μακριά
+            (e, "ΕΞΩΣΤΗΣ_1_04", _tri_orthogonio(12, 13, 3.0)),  # ΙΔΙΟΣ εξώστης με το d (το σενάριο του #187)
+        ]
+    )
+    assert [(x.a.GlobalId, x.b.GlobalId, x.idios_exostis) for x in ok] == [("a", "b", False), ("d", "e", True)]
+    for x, akmi_x in zip(ok, (2.01, 12.0), strict=True):
+        assert x.mikos_m == pytest.approx(1.0, abs=0.05)  # κοινή ακμή 1 μ. (το πλάτος των πλακών)
+        assert x.thesi_m == pytest.approx((akmi_x, 0.5, 3.0), abs=0.02)
+
+
+SPASMENOS_A: Orismos = (
+    "IfcSlab",
+    "ΧΡΩΜΑ_1_04_Α",
+    kouti(0, 0, 0, 2000, 1200, 150),
+    (30000, 0, 3000, 0),
+    None,
+    "ΠΛΑΚΑ_ΕΞΩΣΤΗ_1_04",
+)
+SPASMENOS_B: Orismos = (
+    "IfcSlab",
+    "ΧΡΩΜΑ_1_04_Β",
+    kouti(0, 0, 0, 1500, 1200, 150),
+    (32000, 0, 3000, 0),
+    None,
+    "ΠΛΑΚΑ_ΕΞΩΣΤΗ_1_04",
+)
+
+
+def test_dipli_plaka_idios_exostis_sto_ifc(tmp_path: Path) -> None:
+    a = exagogi(ftiaxe(tmp_path, [SPASMENOS_A, SPASMENOS_B]), "P04")
+    assert epikyrosi(a.dedomena) == []
+    dp = [e for e in a.dedomena["evrimata"] if e["kodikos"] == "EXO-DIPLI-PLAKA"]
+    assert len(dp) == 1 and dp[0]["exostis"] == "ΠΛΑΚΑ_ΕΞΩΣΤΗ_1_04"
+    assert "σπασμένος" in dp[0]["keimeno"] and "κοινή ακμή" in dp[0]["keimeno"]
+    assert dp[0]["mikos_oriou_m"] == pytest.approx(1.2, abs=0.05)
+    assert dp[0]["thesi_m"] == pytest.approx([32.0, 0.6, 3.15], abs=0.02)
+
+
+def test_dipli_plaka_pedia_v2(tmp_path: Path) -> None:
+    a = exagogi(ftiaxe(tmp_path, [SPASMENOS_A, SPASMENOS_B]), "P04")
+    dp = next(e for e in a.dedomena["evrimata"] if e["kodikos"] == "EXO-DIPLI-PLAKA")
+    assert dp["idios_exostis"] is True and dp["koinos_ogkos_m3"] is None and len(dp["allo_global_id"]) == 22
+    assert a.dedomena["ekdosi_sxhmatos"] == 2 and a.dedomena["synopsi"]["ana_kodiko"]["EXO-DIPLI-PLAKA"] == 1

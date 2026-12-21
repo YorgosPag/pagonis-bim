@@ -16,7 +16,8 @@
         "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
       }
     },
-    "kodikos": {"enum": ["EXO-FYLLO", "EXO-ANOIXTO", "EXO-MI-POLLAPLO", "EXO-PROSANATOLISMOS", "EXO-LEPTO", "EXO-SYGKROUSI"]}
+    "kodikos": {"enum": ["EXO-FYLLO", "EXO-ANOIXTO", "EXO-MI-POLLAPLO", "EXO-PROSANATOLISMOS", "EXO-LEPTO", "EXO-SYGKROUSI",
+      "EXO-DIPLI-PLAKA"]}
   },
   "properties": {
     "ekdosi_sxhmatos": {"const": 2},
@@ -93,6 +94,7 @@
           "paxos_m": {"type": ["number", "null"], "minimum": 0},
           "allo_global_id": {"type": ["string", "null"], "minLength": 22, "maxLength": 22},
           "koinos_ogkos_m3": {"type": ["number", "null"], "exclusiveMinimum": 0},
+          "idios_exostis": {"type": "boolean"},
           "keimeno": {"type": "string"}
         }
       }

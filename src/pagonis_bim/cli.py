@@ -19,6 +19,7 @@ kagkela-statiki <μοντέλο.ifc> <φάκελος εξόδου> [--katigoria 
 kagkela-vivliothiki <μοντέλο.ifc> <νέο.ifc> [--typos ΚΑΓΚΕΛΟ=KAG_RAVDOI_PLAI …] [--force] | --lista (ΚΑΓ-01)
 toixoi   <μοντέλο.ifc> <νέο.ifc>                                                     (ΤΟΙΧ-01)
 kagkela-keno <μοντέλο.ifc> <νέο.ifc> [--keno 0.04]                     (ΚΑΓ-01 διόρθωση, γωνίες ΚΑΤ-01)
+kagkela-orthostates <μοντέλο.ifc> <νέο.ifc> [--global-id GID …] [--akri 0.10] [--xoris-metakinisi] [--force] (ΚΑΓ-01)
 marmara-kommatia <μοντέλο.ifc> <νέο.ifc> [--megisto-mikos 1.50] [--armos 0.003]   (ΚΑΤ-01 σημ. 2)
 ydrorroes <μοντέλο.ifc> <νέο.ifc> [--klisi 0.02] [--perithorio 0.01]                 (ΔΙΚ-01)
 ydrorroes-elegxos <μοντέλο.ifc> <φάκελος εξόδου> [--klisi 0.02] [--anatheorisi P04]  (ΔΙΚ-01, μόνο έλεγχος)
@@ -64,6 +65,9 @@ from .kagkela import elegxos as kagkela_elegxos
 from .kagkela import grapse as kagkela_grapse
 from .kagkela.diorthosi import KENO_STOXOS_M
 from .kagkela.diorthosi import diorthosi as kagkela_diorthosi
+from .kagkela.orthostates import AKRI_MIN_M
+from .kagkela.orthostates import arxeio_anaforas as orthostates_arxeio_anaforas
+from .kagkela.orthostates import orthostates as kagkela_orthostates
 from .kagkela.pinakas import grapse as kagkela_pinakas_grapse
 from .kagkela.pinakas import pinakas as kagkela_pinakas
 from .kagkela.statiki import KATIGORIA_PROEPILOGI, PINAKAS_6_12
@@ -315,6 +319,30 @@ def _kagkela_keno(a: argparse.Namespace) -> int:
     print(
         f"{apotelesma.arxeio.name}: κάγκελα {s['kagkela']} · διορθώθηκαν {s['diorthothikan']} · εντός {s['entos']} · "
         f"φάλτσες γωνίες {s['gonies']} · παράκαμψη {s['paraleipsi']} · αναφορά {anafora.name}"
+    )
+    return 0
+
+
+def _kagkela_orthostates(a: argparse.Namespace) -> int:
+    try:
+        apotelesma = kagkela_orthostates(
+            Path(a.ifc), Path(a.exodos), a.global_id, a.akri, not a.xoris_metakinisi, a.force
+        )
+    except (OSError, ValueError) as e:
+        print(f"✗ kagkela-orthostates: {e}", file=sys.stderr)
+        return 2
+    anafora = orthostates_arxeio_anaforas(apotelesma.arxeio)
+    anafora.write_bytes(apotelesma.periexomeno)
+    d = apotelesma.anafora
+    for g in d["orthostates"]:
+        if g["prin"]["evrimata"]:
+            meta = g["meta"]["evrimata"] if g["meta"] else "—"
+            print(f"{g['orthostatis']} {g['onoma']}: {g['prin']['evrimata']} → {meta} · {g['allages']} {g['aities']}")
+    s = d["synopsi"]
+    print(
+        f"{apotelesma.arxeio.name}: ορθοστάτες {s['orthostates']} · με σφάλμα {s['me_sfalma_prin']} → "
+        f"{s['me_sfalma_meta']} · διορθώθηκαν: {s['diorthothikan']} · παράκαμψη {s['parakampsi']} · "
+        f"αναφορά {anafora.name} · όψη {d['opsi']['arxeio']}"
     )
     return 0
 
@@ -828,6 +856,17 @@ def kataskevi_parser() -> argparse.ArgumentParser:
     kk.add_argument("exodos", help="το νέο IFC (+ αναφορά <όνομα>.kagkela_keno.json δίπλα)")
     kk.add_argument("--keno", type=float, default=KENO_STOXOS_M, help="καθαρό κενό σε μέτρα (0.02–0.10)")
     kk.set_defaults(synartisi=_kagkela_keno)
+    ko = sub.add_parser(
+        "kagkela-orthostates",
+        help="ορθοστάτες κάγκελου: πάνω άκρη στην πλάκα, ελεύθερη άκρη, απόσταση από την άκρη, σε νέο IFC (ΚΑΓ-01)",
+    )
+    ko.add_argument("ifc", help="το μοντέλο (.ifc, μόνο ανάγνωση)")
+    ko.add_argument("exodos", help="το νέο IFC (+ <όνομα>.orthostates.json και .orthostates.svg δίπλα)")
+    ko.add_argument("--global-id", action="append", default=[], help="μόνο αυτό το κάγκελο ή μέρος· επαναλαμβάνεται")
+    ko.add_argument("--akri", type=float, default=AKRI_MIN_M, help="ελάχιστη απόσταση βάσης από την άκρη (μ.)")
+    ko.add_argument("--xoris-metakinisi", action="store_true", help="μόνο αναφορά για την άκρη, χωρίς μετακίνηση")
+    ko.add_argument("--force", action="store_true", help="αντικατάσταση εξόδου (και αναφοράς / όψης) που υπάρχει ήδη")
+    ko.set_defaults(synartisi=_kagkela_orthostates)
     g = sub.add_parser("sygkrisi", help="σύγκριση δύο εκδόσεων IFC κατά GlobalId → JSON (ΕΚΔ-01)")
     g.add_argument("palio", help="η παλιά έκδοση (.ifc)")
     g.add_argument("neo", help="η νέα έκδοση (.ifc)")

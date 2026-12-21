@@ -83,3 +83,35 @@ def test_grapse_kai_cli(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> N
     assert "χώροι 3" in capsys.readouterr().out
     assert (tmp_path / "o1" / ARXEIO).is_file()
     assert main(["meri", str(tmp_path / "den.ifc"), str(tmp_path / "o2")]) == 2
+
+
+def test_voras_apo_true_north(tmp_path: Path) -> None:
+    ifc = _ifc(tmp_path)
+    assert anichnefse(ifc).anafora["voras"] == {"pigi": "axonas_Y", "dianysma_ifc": [0.0, 1.0]}
+    f = ifcopenshell.open(str(ifc))
+    model = next(c for c in f.by_type("IfcGeometricRepresentationContext", include_subtypes=False))
+    model.TrueNorth = f.createIfcDirection((1.0, 0.0))  # ο βορράς στον +X του IFC (στροφή 90°)
+    p = tmp_path / "tn.ifc"
+    f.write(str(p))
+    d = anichnefse(p).anafora
+    assert d["voras"]["pigi"] == "TrueNorth" and d["voras"]["dianysma_ifc"] == [1.0, 0.0]
+    opseis = {e["onoma"]: e["opsi"] for e in d["stoixeia"]}
+    # +Y είναι τώρα δυτικά, −Y ανατολικά
+    assert opseis["Βόρεια"] == "dytiki" and opseis["Νότια"] == "anatoliki"
+    assert opseis["Δάπεδο Α"] == "orizontia"
+
+
+def test_flooring_apo_ton_typo(tmp_path: Path) -> None:
+    import ifcopenshell.api.type
+
+    f = ifcopenshell.open(str(_ifc(tmp_path)))
+    xoros = next(s for s in f.by_type("IfcSpace") if s.Name == "Γ")
+    c = _kouti(f, "IfcCovering", "Δάπεδο Γ", (4.0, 5.0, 0.02), (20.0, 0.0, 0.0))
+    c.PredefinedType = "NOTDEFINED"
+    typos = ifcopenshell.api.root.create_entity(f, ifc_class="IfcCoveringType", name="ΔΑΠ", predefined_type="FLOORING")
+    ifcopenshell.api.type.assign_type(f, related_objects=[c], relating_type=typos)
+    f.createIfcRelCoversSpaces(ifcopenshell.guid.new(), None, None, None, xoros, [c])
+    p = tmp_path / "typos.ifc"
+    f.write(str(p))
+    g = next(x for x in anichnefse(p).anafora["xoroi"] if x["onoma"] == "Γ")
+    assert g["dapeda"] == 1 and g["katastasi"] == "entaxei"

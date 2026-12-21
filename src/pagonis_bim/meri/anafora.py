@@ -1,8 +1,10 @@
 """Μέρη του κτιρίου από το IFC (ΜΕΡΗ-01, #190) — μόνο ανάγνωση.
 
 * Ανά ``IfcCovering`` / ``IfcBuildingElementPart``: όροφος και **όψη** (βόρεια, ανατολική, νότια, δυτική,
-  οριζόντια) από τη μέση κάθετο των επιφανειών του, σε συντεταγμένες κόσμου.
-* Ανά ``IfcSpace``: τα δάπεδα (``IfcCovering`` τύπου FLOORING) που συνδέονται με ``IfcRelCoversSpaces``,
+  οριζόντια) από τη μέση κάθετο των επιφανειών του, σε συντεταγμένες κόσμου. Ο βορράς όπως στο ``dedomena3d``:
+  TrueNorth → IfcMapConversion → άξονας +Y· η πηγή του γράφεται στο ``voras`` της αναφοράς.
+* Ανά ``IfcSpace``: τα δάπεδα (``IfcCovering`` τύπου FLOORING, στο στοιχείο ή στο ``IfcCoveringType`` του) που
+  συνδέονται με ``IfcRelCoversSpaces``,
   διασταύρωση του εμβαδού τους με το εμβαδόν του χώρου (όριο 1 %) και πρόταση όπου λείπει σύνδεση ή δάπεδο.
 
 Το IFC δεν αλλάζει (Κ-099)· η αναφορά έχει sha256 της πηγής και αρνείται φάκελο «public». Ό,τι διορθωθεί
@@ -21,6 +23,7 @@ import ifcopenshell
 import ifcopenshell.util.element as uel
 import numpy as np
 
+from ..dedomena3d.exagogi import _geoanafora, _voras
 from ..dedomena3d.stathmes import orofos_tou
 
 ORIO_EMBADOU = 0.01
@@ -63,17 +66,24 @@ def _normales(k: np.ndarray[Any, Any], t: np.ndarray[Any, Any]) -> tuple[np.ndar
     return n, np.linalg.norm(n, axis=1)
 
 
-def _opsi(k: np.ndarray[Any, Any], t: np.ndarray[Any, Any], kentro: np.ndarray[Any, Any]) -> str:
+def _opsi(
+    k: np.ndarray[Any, Any],
+    t: np.ndarray[Any, Any],
+    kentro: np.ndarray[Any, Any],
+    voras: tuple[float, float] = (0.0, 1.0),
+) -> str:
     """Όψη του στοιχείου: η κατεύθυνση (Β/Α/Ν/Δ) με το μεγαλύτερο εμβαδόν επιφανειών· σε ισοπαλία (κλειστός όγκος,
     δύο πλευρές) κερδίζει η πλευρά που απέχει περισσότερο από το κέντρο του κτιρίου, δηλαδή η εξωτερική.
-    Αν κυριαρχούν οι οριζόντιες επιφάνειες → «orizontia»."""
+    Αν κυριαρχούν οι οριζόντιες επιφάνειες → «orizontia». `voras`: μοναδιαίο (x, y) του βορρά στο IFC."""
     n, m = _normales(k, t)
     synolo = float(m.sum())
     if synolo == 0.0:
         return "agnosti"
     nz = np.abs(n[:, 2]) / np.where(m > 0, m, 1.0)
     orizontia = float(m[nz >= KATHETOS].sum())
-    ang = np.degrees(np.arctan2(n[:, 0], n[:, 1])) % 360.0  # 0° = +Y (βορράς του έργου)
+    vx, vy = voras
+    # γωνία από τον βορρά, δεξιόστροφα: προβολή στην ανατολή (vy, −vx) και στον βορρά (vx, vy)
+    ang = np.degrees(np.arctan2(n[:, 0] * vy - n[:, 1] * vx, n[:, 0] * vx + n[:, 1] * vy)) % 360.0
     kouvas = (((ang + 45.0) % 360.0) // 90.0).astype(int)
     kentra = (k[t[:, 0]] + k[t[:, 1]] + k[t[:, 2]]) / 3.0
     apostasi = np.linalg.norm((kentra - kentro)[:, :2], axis=1)
@@ -147,6 +157,8 @@ def anichnefse(ifc: Path) -> Apotelesma:
         raise FileNotFoundError(f"δεν υπάρχει το IFC: {ifc}")
     f = ifcopenshell.open(str(ifc))
     kentro = _kentro(f)
+    voras = _voras(f, _geoanafora(f))
+    dianysma = (float(voras["dianysma_ifc"][0]), float(voras["dianysma_ifc"][1]))
     stoixeia: list[dict[str, Any]] = []
     for klasi in KLASEIS:
         for p in f.by_type(klasi):
@@ -158,7 +170,7 @@ def anichnefse(ifc: Path) -> Apotelesma:
                     "klasi": klasi,
                     "typos": str(getattr(p, "PredefinedType", None) or ""),
                     "orofos": _onoma_orofou(p),
-                    "opsi": "xoris_geometria" if pl is None else _opsi(*pl, kentro),
+                    "opsi": "xoris_geometria" if pl is None else _opsi(*pl, kentro, dianysma),
                 }
             )
     stoixeia.sort(key=lambda e: (e["klasi"], e["global_id"]))
@@ -166,7 +178,7 @@ def anichnefse(ifc: Path) -> Apotelesma:
     xoroi: list[dict[str, Any]] = []
     spaces: list[Any] = sorted(f.by_type("IfcSpace"), key=lambda x: str(x.GlobalId))
     for s in spaces:
-        kalymmata = [c for c in dapeda.get(s.id(), []) if str(getattr(c, "PredefinedType", "")) == "FLOORING"]
+        kalymmata = [c for c in dapeda.get(s.id(), []) if uel.get_predefined_type(c) == "FLOORING"]
         emv_xorou = _xoros(f, s)
         emv_dap = sum(e for e in (_kalyma(f, c) for c in kalymmata) if e is not None)
         if not kalymmata:
@@ -195,6 +207,7 @@ def anichnefse(ifc: Path) -> Apotelesma:
     anafora = {
         "pigi": {"arxeio": ifc.name, "sha256": hashlib.sha256(ifc.read_bytes()).hexdigest()},
         "orio_embadou": ORIO_EMBADOU,
+        "voras": {"pigi": voras["pigi"], "dianysma_ifc": voras["dianysma_ifc"]},
         "synopsi": {"stoixeia": len(stoixeia), "xoroi": len(xoroi), "katastaseis": katastaseis},
         "stoixeia": stoixeia,
         "xoroi": xoroi,

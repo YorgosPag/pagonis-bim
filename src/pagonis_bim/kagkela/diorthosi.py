@@ -24,6 +24,10 @@
 
 Η αναφορά γράφει ανά κάγκελο GlobalId, κενό πριν / μετά (μετρημένο ξανά στο νέο αρχείο με τον έλεγχο ΚΑΓ-01),
 μετακίνηση και τα μέρη με τα GlobalId τους· και ανά γωνία τα δύο κάγκελα, σημείο, γωνία και τα ζευγάρια ράβδων.
+
+Έξοδος (όπως στο ``kagkela.vivliothiki``): ποτέ το ίδιο αρχείο με την είσοδο (``samefile``), ποτέ κάτω από
+φάκελο ``public``, και άρνηση αν το αρχείο εξόδου ή η αναφορά του (``<όνομα>.kagkela_keno.json``) υπάρχει ήδη, εκτός
+με ``antikatastasi=True`` (``--force``).
 """
 
 from __future__ import annotations
@@ -65,6 +69,7 @@ _SYGKOLLISI_M = 1e-4
 _GONIA_ANOXI_M = 0.10  # η άκρη της ράβδου έως 10 εκ. από το σημείο τομής των αξόνων
 _GONIA_SIN_MIN = 0.5  # γωνία μεταξύ των ράβδων 30°–150°
 _KOINO_EMBADO_M2 = 1e-6  # ορθοστάτες που επικαλύπτονται σε κάτοψη
+_APAGOREYMENOS_FAKELOS = "public"
 
 
 @dataclass
@@ -454,13 +459,30 @@ def _gonies(sxedia: list[_Sxedio], kl_m: float) -> list[dict[str, Any]]:
     return lista
 
 
-def diorthosi(eisodos: Path, exodos: Path, keno: float = KENO_STOXOS_M) -> Apotelesma:
+def arxeio_anaforas(exodos: Path) -> Path:
+    """Η αναφορά γράφεται δίπλα στο νέο IFC: ``<όνομα>.kagkela_keno.json``."""
+    return exodos.with_name(exodos.name + ".kagkela_keno.json")
+
+
+def _elegxos_exodou(eisodos: Path, exodos: Path, antikatastasi: bool) -> None:
+    """Ασφάλεια εξόδου, όπως στο ``kagkela.vivliothiki``: το IFC εισόδου δεν γράφεται ποτέ."""
+    pliris = exodos.resolve()
+    if any(meros.lower() == _APAGOREYMENOS_FAKELOS for meros in pliris.parts):
+        raise ValueError(f"η έξοδος δεν γράφεται κάτω από «{_APAGOREYMENOS_FAKELOS}»: {pliris}")
+    if eisodos.resolve() == pliris or (exodos.exists() and eisodos.samefile(exodos)):
+        raise ValueError("η έξοδος πρέπει να είναι νέο αρχείο: το IFC εισόδου μόνο διαβάζεται")
+    if not antikatastasi:
+        for p in (exodos, arxeio_anaforas(exodos)):
+            if p.exists():
+                raise ValueError(f"υπάρχει ήδη: {p} (για αντικατάσταση: --force)")
+
+
+def diorthosi(eisodos: Path, exodos: Path, keno: float = KENO_STOXOS_M, antikatastasi: bool = False) -> Apotelesma:
     """Διαβάζει το IFC (μόνο ανάγνωση), διορθώνει το κάτω κενό των κάγκελων και γράφει ΝΕΟ αρχείο."""
     eisodos, exodos = Path(eisodos), Path(exodos)
     if not eisodos.is_file():
         raise FileNotFoundError(f"δεν υπάρχει το IFC: {eisodos}")
-    if exodos.resolve() == eisodos.resolve():
-        raise ValueError("η έξοδος πρέπει να είναι νέο αρχείο: το IFC εισόδου μόνο διαβάζεται")
+    _elegxos_exodou(eisodos, exodos, antikatastasi)
     if not KENO_ORIA_M[0] - 1e-9 <= keno <= KENO_ORIA_M[1] + 1e-9:
         raise ValueError(f"το κενό πρέπει να είναι {KENO_ORIA_M[0]:.2f}–{KENO_ORIA_M[1]:.2f} μ. (δόθηκε {keno})")
     f = ifcopenshell.open(str(eisodos))

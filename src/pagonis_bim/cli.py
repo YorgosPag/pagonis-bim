@@ -18,7 +18,7 @@ plakes   <μοντέλο.ifc> <φάκελος εξόδου> [--anatheorisi P03] 
 kagkela-statiki <μοντέλο.ifc> <φάκελος εξόδου> [--katigoria A] [--anatheorisi P03]   (ΚΑΓ-01, στατικός)
 kagkela-vivliothiki <μοντέλο.ifc> <νέο.ifc> [--typos ΚΑΓΚΕΛΟ=KAG_RAVDOI_PLAI …] [--force] | --lista (ΚΑΓ-01)
 toixoi   <μοντέλο.ifc> <νέο.ifc>                                                     (ΤΟΙΧ-01)
-kagkela-keno <μοντέλο.ifc> <νέο.ifc> [--keno 0.04]                     (ΚΑΓ-01 διόρθωση, γωνίες ΚΑΤ-01)
+kagkela-keno <μοντέλο.ifc> <νέο.ifc> [--keno 0.04] [--force]           (ΚΑΓ-01 διόρθωση, γωνίες ΚΑΤ-01)
 marmara-kommatia <μοντέλο.ifc> <νέο.ifc> [--megisto-mikos 1.50] [--armos 0.003]   (ΚΑΤ-01 σημ. 2)
 ydrorroes <μοντέλο.ifc> <νέο.ifc> [--klisi 0.02] [--perithorio 0.01]                 (ΔΙΚ-01)
 ydrorroes-elegxos <μοντέλο.ifc> <φάκελος εξόδου> [--klisi 0.02] [--anatheorisi P04]  (ΔΙΚ-01, μόνο έλεγχος)
@@ -61,6 +61,7 @@ from .ids import grapse as ids_grapse
 from .kagkela import elegxos as kagkela_elegxos
 from .kagkela import grapse as kagkela_grapse
 from .kagkela.diorthosi import KENO_STOXOS_M
+from .kagkela.diorthosi import arxeio_anaforas as kagkela_keno_anafora
 from .kagkela.diorthosi import diorthosi as kagkela_diorthosi
 from .kagkela.pinakas import grapse as kagkela_pinakas_grapse
 from .kagkela.pinakas import pinakas as kagkela_pinakas
@@ -296,11 +297,11 @@ def _toixoi(a: argparse.Namespace) -> int:
 
 def _kagkela_keno(a: argparse.Namespace) -> int:
     try:
-        apotelesma = kagkela_diorthosi(Path(a.ifc), Path(a.exodos), a.keno)
+        apotelesma = kagkela_diorthosi(Path(a.ifc), Path(a.exodos), a.keno, antikatastasi=a.force)
     except (OSError, ValueError) as e:
         print(f"✗ kagkela-keno: {e}", file=sys.stderr)
         return 2
-    anafora = apotelesma.arxeio.with_name(apotelesma.arxeio.name + ".kagkela_keno.json")
+    anafora = kagkela_keno_anafora(apotelesma.arxeio)
     anafora.write_bytes(apotelesma.periexomeno)
     d = apotelesma.anafora
     for g in d["kagkela"]:
@@ -809,6 +810,7 @@ def kataskevi_parser() -> argparse.ArgumentParser:
     kk.add_argument("ifc", help="το μοντέλο (.ifc, μόνο ανάγνωση)")
     kk.add_argument("exodos", help="το νέο IFC (+ αναφορά <όνομα>.kagkela_keno.json δίπλα)")
     kk.add_argument("--keno", type=float, default=KENO_STOXOS_M, help="καθαρό κενό σε μέτρα (0.02–0.10)")
+    kk.add_argument("--force", action="store_true", help="αντικατάσταση εξόδου (και αναφοράς) που υπάρχει ήδη")
     kk.set_defaults(synartisi=_kagkela_keno)
     g = sub.add_parser("sygkrisi", help="σύγκριση δύο εκδόσεων IFC κατά GlobalId → JSON (ΕΚΔ-01)")
     g.add_argument("palio", help="η παλιά έκδοση (.ifc)")

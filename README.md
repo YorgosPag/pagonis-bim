@@ -163,7 +163,7 @@ Draft 2020-12 (`sxhmata/`), έκδοση **`ekdosi_ylikon`** κατά Semantic V
 ## IDS του έργου (ΔΕΔ-01)
 Το `ids/KOLEVO.ids` (buildingSMART IDS 1.0, IFC4X3_ADD2) λέει **τι πληροφορία πρέπει να έχει το IFC** για να βγουν 3D,
 τομές, αναπτύγματα, πίνακες και ποσότητες· επίπεδο πληροφορίας κατά EN ISO 7817-1:2024 (ό,τι χρειάζεται, όχι περισσότερο).
-Οκτώ προδιαγραφές: D01 τοίχοι, D02 πλάκες, D03 πόρτες, D04 παράθυρα, D05 χώροι, D06 όροφοι, D07 κάγκελα (`Pset_RailingCommon.Height`, ΚΑΓ-01), D08 φωτιστικά (`Pset_LightFixtureTypeCommon.TotalWattage`, `Pset_ElectricalDeviceCommon.IP_Code`, ΦΩΤ-02· στο στοιχείο ή στον τύπο του). Κάθε απαίτηση έχει στο
+Έντεκα προδιαγραφές: D01 τοίχοι, D02 πλάκες, D03 πόρτες, D04 παράθυρα, D05 χώροι, D06 όροφοι, D07 κάγκελα (`Pset_RailingCommon.Height`, ΚΑΓ-01), D08 φωτιστικά (`Pset_LightFixtureTypeCommon.TotalWattage`, `Pset_ElectricalDeviceCommon.IP_Code`, ΦΩΤ-02· στο στοιχείο ή στον τύπο του), D09 έπιπλα, D10 είδη υγιεινής και D11 φρεάτια (`IfcSpace` με ObjectType «Φρεάτιο»): μέσα σε `IfcSpace` (τα D09–D10) και με `PGN_Meleti.Katastasi` = `PROTASI` / `EGKEKRIMENO` (ΕΠΙΠ-01, #75· δεν εφαρμόζονται σε μοντέλο χωρίς τέτοια στοιχεία). Κάθε απαίτηση έχει στο
 `instructions` το **γιατί** (ποια έξοδος τη χρειάζεται). Τρέξιμο: `pagonis-bim ids <μοντέλο.ifc> ids/KOLEVO.ids <φάκελος εξόδου>`.
 Δεν μπαίνουν στο IDS (το IDS 1.0 δεν τα εκφράζει): κλάση της συσχέτισης υλικού (στρώσεις ή σκέτο υλικό) και
 `IfcDoor/WindowLiningProperties`· τα καλύπτει η αναφορά του ΔΕΔ-02 (`ylika`).

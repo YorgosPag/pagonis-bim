@@ -27,9 +27,9 @@ from typing import Any
 
 import ifcopenshell
 import ifcopenshell.api.root
+import ifcopenshell.api.type
 import ifcopenshell.geom
 import ifcopenshell.util.element as uel
-import ifcopenshell.util.unit as uun
 import numpy as np
 
 from ..dedomena3d.stathmes import orofos_tou
@@ -71,8 +71,11 @@ def _taytizetai(el: Any, timi: str) -> bool:
     return timi in {_pgh_id(el), str(el.GlobalId), str(getattr(el, "Tag", None) or "")}
 
 
-def _diastaseis(el: Any, kl_m: float) -> dict[str, float] | None:
-    """Περιβάλλον κουτί σε μέτρα (x, y και ύψος z του κόσμου), αν το στοιχείο έχει γεωμετρία."""
+def _diastaseis(el: Any) -> dict[str, float] | None:
+    """Περιβάλλον κουτί σε μέτρα (x, y και ύψος z του κόσμου), αν το στοιχείο έχει γεωμετρία.
+
+    Το ``ifcopenshell.geom`` δίνει ήδη μέτρα (SI), ανεξάρτητα από τη μονάδα του μοντέλου: καμία κλίμακα εδώ.
+    """
     if el.Representation is None:
         return None
     g: Any = ifcopenshell.geom
@@ -83,21 +86,48 @@ def _diastaseis(el: Any, kl_m: float) -> dict[str, float] | None:
         return None
     if not len(v):
         return None
-    d = (v.max(axis=0) - v.min(axis=0)) * kl_m
+    d = v.max(axis=0) - v.min(axis=0)
     return {"x_m": round(float(d[0]), 3), "y_m": round(float(d[1]), 3), "ypsos_m": round(float(d[2]), 3)}
 
 
-def _katastasi(el: Any, kl_m: float) -> dict[str, Any]:
+def _katastasi(el: Any) -> dict[str, Any]:
     orofos = orofos_tou(el)
     return {
         "klasi": str(el.is_a()),
         "typos": str(getattr(el, "PredefinedType", None)),
         "onoma": str(el.Name or ""),
         "orofos": str(orofos.Name) if orofos is not None and orofos.Name else None,
-        "diastaseis": _diastaseis(el, kl_m),
+        "diastaseis": _diastaseis(el),
         "pgh_id": _pgh_id(el),
         "psets": sorted(uel.get_psets(el)),
     }
+
+
+def _typos(el: Any) -> dict[str, str] | None:
+    """Ο τύπος (IfcTypeObject) του στοιχείου πριν από την αλλαγή, για την αναφορά."""
+    t = uel.get_type(el)
+    return None if t is None else {"global_id": str(t.GlobalId), "klasi": str(t.is_a()), "onoma": str(t.Name or "")}
+
+
+def _klaseis(f: Any) -> dict[str, str]:
+    """GlobalId → κλάση, για κάθε αντικείμενο με GlobalId (IfcRoot)."""
+    return {str(x.GlobalId): str(x.is_a()) for x in f.by_type("IfcRoot")}
+
+
+def _elegxos_klaseon(prin: dict[str, str], meta: dict[str, str], allagmena: set[str], exodos: Path) -> None:
+    """Μετά την εγγραφή: κανένα άλλο GlobalId δεν άλλαξε κλάση και κανένα στοιχείο / τύπος δεν χάθηκε.
+
+    Επιτρέπονται μόνο: τα στοιχεία της αλλαγής, και σχέσεις IfcRel* που άδειασαν με την αποσύνδεση από τον τύπο.
+    Αλλιώς το νέο αρχείο σβήνεται και σηκώνεται σφάλμα.
+    """
+    lathi = [
+        f"{gid}: {k} → {meta.get(gid, 'χάθηκε')}"
+        for gid, k in sorted(prin.items())
+        if gid not in allagmena and meta.get(gid) != k and not (gid not in meta and k.startswith("IfcRel"))
+    ]
+    if lathi:
+        exodos.unlink(missing_ok=True)
+        raise ValueError("άλλαξε κλάση και άλλο αντικείμενο εκτός από το φανάρι: " + "; ".join(lathi[:10]))
 
 
 def _arxeio(p: Path) -> dict[str, str]:
@@ -118,7 +148,6 @@ def fanari(
     _elegxos_exodou(eisodos, exodos, antikatastasi, mono_anafora)
     ids = [x.strip() for x in (pgh_id or [PGH_ID_PROEPILOGI]) if x.strip()]
     f = ifcopenshell.open(str(eisodos))
-    kl_m = float(uun.calculate_unit_scale(f, "LENGTHUNIT"))
     stoixeia: list[Any] = sorted(f.by_type("IfcElement"), key=lambda e: str(e.GlobalId))
     lista: list[dict[str, Any]] = []
     epilegmena: set[int] = set()
@@ -130,7 +159,7 @@ def fanari(
             if el.id() in epilegmena:
                 continue
             epilegmena.add(int(el.id()))
-            prin = _katastasi(el, kl_m)
+            prin = _katastasi(el)
             aitia = None
             if el.is_a("IfcRailing"):
                 aitia = "idi_kagkelo"
@@ -147,7 +176,7 @@ def fanari(
                 }
             )
     ypopsifia = [
-        {"global_id": str(w.GlobalId), "pgh_id": _pgh_id(w), "orofos": _katastasi(w, kl_m)["orofos"]}
+        {"global_id": str(w.GlobalId), "pgh_id": _pgh_id(w), "orofos": _katastasi(w)["orofos"]}
         for w in stoixeia
         if w.is_a("IfcWall") and str(w.Name or "").upper().startswith(_ONOMA) and w.id() not in epilegmena
     ]
@@ -160,23 +189,42 @@ def fanari(
         "ypopsifia_mesotoixoi": ypopsifia,
     }
     if not mono_anafora:
+        klaseis_prin = _klaseis(f)
+        allagmena = {g["global_id"] for g in lista if g["energeia"] == "allagi"}
         for g in lista:
             if g["energeia"] == "allagi":
                 el = f.by_guid(g["global_id"])
+                # Στο IFC4 το reassign_class αλλάζει και τον ΚΟΙΝΟ τύπο (IfcWallType → IfcRailingType), άρα και
+                # κάθε άλλο τοίχο του ίδιου τύπου. Πρώτα αποσύνδεση από τον τύπο: αλλάζει μόνο αυτό το στοιχείο.
+                g["typos_prin"] = _typos(el)
+                ifcopenshell.api.type.unassign_type(f, related_objects=[el])
                 ifcopenshell.api.root.reassign_class(
                     f, product=el, ifc_class="IfcRailing", predefined_type="BALUSTRADE"
                 )
         exodos.parent.mkdir(parents=True, exist_ok=True)
         f.write(str(exodos))
         nea = ifcopenshell.open(str(exodos))
+        _elegxos_klaseon(klaseis_prin, _klaseis(nea), allagmena, exodos)
         for g in lista:
             if g["energeia"] == "allagi":
-                g["meta"] = _katastasi(nea.by_guid(g["global_id"]), kl_m)
+                g["meta"] = _katastasi(nea.by_guid(g["global_id"]))
         anafora["exodos"] = _arxeio(exodos)
+    # Τα Pset_Wall* μένουν πάνω στο IfcRailing (ιδιότητες τοίχου σε κάγκελο): εύρημα, όχι σιωπηλή μεταφορά.
+    anafora["evrimata"] = [
+        {
+            "global_id": g["global_id"],
+            "eidos": "pset_toixou_se_kagkelo",
+            "psets": [p for p in g["prin"]["psets"] if p.startswith("Pset_Wall")],
+            "minima": "μένουν ιδιότητες τοίχου (Pset_Wall*) στο IfcRailing· έλεγχος / μεταφορά σε Pset_RailingCommon",
+        }
+        for g in lista
+        if g["energeia"] in ("allagi", "anafora") and any(p.startswith("Pset_Wall") for p in g["prin"]["psets"])
+    ]
     anafora["synopsi"] = {
         "stoixeia": len(lista),
         "allagi": sum(1 for g in lista if g["energeia"] == "allagi"),
         "paraleipsi": sum(1 for g in lista if g["energeia"] == "paraleipsi"),
         "ypopsifia_mesotoixoi": len(ypopsifia),
+        "evrimata": len(anafora["evrimata"]),
     }
     return Apotelesma(arxeio=exodos, anafora=anafora)

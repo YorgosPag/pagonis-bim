@@ -48,12 +48,24 @@ def _epektasi(url: str) -> str:
     return kataliksi if re.fullmatch(r"\.[a-z0-9]{1,5}", kataliksi) else ".bin"
 
 
+_APAGOREYMENOS_CLAUDE = "_claude"  # ο φάκελος _CLAUDE τον γράφει μόνο ο Claude (AGENTS.md)
+
+
+def elegxos_claude(fakelos: Path, orisma: str) -> str | None:
+    """None αν ο φάκελος δεν είναι κάτω από `_CLAUDE` (χωρίς διάκριση πεζών / κεφαλαίων)."""
+    if any(meros.lower() == _APAGOREYMENOS_CLAUDE for meros in fakelos.resolve().parts):
+        return f"{orisma} {fakelos}: όχι κάτω από «_CLAUDE» (τον γράφει μόνο ο Claude)"
+    return None
+
+
 def elegxos_fakelou_antigrafon(fakelos: Path) -> str | None:
-    """None αν ο φάκελος αντιγράφων είναι εκτός κάθε repository git και εκτός «public» (τα αντίγραφα δεν μπαίνουν
-    ποτέ στο git ούτε δημοσιεύονται)."""
+    """None αν ο φάκελος αντιγράφων είναι εκτός κάθε repository git, εκτός «public» και εκτός «_CLAUDE» (τα
+    αντίγραφα δεν μπαίνουν ποτέ στο git ούτε δημοσιεύονται)."""
     pliris = fakelos.resolve()
     if any(meros.lower() == "public" for meros in pliris.parts):
         return f"--antigrafa {fakelos}: όχι κάτω από «public»"
+    if (aitia := elegxos_claude(fakelos, "--antigrafa")) is not None:
+        return aitia
     repo = Path(__file__).resolve().parents[3]
     for goneas in (pliris, *pliris.parents):
         if goneas == repo or (goneas / ".git").exists():
@@ -75,6 +87,8 @@ def _proelegxos(
     προορισμός (εγγραφή ή αντίγραφο) δεν υπάρχει ήδη.
     """
     if (aitia := elegxos_fakelou_antigrafon(fakelos_antigrafon)) is not None:
+        raise ValueError(aitia)
+    if (aitia := elegxos_claude(fakelos_eggrafon, "--fakelos")) is not None:
         raise ValueError(aitia)
     kwdikos = str(meta.get("kwdikos", ""))
     lipseis = [(url_keimenou, "keimeno")] + ([(str(praxi.get("url", "")), "fek")] if "fek" in praxi else [])
@@ -139,9 +153,11 @@ def lipsi_eggrafis(
     if sfalmata := epikyrosi(eggrafi):
         raise ValueError("μη έγκυρη εγγραφή:\n" + "\n".join(sfalmata))
     grammena: list[Path] = []
+    neoi_fakeloi: list[Path] = []  # όσοι φάκελοι φτιάχτηκαν τώρα (π.χ. piges/<kwdikos>/), από τον βαθύτερο
     try:
         for a, d in zip(arxeia, dedomena, strict=True):
             proorismos = fakelos_antigrafon / a["antigrafo"]
+            neoi_fakeloi += [g for g in (proorismos.parent, *proorismos.parent.parents) if not g.exists()]
             proorismos.parent.mkdir(parents=True, exist_ok=True)
             with proorismos.open("xb") as f:  # υπάρχον αντίγραφο δεν αντικαθίσταται ποτέ
                 grammena.append(proorismos)
@@ -150,6 +166,9 @@ def lipsi_eggrafis(
     except BaseException:
         for g in grammena:  # σφάλμα ⇒ τίποτα γραμμένο
             g.unlink(missing_ok=True)
+        for fakelos in sorted(set(neoi_fakeloi), key=lambda p: len(p.parts), reverse=True):
+            if fakelos.is_dir() and not any(fakelos.iterdir()):  # μόνο άδειοι, μόνο όσοι φτιάχτηκαν τώρα
+                fakelos.rmdir()
         raise
     minymata = [f"Wayback απέτυχε: {a['url']} · {a['wayback']['sfalma']}" for a in arxeia if "sfalma" in a["wayback"]]
     return stoxos, minymata

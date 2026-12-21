@@ -331,3 +331,25 @@ def test_parakampsi_gonias_stin_anafora(tmp_path: Path) -> None:
     a = xorismos(p2, tmp_path / "loxo_ex.ifc")
     assert a.anafora["ana_orofo"]["01"]["mi_eythygramma"] == 1
     assert [g["onoma"] for g in a.anafora["goneies_parakampsi"]] == ["ΕΣΩΤ_ΤΟΙΧΟΠΟΙΙΕΣ_10_1"]
+
+
+def test_cli_toixoi_elegxos(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """#108: η εντολή toixoi-elegxos (πρόταση του PR #156): JSON ανά όροφο, κωδικός 1 πριν, 0 μετά τον χωρισμό."""
+    eisodos = ftiaxe(tmp_path)
+    assert main(["toixoi-elegxos", str(eisodos)]) == 1
+    prin = json.loads(capsys.readouterr().out)
+    assert prin["pigi_ifc"]["arxeio"] == eisodos.name and len(prin["pigi_ifc"]["sha256"]) == 64
+    assert [(e["onoma"], e["orofos"]) for e in prin["toixoi_me_asyndeta"]] == [("ΕΣΩΤ_ΤΟΙΧΟΠΟΙΙΕΣ_10_1", "01")]
+    assert prin["toixoi_me_asyndeta"][0]["kommatia"] >= 2
+    assert prin["ana_orofo"]["01"]["me_asyndeta"] == 1
+    assert prin["ana_orofo"]["01"]["toixoi"] >= 1
+    a = xorismos(eisodos, tmp_path / "neo.ifc")
+    assert main(["toixoi-elegxos", str(a.arxeio)]) == 0
+    meta = json.loads(capsys.readouterr().out)
+    assert meta["toixoi_me_asyndeta"] == [] and meta["ana_orofo"]["01"]["me_asyndeta"] == 0
+    assert main(["toixoi-elegxos", str(tmp_path / "den.ifc")]) == 2
+    assert "toixoi-elegxos" in capsys.readouterr().err
+    keimeno = tmp_path / "keimeno.ifc"
+    keimeno.write_text("δεν είναι IFC\n", encoding="utf-8")
+    assert main(["toixoi-elegxos", str(keimeno)]) == 2  # όχι 1 («βρέθηκαν»), όχι traceback
+    assert "toixoi-elegxos" in capsys.readouterr().err

@@ -8,6 +8,9 @@
                         από την κάτω όψη της γεωμετρίας του IfcSpace
 
 Το DIN 277 είναι ΕΣΩΤΕΡΙΚΗ μέθοδος μέτρησης του γραφείου· δεν αντικαθιστά τον ΝΟΚ.
+Ακίνητο χώρου = το `IfcZone` ιδιοκτησίας: `ObjectType` ή `LongName` = `AKINITO_TYPOS` (όπως τα Area Schemes του Revit)·
+οι άλλες ζώνες (πυροδιαμέρισμα, HVAC, θερμική) αγνοούνται. Δύο ή περισσότερες ζώνες ιδιοκτησίας ⇒ η πρώτη αλφαβητικά
+και αναφορά `EMVADA-AKINITO-DIPLO`· ζώνες χωρίς καμία σημασμένη ⇒ `EMVADA-AKINITO-XORIS-SIMANSI`.
 Ίδιο IFC ⇒ ίδια bytes (σταθερή σειρά, καμία ώρα εκτέλεσης).
 """
 
@@ -15,6 +18,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import unicodedata
 from dataclasses import dataclass
 from functools import cache
 from importlib import resources
@@ -32,10 +36,12 @@ from .emporiko import ana_orofo
 
 EKDOSI_SXHMATOS = 2
 EKDOSI_ORISMON = "1.1.0"
-PROSARMOGEAS = "pagonis_bim.emvada 1.1"
+PROSARMOGEAS = "pagonis_bim.emvada 1.2"
 ARXEIO = "emvada.json"
 SXHMA = "emvada.schema.json"
 _APAGOREYMENOS_FAKELOS = "public"
+AKINITO_TYPOS = "AKINITO"
+AKINITO_TYPOI = (AKINITO_TYPOS, "ΑΚΙΝΗΤΟ")  # και ελληνικά «ΑΚΙΝΗΤΟ» (το γράφει το vendor/claude_bim/ifc_allages.py)
 ANOCHI_KATO_OPSI = 0.99  # |nz| από την οποία μια όψη θεωρείται οριζόντια
 
 ORISMOI: tuple[dict[str, str], ...] = (
@@ -136,12 +142,32 @@ def _geometries(f: Any, xoroi: list[Any]) -> dict[int, Any]:
     return ap
 
 
-def _akinito(x: Any) -> str | None:
+def _kanonika(t: Any) -> str:
+    """Κεφαλαία, χωρίς τόνους."""
+    d = "".join(c for c in unicodedata.normalize("NFD", str(t or "").strip().upper()) if not unicodedata.combining(c))
+    return d
+
+
+def zoni_idioktisias(z: Any) -> bool:
+    """IfcZone ιδιοκτησίας: `ObjectType` ή `LongName` ίσο με `AKINITO_TYPOS` (χωρίς διάκριση πεζών, κενά άκρων)."""
+    return any(_kanonika(getattr(z, a, None)) in AKINITO_TYPOI for a in ("ObjectType", "LongName"))
+
+
+def _akinito(x: Any, anafores: list[str]) -> str | None:
     onomata = sorted(
-        str(r.RelatingGroup.Name)
-        for r in getattr(x, "HasAssignments", ()) or ()
-        if r.is_a("IfcRelAssignsToGroup") and r.RelatingGroup.is_a("IfcZone") and r.RelatingGroup.Name
+        {
+            str(r.RelatingGroup.Name)
+            for r in getattr(x, "HasAssignments", ()) or ()
+            if r.is_a("IfcRelAssignsToGroup")
+            and r.RelatingGroup.is_a("IfcZone")
+            and r.RelatingGroup.Name
+            and zoni_idioktisias(r.RelatingGroup)
+        }
     )
+    if len(onomata) > 1:
+        anafores.append(
+            f"EMVADA-AKINITO-DIPLO {x.GlobalId}: ο χώρος ανήκει σε {len(onomata)} ακίνητα ({', '.join(onomata)})"
+        )
     return onomata[0] if onomata else None
 
 
@@ -198,13 +224,19 @@ def exagogi(ifc: Path, anatheorisi: str | None = None) -> Apotelesma:
                 "onoma": getattr(sp, "Name", None),
                 "perigrafi": getattr(sp, "LongName", None),
                 "orofos": _orofos(sp),
-                "akinito": _akinito(sp),
+                "akinito": _akinito(sp, anafores),
                 "emvada": [
                     {"orismos": "nok_domisi", "timi_m2": None, "pigi": "leipei", "methodos": None},
                     {"orismos": "emporiko_k083", "timi_m2": None, "pigi": "leipei", "methodos": None},
                     katharo,
                 ],
             }
+        )
+    zones = f.by_type("IfcZone")
+    if zones and not any(zoni_idioktisias(z) for z in zones):
+        anafores.append(
+            f"EMVADA-AKINITO-XORIS-SIMANSI: {len(zones)} IfcZone, καμία με ObjectType / LongName = {AKINITO_TYPOS}· "
+            "κανένας χώρος δεν έχει ακίνητο"
         )
     if xoroi:
         anafores.append("EMVADA-NOK-ANAFORA: το nok_domisi δεν ξαναϋπολογίζεται εδώ· η τιμή είναι στους ελέγχους ΝΟΚ")

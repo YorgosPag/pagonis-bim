@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 from typing import Any
 
@@ -83,6 +84,35 @@ def test_grapse_kai_cli(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> N
     assert "χώροι 3" in capsys.readouterr().out
     assert (tmp_path / "o1" / ARXEIO).is_file()
     assert main(["meri", str(tmp_path / "den.ifc"), str(tmp_path / "o2")]) == 2
+
+
+def test_cli_lathi_force_kai_idio_arxeio(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    ifc = _ifc(tmp_path)
+    keimeno = tmp_path / "k.ifc"
+    keimeno.write_text("όχι IFC", encoding="utf-8")
+    assert main(["meri", str(keimeno), str(tmp_path / "k")]) == 2  # ifcopenshell.Error ⇒ 2, όχι traceback
+    assert "✗ meri" in capsys.readouterr().err
+    o = tmp_path / "o"
+    assert main(["meri", str(ifc), str(o)]) == 0
+    proto = (o / ARXEIO).read_bytes()
+    assert main(["meri", str(ifc), str(o)]) == 2  # υπάρχει ⇒ χρειάζεται --force
+    assert "--force" in capsys.readouterr().err
+    assert main(["meri", str(ifc), str(o), "--force"]) == 0 and (o / ARXEIO).read_bytes() == proto
+    assert main(["meri", str(ifc), str(tmp_path / "public" / "x")]) == 2
+    # το IFC εισόδου με το όνομα της εξόδου στον φάκελο ⇒ 2 ακόμα και με --force, το IFC μένει ίδιο
+    (tmp_path / "e").mkdir()
+    isio = tmp_path / "e" / ARXEIO
+    isio.write_bytes(ifc.read_bytes())
+    assert main(["meri", str(isio), str(tmp_path / "e"), "--force"]) == 2
+    assert "IFC εισόδου" in capsys.readouterr().err and isio.read_bytes() == ifc.read_bytes()
+    # hardlink του IFC ως έξοδος ⇒ το ίδιο
+    (tmp_path / "h").mkdir()
+    try:
+        os.link(ifc, tmp_path / "h" / f"{ARXEIO}.sha256")
+    except OSError:  # pragma: no cover - σύστημα αρχείων χωρίς hardlinks
+        return
+    assert main(["meri", str(ifc), str(tmp_path / "h"), "--force"]) == 2
+    assert ifc.read_bytes().startswith(b"ISO-10303-21")
 
 
 def test_voras_apo_true_north(tmp_path: Path) -> None:

@@ -23,8 +23,9 @@ import ifcopenshell
 import ifcopenshell.util.element as uel
 import numpy as np
 
-from ..dedomena3d.exagogi import _geoanafora, _voras
+from ..dedomena3d.exagogi import geoanafora_ifc, voras
 from ..dedomena3d.stathmes import orofos_tou
+from ..plegma import plegmata as plegmata_ifc
 
 ORIO_EMBADOU = 0.01
 ARXEIO = "meri.json"
@@ -36,27 +37,20 @@ KATHETOS = 0.7  # |nz| από εδώ και πάνω = οριζόντιο στο
 @dataclass(frozen=True)
 class Apotelesma:
     anafora: dict[str, Any]
+    eisodos: Path | None = None  # το IFC εισόδου (για τον έλεγχο «ίδιο αρχείο» στο grapse)
 
     @property
     def periexomeno(self) -> bytes:
         return (json.dumps(self.anafora, ensure_ascii=False, sort_keys=True, indent=1) + "\n").encode("utf-8")
 
 
-def _plegma(f: Any, p: Any) -> tuple[np.ndarray[Any, Any], np.ndarray[Any, Any]] | None:
-    import ifcopenshell.geom as geom  # untyped
+Plegma = tuple[np.ndarray[Any, Any], np.ndarray[Any, Any]]
 
-    g: Any = geom
-    if getattr(p, "Representation", None) is None:
-        return None
-    s = g.settings()
-    s.set("use-world-coords", True)
-    try:
-        sh = g.create_shape(s, p)
-    except Exception:  # αδύνατη τριγωνοποίηση: το στοιχείο μετριέται ως «χωρίς γεωμετρία»
-        return None
-    k = np.asarray(sh.geometry.verts, dtype=float).reshape(-1, 3)
-    t = np.asarray(sh.geometry.faces, dtype=np.int64).reshape(-1, 3)
-    return (k, t) if len(t) else None
+
+def _plegmata(f: Any) -> dict[int, Plegma]:
+    """Πλέγματα κόσμου (κοινός τριγωνισμός `pagonis_bim.plegma`) για χώρους και μέρη, μία φορά ανά IFC."""
+    stoixeia = [e for k in ("IfcSpace", *KLASEIS) for e in f.by_type(k)]
+    return {k: (v.astype(float), t) for k, (v, t) in plegmata_ifc(f, stoixeia).items()}
 
 
 def _normales(k: np.ndarray[Any, Any], t: np.ndarray[Any, Any]) -> tuple[np.ndarray[Any, Any], np.ndarray[Any, Any]]:
@@ -103,13 +97,12 @@ def _embado_pano(k: np.ndarray[Any, Any], t: np.ndarray[Any, Any], pano: bool) -
     return float(m[maska].sum() / 2.0)
 
 
-def _kentro(f: Any) -> np.ndarray[Any, Any]:
+def _kentro(f: Any, pl: dict[int, Plegma]) -> np.ndarray[Any, Any]:
     """Μέσο κέντρο των IfcSpace (ή της αρχής των αξόνων αν δεν υπάρχει γεωμετρία χώρων)."""
     kentra = []
     for sp in f.by_type("IfcSpace"):
-        pl = _plegma(f, sp)
-        if pl is not None:
-            kentra.append(pl[0].mean(axis=0))
+        if sp.id() in pl:
+            kentra.append(pl[sp.id()][0].mean(axis=0))
     return np.mean(kentra, axis=0) if kentra else np.zeros(3)
 
 
@@ -122,20 +115,18 @@ def _qto(el: Any, onomata: tuple[str, ...]) -> float | None:
     return None
 
 
-def _kalyma(f: Any, c: Any) -> float | None:
+def _kalyma(pl: dict[int, Plegma], c: Any) -> float | None:
     q = _qto(c, ("NetArea", "GrossArea"))
     if q is not None:
         return q
-    pl = _plegma(f, c)
-    return None if pl is None else _embado_pano(*pl, pano=True)
+    return _embado_pano(*pl[c.id()], pano=True) if c.id() in pl else None
 
 
-def _xoros(f: Any, s: Any) -> float | None:
+def _xoros(pl: dict[int, Plegma], s: Any) -> float | None:
     q = _qto(s, ("NetFloorArea", "GrossFloorArea"))
     if q is not None:
         return q
-    pl = _plegma(f, s)
-    return None if pl is None else _embado_pano(*pl, pano=False)
+    return _embado_pano(*pl[s.id()], pano=False) if s.id() in pl else None
 
 
 def _onoma_orofou(el: Any) -> str | None:
@@ -156,13 +147,14 @@ def anichnefse(ifc: Path) -> Apotelesma:
     if not ifc.is_file():
         raise FileNotFoundError(f"δεν υπάρχει το IFC: {ifc}")
     f = ifcopenshell.open(str(ifc))
-    kentro = _kentro(f)
-    voras = _voras(f, _geoanafora(f))
-    dianysma = (float(voras["dianysma_ifc"][0]), float(voras["dianysma_ifc"][1]))
+    plegmata = _plegmata(f)
+    kentro = _kentro(f, plegmata)
+    vor = voras(f, geoanafora_ifc(f))
+    dianysma = (float(vor["dianysma_ifc"][0]), float(vor["dianysma_ifc"][1]))
     stoixeia: list[dict[str, Any]] = []
     for klasi in KLASEIS:
         for p in f.by_type(klasi):
-            pl = _plegma(f, p)
+            pl = plegmata.get(p.id())
             stoixeia.append(
                 {
                     "global_id": p.GlobalId,
@@ -179,8 +171,8 @@ def anichnefse(ifc: Path) -> Apotelesma:
     spaces: list[Any] = sorted(f.by_type("IfcSpace"), key=lambda x: str(x.GlobalId))
     for s in spaces:
         kalymmata = [c for c in dapeda.get(s.id(), []) if uel.get_predefined_type(c) == "FLOORING"]
-        emv_xorou = _xoros(f, s)
-        emv_dap = sum(e for e in (_kalyma(f, c) for c in kalymmata) if e is not None)
+        emv_xorou = _xoros(plegmata, s)
+        emv_dap = sum(e for e in (_kalyma(plegmata, c) for c in kalymmata) if e is not None)
         if not kalymmata:
             katastasi, protasi = "xoris_dapedo", "σύνδεση δαπέδου (IfcCovering FLOORING) με IfcRelCoversSpaces"
         elif emv_xorou is None or emv_xorou <= 0:
@@ -207,18 +199,33 @@ def anichnefse(ifc: Path) -> Apotelesma:
     anafora = {
         "pigi": {"arxeio": ifc.name, "sha256": hashlib.sha256(ifc.read_bytes()).hexdigest()},
         "orio_embadou": ORIO_EMBADOU,
-        "voras": {"pigi": voras["pigi"], "dianysma_ifc": voras["dianysma_ifc"]},
+        "voras": {"pigi": vor["pigi"], "dianysma_ifc": vor["dianysma_ifc"]},
         "synopsi": {"stoixeia": len(stoixeia), "xoroi": len(xoroi), "katastaseis": katastaseis},
         "stoixeia": stoixeia,
         "xoroi": xoroi,
     }
-    return Apotelesma(anafora)
+    return Apotelesma(anafora, ifc)
 
 
-def grapse(apotelesma: Apotelesma, fakelos: Path) -> Path:
-    """Γράφει ``meri.json`` και ``.sha256``· αρνείται φάκελο «public»."""
+def _idio(a: Path, b: Path) -> bool:
+    """Ίδιο αρχείο: ίδια διαδρομή ή ίδιο αρχείο στον δίσκο (hardlink / symlink: `Path.samefile`)."""
+    if a.resolve() == b.resolve():
+        return True
+    return a.exists() and b.exists() and a.samefile(b)
+
+
+def grapse(apotelesma: Apotelesma, fakelos: Path, *, force: bool = False) -> Path:
+    """Γράφει ``meri.json`` και ``.sha256``. Πριν από κάθε εγγραφή αρνείται: φάκελο «public», έξοδο που είναι το
+    ίδιο αρχείο με το IFC εισόδου (ούτε με `force`) και αρχεία που υπάρχουν χωρίς `force`."""
     if "public" in {p.lower() for p in fakelos.resolve().parts}:
         raise ValueError("ο φάκελος εξόδου δεν μπορεί να είναι μέσα σε «public»")
+    exodoi = [fakelos / ARXEIO, fakelos / f"{ARXEIO}.sha256"]
+    eisodos = apotelesma.eisodos
+    if eisodos is not None and any(_idio(e, eisodos) for e in exodoi):
+        raise ValueError(f"η έξοδος θα έγραφε πάνω στο IFC εισόδου: {eisodos} (ούτε με --force)")
+    yparxoun = [e for e in exodoi if e.exists()]
+    if yparxoun and not force:
+        raise ValueError(f"υπάρχει ήδη {yparxoun[0]} (--force για αντικατάσταση)")
     fakelos.mkdir(parents=True, exist_ok=True)
     p = fakelos / ARXEIO
     p.write_bytes(apotelesma.periexomeno)

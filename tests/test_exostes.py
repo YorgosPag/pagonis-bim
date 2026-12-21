@@ -338,6 +338,9 @@ def test_sygkrousi_stereon(tmp_path: Path) -> None:
     assert a.dedomena["parametroi"]["anoxi_ogkou_m3"] > 0
     assert all(x["allo_global_id"] is None for x in a.dedomena["evrimata"] if x["kodikos"] != "EXO-SYGKROUSI")
     assert "EXO-SYGKROUSI" in a.md.decode("utf-8")
+    assert any(
+        x.startswith("EXO-SYGKROUSI-MERIKO: ο κοινός όγκος ελέγχθηκε μόνο σε 3/4") for x in a.dedomena["anafores"]
+    )
     # χωρίς το μάρμαρο: καμία σύγκρουση
     b = exagogi(ftiaxe(tmp_path, [SYG_PLAKA, SYG_KREMASI], "b.ifc"))
     assert not [x for x in b.dedomena["evrimata"] if x["kodikos"] == "EXO-SYGKROUSI"]

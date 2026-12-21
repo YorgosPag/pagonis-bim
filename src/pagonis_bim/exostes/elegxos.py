@@ -466,6 +466,12 @@ def exagogi(
                 }
             )
     evrimata += _sygkrouseis(sterea, geometria)
+    me_geometria = sum(1 for e, _ in lista if e.id() in geometria)
+    if len(sterea) < me_geometria:
+        anafores.append(
+            f"EXO-SYGKROUSI-MERIKO: ο κοινός όγκος ελέγχθηκε μόνο σε {len(sterea)}/{me_geometria} στοιχεία "
+            "(κλειστά στερεά)· τα ανοιχτά / μη πολλαπλά δεν ελέγχονται για σύγκρουση"
+        )
     evrimata.sort(key=lambda e: (e["orofos"] or "", e["exostis"] or "", e["global_id"], KODIKOI.index(e["kodikos"])))
     dedomena: dict[str, Any] = {
         "ekdosi_sxhmatos": EKDOSI_SXHMATOS,

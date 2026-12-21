@@ -6,7 +6,7 @@
   "additionalProperties": false,
   "required": ["ekdosi_sxhmatos", "prosarmogeas", "pigi_ifc", "parametroi", "elegxthikan", "evrimata", "anafores"],
   "properties": {
-    "ekdosi_sxhmatos": {"const": 2},
+    "ekdosi_sxhmatos": {"const": 3},
     "prosarmogeas": {"type": "string"},
     "pigi_ifc": {
       "type": "object",
@@ -24,13 +24,14 @@
     "parametroi": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["elaxisti_klisi_pct", "orio_gonias_moiron", "pigi_klisis", "pigi_apoxeteusis", "porta_apostasi_m"],
+      "required": ["elaxisti_klisi_pct", "orio_gonias_moiron", "pigi_klisis", "pigi_apoxeteusis", "porta_apostasi_m", "ektethimena"],
       "properties": {
         "elaxisti_klisi_pct": {"type": "number", "minimum": 0},
         "orio_gonias_moiron": {"type": "number"},
         "pigi_klisis": {"type": "string"},
         "pigi_apoxeteusis": {"type": "string"},
-        "porta_apostasi_m": {"type": "number", "minimum": 0}
+        "porta_apostasi_m": {"type": "number", "minimum": 0},
+        "ektethimena": {"enum": ["isexternal", "ouranos"]}
       }
     },
     "elegxthikan": {"type": "integer", "minimum": 0},

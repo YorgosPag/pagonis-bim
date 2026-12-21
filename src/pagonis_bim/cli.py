@@ -24,7 +24,7 @@ marmara-kommatia <μοντέλο.ifc> <νέο.ifc> [--megisto-mikos 1.50] [--arm
 ydrorroes <μοντέλο.ifc> <νέο.ifc> [--klisi 0.02] [--perithorio 0.01]                 (ΔΙΚ-01)
 ydrorroes-elegxos <μοντέλο.ifc> <φάκελος εξόδου> [--klisi 0.02] [--anatheorisi P04]  (ΔΙΚ-01, μόνο έλεγχος)
 sygkrisi <παλιό.ifc> <νέο.ifc> <φάκελος εξόδου>                                  (ΕΚΔ-01, entoles/sygkrisi.py)
-limnasmata <μοντέλο.ifc> <φάκελος εξόδου> [--elaxisti-klisi %] [--anatheorisi P03]     (ΛΙΜ-01)
+limnasmata <μοντέλο.ifc> <φάκελος εξόδου> [--elaxisti-klisi %] [--anatheorisi P03] [--ektethimena …]  (ΛΙΜ-01)
 epipla   <κάτοψη.dxf> <μοντέλο.ifc> <φάκελος εξόδου> [--orofos ΟΝΟΜΑ] [--monada-dxf mm|cm|m]          (ΕΠΙΠ-01)
 tomi     <μοντέλο.ifc> (<ορισμός.json> | --axonas x|y --thesi μ --fora +|- --vathos μ) <φάκελος εξόδου>  (ΤΟΜ-02.1)
 katalogos-kopis <μοντέλο.ifc> <φάκελος εξόδου> [--anatheorisi P04]                   (ΚΑΤ-01 σημ. 3)
@@ -588,7 +588,7 @@ def _fotismos(a: argparse.Namespace) -> int:
 
 def _limnasmata(a: argparse.Namespace) -> int:
     try:
-        apotelesma = limnasmata_exagogi(Path(a.ifc), a.anatheorisi, a.elaxisti_klisi)
+        apotelesma = limnasmata_exagogi(Path(a.ifc), a.anatheorisi, a.elaxisti_klisi, a.ektethimena)
         grammena = limnasmata_grapse(apotelesma, Path(a.exodos))
     except (OSError, ValueError) as e:
         print(f"✗ limnasmata: {e}", file=sys.stderr)
@@ -832,6 +832,12 @@ def kataskevi_parser() -> argparse.ArgumentParser:
         "--elaxisti-klisi", type=float, default=LIM_ELAXISTI_KLISI, help="ελάχιστη κλίση σε %% (προεπιλογή 2, Κ-105)"
     )
     li.add_argument("--anatheorisi", help="π.χ. P03 (γράφεται στο pigi_ifc)")
+    li.add_argument(
+        "--ektethimena",
+        choices=["auto", "isexternal", "ouranos"],
+        default="auto",
+        help="ποια ελέγχονται: IsExternal, πάνω τρίγωνα που βλέπουν τον ουρανό, ή auto (IsExternal αν υπάρχει)",
+    )
     li.set_defaults(synartisi=_limnasmata)
     t = sub.add_parser("tomi", help="κατακόρυφη τομή IFC → DXF / SVG / JSON, layers Κ-036 (ΤΟΜ-02.1 / 02.2)")
     t.add_argument("ifc", help="το μοντέλο (.ifc)")

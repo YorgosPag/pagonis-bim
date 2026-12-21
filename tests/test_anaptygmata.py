@@ -205,3 +205,21 @@ def test_anafora_mi_orthogonioy(ifc: Path, monkeypatch: pytest.MonkeyPatch) -> N
     d = exagogi(ifc, "Saloni").dedomena
     assert d["xoros"]["orthogonios"] is False
     assert [a["kodikos"] for a in d["anafores"]] == ["XOROS-OXI-ORTHOGONIOS"]
+
+
+def test_anatheorisi_kai_grammes_piso(ifc: Path, ap: Any) -> None:
+    """Το tome (ΤΟΜ-02.2) παίρνει την αναθεώρηση και γράφει A-SECT-MBND· οι διαστάσεις είναι Zichnos.akmes."""
+    assert ap.dedomena["katastasi"] == {"kodikos": "S0", "anatheorisi": "P01"}
+    p03 = exagogi(ifc, "Saloni", anatheorisi="P03")
+    assert epikyrosi(p03.dedomena) == []
+    assert p03.dedomena["katastasi"] == {"kodikos": "S0", "anatheorisi": "P03"}
+    with pytest.raises(ValueError, match="αναθεώρηση"):
+        exagogi(ifc, "Saloni", anatheorisi="P3")
+    d = copy.deepcopy(ap.dedomena)
+    d["katastasi"]["kodikos"] = "S2"
+    assert epikyrosi(d)
+    for kodikos, piso in (("A", True), ("B", True), ("D", False)):
+        doc = ezdxf.read(io.StringIO(ap.sxedia[f"anaptygma_Saloni_{kodikos}.dxf"].decode("utf-8")))  # type: ignore[attr-defined]
+        assert bool(doc.modelspace().query('LWPOLYLINE[layer=="A-SECT-MBND"]')) is piso
+        diastaseis = doc.modelspace().query('LWPOLYLINE[layer=="A-ANNO-DIMS"]')
+        assert diastaseis and all(not e.closed for e in diastaseis)

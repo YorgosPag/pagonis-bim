@@ -3,10 +3,19 @@
  "title": "ΣΧΕ-01: αναπτύγματα τοίχων χώρου (όψεις Α/Β/Γ/Δ)",
  "type": "object",
  "additionalProperties": false,
- "required": ["ekdosi_sxhmatos", "prosarmogeas", "pigi_ifc", "xoros", "klimaka", "vathos_m", "opseis", "anafores"],
+ "required": ["ekdosi_sxhmatos", "prosarmogeas", "pigi_ifc", "xoros", "katastasi", "klimaka", "vathos_m", "opseis", "anafores"],
  "properties": {
   "ekdosi_sxhmatos": {"const": 1},
   "prosarmogeas": {"type": "string", "pattern": "^pagonis_bim\\.anaptygmata "},
+  "katastasi": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": ["kodikos", "anatheorisi"],
+   "properties": {
+    "kodikos": {"const": "S0"},
+    "anatheorisi": {"type": "string", "pattern": "^P[0-9]{2}$"}
+   }
+  },
   "pigi_ifc": {
    "type": "object",
    "additionalProperties": false,

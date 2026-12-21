@@ -1,0 +1,82 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://github.com/YorgosPag/pagonis-bim/epipla.schema.json",
+ "title": "ΕΠΙΠ-01: έπιπλα και φρεάτια της προμελέτης στο IFC (αναφορά)",
+ "type": "object",
+ "additionalProperties": false,
+ "required": ["ekdosi_sxhmatos", "prosarmogeas", "dxf", "eisodos", "orofos", "epipla", "xoris_xoro", "ana_xoro", "agnosta", "freatia", "exodos"],
+ "$defs": {
+  "arxeio": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": ["arxeio", "sha256"],
+   "properties": {"arxeio": {"type": "string"}, "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}}
+  },
+  "guid": {"type": "string", "minLength": 22, "maxLength": 22}
+ },
+ "properties": {
+  "ekdosi_sxhmatos": {"const": 1},
+  "prosarmogeas": {"type": "string"},
+  "dxf": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": ["arxeio", "md5", "monada_m"],
+   "properties": {
+    "arxeio": {"type": "string"},
+    "md5": {"type": "string", "pattern": "^[0-9a-f]{32}$"},
+    "monada_m": {"type": "number", "exclusiveMinimum": 0}
+   }
+  },
+  "eisodos": {"$ref": "#/$defs/arxeio"},
+  "exodos": {"$ref": "#/$defs/arxeio"},
+  "orofos": {"type": "string"},
+  "epipla": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["global_id", "block", "grammi", "klasi", "typos", "xoros", "x_m", "y_m", "gonia"],
+    "properties": {
+     "global_id": {"$ref": "#/$defs/guid"},
+     "block": {"type": "string"},
+     "grammi": {"type": "string"},
+     "klasi": {"enum": ["IfcFurniture", "IfcSanitaryTerminal"]},
+     "typos": {"type": "string"},
+     "xoros": {"type": ["string", "null"]},
+     "x_m": {"type": "number"},
+     "y_m": {"type": "number"},
+     "gonia": {"type": "number", "minimum": 0, "exclusiveMaximum": 360}
+    }
+   }
+  },
+  "xoris_xoro": {"type": "array", "items": {"$ref": "#/$defs/guid"}},
+  "ana_xoro": {
+   "type": "object",
+   "additionalProperties": {"type": "object", "additionalProperties": {"type": "integer", "minimum": 1}}
+  },
+  "agnosta": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["block", "plithos"],
+    "properties": {"block": {"type": "string"}, "plithos": {"type": "integer", "minimum": 1}}
+   }
+  },
+  "freatia": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["onoma", "kentro_m", "embado_m2", "xoroi", "plakes"],
+    "properties": {
+     "onoma": {"type": "string"},
+     "kentro_m": {"type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2},
+     "embado_m2": {"type": "number", "exclusiveMinimum": 0},
+     "xoroi": {"type": "array", "items": {"$ref": "#/$defs/guid"}, "minItems": 1},
+     "plakes": {"type": "array", "items": {"$ref": "#/$defs/guid"}}
+    }
+   }
+  }
+ }
+}

@@ -28,3 +28,4 @@ htmlcov/
 
 # Claude Code: τοπικές ρυθμίσεις του κάθε υπολογιστή (ΡΟΗ-02)
 .claude/settings.local.json
+.venv-ci/

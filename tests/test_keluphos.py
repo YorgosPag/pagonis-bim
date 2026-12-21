@@ -21,7 +21,7 @@ import pytest
 
 from pagonis_bim.cli import main
 from pagonis_bim.keluphos import ARXEIO, ARXEIO_MD, Stoixeio, elegxos, epikyrosi, exagogi, grapse, tairiazei_monosi
-from pagonis_bim.keluphos.elegxos import deigmata
+from pagonis_bim.keluphos.elegxos import deigmata, isodynamo_paxos
 
 Kouti = tuple[float, float, float, float, float, float]
 _TRI = [
@@ -225,9 +225,14 @@ def test_e_sympiptousa_opsi(tmp_path: Path) -> None:
     )
     a = exagogi(ftiaxe(tmp_path, [plaka, metopo]))
     ev = a.dedomena["evrimata"]
-    assert [(e["kodikos"], e["varytita"]) for e in ev] == [("THKE-SYMPIPTOUSA", "proeidopoiisi")]
+    # η θερμοπρόσοψη είναι μέσα στην πλάκα: σύγκρουση (0,05 × 1 × 0,2 m³) και z-fighting
+    assert [(e["kodikos"], e["varytita"]) for e in ev] == [
+        ("THKE-SYGKROUSI", "sfalma"),
+        ("THKE-SYMPIPTOUSA", "proeidopoiisi"),
+    ]
+    assert ev[0]["ogkos_m3"] == pytest.approx(0.01, rel=1e-6)
     # μέτωπο 1 × 0,2 + πάνω / κάτω 2 × 0,05 × 1 + πλάγια 2 × 0,05 × 0,2
-    assert ev[0]["emvado_m2"] == pytest.approx(0.2 + 0.1 + 0.02, abs=0.005)
+    assert ev[1]["emvado_m2"] == pytest.approx(0.2 + 0.1 + 0.02, abs=0.005)
     assert "z-fighting" in a.md.decode("utf-8")
 
 
@@ -274,3 +279,83 @@ def test_ntermin_ismos_md_public_cli(tmp_path: Path, capsys: pytest.CaptureFixtu
     assert epikyrosi({"ekdosi_sxhmatos": 2}) != []
     assert main(["keluphos", str(tmp_path / "den.ifc"), str(ex)]) == 2
     assert "δεν υπάρχει" in capsys.readouterr().err
+
+
+# ---------------------------------------------------------------- φέτες και σκληρές συγκρούσεις (#90)
+
+
+def test_f_feta_3_xil(tmp_path: Path) -> None:
+    feta: Orismos = (  # 3 χιλ.
+        "IfcCovering",
+        "ΠΕΤΡΟΒΑΜΒΑΚΑΣ_ΥΠΟΛΕΙΜΜΑ",
+        [(0, 0, 0, 2000, 500, 3)],
+        "INSULATION",
+        None,
+        None,
+        None,
+    )
+    kanoniko: Orismos = (
+        "IfcCovering",
+        "ΠΕΤΡΟΒΑΜΒΑΚΑΣ",
+        [(0, 1000, 0, 2000, 2000, 100)],
+        "INSULATION",
+        None,
+        None,
+        None,
+    )
+    a = exagogi(ftiaxe(tmp_path, [feta, kanoniko]))
+    ev = a.dedomena["evrimata"]
+    assert [(e["kodikos"], e["varytita"], e["onoma"]) for e in ev] == [
+        ("THKE-FETA", "sfalma", "ΠΕΤΡΟΒΑΜΒΑΚΑΣ_ΥΠΟΛΕΙΜΜΑ")
+    ]
+    assert ev[0]["emvado_m2"] == pytest.approx(1.0, abs=0.01)
+    assert "φέτα" in ev[0]["keimeno"] and a.dedomena["synopsi"]["ana_kodiko"]["THKE-FETA"] == 1
+    assert epikyrosi(a.dedomena) == []
+
+
+def test_f2_isodynamo_paxos_fyllou() -> None:
+    assert isodynamo_paxos(_tri([(0, 0, 0, 2000, 2000, 100)])) == pytest.approx(0.1, rel=0.1)
+    assert isodynamo_paxos(_tri([(0, 0, 0, 2000, 2000, 3)])) < 0.01
+    assert isodynamo_paxos(np.zeros((0, 3, 3))) == 0.0
+
+
+def test_g_monosi_mesa_sto_skyrodema(tmp_path: Path) -> None:
+    dokos: Orismos = ("IfcBeam", "ΔΟΚΟΣ", [(0, 0, 0, 4000, 250, 500)], None, None, None, "C25/30")
+    monosi: Orismos = ("IfcCovering", "ΘΕΡΜΟΠΡΟΣΟΨΗ", [(0, 220, 0, 4000, 320, 500)], "CLADDING", None, None, None)
+    a = exagogi(ftiaxe(tmp_path, [dokos, monosi]))
+    ev = [e for e in a.dedomena["evrimata"] if e["kodikos"] == "THKE-SYGKROUSI"]
+    assert len(ev) == 1 and ev[0]["klasi"] == "IfcCovering"
+    assert ev[0]["ogkos_m3"] == pytest.approx(4 * 0.03 * 0.5, rel=0.05)
+    assert ev[0]["thesi_m"][1] == pytest.approx(0.235, abs=0.01)
+
+
+def test_g2_diakosmitiko_dierxetai_ti_thermoprosopsi(tmp_path: Path) -> None:
+    monosi: Orismos = ("IfcCovering", "ΘΕΡΜΟΠΡΟΣΟΨΗ", [(0, 0, 0, 4000, 100, 3000)], "CLADDING", None, None, None)
+    diak: Orismos = (
+        "IfcMember",
+        "ΔΙΑΚΟΣΜΗΤΙΚΗ_ΚΑΘΕΤΗ_1_02",
+        [(1000, 50, 500, 1300, 300, 2500)],
+        None,
+        None,
+        None,
+        None,
+    )
+    ev = exagogi(ftiaxe(tmp_path, [monosi, diak])).dedomena["evrimata"]
+    assert [(e["kodikos"], e["onoma"]) for e in ev] == [("THKE-SYGKROUSI", "ΘΕΡΜΟΠΡΟΣΟΨΗ")]
+    assert ev[0]["ogkos_m3"] == pytest.approx(0.3 * 0.05 * 2, rel=0.05)
+
+
+def test_g3_diakosmitiko_stin_teliki_epifaneia(tmp_path: Path) -> None:
+    monosi: Orismos = ("IfcCovering", "ΘΕΡΜΟΠΡΟΣΟΨΗ", [(0, 0, 0, 4000, 100, 3000)], "CLADDING", None, None, None)
+    diak: Orismos = ("IfcMember", "ΔΙΑΚΟΣΜΗΤΙΚΗ", [(1000, 105, 0, 1300, 300, 3000)], None, None, None, None)
+    epafi: Orismos = ("IfcMember", "ΔΙΑΚΟΣΜΗΤΙΚΗ_2", [(2000, 100, 0, 2300, 300, 3000)], None, None, None, None)
+    ev = exagogi(ftiaxe(tmp_path, [monosi, diak, epafi])).dedomena["evrimata"]
+    assert [e["kodikos"] for e in ev if e["kodikos"] == "THKE-SYGKROUSI"] == []
+
+
+def test_g4_mi_sterea_stoixeia_den_dinoun_sygkrousi(tmp_path: Path) -> None:
+    """Πόρτα (όχι κλειστό στερεό) μέσα στη μόνωση: καμία σκληρή σύγκρουση (ψευδές σφάλμα)."""
+    monosi: Orismos = ("IfcCovering", "ΘΕΡΜΟΠΡΟΣΟΨΗ", [(0, 0, 0, 4000, 100, 3000)], "CLADDING", None, None, None)
+    porta: Orismos = ("IfcDoor", "ΠΟΡΤΑ", [(1000, 20, 0, 1900, 60, 2100)], None, None, None, None)
+    ev = exagogi(ftiaxe(tmp_path, [monosi, porta])).dedomena["evrimata"]
+    assert [e["kodikos"] for e in ev if e["kodikos"] == "THKE-SYGKROUSI"] == []

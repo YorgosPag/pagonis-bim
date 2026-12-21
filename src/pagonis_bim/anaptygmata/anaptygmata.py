@@ -28,13 +28,14 @@ import ifcopenshell
 import ifcopenshell.geom
 import numpy as np
 from jsonschema import Draft202012Validator
-from shapely.geometry import MultiPoint, Polygon
+from shapely.geometry import LineString, MultiPoint, Polygon
 from shapely.geometry.polygon import orient
 
 from ..tomi import tome
 from ..tomi.ekdosi import Zichnos
 from ..tomi.geometria import dexia
 from ..tomi.orismos import Orismos, pigi_bytes, se_bytes
+from ..tomi.tomi import ANATHEORISI_PROEPILOGI, KATASTASI
 
 EKDOSI_SXHMATOS = 1
 PROSARMOGEAS = "pagonis_bim.anaptygmata 1.0"
@@ -227,9 +228,9 @@ def _alysida(mikos: float, anoigmata: list[dict[str, Any]]) -> list[int]:
 def _diastasi(z: Zichnos, a: tuple[float, float], b: tuple[float, float], keimeno: str, katheti: bool) -> None:
     """Διάσταση ISO 129-1: γραμμή, λοξές απολήξεις 45°, κείμενο στη μέση."""
     t = 0.0012 * z.klimaka  # 1,2 mm στο χαρτί
-    z.polygrammes.append((LAYER_DIASTASEON, (a, b)))
+    z.akmes.append((LAYER_DIASTASEON, LineString((a, b))))
     for p in (a, b):
-        z.polygrammes.append((LAYER_DIASTASEON, ((p[0] - t, p[1] - t), (p[0] + t, p[1] + t))))
+        z.akmes.append((LAYER_DIASTASEON, LineString(((p[0] - t, p[1] - t), (p[0] + t, p[1] + t)))))
     mx, my = (a[0] + b[0]) / 2, (a[1] + b[1]) / 2
     thesi = (mx + t, my) if katheti else (mx, my + t)
     z.keimena.append((LAYER_DIASTASEON, round(thesi[0], 6), round(thesi[1], 6), keimeno))
@@ -256,7 +257,7 @@ def _simeioseis(
             ex, ey = e["x_cm"] / 100, dapedo + e["ypsos_cm"] / 100
             tetragono = [(ex - plevra, ey - plevra), (ex + plevra, ey - plevra), (ex + plevra, ey + plevra)]
             tetragono += [(ex - plevra, ey + plevra), (ex - plevra, ey - plevra)]
-            z.polygrammes.append((LAYER_EXOPLISMOU, tuple((round(p, 6), round(q, 6)) for p, q in tetragono)))
+            z.akmes.append((LAYER_EXOPLISMOU, LineString([(round(p, 6), round(q, 6)) for p, q in tetragono])))
             z.keimena.append(
                 (LAYER_EXOPLISMOU, round(ex + 2 * plevra, 6), round(ey, 6), f"{e['klasi'][3:]} h={e['ypsos_cm']}")
             )
@@ -264,7 +265,13 @@ def _simeioseis(
     return zografise
 
 
-def exagogi(ifc: Path, xoros: str, klimaka: int = KLIMAKA, vathos: float = VATHOS) -> Apotelesma:
+def exagogi(
+    ifc: Path,
+    xoros: str,
+    klimaka: int = KLIMAKA,
+    vathos: float = VATHOS,
+    anatheorisi: str = ANATHEORISI_PROEPILOGI,
+) -> Apotelesma:
     """Τα τέσσερα αναπτύγματα του χώρου. FileNotFoundError / ValueError για λάθη εισόδου."""
     if not 0.0 < vathos <= 0.5:
         raise ValueError("το βάθος πρέπει να είναι > 0 και ≤ 0,5 μ.")
@@ -301,7 +308,9 @@ def exagogi(ifc: Path, xoros: str, klimaka: int = KLIMAKA, vathos: float = VATHO
         anoigmata = _anoigmata(f, rythmiseis, pl, vathos, dapedo)
         exo = _exoplismos(f, rythmiseis, pl, vathos, dapedo)
         orismos = pl.orismos(f"{onoma}_{pl.kodikos}", vathos, klimaka, dapedo)
-        tom = tome(ifc, orismos, simeioseis=_simeioseis(pl, dapedo, orofi - dapedo, anoigmata, exo))
+        tom = tome(
+            ifc, orismos, anatheorisi=anatheorisi, simeioseis=_simeioseis(pl, dapedo, orofi - dapedo, anoigmata, exo)
+        )
         basi = f"anaptygma_{onoma}_{pl.kodikos}"
         arxeia = {}
         for kat, periexomeno in (("dxf", tom.dxf), ("svg", tom.svg)):
@@ -336,6 +345,7 @@ def exagogi(ifc: Path, xoros: str, klimaka: int = KLIMAKA, vathos: float = VATHO
             "ypsos_cm": _cm(orofi - dapedo),
             "orthogonios": orthogonios,
         },
+        "katastasi": {"kodikos": KATASTASI, "anatheorisi": anatheorisi},
         "klimaka": klimaka,
         "vathos_m": vathos,
         "opseis": opseis,

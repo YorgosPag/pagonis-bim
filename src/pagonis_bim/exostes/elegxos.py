@@ -1,0 +1,586 @@
+"""ΕΞΩ-ΓΕΩ-01 (#54): γεωμετρία των εξωστών στο IFC: πλάκες χωρίς πάχος, ανοιχτά σόκορα και στηθαία.
+
+Έλεγχος (μόνο ανάγνωση). Τα τρίγωνα κάθε στοιχείου (κόσμος, μέτρα, `ifcopenshell.geom`) ενώνονται στις κοινές
+κορυφές (στρογγύλεμα ANOXI_KORYFIS_M) και κάθε ακμή μετριέται:
+
+- EXO-FYLLO (σφάλμα): όλες οι κορυφές σε ένα επίπεδο (απόσταση ≤ ANOXI_EPIPEDOU_M): φύλλο χωρίς πάχος.
+- EXO-ANOIXTO (σφάλμα): ακμές που ανήκουν σε ένα μόνο τρίγωνο: λείπουν όψεις (σόκορο, κάτω ή πάνω πλευρά).
+- EXO-MI-POLLAPLO (προειδοποίηση): ακμή σε περισσότερα από δύο τρίγωνα (αλληλοκαλυπτόμενα κομμάτια).
+- EXO-PROSANATOLISMOS (προειδοποίηση): κλειστό στερεό με όψεις αντίθετης φοράς (ο όγκος δεν είναι αξιόπιστος).
+- EXO-LEPTO (σφάλμα): κλειστό στερεό με πάχος 2V/A κάτω από το ελάχιστο της κλάσης.
+
+Ελάχιστο πάχος εξ ορισμού ELAXISTO_PAXOS_M = 5 mm: είναι ανοχή γεωμετρίας, ΟΧΙ πάχος μελέτης. Πάχη από τα σχέδια ή
+τη στατική μελέτη δίνονται ανά κλάση μαζί με την παραπομπή τους (`pigi_paxous`).
+
+Εξώστης = στοιχείο που το όνομα, ο τύπος, το layer (IfcPresentationLayerAssignment ή PGH_C4D.Layer_C4D) ή κάποιος
+γονέας του στη σύνθεση (IfcRelAggregates) έχει λέξη του LEXEIS_EXOSTI. Εξ ορισμού ελέγχονται μόνο αυτά· με `ola`
+ελέγχονται όλα τα στοιχεία των KLASEIS.
+
+Διόρθωση (`diorthosi`, προαιρετική, ΜΟΝΟ με πάχος και παραπομπή): κάθε οριζόντια IfcSlab-φύλλο εξώστη παίρνει νέα
+αναπαράσταση Body με `ifcopenshell.api.geometry.add_slab_representation`: περίγραμμα = ένωση των τριγώνων στο τοπικό
+σύστημα του στοιχείου, πάνω επιφάνεια στη θέση του φύλλου, πάχος προς τα κάτω. Στυλ και layers περνούν στη νέα
+αναπαράσταση· η παλιά αφαιρείται. Ό,τι δεν διορθώνεται αυτόματα (κεκλιμένο, με τρύπες, πολλά κομμάτια, κοινή ή
+mapped αναπαράσταση, άλλη κλάση) γράφεται στην αναφορά με την αιτία. Το IFC εισόδου μόνο διαβάζεται· ίδιο IFC και
+ίδιες παράμετροι ⇒ ίδια bytes (καμία νέα GlobalId, σταθερή σειρά, στρογγύλεμα στο μm).
+
+Η σελίδα 3D σχεδιάζει ήδη και τις δύο όψεις κάθε τριγώνου (GLB `doubleSided`): οι «τρύπες» στους εξώστες είναι
+όψεις που λείπουν από τα δεδομένα, όχι θέμα προβολής. Αυτό ακριβώς μετρά το EXO-ANOIXTO / EXO-FYLLO.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+import unicodedata
+from dataclasses import dataclass
+from functools import cache
+from importlib import resources
+from pathlib import Path
+from typing import Any
+
+import ifcopenshell
+import ifcopenshell.api.geometry
+import ifcopenshell.geom
+import ifcopenshell.util.element as uel
+import ifcopenshell.util.placement as upl
+import ifcopenshell.util.representation as urep
+import ifcopenshell.util.unit as uun
+import numpy as np
+import shapely
+from jsonschema import Draft202012Validator
+from numpy.typing import NDArray
+from shapely.geometry import Polygon
+from shapely.geometry.polygon import orient
+
+from ..dedomena3d.stathmes import orofos_tou
+
+EKDOSI_SXHMATOS = 1
+PROSARMOGEAS = "pagonis_bim.exostes 1.0"
+ARXEIO = "exostes.json"
+ARXEIO_MD = "exostes.md"
+SXHMA = "exostes.schema.json"
+KLASEIS = ("IfcSlab", "IfcBeam", "IfcMember", "IfcCovering", "IfcRailing", "IfcWall", "IfcPlate")
+LEXEIS_EXOSTI = ("ΕΞΩΣΤ", "ΜΠΑΛΚΟΝ", "BALCON", "BALKON")
+ELAXISTO_PAXOS_M = 0.005  # ανοχή γεωμετρίας, όχι πάχος μελέτης
+ANOXI_KORYFIS_M = 1e-4
+ANOXI_EPIPEDOU_M = 1e-3
+ANOXI_ORIZONTIOU = 0.999  # |n_z| της κάθετης του φύλλου για «οριζόντιο»
+KODIKOI = ("EXO-FYLLO", "EXO-ANOIXTO", "EXO-MI-POLLAPLO", "EXO-PROSANATOLISMOS", "EXO-LEPTO")
+_PROEIDOPOIISEIS = ("EXO-MI-POLLAPLO", "EXO-PROSANATOLISMOS")
+_APAGOREYMENOS_FAKELOS = "public"
+
+Pinakas = NDArray[np.float64]
+
+
+@dataclass(frozen=True)
+class Apotelesma:
+    dedomena: dict[str, Any]
+    periexomeno: bytes
+    md: bytes
+
+    @property
+    def sha256(self) -> str:
+        return hashlib.sha256(self.periexomeno).hexdigest()
+
+
+@dataclass(frozen=True)
+class Plegma:
+    """Μετρήσεις ενός πλέγματος τριγώνων (μέτρα)."""
+
+    trigona: int
+    akmes_oriou: int
+    mikos_oriou_m: float
+    akmes_mi_pollaples: int
+    antitheti_fora: int
+    epipedo: bool
+    kathetos: tuple[float, float, float]
+    emvado_m2: float
+    ogkos_m3: float | None
+    paxos_m: float | None
+    kentro: tuple[float, float, float]
+
+    @property
+    def kleisto(self) -> bool:
+        return self.akmes_oriou == 0 and self.akmes_mi_pollaples == 0
+
+
+@cache
+def sxhma() -> dict[str, Any]:
+    keimeno = resources.files(__package__).joinpath("sxhmata", SXHMA).read_text(encoding="utf-8")
+    dedomena: dict[str, Any] = json.loads(keimeno)
+    return dedomena
+
+
+def epikyrosi(dedomena: object) -> list[str]:
+    return sorted(f"{e.json_path}: {e.message}" for e in Draft202012Validator(sxhma()).iter_errors(dedomena))
+
+
+# ---------------------------------------------------------------- γεωμετρία (καθαρές συναρτήσεις)
+
+
+def metrisi(tri: Pinakas) -> Plegma:
+    """Μετρά ένα σύνολο τριγώνων (n, 3, 3) σε μέτρα: ακμές ορίου, πολλαπλότητα, επιπεδότητα, όγκο, πάχος."""
+    simeia = tri.reshape(-1, 3)
+    kleidia = np.round(simeia / ANOXI_KORYFIS_M).astype(np.int64)
+    idx = np.unique(kleidia, axis=0, return_inverse=True)[1].reshape(-1, 3)
+    mi_ekfylismena = (idx[:, 0] != idx[:, 1]) & (idx[:, 1] != idx[:, 2]) & (idx[:, 0] != idx[:, 2])
+    diastavrosi = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
+    emvada = 0.5 * np.linalg.norm(diastavrosi, axis=1)
+    kala = mi_ekfylismena & (emvada > 1e-10)
+    tri, idx, emvada = tri[kala], idx[kala], emvada[kala]
+    koryfes = tri.reshape(-1, 3)
+    k0 = koryfes.mean(axis=0) if len(koryfes) else np.zeros(3)
+    kentro = (round(float(k0[0]), 3) + 0.0, round(float(k0[1]), 3) + 0.0, round(float(k0[2]), 3) + 0.0)
+    if not len(tri):
+        return Plegma(0, 0, 0.0, 0, 0, True, (0.0, 0.0, 1.0), 0.0, None, None, kentro)
+    kateythynomenes: dict[tuple[int, int], int] = {}
+    for a, b, c in idx.tolist():
+        for u, v in ((a, b), (b, c), (c, a)):
+            kateythynomenes[(u, v)] = kateythynomenes.get((u, v), 0) + 1
+    akmes: dict[tuple[int, int], int] = {}
+    for (u, v), n in kateythynomenes.items():
+        k = (u, v) if u < v else (v, u)
+        akmes[k] = akmes.get(k, 0) + n
+    oria = [k for k, n in akmes.items() if n == 1]
+    simeia_ena = np.zeros((int(idx.max()) + 1, 3))
+    simeia_ena[idx.reshape(-1)] = koryfes
+    mikos = float(sum(np.linalg.norm(simeia_ena[u] - simeia_ena[v]) for u, v in oria))
+    mi_pollaples = sum(1 for n in akmes.values() if n > 2)
+    antitheti = sum(1 for (u, v), n in akmes.items() if n == 2 and kateythynomenes.get((u, v), 0) != 1)
+    c = koryfes.mean(axis=0)
+    _, s, vt = np.linalg.svd(koryfes - c, full_matrices=False)
+    n_ep = vt[-1] if len(s) == 3 else np.array([0.0, 0.0, 1.0])
+    if n_ep[2] < 0 or (n_ep[2] == 0 and (n_ep[1] < 0 or (n_ep[1] == 0 and n_ep[0] < 0))):
+        n_ep = -n_ep
+    epipedo = bool(np.abs((koryfes - c) @ n_ep).max() <= ANOXI_EPIPEDOU_M)
+    emvado = float(emvada.sum())
+    ogkos: float | None = None
+    paxos: float | None = None
+    if not oria and not mi_pollaples:
+        ogkos = abs(float(np.einsum("ij,ij->i", tri[:, 0], np.cross(tri[:, 1], tri[:, 2])).sum()) / 6.0)
+        paxos = 2.0 * ogkos / emvado if emvado > 0 else 0.0
+    return Plegma(
+        trigona=len(tri),
+        akmes_oriou=len(oria),
+        mikos_oriou_m=round(mikos, 3) + 0.0,
+        akmes_mi_pollaples=mi_pollaples,
+        antitheti_fora=antitheti,
+        epipedo=epipedo,
+        kathetos=(round(float(n_ep[0]), 4) + 0.0, round(float(n_ep[1]), 4) + 0.0, round(float(n_ep[2]), 4) + 0.0),
+        emvado_m2=round(emvado, 4) + 0.0,
+        ogkos_m3=None if ogkos is None else round(ogkos, 6) + 0.0,
+        paxos_m=None if paxos is None else round(paxos, 4) + 0.0,
+        kentro=kentro,
+    )
+
+
+def kodikoi_plegmatos(p: Plegma, elaxisto_m: float) -> list[str]:
+    """Κωδικοί ευρημάτων για ένα πλέγμα (σειρά του KODIKOI)."""
+    if not p.trigona:
+        return []
+    k: list[str] = []
+    if p.epipedo:
+        k.append("EXO-FYLLO")
+    elif p.akmes_oriou:
+        k.append("EXO-ANOIXTO")
+    if p.akmes_mi_pollaples:
+        k.append("EXO-MI-POLLAPLO")
+    if p.kleisto and not p.epipedo:
+        if p.antitheti_fora:
+            k.append("EXO-PROSANATOLISMOS")
+        if p.paxos_m is not None and p.paxos_m < elaxisto_m:
+            k.append("EXO-LEPTO")
+    return k
+
+
+# ---------------------------------------------------------------- IFC
+
+
+def _kanoniko(keimeno: object) -> str:
+    s = unicodedata.normalize("NFD", str(keimeno or ""))
+    return "".join(ch for ch in s if not unicodedata.combining(ch)).upper()
+
+
+_EXOSTIS = re.compile("|".join(LEXEIS_EXOSTI))
+
+
+def _layers(el: Any) -> list[str]:
+    onomata: set[str] = set()
+    rep = getattr(el, "Representation", None)
+    for sr in getattr(rep, "Representations", None) or []:
+        for obj in [sr, *(sr.Items or [])]:
+            for attr in ("LayerAssignments", "LayerAssignment"):
+                for ly in getattr(obj, attr, None) or []:
+                    if ly.Name:
+                        onomata.add(str(ly.Name))
+    ps = uel.get_psets(el).get("PGH_C4D") or {}
+    if isinstance(ps, dict) and ps.get("Layer_C4D"):
+        onomata.add(str(ps["Layer_C4D"]))
+    return sorted(onomata)
+
+
+def exostis_tou(el: Any) -> str | None:
+    """Ετικέτα εξώστη: όνομα του ίδιου ή του πλησιέστερου γονέα (σύνθεση) με λέξη εξώστη, αλλιώς layer· ή None."""
+    tr: Any = el
+    while tr is not None:
+        typos = uel.get_type(tr)
+        for x in (tr.Name, getattr(tr, "ObjectType", None), typos.Name if typos is not None else None):
+            if x and _EXOSTIS.search(_kanoniko(x)):
+                return str(tr.Name or x)
+        tr = uel.get_aggregate(tr)
+        if tr is not None and tr.is_a("IfcSpatialElement"):
+            break
+    for ly in _layers(el):
+        if _EXOSTIS.search(_kanoniko(ly)):
+            return ly
+    return None
+
+
+def _trigona(f: Any, stoixeia: list[Any]) -> dict[int, Pinakas]:
+    ap: dict[int, Pinakas] = {}
+    if not stoixeia:
+        return ap
+    rythmiseis = ifcopenshell.geom.settings()
+    rythmiseis.set("use-world-coords", True)
+    it = ifcopenshell.geom.iterator(rythmiseis, f, 1, include=stoixeia)
+    if it.initialize():
+        while True:
+            forma = it.get()
+            g = forma.geometry
+            v = np.asarray(g.verts, dtype=np.float64).reshape(-1, 3)
+            faces = np.asarray(g.faces, dtype=np.int64).reshape(-1, 3)
+            if len(faces):
+                ap[forma.id] = v[faces]
+            if not it.next():
+                break
+    return ap
+
+
+def _md(arxeio: Path, algorithmos: str) -> str:
+    h = hashlib.new(algorithmos)
+    with arxeio.open("rb") as roi:
+        for kommati in iter(lambda: roi.read(1 << 20), b""):
+            h.update(kommati)
+    return h.hexdigest()
+
+
+def _se_bytes(dedomena: object) -> bytes:
+    return (json.dumps(dedomena, ensure_ascii=False, sort_keys=True, indent=1, allow_nan=False) + "\n").encode("utf-8")
+
+
+def _ypopsifia(f: Any, ola: bool, global_ids: set[str] | None = None) -> list[tuple[Any, str | None]]:
+    lista: list[tuple[Any, str | None]] = []
+    for el in sorted(
+        (e for k in KLASEIS for e in f.by_type(k) if getattr(e, "GlobalId", None)), key=lambda e: str(e.GlobalId)
+    ):
+        if el.Representation is None or (global_ids is not None and str(el.GlobalId) not in global_ids):
+            continue
+        ex = exostis_tou(el)
+        if ola or ex is not None:
+            lista.append((el, ex))
+    return lista
+
+
+def _elaxisto(el: Any, elaxista: dict[str, float]) -> float:
+    for k in sorted(elaxista, key=lambda k: (-len(k), k)):
+        if el.is_a(k):
+            return elaxista[k]
+    return ELAXISTO_PAXOS_M
+
+
+def _keli(x: object) -> str:
+    return str(x if x is not None else "—").replace("|", "\\|").replace("\n", " ")
+
+
+_KEIMENA = {
+    "EXO-FYLLO": "φύλλο χωρίς πάχος (όλες οι κορυφές σε ένα επίπεδο)",
+    "EXO-ANOIXTO": "ανοιχτό πλέγμα: λείπουν όψεις ({akmes} ακμές ορίου, {mikos} m)",
+    "EXO-MI-POLLAPLO": "{n} ακμές σε περισσότερα από δύο τρίγωνα (αλληλοκαλυπτόμενα κομμάτια)",
+    "EXO-PROSANATOLISMOS": "{n} ακμές με όψεις αντίθετης φοράς",
+    "EXO-LEPTO": "πάχος {paxos} m < ελάχιστο {elaxisto} m",
+}
+
+
+def se_md(d: dict[str, Any]) -> str:
+    """Πίνακας ευρημάτων σε Markdown (ίδια δεδομένα με το JSON)."""
+    pigi = d["pigi_ifc"]
+    s = d["synopsi"]
+    grammes = [
+        "# Εξώστες — γεωμετρία (ΕΞΩ-ΓΕΩ-01)",
+        "",
+        f"Πηγή: `{pigi['arxeio']}` · αναθεώρηση {_keli(pigi['anatheorisi'])} · sha256 `{pigi['sha256']}`",
+        "",
+        f"Στοιχεία {s['stoixeia']} · εξώστες {s['exostes']} · σφάλματα {s['sfalmata']} · "
+        f"προειδοποιήσεις {s['proeidopoiiseis']}",
+        "",
+    ]
+    if not d["evrimata"]:
+        grammes.append("Κανένα εύρημα.")
+    else:
+        grammes += [
+            "| # | Κωδικός | Βαρύτητα | Όροφος | Εξώστης | Κλάση | Στοιχείο | GlobalId | Θέση (m) "
+            "| Πάχος m | Περιγραφή |",
+            "|---|---|---|---|---|---|---|---|---|---|---|",
+        ]
+        for i, e in enumerate(d["evrimata"], 1):
+            grammes.append(
+                f"| {i} | {e['kodikos']} | {e['varytita']} | {_keli(e['orofos'])} | {_keli(e['exostis'])} | "
+                f"{e['klasi']} | {_keli(e['onoma'])} | {e['global_id']} | "
+                f"{', '.join(f'{x:.3f}' for x in e['thesi_m'])} | {_keli(e['paxos_m'])} | {_keli(e['keimeno'])} |"
+            )
+    di = d.get("diorthosi")
+    if di is not None:
+        grammes += [
+            "",
+            "## Διόρθωση",
+            "",
+            f"Έξοδος `{di['exodos']['arxeio']}` · sha256 `{di['exodos']['sha256']}` · πάχος {di['paxos_m']} m "
+            f"({_keli(di['pigi_paxous'])})",
+            "",
+        ]
+        grammes += [
+            f"- διορθώθηκε: {x['global_id']} {_keli(x['onoma'])} · {x['emvado_m2']} m²" for x in di["diorthomena"]
+        ]
+        grammes += [f"- όχι: {x['global_id']} {_keli(x['onoma'])} · {_keli(x['aitia'])}" for x in di["parakampsi"]]
+    if d["anafores"]:
+        grammes += ["", "## Αναφορές", ""] + [f"- {_keli(a)}" for a in d["anafores"]]
+    return "\n".join(grammes) + "\n"
+
+
+def exagogi(
+    ifc: Path,
+    anatheorisi: str | None = None,
+    *,
+    ola: bool = False,
+    elaxista: dict[str, float] | None = None,
+    pigi_paxous: str | None = None,
+    diorthosi: dict[str, Any] | None = None,
+) -> Apotelesma:
+    """Διαβάζει το IFC και ετοιμάζει την αναφορά. Τίποτα δεν γράφεται εδώ."""
+    ifc = Path(ifc)
+    if not ifc.is_file():
+        raise FileNotFoundError(f"δεν υπάρχει το IFC: {ifc}")
+    elaxista = dict(elaxista or {})
+    if elaxista and not (pigi_paxous or "").strip():
+        raise ValueError("τα ελάχιστα πάχη θέλουν παραπομπή (σχέδιο / στατική μελέτη): δώσε pigi_paxous")
+    for k, v in elaxista.items():
+        if not k.startswith("Ifc") or not v > 0:
+            raise ValueError(f"μη έγκυρο ελάχιστο πάχος: {k}={v}")
+    f = ifcopenshell.open(str(ifc))
+    lista = _ypopsifia(f, ola)
+    geometria = _trigona(f, [e for e, _ in lista])
+    anafores: list[str] = []
+    xoris = [str(e.GlobalId) for e, _ in lista if e.id() not in geometria]
+    if xoris:
+        anafores.append(f"EXO-XORIS-SXHMA: {len(xoris)} στοιχεία χωρίς γεωμετρία δεν ελέγχθηκαν")
+    if not lista and not ola:
+        anafores.append("EXO-XORIS-EXOSTES: κανένα στοιχείο δεν αναγνωρίστηκε ως εξώστης· δοκίμασε με --ola")
+    evrimata: list[dict[str, Any]] = []
+    for el, ex in lista:
+        if el.id() not in geometria:
+            continue
+        el_m = _elaxisto(el, elaxista)
+        p = metrisi(geometria[el.id()])
+        orofos = orofos_tou(el)
+        for k in kodikoi_plegmatos(p, el_m):
+            keimeno = _KEIMENA[k].format(
+                akmes=p.akmes_oriou,
+                mikos=p.mikos_oriou_m,
+                n=p.akmes_mi_pollaples if k == "EXO-MI-POLLAPLO" else p.antitheti_fora,
+                paxos=p.paxos_m,
+                elaxisto=el_m,
+            )
+            evrimata.append(
+                {
+                    "kodikos": k,
+                    "varytita": "proeidopoiisi" if k in _PROEIDOPOIISEIS else "sfalma",
+                    "global_id": str(el.GlobalId),
+                    "klasi": el.is_a(),
+                    "onoma": str(el.Name) if el.Name else None,
+                    "orofos": str(orofos.Name) if orofos is not None and orofos.Name else None,
+                    "exostis": ex,
+                    "thesi_m": list(p.kentro),
+                    "akmes_oriou": p.akmes_oriou,
+                    "mikos_oriou_m": p.mikos_oriou_m,
+                    "emvado_m2": p.emvado_m2,
+                    "paxos_m": p.paxos_m,
+                    "keimeno": keimeno,
+                }
+            )
+    evrimata.sort(key=lambda e: (e["orofos"] or "", e["exostis"] or "", e["global_id"], KODIKOI.index(e["kodikos"])))
+    dedomena: dict[str, Any] = {
+        "ekdosi_sxhmatos": EKDOSI_SXHMATOS,
+        "prosarmogeas": PROSARMOGEAS,
+        "pigi_ifc": {
+            "arxeio": ifc.name,
+            "bytes": ifc.stat().st_size,
+            "md5": _md(ifc, "md5"),
+            "sha256": _md(ifc, "sha256"),
+            "sxhma": str(f.schema_identifier),
+            "anatheorisi": anatheorisi,
+        },
+        "parametroi": {
+            "ola": ola,
+            "klaseis": list(KLASEIS),
+            "lexeis_exosti": list(LEXEIS_EXOSTI),
+            "elaxisto_paxos_m": ELAXISTO_PAXOS_M,
+            "elaxista_ana_klasi_m": dict(sorted(elaxista.items())),
+            "pigi_paxous": pigi_paxous,
+            "anoxi_koryfis_m": ANOXI_KORYFIS_M,
+            "anoxi_epipedou_m": ANOXI_EPIPEDOU_M,
+        },
+        "synopsi": {
+            "stoixeia": len(lista),
+            "exostes": len({x for _, x in lista if x is not None}),
+            "ana_kodiko": {k: sum(1 for e in evrimata if e["kodikos"] == k) for k in KODIKOI},
+            "sfalmata": sum(1 for e in evrimata if e["varytita"] == "sfalma"),
+            "proeidopoiiseis": sum(1 for e in evrimata if e["varytita"] == "proeidopoiisi"),
+        },
+        "evrimata": evrimata,
+        "diorthosi": diorthosi,
+        "anafores": sorted(anafores),
+    }
+    lathi = epikyrosi(dedomena)
+    if lathi:  # pragma: no cover - φύλακας: το σχήμα και ο κώδικας αλλάζουν μαζί
+        raise ValueError("το αποτέλεσμα δεν ταιριάζει στο σχήμα: " + "; ".join(lathi[:5]))
+    return Apotelesma(dedomena=dedomena, periexomeno=_se_bytes(dedomena), md=se_md(dedomena).encode("utf-8"))
+
+
+def _elegxos_fakelou(fakelos: Path) -> Path:
+    fakelos = Path(fakelos).resolve()
+    if any(meros.lower() == _APAGOREYMENOS_FAKELOS for meros in fakelos.parts):
+        raise ValueError(f"η έξοδος δεν γράφεται κάτω από «{_APAGOREYMENOS_FAKELOS}»: {fakelos}")
+    return fakelos
+
+
+def grapse(a: Apotelesma, fakelos: Path) -> list[Path]:
+    """Γράφει JSON, Markdown και το .sha256 του JSON (τελευταίο). Αρνείται φάκελο «public»."""
+    fakelos = _elegxos_fakelou(fakelos)
+    fakelos.mkdir(parents=True, exist_ok=True)
+    p = fakelos / ARXEIO
+    p.write_bytes(a.periexomeno)
+    md = fakelos / ARXEIO_MD
+    md.write_bytes(a.md)
+    athroisma = fakelos / f"{ARXEIO}.sha256"
+    athroisma.write_bytes(f"{a.sha256}  {ARXEIO}\n".encode("ascii"))
+    return [p, md, athroisma]
+
+
+# ---------------------------------------------------------------- διόρθωση
+
+
+def _perigramma(topika: Pinakas) -> Polygon | str:
+    """Ένωση των τριγώνων (τοπικό σύστημα, μέτρα) σε ένα απλό πολύγωνο· αλλιώς η αιτία."""
+    kommatia = [Polygon(t[:, :2]) for t in topika]
+    enosi = shapely.union_all([k for k in kommatia if k.is_valid and k.area > 1e-10])
+    enosi = shapely.set_precision(enosi, 1e-6)
+    if not isinstance(enosi, Polygon) or enosi.is_empty:
+        return "πολλά ξεχωριστά κομμάτια"
+    if enosi.interiors:
+        return "περίγραμμα με τρύπες"
+    return orient(enosi.simplify(1e-6), 1.0)
+
+
+def _antikatastasi(f: Any, el: Any, palia: Any, nea: Any) -> None:
+    nea.RepresentationIdentifier = palia.RepresentationIdentifier or "Body"
+    styl = [s.Styles for it in palia.Items for s in (getattr(it, "StyledByItem", None) or [])]
+    for st in styl[:1]:
+        for item in nea.Items:
+            f.create_entity("IfcStyledItem", Item=item, Styles=st)
+    for ly in sorted(
+        {ly for obj in [palia, *palia.Items] for a in ("LayerAssignments", "LayerAssignment")
+         for ly in (getattr(obj, a, None) or [])},
+        key=lambda x: x.id(),
+    ):  # fmt: skip
+        ly.AssignedItems = [x for x in ly.AssignedItems if x != palia and x not in palia.Items] + [nea]
+    ifcopenshell.api.geometry.unassign_representation(f, product=el, representation=palia)
+    ifcopenshell.api.geometry.remove_representation(f, representation=palia)
+    ifcopenshell.api.geometry.assign_representation(f, product=el, representation=nea)
+
+
+def diorthosi(
+    eisodos: Path,
+    exodos: Path,
+    paxos_m: float,
+    pigi_paxous: str,
+    *,
+    ola: bool = False,
+    global_ids: list[str] | None = None,
+) -> dict[str, Any]:
+    """Δίνει πάχος στις οριζόντιες IfcSlab-φύλλα εξωστών και γράφει ΝΕΟ IFC. Επιστρέφει την εγγραφή της αναφοράς."""
+    eisodos, exodos = Path(eisodos), Path(exodos)
+    if not eisodos.is_file():
+        raise FileNotFoundError(f"δεν υπάρχει το IFC: {eisodos}")
+    if exodos.resolve() == eisodos.resolve():
+        raise ValueError("η έξοδος πρέπει να είναι νέο αρχείο: το IFC εισόδου μόνο διαβάζεται")
+    _elegxos_fakelou(exodos.parent)
+    if not paxos_m > 0:
+        raise ValueError(f"το πάχος πρέπει να είναι θετικό: {paxos_m}")
+    if not pigi_paxous.strip():
+        raise ValueError("το πάχος θέλει παραπομπή (σχέδιο / στατική μελέτη): δώσε pigi_paxous")
+    f = ifcopenshell.open(str(eisodos))
+    klimaka = float(uun.calculate_unit_scale(f))
+    lista = _ypopsifia(f, ola, set(global_ids) if global_ids else None)
+    geometria = _trigona(f, [e for e, _ in lista])
+    diorthomena: list[dict[str, Any]] = []
+    parakampsi: list[dict[str, Any]] = []
+
+    def oxi(el: Any, aitia: str) -> None:
+        parakampsi.append({"global_id": str(el.GlobalId), "onoma": el.Name, "aitia": aitia})
+
+    for el, _ in lista:
+        if el.id() not in geometria:
+            continue
+        tri = geometria[el.id()]
+        p = metrisi(tri)
+        if not p.epipedo or not p.trigona:
+            continue
+        if not el.is_a("IfcSlab"):
+            oxi(el, f"{el.is_a()}: αυτόματη διόρθωση μόνο για IfcSlab")
+            continue
+        if abs(p.kathetos[2]) < ANOXI_ORIZONTIOU:
+            oxi(el, "κεκλιμένο φύλλο")
+            continue
+        palia = urep.get_representation(el, "Model", "Body")
+        if palia is None:
+            oxi(el, "χωρίς αναπαράσταση Model/Body")
+            continue
+        if any(it.is_a("IfcMappedItem") for it in palia.Items) or len(el.Representation.ShapeOfProduct or []) > 1:
+            oxi(el, "κοινή ή mapped αναπαράσταση")
+            continue
+        m = np.asarray(upl.get_local_placement(el.ObjectPlacement), dtype=np.float64)
+        m[:3, 3] *= klimaka
+        anti = np.linalg.inv(m)
+        topika = (tri.reshape(-1, 3) @ anti[:3, :3].T + anti[:3, 3]).reshape(-1, 3, 3)
+        if float(np.ptp(topika[:, :, 2])) > ANOXI_EPIPEDOU_M:
+            oxi(el, "όχι οριζόντιο στο τοπικό σύστημα του στοιχείου")
+            continue
+        perigramma = _perigramma(topika)
+        if isinstance(perigramma, str):
+            oxi(el, perigramma)
+            continue
+        z0 = round(float(topika[:, :, 2].mean()), 6) + 0.0
+        polyline = [(round(x, 6) + 0.0, round(y, 6) + 0.0) for x, y in perigramma.exterior.coords]
+        nea = ifcopenshell.api.geometry.add_slab_representation(
+            f, context=palia.ContextOfItems, depth=paxos_m, offset=z0 - paxos_m, polyline=polyline
+        )
+        _antikatastasi(f, el, palia, nea)
+        diorthomena.append(
+            {
+                "global_id": str(el.GlobalId),
+                "onoma": el.Name,
+                "emvado_m2": round(float(perigramma.area), 4) + 0.0,
+                "z_topiko_m": z0,
+            }
+        )
+    exodos.parent.mkdir(parents=True, exist_ok=True)
+    f.write(str(exodos))
+    return {
+        "eisodos": {"arxeio": eisodos.name, "sha256": _md(eisodos, "sha256")},
+        "exodos": {"arxeio": exodos.name, "sha256": _md(exodos, "sha256")},
+        "paxos_m": paxos_m,
+        "pigi_paxous": pigi_paxous,
+        "diorthomena": diorthomena,
+        "parakampsi": parakampsi,
+    }

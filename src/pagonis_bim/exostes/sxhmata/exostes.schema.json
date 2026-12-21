@@ -17,7 +17,7 @@
       }
     },
     "kodikos": {"enum": ["EXO-FYLLO", "EXO-ANOIXTO", "EXO-MI-POLLAPLO", "EXO-PROSANATOLISMOS", "EXO-LEPTO", "EXO-SYGKROUSI",
-      "EXO-DIPLI-PLAKA"]}
+      "EXO-DIPLI-PLAKA", "EXO-LED-ESOTERIKO", "EXO-METOPO-ETICS"]}
   },
   "properties": {
     "ekdosi_sxhmatos": {"const": 2},
@@ -39,7 +39,8 @@
       "type": "object",
       "additionalProperties": false,
       "required": ["ola", "klaseis", "lexeis_exosti", "elaxisto_paxos_m", "elaxista_ana_klasi_m", "pigi_paxous",
-        "anoxi_koryfis_m", "anoxi_epipedou_m", "anoxi_ogkou_m3"],
+        "anoxi_koryfis_m", "anoxi_epipedou_m", "anoxi_ogkou_m3", "zoni_led_m", "ypsos_led_m", "elaxisto_led_m",
+        "elaxisto_paxos_metopou_m", "apostasi_etics_m", "elaxisto_keno_etics_m"],
       "properties": {
         "ola": {"type": "boolean"},
         "klaseis": {"type": "array", "items": {"type": "string"}},
@@ -53,7 +54,13 @@
         "pigi_paxous": {"type": ["string", "null"]},
         "anoxi_koryfis_m": {"type": "number", "exclusiveMinimum": 0},
         "anoxi_epipedou_m": {"type": "number", "exclusiveMinimum": 0},
-        "anoxi_ogkou_m3": {"type": "number", "exclusiveMinimum": 0}
+        "anoxi_ogkou_m3": {"type": "number", "exclusiveMinimum": 0},
+        "zoni_led_m": {"type": "number", "exclusiveMinimum": 0},
+        "ypsos_led_m": {"type": "number", "minimum": 0},
+        "elaxisto_led_m": {"type": "number", "minimum": 0},
+        "elaxisto_paxos_metopou_m": {"type": "number", "minimum": 0},
+        "apostasi_etics_m": {"type": "number", "exclusiveMinimum": 0},
+        "elaxisto_keno_etics_m": {"type": "number", "minimum": 0}
       }
     },
     "synopsi": {

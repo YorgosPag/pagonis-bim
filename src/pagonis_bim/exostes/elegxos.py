@@ -8,6 +8,12 @@
 - EXO-MI-POLLAPLO (προειδοποίηση): ακμή σε περισσότερα από δύο τρίγωνα (αλληλοκαλυπτόμενα κομμάτια).
 - EXO-PROSANATOLISMOS (προειδοποίηση): κλειστό στερεό με όψεις αντίθετης φοράς (ο όγκος δεν είναι αξιόπιστος).
 - EXO-LEPTO (σφάλμα): κλειστό στερεό με πάχος 2V/A κάτω από το ελάχιστο της κλάσης.
+- EXO-LED-ESOTERIKO (σφάλμα, ΕΞΩ-02 #187): γραμμικό φωτιστικό (IfcLightFixture, LED / προφίλ) κατά μήκος ακμής
+  πλάκας εξώστη που ΑΚΟΥΜΠΑ (κοινή ακμή κομματιών, ακμή προς την πλάκα του κτιρίου). Το LED μπαίνει μόνο στην
+  ακμή που δεν ακουμπά (εξωτερικό περίγραμμα).
+- EXO-METOPO-ETICS (προειδοποίηση, ΕΞΩ-02 #187): εξωτερικό μέτωπο πλάκας του κτιρίου (όχι εξώστη, όχι εκεί που
+  ακουμπά άλλη πλάκα, πάχος ≥ ELAXISTO_PAXOS_METOPOU_M) χωρίς μόνωση ETICS σε απόσταση ≤ APOSTASI_ETICS_M, στη
+  μέση του πάχους της πλάκας.
 - EXO-SYGKROUSI (σφάλμα): δύο κλειστά στερεά του ίδιου ορόφου με κοινό όγκο > ANOXI_OGKOU_M3 (πλάκα ↔ κρέμαση ↔
   μάρμαρο: «κανένα στερεό μέσα σε άλλο»). Κοινός όγκος όπως στο ΘΚΕ (`keluphos.koinos_ogkos`): κέντρα κελιών
   πλέγματος ≤ 2 εκ. (≤ 25 ανά άξονα) μέσα και στα δύο στερεά. Στερεά που απλώς ακουμπούν δεν είναι σύγκρουση.
@@ -57,8 +63,9 @@ from shapely.geometry import Polygon
 from shapely.geometry.polygon import orient
 
 from ..dedomena3d.stathmes import orofos_tou
-from ..keluphos.elegxos import ANOXI_OGKOU_M3, Stoixeio, koinos_ogkos
+from ..keluphos.elegxos import ANOXI_OGKOU_M3, Stoixeio, einai_monosi, koinos_ogkos
 from ..plegma import plegmata as plegmata_ifc
+from ..ydrorroes.elegxos import _tomi_z
 
 EKDOSI_SXHMATOS = 2
 PROSARMOGEAS = "pagonis_bim.exostes 2.0"
@@ -79,11 +86,21 @@ KODIKOI = (
     "EXO-LEPTO",
     "EXO-SYGKROUSI",
     "EXO-DIPLI-PLAKA",
+    "EXO-LED-ESOTERIKO",
+    "EXO-METOPO-ETICS",
 )
-_PROEIDOPOIISEIS = ("EXO-MI-POLLAPLO", "EXO-PROSANATOLISMOS", "EXO-DIPLI-PLAKA")
+_PROEIDOPOIISEIS = ("EXO-MI-POLLAPLO", "EXO-PROSANATOLISMOS", "EXO-DIPLI-PLAKA", "EXO-METOPO-ETICS")
 ANOXI_DIPLIS_M = 0.02  # απόσταση σε κάτοψη για «ακουμπούν»
 ANOXI_STATHMIS_M = 0.01  # διαφορά στάθμης κορυφής για «ίδια πλάκα»
 _APAGOREYMENOS_FAKELOS = "public"
+# ΕΞΩ-02 (#187): επιλογές του γραφείου, όχι όρια προτύπου.
+# LED έως 15 εκ. από την ακμή μετρά «κατά μήκος» της· κάθετο σκέλος που τελειώνει εκεί δίνει ≤ 2 × 0,15 μ.
+ZONI_LED_M = 0.15
+YPSOS_LED_M = 0.50  # το φωτιστικό ανήκει στην πλάκα όταν απέχει έως 0,50 μ. καθ' ύψος από αυτήν
+ELAXISTO_LED_M = 0.10  # μήκος LED κατά μήκος ακμής που ακουμπά, πέρα από τα 2 × ZONI_LED_M, για εύρημα
+ELAXISTO_PAXOS_METOPOU_M = 0.12  # πλάκες λεπτότερες (πλακάκια, επιστρώσεις ως IfcSlab) δεν έχουν «μέτωπο» για ETICS
+APOSTASI_ETICS_M = 0.15  # μόνωση έως 15 εκ. από το μέτωπο (κόλλα, ανοχή) μετρά ως κάλυψη
+ELAXISTO_KENO_ETICS_M = 0.30  # ακάλυπτα κομμάτια μετώπου κάτω από 30 εκ. (γωνίες, αρμοί) δεν μετρούν
 
 Pinakas = NDArray[np.float64]
 
@@ -449,6 +466,144 @@ def _sygkrouseis(sterea: list[tuple[Any, str | None, Plegma]], geometria: dict[i
     return ap
 
 
+def _eurima_akmis(
+    kodikos: str, el: Any, exostis: str | None, thesi: list[float], mikos: float, allo: Any, keimeno: str
+) -> dict[str, Any]:
+    orofos = orofos_tou(el)
+    return {
+        "kodikos": kodikos,
+        "varytita": "proeidopoiisi" if kodikos in _PROEIDOPOIISEIS else "sfalma",
+        "global_id": str(el.GlobalId),
+        "klasi": el.is_a(),
+        "onoma": str(el.Name) if el.Name else None,
+        "orofos": str(orofos.Name) if orofos is not None and orofos.Name else None,
+        "exostis": exostis,
+        "thesi_m": [round(float(x), 3) + 0.0 for x in thesi],
+        "akmes_oriou": 0,
+        "mikos_oriou_m": round(mikos, 3) + 0.0,
+        "emvado_m2": 0.0,
+        "paxos_m": None,
+        "allo_global_id": str(allo.GlobalId) if allo is not None else None,
+        "koinos_ogkos_m3": None,
+        "keimeno": keimeno,
+    }
+
+
+def _exoteriko(p: Any) -> Any:
+    """Τα εξωτερικά περιγράμματα μιας κάτοψης (χωρίς τις τρύπες: φρεάτια, κλιμακοστάσια)."""
+    return shapely.MultiLineString([g.exterior for g in getattr(p, "geoms", [p]) if not g.is_empty])
+
+
+def akmes(
+    plakes_exosti: list[tuple[Any, str | None, Pinakas]],
+    plakes_ktiriou: list[tuple[Any, Pinakas]],
+    fotistika: list[tuple[Any, Pinakas]],
+    monoseis: list[Pinakas],
+) -> list[dict[str, Any]]:
+    """ΕΞΩ-02 (#187): EXO-LED-ESOTERIKO και EXO-METOPO-ETICS (μόνο ανάγνωση, τρίγωνα σε κόσμο / μέτρα).
+
+    Ακμή που ακουμπά = κομμάτι του περιγράμματος της πλάκας σε απόσταση ≤ ANOXI_DIPLIS_M από άλλη πλάκα (εξώστη ή
+    κτιρίου) που επικαλύπτεται καθ' ύψος. Ό,τι μένει είναι η ακμή που δεν ακουμπά: εκεί μπαίνει LED / προφίλ."""
+    oles = [(el, tri, _kato(tri), float(tri[:, :, 2].min()), float(tri[:, :, 2].max())) for el, _, tri in plakes_exosti]
+    oles += [(el, tri, _kato(tri), float(tri[:, :, 2].min()), float(tri[:, :, 2].max())) for el, tri in plakes_ktiriou]
+
+    def akoumpa(el: Any, z0: float, z1: float) -> Any:
+        alles = [p.buffer(ANOXI_DIPLIS_M) for o, _, p, a, b in oles if o is not el and min(z1, b) - max(z0, a) > 1e-3]
+        return shapely.union_all(alles) if alles else Polygon()
+
+    ana_led: dict[int, dict[str, Any]] = {}  # ένα εύρημα ανά φωτιστικό: η μεγαλύτερη ακμή που ακουμπά
+    fot = [(el, _kato(tri), float(tri[:, :, 2].min()), float(tri[:, :, 2].max())) for el, tri in fotistika]
+    for el, ex, _ in plakes_exosti:
+        _, _, kato, z0, z1 = next(x for x in oles if x[0] is el)
+        esoteriki = kato.boundary.intersection(akoumpa(el, z0, z1))
+        if esoteriki.is_empty:
+            continue
+        for led, pf, f0, f1 in fot:
+            if f0 > z1 + YPSOS_LED_M or f1 < z0 - YPSOS_LED_M or not pf.intersects(kato.buffer(ZONI_LED_M)):
+                continue
+            kommati = esoteriki.intersection(pf.buffer(ZONI_LED_M))
+            # ανά συνεχές κομμάτι: κάθε άκρο του LED μέσα στη ζώνη προσθέτει έως ZONI_LED_M (κάθετο σκέλος)
+            grammes = [g for g in shapely.get_parts(kommati) if g.geom_type == "LineString" and not g.is_empty]
+            synexi = shapely.get_parts(shapely.line_merge(shapely.MultiLineString(grammes))) if grammes else []
+            mikos = sum(max(0.0, float(g.length) - 2 * ZONI_LED_M) for g in synexi)
+            if mikos <= ELAXISTO_LED_M:
+                continue
+            if led.id() in ana_led and ana_led[led.id()]["mikos_oriou_m"] >= round(mikos, 3):
+                continue
+            c = kommati.centroid
+            ana_led[led.id()] = _eurima_akmis(
+                "EXO-LED-ESOTERIKO",
+                led,
+                ex,
+                [c.x, c.y, f0],
+                mikos,
+                el,
+                f"φωτιστικό κατά μήκος ακμής που ακουμπά ({mikos:.2f} m) της {el.Name or el.GlobalId}: "
+                "το LED / προφίλ μπαίνει μόνο στην ακμή που δεν ακουμπά (εξωτερικό περίγραμμα)",
+            )
+    ap = list(ana_led.values())
+    if not monoseis:
+        return ap
+    for el, _ in plakes_ktiriou:
+        _, _, kato, z0, z1 = next(x for x in oles if x[0] is el)
+        if z1 - z0 < ELAXISTO_PAXOS_METOPOU_M:
+            continue
+        zm = (z0 + z1) / 2
+        metopo = _exoteriko(kato).difference(akoumpa(el, z0, z1))
+        if metopo.is_empty:
+            continue
+        grammes = [shapely.LineString(s) for m in monoseis for s in _tomi_z(m, zm)]
+        kalypsi = shapely.union_all(grammes).buffer(APOSTASI_ETICS_M) if grammes else Polygon()
+        akalypto = metopo.difference(kalypsi)
+        kommatia = [g for g in getattr(akalypto, "geoms", [akalypto]) if g.length >= ELAXISTO_KENO_ETICS_M]
+        if not kommatia:
+            continue
+        mikos = sum(float(g.length) for g in kommatia)
+        megalo = max(kommatia, key=lambda g: g.length)
+        c = megalo.interpolate(0.5, normalized=True)
+        ap.append(
+            _eurima_akmis(
+                "EXO-METOPO-ETICS",
+                el,
+                None,
+                [c.x, c.y, zm],
+                mikos,
+                None,
+                f"μέτωπο πλάκας χωρίς ETICS σε {len(kommatia)} κομμάτια, {mikos:.2f} m "
+                f"από {float(metopo.length):.2f} m εξωτερικού μετώπου (μεγαλύτερο {float(megalo.length):.2f} m)",
+            )
+        )
+    return ap
+
+
+def _akmes_ifc(f: Any, lista: list[tuple[Any, str | None]], geometria: dict[int, Pinakas]) -> list[dict[str, Any]]:
+    """Συλλογή στοιχείων για τα ``akmes``: πλάκες εξώστη (από τη λίστα), όλες οι άλλες IfcSlab, IfcLightFixture και
+    μονώσεις (ίδιος κανόνας με τον ΘΚΕ, ``keluphos.einai_monosi``)."""
+    exostes_id = {el.id() for el, ex in lista if ex is not None and el.is_a("IfcSlab")}
+    ktirio = sorted(
+        (e for e in f.by_type("IfcSlab") if e.Representation is not None and e.id() not in exostes_id),
+        key=lambda e: str(e.GlobalId),
+    )
+    fotistika = sorted((e for e in f.by_type("IfcLightFixture") if e.Representation), key=lambda e: str(e.GlobalId))
+    monoseis = sorted(
+        (
+            e
+            for k in ("IfcCovering", "IfcBuildingElementProxy", "IfcPlate", "IfcWall", "IfcMember")
+            for e in f.by_type(k)
+            if e.Representation is not None and einai_monosi(e)
+        ),
+        key=lambda e: str(e.GlobalId),
+    )
+    nea = _trigona(f, [e for e in (*ktirio, *fotistika, *monoseis) if e.id() not in geometria])
+    g = {**geometria, **nea}
+    return akmes(
+        [(el, ex, g[el.id()]) for el, ex in lista if el.id() in exostes_id and el.id() in g],
+        [(e, g[e.id()]) for e in ktirio if e.id() in g],
+        [(e, g[e.id()]) for e in fotistika if e.id() in g],
+        [g[e.id()] for e in monoseis if e.id() in g],
+    )
+
+
 def exagogi(
     ifc: Path,
     anatheorisi: str | None = None,
@@ -545,6 +700,7 @@ def exagogi(
                 "keimeno": f"{keimeno_dp} — μαζί με {b.GlobalId} ({exostis_tou(b)}), κοινή ακμή {dp.mikos_m} m",
             }
         )
+    evrimata += _akmes_ifc(f, lista, geometria)
     evrimata.sort(key=lambda e: (e["orofos"] or "", e["exostis"] or "", e["global_id"], KODIKOI.index(e["kodikos"])))
     dedomena: dict[str, Any] = {
         "ekdosi_sxhmatos": EKDOSI_SXHMATOS,
@@ -567,6 +723,12 @@ def exagogi(
             "anoxi_koryfis_m": ANOXI_KORYFIS_M,
             "anoxi_epipedou_m": ANOXI_EPIPEDOU_M,
             "anoxi_ogkou_m3": ANOXI_OGKOU_M3,
+            "zoni_led_m": ZONI_LED_M,
+            "ypsos_led_m": YPSOS_LED_M,
+            "elaxisto_led_m": ELAXISTO_LED_M,
+            "elaxisto_paxos_metopou_m": ELAXISTO_PAXOS_METOPOU_M,
+            "apostasi_etics_m": APOSTASI_ETICS_M,
+            "elaxisto_keno_etics_m": ELAXISTO_KENO_ETICS_M,
         },
         "synopsi": {
             "stoixeia": len(lista),

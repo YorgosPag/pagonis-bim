@@ -594,9 +594,12 @@ def _synopsi_protaseon(d: dict[str, Any]) -> list[str]:
         if k not in ana:
             continue
         ev = ana[k]
-        emv = sum(e["emvado_m2"] or 0.0 for e in ev)
-        ogk = sum((e["ogkos_m3"] or 0.0) * 1e6 for e in ev)
-        grammes.append(f"| {k} | {len(ev)} | {emv:.2f} | {ogk:.0f} | {PROTASEIS[k]} |")
+        emvada = [e["emvado_m2"] for e in ev if e["emvado_m2"] is not None]
+        ogkoi = [e["ogkos_m3"] for e in ev if e["ogkos_m3"] is not None]
+        # Χωρίς καμία τιμή (π.χ. THKE-KENO: δεν υπάρχει όγκος) εμφανίζεται «—», όχι «0».
+        emv = f"{sum(emvada):.2f}" if emvada else "—"
+        ogk = f"{sum(ogkoi) * 1e6:.0f}" if ogkoi else "—"
+        grammes.append(f"| {k} | {len(ev)} | {emv} | {ogk} | {PROTASEIS[k]} |")
     return grammes
 
 

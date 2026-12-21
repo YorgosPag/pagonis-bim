@@ -28,6 +28,7 @@ import ifcopenshell
 import numpy as np
 
 from ..dedomena3d.stathmes import orofos_tou
+from ..plegma import plegmata as plegmata_ifc
 
 OGKOS_M3 = 0.005
 STOIXEIO_M = 0.15
@@ -67,28 +68,26 @@ def _goneas(p: Any) -> dict[str, Any] | None:
     return None
 
 
+def _plegmata(f: Any, stoixeia: list[Any]) -> dict[int, tuple[Any, Any]]:
+    """Πλέγματα (και κενά) ανά step id από τον κοινό τριγωνισμό· όσα αποτυγχάνουν λείπουν."""
+    return dict(plegmata_ifc(f, stoixeia, kai_kena=True))
+
+
 def anichnefse(ifc: Path) -> Apotelesma:
     """Αναφορά θραυσμάτων / μικρών κομματιών του ``ifc`` (χωρίς να το αλλάξει)."""
     if not ifc.is_file():
         raise FileNotFoundError(f"δεν υπάρχει το {ifc}")
-    import ifcopenshell.geom as geom  # untyped
-
-    g: Any = geom
     f = ifcopenshell.open(str(ifc))
-    ry = g.settings()
-    ry.set("use-world-coords", True)
     ypopsifia = [p for p in f.by_type("IfcElement") if _elegxetai(p) and getattr(p, "Representation", None) is not None]
     stoixeia: list[dict[str, Any]] = []
     xoris_geometria = 0
     elegxthikan = 0
+    plegmata = _plegmata(f, ypopsifia)
     for p in sorted(ypopsifia, key=lambda x: x.GlobalId):
-        try:
-            sh = g.create_shape(ry, p)
-        except Exception:  # αδύνατη τριγωνοποίηση: μετριέται, δεν σταματά τον έλεγχο
+        if p.id() not in plegmata:  # αδύνατη τριγωνοποίηση: μετριέται, δεν σταματά τον έλεγχο
             xoris_geometria += 1
             continue
-        simeia = np.asarray(sh.geometry.verts, dtype=float).reshape(-1, 3)
-        tri = np.asarray(sh.geometry.faces, dtype=np.int64).reshape(-1, 3)
+        simeia, tri = plegmata[p.id()]
         if len(tri) == 0:
             xoris_geometria += 1
             continue

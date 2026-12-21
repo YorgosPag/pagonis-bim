@@ -46,6 +46,7 @@ from jsonschema import Draft202012Validator
 from numpy.typing import NDArray
 
 from ..dedomena3d.stathmes import orofos_tou
+from ..plegma import plegmata as plegmata_ifc
 
 EKDOSI_SXHMATOS = 1
 PROSARMOGEAS = "pagonis_bim.keluphos 1.0"
@@ -551,23 +552,8 @@ def _md(arxeio: Path, algorithmos: str) -> str:
 
 
 def _trigona(f: Any, stoixeia: list[Any]) -> dict[int, Pinakas]:
-    ap: dict[int, Pinakas] = {}
-    if not stoixeia:
-        return ap
-    rythmiseis = ifcopenshell.geom.settings()
-    rythmiseis.set("use-world-coords", True)
-    it = ifcopenshell.geom.iterator(rythmiseis, f, 1, include=stoixeia)
-    if it.initialize():
-        while True:
-            forma = it.get()
-            g = forma.geometry
-            v = np.asarray(g.verts, dtype=np.float64).reshape(-1, 3)
-            faces = np.asarray(g.faces, dtype=np.int64).reshape(-1, 3)
-            if len(faces):
-                ap[forma.id] = v[faces]
-            if not it.next():
-                break
-    return ap
+    """Τρίγωνα (M × 3 × 3) ανά step id, από τον κοινό τριγωνισμό· στοιχεία χωρίς τρίγωνα λείπουν."""
+    return {k: v[t] for k, (v, t) in plegmata_ifc(f, stoixeia).items()}
 
 
 def _ektos(el: Any) -> bool:

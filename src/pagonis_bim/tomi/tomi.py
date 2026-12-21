@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import hashlib
 import json
-import os
 import re
 from collections import Counter
 from collections.abc import Callable
@@ -25,6 +24,7 @@ import numpy as np
 from jsonschema import Draft202012Validator
 
 from ..dedomena3d.stathmes import mideniki_stathmi, orofoi_kosmou
+from ..plegma import plegmata as plegmata_ifc
 from . import geometria as geo
 from . import pinakas as pk
 from . import piso
@@ -139,26 +139,16 @@ def tome(
 
     rows: dict[str, tuple[Any, Any, np.ndarray[Any, Any]]] = {}
     epestrafisan: set[str] = set()
-    if stoixeia_proc:
-        ry = ifcopenshell.geom.settings()
-        ry.set("use-world-coords", True)
-        it = ifcopenshell.geom.iterator(ry, f, max(1, os.cpu_count() or 1), include=stoixeia_proc)
-        if it.initialize():
-            while True:
-                s = it.get()
-                el: Any = f.by_id(s.id)
-                epestrafisan.add(el.GlobalId)
-                koryfes = np.asarray(s.geometry.verts, dtype=np.float64).reshape(-1, 3)
-                trigona = np.asarray(s.geometry.faces, dtype=np.int64).reshape(-1, 3)
-                if len(koryfes) and len(trigona):
-                    tm = geo.tmimata_tomis(koryfes, trigona, loc, n)
-                    g = geo.polygona_apo_tmimata(tm)
-                    if g is not None:
-                        g2 = geo.kopi_oriou(g, orismos.oria)
-                        if g2 is not None:
-                            rows[el.GlobalId] = (el, g2, koryfes)
-                if not it.next():
-                    break
+    for step_id, (koryfes, trigona) in plegmata_ifc(f, stoixeia_proc, kai_kena=True).items():
+        el: Any = f.by_id(step_id)
+        epestrafisan.add(el.GlobalId)
+        if len(koryfes) and len(trigona):
+            tm = geo.tmimata_tomis(koryfes, trigona, loc, n)
+            g = geo.polygona_apo_tmimata(tm)
+            if g is not None:
+                g2 = geo.kopi_oriou(g, orismos.oria)
+                if g2 is not None:
+                    rows[el.GlobalId] = (el, g2, koryfes)
 
     xoris_geometria = len({s.GlobalId for s in stoixeia_proc} - epestrafisan)
     z = Zichnos(klimaka=orismos.klimaka)

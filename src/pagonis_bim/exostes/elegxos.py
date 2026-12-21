@@ -8,6 +8,9 @@
 - EXO-MI-POLLAPLO (προειδοποίηση): ακμή σε περισσότερα από δύο τρίγωνα (αλληλοκαλυπτόμενα κομμάτια).
 - EXO-PROSANATOLISMOS (προειδοποίηση): κλειστό στερεό με όψεις αντίθετης φοράς (ο όγκος δεν είναι αξιόπιστος).
 - EXO-LEPTO (σφάλμα): κλειστό στερεό με πάχος 2V/A κάτω από το ελάχιστο της κλάσης.
+- EXO-SYGKROUSI (σφάλμα): δύο κλειστά στερεά του ίδιου ορόφου με κοινό όγκο > ANOXI_OGKOU_M3 (πλάκα ↔ κρέμαση ↔
+  μάρμαρο: «κανένα στερεό μέσα σε άλλο»). Κοινός όγκος όπως στο ΘΚΕ (`keluphos.koinos_ogkos`): κέντρα κελιών
+  πλέγματος ≤ 2 εκ. (≤ 25 ανά άξονα) μέσα και στα δύο στερεά. Στερεά που απλώς ακουμπούν δεν είναι σύγκρουση.
 
 Ελάχιστο πάχος εξ ορισμού ELAXISTO_PAXOS_M = 5 mm: είναι ανοχή γεωμετρίας, ΟΧΙ πάχος μελέτης. Πάχη από τα σχέδια ή
 τη στατική μελέτη δίνονται ανά κλάση μαζί με την παραπομπή τους (`pigi_paxous`).
@@ -54,9 +57,10 @@ from shapely.geometry import Polygon
 from shapely.geometry.polygon import orient
 
 from ..dedomena3d.stathmes import orofos_tou
+from ..keluphos.elegxos import ANOXI_OGKOU_M3, Stoixeio, koinos_ogkos
 
-EKDOSI_SXHMATOS = 1
-PROSARMOGEAS = "pagonis_bim.exostes 1.0"
+EKDOSI_SXHMATOS = 2
+PROSARMOGEAS = "pagonis_bim.exostes 2.0"
 ARXEIO = "exostes.json"
 ARXEIO_MD = "exostes.md"
 SXHMA = "exostes.schema.json"
@@ -66,7 +70,7 @@ ELAXISTO_PAXOS_M = 0.005  # ανοχή γεωμετρίας, όχι πάχος �
 ANOXI_KORYFIS_M = 1e-4
 ANOXI_EPIPEDOU_M = 1e-3
 ANOXI_ORIZONTIOU = 0.999  # |n_z| της κάθετης του φύλλου για «οριζόντιο»
-KODIKOI = ("EXO-FYLLO", "EXO-ANOIXTO", "EXO-MI-POLLAPLO", "EXO-PROSANATOLISMOS", "EXO-LEPTO")
+KODIKOI = ("EXO-FYLLO", "EXO-ANOIXTO", "EXO-MI-POLLAPLO", "EXO-PROSANATOLISMOS", "EXO-LEPTO", "EXO-SYGKROUSI")
 _PROEIDOPOIISEIS = ("EXO-MI-POLLAPLO", "EXO-PROSANATOLISMOS")
 _APAGOREYMENOS_FAKELOS = "public"
 
@@ -299,6 +303,7 @@ _KEIMENA = {
     "EXO-MI-POLLAPLO": "{n} ακμές σε περισσότερα από δύο τρίγωνα (αλληλοκαλυπτόμενα κομμάτια)",
     "EXO-PROSANATOLISMOS": "{n} ακμές με όψεις αντίθετης φοράς",
     "EXO-LEPTO": "πάχος {paxos} m < ελάχιστο {elaxisto} m",
+    "EXO-SYGKROUSI": "κοινός όγκος {cm3:.0f} cm³ με {allo} ({allo_onoma}): στερεό μέσα σε άλλο",
 }
 
 
@@ -348,6 +353,53 @@ def se_md(d: dict[str, Any]) -> str:
     return "\n".join(grammes) + "\n"
 
 
+def _sygkrouseis(sterea: list[tuple[Any, str | None, Plegma]], geometria: dict[int, Pinakas]) -> list[dict[str, Any]]:
+    """EXO-SYGKROUSI: ζεύγη κλειστών στερεών του ίδιου ορόφου με κοινό όγκο > ANOXI_OGKOU_M3. Ένα εύρημα ανά
+    ζεύγος, στο στοιχείο με το μικρότερο GlobalId (σταθερή σειρά)."""
+    ap: list[dict[str, Any]] = []
+    ana_orofo: dict[int | None, list[tuple[Any, str | None, Plegma, Stoixeio]]] = {}
+    for el, ex, p in sorted(sterea, key=lambda x: str(x[0].GlobalId)):
+        orofos = orofos_tou(el)
+        st = Stoixeio(kleidi=str(el.GlobalId), tri=geometria[el.id()], stereo=True)
+        ana_orofo.setdefault(None if orofos is None else orofos.id(), []).append((el, ex, p, st))
+    for omada in ana_orofo.values():
+        if len(omada) < 2:
+            continue
+        kato = np.stack([x[3].kato for x in omada])
+        pano = np.stack([x[3].pano for x in omada])
+        for i, (el, ex, p, st) in enumerate(omada):
+            # διανυσματικό φίλτρο AABB: μόνο κουτιά που επικαλύπτονται πέρα από την ανοχή
+            epikalyptei = np.all(np.minimum(pano[i + 1 :], st.pano) - np.maximum(kato[i + 1 :], st.kato) > 0, axis=1)
+            for k in np.flatnonzero(epikalyptei):
+                allo, _, _, st_allo = omada[i + 1 + int(k)]
+                ogkos, kentro = koinos_ogkos(st, st_allo)
+                if ogkos <= ANOXI_OGKOU_M3 or kentro is None:
+                    continue
+                orofos = orofos_tou(el)
+                ap.append(
+                    {
+                        "kodikos": "EXO-SYGKROUSI",
+                        "varytita": "sfalma",
+                        "global_id": str(el.GlobalId),
+                        "klasi": el.is_a(),
+                        "onoma": str(el.Name) if el.Name else None,
+                        "orofos": str(orofos.Name) if orofos is not None and orofos.Name else None,
+                        "exostis": ex,
+                        "thesi_m": [round(float(x), 3) + 0.0 for x in kentro],
+                        "akmes_oriou": p.akmes_oriou,
+                        "mikos_oriou_m": p.mikos_oriou_m,
+                        "emvado_m2": p.emvado_m2,
+                        "paxos_m": p.paxos_m,
+                        "allo_global_id": str(allo.GlobalId),
+                        "koinos_ogkos_m3": round(ogkos, 6),
+                        "keimeno": _KEIMENA["EXO-SYGKROUSI"].format(
+                            cm3=ogkos * 1e6, allo=str(allo.GlobalId), allo_onoma=allo.Name or allo.is_a()
+                        ),
+                    }
+                )
+    return ap
+
+
 def exagogi(
     ifc: Path,
     anatheorisi: str | None = None,
@@ -377,11 +429,14 @@ def exagogi(
     if not lista and not ola:
         anafores.append("EXO-XORIS-EXOSTES: κανένα στοιχείο δεν αναγνωρίστηκε ως εξώστης· δοκίμασε με --ola")
     evrimata: list[dict[str, Any]] = []
+    sterea: list[tuple[Any, str | None, Plegma]] = []
     for el, ex in lista:
         if el.id() not in geometria:
             continue
         el_m = _elaxisto(el, elaxista)
         p = metrisi(geometria[el.id()])
+        if p.kleisto and not p.epipedo and p.trigona:
+            sterea.append((el, ex, p))
         orofos = orofos_tou(el)
         for k in kodikoi_plegmatos(p, el_m):
             keimeno = _KEIMENA[k].format(
@@ -405,9 +460,18 @@ def exagogi(
                     "mikos_oriou_m": p.mikos_oriou_m,
                     "emvado_m2": p.emvado_m2,
                     "paxos_m": p.paxos_m,
+                    "allo_global_id": None,
+                    "koinos_ogkos_m3": None,
                     "keimeno": keimeno,
                 }
             )
+    evrimata += _sygkrouseis(sterea, geometria)
+    me_geometria = sum(1 for e, _ in lista if e.id() in geometria)
+    if len(sterea) < me_geometria:
+        anafores.append(
+            f"EXO-SYGKROUSI-MERIKO: ο κοινός όγκος ελέγχθηκε μόνο σε {len(sterea)}/{me_geometria} στοιχεία "
+            "(κλειστά στερεά)· τα ανοιχτά / μη πολλαπλά δεν ελέγχονται για σύγκρουση"
+        )
     evrimata.sort(key=lambda e: (e["orofos"] or "", e["exostis"] or "", e["global_id"], KODIKOI.index(e["kodikos"])))
     dedomena: dict[str, Any] = {
         "ekdosi_sxhmatos": EKDOSI_SXHMATOS,
@@ -429,6 +493,7 @@ def exagogi(
             "pigi_paxous": pigi_paxous,
             "anoxi_koryfis_m": ANOXI_KORYFIS_M,
             "anoxi_epipedou_m": ANOXI_EPIPEDOU_M,
+            "anoxi_ogkou_m3": ANOXI_OGKOU_M3,
         },
         "synopsi": {
             "stoixeia": len(lista),
@@ -454,9 +519,23 @@ def _elegxos_fakelou(fakelos: Path) -> Path:
     return fakelos
 
 
-def grapse(a: Apotelesma, fakelos: Path) -> list[Path]:
-    """Γράφει JSON, Markdown και το .sha256 του JSON (τελευταίο). Αρνείται φάκελο «public»."""
+def idio_arxeio(a: Path, b: Path) -> bool:
+    """Ίδιο αρχείο: ίδια διαδρομή ή ίδιο αρχείο στον δίσκο (hardlink / symlink: `Path.samefile`)."""
+    if a.resolve() == b.resolve():
+        return True
+    return a.exists() and b.exists() and a.samefile(b)
+
+
+def grapse(a: Apotelesma, fakelos: Path, *, force: bool = False, eisodos: Path | None = None) -> list[Path]:
+    """Γράφει JSON, Markdown και το .sha256 του JSON (τελευταίο). Αρνείται φάκελο «public», αρχεία που υπάρχουν
+    χωρίς `force` και (πάντα) έξοδο που είναι το ίδιο αρχείο με το IFC `eisodos`."""
     fakelos = _elegxos_fakelou(fakelos)
+    exodoi = [fakelos / n for n in (ARXEIO, ARXEIO_MD, f"{ARXEIO}.sha256")]
+    if eisodos is not None and any(idio_arxeio(e, Path(eisodos)) for e in exodoi):
+        raise ValueError(f"η έξοδος θα έγραφε πάνω στο IFC εισόδου: {eisodos} (ούτε με --force)")
+    yparxoun = [e for e in exodoi if e.exists()]
+    if yparxoun and not force:
+        raise ValueError(f"υπάρχει ήδη {yparxoun[0]} (--force για αντικατάσταση)")
     fakelos.mkdir(parents=True, exist_ok=True)
     p = fakelos / ARXEIO
     p.write_bytes(a.periexomeno)
@@ -507,13 +586,16 @@ def diorthosi(
     *,
     ola: bool = False,
     global_ids: list[str] | None = None,
+    force: bool = False,
 ) -> dict[str, Any]:
     """Δίνει πάχος στις οριζόντιες IfcSlab-φύλλα εξωστών και γράφει ΝΕΟ IFC. Επιστρέφει την εγγραφή της αναφοράς."""
     eisodos, exodos = Path(eisodos), Path(exodos)
     if not eisodos.is_file():
         raise FileNotFoundError(f"δεν υπάρχει το IFC: {eisodos}")
-    if exodos.resolve() == eisodos.resolve():
+    if idio_arxeio(exodos, eisodos):
         raise ValueError("η έξοδος πρέπει να είναι νέο αρχείο: το IFC εισόδου μόνο διαβάζεται")
+    if exodos.exists() and not force:
+        raise ValueError(f"υπάρχει ήδη {exodos} (--force για αντικατάσταση)")
     _elegxos_fakelou(exodos.parent)
     if not paxos_m > 0:
         raise ValueError(f"το πάχος πρέπει να είναι θετικό: {paxos_m}")

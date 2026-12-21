@@ -119,8 +119,19 @@ def test_ifc_epipedi_plaka_ektos_dinei_klisi(tmp_path: Path) -> None:
     assert epikyrosi(d) == []
     d2 = exagogi(_plaka(basi, tmp_path / "mesa.ifc", False)).dedomena
     assert d2["elegxthikan"] == 0 and d2["evrimata"] == []
-    d3 = exagogi(_plaka(basi, tmp_path / "agnosto.ifc", None)).dedomena
-    assert any(a.startswith("LIM-XORIS-ISEXTERNAL") for a in d3["anafores"])
+    agnosto = _plaka(basi, tmp_path / "agnosto.ifc", None)
+    d3 = exagogi(agnosto, ektethimena="isexternal").dedomena
+    assert any(a.startswith("LIM-XORIS-ISEXTERNAL") for a in d3["anafores"]) and d3["elegxthikan"] == 0
+    # κανένα IsExternal στο μοντέλο ⇒ «auto» = ουρανός: η πλάκα βρέχεται, ίδιο εύρημα με το IsExternal
+    d4 = exagogi(agnosto).dedomena
+    # (και η στέψη του τοίχου βλέπει τον ουρανό: 2 στοιχεία)
+    assert d4["parametroi"]["ektethimena"] == "ouranos" and d4["elegxthikan"] == 2
+    plaka = [e["eidos"] for e in d4["evrimata"] if e["onoma"] == "Plaka dokimis"]
+    assert plaka == ["klisi"] and epikyrosi(d4) == []
+    assert any(a.startswith("LIM-OURANOS") for a in d4["anafores"])
+    assert d["parametroi"]["ektethimena"] == "isexternal"
+    with pytest.raises(ValueError, match="άγνωστος τρόπος"):
+        exagogi(agnosto, ektethimena="ola")
 
 
 def test_ntermin_ismos_cli_kai_apokopes(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:

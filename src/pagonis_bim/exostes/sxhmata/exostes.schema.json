@@ -16,10 +16,10 @@
         "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
       }
     },
-    "kodikos": {"enum": ["EXO-FYLLO", "EXO-ANOIXTO", "EXO-MI-POLLAPLO", "EXO-PROSANATOLISMOS", "EXO-LEPTO"]}
+    "kodikos": {"enum": ["EXO-FYLLO", "EXO-ANOIXTO", "EXO-MI-POLLAPLO", "EXO-PROSANATOLISMOS", "EXO-LEPTO", "EXO-SYGKROUSI"]}
   },
   "properties": {
-    "ekdosi_sxhmatos": {"const": 1},
+    "ekdosi_sxhmatos": {"const": 2},
     "prosarmogeas": {"type": "string"},
     "pigi_ifc": {
       "type": "object",
@@ -38,7 +38,7 @@
       "type": "object",
       "additionalProperties": false,
       "required": ["ola", "klaseis", "lexeis_exosti", "elaxisto_paxos_m", "elaxista_ana_klasi_m", "pigi_paxous",
-        "anoxi_koryfis_m", "anoxi_epipedou_m"],
+        "anoxi_koryfis_m", "anoxi_epipedou_m", "anoxi_ogkou_m3"],
       "properties": {
         "ola": {"type": "boolean"},
         "klaseis": {"type": "array", "items": {"type": "string"}},
@@ -51,7 +51,8 @@
         },
         "pigi_paxous": {"type": ["string", "null"]},
         "anoxi_koryfis_m": {"type": "number", "exclusiveMinimum": 0},
-        "anoxi_epipedou_m": {"type": "number", "exclusiveMinimum": 0}
+        "anoxi_epipedou_m": {"type": "number", "exclusiveMinimum": 0},
+        "anoxi_ogkou_m3": {"type": "number", "exclusiveMinimum": 0}
       }
     },
     "synopsi": {
@@ -76,7 +77,7 @@
         "type": "object",
         "additionalProperties": false,
         "required": ["kodikos", "varytita", "global_id", "klasi", "onoma", "orofos", "exostis", "thesi_m",
-          "akmes_oriou", "mikos_oriou_m", "emvado_m2", "paxos_m", "keimeno"],
+          "akmes_oriou", "mikos_oriou_m", "emvado_m2", "paxos_m", "allo_global_id", "koinos_ogkos_m3", "keimeno"],
         "properties": {
           "kodikos": {"$ref": "#/$defs/kodikos"},
           "varytita": {"enum": ["sfalma", "proeidopoiisi"]},
@@ -90,6 +91,8 @@
           "mikos_oriou_m": {"type": "number", "minimum": 0},
           "emvado_m2": {"type": "number", "minimum": 0},
           "paxos_m": {"type": ["number", "null"], "minimum": 0},
+          "allo_global_id": {"type": ["string", "null"], "minLength": 22, "maxLength": 22},
+          "koinos_ogkos_m3": {"type": ["number", "null"], "exclusiveMinimum": 0},
           "keimeno": {"type": "string"}
         }
       }

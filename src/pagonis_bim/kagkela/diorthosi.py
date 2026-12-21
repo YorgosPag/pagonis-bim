@@ -45,6 +45,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from ..dedomena3d.stathmes import orofos_tou
+from ..plegma import plegmata as plegmata_ifc
 from ..toixoi.xorismos import Apotelesma, _guid, _sha, kommatia
 from .elegxos import (
     _ORTHOSTATIS_MIN,
@@ -56,7 +57,6 @@ from .elegxos import (
     _katataxi,
     _Kommati,
     _meri,
-    _plegmata,
 )
 from .elegxos import elegxos as kagkela_elegxos
 
@@ -490,7 +490,7 @@ def diorthosi(eisodos: Path, exodos: Path, keno: float = KENO_STOXOS_M, antikata
     kagkela: list[Any] = sorted(f.by_type("IfcRailing"), key=lambda e: str(e.GlobalId))
     kagkela_ids = {int(e.id()) for e in kagkela} | {int(m.id()) for r in kagkela for m in _meri(r)}
     domika = _domika(f, kagkela_ids)
-    plegmata = _plegmata(f, domika)
+    plegmata = plegmata_ifc(f, domika)
     aktines = _Aktines([plegmata[e.id()] for e in domika if e.id() in plegmata])
     lista: list[dict[str, Any]] = []
     sxedia: list[_Sxedio] = []

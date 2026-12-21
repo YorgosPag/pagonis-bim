@@ -9,6 +9,9 @@
 Το «vathos_mm» είναι ΑΝΩ ΟΡΙΟ: από το χαμηλότερο τρίγωνο ως την κορυφή του χαμηλότερου στηθαίου.
 Ύψος σχάρας: το πάνω όριο της γεωμετρίας της (κόσμος)· χωρίς γεωμετρία, η αρχή του ObjectPlacement.
 Όριο: στηθαία που είναι ξεχωριστά στοιχεία δεν φαίνονται από το στοιχείο της πλάκας (ελεύθερη ακμή).
+«Εκτεθειμένο» (σχήμα 3): `IsExternal = TRUE`, ή, όταν το μοντέλο δεν έχει καθόλου IsExternal (ή με «ouranos»),
+τα πάνω τρίγωνα που βρέχονται έστω και εν μέρει (`ouranos.py`, δείγματα ≤ 0,25 μ.), μαζί με τα μη πάνω τρίγωνα
+του στοιχείου. Η άκρη προς εντελώς σκεπασμένο τρίγωνο λογίζεται ελεύθερη· η σκίαση ανά στοιχείο γράφεται στο «skiasi».
 Ίδιο IFC ⇒ ίδια bytes (σταθερή σειρά, καμία ώρα εκτέλεσης).
 """
 
@@ -32,14 +35,19 @@ import ifcopenshell.util.placement as upl
 import ifcopenshell.util.unit as uun
 from jsonschema import Draft202012Validator
 
-EKDOSI_SXHMATOS = 2
-PROSARMOGEAS = "pagonis_bim.limnasmata 2.0"
+from ..plegma import plegmata as plegmata_ifc
+from ..plegma import trigona as trigona_ifc
+
+EKDOSI_SXHMATOS = 3
+PROSARMOGEAS = "pagonis_bim.limnasmata 3.0"
 ARXEIO = "limnasmata.json"
 SXHMA = "limnasmata.schema.json"
 ANOXI_KLISIS_PCT = 1e-6  # ανοχή κινητής υποδιαστολής: κλίση ακριβώς στο όριο (π.χ. 2,0 %) δεν είναι εύρημα
 ELAXISTI_KLISI_PCT = 2.0  # Κ-105 σημ. 1: ρύσεις ≥ 2 % στη μελέτη (DIN 18531, Flachdachrichtlinie §2.2)
 PIGI_KLISIS = "Κ-105 σημ. 1 · DIN 18531 / Flachdachrichtlinie §2.2 (μελέτη ≥ 2 %· έργο ≥ 1:80 κατά BS 6229 §4.4)"
 ORIO_GONIAS = 45.0
+TROPOI_EKTETHIMENON = ("auto", "isexternal", "ouranos")
+ELAXISTO_EKTETHIMENO_M2 = 0.01  # «ouranos»: στοιχείο με λιγότερη βρεγμένη πάνω επιφάνεια δεν ελέγχεται
 _APAGOREYMENOS_FAKELOS = "public"
 _ZEPS = 1e-7
 # σχάρα / σιφώνι μετρά ως έξοδος μόνο στο ύψος της λίμνης: από APOLEIA_KATO κάτω ως APOLEIA_PANO πάνω (μέτρα),
@@ -412,26 +420,8 @@ def ektethimeno(el: Any) -> bool | None:
 
 
 def trigona(f: Any, stoixeia: list[Any]) -> dict[int, list[Trigono]]:
-    ap: dict[int, list[Trigono]] = {}
-    lista = [e for e in stoixeia if getattr(e, "Representation", None) is not None]
-    if not lista:
-        return ap
-    rythmiseis = ifcopenshell.geom.settings()
-    rythmiseis.set("use-world-coords", True)
-    it = ifcopenshell.geom.iterator(rythmiseis, f, 1, include=lista)
-    if it.initialize():
-        while True:
-            forma = it.get()
-            g = forma.geometry
-            v = [float(x) for x in g.verts]
-            korifes = [(v[3 * i], v[3 * i + 1], v[3 * i + 2]) for i in range(len(v) // 3)]
-            ap[forma.id] = [
-                (korifes[g.faces[k]], korifes[g.faces[k + 1]], korifes[g.faces[k + 2]])
-                for k in range(0, len(g.faces), 3)
-            ]
-            if not it.next():
-                break
-    return ap
+    """Τρίγωνα κόσμου ανά step id (κοινός τριγωνισμός `pagonis_bim.plegma`)."""
+    return trigona_ifc(f, stoixeia)
 
 
 def _yperxeilistis(e: Any) -> bool:
@@ -477,8 +467,91 @@ def _portes(f: Any, anafores: list[str]) -> list[Porta]:
     return ap
 
 
-def exagogi(ifc: Path, anatheorisi: str | None = None, elaxisti_klisi_pct: float = ELAXISTI_KLISI_PCT) -> Apotelesma:
-    """Διαβάζει το IFC και ετοιμάζει το αποτέλεσμα. Τίποτα δεν γράφεται εδώ."""
+def _oxi_epifaneia(e: Any) -> bool:
+    """Κάγκελα (και τα μέρη τους) και δίκτυα (υδρορροές, σωλήνες: ΔΙΚ-01) δεν είναι επιφάνειες του ΛΙΜ-01."""
+    if e.is_a("IfcRailing") or e.is_a("IfcDistributionElement") or _oxi_empodio(e):
+        return True
+    goneas = uel.get_aggregate(e)
+    return goneas is not None and goneas.is_a("IfcRailing")
+
+
+def _oxi_empodio(e: Any) -> bool:
+    """Έπιπλα και γεωγραφικά στοιχεία (δέντρα, έδαφος) ούτε ελέγχονται ούτε σκεπάζουν από τη βροχή."""
+    return bool(e.is_a("IfcFurnishingElement") or e.is_a("IfcGeographicElement") or e.is_a("IfcVirtualElement"))
+
+
+def _ouranos(f: Any, stoixeia: list[Any]) -> tuple[list[Any], dict[int, list[Trigono]], float, list[dict[str, Any]]]:
+    """«ouranos»: (στοιχεία με βρεγμένη πάνω επιφάνεια, τρίγωνα προς ανάλυση ανά id, βρεγμένα m², σκίαση ανά στοιχείο).
+
+    Σκιάζουν όλα εκτός από έπιπλα / γεωγραφικά (`_oxi_empodio`)· ελέγχονται όλα εκτός από κάγκελα και δίκτυα
+    (`_oxi_epifaneia`). Στην ανάλυση μένει κάθε πάνω τρίγωνο που βρέχεται έστω και εν μέρει· τα εντελώς σκεπασμένα
+    βγαίνουν, και η άκρη τους λογίζεται ελεύθερη (ερώτηση 4 στο #88)· γι' αυτό γράφεται η σκίαση ανά στοιχείο."""
+    import numpy as np
+
+    from .ouranos import vrexomeno_klasma
+
+    pl = plegmata_ifc(f, [e for e in stoixeia if not _oxi_empodio(e)])
+    tri = {k: v[t] for k, (v, t) in pl.items()}
+    cos_orio = math.cos(math.radians(ORIO_GONIAS))
+    ypopsifia: dict[int, Any] = {}
+    for e in stoixeia:
+        k = e.id()
+        if k not in tri or _oxi_epifaneia(e):
+            continue
+        t = tri[k]
+        n = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])
+        m = np.linalg.norm(n, axis=1)
+        pano = np.flatnonzero((m > 1e-12) & (n[:, 2] >= cos_orio * np.where(m > 1e-12, m, 1.0)))
+        if len(pano):
+            ypopsifia[k] = (t, pano)
+    klasmata = vrexomeno_klasma(tri, ypopsifia)
+    epilegmena: list[Any] = []
+    analysi: dict[int, list[Trigono]] = {}
+    skiasi: list[dict[str, Any]] = []
+    synolo = 0.0
+    for e in stoixeia:
+        k = e.id()
+        if k not in ypopsifia:
+            continue
+        t, pano = ypopsifia[k]
+        kl = klasmata[k]
+        emv = np.linalg.norm(np.cross(t[pano, 1] - t[pano, 0], t[pano, 2] - t[pano, 0]), axis=1) / 2
+        vrexei = float((kl * emv).sum())
+        if vrexei < ELAXISTO_EKTETHIMENO_M2:
+            continue
+        synolo += vrexei
+        krata = np.ones(len(t), dtype=bool)
+        krata[pano[kl <= 0.0]] = False
+        epilegmena.append(e)
+        analysi[k] = [tuple(tuple(float(c) for c in q) for q in tr) for tr in t[krata]]  # type: ignore[misc]
+        skiasi.append(
+            {
+                "global_id": str(e.GlobalId),
+                "onoma": str(e.Name) if getattr(e, "Name", None) else None,
+                "orofos": _orofos(e),
+                "vrexomeno_m2": round(vrexei, 3) + 0.0,
+                "skiasmeno_m2": round(float(((1 - kl) * emv).sum()), 3) + 0.0,
+                "trigona_pano": len(pano),
+                "trigona_merikos": int(((kl > 0) & (kl < 1)).sum()),
+                "trigona_skiasmena": int((kl <= 0).sum()),
+            }
+        )
+    skiasi.sort(key=lambda x: x["global_id"])
+    return epilegmena, analysi, synolo, skiasi
+
+
+def exagogi(
+    ifc: Path,
+    anatheorisi: str | None = None,
+    elaxisti_klisi_pct: float = ELAXISTI_KLISI_PCT,
+    ektethimena: str = "auto",
+) -> Apotelesma:
+    """Διαβάζει το IFC και ετοιμάζει το αποτέλεσμα. Τίποτα δεν γράφεται εδώ.
+
+    `ektethimena`: «isexternal» (IsExternal = TRUE), «ouranos» (τρίγωνα που βλέπουν τον ουρανό) ή «auto»
+    (IsExternal όταν το μοντέλο το έχει σε κάποιο στοιχείο, αλλιώς ουρανός)."""
+    if ektethimena not in TROPOI_EKTETHIMENON:
+        raise ValueError(f"άγνωστος τρόπος εκτεθειμένων: {ektethimena} (ένα από {', '.join(TROPOI_EKTETHIMENON)})")
     ifc = Path(ifc)
     if not ifc.is_file():
         raise FileNotFoundError(f"δεν υπάρχει το IFC: {ifc}")
@@ -491,22 +564,33 @@ def exagogi(ifc: Path, anatheorisi: str | None = None, elaxisti_klisi_pct: float
         (e for e in f.by_type("IfcElement") if not e.is_a("IfcOpeningElement") and getattr(e, "GlobalId", None)),
         key=lambda e: str(e.GlobalId),
     )
-    ektethimena = []
+    epilegmena = []
     xoris = 0
     for e in stoixeia:
         k = ektethimeno(e)
         if k is None:
             xoris += 1
         elif k:
-            ektethimena.append(e)
-    if xoris:
-        anafores.append(f"LIM-XORIS-ISEXTERNAL: {xoris} στοιχεία χωρίς IsExternal δεν ελέγχθηκαν")
-    trig = trigona(f, ektethimena)
+            epilegmena.append(e)
+    tropos = ektethimena
+    skiasi: list[dict[str, Any]] = []
+    if tropos == "auto":
+        tropos = "isexternal" if xoris < len(stoixeia) else "ouranos"
+    if tropos == "ouranos":
+        epilegmena, trig, vrexei, skiasi = _ouranos(f, stoixeia)
+        anafores.append(
+            f"LIM-OURANOS: εκτεθειμένα = πάνω τρίγωνα που βλέπουν τον ουρανό ({len(epilegmena)} στοιχεία, "
+            f"{vrexei:.1f} m²)· το IsExternal δεν χρησιμοποιήθηκε"
+        )
+    else:
+        if xoris:
+            anafores.append(f"LIM-XORIS-ISEXTERNAL: {xoris} στοιχεία χωρίς IsExternal δεν ελέγχθηκαν")
+        trig = trigona(f, epilegmena)
     apoleies, yperxeilistes = _apoleies(f, kl_m)
     portes = _portes(f, anafores)
     evrimata: list[dict[str, Any]] = []
     elegxthikan = 0
-    for e in ektethimena:
+    for e in epilegmena:
         t = trig.get(e.id())
         if t is None:
             anafores.append(f"LIM-XORIS-SXHMA {e.GlobalId}: δεν υπολογίστηκε γεωμετρία")
@@ -543,9 +627,11 @@ def exagogi(ifc: Path, anatheorisi: str | None = None, elaxisti_klisi_pct: float
             "pigi_klisis": PIGI_KLISIS,
             "pigi_apoxeteusis": PIGI_APOXETEUSIS,
             "porta_apostasi_m": PORTA_APOSTASI,
+            "ektethimena": tropos,
         },
         "elegxthikan": elegxthikan,
         "evrimata": evrimata,
+        "skiasi": skiasi,
         "anafores": sorted(set(anafores)),
     }
     lathi = epikyrosi(dedomena)

@@ -97,7 +97,9 @@ def pliroforia(model: Any) -> dict[str, Pliroforia]:
         typos = (t.Name if t is not None else None) or getattr(e, "ObjectType", None) or ""
         g = ifcopenshell.util.element.get_aggregate(e)
         goneas = g.GlobalId if g is not None and not _xoriko(g) else None
-        apo[e.GlobalId] = (e.is_a(), str(typos), goneas)
+        pre = getattr(e, "PredefinedType", None)
+        klasi = f"{e.is_a()}.{pre}" if pre and pre != "NOTDEFINED" else e.is_a()
+        apo[e.GlobalId] = (klasi, str(typos), goneas)
     return apo
 
 

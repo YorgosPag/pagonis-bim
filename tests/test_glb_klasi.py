@@ -245,3 +245,16 @@ def test_sygkrisi_glb_tou_claude(periptosi: tuple[Path, Path, dict[str, str]], t
         check=False,
     )
     assert r.returncode == 0, r.stdout + r.stderr
+
+
+def test_pliroforia_klasi_me_predefined_type() -> None:
+    import ifcopenshell.api
+
+    from pagonis_bim.glb_klasi.emploutismos import pliroforia
+
+    f = ifcopenshell.api.run("project.create_file", version="IFC4X3")
+    x = ifcopenshell.api.run("root.create_entity", f, ifc_class="IfcSpace", name="Χ", predefined_type="INTERNAL")
+    t = ifcopenshell.api.run("root.create_entity", f, ifc_class="IfcWall", name="Τ")
+    pl = pliroforia(f)
+    assert pl[x.GlobalId][0] == "IfcSpace.INTERNAL"
+    assert pl[t.GlobalId][0] == "IfcWall"

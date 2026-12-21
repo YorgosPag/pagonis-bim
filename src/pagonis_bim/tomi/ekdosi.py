@@ -1,4 +1,4 @@
-"""ΤΟΜ-02.1: έξοδοι της τομής — DXF R2018 (ezdxf) και SVG (δικός μας κώδικας).
+"""ΤΟΜ-02.1 / 02.2: έξοδοι της τομής — DXF R2018 (ezdxf) και SVG (δικός μας κώδικας).
 
 Ντετερμινιστικά: καμία ώρα, σταθερή σειρά.
 """
@@ -12,7 +12,7 @@ from ezdxf import options as ezdxf_options  # type: ignore[attr-defined]  # δη
 from ezdxf.document import Drawing
 from ezdxf.filemanagement import new as neo_dxf
 from ezdxf.lldxf import const
-from shapely.geometry import Polygon
+from shapely.geometry import LineString, Polygon
 
 from .pinakas import GEMISMA_GKRI, GEMISMA_MAVRO
 
@@ -57,6 +57,7 @@ XARAKTIRISTIKA: dict[str, tuple[int, str]] = {
     "A-ROOF": (7, WIDE),
     "A-FLOR-OTLN": (3, NARROW),
     "A-ANNO-ELEV": (6, NARROW),
+    "A-SECT-MBND": (8, NARROW),  # ΤΟΜ-02.2: ό,τι φαίνεται πίσω από την τομή (συνεχής)
     "A-WALL-PATT": (252, NARROW),
 }
 APLO_PATT = (15, NARROW)  # <layer>-PATT (μαύρο γέμισμα)
@@ -79,15 +80,22 @@ class Zichnos:
     gemismata: list[tuple[str, str, Polygon, str]] = field(default_factory=list)  # + είδος γεμίσματος
     keimena: list[tuple[str, float, float, str]] = field(default_factory=list)  # (layer, x, y, κείμενο)
     sumvola: list[tuple[str, float, float]] = field(default_factory=list)  # σύμβολο στάθμης (layer, x, y)
+    akmes: list[tuple[str, LineString]] = field(default_factory=list)  # ανοιχτές γραμμές «πίσω» (layer, γραμμή)
 
     def taxinomisi(self) -> None:
         self.grammes.sort(key=lambda t: (t[0], t[1], t[2].bounds))
         self.gemismata.sort(key=lambda t: (t[0], t[1], t[2].bounds))
         self.keimena.sort()
         self.sumvola.sort()
+        self.akmes.sort(key=lambda t: (t[0], tuple(t[1].coords)))
 
     def layers(self) -> list[str]:
-        return sorted({t[0] for t in self.grammes} | {t[0] for t in self.gemismata} | {t[0] for t in self.keimena})
+        return sorted(
+            {t[0] for t in self.grammes}
+            | {t[0] for t in self.gemismata}
+            | {t[0] for t in self.keimena}
+            | {t[0] for t in self.akmes}
+        )
 
 
 def _koryfes(p: Polygon) -> list[list[tuple[float, float]]]:
@@ -132,6 +140,8 @@ def _dxf_bytes(z: Zichnos) -> bytes:
             )
         seira.append(h.dxf.handle)
     msp.set_redraw_order((handle, f"{i + 1:X}") for i, handle in enumerate(seira))  # γεμίσματα πάντα πίσω
+    for layer, g in z.akmes:
+        msp.add_lwpolyline(list(g.coords), close=False, dxfattribs={"layer": layer, "color": const.BYLAYER})
     for layer, _guid, p in z.grammes:
         for koryfes in _koryfes(p):
             msp.add_lwpolyline(koryfes, close=True, dxfattribs={"layer": layer, "color": const.BYLAYER})
@@ -158,6 +168,7 @@ def svg_bytes(z: Zichnos, titlos: str) -> bytes:
     f = 1000.0 / z.klimaka
     simeia = [(x, y) for _, _, p in z.grammes for x, y in p.exterior.coords]
     simeia += [(x, y) for _, x, y in z.sumvola]
+    simeia += [(x, y) for _, g in z.akmes for x, y in g.coords]
     if not simeia:
         simeia = [(0.0, 0.0), (1.0, 1.0)]
     xs, ys = [s[0] for s in simeia], [s[1] for s in simeia]
@@ -182,6 +193,12 @@ def svg_bytes(z: Zichnos, titlos: str) -> bytes:
         out.append(
             f'<path d="{monopati(p)}" fill="{EPILOGES_SVG[eidos]}" fill-rule="evenodd" '
             f'data-layer="{layer}" data-guid="{guid}"/>'
+        )
+    for layer, g in z.akmes:
+        lw = xaraktiristika(layer, z.klimaka)[1] / 100
+        out.append(
+            f'<path d="M{" L".join(tr(x, y) for x, y in g.coords)}" fill="none" stroke="#000000" '
+            f'stroke-width="{_arithmos(lw)}" data-layer="{layer}"/>'
         )
     for layer, guid, p in z.grammes:
         lw = xaraktiristika(layer, z.klimaka)[1] / 100

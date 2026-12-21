@@ -158,3 +158,14 @@ def test_cli(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     assert d["parametroi"]["elaxisti_klisi"] == 0.03 and d["pigi_ifc"]["anatheorisi"] == "P04"
     assert main(["ydrorroes-elegxos", str(tmp_path / "den_yparxei.ifc"), str(tmp_path / "ek2")]) == 2
     assert "ydrorroes-elegxos" in capsys.readouterr().err
+
+
+def test_stili_keno_kai_akro(tmp_path: Path) -> None:
+    """ΥΔΡ-02 (#186): κενό 0,4 μ. ανάμεσα σε δύο κατακόρυφα κομμάτια της ίδιας στήλης· το κάτω άκρο μένει ελεύθερο."""
+    panw = (1.44, -0.03, -1.2, 1.56, 0.03, -0.20)
+    kato = (1.44, -0.03, -3.0, 1.56, 0.03, -1.6)
+    a = elegxos(ftiaxe(tmp_path, {"Ydr_V1": [kato], "Ydr_V2": [panw]}))
+    keno = [x for x in a.dedomena["euremata"] if x["kodikos"] == "DIK-STILI-KENO"]
+    assert len(keno) == 1 and keno[0]["kenos_m"] == pytest.approx(0.4) and keno[0]["varytita"] == "sfalma"
+    akro = [x for x in a.dedomena["euremata"] if x["kodikos"] == "DIK-STILI-AKRO"]
+    assert akro == []  # καταλήγει κάτω από τον όροφο (έδαφος): όχι προειδοποίηση

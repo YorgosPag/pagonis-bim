@@ -268,5 +268,102 @@
                 </property>
             </requirements>
         </specification>
+        <specification name="D09 Έπιπλα" ifcVersion="IFC4X3_ADD2" description="Έπιπλα της προμελέτης (ΕΠΙΠ-01, #75): χώρος και κατάσταση για τον πίνακα επίπλων και τον έλεγχο επίπλωσης">
+            <applicability minOccurs="0" maxOccurs="unbounded">
+                <entity>
+                    <name>
+                        <simpleValue>IFCFURNITURE</simpleValue>
+                    </name>
+                </entity>
+            </applicability>
+            <requirements>
+                <partOf relation="IFCRELCONTAINEDINSPATIALSTRUCTURE" cardinality="required" instructions="χώρος (IfcSpace) του επίπλου: πίνακας επίπλων ανά χώρο και έλεγχος επίπλωσης (ΕΠΙΠ-01)">
+                    <entity>
+                        <name>
+                            <simpleValue>IFCSPACE</simpleValue>
+                        </name>
+                    </entity>
+                </partOf>
+                <property dataType="IFCLABEL" cardinality="required" instructions="κατάσταση πρότασης (PROTASI) / εγκεκριμένου (EGKEKRIMENO), όπως τα design options: η σελίδα μελέτης και οι πίνακες ξεχωρίζουν την πρόταση (ΕΠΙΠ-01, #75)">
+                    <propertySet>
+                        <simpleValue>PGN_Meleti</simpleValue>
+                    </propertySet>
+                    <baseName>
+                        <simpleValue>Katastasi</simpleValue>
+                    </baseName>
+                    <value>
+                        <xs:restriction xmlns:xs="http://www.w3.org/2001/XMLSchema" base="xs:string">
+                            <xs:enumeration value="PROTASI" />
+                            <xs:enumeration value="EGKEKRIMENO" />
+                        </xs:restriction>
+                    </value>
+                </property>
+            </requirements>
+        </specification>
+        <specification name="D10 Είδη υγιεινής" ifcVersion="IFC4X3_ADD2" description="Είδη υγιεινής της προμελέτης (ΕΠΙΠ-01, #75): χώρος και κατάσταση για τον πίνακα ειδών υγιεινής">
+            <applicability minOccurs="0" maxOccurs="unbounded">
+                <entity>
+                    <name>
+                        <simpleValue>IFCSANITARYTERMINAL</simpleValue>
+                    </name>
+                </entity>
+            </applicability>
+            <requirements>
+                <partOf relation="IFCRELCONTAINEDINSPATIALSTRUCTURE" cardinality="required" instructions="χώρος (IfcSpace) του είδους υγιεινής: πίνακας ανά χώρο (ΕΠΙΠ-01)">
+                    <entity>
+                        <name>
+                            <simpleValue>IFCSPACE</simpleValue>
+                        </name>
+                    </entity>
+                </partOf>
+                <property dataType="IFCLABEL" cardinality="required" instructions="κατάσταση πρότασης (PROTASI) / εγκεκριμένου (EGKEKRIMENO), όπως τα design options: η σελίδα μελέτης και οι πίνακες ξεχωρίζουν την πρόταση (ΕΠΙΠ-01, #75)">
+                    <propertySet>
+                        <simpleValue>PGN_Meleti</simpleValue>
+                    </propertySet>
+                    <baseName>
+                        <simpleValue>Katastasi</simpleValue>
+                    </baseName>
+                    <value>
+                        <xs:restriction xmlns:xs="http://www.w3.org/2001/XMLSchema" base="xs:string">
+                            <xs:enumeration value="PROTASI" />
+                            <xs:enumeration value="EGKEKRIMENO" />
+                        </xs:restriction>
+                    </value>
+                </property>
+            </requirements>
+        </specification>
+        <specification name="D11 Φρεάτια" ifcVersion="IFC4X3_ADD2" description="Προτεινόμενα φρεάτια (ΕΠΙΠ-01, #75): IfcSpace με ObjectType «Φρεάτιο» και κατάσταση">
+            <applicability minOccurs="0" maxOccurs="unbounded">
+                <entity>
+                    <name>
+                        <simpleValue>IFCSPACE</simpleValue>
+                    </name>
+                </entity>
+                <attribute>
+                    <name>
+                        <simpleValue>ObjectType</simpleValue>
+                    </name>
+                    <value>
+                        <simpleValue>Φρεάτιο</simpleValue>
+                    </value>
+                </attribute>
+            </applicability>
+            <requirements>
+                <property dataType="IFCLABEL" cardinality="required" instructions="κατάσταση πρότασης (PROTASI) / εγκεκριμένου (EGKEKRIMENO), όπως τα design options: η σελίδα μελέτης και οι πίνακες ξεχωρίζουν την πρόταση (ΕΠΙΠ-01, #75)">
+                    <propertySet>
+                        <simpleValue>PGN_Meleti</simpleValue>
+                    </propertySet>
+                    <baseName>
+                        <simpleValue>Katastasi</simpleValue>
+                    </baseName>
+                    <value>
+                        <xs:restriction xmlns:xs="http://www.w3.org/2001/XMLSchema" base="xs:string">
+                            <xs:enumeration value="PROTASI" />
+                            <xs:enumeration value="EGKEKRIMENO" />
+                        </xs:restriction>
+                    </value>
+                </property>
+            </requirements>
+        </specification>
     </specifications>
 </ids>

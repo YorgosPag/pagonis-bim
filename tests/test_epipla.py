@@ -260,3 +260,15 @@ def test_vres_oloklires_lexeis() -> None:
     assert vres("BEDSIDE") is None and vres("ARMCHAIR") is None
     assert vres("BED_01") is not None and vres("BED_01").kodikos == "krevati"  # type: ignore[union-attr]
     assert vres("armchair-chair") is not None and vres("Krevati1") is not None
+
+
+def test_ids_ergou_d09_d11_stin_exodo(eisodoi: tuple[Path, Path], tmp_path: Path) -> None:
+    """Το IDS του έργου (ids/KOLEVO.ids, D09–D11) πάνω στην έξοδο: κόβεται μόνο το έπιπλο χωρίς χώρο."""
+    dxf, ifc = eisodoi
+    a = epipla(dxf, ifc, tmp_path / "a", orofos="01")
+    ergou = Path(__file__).resolve().parents[1] / "ids" / "KOLEVO.ids"
+    d = ids_elegxos(a.arxeio, ergou).dedomena
+    ana = {p["onoma"][:3]: p for p in d["prodiagrafes"]}
+    assert ana["D09"]["apotyxies"] == 1 and ana["D10"]["apotyxies"] == 0 and ana["D11"]["apotyxies"] == 0
+    # 3 έπιπλα (το ένα εκτός χώρου), 1 νιπτήρας, 2 φρεάτια × 2 ορόφους
+    assert (ana["D09"]["efarmosima"], ana["D10"]["efarmosima"], ana["D11"]["efarmosima"]) == (3, 1, 4)

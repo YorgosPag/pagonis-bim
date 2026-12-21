@@ -12,6 +12,7 @@ import ifcopenshell.api.material
 import ifcopenshell.api.project
 import ifcopenshell.api.pset
 import ifcopenshell.api.root
+import ifcopenshell.api.spatial
 import ifcopenshell.api.type
 import ifcopenshell.api.unit
 import pytest
@@ -60,6 +61,21 @@ def _ifc(diadromi: Path, *, xoris: frozenset[str] = frozenset()) -> Path:
     s.LongName = "Σαλόνι"
     qto(s, "Qto_SpaceBaseQuantities", {"NetFloorArea": 20.0, "GrossFloorArea": 22.0})
 
+    # ΕΠΙΠ-01 (#75): έπιπλο και είδος υγιεινής μέσα στον χώρο, φρεάτιο, όλα με κατάσταση
+    for klasi, kleidi in (("IfcFurniture", "epiplo"), ("IfcSanitaryTerminal", "ygieinis")):
+        e = api.root.create_entity(f, ifc_class=klasi, name=kleidi)
+        if f"{kleidi}-xoros" not in xoris:
+            api.spatial.assign_container(f, products=[e], relating_structure=s)
+        if f"{kleidi}-katastasi" not in xoris:
+            pset(e, "PGN_Meleti", {"Katastasi": "PROTASI"})
+        elif f"{kleidi}-lathos" in xoris:
+            pset(e, "PGN_Meleti", {"Katastasi": "ISOS"})
+    fr = api.root.create_entity(f, ifc_class="IfcSpace", name="Φρεάτιο ΣΤ-Λ3", predefined_type="USERDEFINED")
+    fr.ObjectType, fr.LongName = "Φρεάτιο", "Φρεάτιο ΣΤ-Λ3"
+    qto(fr, "Qto_SpaceBaseQuantities", {"NetFloorArea": 0.25, "GrossFloorArea": 0.25})
+    if "freatio-katastasi" not in xoris:
+        pset(fr, "PGN_Meleti", {"Katastasi": "PROTASI"})
+
     k = api.root.create_entity(f, ifc_class="IfcRailing", name="Κ1", predefined_type="GUARDRAIL")
     if "kagkelo-ypsos" not in xoris:
         pset(k, "Pset_RailingCommon", {"Height": 1.05})
@@ -84,9 +100,9 @@ def _apotyxies(tmp_path: Path, **kw: Any) -> dict[str, int]:
     return {p["onoma"][:3]: p["apotyxies"] for p in r.dedomena["prodiagrafes"] if p["apotyxies"]}
 
 
-def test_to_ids_anoigei_kai_exei_okto_prodiagrafes(tmp_path: Path) -> None:
+def test_to_ids_anoigei_kai_exei_endeka_prodiagrafes(tmp_path: Path) -> None:
     r = elegxos(_ifc(tmp_path / "m.ifc"), IDS)
-    assert r.dedomena["synopsi"]["prodiagrafes"] == 8
+    assert r.dedomena["synopsi"]["prodiagrafes"] == 11
     assert r.dedomena["pigi_ids"]["ekdosi"] == "1.0"
 
 
@@ -105,6 +121,11 @@ def test_plires_montelo_perna(tmp_path: Path) -> None:
         ("kagkelo-ypsos", "D07"),
         ("fotistiko-isxys", "D08"),
         ("fotistiko-ip", "D08"),
+        ("epiplo-xoros", "D09"),
+        ("epiplo-katastasi", "D09"),
+        ("ygieinis-xoros", "D10"),
+        ("ygieinis-katastasi", "D10"),
+        ("freatio-katastasi", "D11"),
     ],
 )
 def test_elleipsi_kokkinizei_ton_kanona(tmp_path: Path, xoris: str, kodikos: str) -> None:
@@ -126,3 +147,18 @@ def test_kathe_apaitisi_exei_logo(tmp_path: Path) -> None:
 def test_ifc_xoris_pset_den_ginetai_epityxia_se_ifc4(tmp_path: Path) -> None:
     r = elegxos(_ifc(tmp_path / "m.ifc"), IDS)
     assert r.dedomena["ekdosi_sxhmatos"]
+
+
+def test_lathos_timi_katastasis_kokkinizei(tmp_path: Path) -> None:
+    ap = _apotyxies(tmp_path, xoris=frozenset({"epiplo-katastasi", "epiplo-lathos"}))
+    assert ap == {"D09": 1}
+
+
+def test_montelo_xoris_epipla_den_kokkinizei_ta_d09_d11(tmp_path: Path) -> None:
+    """Το σημερινό μοντέλο δεν έχει έπιπλα / είδη υγιεινής / φρεάτια: οι D09–D11 δεν εφαρμόζονται (minOccurs 0)."""
+    f = ifcopenshell.open(str(_ifc(tmp_path / "m.ifc")))
+    for e in [*f.by_type("IfcFurniture"), *f.by_type("IfcSanitaryTerminal")]:
+        f.remove(e)
+    f.write(str(tmp_path / "x.ifc"))
+    r = elegxos(tmp_path / "x.ifc", IDS)
+    assert {p["onoma"][:3] for p in r.dedomena["prodiagrafes"] if p["apotyxies"]} == set()

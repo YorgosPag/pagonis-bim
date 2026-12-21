@@ -134,6 +134,23 @@ def test_apotyxia_eggrafis_svinei_ta_antigrafa(tmp_path: Path, monkeypatch: pyte
     with pytest.raises(OSError, match="γέμισε"):
         _kalese(tmp_path)
     assert not any(p.is_file() for p in (tmp_path / "dedomena").rglob("*"))
+    assert not (tmp_path / "dedomena").exists()  # ούτε ο άδειος piges/<kwdikos>/ (ούτε ο φάκελος που φτιάχτηκε τώρα)
+
+
+def test_apotyxia_eggrafis_kratei_ton_yparxonta_fakelo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Η επαναφορά σβήνει μόνο φακέλους που φτιάχτηκαν τώρα· ο υπάρχων φάκελος και το περιεχόμενό του μένουν."""
+
+    def xalasmeni(*_a: Any) -> Path:
+        raise OSError("ο δίσκος γέμισε")
+
+    allo = tmp_path / "dedomena" / "piges" / "ALLO" / "keimeno.pdf"
+    allo.parent.mkdir(parents=True)
+    allo.write_bytes(b"x")
+    monkeypatch.setattr(pl, "grapse", xalasmeni)
+    with pytest.raises(OSError):
+        _kalese(tmp_path)
+    assert not (tmp_path / "dedomena" / "piges" / "TOTEE-2412-86").exists()
+    assert allo.read_bytes() == b"x"
 
 
 @pytest.mark.parametrize(
@@ -142,6 +159,14 @@ def test_apotyxia_eggrafis_svinei_ta_antigrafa(tmp_path: Path, monkeypatch: pyte
         ({"kwdikos": "kako kwdikos"}, "kwdikos"),
         ({"kwdikos": "../ESO"}, "kwdikos"),
         ({"titlos": ""}, "titlos"),
+        ({"kwdikos": "CON"}, "kwdikos"),
+        ({"kwdikos": "NUL"}, "kwdikos"),
+        ({"kwdikos": "AUX.2412"}, "kwdikos"),
+        ({"kwdikos": "PRN"}, "kwdikos"),
+        ({"kwdikos": "COM1"}, "kwdikos"),
+        ({"kwdikos": "LPT9"}, "kwdikos"),
+        ({"kwdikos": "TOTEE-2412."}, "kwdikos"),
+        ({"kwdikos": "A."}, "kwdikos"),
     ],
 )
 def test_akyra_meta_prin_apo_to_diktyo(tmp_path: Path, allagi: dict[str, str], minima: str) -> None:
@@ -248,3 +273,29 @@ def test_wayback_diktyou_me_pseytiko_urlopen(monkeypatch: pytest.MonkeyPatch) ->
 
     monkeypatch.setattr(pl.urllib.request, "urlopen", lathos)
     assert pl.wayback_diktyou(URL_K) == (None, "Save Page Now: TimeoutError")
+
+
+@pytest.mark.parametrize("kwdikos", ["CONSOLE-1", "COM10", "LPT0", "NULL", "A", "TOTEE-2412.86", "X_"])
+def test_kwdikos_paromoioi_me_desmeymena_epitrepontai(kwdikos: str) -> None:
+    from pagonis_bim.pigi.eggrafi import epikyrosi
+
+    sfalmata = epikyrosi({"kwdikos": kwdikos})
+    assert sfalmata and not [e for e in sfalmata if e.startswith("kwdikos:")]
+
+
+@pytest.mark.parametrize("onoma", ["_CLAUDE", "_claude", "_Claude"])
+def test_antigrafa_kai_fakelos_oxi_kato_apo_claude(tmp_path: Path, onoma: str) -> None:
+    claude = tmp_path / "ΦΩΤΟΡΕΑΛΙΣΜΟΙ" / onoma
+    with pytest.raises(ValueError, match=r"--antigrafa.*_CLAUDE"):
+        _kalese(tmp_path, antigrafa=claude / "piges", lipsi=_xoris_diktyo, wayback=_xoris_diktyo)
+    with pytest.raises(ValueError, match=r"--fakelos.*_CLAUDE"):
+        pl.lipsi_eggrafis(
+            meta=dict(META),
+            url_keimenou=URL_K,
+            praxi=PRAXI,
+            fakelos_eggrafon=claude / "mitroo",
+            fakelos_antigrafon=tmp_path / "dedomena",
+            lipsi=_xoris_diktyo,
+            wayback=_xoris_diktyo,
+        )
+    assert not claude.exists() and not (tmp_path / "dedomena").exists()

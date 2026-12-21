@@ -7,7 +7,7 @@
   "additionalProperties": false,
   "required": ["kwdikos", "titlos", "foreas", "ekdosi", "egkrisi_lipsis", "keimeno", "praxi_isxyos", "elegxoi"],
   "properties": {
-    "kwdikos": {"type": "string", "pattern": "^[A-Z0-9][A-Z0-9._-]*$", "description": "π.χ. TOTEE-2412-86· και όνομα του αρχείου"},
+    "kwdikos": {"type": "string", "pattern": "^(?!(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\\.|$))[A-Z0-9](?:[A-Z0-9._-]*[A-Z0-9_-])?$", "description": "π.χ. TOTEE-2412-86· και όνομα του αρχείου (όχι δεσμευμένο όνομα των Windows, όχι τελεία στο τέλος)"},
     "titlos": {"$ref": "#/$defs/keimeno"},
     "foreas": {"$ref": "#/$defs/keimeno"},
     "ekdosi": {"type": ["string", "null"], "minLength": 1, "description": "έκδοση / αριθμός, null αν δεν έχει"},

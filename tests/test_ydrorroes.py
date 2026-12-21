@@ -20,7 +20,7 @@ import numpy as np
 import pytest
 
 from pagonis_bim.cli import main
-from pagonis_bim.kagkela.elegxos import _plegmata
+from pagonis_bim.plegma import plegmata as _plegmata
 from pagonis_bim.ydrorroes import ELAXISTI_KLISI, PIGI_KLISIS, diorthosi
 
 Kouti = tuple[float, float, float, float, float, float]

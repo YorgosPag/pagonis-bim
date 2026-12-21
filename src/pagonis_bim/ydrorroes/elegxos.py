@@ -35,8 +35,8 @@ import jsonschema
 import numpy as np
 from numpy.typing import NDArray
 
-from ..kagkela.elegxos import _plegmata
 from ..keluphos.elegxos import einai_monosi
+from ..plegma import plegmata as plegmata_ifc
 from .diorthosi import (
     _PARALLHLA,
     ANOXI_EPAFIS,
@@ -372,7 +372,7 @@ def elegxos(ifc: Path, klisi: float = ELAXISTI_KLISI, anatheorisi: str | None = 
         ),
         key=lambda e: str(e.GlobalId),
     )
-    pl = _plegmata(f, [*sola, *exartimata_ifc, *sxares_ifc, *plakes_ifc, *monoseis_ifc])
+    pl = plegmata_ifc(f, [*sola, *exartimata_ifc, *sxares_ifc, *plakes_ifc, *monoseis_ifc])
 
     euremata: list[dict[str, Any]] = []
     parakampsi: list[dict[str, Any]] = []

@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import unicodedata
 from dataclasses import dataclass
 from functools import cache
 from importlib import resources
@@ -35,11 +36,12 @@ from .emporiko import ana_orofo
 
 EKDOSI_SXHMATOS = 2
 EKDOSI_ORISMON = "1.1.0"
-PROSARMOGEAS = "pagonis_bim.emvada 1.1"
+PROSARMOGEAS = "pagonis_bim.emvada 1.2"
 ARXEIO = "emvada.json"
 SXHMA = "emvada.schema.json"
 _APAGOREYMENOS_FAKELOS = "public"
 AKINITO_TYPOS = "AKINITO"
+AKINITO_TYPOI = (AKINITO_TYPOS, "ΑΚΙΝΗΤΟ")  # και ελληνικά «ΑΚΙΝΗΤΟ» (το γράφει το vendor/claude_bim/ifc_allages.py)
 ANOCHI_KATO_OPSI = 0.99  # |nz| από την οποία μια όψη θεωρείται οριζόντια
 
 ORISMOI: tuple[dict[str, str], ...] = (
@@ -140,9 +142,15 @@ def _geometries(f: Any, xoroi: list[Any]) -> dict[int, Any]:
     return ap
 
 
+def _kanonika(t: Any) -> str:
+    """Κεφαλαία, χωρίς τόνους."""
+    d = "".join(c for c in unicodedata.normalize("NFD", str(t or "").strip().upper()) if not unicodedata.combining(c))
+    return d
+
+
 def zoni_idioktisias(z: Any) -> bool:
     """IfcZone ιδιοκτησίας: `ObjectType` ή `LongName` ίσο με `AKINITO_TYPOS` (χωρίς διάκριση πεζών, κενά άκρων)."""
-    return any(str(getattr(z, a, None) or "").strip().upper() == AKINITO_TYPOS for a in ("ObjectType", "LongName"))
+    return any(_kanonika(getattr(z, a, None)) in AKINITO_TYPOI for a in ("ObjectType", "LongName"))
 
 
 def _akinito(x: Any, anafores: list[str]) -> str | None:

@@ -174,3 +174,13 @@ def test_cli_emvada(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     assert main(["emvada", str(ifc), str(tmp_path / "ex")]) == 0
     assert "katharo_xorou_din277" in capsys.readouterr().out
     assert main(["emvada", str(tmp_path / "den.ifc"), str(tmp_path / "ex2")]) == 2
+
+
+def test_zoni_idioktisias_elliniko_akinito() -> None:
+    from types import SimpleNamespace
+
+    from pagonis_bim.emvada.exagogi import zoni_idioktisias
+
+    for t in ("ΑΚΙΝΗΤΟ", "Ακίνητο", " ακινητο ", "AKINITO", "akinito"):
+        assert zoni_idioktisias(SimpleNamespace(ObjectType=t, LongName=None))
+    assert not zoni_idioktisias(SimpleNamespace(ObjectType="ΑΚΙΝΗΤΑ", LongName="Χώρος"))

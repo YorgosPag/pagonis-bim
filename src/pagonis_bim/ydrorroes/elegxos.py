@@ -348,6 +348,12 @@ def _etics(
     return ev
 
 
+def _z_edafous(f: Any) -> float:
+    """Στάθμη εδάφους (μέτρα): ο όροφος με Elevation πιο κοντά στο 0 (το υπόγειο δεν μετράει ως έδαφος)."""
+    ypsometra = [float(o.Elevation or 0.0) for o in f.by_type("IfcBuildingStorey")]
+    return min(ypsometra, key=abs, default=0.0) * float(uun.calculate_unit_scale(f))
+
+
 def elegxos(ifc: Path, klisi: float = ELAXISTI_KLISI, anatheorisi: str | None = None) -> Apotelesma:
     """Έλεγχος υδρορροών / σχαρών του IFC· η είσοδος μόνο διαβάζεται."""
     if not 0 < klisi < 0.2:
@@ -429,9 +435,7 @@ def elegxos(ifc: Path, klisi: float = ELAXISTI_KLISI, anatheorisi: str | None = 
             )
             euremata.append(_eurima("DIK-KLISI", "sfalma", [t.stoixeio], aitia, klisi_pct=k["klisi_pct"]))
 
-    z_edafous = min((float(o.Elevation or 0.0) for o in f.by_type("IfcBuildingStorey")), default=0.0) * float(
-        uun.calculate_unit_scale(f)
-    )
+    z_edafous = _z_edafous(f)
     # στήλες: κενά ανάμεσα σε διαδοχικά κατακόρυφα κομμάτια και ελεύθερο κάτω άκρο (ΥΔΡ-02, #186)
     euremata.extend(
         _stiles(

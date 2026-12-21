@@ -35,6 +35,9 @@ import ifcopenshell.util.placement as upl
 import ifcopenshell.util.unit as uun
 from jsonschema import Draft202012Validator
 
+from ..plegma import plegmata as plegmata_ifc
+from ..plegma import trigona as trigona_ifc
+
 EKDOSI_SXHMATOS = 3
 PROSARMOGEAS = "pagonis_bim.limnasmata 3.0"
 ARXEIO = "limnasmata.json"
@@ -417,26 +420,8 @@ def ektethimeno(el: Any) -> bool | None:
 
 
 def trigona(f: Any, stoixeia: list[Any]) -> dict[int, list[Trigono]]:
-    ap: dict[int, list[Trigono]] = {}
-    lista = [e for e in stoixeia if getattr(e, "Representation", None) is not None]
-    if not lista:
-        return ap
-    rythmiseis = ifcopenshell.geom.settings()
-    rythmiseis.set("use-world-coords", True)
-    it = ifcopenshell.geom.iterator(rythmiseis, f, 1, include=lista)
-    if it.initialize():
-        while True:
-            forma = it.get()
-            g = forma.geometry
-            v = [float(x) for x in g.verts]
-            korifes = [(v[3 * i], v[3 * i + 1], v[3 * i + 2]) for i in range(len(v) // 3)]
-            ap[forma.id] = [
-                (korifes[g.faces[k]], korifes[g.faces[k + 1]], korifes[g.faces[k + 2]])
-                for k in range(0, len(g.faces), 3)
-            ]
-            if not it.next():
-                break
-    return ap
+    """Τρίγωνα κόσμου ανά step id (κοινός τριγωνισμός `pagonis_bim.plegma`)."""
+    return trigona_ifc(f, stoixeia)
 
 
 def _yperxeilistis(e: Any) -> bool:
@@ -503,10 +488,9 @@ def _ouranos(f: Any, stoixeia: list[Any]) -> tuple[list[Any], dict[int, list[Tri
     βγαίνουν, και η άκρη τους λογίζεται ελεύθερη (ερώτηση 4 στο #88)· γι' αυτό γράφεται η σκίαση ανά στοιχείο."""
     import numpy as np
 
-    from ..kagkela.elegxos import _plegmata
     from .ouranos import vrexomeno_klasma
 
-    pl = _plegmata(f, [e for e in stoixeia if not _oxi_empodio(e)])
+    pl = plegmata_ifc(f, [e for e in stoixeia if not _oxi_empodio(e)])
     tri = {k: v[t] for k, (v, t) in pl.items()}
     cos_orio = math.cos(math.radians(ORIO_GONIAS))
     ypopsifia: dict[int, Any] = {}

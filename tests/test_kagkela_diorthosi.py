@@ -275,7 +275,7 @@ def _kouti_meta(f: Any, gid: str) -> Any:
 
 
 def elegxos_plegmata(f: Any, stoixeia: list[Any]) -> Any:
-    from pagonis_bim.kagkela.elegxos import _plegmata
+    from pagonis_bim.plegma import plegmata as _plegmata
 
     return _plegmata(f, stoixeia)
 

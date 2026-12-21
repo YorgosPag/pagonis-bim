@@ -76,6 +76,7 @@ _EPIKALYPSI_M2 = 1e-4  # 1 cm²
 _SKALOPATI_M = 0.002
 _VATHOS_AKTINAS = 0.50  # επιφάνεια πιο βαθιά από 0,50 κάτω από την κάτω ράβδο ⇒ όχι «πατά»
 _PLAGIA_M = 0.10  # αν δεν βρεθεί κάτω, δοκιμή ±10 εκ. κάθετα στη ράβδο (κάγκελο στο πλάι της πλάκας)
+_PERIOXI_M = 0.60  # τριγωνίζονται μόνο δομικά έως 0,60 από το κουτί κάποιου κάγκελου (#118)
 
 
 @dataclass(frozen=True)
@@ -381,6 +382,58 @@ def _domika(f: Any, kagkela_ids: set[int]) -> list[Any]:
     return [e for e in ola if e.id() not in kagkela_ids and not e.is_a("IfcRailing")]
 
 
+def _kouti_xoris_trigonismo(e: Any, kl_m: float) -> NDArray[np.float64] | None:
+    """(xmin, ymin, zmin, xmax, ymax, zmax) κόσμου σε μ. από τις κορυφές `IfcTessellatedFaceSet`, χωρίς OCC.
+
+    None (⇒ το στοιχείο τριγωνίζεται πάντα) για άλλη γεωμετρία, για τοποθέτηση που δεν είναι αλυσίδα
+    `IfcLocalPlacement` (π.χ. Grid / Linear) ή για οποιοδήποτε σφάλμα ανάγνωσης.
+    """
+    import ifcopenshell.util.placement as upl
+
+    try:
+        thesi = e.ObjectPlacement
+        while thesi is not None:
+            if not thesi.is_a("IfcLocalPlacement"):
+                return None
+            thesi = thesi.PlacementRelTo
+        simeia: list[NDArray[np.float64]] = []
+        for r in e.Representation.Representations:
+            if r.RepresentationIdentifier not in (None, "Body", "Facetation"):
+                continue
+            for item in r.Items:
+                if not item.is_a("IfcTessellatedFaceSet"):
+                    return None
+                simeia.append(np.asarray(item.Coordinates.CoordList, dtype=np.float64).reshape(-1, 3))
+        if not simeia:
+            return None
+        p = np.concatenate(simeia)
+        m = np.eye(4) if e.ObjectPlacement is None else np.asarray(upl.get_local_placement(e.ObjectPlacement), float)
+        w = (p @ m[:3, :3].T + m[:3, 3]) * kl_m
+    except Exception:  # οτιδήποτε απρόβλεπτο: απλώς χωρίς προφίλτρο
+        return None
+    if not np.all(np.isfinite(w)):
+        return None
+    return np.concatenate([w.min(axis=0), w.max(axis=0)])
+
+
+def _domika_konta(domika: list[Any], koutia_kagkelon: list[NDArray[np.float64]], kl_m: float) -> list[Any]:
+    """Μόνο τα δομικά που πλησιάζουν (≤ 0,60 μ.) το κουτί κάποιου κάγκελου (#118, σημ. 2).
+
+    Το κουτί κάθε δομικού βγαίνει από τις κορυφές του, χωρίς τριγωνισμό· όσα δεν δίνουν κουτί κρατιούνται
+    πάντα. Οι ακτίνες (κάτω έως 0,50, πλάι 0,10) μένουν μέσα στο περιθώριο.
+    """
+    if not koutia_kagkelon:
+        return []
+    k = np.asarray(koutia_kagkelon)
+    kato, panw = k[:, :3] - _PERIOXI_M, k[:, 3:] + _PERIOXI_M
+    ap: list[Any] = []
+    for e in domika:
+        b = _kouti_xoris_trigonismo(e, kl_m) if getattr(e, "Representation", None) is not None else None
+        if b is None or bool(np.any(np.all((b[:3] <= panw) & (b[3:] >= kato), axis=1))):
+            ap.append(e)
+    return ap
+
+
 def _evrima(evrimata: list[dict[str, str]], kodikos: str, varytita: str, keimeno: str) -> None:
     evrimata.append({"kodikos": kodikos, "varytita": varytita, "keimeno": keimeno})
 
@@ -531,8 +584,12 @@ def _elegxos_kagkelou(
     return g
 
 
-def elegxos(ifc: Path, anatheorisi: str | None = None) -> Apotelesma:
-    """Διαβάζει το IFC και ελέγχει κάθε IfcRailing. Τίποτα δεν γράφεται εδώ."""
+def elegxos(ifc: Path, anatheorisi: str | None = None, *, ola_ta_domika: bool = False) -> Apotelesma:
+    """Διαβάζει το IFC και ελέγχει κάθε IfcRailing. Τίποτα δεν γράφεται εδώ.
+
+    Τριγωνίζονται μόνο τα δομικά έως 0,60 μ. από το κουτί κάποιου κάγκελου (#118)·
+    `ola_ta_domika=True` τριγωνίζει όλο το μοντέλο (για σύγκριση).
+    """
     import ifcopenshell.util.unit as uun
 
     ifc = Path(ifc)
@@ -545,7 +602,11 @@ def elegxos(ifc: Path, anatheorisi: str | None = None) -> Apotelesma:
     meri = [m for r in kagkela for m in _meri(r)]
     kagkela_ids = {int(e.id()) for e in [*kagkela, *meri]}
     domika = _domika(f, kagkela_ids)
-    plegmata = _plegmata(f, [*kagkela, *meri, *domika])
+    plegmata = _plegmata(f, [*kagkela, *meri])
+    if not ola_ta_domika:
+        koutia = [np.concatenate([v.min(axis=0), v.max(axis=0)]) for v, _t in plegmata.values()]
+        domika = _domika_konta(domika, koutia, kl_m)
+    plegmata.update(_plegmata(f, domika))
     aktines = _Aktines([plegmata[e.id()] for e in domika if e.id() in plegmata])
     ffl = {o.id(): z for o, z in orofoi_kosmou(f)}
     if not kagkela:

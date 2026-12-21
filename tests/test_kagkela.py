@@ -402,3 +402,111 @@ def test_aktines_perioxi_idio_apotelesma() -> None:
         assert kouti.epifaneia(x, y, 0.07) == ola.epifaneia(x, y, 0.07) == pytest.approx(0.0)
     assert _Aktines([]).perioxi(0, 0, 1, 1, 0, 1).tri.shape == (0, 3, 3)
     assert _Aktines([]).epifaneia(0.0, 0.0, 0.0) is None
+
+
+def _gyro(diadromi: Path, *, mm: bool = False, strofi: bool = False) -> Path:
+    """Κάγκελο σε πλάκα + μάρμαρο, και γύρω του: πλάκα από πάνω, τοίχος 0,80 στο πλάι (μακριά), εξώθηση (όχι πλέγμα),
+    «Metatopismeni» με κορυφές στο x + 20 που η τοποθέτησή της φέρνει κάτω από το κάγκελο.
+    `mm`: μονάδες χιλ. · `strofi`: όλα σχετικά με τοποθέτηση ορόφου στραμμένη 90° και μετατοπισμένη (φωλιασμένη)."""
+    k = 1000.0 if mm else 1.0
+    f = ifcopenshell.api.project.create_file(version="IFC4X3")
+    ergo = ifcopenshell.api.root.create_entity(f, ifc_class="IfcProject", name="KAG")
+    if mm:
+        ifcopenshell.api.unit.assign_unit(f)  # χιλιοστά
+    else:
+        ifcopenshell.api.unit.assign_unit(f, length={"is_metric": True, "raw": "METERS"})
+    model = ifcopenshell.api.context.add_context(f, context_type="Model")
+    soma = ifcopenshell.api.context.add_context(
+        f, context_type="Model", context_identifier="Body", target_view="MODEL_VIEW", parent=model
+    )
+    ktirio = ifcopenshell.api.root.create_entity(f, ifc_class="IfcBuilding", name="K")
+    orofos = ifcopenshell.api.root.create_entity(f, ifc_class="IfcBuildingStorey", name="01")
+    orofos.Elevation = 0.0
+    ifcopenshell.api.aggregate.assign_object(f, products=[ktirio], relating_object=ergo)
+    ifcopenshell.api.aggregate.assign_object(f, products=[orofos], relating_object=ktirio)
+    gonea = None
+    if strofi:  # στροφή 90° (x → y) και μετατόπιση (10, 5), σε μονάδες του έργου
+        axonas = f.create_entity(
+            "IfcAxis2Placement3D",
+            Location=f.create_entity("IfcCartesianPoint", Coordinates=(10.0 * k, 5.0 * k, 0.0)),
+            Axis=f.create_entity("IfcDirection", DirectionRatios=(0.0, 0.0, 1.0)),
+            RefDirection=f.create_entity("IfcDirection", DirectionRatios=(0.0, 1.0, 0.0)),
+        )
+        gonea = f.create_entity("IfcLocalPlacement", RelativePlacement=axonas)
+        orofos.ObjectPlacement = gonea
+
+    def thesi(e: Any, dx: float = 0.0) -> None:
+        """Τοποθέτηση σχετική με του ορόφου (φωλιασμένη), μετατόπιση dx μ. στους τοπικούς άξονες."""
+        axonas = f.create_entity(
+            "IfcAxis2Placement3D", Location=f.create_entity("IfcCartesianPoint", Coordinates=(dx * k, 0.0, 0.0))
+        )
+        e.ObjectPlacement = f.create_entity("IfcLocalPlacement", PlacementRelTo=gonea, RelativePlacement=axonas)
+
+    def stoixeio(klasi: str, onoma: str, koutia: list[Kouti], dx: float = 0.0, **kw: Any) -> Any:
+        e = ifcopenshell.api.root.create_entity(f, ifc_class=klasi, name=onoma, **kw)
+        ifcopenshell.api.spatial.assign_container(f, products=[e], relating_structure=orofos)
+        thesi(e, dx)
+        v, fa = _mesh(koutia)  # σε μέτρα· το add_mesh_representation τα γράφει στις μονάδες του έργου
+        rep = ifcopenshell.api.geometry.add_mesh_representation(f, context=soma, vertices=v, faces=fa)
+        ifcopenshell.api.geometry.assign_representation(f, product=e, representation=rep)
+        return e
+
+    stoixeio("IfcSlab", "Plaka", [(-1.0, -1.0, -0.2, 5.0, 2.0, 0.0)], predefined_type="FLOOR")
+    stoixeio("IfcCovering", "Marmaro", [(-1.0, 1.85, 0.0, 5.0, 2.0, 0.03)], predefined_type="COPING")
+    stoixeio("IfcSlab", "PlakaPanw", [(-1.0, -1.0, 2.8, 5.0, 2.0, 3.0)], predefined_type="FLOOR")
+    stoixeio("IfcWall", "ToixosMakria", [(-1.0, -1.0, 0.0, -0.8, 2.0, 1.0)])
+    stoixeio("IfcSlab", "Metatopismeni", [(19.0, 1.0, -0.1, 24.0, 2.5, -0.05)], dx=-20.0)
+    exothisi = ifcopenshell.api.root.create_entity(f, ifc_class="IfcWall", name="Exothisi")
+    ifcopenshell.api.spatial.assign_container(f, products=[exothisi], relating_structure=orofos)
+    thesi(exothisi, 30.0)
+    toixos = ifcopenshell.api.geometry.add_wall_representation(f, context=soma, length=1.0, height=1.0, thickness=0.2)
+    ifcopenshell.api.geometry.assign_representation(f, product=exothisi, representation=toixos)
+    stoixeio("IfcRailing", "K1", kagkelo(), predefined_type="GUARDRAIL")
+    p = diadromi / f"gyro_{int(mm)}{int(strofi)}.ifc"
+    f.write(str(p))
+    return p
+
+
+@pytest.mark.parametrize(("mm", "strofi"), [(False, False), (True, False), (False, True), (True, True)])
+def test_profiltro_koutiou_idio_me_ola(tmp_path: Path, mm: bool, strofi: bool) -> None:
+    """#118 σημ. 2: προφίλτρο κουτιού (σε μ. / χιλ., φωλιασμένη τοποθέτηση με στροφή) = ίδια bytes με όλα."""
+    import ifcopenshell.util.unit as uun
+
+    from pagonis_bim.kagkela.elegxos import _domika, _domika_konta, _kouti_xoris_trigonismo
+
+    p = _gyro(tmp_path, mm=mm, strofi=strofi)
+    f = ifcopenshell.open(str(p))
+    kl_m = float(uun.calculate_unit_scale(f, "LENGTHUNIT"))
+    kagkela: list[Any] = list(f.by_type("IfcRailing"))
+    domika = _domika(f, {int(r.id()) for r in kagkela})
+    kouti = _kouti_xoris_trigonismo(kagkela[0], kl_m)
+    assert kouti is not None
+    if strofi:  # x ↔ y με στροφή 90° και μετατόπιση (10, 5)
+        assert kouti[0] == pytest.approx(10.0 - 1.97) and kouti[1] == pytest.approx(5.0)
+    konta = sorted(e.Name for e in _domika_konta(domika, [kouti], kl_m))
+    assert konta == ["Exothisi", "Marmaro", "Metatopismeni", "Plaka"]  # η εξώθηση κρατιέται πάντα
+    a, b = elegxos(p), elegxos(p, ola_ta_domika=True)
+    assert a.periexomeno == b.periexomeno
+    assert a.dedomena["kagkela"][0]["epifaneia_z_m"] == pytest.approx(0.03)
+
+
+def test_kouti_xoris_trigonismo_asfales(tmp_path: Path) -> None:
+    """Τοποθέτηση που δεν είναι IfcLocalPlacement ή οποιοδήποτε σφάλμα ⇒ None (τριγωνίζεται πάντα)."""
+    from pagonis_bim.kagkela.elegxos import _domika_konta, _kouti_xoris_trigonismo
+
+    f = ifcopenshell.open(str(_gyro(tmp_path)))
+    plaka = next(e for e in f.by_type("IfcSlab") if e.Name == "PlakaPanw")
+    assert _kouti_xoris_trigonismo(plaka, 1.0) is not None
+    plaka.ObjectPlacement.PlacementRelTo = f.create_entity("IfcGridPlacement")
+    assert _kouti_xoris_trigonismo(plaka, 1.0) is None
+    assert _kouti_xoris_trigonismo(object(), 1.0) is None
+    assert _domika_konta([plaka], [], 1.0) == []  # κανένα κάγκελο ⇒ κανένα δομικό
+    assert _domika_konta([plaka], [__import__("numpy").zeros(6)], 1.0) == [plaka]
+
+
+def test_cli_ola_ta_domika(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    p = _gyro(tmp_path)
+    assert main(["kagkela", str(p), str(tmp_path / "a")]) == 0
+    assert main(["kagkela", str(p), str(tmp_path / "b"), "--ola-ta-domika"]) == 0
+    out = capsys.readouterr().out.splitlines()
+    assert out[0].split("sha256 ")[1].split()[0] == out[1].split("sha256 ")[1].split()[0]

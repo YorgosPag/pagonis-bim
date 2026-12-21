@@ -227,7 +227,7 @@ class _Aktines:
         self.ymax = self.tri[:, :, 1].max(axis=1) if len(self.tri) else np.zeros(0)
 
     def perioxi(self, x0: float, y0: float, x1: float, y1: float, z0: float, z1: float) -> "_Aktines":
-        """Μόνο τα τρίγωνα που τέμνουν το κουτί (x0..x1, y0..y1, z0..z1): ίδιο αποτέλεσμα, πολύ λιγότερα τρίγωνα."""
+        """Μόνο τα τρίγωνα που τέμνουν το κουτί: ίδιο αποτέλεσμα με λιγότερα τρίγωνα."""
         e = 1e-9
         if not len(self.tri):
             return self

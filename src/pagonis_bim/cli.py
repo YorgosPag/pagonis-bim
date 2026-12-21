@@ -10,7 +10,7 @@ koufomata <μοντέλο.ifc> <φάκελος εξόδου> [--anatheorisi P03]
 fotistika <μοντέλο.ifc> <φάκελος εξόδου> [--anatheorisi P03]                         (ΦΩΤ-02)
 fotismos <μοντέλο.ifc> <φάκελος εξόδου> [--fotometria φάκελος] [--katigoria 5.1.1] [--mf 0.8]  (ΦΩΤ-02 φ.2)
 keluphos <μοντέλο.ifc> <φάκελος εξόδου> [--anatheorisi P04]                          (ΘΚΕ-01)
-kagkela  <μοντέλο.ifc> <φάκελος εξόδου> [--anatheorisi P03]                          (ΚΑΓ-01)
+kagkela  <μοντέλο.ifc> <φάκελος εξόδου> [--anatheorisi P03] [--ola-ta-domika]  (ΚΑΓ-01)
 kagkela-pinakas <μοντέλο.ifc> <φάκελος εξόδου> [--anatheorisi P03]                   (ΚΑΓ-01, πίνακας)
 exostes  <μοντέλο.ifc> <φάκελος εξόδου> [--ola] [--elaxisto-paxos IfcSlab=μ --pigi-paxous "…"]
          [--diorthosi-paxos μ --pigi-paxous "…" --exodos-ifc <νέο.ifc> [--global-id …]]       (ΕΞΩ-ΓΕΩ-01)
@@ -428,7 +428,7 @@ def _fora(a: argparse.Namespace) -> int:
 
 def _kagkela(a: argparse.Namespace) -> int:
     try:
-        apotelesma = kagkela_elegxos(Path(a.ifc), a.anatheorisi)
+        apotelesma = kagkela_elegxos(Path(a.ifc), a.anatheorisi, ola_ta_domika=a.ola_ta_domika)
         grammena = kagkela_grapse(apotelesma, Path(a.exodos))
     except (OSError, ValueError) as e:
         print(f"✗ kagkela: {e}", file=sys.stderr)
@@ -747,6 +747,11 @@ def kataskevi_parser() -> argparse.ArgumentParser:
     kg.add_argument("ifc", help="το μοντέλο (.ifc)")
     kg.add_argument("exodos", help="φάκελος εξόδου (ποτέ κάτω από public)")
     kg.add_argument("--anatheorisi", help="π.χ. P04 (γράφεται στο pigi_ifc)")
+    kg.add_argument(
+        "--ola-ta-domika",
+        action="store_true",
+        help="τριγωνισμός όλων των δομικών (προεπιλογή: μόνο όροφος κάγκελου + ο από κάτω, #118)",
+    )
     kg.set_defaults(synartisi=_kagkela)
     kp = sub.add_parser("kagkela-pinakas", help="πίνακας κάγκελων για το συνεργείο → JSON / CSV / MD (ΚΑΓ-01)")
     kp.add_argument("ifc", help="το μοντέλο (.ifc)")

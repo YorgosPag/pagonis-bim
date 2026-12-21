@@ -219,6 +219,35 @@ class _Aktines:
         self.ymin = self.tri[:, :, 1].min(axis=1) if len(self.tri) else np.zeros(0)
         self.ymax = self.tri[:, :, 1].max(axis=1) if len(self.tri) else np.zeros(0)
 
+    def perioxi(self, simeia: list[tuple[float, float]], z: float) -> _Aktines:
+        """Μόνο τα τρίγωνα που μπορούν να απαντήσουν για αυτά τα σημεία στη στάθμη z (#118, σημ. 2).
+
+        Ίδιο αποτέλεσμα με το πλήρες σύνολο: κρατά ό,τι περνά το φίλτρο περιγράμματος του `epifaneia`
+        για κάποιο σημείο και έχει z μέσα στη ζώνη [z − βάθος ακτίνας, z + 2 χιλ.].
+        """
+        topiki = _Aktines.__new__(_Aktines)
+        if not len(self.tri) or not simeia:
+            topiki.tri = self.tri[:0]
+            topiki.xmin, topiki.xmax = self.xmin[:0], self.xmax[:0]
+            topiki.ymin, topiki.ymax = self.ymin[:0], self.ymax[:0]
+            return topiki
+        e = 1e-6
+        xs = [p[0] for p in simeia]
+        ys = [p[1] for p in simeia]
+        zt = self.tri[:, :, 2]
+        m = (
+            (self.xmin <= max(xs) + e)
+            & (self.xmax >= min(xs) - e)
+            & (self.ymin <= max(ys) + e)
+            & (self.ymax >= min(ys) - e)
+            & (zt.min(axis=1) <= z + 0.002 + e)
+            & (zt.max(axis=1) >= z - _VATHOS_AKTINAS - e)
+        )
+        topiki.tri = self.tri[m]
+        topiki.xmin, topiki.xmax = self.xmin[m], self.xmax[m]
+        topiki.ymin, topiki.ymax = self.ymin[m], self.ymax[m]
+        return topiki
+
     def epifaneia(self, x: float, y: float, z: float) -> float | None:
         """Το ψηλότερο z τριγώνου κάτω από (x, y) με z ≤ z + 2 χιλ. και όχι βαθύτερα από 0,50."""
         e = 1e-9
@@ -251,7 +280,11 @@ def _deigmata(k: _Kommati) -> list[tuple[float, float]]:
 def _epifaneies(aktines: _Aktines, k: _Kommati) -> list[float]:
     ap: list[float] = []
     ax, ay = k.axonas
-    for x, y in _deigmata(k):
+    deigmata = _deigmata(k)
+    # μόνο τα τρίγωνα γύρω από το κομμάτι (μαζί με τις πλάγιες δοκιμές ±10 εκ.), όχι όλο το μοντέλο
+    simeia = [(x - ay * s, y + ax * s) for x, y in deigmata for s in (0.0, _PLAGIA_M, -_PLAGIA_M)]
+    aktines = aktines.perioxi(simeia, k.zmin)
+    for x, y in deigmata:
         z = aktines.epifaneia(x, y, k.zmin)
         if z is None:  # κάγκελο στο πλάι της πλάκας: δοκιμή δεξιά / αριστερά
             plagies = [aktines.epifaneia(x - ay * s, y + ax * s, k.zmin) for s in (_PLAGIA_M, -_PLAGIA_M)]
@@ -347,6 +380,31 @@ def _domika(f: Any, kagkela_ids: set[int]) -> list[Any]:
     except RuntimeError:  # pragma: no cover - άλλο σχήμα
         ola = f.by_type("IfcBuildingElement")
     return [e for e in ola if e.id() not in kagkela_ids and not e.is_a("IfcRailing")]
+
+
+def _domika_konta(domika: list[Any], kagkela: list[Any], orofoi: list[Any]) -> list[Any]:
+    """Μόνο τα δομικά του ορόφου κάθε κάγκελου και του αμέσως κάτω ορόφου (#118, σημ. 2).
+
+    Η πλάκα / το μάρμαρο που πατά ένα κάγκελο ανήκει στον όροφό του ή (πλάκα οροφής) στον από κάτω.
+    Στοιχεία χωρίς όροφο κρατιούνται πάντα. Αν κάποιο κάγκελο δεν έχει όροφο, δεν περιορίζεται τίποτα.
+    `orofoi`: οι όροφοι κατά στάθμη (από κάτω προς τα πάνω).
+    """
+    thesi = {int(o.id()): i for i, o in enumerate(orofoi)}
+    krata: set[int] = set()
+    for r in kagkela:
+        o = orofos_tou(r)
+        if o is None or int(o.id()) not in thesi:
+            return domika
+        i = thesi[int(o.id())]
+        krata.add(int(o.id()))
+        if i > 0:
+            krata.add(int(orofoi[i - 1].id()))
+    ap: list[Any] = []
+    for e in domika:
+        o = orofos_tou(e)
+        if o is None or int(o.id()) in krata:
+            ap.append(e)
+    return ap
 
 
 def _evrima(evrimata: list[dict[str, str]], kodikos: str, varytita: str, keimeno: str) -> None:
@@ -499,8 +557,12 @@ def _elegxos_kagkelou(
     return g
 
 
-def elegxos(ifc: Path, anatheorisi: str | None = None) -> Apotelesma:
-    """Διαβάζει το IFC και ελέγχει κάθε IfcRailing. Τίποτα δεν γράφεται εδώ."""
+def elegxos(ifc: Path, anatheorisi: str | None = None, *, ola_ta_domika: bool = False) -> Apotelesma:
+    """Διαβάζει το IFC και ελέγχει κάθε IfcRailing. Τίποτα δεν γράφεται εδώ.
+
+    Τριγωνίζονται μόνο τα δομικά του ορόφου κάθε κάγκελου και του από κάτω (#118)·
+    `ola_ta_domika=True` τριγωνίζει όλο το μοντέλο (για σύγκριση).
+    """
     import ifcopenshell.util.unit as uun
 
     ifc = Path(ifc)
@@ -512,10 +574,13 @@ def elegxos(ifc: Path, anatheorisi: str | None = None) -> Apotelesma:
     kagkela: list[Any] = sorted(f.by_type("IfcRailing"), key=lambda e: str(e.GlobalId))
     meri = [m for r in kagkela for m in _meri(r)]
     kagkela_ids = {int(e.id()) for e in [*kagkela, *meri]}
+    orofoi = orofoi_kosmou(f)
     domika = _domika(f, kagkela_ids)
+    if not ola_ta_domika:
+        domika = _domika_konta(domika, kagkela, [o for o, _z in orofoi])
     plegmata = _plegmata(f, [*kagkela, *meri, *domika])
     aktines = _Aktines([plegmata[e.id()] for e in domika if e.id() in plegmata])
-    ffl = {o.id(): z for o, z in orofoi_kosmou(f)}
+    ffl = {o.id(): z for o, z in orofoi}
     if not kagkela:
         anafores.append("KAG-XORIS: το IFC δεν έχει IfcRailing")
     lista = [_elegxos_kagkelou(r, plegmata, aktines, ffl, kl_m) for r in kagkela]

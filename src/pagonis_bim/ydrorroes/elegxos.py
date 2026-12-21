@@ -12,6 +12,7 @@
 * ``DIK-KLISI`` (σφάλμα): οριζόντιο κομμάτι με κλίση κάτω από το ελάχιστο ή με κλίση μακριά από την κατακόρυφη.
 * ``DIK-PLAKA`` (σφάλμα): κατακόρυφο κομμάτι που περνά μέσα από πλάκα χωρίς άνοιγμα στο περίγραμμά του.
 * ``DIK-DIASTOLI`` (προειδοποίηση): όροφος με κατακόρυφη υδρορροή PVC χωρίς μούφα διαστολής (Εγχειρίδιο κτιρίου).
+* ``DIK-LOUKI-STILI`` (προειδοποίηση, ΥΔΡ-02 #186): η στήλη είναι πλατύτερη από το λούκι / κουτί που τη συναντά.
 * ``DIK-ANOIGMA`` (προειδοποίηση, ΥΔΡ-02 #186): κατακόρυφη υδρορροή που περνά μπροστά από ``IfcDoor`` / ``IfcWindow``.
 
 Τα όρια (κλίση, ανοχές) είναι τα ίδια με τη διόρθωση (``diorthosi``) και γράφονται στην αναφορά με την πηγή τους.
@@ -50,6 +51,7 @@ from .diorthosi import (
     _diatrisi,
     _komvos,
 )
+from .loukia import ANOXI_PLATOUS_M, stili_platyteri, typos_louk
 
 PROSARMOGEAS = "pagonis_bim.ydrorroes.elegxos 1.0"
 ARXEIO = "ydrorroes_elegxos.json"
@@ -581,7 +583,24 @@ def elegxos(ifc: Path, klisi: float = ELAXISTI_KLISI, anatheorisi: str | None = 
         if t.katakoryfo:
             continue
         k = _klisi(t, katakoryfa, korifes, klisi)
-        orizontia.append({"global_id": str(t.stoixeio.GlobalId), "onoma": t.stoixeio.Name, **k})
+        v_t, tr_t = pl[t.stoixeio.id()]
+        typos = typos_louk(v_t, tr_t, t.arxi, t.telos)
+        orizontia.append({"global_id": str(t.stoixeio.GlobalId), "onoma": t.stoixeio.Name, **k, "typos": typos})
+        for kat in katakoryfa:
+            if _aggizoun(korifes[t.stoixeio.id()], korifes[kat.stoixeio.id()]):
+                pl_ = stili_platyteri(v_t, korifes[kat.stoixeio.id()], t.w)
+                if pl_ is not None:
+                    euremata.append(
+                        _eurima(
+                            "DIK-LOUKI-STILI",
+                            "proeidopoiisi",
+                            [t.stoixeio, kat.stoixeio],
+                            f"η στήλη είναι {_r(1000 * pl_, 0):g} χιλ. πλατύτερη από το "
+                            + ("ανοιχτό λούκι" if typos == "anoixto" else "κλειστό κουτί"),
+                            typos=typos,
+                            platos_perissotero_m=_r(pl_, 4),
+                        )
+                    )
         if not k["entos"] or k["pros_katakoryfi"] is False:
             aitia = (
                 f"κλίση {k['klisi_pct']} % < {_r(100 * klisi, 3)} %"
@@ -673,6 +692,7 @@ def elegxos(ifc: Path, klisi: float = ELAXISTI_KLISI, anatheorisi: str | None = 
             "anatheorisi": anatheorisi,
         },
         "parametroi": {
+            "anoxi_platous_louki_stilis_m": ANOXI_PLATOUS_M,
             "elaxisti_klisi": klisi,
             "pigi_klisis": PIGI_KLISIS,
             "anoxi_epafis_m": ANOXI_EPAFIS,

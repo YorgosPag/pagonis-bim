@@ -31,6 +31,7 @@
     "esoxi_gonias_m": {"type": "number"},
     "pigi_diastolis": {"type": "string"},
     "bathos_mprosta_anoigmatos_m": {"type": "number", "exclusiveMinimum": 0},
+    "anoxi_platous_louki_stilis_m": {"type": "number", "exclusiveMinimum": 0},
     "megisto_bathos_koufomatos_m": {"type": "number", "exclusiveMinimum": 0},
     "emveleia_merous_m": {"type": "number", "exclusiveMinimum": 0},
     "protereotita_meron": {"type": "array", "items": {"type": "string"}},
@@ -68,7 +69,8 @@
      "klisi_pct": {"type": "number", "minimum": 0},
      "pros_katakoryfi": {"type": ["boolean", "null"]},
      "mikos_m": {"type": "number", "minimum": 0},
-     "entos": {"type": "boolean"}
+     "entos": {"type": "boolean"},
+     "typos": {"enum": ["anoixto", "kleisto"]}
     }
    }
   },
@@ -78,13 +80,15 @@
     "type": "object",
     "required": ["kodikos", "varytita", "stoixeia", "onomata", "perigrafi"],
     "properties": {
-     "kodikos": {"enum": ["DIK-ASYNDETO", "DIK-SYSTIMA", "DIK-GONIA", "DIK-ENOSI", "DIK-KLISI", "DIK-PLAKA", "DIK-DIASTOLI", "DIK-STILI-KENO", "DIK-STILI-AKRO", "DIK-ETICS-MESA", "DIK-ETICS-APOSTASI", "DIK-ANOIGMA"]},
+     "kodikos": {"enum": ["DIK-ASYNDETO", "DIK-SYSTIMA", "DIK-GONIA", "DIK-ENOSI", "DIK-KLISI", "DIK-PLAKA", "DIK-DIASTOLI", "DIK-STILI-KENO", "DIK-STILI-AKRO", "DIK-ETICS-MESA", "DIK-ETICS-APOSTASI", "DIK-ANOIGMA", "DIK-LOUKI-STILI"]},
      "varytita": {"enum": ["sfalma", "proeidopoiisi"]},
      "stoixeia": {"type": "array", "items": {"type": "string"}},
      "onomata": {"type": "array", "items": {"type": "string"}},
      "perigrafi": {"type": "string"},
      "gonia_moires": {"type": "number"},
      "klisi_pct": {"type": "number"},
+     "typos": {"enum": ["anoixto", "kleisto"]},
+     "platos_perissotero_m": {"type": "number", "exclusiveMinimum": 0},
      "z_m": {"type": "array", "items": {"type": "number"}},
      "apostasi_m": {"type": "number"},
      "kenos_m": {"type": "number", "minimum": 0},

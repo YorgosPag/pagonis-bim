@@ -7,6 +7,8 @@ import sys
 from pathlib import Path
 from typing import Any
 
+import ifcopenshell
+
 from ..kagkela.orthostates import AKRI_MIN_M, arxeio_anaforas, orthostates
 
 ONOMA = "kagkela-orthostates"
@@ -42,7 +44,7 @@ def trexe(a: argparse.Namespace) -> int:
         )
         anafora = arxeio_anaforas(apotelesma.arxeio)
         anafora.write_bytes(apotelesma.periexomeno)
-    except (OSError, ValueError) as e:
+    except (OSError, ValueError, ifcopenshell.Error) as e:
         print(f"✗ kagkela-orthostates: {e}", file=sys.stderr)
         return 2
     d = apotelesma.anafora

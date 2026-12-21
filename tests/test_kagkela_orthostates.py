@@ -359,3 +359,8 @@ def test_cli(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     assert main(["kagkela-orthostates", str(eis), str(neo), "--force", "--akri", "0.12", "--xoris-metakinisi"]) == 0
     assert main(["kagkela-orthostates", str(eis), str(neo), "--force", "--os-tin-plaka"]) == 0
     assert json.loads(arxeio_anaforas(neo).read_text(encoding="utf-8"))["oria"]["kopsimo"] == "plaka"
+    oxi_ifc = tmp_path / "oxi.ifc"
+    oxi_ifc.write_text("δεν είναι IFC", encoding="utf-8")
+    capsys.readouterr()
+    assert main(["kagkela-orthostates", str(oxi_ifc), str(tmp_path / "n2.ifc")]) == 2  # όχι traceback
+    assert "✗ kagkela-orthostates" in capsys.readouterr().err

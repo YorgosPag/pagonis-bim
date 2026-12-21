@@ -99,7 +99,7 @@
           "ektos": {"type": "boolean"},
           "ip": {"$ref": "#/$defs/keimeno"},
           "ik": {"$ref": "#/$defs/keimeno"},
-          "katastasi": {"enum": ["xoris_geometria", "xoris_forea", "xoris_esoxi", "me_esoxi", "me_esoxi_kai_thiki"]}
+          "katastasi": {"enum": ["xoris_geometria", "xoris_forea", "xoris_typo", "oxi_xoneuto", "xoris_esoxi", "me_esoxi", "me_esoxi_kai_thiki"]}
         }
       }
     },

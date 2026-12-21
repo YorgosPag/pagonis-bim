@@ -8,7 +8,8 @@
 * ``XWNEYTO_XWRIS_THIKI`` (σφάλμα): καμία θήκη σκυροδέτησης (``IfcJunctionBox`` / ``IfcDiscreteAccessory``) με
   γεωμετρία μέσα στην πλάκα, πάνω από το φωτιστικό.
 * ``TYPOS_STIRIKSIS_LEIPEI`` (προειδοποίηση): φωτιστικό κάτω από πλάκα χωρίς ``LightFixtureMountingType``·
-  οι έλεγχοι οπής / θήκης γίνονται μόνο για ``RECESSED``.
+  οι έλεγχοι οπής / θήκης γίνονται μόνο για ``RECESSED``. Ο φορέας (και από αυτόν ``eidos``, ``ektos``, IP / IK)
+  βρίσκεται για κάθε τύπο στήριξης· ``katastasi`` = ``oxi_xoneuto`` (άλλος τύπος) ή ``xoris_typo`` (χωρίς τύπο).
 * ``THIKI_DEN_XWRAEI`` (σφάλμα): η θήκη μπαίνει στην πλάκα βαθύτερα από πάχος − επικάλυψη άνω οπλισμού.
 * ``IP_LEIPEI`` / ``IP_XAMHLO`` / ``IK_LEIPEI`` (προειδοποίηση): φωτιστικό εξωτερικού χώρου (φορέας εξώστης /
   στέγαστρο ή ``IsExternal``) χωρίς IP, με IP κάτω από IP44 (EN 60529) ή χωρίς IK (EN 62262).
@@ -192,12 +193,15 @@ def _grammi(
     ik = str(hl["IK_Code"]) if hl.get("IK_Code") else None
     typos = psets.get("Pset_LightFixtureTypeCommon", {}).get("LightFixtureMountingType")
     typos_k = str(typos).upper() if typos else None
-    f = None if k is None or typos_k != "RECESSED" else _foreas(k, plakes)
+    # ο φορέας βρίσκεται πάντα (μία φορά), όποιος κι αν είναι ο τύπος στήριξης: από αυτόν βγαίνουν eidos / foreas /
+    # ektos (και τα IP / IK). Μόνο οι έλεγχοι οπής και θήκης γίνονται για RECESSED.
+    f = None if k is None else _foreas(k, plakes)
+    xoneuto = typos_k == "RECESSED"
     esoxi = thiki = None
     vathos = None
     ev: list[tuple[str, str]] = []
     eidos = None if f is None else eidos_forea(f[0])
-    if typos_k is None and k is not None and _foreas(k, plakes) is not None:
+    if typos_k is None and f is not None:
         ev.append(
             (
                 "TYPOS_STIRIKSIS_LEIPEI",
@@ -205,7 +209,7 @@ def _grammi(
                 "δεν ελέγχθηκε ως χωνευτό (να οριστεί RECESSED για έλεγχο οπής / θήκης)",
             )
         )
-    if f is not None and k is not None:
+    if xoneuto and f is not None and k is not None:
         p, pk = f
         paxos = float(pk[1][2] - pk[0][2])
         esoxi = _esoxi(k, p, koutia)
@@ -238,6 +242,10 @@ def _grammi(
         katastasi = "xoris_geometria"
     elif f is None:
         katastasi = "xoris_forea"
+    elif typos_k is None:
+        katastasi = "xoris_typo"  # κάτω από πλάκα, χωρίς LightFixtureMountingType: δεν ελέγχθηκε ως χωνευτό
+    elif not xoneuto:
+        katastasi = "oxi_xoneuto"  # SURFACE / SUSPENDED / …: οπή και θήκη δεν αφορούν
     elif esoxi is not None and thiki is not None:
         katastasi = "me_esoxi_kai_thiki"
     else:

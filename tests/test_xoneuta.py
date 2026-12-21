@@ -243,4 +243,38 @@ def test_typos_stiriksis_leipei_eidopoiisi_xwris_sfalma(tmp_path: Path) -> None:
         "IfcLightFixture", "ΣΠΟΤ_ΕΠΙΦΑΝΕΙΑΣ", SPOT, Pset_LightFixtureTypeCommon={"LightFixtureMountingType": "SURFACE"}
     )
     a = exagogi(m.grapse(tmp_path), "P04")
-    assert _kodikoi(a) == ["TYPOS_STIRIKSIS_LEIPEI"]
+    d = a.dedomena
+    assert epikyrosi(d) == []
+    # κανένα σφάλμα οπής / θήκης· IP και IK λείπουν και στα δύο (φορέας εξώστης ⇒ εξωτερικός χώρος, #106)
+    assert _kodikoi(a) == ["IP_LEIPEI", "IP_LEIPEI", "IK_LEIPEI", "IK_LEIPEI", "TYPOS_STIRIKSIS_LEIPEI"]
+    ana = {(e["kodikos"], e["onoma"]) for e in d["evrimata"]}
+    for onoma in ("ΣΠΟΤ_ΑΓΝΩΣΤΟ", "ΣΠΟΤ_ΕΠΙΦΑΝΕΙΑΣ"):
+        assert ("IP_LEIPEI", onoma) in ana and ("IK_LEIPEI", onoma) in ana
+    assert ("TYPOS_STIRIKSIS_LEIPEI", "ΣΠΟΤ_ΑΓΝΩΣΤΟ") in ana
+    assert all(e["varytita"] == "proeidopoiisi" for e in d["evrimata"])
+    g = {x["onoma"]: x for x in d["fotistika"]}
+    plaka = g["ΣΠΟΤ_ΑΓΝΩΣΤΟ"]["foreas"]["global_id"]
+    for onoma, katastasi in (("ΣΠΟΤ_ΑΓΝΩΣΤΟ", "xoris_typo"), ("ΣΠΟΤ_ΕΠΙΦΑΝΕΙΑΣ", "oxi_xoneuto")):
+        x = g[onoma]
+        assert (x["katastasi"], x["ektos"], x["esoxi"], x["thiki"]) == (katastasi, True, None, None)
+        assert x["foreas"]["global_id"] == plaka
+        assert (x["foreas"]["onoma"], x["foreas"]["eidos"]) == ("ΠΛΑΚΑ_ΕΞΩΣΤΗ_1", "exostis")
+        assert x["foreas"]["paxos_m"] == pytest.approx(0.2)
+    assert (d["synopsi"]["me_forea"], d["synopsi"]["me_esoxi"], d["synopsi"]["me_thiki"]) == (2, 0, 0)
+
+
+def test_epifaneias_me_ip_ik_kato_apo_stegastro(tmp_path: Path) -> None:
+    """SURFACE με IP / IK: φορέας στέγαστρο, εξωτερικό, κανένα εύρημα."""
+    m = Ifc()
+    m.stoixeio("IfcSlab", "ΣΤΕΓΑΣΤΡΟ", PLAKA)
+    m.stoixeio(
+        "IfcLightFixture",
+        "ΑΠΛΙΚΑ",
+        SPOT,
+        Pset_LightFixtureTypeCommon={"LightFixtureMountingType": "SURFACE"},
+        **IP_IK,
+    )
+    d = exagogi(m.grapse(tmp_path)).dedomena
+    assert d["evrimata"] == []
+    x = d["fotistika"][0]
+    assert (x["katastasi"], x["ektos"], x["foreas"]["eidos"]) == ("oxi_xoneuto", True, "stegastro")

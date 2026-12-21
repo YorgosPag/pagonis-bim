@@ -165,7 +165,7 @@ Draft 2020-12 (`sxhmata/`), έκδοση **`ekdosi_ylikon`** κατά Semantic V
 
 ### Χωνευτά φωτιστικά: διάγνωση (ΦΩΤ-ΧΩΝ-01, βήμα 1)
 
-`pagonis_bim.fotistika.xoneuta.exagogi(ifc)` → `xoneuta.json` (σχήμα, sha256) + `xoneuta.md`. Για κάθε `IfcLightFixture`: φορέας από πάνω (`IfcSlab`: εξώστης / στέγαστρο / πλάκα, πάχος), εσοχή (`IfcRelVoidsElement` με `IfcOpeningElement` / `IfcVoidingFeature`), θήκη σκυροδέτησης (`IfcJunctionBox` / `IfcDiscreteAccessory`) και βάθος της. Ευρήματα: `XWNEYTO_XWRIS_ESOXH`, `XWNEYTO_XWRIS_THIKI`, `THIKI_DEN_XWRAEI` (βάθος > πάχος − επικάλυψη 40 mm, EN 1992-1-1 §4.4.1, XC4) και, για εξωτερικούς χώρους, `IP_LEIPEI` / `IP_XAMHLO` (< IP44, EN 60529) / `IK_LEIPEI` (EN 62262). Μόνο διάγνωση: η διόρθωση του μοντέλου είναι του Claude (`vendor/claude_bim/`).
+`pagonis_bim.fotistika.xoneuta.exagogi(ifc)` → `xoneuta.json` (σχήμα, sha256) + `xoneuta.md`. Για κάθε `IfcLightFixture`: φορέας από πάνω (`IfcSlab`: εξώστης / στέγαστρο / πλάκα, πάχος), εσοχή (`IfcRelVoidsElement` με `IfcOpeningElement` / `IfcVoidingFeature`), θήκη σκυροδέτησης (`IfcJunctionBox` / `IfcDiscreteAccessory`) και βάθος της. Ευρήματα: `XWNEYTO_XWRIS_ESOXH`, `XWNEYTO_XWRIS_THIKI`, `THIKI_DEN_XWRAEI` (βάθος > πάχος − επικάλυψη 40 mm, EN 1992-1-1 §4.4.1, XC4) και, για εξωτερικούς χώρους, `IP_LEIPEI` / `IP_XAMHLO` (< IP44, EN 60529) / `IK_LEIPEI` (EN 62262). Ο φορέας (και από αυτόν εξωτερικός χώρος και IP / IK) βρίσκεται για κάθε τύπο στήριξης· οπή και θήκη ελέγχονται μόνο για `LightFixtureMountingType = RECESSED` (`katastasi` `oxi_xoneuto` για άλλο τύπο, `xoris_typo` + προειδοποίηση `TYPOS_STIRIKSIS_LEIPEI` χωρίς τύπο). Μόνο διάγνωση: η διόρθωση του μοντέλου είναι του Claude (`vendor/claude_bim/`).
 
 ### Φωτισμός εξωστών (ΦΩΤ-02, φάση 2, EN 12464-2)
 

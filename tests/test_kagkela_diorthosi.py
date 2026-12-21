@@ -1,4 +1,5 @@
-"""ΚΑΓ-01 διόρθωση: κάτω ράβδος με καθαρό κενό 2–3 εκ., σε νέο IFC (συνθετικό μοντέλο, mesh όπως από το C4D)."""
+"""ΚΑΓ-01 διόρθωση: κάτω ράβδος με καθαρό κενό 2–10 εκ. (στόχος 4 εκ.), σε νέο IFC
+(συνθετικό μοντέλο, mesh όπως από το C4D)."""
 
 from __future__ import annotations
 
@@ -143,11 +144,11 @@ def test_kato_ravdos_sto_marmaro_anevainei_2_5_ek(tmp_path: Path) -> None:
     g = ap.anafora["kagkela"][0]
     assert g["energeia"] == "diorthothike"
     assert g["keno_prin_m"] == pytest.approx(0.0)
-    assert g["dz_m"] == pytest.approx(0.025)
-    assert g["keno_meta_m"] == pytest.approx(0.025)
-    assert g["kato_ravdos_z_meta_m"] == pytest.approx(0.055)
+    assert g["dz_m"] == pytest.approx(0.04)
+    assert g["keno_meta_m"] == pytest.approx(0.04)
+    assert g["kato_ravdos_z_meta_m"] == pytest.approx(0.07)
     meta = elegxos(ap.arxeio).dedomena["kagkela"][0]
-    assert meta["kato_keno_min_m"] == pytest.approx(0.025)
+    assert meta["kato_keno_min_m"] == pytest.approx(0.04)
     assert meta["ypsos_m"] == pytest.approx(prin["ypsos_m"])  # κουπαστή και ύψος ίδια (Κ-060)
     assert "KAG-KATO-AKOUMPA" not in {e["kodikos"] for e in meta["evrimata"]}
     # μέρη: κουπαστή, κάτω ράβδος, κάγκελα (κοντύτερα κατά 2,5 εκ.)
@@ -155,7 +156,7 @@ def test_kato_ravdos_sto_marmaro_anevainei_2_5_ek(tmp_path: Path) -> None:
     assert eidi.count("HANDRAIL") == 1 and eidi.count("BOTTOMRAIL") == 1
     assert eidi.count("BALUSTER") == len(g["meri"]) - 2
     kagk = [m for m in g["meri"] if m["eidos"] == "BALUSTER"]
-    assert all(m["allagi"] == "kato_akri" and m["ypsos_meta_m"] == pytest.approx(0.945) for m in kagk)
+    assert all(m["allagi"] == "kato_akri" and m["ypsos_meta_m"] == pytest.approx(0.93) for m in kagk)
     f = ifcopenshell.open(str(ap.arxeio))
     r = f.by_type("IfcRailing")[0]
     assert r.GlobalId == g["global_id"] and r.Representation is None
@@ -167,7 +168,7 @@ def test_kato_ravdos_sto_marmaro_anevainei_2_5_ek(tmp_path: Path) -> None:
 
 
 def test_ntetermistiko(tmp_path: Path) -> None:
-    eis = ftiaxe(tmp_path, {"K1": kagkelo(), "K2": kagkelo(z_kato=0.08)})
+    eis = ftiaxe(tmp_path, {"K1": kagkelo(), "K2": kagkelo(z_kato=0.15)})
     a = diorthosi(eis, tmp_path / "a.ifc")
     b = diorthosi(eis, tmp_path / "b.ifc")
     assert (tmp_path / "a.ifc").read_bytes() == (tmp_path / "b.ifc").read_bytes()
@@ -184,13 +185,13 @@ def test_ntetermistiko(tmp_path: Path) -> None:
 
 
 def test_megalo_keno_katevainei(tmp_path: Path) -> None:
-    g, _ = _ena(tmp_path, kagkelo(z_kato=0.10))
+    g, _ = _ena(tmp_path, kagkelo(z_kato=0.20))
     assert g["energeia"] == "diorthothike"
-    assert g["keno_prin_m"] == pytest.approx(0.07)
-    assert g["dz_m"] == pytest.approx(-0.045)
-    assert g["keno_meta_m"] == pytest.approx(0.025)
+    assert g["keno_prin_m"] == pytest.approx(0.17)
+    assert g["dz_m"] == pytest.approx(-0.13)
+    assert g["keno_meta_m"] == pytest.approx(0.04)
     kagk = [m for m in g["meri"] if m["eidos"] == "BALUSTER"]
-    assert all(m["ypsos_meta_m"] == pytest.approx(0.945) for m in kagk)
+    assert all(m["ypsos_meta_m"] == pytest.approx(0.93) for m in kagk)
 
 
 def test_entos_orion_xoris_allagi(tmp_path: Path) -> None:
@@ -221,8 +222,8 @@ def test_parakampsi(tmp_path: Path, koutia: list[Kouti], kw: dict[str, Any], ait
 def test_xiliosta_kai_metakinimeni_thesi(tmp_path: Path) -> None:
     g, _ = _ena(tmp_path, kagkelo(), mm=True, thesi=(1.0, 1.95, 0.03))
     assert g["energeia"] == "diorthothike"
-    assert g["keno_meta_m"] == pytest.approx(0.025)
-    assert g["dz_m"] == pytest.approx(0.025)
+    assert g["keno_meta_m"] == pytest.approx(0.04)
+    assert g["dz_m"] == pytest.approx(0.04)
 
 
 def test_oxi_epikalypsi_eisodou_kai_oria(tmp_path: Path) -> None:
@@ -230,7 +231,7 @@ def test_oxi_epikalypsi_eisodou_kai_oria(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="νέο αρχείο"):
         diorthosi(eis, eis)
     with pytest.raises(ValueError, match="κενό"):
-        diorthosi(eis, tmp_path / "neo.ifc", keno=0.05)
+        diorthosi(eis, tmp_path / "neo.ifc", keno=0.15)
     with pytest.raises(FileNotFoundError):
         diorthosi(tmp_path / "den_yparxei.ifc", tmp_path / "neo.ifc")
 
@@ -300,7 +301,7 @@ def test_gonia_falt_kai_koinos_orthostatis(tmp_path: Path) -> None:
     # μόνο ένας ορθοστάτης στη γωνία, και των δύο το κενό 2,5 εκ.
     posts = [m for g in (g1, g2) for m in g["meri"] if m["eidos"] == "POST"]
     assert len(posts) == 1
-    assert g1["keno_meta_m"] == pytest.approx(0.025) and g2["keno_meta_m"] == pytest.approx(0.025)
+    assert g1["keno_meta_m"] == pytest.approx(0.04) and g2["keno_meta_m"] == pytest.approx(0.04)
     # οι ράβδοι δεν επικαλύπτονται πια και κλείνουν τη γωνία (εξωτερική ακμή στο 3,00)
     f = ifcopenshell.open(str(ap.arxeio))
     for eidos in ("HANDRAIL", "BOTTOMRAIL"):
@@ -341,3 +342,12 @@ def test_plirosi_einai_ifcplate(tmp_path: Path) -> None:
     e = f.by_guid(pl["global_id"])
     assert e.is_a("IfcPlate") and e.PredefinedType == "USERDEFINED" and e.ObjectType == "INFILL"
     assert e.Decomposes[0].RelatingObject.is_a("IfcRailing")
+
+
+@pytest.mark.parametrize("z_kato", [0.03, 0.20])
+def test_meta_ti_diorthosi_o_elegxos_den_vgazei_kato_evrima(tmp_path: Path, z_kato: float) -> None:
+    """Κοινές σταθερές κενού: ό,τι διορθώνεται δεν βγάζει πια εύρημα κάτω κενού στον έλεγχο."""
+    g, neo = _ena(tmp_path, kagkelo(z_kato=z_kato))
+    assert g["energeia"] == "diorthothike"
+    meta = elegxos(neo).dedomena["kagkela"][0]
+    assert not [e for e in meta["evrimata"] if e["kodikos"].startswith("KAG-KATO")]

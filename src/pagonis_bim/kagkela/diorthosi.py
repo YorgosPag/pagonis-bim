@@ -44,6 +44,8 @@ from ..dedomena3d.stathmes import orofos_tou
 from ..toixoi.xorismos import Apotelesma, _guid, _sha, kommatia
 from .elegxos import (
     _ORTHOSTATIS_MIN,
+    KATO_SYSTASI_M,
+    KENO_KATO_STOXOS_M,
     _Aktines,
     _domika,
     _epifaneies,
@@ -55,8 +57,8 @@ from .elegxos import (
 from .elegxos import elegxos as kagkela_elegxos
 
 PROSARMOGEAS = "pagonis_bim.kagkela.diorthosi 1.1"
-KENO_STOXOS_M = 0.025  # ΚΑΓ-01 διόρθωση: καθαρό κενό κάτω ράβδου (εντολή συντονισμού 20/12/2026: 2–3 εκ.)
-KENO_ORIA_M = (0.02, 0.03)
+KENO_STOXOS_M = KENO_KATO_STOXOS_M  # ΚΑΓ-01: ενιαία τιμή στόχος 4 εκ. (απόφαση συντονιστή 21/12/2026)
+KENO_ORIA_M = KATO_SYSTASI_M
 _EPAFI_M = 0.002  # κομμάτια σε απόσταση έως 2 χιλ. ακουμπούν
 _ELAXISTO_M = 0.01  # κανένα κομμάτι δεν κονταίνει κάτω από 1 εκ.
 _SYGKOLLISI_M = 1e-4

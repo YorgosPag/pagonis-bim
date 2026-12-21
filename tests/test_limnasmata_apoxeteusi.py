@@ -123,3 +123,14 @@ def test_ifc_sxara_yperxeilistis_porta(tmp_path: Path) -> None:
     psilo = exagogi(_exostis_ifc(basi, tmp_path / "psilo.ifc", 0.05)).dedomena
     ev = [e for e in psilo["evrimata"] if e["eidos"] == "yperxeilistis_psila"]
     assert len(ev) == 1 and ev[0]["ypsos_mm"] == 20.0 and epikyrosi(psilo) == []
+
+
+def test_yperxeilistis_ellinika_me_tono() -> None:
+    from types import SimpleNamespace
+
+    from pagonis_bim.limnasmata.exagogi import _yperxeilistis
+
+    for t in ("Υπερχειλιστής", "ΥΠΕΡΧΕΙΛΙΣΤΗΣ", "υπερχειλιστης", "Emergency overflow"):
+        assert _yperxeilistis(SimpleNamespace(ObjectType=t, PredefinedType="USERDEFINED")), t
+    assert not _yperxeilistis(SimpleNamespace(ObjectType="Σχάρα", PredefinedType="USERDEFINED"))
+    assert not _yperxeilistis(SimpleNamespace(ObjectType="Υπερχειλιστής", PredefinedType="ROOFDRAIN"))

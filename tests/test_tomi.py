@@ -24,6 +24,7 @@ import ifcopenshell.api.pset
 import ifcopenshell.api.root
 import ifcopenshell.api.spatial
 import ifcopenshell.api.unit
+import ifcopenshell.util.representation
 import numpy as np
 import pytest
 from shapely.geometry import MultiPolygon, Polygon, box
@@ -167,7 +168,7 @@ def test_dxf_periexomeno(ifc: Path) -> None:
     ypoloipa = {layer.dxf.name for layer in doc.layers} - {"0", "Defpoints"}
     assert ypoloipa == xrisimopoiimena  # κανένα άδειο layer
     for e in msp.query("LWPOLYLINE"):
-        assert e.closed or e.dxf.layer == "A-ANNO-ELEV"
+        assert e.closed or e.dxf.layer in {"A-ANNO-ELEV", "A-SECT-MBND"}  # στάθμες, γραμμές «πίσω»
         assert e.dxf.get("color", 256) == 256  # ByLayer
     layers_hatch = {h.dxf.layer for h in msp.query("HATCH")}
     assert layers_hatch == {"A-WALL-PATT", "S-COLS-PATT", "S-SLAB-PATT"}
@@ -369,12 +370,36 @@ def _metallaxeis(d: dict[str, Any]) -> list[Callable[[dict[str, Any]], None]]:
         next(iter(x["stoixeia"].values()))["gemisma"] = "roz"
 
     def ekdosi(x: dict[str, Any]) -> None:
-        x["ekdosi_sxhmatos"] = 2
+        x["ekdosi_sxhmatos"] = 1
+
+    def kakia_anatheorisi(x: dict[str, Any]) -> None:
+        x["katastasi"]["anatheorisi"] = "C01"
+
+    def dimosieumeno(x: dict[str, Any]) -> None:
+        x["katastasi"]["kodikos"] = "A1"
+
+    def xoris_piso(x: dict[str, Any]) -> None:
+        del x["piso"]
+
+    def allo_layer_piso(x: dict[str, Any]) -> None:
+        x["piso"]["layer"] = "A-WALL-EXTR"
 
     def arnitiko_emvado(x: dict[str, Any]) -> None:
         next(iter(x["stoixeia"].values()))["emvado_tomis_m2"] = -1
 
-    return [xoris_kleidi, kakos_sha, kakos_typos, agnosto_pedio, kakos_gemisma, ekdosi, arnitiko_emvado]
+    return [
+        xoris_kleidi,
+        kakos_sha,
+        kakos_typos,
+        agnosto_pedio,
+        kakos_gemisma,
+        ekdosi,
+        arnitiko_emvado,
+        kakia_anatheorisi,
+        dimosieumeno,
+        xoris_piso,
+        allo_layer_piso,
+    ]
 
 
 def test_sxhma_apotelesmatos_metallaxeis(ifc: Path) -> None:
@@ -401,7 +426,7 @@ def test_sxhma_orismou_metallaxeis() -> None:
 def test_apotelesma_pou_den_ikanopoiei_to_sxhma_den_grafetai(ifc: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     from pagonis_bim.tomi import tomi as modulo
 
-    monkeypatch.setattr(modulo, "EKDOSI_SXHMATOS", 2)
+    monkeypatch.setattr(modulo, "EKDOSI_SXHMATOS", 3)
     with pytest.raises(ValueError, match="σχήμα"):
         tome(ifc, ORISMOS)
 
@@ -611,3 +636,134 @@ def test_cli_lathi_dinoun_2(args: list[str], ifc: Path, tmp_path: Path, capsys: 
     seira = [antikatastasi.get(a, a) for a in args]
     assert cli.main(["tomi", *seira]) == 2
     assert "✗ tomi" in capsys.readouterr().err
+
+
+# ---- ΤΟΜ-02.2: ό,τι φαίνεται πίσω από την τομή (A-SECT-MBND) ------------------------------------------------------
+
+
+def _ftiaxe_ifc_piso(diadromi: Path) -> Path:
+    """Το συνθετικό μοντέλο + τέσσερα «κουτιά» γύρω από το επίπεδο x = 2 (n = +x: φαίνεται το x < 2)."""
+    f = ifcopenshell.open(str(ftiaxe_ifc(diadromi.with_name("vasi.ifc"))))
+    ctx = ifcopenshell.util.representation.get_context(f, "Model", "Body", "MODEL_VIEW")
+    orofos = f.by_type("IfcBuildingStorey")[0]
+    for onoma, x, y, z, dx, dy, dz in (
+        ("Piso", -3.0, 5.0, 0.0, 0.3, 0.3, 2.0),  # πίσω, μέσα στο βάθος 5 ⇒ φαίνεται (x τομής 5…5,3)
+        ("Makria", -20.0, 6.0, 0.0, 0.3, 0.3, 2.0),  # πίσω, πέρα από το βάθος ⇒ όχι (6…6,3)
+        ("Brosta", 4.0, 7.0, 0.0, 0.3, 0.3, 2.0),  # μπροστά από το επίπεδο ⇒ όχι (7…7,3)
+        ("Kryfo", -1.0, 1.1, 0.5, 0.2, 0.2, 0.5),  # πίσω από το υποστύλωμα ⇒ κρυμμένο (1,1…1,3)
+    ):
+        e = ifcopenshell.api.root.create_entity(f, ifc_class="IfcColumn", name=onoma, predefined_type="COLUMN")
+        ifcopenshell.api.spatial.assign_container(f, products=[e], relating_structure=orofos)
+        _kouti(f, ctx, e, x, y, z, dx, dy, dz)
+        _ylika(f, f"Σκυρόδεμα {onoma}", "concrete", e)
+    f.write(str(diadromi))
+    return diadromi
+
+
+@pytest.fixture(scope="module")
+def ifc_piso(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    return _ftiaxe_ifc_piso(tmp_path_factory.mktemp("tomi_piso") / "piso.ifc")
+
+
+def _akmes(ap: Any) -> list[list[tuple[float, float]]]:
+    doc = ezdxf.read(__import__("io").StringIO(ap.dxf.decode("utf-8")))
+    return [
+        [(float(x), float(y)) for x, y, *_ in e.get_points()]
+        for e in doc.modelspace().query("LWPOLYLINE")
+        if e.dxf.layer == "A-SECT-MBND"
+    ]
+
+
+def _yparxei(akmes: list[list[tuple[float, float]]], xmin: float, xmax: float) -> bool:
+    return any(xmin - 1e-9 <= x <= xmax + 1e-9 for a in akmes for x, _y in a)
+
+
+def test_piso_orato_vathos_mprosta_kai_krymmeno(ifc_piso: Path) -> None:
+    ap = tome(ifc_piso, ORISMOS)
+    akmes = _akmes(ap)
+    assert akmes and all(len(a) >= 2 for a in akmes)
+    assert _yparxei(akmes, 5.0, 5.3)  # πίσω, μέσα στο βάθος
+    assert not _yparxei(akmes, 5.31, 6.3)  # πέρα από το βάθος των 5 μ.
+    assert not _yparxei(akmes, 6.31, 7.3)  # μπροστά από το επίπεδο
+    assert not any(1.1 - 1e-9 <= x <= 1.3 + 1e-9 and 0.5 - 1e-9 <= y <= 1.0 + 1e-9 for a in akmes for x, y in a)
+    piso = ap.dedomena["piso"]
+    assert piso["layer"] == "A-SECT-MBND" and piso["vathos_m"] == 5.0
+    assert piso["grammes"] == len(akmes) == ap.dedomena["layers"]["A-SECT-MBND"]["grammes"]
+    assert piso["mikos_m"] > 0
+    assert 'data-layer="A-SECT-MBND"' in ap.svg.decode("utf-8")
+    makrya = tome(ifc_piso, apo_parametrous("x", 2.0, "+", 25.0, "A-A"))
+    assert _yparxei(_akmes(makrya), 6.0, 6.3)  # με βάθος 25 μ. φαίνεται και το μακρινό
+
+
+def test_piso_midenikh_epikalypsi_me_tin_tomi(ifc_piso: Path) -> None:
+    from shapely.geometry import LineString
+    from shapely.ops import unary_union
+
+    ap = tome(ifc_piso, ORISMOS)
+    doc = ezdxf.read(__import__("io").StringIO(ap.dxf.decode("utf-8")))
+    oria_tomis = unary_union(
+        [
+            LineString([*((float(x), float(y)) for x, y, *_ in e.get_points()), tuple(e.get_points()[0][:2])])
+            for e in doc.modelspace().query("LWPOLYLINE")
+            if e.closed and e.dxf.layer not in {"A-ANNO-ELEV"}
+        ]
+    )
+    for a in _akmes(ap):
+        assert LineString(a).intersection(oria_tomis.buffer(0.0009)).length < 1e-6  # ανοχή 1 χιλ.
+
+
+@pytest.mark.parametrize(
+    ("axonas", "fora", "anamenomeno"),
+    [("x", "-", (-7.3, -7.0)), ("y", "+", (0.8, 1.0)), ("y", "-", (-3.0, -2.7))],
+)
+def test_piso_alles_fores(ifc_piso: Path, axonas: str, fora: str, anamenomeno: tuple[float, float]) -> None:
+    ap = tome(ifc_piso, apo_parametrous(axonas, 2.0, fora, 5.0, "B-B"))
+    assert _yparxei(_akmes(ap), *anamenomeno)
+
+
+def test_piso_ntetermınismos_kai_mnimi(ifc_piso: Path) -> None:
+    from pagonis_bim.tomi import piso
+
+    assert tome(ifc_piso, ORISMOS).dxf == tome(ifc_piso, ORISMOS).dxf
+    f = ifcopenshell.open(str(ifc_piso))
+    prin = len(list(f))
+    stoixeia = [e for e in f.by_type("IfcColumn")]
+    keimeno = piso.svg_hlr(f, stoixeia, (2.0, 0.0, 0.0), (1.0, 0.0, 0.0), 5.0)
+    assert 'class="projection"' in keimeno
+    assert len(list(f)) == prin and not f.by_type("IfcAnnotation")  # το σχέδιο ζει μόνο όσο τρέχει
+
+
+def test_piso_akraies_periptoseis() -> None:
+    from pagonis_bim.tomi import piso
+
+    assert piso.grammes_piso(None, [], (0.0, 0.0, 0.0), (1.0, 0.0, 0.0), 5.0, [], None) == []
+    assert piso.grammes_piso(None, [object()], (0.0, 0.0, 0.0), (1.0, 0.0, 0.0), 0.0, [], None) == []
+    assert piso.tmimata_provolis("<svg/>") == []
+    assert piso.katharisma([], [], None) == []
+    with pytest.raises(ValueError, match="matrix3"):
+        piso.tmimata_provolis('<svg><g class="projection"><path d="M 0,0 L 1,1"/></g></svg>')
+    svg = (
+        '<svg><g ifc:matrix3="[[1000,0,100],[0,1000,200],[0,0,1]]">'
+        '<g class="projection"><path d="M 100,200 L 1100,200 L 1100,200 L 1100,-800"/></g></g></svg>'
+    )
+    tm = piso.tmimata_provolis(svg)
+    assert tm == [((0.0, 0.0), (1.0, 0.0)), ((1.0, 0.0), (1.0, 1.0))]
+    kopi = piso.katharisma(tm, [box(0.9, -1.0, 2.0, 2.0)], (-1.0, 0.5))
+    assert [list(g.coords) for g in kopi] == [[(0.0, 0.0), (0.5, 0.0)]]
+    assert piso.katharisma([((0.0, 0.0), (0.0005, 0.0))], [], None) == []  # κάτω από 1 χιλ.
+
+
+def test_anatheorisi_katastasi(ifc: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    assert tome(ifc, ORISMOS).dedomena["katastasi"] == {"kodikos": "S0", "anatheorisi": "P01"}
+    assert tome(ifc, ORISMOS, None, "P07").dedomena["katastasi"] == {"kodikos": "S0", "anatheorisi": "P07"}
+    for kako in ("C01", "P1", "p01", "P001"):
+        with pytest.raises(ValueError, match="αναθεώρηση"):
+            tome(ifc, ORISMOS, None, kako)
+    vasi = ["tomi", str(ifc), "--axonas", "x", "--thesi", "2", "--fora", "+", "--vathos", "5"]
+    assert cli.main([*vasi, str(tmp_path / "a"), "--anatheorisi", "P02"]) == 0
+    assert "S0/P02" in capsys.readouterr().out
+    assert (
+        json.loads((tmp_path / "a" / "tomi_A-A.json").read_text(encoding="utf-8"))["katastasi"]["anatheorisi"] == "P02"
+    )
+    assert cli.main([*vasi, str(tmp_path / "b"), "--anatheorisi", "X9"]) == 2
+    assert "αναθεώρηση" in capsys.readouterr().err

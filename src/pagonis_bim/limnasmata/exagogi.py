@@ -17,6 +17,7 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+import unicodedata
 from collections import defaultdict
 from dataclasses import dataclass
 from functools import cache
@@ -435,7 +436,8 @@ def trigona(f: Any, stoixeia: list[Any]) -> dict[int, list[Trigono]]:
 
 def _yperxeilistis(e: Any) -> bool:
     """Υπερχειλιστής = IfcWasteTerminal USERDEFINED με ObjectType OVERFLOW / EMERGENCYOVERFLOW / SCUPPER."""
-    typos = str(getattr(e, "ObjectType", None) or "").strip().upper().replace(" ", "").replace("_", "")
+    kefalaia = unicodedata.normalize("NFD", str(getattr(e, "ObjectType", None) or "").strip().upper())
+    typos = "".join(c for c in kefalaia if not unicodedata.combining(c)).replace(" ", "").replace("_", "")
     return str(getattr(e, "PredefinedType", None)) == "USERDEFINED" and typos in TYPOI_YPERXEILISTI
 
 

@@ -95,6 +95,7 @@ class Ifc:
         return p
 
 
+REC = {"Pset_LightFixtureTypeCommon": {"LightFixtureMountingType": "RECESSED"}}
 IP_IK = {"Pset_ElectricalDeviceCommon": {"IP_Code": "IP65", "IK_Code": "IK08"}}
 
 
@@ -106,7 +107,7 @@ def test_kollimeno_spot_sto_exosti(tmp_path: Path) -> None:
     """Η παρατήρηση του #106: σποτ κολλημένο κάτω από την πλάκα εξώστη, χωρίς τρύπα και θήκη, χωρίς IP / IK."""
     m = Ifc()
     m.stoixeio("IfcSlab", "ΠΛΑΚΑ_ΕΞΩΣΤΗ_1", PLAKA)
-    m.stoixeio("IfcLightFixture", "ΣΠΟΤ_1_11_1", SPOT)
+    m.stoixeio("IfcLightFixture", "ΣΠΟΤ_1_11_1", SPOT, **REC)
     a = exagogi(m.grapse(tmp_path), "P04")
     d = a.dedomena
     assert epikyrosi(d) == []
@@ -126,7 +127,7 @@ def test_me_opi_kai_thiki_kanena_evrima(tmp_path: Path) -> None:
     plaka = m.stoixeio("IfcSlab", "ΠΛΑΚΑ_ΕΞΩΣΤΗ_1", PLAKA)
     op = m.opi(plaka, OPI)
     thiki = m.stoixeio("IfcJunctionBox", "ΘΗΚΗ_ΣΠΟΤ", OPI)
-    m.stoixeio("IfcLightFixture", "ΣΠΟΤ_1_11_1", SPOT, **IP_IK)
+    m.stoixeio("IfcLightFixture", "ΣΠΟΤ_1_11_1", SPOT, **IP_IK, **REC)
     d = exagogi(m.grapse(tmp_path)).dedomena
     assert d["evrimata"] == []
     g = d["fotistika"][0]
@@ -142,7 +143,7 @@ def test_thiki_den_xwraei_sto_paxos(tmp_path: Path) -> None:
     plaka = m.stoixeio("IfcSlab", "ΠΛΑΚΑ_ΟΡΟΦΗΣ", PLAKA)
     m.opi(plaka, (900, 900, 2800, 1100, 1100, 2980), klasi="IfcVoidingFeature")
     m.stoixeio("IfcDiscreteAccessory", "ΘΗΚΗ", (900, 900, 2800, 1100, 1100, 2980))
-    m.stoixeio("IfcLightFixture", "ΣΠΟΤ_ΣΑΛΟΝΙ", SPOT)
+    m.stoixeio("IfcLightFixture", "ΣΠΟΤ_ΣΑΛΟΝΙ", SPOT, **REC)
     a = exagogi(m.grapse(tmp_path))
     assert _kodikoi(a) == ["THIKI_DEN_XWRAEI"]  # εσωτερικός χώρος: χωρίς IP / IK
     assert "0.180 m" in a.dedomena["evrimata"][0]["perigrafi"]
@@ -155,7 +156,7 @@ def test_ip_xamilo_kai_esoxi_xoris_thiki(tmp_path: Path) -> None:
     m = Ifc()
     plaka = m.stoixeio("IfcSlab", "ΣΤΕΓΑΣΤΡΟ_ΕΙΣΟΔΟΥ", PLAKA)
     m.opi(plaka, OPI)
-    m.stoixeio("IfcLightFixture", "ΣΠΟΤ_ΕΙΣΟΔΟΣ", SPOT, Pset_ElectricalDeviceCommon={"IP_Code": "IP20"})
+    m.stoixeio("IfcLightFixture", "ΣΠΟΤ_ΕΙΣΟΔΟΣ", SPOT, Pset_ElectricalDeviceCommon={"IP_Code": "IP20"}, **REC)
     a = exagogi(m.grapse(tmp_path))
     assert _kodikoi(a) == ["XWNEYTO_XWRIS_THIKI", "IP_XAMHLO", "IK_LEIPEI"]
     g = a.dedomena["fotistika"][0]
@@ -189,15 +190,15 @@ def test_opi_xoris_geometria_kai_keno_ifc(tmp_path: Path) -> None:
     ifcopenshell.api.feature.add_feature(m.f, feature=op, element=plaka)
     d = exagogi(m.grapse(tmp_path)).dedomena
     assert d["anafores"] == [
-        "XWN-OPI-XORIS-SXHMA: 1 οπές χωρίς γεωμετρία δεν ελέγχθηκαν",
-        "XWN-XORIS: το IFC δεν έχει IfcLightFixture",
+        "XWN-OPI-XWRIS-SXHMA: 1 οπές χωρίς γεωμετρία δεν ελέγχθηκαν",
+        "XWN-XWRIS: το IFC δεν έχει IfcLightFixture",
     ]
 
 
 def test_ntetermismos_grapse_md(tmp_path: Path) -> None:
     m = Ifc()
     m.stoixeio("IfcSlab", "ΠΛΑΚΑ_ΕΞΩΣΤΗ_1", PLAKA)
-    m.stoixeio("IfcLightFixture", "ΣΠΟΤ|1", SPOT)
+    m.stoixeio("IfcLightFixture", "ΣΠΟΤ|1", SPOT, **REC)
     ifc = m.grapse(tmp_path)
     a, b = exagogi(ifc), exagogi(ifc)
     assert a.periexomeno == b.periexomeno
@@ -231,3 +232,15 @@ def test_eidos_forea() -> None:
     assert eidos_forea(P("Πλάκα εξώστη")) == "exostis"
     assert eidos_forea(P(None, "ΣΤΕΓΑΣΤΡΟ")) == "stegastro"
     assert eidos_forea(P("ΠΛΑΚΑ_ΟΡΟΦΗΣ")) == "plaka"
+
+
+def test_typos_stiriksis_leipei_eidopoiisi_xwris_sfalma(tmp_path: Path) -> None:
+    """Χωρίς LightFixtureMountingType: μόνο προειδοποίηση, όχι σφάλμα οπής / θήκης. SURFACE: κανένας έλεγχος."""
+    m = Ifc()
+    m.stoixeio("IfcSlab", "ΠΛΑΚΑ_ΕΞΩΣΤΗ_1", PLAKA)
+    m.stoixeio("IfcLightFixture", "ΣΠΟΤ_ΑΓΝΩΣΤΟ", SPOT)
+    m.stoixeio(
+        "IfcLightFixture", "ΣΠΟΤ_ΕΠΙΦΑΝΕΙΑΣ", SPOT, Pset_LightFixtureTypeCommon={"LightFixtureMountingType": "SURFACE"}
+    )
+    a = exagogi(m.grapse(tmp_path), "P04")
+    assert _kodikoi(a) == ["TYPOS_STIRIKSIS_LEIPEI"]

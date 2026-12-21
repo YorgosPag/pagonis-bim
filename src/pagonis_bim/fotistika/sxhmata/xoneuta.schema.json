@@ -10,7 +10,7 @@
     "keimeno": {"type": ["string", "null"]},
     "metra": {"type": ["number", "null"]},
     "kodikos": {"enum": ["XWNEYTO_XWRIS_ESOXH", "XWNEYTO_XWRIS_THIKI", "THIKI_DEN_XWRAEI", "IP_LEIPEI", "IP_XAMHLO",
-                         "IK_LEIPEI"]}
+                         "IK_LEIPEI", "TYPOS_STIRIKSIS_LEIPEI"]}
   },
   "properties": {
     "ekdosi_sxhmatos": {"const": 1},
@@ -52,14 +52,15 @@
           "type": "object",
           "additionalProperties": false,
           "required": ["XWNEYTO_XWRIS_ESOXH", "XWNEYTO_XWRIS_THIKI", "THIKI_DEN_XWRAEI", "IP_LEIPEI", "IP_XAMHLO",
-                       "IK_LEIPEI"],
+                       "IK_LEIPEI", "TYPOS_STIRIKSIS_LEIPEI"],
           "properties": {
             "XWNEYTO_XWRIS_ESOXH": {"type": "integer", "minimum": 0},
             "XWNEYTO_XWRIS_THIKI": {"type": "integer", "minimum": 0},
             "THIKI_DEN_XWRAEI": {"type": "integer", "minimum": 0},
             "IP_LEIPEI": {"type": "integer", "minimum": 0},
             "IP_XAMHLO": {"type": "integer", "minimum": 0},
-            "IK_LEIPEI": {"type": "integer", "minimum": 0}
+            "IK_LEIPEI": {"type": "integer", "minimum": 0},
+            "TYPOS_STIRIKSIS_LEIPEI": {"type": "integer", "minimum": 0}
           }
         }
       }

@@ -7,6 +7,8 @@
   ``IfcVoidingFeature``) στη θέση του φωτιστικού· το φωτιστικό είναι «κολλημένο» στην πλάκα.
 * ``XWNEYTO_XWRIS_THIKI`` (σφάλμα): καμία θήκη σκυροδέτησης (``IfcJunctionBox`` / ``IfcDiscreteAccessory``) με
   γεωμετρία μέσα στην πλάκα, πάνω από το φωτιστικό.
+* ``TYPOS_STIRIKSIS_LEIPEI`` (προειδοποίηση): φωτιστικό κάτω από πλάκα χωρίς ``LightFixtureMountingType``·
+  οι έλεγχοι οπής / θήκης γίνονται μόνο για ``RECESSED``.
 * ``THIKI_DEN_XWRAEI`` (σφάλμα): η θήκη μπαίνει στην πλάκα βαθύτερα από πάχος − επικάλυψη άνω οπλισμού.
 * ``IP_LEIPEI`` / ``IP_XAMHLO`` / ``IK_LEIPEI`` (προειδοποίηση): φωτιστικό εξωτερικού χώρου (φορέας εξώστης /
   στέγαστρο ή ``IsExternal``) χωρίς IP, με IP κάτω από IP44 (EN 60529) ή χωρίς IK (EN 62262).
@@ -48,7 +50,15 @@ EPIKALYPSI_M = 0.040  # XC4, S4: c_min,dur 30 mm + Δc_dev 10 mm
 PIGI_EPIKALYPSIS = "EN 1992-1-1 §4.4.1, πίνακας 4.4N: XC4, S4 (30 mm) + Δc_dev 10 mm"
 ANOXI_Z_M = 0.02  # απόσταση κορυφής φωτιστικού από κάτω παρειά πλάκας που μετρά ως «ακουμπά»
 ELAXISTO_IP = (4, 4)
-KODIKOI = ("XWNEYTO_XWRIS_ESOXH", "XWNEYTO_XWRIS_THIKI", "THIKI_DEN_XWRAEI", "IP_LEIPEI", "IP_XAMHLO", "IK_LEIPEI")
+KODIKOI = (
+    "XWNEYTO_XWRIS_ESOXH",
+    "XWNEYTO_XWRIS_THIKI",
+    "THIKI_DEN_XWRAEI",
+    "IP_LEIPEI",
+    "IP_XAMHLO",
+    "IK_LEIPEI",
+    "TYPOS_STIRIKSIS_LEIPEI",
+)
 _SFALMATA = frozenset(KODIKOI[:3])
 _THIKES = ("IfcJunctionBox", "IfcDiscreteAccessory")
 _EIDOS = (("ΕΞΩΣΤ", "exostis"), ("ΣΤΕΓΑΣΤ", "stegastro"))
@@ -180,11 +190,21 @@ def _grammi(
     hl = psets.get("Pset_ElectricalDeviceCommon", {})
     ip = str(hl["IP_Code"]) if hl.get("IP_Code") else None
     ik = str(hl["IK_Code"]) if hl.get("IK_Code") else None
-    f = None if k is None else _foreas(k, plakes)
+    typos = psets.get("Pset_LightFixtureTypeCommon", {}).get("LightFixtureMountingType")
+    typos_k = str(typos).upper() if typos else None
+    f = None if k is None or typos_k != "RECESSED" else _foreas(k, plakes)
     esoxi = thiki = None
     vathos = None
     ev: list[tuple[str, str]] = []
     eidos = None if f is None else eidos_forea(f[0])
+    if typos_k is None and k is not None and _foreas(k, plakes) is not None:
+        ev.append(
+            (
+                "TYPOS_STIRIKSIS_LEIPEI",
+                "φωτιστικό κάτω από πλάκα χωρίς Pset_LightFixtureTypeCommon.LightFixtureMountingType: "
+                "δεν ελέγχθηκε ως χωνευτό (να οριστεί RECESSED για έλεγχο οπής / θήκης)",
+            )
+        )
     if f is not None and k is not None:
         p, pk = f
         paxos = float(pk[1][2] - pk[0][2])
@@ -270,10 +290,10 @@ def exagogi(ifc: Path, anatheorisi: str | None = None, epikalypsi_m: float = EPI
     thikes = [(t, koutia[t.id()]) for t in thikes_el if t.id() in koutia]
     anafores: list[str] = []
     if not fotistika:
-        anafores.append("XWN-XORIS: το IFC δεν έχει IfcLightFixture")
+        anafores.append("XWN-XWRIS: το IFC δεν έχει IfcLightFixture")
     xoris = sorted(str(op.GlobalId) for op in anoigmata if op.id() not in koutia)
     if xoris:
-        anafores.append(f"XWN-OPI-XORIS-SXHMA: {len(xoris)} οπές χωρίς γεωμετρία δεν ελέγχθηκαν")
+        anafores.append(f"XWN-OPI-XWRIS-SXHMA: {len(xoris)} οπές χωρίς γεωμετρία δεν ελέγχθηκαν")
     lista: list[dict[str, Any]] = []
     evrimata: list[dict[str, Any]] = []
     for fot in fotistika:

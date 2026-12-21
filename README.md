@@ -492,3 +492,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\antigrafo_bim.ps1
 .venv\Scripts\python -c "import importlib.util as u, pathlib as p; from pagonis_bim.blender import runner as r; s=p.Path(u.find_spec('pagonis_bim.blender.xoris_online').origin); print(r.trexe_script(s, ['--elegxos'], log=p.Path('xo.log'), factory_startup=False))"
 ```
 (χωρίς `--elegxos` εφαρμόζει και αποθηκεύει)· δοκιμή: `tests/test_blender_xoris_online.py`.
+
+## Μούφες, οπές διέλευσης και κλίσεις: μόνο έλεγχος (ΜΟΥΦ-01)
+
+`python -m pagonis_bim moufes-elegxos <μοντέλο.ifc> <φάκελος εξόδου> [--anatheorisi P05]` → `moufes_elegxos.json` (σχήμα v1, sha256) και `.md`: διελεύσεις χωρίς οπή / μούφα, οπές σε δοκάρια, ασύνδετη όδευση, γωνίες χωρίς εξάρτημα, κλίσεις και φορά ροής. Περιγραφή: `docs/entoles/moufes-elegxos.md`.

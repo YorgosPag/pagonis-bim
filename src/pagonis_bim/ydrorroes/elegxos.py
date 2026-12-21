@@ -13,6 +13,8 @@
 * ``DIK-PLAKA`` (σφάλμα): κατακόρυφο κομμάτι που περνά μέσα από πλάκα χωρίς άνοιγμα στο περίγραμμά του.
 * ``DIK-DIASTOLI`` (προειδοποίηση): όροφος με κατακόρυφη υδρορροή PVC χωρίς μούφα διαστολής (Εγχειρίδιο κτιρίου).
 * ``DIK-ANOIGMA`` (προειδοποίηση, ΥΔΡ-02 #186): κατακόρυφη υδρορροή που περνά μπροστά από ``IfcDoor`` / ``IfcWindow``.
+* ``DIK-KOILADA`` (προειδοποίηση, ΥΔΡ-02 #186): στέγη / δώμα με κλίση, της οποίας η κοιλάδα (χαμηλό σημείο) δεν
+  καταλήγει σε υδρορροή ή σχάρα (``koilades``).
 
 Τα όρια (κλίση, ανοχές) είναι τα ίδια με τη διόρθωση (``diorthosi``) και γράφονται στην αναφορά με την πηγή τους.
 Η είσοδος δεν αλλάζει· η αναφορά είναι ντετερμινιστική (ταξινόμηση κατά GlobalId).
@@ -49,6 +51,14 @@ from .diorthosi import (
     _analysi,
     _diatrisi,
     _komvos,
+)
+from .koilades import (
+    AKTINA_EXODOU_M,
+    ANOXI_KOILADAS_Z_M,
+    ELAXISTI_KLISI_STEGIS,
+    KATO_ORIO_Z_M,
+    PANO_ORIO_Z_M,
+    elegxos_koiladon,
 )
 
 PROSARMOGEAS = "pagonis_bim.ydrorroes.elegxos 1.0"
@@ -635,6 +645,24 @@ def elegxos(ifc: Path, klisi: float = ELAXISTI_KLISI, anatheorisi: str | None = 
                 )
             )
 
+    # κοιλάδες στεγών / δωμάτων: έξοδος (ΥΔΡ-02, #186)
+    stegi = [(p, *pl[p.id()]) for p in plakes_ifc if p.PredefinedType == "ROOF" and p.id() in pl]
+    exodoi = [pl[e.id()][0] for e in [*sola, *sxares_ifc] if e.id() in pl]
+    for p, klisi_stegis, z_koilados, apostasi in elegxos_koiladon(stegi, exodoi):
+        timi: dict[str, Any] = {"klisi_pct": _r(100 * klisi_stegis, 2), "z_m": [_r(z_koilados, 3)]}
+        if apostasi is not None:
+            timi["apostasi_m"] = _r(apostasi, 3)
+        euremata.append(
+            _eurima(
+                "DIK-KOILADA",
+                "proeidopoiisi",
+                [p],
+                "η κοιλάδα της στέγης δεν καταλήγει σε υδρορροή ή σχάρα"
+                + ("" if apostasi is None else f" (πλησιέστερη έξοδος {_r(apostasi, 2)} μ.)"),
+                **timi,
+            )
+        )
+
     # μούφα διαστολής ανά όροφο (PVC)
     orofoi_pvc = sorted(
         {_orofos(t.stoixeio) for t in katakoryfa if any("pvc" in y.casefold() for y in _ylika(t.stoixeio))}
@@ -683,6 +711,11 @@ def elegxos(ifc: Path, klisi: float = ELAXISTI_KLISI, anatheorisi: str | None = 
             "emveleia_merous_m": EMVELEIA_MEROUS_M,
             "protereotita_meron": list(PROTEREOTITA_MERON),
             "platos_kasas_m": PLATOS_KASAS_M,
+            "elaxisti_klisi_stegis": ELAXISTI_KLISI_STEGIS,
+            "anoxi_koilados_z_m": ANOXI_KOILADAS_Z_M,
+            "aktina_exodou_koilados_m": AKTINA_EXODOU_M,
+            "kato_orio_exodou_z_m": KATO_ORIO_Z_M,
+            "pano_orio_exodou_z_m": PANO_ORIO_Z_M,
         },
         "sxares": sxares,
         "orizontia": orizontia,

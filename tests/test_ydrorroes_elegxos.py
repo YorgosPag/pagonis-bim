@@ -346,3 +346,72 @@ def test_anoigma_tzami_kai_kasa(tmp_path: Path) -> None:
 
 _TZAMI = (1.62, 0.10, -2.5, 2.2, 0.16, -1.0)  # ο υαλοπίνακας ξεκινά 6 εκ. μετά τον σωλήνα· με την κάσα τον καλύπτει
 _KASA = (3.0, 0.10, -2.5, 3.1, 0.16, -1.0)  # πλαίσιο μακριά (δεν μετρά όταν υπάρχει υαλοπίνακας)
+
+
+def _stegi(p: Path, onoma: str, kl: float = 0.2, x0: float = 5.0) -> None:
+    """Στέγη-σφήνα 4 × 4 μ. (πάχος 0,2 μ.): χαμηλή ακμή στο x = ``x0`` (z = 3), ανεβαίνει με κλίση ``kl``."""
+    f = ifcopenshell.open(str(p))
+    soma = next(c for c in f.by_type("IfcGeometricRepresentationSubContext"))
+    z1 = 3.0 + 4 * kl
+    v = [
+        (x0, 0.0, 2.8), (x0 + 4, 0.0, 2.8 + 4 * kl), (x0 + 4, 4.0, 2.8 + 4 * kl), (x0, 4.0, 2.8),
+        (x0, 0.0, 3.0), (x0 + 4, 0.0, z1), (x0 + 4, 4.0, z1), (x0, 4.0, 3.0),
+    ]  # fmt: skip
+    tri = [
+        (1, 3, 2),
+        (1, 4, 3),
+        (5, 6, 7),
+        (5, 7, 8),
+        (1, 2, 6),
+        (1, 6, 5),
+        (2, 3, 7),
+        (2, 7, 6),
+        (3, 4, 8),
+        (3, 8, 7),
+        (4, 1, 5),
+        (4, 5, 8),
+    ]
+    e = ifcopenshell.api.root.create_entity(f, ifc_class="IfcSlab", name=onoma, predefined_type="ROOF")
+    e.GlobalId = ifcopenshell.guid.compress(hashlib.md5(onoma.encode()).hexdigest())
+    ifcopenshell.api.spatial.assign_container(f, products=[e], relating_structure=f.by_type("IfcBuildingStorey")[0])
+    ifcopenshell.api.geometry.edit_object_placement(f, product=e, matrix=np.eye(4), is_si=False)
+    fs = f.create_entity(
+        "IfcTriangulatedFaceSet",
+        Coordinates=f.create_entity("IfcCartesianPointList3D", CoordList=v),
+        Closed=True,
+        CoordIndex=tri,
+    )
+    rep = f.create_entity(
+        "IfcShapeRepresentation", ContextOfItems=soma, RepresentationIdentifier="Body",
+        RepresentationType="Tessellation", Items=[fs],
+    )  # fmt: skip
+    ifcopenshell.api.geometry.assign_representation(f, product=e, representation=rep)
+    f.write(str(p))
+
+
+def test_koilada_xoris_exodo(tmp_path: Path) -> None:
+    """ΥΔΡ-02 (#186): η κοιλάδα της στέγης (x = 5) δεν έχει υδρορροή ή σχάρα κοντά → DIK-KOILADA (προειδοποίηση)."""
+    makria = {"Sxara_makria": (0.0, 1.9, 2.9, 0.2, 2.1, 3.1)}  # στο ύψος της κοιλάδας, αλλά 4,8 μ. μακριά
+    p = ftiaxe(tmp_path, {"Ydr_H": [ORIZONTIO], "Ydr_V": [KATAKORYFO]}, sxares=makria)
+    _stegi(p, "Stegi")
+    a = elegxos(p)
+    k = [x for x in a.dedomena["euremata"] if x["kodikos"] == "DIK-KOILADA"]
+    assert len(k) == 1 and k[0]["varytita"] == "proeidopoiisi" and k[0]["onomata"] == ["Stegi"]
+    assert k[0]["klisi_pct"] == pytest.approx(20.0) and k[0]["z_m"] == [3.0]
+    assert "apostasi_m" in k[0] and k[0]["apostasi_m"] > 1.0
+    assert a.dedomena["parametroi"]["aktina_exodou_koilados_m"] == 1.0
+    assert "DIK-KOILADA" in md_bytes(a).decode()
+
+
+def test_koilada_me_exodo_kai_xoris_klisi(tmp_path: Path) -> None:
+    """Σχάρα στην ακμή της κοιλάδας → κανένα εύρημα· στέγη με οριζόντια άνω επιφάνεια δεν ελέγχεται."""
+    sxara = (4.9, 1.9, 2.9, 5.1, 2.1, 3.1)
+    p = ftiaxe(tmp_path, {"Ydr_H": [ORIZONTIO], "Ydr_V": [KATAKORYFO]}, sxares={"Sxara_stegis": sxara})
+    _stegi(p, "Stegi")
+    assert "DIK-KOILADA" not in _kodikoi(elegxos(p))
+
+
+def test_koilada_dome_orizontio(tmp_path: Path) -> None:
+    p = ftiaxe(tmp_path, {"Ydr_H": [ORIZONTIO], "Ydr_V": [KATAKORYFO]})
+    _stegi(p, "Domatos", kl=0.0)
+    assert "DIK-KOILADA" not in _kodikoi(elegxos(p))

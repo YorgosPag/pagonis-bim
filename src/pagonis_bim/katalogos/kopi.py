@@ -25,7 +25,6 @@ import html
 import io
 import json
 import math
-import os
 from collections import defaultdict
 from dataclasses import dataclass
 from pathlib import Path
@@ -37,6 +36,7 @@ import ifcopenshell.util.element as uel
 import numpy as np
 
 from ..dedomena3d.stathmes import orofoi_kosmou, orofos_tou
+from ..plegma import plegmata as plegmata_ifc
 
 PROSARMOGEAS = "pagonis_bim.katalogos.kopi 1.0"
 ARXEIO = "katalogos_kopis.json"
@@ -212,21 +212,7 @@ def _epilogi(f: Any, anafores: list[str]) -> list[tuple[str, Any]]:
 
 
 def _korifes(f: Any, stoixeia: list[Any]) -> dict[int, np.ndarray]:
-    if not stoixeia:
-        return {}
-    ry = ifcopenshell.geom.settings()
-    ry.set("use-world-coords", True)
-    it = ifcopenshell.geom.iterator(ry, f, max(1, os.cpu_count() or 1), include=stoixeia)
-    apotelesma: dict[int, np.ndarray] = {}
-    if it.initialize():
-        while True:
-            sh = it.get()
-            v = np.asarray(sh.geometry.verts, dtype=float).reshape(-1, 3)
-            if len(v):
-                apotelesma[int(sh.id)] = v
-            if not it.next():
-                break
-    return apotelesma
+    return {k: v for k, (v, _t) in plegmata_ifc(f, stoixeia, kai_kena=True).items() if len(v)}
 
 
 def _akra_keimeno(akra: tuple[float, float]) -> str:

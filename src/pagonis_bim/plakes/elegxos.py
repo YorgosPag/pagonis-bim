@@ -11,7 +11,6 @@ from __future__ import annotations
 
 import hashlib
 import json
-import os
 import re
 from dataclasses import dataclass
 from pathlib import Path
@@ -26,6 +25,7 @@ from shapely import Polygon
 from shapely.ops import unary_union
 
 from ..dedomena3d.stathmes import orofos_tou
+from ..plegma import plegmata as plegmata_ifc
 
 EKDOSI_SXHMATOS = 1
 PROSARMOGEAS = "pagonis_bim.plakes 1.0"
@@ -93,24 +93,11 @@ def _einai_feron(el: Any) -> bool:
 
 
 def _sxhmata(f: Any, stoixeia: list[Any]) -> dict[int, _Sxhma]:
-    lista = [e for e in stoixeia if getattr(e, "Representation", None) is not None]
     ap: dict[int, _Sxhma] = {}
-    if not lista:
-        return ap
-    ry = ifcopenshell.geom.settings()
-    ry.set("use-world-coords", True)
-    it = ifcopenshell.geom.iterator(ry, f, max(1, os.cpu_count() or 1), include=lista)
-    if it.initialize():
-        while True:
-            forma = it.get()
-            g = forma.geometry
-            v = np.asarray(g.verts, dtype=np.float64).reshape(-1, 3)
-            t = np.asarray(g.faces, dtype=np.int64).reshape(-1, 3)
-            kalyma = _kalyma(v, t)
-            if len(t) and kalyma is not None:
-                ap[forma.id] = _Sxhma(kalyma, float(v[:, 2].min()), float(v[:, 2].max()))
-            if not it.next():
-                break
+    for k, (v, t) in plegmata_ifc(f, stoixeia).items():
+        kalyma = _kalyma(v, t)
+        if kalyma is not None:
+            ap[k] = _Sxhma(kalyma, float(v[:, 2].min()), float(v[:, 2].max()))
     return ap
 
 

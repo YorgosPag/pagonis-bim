@@ -22,8 +22,6 @@ from __future__ import annotations
 import unicodedata
 from typing import Any
 
-import ifcopenshell
-import ifcopenshell.geom
 import ifcopenshell.util.element as uel
 import numpy as np
 from shapely import Polygon, unary_union
@@ -33,6 +31,7 @@ from shapely.ops import polygonize
 
 from ..dedomena3d.stathmes import orofoi_kosmou
 from ..keluphos.elegxos import einai_monosi
+from ..plegma import plegmata as plegmata_ifc
 
 YPSOS_TOMIS_M = 1.10
 EMPORIKO_ETICS_M = 0.10  # Κ-083 σημ. 2 (EMPORIKO.ETICS_CM = 10)
@@ -96,26 +95,9 @@ def _thermoprosopsi(el: Any) -> bool:
 
 
 def _plegmata(f: Any, stoixeia: list[Any]) -> dict[str, tuple[np.ndarray[Any, Any], np.ndarray[Any, Any]]]:
-    ap: dict[str, tuple[np.ndarray[Any, Any], np.ndarray[Any, Any]]] = {}
-    lista = [e for e in stoixeia if getattr(e, "Representation", None) is not None]
-    if not lista:
-        return ap
-    geom: Any = ifcopenshell.geom
-    s = geom.settings()
-    s.set("use-world-coords", True)
-    s.set("disable-opening-subtractions", True)
-    it = geom.iterator(s, f, 1, include=lista)
-    if it.initialize():
-        while True:
-            sx = it.get()
-            g = sx.geometry
-            ap[sx.guid] = (
-                np.array(g.verts, dtype=float).reshape(-1, 3),
-                np.array(g.faces, dtype=int).reshape(-1, 3),
-            )
-            if not it.next():
-                break
-    return ap
+    """Πλέγματα ανά GlobalId (και κενά), χωρίς αφαίρεση ανοιγμάτων."""
+    pl = plegmata_ifc(f, stoixeia, kai_kena=True, xoris_anoigmata=True)
+    return {str(f.by_id(k).GlobalId): vt for k, vt in pl.items()}
 
 
 def _plevres(vasi: BaseGeometry) -> list[tuple[np.ndarray[Any, Any], np.ndarray[Any, Any]]]:

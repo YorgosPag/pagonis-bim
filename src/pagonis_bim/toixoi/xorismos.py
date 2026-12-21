@@ -44,6 +44,7 @@ from numpy.typing import NDArray
 from shapely import MultiPoint, Polygon
 
 from ..dedomena3d.stathmes import orofos_tou
+from ..plegma import plegmata as plegmata_ifc
 from .goneies import lorides
 
 PROSARMOGEAS = "pagonis_bim.toixoi 3.0"
@@ -121,18 +122,20 @@ def _faceset(el: Any) -> tuple[Any, Any] | None:
 Kouti = tuple[NDArray[np.float64], NDArray[np.float64]]
 
 
-def _koutia_anoigmaton(toixos: Any, kl_m: float) -> list[tuple[Any, Kouti]] | str:
+def _koutia_anoigmaton(f: Any, toixos: Any, kl_m: float) -> list[tuple[Any, Kouti]] | str:
     """(IfcRelVoidsElement, κουτί του ανοίγματος σε τοπικές συντεταγμένες του τοίχου) ή η αιτία αποτυχίας."""
-    rythmiseis = ifcopenshell.geom.settings()
-    rythmiseis.set("use-world-coords", True)
     antistrofos = np.linalg.inv(upl.get_local_placement(toixos.ObjectPlacement))
+    sxeseis = sorted(toixos.HasOpenings, key=lambda r: str(r.RelatedOpeningElement.GlobalId))
+    xoris = next((r.RelatedOpeningElement for r in sxeseis if r.RelatedOpeningElement.Representation is None), None)
+    if xoris is not None:
+        return f"άνοιγμα χωρίς γεωμετρία ({xoris.GlobalId})"
+    plegmata = plegmata_ifc(f, [r.RelatedOpeningElement for r in sxeseis], nimata=1, kai_kena=True)
     koutia: list[tuple[Any, Kouti]] = []
-    for rel in sorted(toixos.HasOpenings, key=lambda r: str(r.RelatedOpeningElement.GlobalId)):
+    for rel in sxeseis:
         anoigma = rel.RelatedOpeningElement
-        if anoigma.Representation is None:
-            return f"άνοιγμα χωρίς γεωμετρία ({anoigma.GlobalId})"
-        sxima: Any = ifcopenshell.geom.create_shape(rythmiseis, anoigma)
-        v = np.asarray(sxima.geometry.verts, dtype=np.float64).reshape(-1, 3) / kl_m
+        if anoigma.id() not in plegmata:  # όπως το create_shape: αποτυχία τριγωνισμού = σφάλμα
+            raise RuntimeError(f"αδύνατος τριγωνισμός ανοίγματος {anoigma.GlobalId}")
+        v = plegmata[anoigma.id()][0] / kl_m
         v = v @ antistrofos[:3, :3].T + antistrofos[:3, 3]
         koutia.append((rel, (v.min(axis=0), v.max(axis=0))))
     return koutia
@@ -312,7 +315,7 @@ def xorismos(eisodos: Path, exodos: Path) -> Apotelesma:
         onoma_orofou = "—" if orofos is None else str(orofos.Name or orofos.GlobalId)
         anafora["ana_orofo"][onoma_orofou]["toixoi_prin"] += 1
         fset = _faceset(toixos)
-        anoigmata = _koutia_anoigmaton(toixos, kl_m) if fset is not None and toixos.HasOpenings else []
+        anoigmata = _koutia_anoigmaton(f, toixos, kl_m) if fset is not None and toixos.HasOpenings else []
         if fset is None or isinstance(anoigmata, str):
             aitia = anoigmata if isinstance(anoigmata, str) else "όχι ένα IfcTriangulatedFaceSet"
             anafora["parakampsi"].append({"global_id": toixos.GlobalId, "onoma": toixos.Name, "aitia": aitia})

@@ -46,6 +46,7 @@ def ftiaxe(
     sola: dict[str, list[Kouti]],
     *,
     sxares: dict[str, Kouti] | None = None,
+    exartimata: dict[str, Kouti] | None = None,
     mm: bool = False,
     onoma: str = "ydr.ifc",
 ) -> Path:
@@ -95,6 +96,8 @@ def ftiaxe(
     stoixeio("IfcSlab", "Plaka", [PLAKA], predefined_type="FLOOR")
     for onoma_, k in (sxares if sxares is not None else {"Sxara": SXARA}).items():
         stoixeio("IfcWasteTerminal", onoma_, [k], predefined_type="ROOFDRAIN")
+    for onoma_, k in (exartimata or {}).items():
+        stoixeio("IfcPipeFitting", onoma_, [k], predefined_type="JUNCTION")
     for onoma_, koutia in sola.items():
         stoixeio("IfcPipeSegment", onoma_, koutia, predefined_type="RIGIDSEGMENT")
     f.header.file_name.time_stamp = "2026-12-20T00:00:00"

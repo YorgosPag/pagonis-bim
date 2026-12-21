@@ -1,0 +1,75 @@
+<?xml version='1.0' encoding='utf-8'?>
+<ids xmlns="http://standards.buildingsmart.org/IDS" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://standards.buildingsmart.org/IDS http://standards.buildingsmart.org/IDS/1.0/ids.xsd">
+    <info>
+        <title>ΕΠΙΠ-01 — έπιπλα και είδη υγιεινής της προμελέτης</title>
+        <version>1.0</version>
+        <description>Κανένα έπιπλο / είδος υγιεινής χωρίς χώρο ή χωρίς ένδειξη κατάστασης (PGN_Meleti.Katastasi).</description>
+        <date>2026-12-20</date>
+    </info>
+    <specifications>
+        <specification name="E01 Έπιπλα" ifcVersion="IFC4X3_ADD2" description="Έπιπλο: μέσα σε IfcSpace, με κατάσταση PROTASI / EGKEKRIMENO">
+            <applicability minOccurs="0" maxOccurs="unbounded">
+                <entity>
+                    <name>
+                        <simpleValue>IFCFURNITURE</simpleValue>
+                    </name>
+                </entity>
+            </applicability>
+            <requirements>
+                <partOf relation="IFCRELCONTAINEDINSPATIALSTRUCTURE" cardinality="required">
+                    <entity>
+                        <name>
+                            <simpleValue>IFCSPACE</simpleValue>
+                        </name>
+                    </entity>
+                </partOf>
+                <property dataType="IFCLABEL" cardinality="required">
+                    <propertySet>
+                        <simpleValue>PGN_Meleti</simpleValue>
+                    </propertySet>
+                    <baseName>
+                        <simpleValue>Katastasi</simpleValue>
+                    </baseName>
+                    <value>
+                        <xs:restriction xmlns:xs="http://www.w3.org/2001/XMLSchema" base="xs:string">
+                            <xs:enumeration value="PROTASI"/>
+                            <xs:enumeration value="EGKEKRIMENO"/>
+                        </xs:restriction>
+                    </value>
+                </property>
+            </requirements>
+        </specification>
+        <specification name="E02 Είδη υγιεινής" ifcVersion="IFC4X3_ADD2" description="Είδος υγιεινής: μέσα σε IfcSpace, με κατάσταση PROTASI / EGKEKRIMENO">
+            <applicability minOccurs="0" maxOccurs="unbounded">
+                <entity>
+                    <name>
+                        <simpleValue>IFCSANITARYTERMINAL</simpleValue>
+                    </name>
+                </entity>
+            </applicability>
+            <requirements>
+                <partOf relation="IFCRELCONTAINEDINSPATIALSTRUCTURE" cardinality="required">
+                    <entity>
+                        <name>
+                            <simpleValue>IFCSPACE</simpleValue>
+                        </name>
+                    </entity>
+                </partOf>
+                <property dataType="IFCLABEL" cardinality="required">
+                    <propertySet>
+                        <simpleValue>PGN_Meleti</simpleValue>
+                    </propertySet>
+                    <baseName>
+                        <simpleValue>Katastasi</simpleValue>
+                    </baseName>
+                    <value>
+                        <xs:restriction xmlns:xs="http://www.w3.org/2001/XMLSchema" base="xs:string">
+                            <xs:enumeration value="PROTASI"/>
+                            <xs:enumeration value="EGKEKRIMENO"/>
+                        </xs:restriction>
+                    </value>
+                </property>
+            </requirements>
+        </specification>
+    </specifications>
+</ids>

@@ -55,7 +55,12 @@ _APAGOREYMENOS_FAKELOS = "public"
 # Κ-060 / Κτιριοδομικός άρθρο 13 / BS 6180
 YPSOS_MIN_M = 1.00
 KENO_MAX_M = 0.10  # σφαίρα 10 εκ. δεν περνά πουθενά (και κάτω από την κάτω ράβδο)
-KATO_SYSTASI_M = (0.03, 0.05)  # ΚΑΓ-01: απορροή, καθαρισμός, όχι διάβρωση· πρόταση 4 εκ.
+# Κάτω κενό (απόφαση συντονιστή 21/12/2026): στόχος 4 εκ. (πρακτική 2–5 εκ.), εντάξει 2–10 εκ.,
+# 10–25 εκ. προειδοποίηση (εντός Κτιριοδομικού 2023 άρθρο 13 παρ. 3β, εκτός ορίου σφαίρας ~10 εκ. UK/ΗΠΑ),
+# ≥ 25 εκ. σφάλμα (άρθρο 13 παρ. 3β). Ενιαίες σταθερές για έλεγχο και διόρθωση.
+KENO_KATO_STOXOS_M = 0.04
+KATO_SYSTASI_M = (0.02, 0.10)
+KATO_KANONISMOS_M = 0.25
 TMIMA_M = 0.50  # ακμή MST πάνω από 0,50 μ. = άλλο τμήμα κάγκελου, όχι κενό πλήρωσης
 AKOUMPA_M = 0.005  # κενό έως 5 χιλ. = ακουμπά
 SKALI_M = (0.10, 0.60)  # ζώνη αναρρίχησης (BS 6180)
@@ -423,19 +428,29 @@ def _elegxos_kagkelou(
             _evrima(evrimata, "KAG-YPSOS", "sfalma", f"ύψος {ypsos:.3f} < {YPSOS_MIN_M:.2f} (Κ-060)")
         if asfaleia and kmin <= AKOUMPA_M:
             _evrima(evrimata, "KAG-KATO-AKOUMPA", "sfalma", f"η κάτω ράβδος ακουμπά (κενό {kmin * 1000:.0f} χιλ.)")
-        if asfaleia and kmax > KENO_MAX_M + 1e-6:
-            _evrima(evrimata, "KAG-KATO-MEGALO", "sfalma", f"κενό κάτω {kmax * 100:.1f} εκ. > 10 εκ. (σφαίρα 10 εκ.)")
-        if (
-            asfaleia
-            and kmin > AKOUMPA_M
-            and kmax <= KENO_MAX_M + 1e-6
-            and not (KATO_SYSTASI_M[0] - 1e-6 <= kmin and kmax <= KATO_SYSTASI_M[1] + 1e-6)
-        ):
+        if asfaleia and kmax >= KATO_KANONISMOS_M - 1e-6:
+            _evrima(
+                evrimata,
+                "KAG-KATO-MEGALO",
+                "sfalma",
+                f"κενό κάτω {kmax * 100:.1f} εκ. ≥ {KATO_KANONISMOS_M * 100:.0f} εκ. "
+                "(Κτιριοδομικός 2023, άρθρο 13 παρ. 3β)",
+            )
+        elif asfaleia and kmax > KATO_SYSTASI_M[1] + 1e-6:
+            _evrima(
+                evrimata,
+                "KAG-KATO-DIETHNES",
+                "proeidopoiisi",
+                f"κενό κάτω {kmax * 100:.1f} εκ.: εντός ελληνικού κανονισμού (< 25 εκ.), "
+                "εκτός ορίου σφαίρας ~10 εκ. (UK / ΗΠΑ)",
+            )
+        elif asfaleia and kmin > AKOUMPA_M and kmin < KATO_SYSTASI_M[0] - 1e-6:
             _evrima(
                 evrimata,
                 "KAG-KATO-SYSTASI",
                 "proeidopoiisi",
-                f"κενό κάτω {kmin * 100:.1f}–{kmax * 100:.1f} εκ. εκτός σύστασης 3–5 εκ.",
+                f"κενό κάτω {kmin * 100:.1f} εκ. < {KATO_SYSTASI_M[0] * 100:.0f} εκ.: "
+                "δύσκολη απορροή νερών / καθαρισμός",
             )
         for k in oriz:
             panw = k.zmax - z_epif

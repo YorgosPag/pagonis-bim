@@ -144,12 +144,12 @@ def test_koupasti_skalas_xoris_orio_asfaleias(tmp_path: Path) -> None:
     koutia = kagkelo(z_panw=0.95, z_kato=0.18, vima=0.15)
     g = elegxos(ftiaxe(tmp_path, {"K1": koutia}, eidos="HANDRAIL")).dedomena["kagkela"][0]
     assert "KAG-KOUPASTI" in _evr(g)
-    assert not {"KAG-YPSOS", "KAG-KATO-MEGALO", "KAG-KENO-RAVDON", "KAG-SKALI"} & _evr(g)
+    assert not {"KAG-YPSOS", "KAG-KATO-DIETHNES", "KAG-KENO-RAVDON", "KAG-SKALI"} & _evr(g)
     assert not {e["kodikos"] for e in g["evrimata"] if e["varytita"] == "sfalma"}
     # ίδια γεωμετρία ως GUARDRAIL: τα σφάλματα παραμένουν
     (tmp_path / "g").mkdir()
     d = _ena(tmp_path / "g", koutia)
-    assert {"KAG-YPSOS", "KAG-KATO-MEGALO", "KAG-KENO-RAVDON"} <= _evr(d)
+    assert {"KAG-YPSOS", "KAG-KATO-DIETHNES", "KAG-KENO-RAVDON"} <= _evr(d)
     assert "KAG-KOUPASTI" not in _evr(d)
 
 
@@ -186,13 +186,19 @@ def test_kato_rabdos_akoumpa_sto_marmaro(tmp_path: Path) -> None:
 
 
 def test_kato_keno_megalo(tmp_path: Path) -> None:
-    g = _ena(tmp_path, kagkelo(z_kato=0.18))
-    assert g["kato_keno_max_m"] == pytest.approx(0.15)
+    g = _ena(tmp_path, kagkelo(z_kato=0.30))
+    assert g["kato_keno_max_m"] == pytest.approx(0.27)
     assert "KAG-KATO-MEGALO" in _evr(g)
 
 
+def test_kato_keno_diethnes_proeidopoiisi(tmp_path: Path) -> None:
+    g = _ena(tmp_path, kagkelo(z_kato=0.18))
+    assert g["kato_keno_max_m"] == pytest.approx(0.15)
+    assert "KAG-KATO-DIETHNES" in _evr(g) and "KAG-KATO-MEGALO" not in _evr(g)
+
+
 def test_kato_keno_ektos_systasis(tmp_path: Path) -> None:
-    g = _ena(tmp_path, kagkelo(z_kato=0.05))
+    g = _ena(tmp_path, kagkelo(z_kato=0.015))
     assert "KAG-KATO-SYSTASI" in _evr(g)
     assert not {"KAG-KATO-AKOUMPA", "KAG-KATO-MEGALO"} & _evr(g)
 

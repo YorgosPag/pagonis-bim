@@ -280,7 +280,7 @@ def test_spasimo(tmp_path: Path) -> None:
     assert s["ogkoi_isoi"] and s["foreis_xorismenoi"] == 1 and s["meli_xorismena"] == 3 and s["meri"] == 16
     assert s["parakampsi"] == 0
     for x in a.anafora["ana_orofo"]["01"].values():
-        assert x["ogkos_meta"] == pytest.approx(x["ogkos_prin"])
+        assert x["ogkos_meta"] == pytest.approx(x["ogkos_prin"], abs=1e-5)
     assert a.anafora["ana_orofo"]["01"]["IfcWall"]["ogkos_prin"] == pytest.approx(
         (4 * 0.25 * 2.5) + (0.25 * 1.75 * 2.5) + (4 * 0.25 * 0.3), abs=1e-4
     )

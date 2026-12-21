@@ -614,8 +614,8 @@ def spasimo(eisodos: Path, exodos: Path) -> Apotelesma:
             ana_orofo[orofos][klasi] = {
                 "plithos_prin": int(a["plithos"]),
                 "plithos_meta": int(b["plithos"]),
-                "ogkos_prin": round(a["ogkos"], 4) + 0.0,
-                "ogkos_meta": round(b["ogkos"], 4) + 0.0,
+                "ogkos_prin": round(a["ogkos"], 6) + 0.0,
+                "ogkos_meta": round(b["ogkos"], 6) + 0.0,
             }
     anafora["ana_orofo"] = ana_orofo
     synopsi["ogkoi_isoi"] = all(

@@ -11,6 +11,7 @@ fotistika <μοντέλο.ifc> <φάκελος εξόδου> [--anatheorisi P03]
 fotismos <μοντέλο.ifc> <φάκελος εξόδου> [--fotometria φάκελος] [--katigoria 5.1.1] [--mf 0.8]  (ΦΩΤ-02 φ.2)
 keluphos <μοντέλο.ifc> <φάκελος εξόδου> [--anatheorisi P04]                          (ΘΚΕ-01)
 kagkela  <μοντέλο.ifc> <φάκελος εξόδου> [--anatheorisi P03]                          (ΚΑΓ-01)
+thrausmata <μοντέλο.ifc> <φάκελος εξόδου> [--anatheorisi P04]
 exostes  <μοντέλο.ifc> <φάκελος εξόδου> [--ola] [--elaxisto-paxos IfcSlab=μ --pigi-paxous "…"]
          [--diorthosi-paxos μ --pigi-paxous "…" --exodos-ifc <νέο.ifc> [--global-id …]]       (ΕΞΩ-ΓΕΩ-01)
 plakes   <μοντέλο.ifc> <φάκελος εξόδου> [--anatheorisi P03]                          (ΠΛΑΚ-01)
@@ -82,6 +83,8 @@ from .roi.ektelestis import ONOMA_ERGOU
 from .roi.stadia_dokimis import SEIRA, stadia_dokimis
 from .sygkrisi import exagogi as sygkrisi_exagogi
 from .sygkrisi import grapse as sygkrisi_grapse
+from .thrausmata import exagogi as thrausmata_exagogi
+from .thrausmata import grapse as thrausmata_grapse
 from .toixoi import xorismos as toixoi_xorismos
 from .tomi import apo_arxeio as tomi_apo_arxeio
 from .tomi import apo_parametrous as tomi_apo_parametrous
@@ -398,6 +401,21 @@ def _elaxista(times: list[str]) -> dict[str, float]:
     return ap
 
 
+def _thrausmata(a: argparse.Namespace) -> int:
+    try:
+        ap = thrausmata_exagogi(Path(a.ifc), a.anatheorisi)
+        p = thrausmata_grapse(ap, Path(a.exodos))
+    except (OSError, ValueError) as e:
+        print(f"✗ thrausmata: {e}", file=sys.stderr)
+        return 2
+    k = ap.dedomena["synopsi"]["ana_kodiko"]
+    print(
+        f"{p.name}: θραύσματα {k['THRAY-THRAVSMA']} · μικρά κομμάτια {k['THRAY-MIKRO-KOMMATI']} · "
+        f"sha256 {ap.sha256} → {p.parent}"
+    )
+    return 0
+
+
 def _exostes(a: argparse.Namespace) -> int:
     try:
         elaxista = _elaxista(a.elaxisto_paxos)
@@ -640,6 +658,11 @@ def kataskevi_parser() -> argparse.ArgumentParser:
     ke.add_argument("exodos", help="φάκελος εξόδου (ποτέ κάτω από public)")
     ke.add_argument("--anatheorisi", help="π.χ. P04 (γράφεται στο pigi_ifc)")
     ke.set_defaults(synartisi=_keluphos)
+    th = sub.add_parser("thrausmata", help="θραύσματα και μικρά κομμάτια στο IFC (ΘΡΑΥ-01, μόνο ανάγνωση)")
+    th.add_argument("ifc", help="το μοντέλο (.ifc, μόνο ανάγνωση)")
+    th.add_argument("exodos", help="φάκελος αναφοράς (ποτέ κάτω από public)")
+    th.add_argument("--anatheorisi", help="π.χ. P04")
+    th.set_defaults(synartisi=_thrausmata)
     ex = sub.add_parser("exostes", help="εξώστες: φύλλα χωρίς πάχος, ανοιχτά σόκορα / στηθαία· διόρθωση (ΕΞΩ-ΓΕΩ-01)")
     ex.add_argument("ifc", help="το μοντέλο (.ifc, μόνο ανάγνωση)")
     ex.add_argument("exodos", help="φάκελος αναφοράς (ποτέ κάτω από public)")

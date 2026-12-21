@@ -21,7 +21,7 @@ import numpy as np
 import pytest
 
 from pagonis_bim.cli import main
-from pagonis_bim.kagkela import pinakas
+from pagonis_bim.kagkela import pinakas_kagkelon as pinakas
 from pagonis_bim.kagkela.pinakas import ARXEIO, csv_bytes, emvado, epikyrosi, grapse, md_bytes, ogkos
 from test_kagkela import Kouti, _mesh, ftiaxe, kagkelo
 
@@ -295,3 +295,15 @@ def test_cli(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     assert (tmp_path / "out" / "kagkela_pinakas.csv").is_file()
     assert main(["kagkela-pinakas", str(tmp_path / "den.ifc"), str(tmp_path / "out2")]) == 2
     assert "δεν υπάρχει" in capsys.readouterr().err
+
+
+def test_pyknotita_s235_s275_s355_xalyvas() -> None:
+    import ifcopenshell
+
+    from pagonis_bim.kagkela.pinakas import _pyknotita_ylikou
+
+    f = ifcopenshell.file(schema="IFC4X3")
+    for onoma in ("S235", "S275JR", "S355", "s355j2"):
+        m = f.create_entity("IfcMaterial", Name=onoma)
+        assert _pyknotita_ylikou(m) == 7850.0, onoma
+    assert _pyknotita_ylikou(f.create_entity("IfcMaterial", Name="Ξύλο")) is None

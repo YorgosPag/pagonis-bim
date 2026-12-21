@@ -7,24 +7,24 @@ dedomena3d <μοντέλο.ifc> <φάκελος εξόδου> [--anatheorisi P03
 ids      <μοντέλο.ifc> <κανόνες.ids> <φάκελος εξόδου> [--anatheorisi P03]           (ΣΥΓ-09)
 emvada   <μοντέλο.ifc> <φάκελος εξόδου> [--anatheorisi P03]                          (ΕΜΒ-01)
 koufomata <μοντέλο.ifc> <φάκελος εξόδου> [--anatheorisi P03]                         (ΣΧΕ-02)
+koufomata-onomata <μοντέλο.ifc> <φάκελος εξόδου> | --diorthosi <νέο.ifc> [--force]     (ΚΟΥΦ-01)
 fotistika <μοντέλο.ifc> <φάκελος εξόδου> [--anatheorisi P03]                         (ΦΩΤ-02)
 fotismos <μοντέλο.ifc> <φάκελος εξόδου> [--fotometria φάκελος] [--katigoria 5.1.1] [--mf 0.8]  (ΦΩΤ-02 φ.2)
 keluphos <μοντέλο.ifc> <φάκελος εξόδου> [--anatheorisi P04]                          (ΘΚΕ-01)
-kagkela  <μοντέλο.ifc> <φάκελος εξόδου> [--anatheorisi P03]                          (ΚΑΓ-01)
+kagkela  <μοντέλο.ifc> <φάκελος εξόδου> [--anatheorisi P03] [--ola-ta-domika]  (ΚΑΓ-01)
 kagkela-pinakas <μοντέλο.ifc> <φάκελος εξόδου> [--anatheorisi P03]                   (ΚΑΓ-01, πίνακας)
 exostes  <μοντέλο.ifc> <φάκελος εξόδου> [--ola] [--elaxisto-paxos IfcSlab=μ --pigi-paxous "…"]
          [--diorthosi-paxos μ --pigi-paxous "…" --exodos-ifc <νέο.ifc> [--global-id …]]       (ΕΞΩ-ΓΕΩ-01)
 plakes   <μοντέλο.ifc> <φάκελος εξόδου> [--anatheorisi P03]                          (ΠΛΑΚ-01)
 kagkela-statiki <μοντέλο.ifc> <φάκελος εξόδου> [--katigoria A] [--anatheorisi P03]   (ΚΑΓ-01, στατικός)
 kagkela-vivliothiki <μοντέλο.ifc> <νέο.ifc> [--typos ΚΑΓΚΕΛΟ=KAG_RAVDOI_PLAI …] [--force] | --lista (ΚΑΓ-01)
-toixoi   <μοντέλο.ifc> <νέο.ifc>                                                     (ΤΟΙΧ-01)
+toixoi   <μοντέλο.ifc> <νέο.ifc>                                                     (ΤΟΙΧ-01, entoles/toixoi.py)
 kagkela-keno <μοντέλο.ifc> <νέο.ifc> [--keno 0.04] [--force]           (ΚΑΓ-01 διόρθωση, γωνίες ΚΑΤ-01)
 marmara-kommatia <μοντέλο.ifc> <νέο.ifc> [--megisto-mikos 1.50] [--armos 0.003]   (ΚΑΤ-01 σημ. 2)
 ydrorroes <μοντέλο.ifc> <νέο.ifc> [--klisi 0.02] [--perithorio 0.01]                 (ΔΙΚ-01)
 ydrorroes-elegxos <μοντέλο.ifc> <φάκελος εξόδου> [--klisi 0.02] [--anatheorisi P04]  (ΔΙΚ-01, μόνο έλεγχος)
-thrausmata <μοντέλο.ifc> <φάκελος εξόδου>                                           (ΘΡΑΥ-01, μόνο αναφορά)
-sygkrisi <παλιό.ifc> <νέο.ifc> <φάκελος εξόδου>                                           (ΕΚΔ-01)
-limnasmata <μοντέλο.ifc> <φάκελος εξόδου> [--elaxisti-klisi %] [--anatheorisi P03]     (ΛΙΜ-01)
+sygkrisi <παλιό.ifc> <νέο.ifc> <φάκελος εξόδου>                                  (ΕΚΔ-01, entoles/sygkrisi.py)
+limnasmata <μοντέλο.ifc> <φάκελος εξόδου> [--elaxisti-klisi %] [--anatheorisi P03] [--ektethimena …]  (ΛΙΜ-01)
 epipla   <κάτοψη.dxf> <μοντέλο.ifc> <φάκελος εξόδου> [--orofos ΟΝΟΜΑ] [--monada-dxf mm|cm|m]          (ΕΠΙΠ-01)
 tomi     <μοντέλο.ifc> (<ορισμός.json> | --axonas x|y --thesi μ --fora +|- --vathos μ) <φάκελος εξόδου>  (ΤΟΜ-02.1)
 katalogos-kopis <μοντέλο.ifc> <φάκελος εξόδου> [--anatheorisi P04]                   (ΚΑΤ-01 σημ. 3)
@@ -48,6 +48,7 @@ from pathlib import Path
 from .dedomena3d import INDEX, exagogi, grapse
 from .emvada import exagogi as emvada_exagogi
 from .emvada import grapse as emvada_grapse
+from .entoles import prosthese as prosthese_entoles_mitroou
 from .epipla import epipla as epipla_ektelesi
 from .exostes import diorthosi as exostes_diorthosi
 from .exostes import exagogi as exostes_exagogi
@@ -80,6 +81,7 @@ from .keluphos import exagogi as keluphos_exagogi
 from .keluphos import grapse as keluphos_grapse
 from .koufomata import exagogi as koufomata_exagogi
 from .koufomata import grapse as koufomata_grapse
+from .koufomata import onomata as koufomata_onomata
 from .limnasmata import ELAXISTI_KLISI_PCT as LIM_ELAXISTI_KLISI
 from .limnasmata import exagogi as limnasmata_exagogi
 from .limnasmata import grapse as limnasmata_grapse
@@ -93,11 +95,6 @@ from .plakes import grapse as plakes_grapse
 from .roi import Plaisio, grapse_anafora, trexe_roi
 from .roi.ektelestis import ONOMA_ERGOU
 from .roi.stadia_dokimis import SEIRA, stadia_dokimis
-from .sygkrisi import exagogi as sygkrisi_exagogi
-from .sygkrisi import grapse as sygkrisi_grapse
-from .thrausmata import anichnefse as thrausmata_anichnefse
-from .thrausmata import grapse as thrausmata_grapse
-from .toixoi import xorismos as toixoi_xorismos
 from .tomi import apo_arxeio as tomi_apo_arxeio
 from .tomi import apo_parametrous as tomi_apo_parametrous
 from .tomi import grapse as tomi_grapse
@@ -231,6 +228,28 @@ def _koufomata(a: argparse.Namespace) -> int:
     return 0
 
 
+def _koufomata_onomata(a: argparse.Namespace) -> int:
+    try:
+        if a.diorthosi:
+            ap = koufomata_onomata.diorthosi(Path(a.ifc), Path(a.exodos), a.force)
+            koufomata_onomata.arxeio_anaforas_diorthosis(Path(a.exodos)).write_bytes(ap.periexomeno)
+            print(
+                f"{Path(a.exodos).name}: μετονομασίες μερών {ap.anafora['synopsi']['metonomasies']} · "
+                f"αναφορά {koufomata_onomata.arxeio_anaforas_diorthosis(Path(a.exodos)).name}"
+            )
+            return 0
+        ap, grammena = koufomata_onomata.anafora(Path(a.ifc), Path(a.exodos), a.force)
+    except (OSError, ValueError) as e:
+        print(f"✗ koufomata-onomata: {e}", file=sys.stderr)
+        return 2
+    s = ap.anafora["synopsi"]
+    print(
+        f"{grammena[0].name}: κουφώματα {s['koufomata']} · μέρη {s['meri']} · προτάσεις {s['protaseis']} · "
+        f"σφάλματα {s['sfalmata']} · προειδοποιήσεις {s['proeidopoiiseis']} → {grammena[0].parent}"
+    )
+    return 0
+
+
 def _katalogos(a: argparse.Namespace) -> int:
     try:
         apotelesma = katalogos_exagogi(Path(a.ifc), a.anatheorisi)
@@ -279,27 +298,6 @@ def _ydrorroes(a: argparse.Namespace) -> int:
     return 0
 
 
-def _toixoi(a: argparse.Namespace) -> int:
-    try:
-        apotelesma = toixoi_xorismos(Path(a.ifc), Path(a.exodos))
-    except (OSError, ValueError) as e:
-        print(f"✗ toixoi: {e}", file=sys.stderr)
-        return 2
-    anafora = apotelesma.arxeio.with_name(apotelesma.arxeio.name + ".toixoi.json")
-    anafora.write_bytes(apotelesma.periexomeno)
-    d = apotelesma.anafora
-    for orofos, o in d["ana_orofo"].items():
-        print(
-            f"όροφος {orofos}: τοίχοι {o['toixoi_prin']} → {o['toixoi_meta']} · όγκος {o['ogkos_prin']} → "
-            f"{o['ogkos_meta']} m³ · όχι ευθύγραμμοι {o['mi_eythygramma']}"
-        )
-    print(
-        f"{apotelesma.arxeio.name}: χωρίστηκαν {len(d['xorismenoi'])} · παρακάμφθηκαν {len(d['parakampsi'])} · "
-        f"αναφορά {anafora.name}"
-    )
-    return 0
-
-
 def _kagkela_keno(a: argparse.Namespace) -> int:
     try:
         apotelesma = kagkela_diorthosi(Path(a.ifc), Path(a.exodos), a.keno, antikatastasi=a.force)
@@ -342,21 +340,6 @@ def _marmara(a: argparse.Namespace) -> int:
     print(
         f"{apotelesma.arxeio.name}: μάρμαρα {s['marmara']} · κόπηκαν {s['kopikan']} · κομμάτια {s['kommatia']} · "
         f"παράκαμψη {s['paraleipsi']} · αναφορά {anafora.name}"
-    )
-    return 0
-
-
-def _thrausmata(a: argparse.Namespace) -> int:
-    try:
-        apotelesma = thrausmata_anichnefse(Path(a.ifc))
-        arxeio = thrausmata_grapse(apotelesma, Path(a.exodos))
-    except (OSError, ValueError) as e:
-        print(f"✗ thrausmata: {e}", file=sys.stderr)
-        return 2
-    s = apotelesma.anafora["synopsi"]
-    print(
-        f"{arxeio.name}: προϊόντα {s['proionta']} · θραύσματα {s['thrausmata']} · "
-        f"μικρά κομμάτια {s['mikra_kommatia']} · χωρίς γεωμετρία {s['xoris_geometria']} · {arxeio}"
     )
     return 0
 
@@ -446,7 +429,7 @@ def _fora(a: argparse.Namespace) -> int:
 
 def _kagkela(a: argparse.Namespace) -> int:
     try:
-        apotelesma = kagkela_elegxos(Path(a.ifc), a.anatheorisi)
+        apotelesma = kagkela_elegxos(Path(a.ifc), a.anatheorisi, ola_ta_domika=a.ola_ta_domika)
         grammena = kagkela_grapse(apotelesma, Path(a.exodos))
     except (OSError, ValueError) as e:
         print(f"✗ kagkela: {e}", file=sys.stderr)
@@ -603,24 +586,9 @@ def _fotismos(a: argparse.Namespace) -> int:
     return 0
 
 
-def _sygkrisi(a: argparse.Namespace) -> int:
-    try:
-        apotelesma = sygkrisi_exagogi(Path(a.palio), Path(a.neo))
-        grammena = sygkrisi_grapse(apotelesma, Path(a.exodos))
-    except (OSError, ValueError) as e:
-        print(f"✗ sygkrisi: {e}", file=sys.stderr)
-        return 2
-    sy = apotelesma.dedomena["synopsi"]
-    print(
-        f"{grammena[0].name}: νέα {sy['neo']} · διαγράφηκαν {sy['diagrafike']} · άλλαξαν {sy['allaxe']} · "
-        f"αναλλοίωτα {sy['adiallaktes']} · sha256 {apotelesma.sha256} → {grammena[0].parent}"
-    )
-    return 0
-
-
 def _limnasmata(a: argparse.Namespace) -> int:
     try:
-        apotelesma = limnasmata_exagogi(Path(a.ifc), a.anatheorisi, a.elaxisti_klisi)
+        apotelesma = limnasmata_exagogi(Path(a.ifc), a.anatheorisi, a.elaxisti_klisi, a.ektethimena)
         grammena = limnasmata_grapse(apotelesma, Path(a.exodos))
     except (OSError, ValueError) as e:
         print(f"✗ limnasmata: {e}", file=sys.stderr)
@@ -744,6 +712,14 @@ def kataskevi_parser() -> argparse.ArgumentParser:
     ke.add_argument("exodos", help="φάκελος εξόδου (ποτέ κάτω από public)")
     ke.add_argument("--anatheorisi", help="π.χ. P04 (γράφεται στο pigi_ifc)")
     ke.set_defaults(synartisi=_keluphos)
+    ko_on = sub.add_parser(
+        "koufomata-onomata", help="ονοματοδοσία μερών κουφώματος: αναφορά + πρόταση· διόρθωση σε νέο IFC (ΚΟΥΦ-01)"
+    )
+    ko_on.add_argument("ifc", help="το μοντέλο (.ifc, μόνο ανάγνωση)")
+    ko_on.add_argument("exodos", help="φάκελος αναφοράς (ποτέ κάτω από public)· με --diorthosi: το ΝΕΟ .ifc")
+    ko_on.add_argument("--diorthosi", action="store_true", help="γράψε νέο IFC με τα ονόματα της πρότασης (έγκριση!)")
+    ko_on.add_argument("--force", action="store_true", help="αντικατάσταση υπαρχόντων αρχείων εξόδου")
+    ko_on.set_defaults(synartisi=_koufomata_onomata)
     ex = sub.add_parser("exostes", help="εξώστες: φύλλα χωρίς πάχος, ανοιχτά σόκορα / στηθαία· διόρθωση (ΕΞΩ-ΓΕΩ-01)")
     ex.add_argument("ifc", help="το μοντέλο (.ifc, μόνο ανάγνωση)")
     ex.add_argument("exodos", help="φάκελος αναφοράς (ποτέ κάτω από public)")
@@ -765,6 +741,11 @@ def kataskevi_parser() -> argparse.ArgumentParser:
     kg.add_argument("ifc", help="το μοντέλο (.ifc)")
     kg.add_argument("exodos", help="φάκελος εξόδου (ποτέ κάτω από public)")
     kg.add_argument("--anatheorisi", help="π.χ. P04 (γράφεται στο pigi_ifc)")
+    kg.add_argument(
+        "--ola-ta-domika",
+        action="store_true",
+        help="τριγωνισμός όλων των δομικών (προεπιλογή: μόνο έως 0,60 μ. από τα κάγκελα, #118)",
+    )
     kg.set_defaults(synartisi=_kagkela)
     kp = sub.add_parser("kagkela-pinakas", help="πίνακας κάγκελων για το συνεργείο → JSON / CSV / MD (ΚΑΓ-01)")
     kp.add_argument("ifc", help="το μοντέλο (.ifc)")
@@ -802,10 +783,6 @@ def kataskevi_parser() -> argparse.ArgumentParser:
     kv.add_argument("--force", action="store_true", help="αντικατάσταση εξόδου (και αναφοράς) που υπάρχει ήδη")
     kv.add_argument("--lista", action="store_true", help="τύπωσε τον κατάλογο των τύπων (Markdown) και σταμάτα")
     kv.set_defaults(synartisi=_kagkela_vivliothiki)
-    tx = sub.add_parser("toixoi", help="ένας τοίχος = ένα IfcWall: χωρισμός ενιαίων ζωνών σε νέο IFC (ΤΟΙΧ-01)")
-    tx.add_argument("ifc", help="το μοντέλο (.ifc, μόνο ανάγνωση)")
-    tx.add_argument("exodos", help="το νέο IFC (+ αναφορά <όνομα>.toixoi.json δίπλα)")
-    tx.set_defaults(synartisi=_toixoi)
     ep = sub.add_parser("epipla", help="έπιπλα και φρεάτια της προμελέτης (DXF) → νέο IFC, ένδειξη PROTASI (ΕΠΙΠ-01)")
     ep.add_argument("dxf", help="η κάτοψη (.dxf, μόνο ανάγνωση)")
     ep.add_argument("ifc", help="το μοντέλο (.ifc, μόνο ανάγνωση)")
@@ -813,10 +790,6 @@ def kataskevi_parser() -> argparse.ArgumentParser:
     ep.add_argument("--orofos", help="όνομα ή GlobalId του ορόφου της κάτοψης (υποχρεωτικό με > 1 ορόφους)")
     ep.add_argument("--monada-dxf", choices=["mm", "cm", "m"], help="μονάδα του DXF, αν δεν τη λέει το $INSUNITS")
     ep.set_defaults(synartisi=_epipla)
-    th = sub.add_parser("thrausmata", help="θραύσματα και μικρά κομμάτια στο IFC: μόνο αναφορά και πρόταση (ΘΡΑΥ-01)")
-    th.add_argument("ifc", help="το μοντέλο (.ifc, μόνο ανάγνωση)")
-    th.add_argument("exodos", help="φάκελος εξόδου (thrausmata.json + .sha256)")
-    th.set_defaults(synartisi=_thrausmata)
     mk = sub.add_parser("marmara-kommatia", help="μάρμαρο ποδιάς σε κομμάτια κοπής με αρμούς και φάλτσα, σε νέο IFC")
     mk.add_argument("ifc", help="το μοντέλο (.ifc, μόνο ανάγνωση)")
     mk.add_argument("exodos", help="το νέο IFC (+ αναφορά <όνομα>.marmara_kommatia.json δίπλα)")
@@ -852,11 +825,6 @@ def kataskevi_parser() -> argparse.ArgumentParser:
     kk.add_argument("--keno", type=float, default=KENO_STOXOS_M, help="καθαρό κενό σε μέτρα (0.02–0.10)")
     kk.add_argument("--force", action="store_true", help="αντικατάσταση εξόδου (και αναφοράς) που υπάρχει ήδη")
     kk.set_defaults(synartisi=_kagkela_keno)
-    g = sub.add_parser("sygkrisi", help="σύγκριση δύο εκδόσεων IFC κατά GlobalId → JSON (ΕΚΔ-01)")
-    g.add_argument("palio", help="η παλιά έκδοση (.ifc)")
-    g.add_argument("neo", help="η νέα έκδοση (.ifc)")
-    g.add_argument("exodos", help="φάκελος εξόδου (ποτέ κάτω από public)")
-    g.set_defaults(synartisi=_sygkrisi)
     li = sub.add_parser("limnasmata", help="κλίσεις και λιμνάσματα εκτεθειμένων επιφανειών από το IFC (ΛΙΜ-01)")
     li.add_argument("ifc", help="το μοντέλο (.ifc)")
     li.add_argument("exodos", help="φάκελος εξόδου (ποτέ κάτω από public)")
@@ -864,6 +832,12 @@ def kataskevi_parser() -> argparse.ArgumentParser:
         "--elaxisti-klisi", type=float, default=LIM_ELAXISTI_KLISI, help="ελάχιστη κλίση σε %% (προεπιλογή 2, Κ-105)"
     )
     li.add_argument("--anatheorisi", help="π.χ. P03 (γράφεται στο pigi_ifc)")
+    li.add_argument(
+        "--ektethimena",
+        choices=["auto", "isexternal", "ouranos"],
+        default="auto",
+        help="ποια ελέγχονται: IsExternal, πάνω τρίγωνα που βλέπουν τον ουρανό, ή auto (IsExternal αν υπάρχει)",
+    )
     li.set_defaults(synartisi=_limnasmata)
     t = sub.add_parser("tomi", help="κατακόρυφη τομή IFC → DXF / SVG / JSON, layers Κ-036 (ΤΟΜ-02.1 / 02.2)")
     t.add_argument("ifc", help="το μοντέλο (.ifc)")
@@ -884,6 +858,7 @@ def kataskevi_parser() -> argparse.ArgumentParser:
     gk.add_argument("exodos", help="νέος φάκελος εξόδου (όχι ο ίδιος, ποτέ public)")
     gk.set_defaults(synartisi=_glb_klasi)
     prosthese_entoles(sub, MITROO_PROEPILOGI)
+    prosthese_entoles_mitroou(sub)  # entoles/<onoma>.py (ΕΝΤ-01)
     return ap
 
 

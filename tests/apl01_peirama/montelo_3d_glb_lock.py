@@ -46,6 +46,7 @@ SETTINGS = {
     'WELD_CM': 0.01,
     'SIMPL_MIN_TRIS': 200, 'SIMPL_ERR_CM': 0.5,                    # απλοποίηση που κρατά την τοπολογία
     'SIMPL_LOCK_BORDER': True,       # ΑΠΛ-01 (#214): οι κορυφές του περιγράμματος (ανοιχτά πλέγματα) δεν μετακινούνται
+    'SIMPL_HAUS_X': 2.0, 'SIMPL_DOKIMES': 3,   # ΑΠΛ-01: κορυφή του αρχικού > 2 × σφάλμα από το απλοποιημένο → σφάλμα/2, ως 3 φορές
     'SLOPPY_LAYERS': ['ΚΟΥΦΩΜΑΤΑ'], 'SLOPPY_MIN_TRIS': 300, 'SLOPPY_ERR_CM': 1.5,   # προφίλ κουφωμάτων
     'KOUF_OMADA': re.compile(r'^(ΚΟΥΦΩΜΑ|ΘΥΡΑ|ΠΟΡΤΑ|ΕΞΩΠΟΡΤΑ)_'),     # «συναρμολόγημα» για το όριο §77.11
     'KOUF_ORIO': 1000,
@@ -117,6 +118,54 @@ def simplify(P, I, err_cm, sloppy=False, lock_border=False):
     if n < 3:
         return I
     return dst[:n].reshape(-1, 3)
+
+
+def _apo_trigona2(q, a, b, c):
+    """(Q, T) τετράγωνα αποστάσεων σημείων από τρίγωνα (Ericson, Real-Time Collision Detection §5.1.5)."""
+    q = q[:, None, :]
+    ab, ac = b - a, c - a
+    ap, bp, cp = q - a, q - b, q - c
+    d1, d2 = (ab * ap).sum(-1), (ac * ap).sum(-1)
+    d3, d4 = (ab * bp).sum(-1), (ac * bp).sum(-1)
+    d5, d6 = (ab * cp).sum(-1), (ac * cp).sum(-1)
+    va, vb, vc = d3 * d6 - d5 * d4, d5 * d2 - d1 * d6, d1 * d4 - d3 * d2
+    den = va + vb + vc
+    den = np.where(np.abs(den) < 1e-30, 1e-30, den)
+    v, w = vb / den, vc / den
+    x = a + v[..., None] * ab + w[..., None] * ac                      # εσωτερικό
+    def tmima(p0, p1):
+        d = p1 - p0
+        t = np.clip(((q - p0) * d).sum(-1) / np.maximum((d * d).sum(-1), 1e-30), 0, 1)
+        return p0 + t[..., None] * d
+    mesa = (va >= 0) & (vb >= 0) & (vc >= 0)
+    best = np.where(mesa, ((q - x) ** 2).sum(-1), np.inf)
+    for p0, p1 in ((a, b), (b, c), (c, a)):
+        best = np.minimum(best, ((q - tmima(p0, p1)) ** 2).sum(-1))
+    return best
+
+
+def apoklisi_koryfon(P, I, In):
+    """ΑΠΛ-01 (#214): μέγιστη απόσταση (εκ.) των κορυφών του αρχικού πλέγματος από το απλοποιημένο."""
+    q = P[np.unique(I.reshape(-1))].astype(np.float64)
+    a, b, c = (P[In[:, k]].astype(np.float64)[None] for k in range(3))
+    vima = max(1, 1_000_000 // max(1, len(In)))
+    m = 0.0
+    for s in range(0, len(q), vima):
+        m = max(m, float(_apo_trigona2(q[s:s + vima], a, b, c).min(1).max()))
+    return math.sqrt(m)
+
+
+def simplify_elegxos(P, I, err_cm, S, cnt):
+    """ΑΠΛ-01 (#214): simplify με LOCK_BORDER και έλεγχο κορυφών· αν μια κορυφή του αρχικού απέχει
+    > SIMPL_HAUS_X × err_cm, ξανά με το μισό σφάλμα (ως SIMPL_DOKIMES)· αλλιώς μένει το αρχικό."""
+    e = err_cm
+    for _ in range(S['SIMPL_DOKIMES']):
+        In = simplify(P, I, e, lock_border=S['SIMPL_LOCK_BORDER'])
+        if len(In) >= len(I) or apoklisi_koryfon(P, I, In) <= S['SIMPL_HAUS_X'] * err_cm:
+            return In
+        e /= 2
+        cnt['apl_haus'] = cnt.get('apl_haus', 0) + 1
+    return I
 
 
 def box(bb):
@@ -368,7 +417,7 @@ def main():
                     return False
                 return True
             if t0 > S['SIMPL_MIN_TRIS']:
-                In = simplify(P, I, min(S['SIMPL_ERR_CM'], 0.25 * thin), lock_border=S['SIMPL_LOCK_BORDER']); cnt['simpl'] += 1
+                In = simplify_elegxos(P, I, min(S['SIMPL_ERR_CM'], 0.25 * thin), S, cnt); cnt['simpl'] += 1
                 if kratisi(In, 0.15):
                     I = In
             if o['ly'] in S['SLOPPY_LAYERS'] and len(I) > S['SLOPPY_MIN_TRIS']:

@@ -161,6 +161,7 @@ def test_peirama_lock_border(omada: str, tmp_path: Path, capsys: pytest.CaptureF
             "LOCK_BORDER παντού": LOCK.simplify(P, T, err, lock_border=True),
             "LOCK_BORDER ανά πλέγμα": LOCK.simplify(P, T, err, lock_border=not kleisto),
             "μισό σφάλμα, χωρίς LOCK": GLB.simplify(P, T, err / 2),
+            "LOCK + έλεγχος κορυφών (πρόταση)": LOCK.simplify_elegxos(P, T, err, S, {}),
         }
         b0 = _glb_bytes(tmp_path, P, T)
         tri = np.asarray(P, dtype=np.float64)[np.asarray(T, dtype=np.int64)] / 100.0

@@ -357,9 +357,26 @@ def html_bytes(a: Apotelesma) -> bytes:
         "<body>",
         f"<h1>{html.escape(titlos)}</h1>",
         f"<p>IFC {html.escape(str(d['pigi_ifc']['arxeio']))} · sha256 {d['pigi_ifc']['sha256']} · "
+        f"αναθεώρηση {html.escape(str(d['pigi_ifc'].get('anatheorisi') or '—'))} · "
         f"φωτιστικά {d['fotistika']} · MF {p['syntelestis_syntirisis']:g}</p>",
         f"<p>Απαίτηση {html.escape(str(p['katigoria']))} ({html.escape(str(ap['perigrafi']))}): "
         f"Ēm ≥ {ap['em_lx']:g} lx, Uo ≥ {ap['uo']:g}. {html.escape(str(p['methodos']))}.</p>",
+        f"<p>Πηγή της απαίτησης: {html.escape(str(p['pigi_apaitisis']))}</p>",
+        "<h2>Αρχεία φωτομετρίας</h2>",
+        "<table>",
+        "<thead><tr><th>Αρχείο</th><th>sha256</th></tr></thead>",
+        "<tbody>",
+        *(
+            f"<tr><td>{html.escape(str(x['arxeio']))}</td><td>{html.escape(str(x['sha256']))}</td></tr>"
+            for x in d["arxeia_fotometrias"]
+        ),
+        *(
+            []
+            if d["arxeia_fotometrias"]
+            else ['<tr><td colspan="2">κανένα αρχείο· η φωτομετρία από IfcLightIntensityDistribution του IFC</td></tr>']
+        ),
+        "</tbody></table>",
+        "<h2>Επιφάνειες</h2>",
         "<table>",
         "<thead><tr>" + "".join(f"<th>{k}</th>" for k in kefalides) + "</tr></thead>",
         "<tbody>",

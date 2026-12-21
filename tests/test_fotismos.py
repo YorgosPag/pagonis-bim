@@ -30,7 +30,7 @@ from pagonis_bim.fotismos import (
     grapse,
     vima_kanavou,
 )
-from pagonis_bim.fotismos.exagogi import Fotistiko, simeia_epifaneias
+from pagonis_bim.fotismos.exagogi import Fotistiko, html_bytes, simeia_epifaneias
 from pagonis_bim.fotistika.pinakas import phges_me_metasximatismo
 
 ISOTROPO = Fotometria((0.0,), (0.0, 90.0, 180.0), ((1000.0, 1000.0, 1000.0),))
@@ -238,6 +238,10 @@ def test_ifc_me_arxeio_fotometrias(tmp_path: Path) -> None:
     assert d2["arxeia_fotometrias"][0]["arxeio"] == "a.ldt"
     assert d2["epifaneies"][0]["emax_lx"] == pytest.approx(160.0, rel=0.05)
     assert any(a.startswith("FOT-ROI-DIAFORA") for a in d2["anafores"])
+    selida = html_bytes(exagogi(ifc, fotometria=fakelos, mf=1.0, anatheorisi="P04")).decode("utf-8")
+    sha_ldt = d2["arxeia_fotometrias"][0]["sha256"]
+    assert "Αρχεία φωτομετρίας" in selida and "<td>a.ldt</td>" in selida and sha_ldt in selida
+    assert "αναθεώρηση P04" in selida and "ΠΗΓ-01" in selida and "Πίνακας 5.1" in selida
 
 
 def test_lathi_parametron_kai_public(tmp_path: Path) -> None:
@@ -266,6 +270,8 @@ def test_cli_kai_idia_bytes(tmp_path: Path, capsys: pytest.CaptureFixture[str]) 
     assert (tmp_path / "o1" / f"{ARXEIO}.sha256").is_file()
     selida = (tmp_path / "o1" / "fotismos.html").read_text(encoding="utf-8")
     assert "@page" in selida and "Εξώστης Α1" in selida and json.loads(a)["pigi_ifc"]["sha256"] in selida
+    assert "αναθεώρηση P04" in selida and json.loads(a)["parametroi"]["pigi_apaitisis"] in selida
+    assert "από IfcLightIntensityDistribution" in selida  # φωτομετρία μέσα στο IFC, κανένα αρχείο
     assert (tmp_path / "o1" / "fotismos.html").read_bytes() == (tmp_path / "o2" / "fotismos.html").read_bytes()
     assert main(["fotismos", str(tmp_path / "den.ifc"), str(tmp_path / "o3")]) == 2
 

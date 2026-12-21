@@ -95,6 +95,9 @@ def ftiaxe(diadromi: Path, *, me_anoigma: bool = False, anoigma: Kouti | None = 
         ifcopenshell.api.material.assign_material(f, products=[t], material=mat)
         ps = ifcopenshell.api.pset.add_pset(f, product=t, name="Pset_WallCommon")
         ifcopenshell.api.pset.edit_pset(f, pset=ps, properties={"IsExternal": False, "LoadBearing": False})
+        aykson = 10 * (len(f.by_type("IfcWall")))
+        pc = ifcopenshell.api.pset.add_pset(f, product=t, name="PGH_C4D")
+        ifcopenshell.api.pset.edit_pset(f, pset=pc, properties={"Αύξων_εξαγωγής": aykson, "Layer_C4D": "Χ"})
         return t
 
     toixos("ΕΣΩΤ_ΤΟΙΧΟΠΟΙΙΕΣ_10_1", ZONI)
@@ -377,3 +380,21 @@ def test_typoi_sta_meri(tmp_path: Path) -> None:
     assert d["typoi"]["Εσωτερικός 10"] == len(meri)
     with pytest.raises(ValueError):
         orise_typous(xor, xor)
+
+
+def test_aykson_exagogis_monadikos_sta_meri(tmp_path: Path) -> None:
+    eisodos = ftiaxe(tmp_path)
+    a = xorismos(eisodos, tmp_path / "exodos.ifc")
+    f = ifcopenshell.open(str(a.arxeio))
+    prin = ifcopenshell.open(str(eisodos))
+    megistos = max((uel.get_pset(w, "PGH_C4D") or {}).get("Αύξων_εξαγωγής", 0) for w in prin.by_type("IfcWall"))
+    timai = [(uel.get_pset(w, "PGH_C4D") or {}).get("Αύξων_εξαγωγής") for w in f.by_type("IfcWall")]
+    timai = [t for t in timai if t is not None]
+    assert len(timai) == len(set(timai))  # κανένας διπλός
+    zoni = next(w for w in f.by_type("IfcWall") if w.Name == "ΕΣΩΤ_ΤΟΙΧΟΠΟΙΙΕΣ_10_1")
+    meri = [m for r in zoni.IsDecomposedBy for m in r.RelatedObjects]
+    nea = sorted(uel.get_pset(m, "PGH_C4D")["Αύξων_εξαγωγής"] for m in meri)
+    assert nea == [megistos + i for i in range(1, 5)]
+    assert all(uel.get_pset(m, "PGH_C4D")["Layer_C4D"] == "Χ" for m in meri)
+    b = xorismos(eisodos, tmp_path / "exodos2.ifc")
+    assert a.arxeio.read_bytes() == b.arxeio.read_bytes()

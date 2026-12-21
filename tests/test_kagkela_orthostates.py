@@ -40,6 +40,10 @@ GAMMA_180: list[Kouti] = [
 ]
 
 
+# ορθοστάτης ως την οροφή (3,08) με κουπαστή 1,00–1,05 κατά x στο ίδιο faceset (χωριστό κομμάτι, τον διαπερνά)
+ME_KOUPASTI: list[Kouti] = [(1.0, 1.0, 0.0, 1.05, 1.05, 3.08), (0.0, 1.0, 1.0, 3.0, 1.05, 1.05)]
+
+
 def _korifes(k: Kouti) -> list[tuple[float, float, float]]:
     x0, y0, z0, x1, y1, z1 = k
     return [(x, y, z) for z in (z0, z1) for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y1))]
@@ -158,22 +162,44 @@ def test_kanena_sfalma_kamia_allagi(tmp_path: Path) -> None:
     assert g["orofos"] == "06"
 
 
-def test_pano_akri_mesa_stin_orofi_kovetai(tmp_path: Path) -> None:
-    eis = ftiaxe(tmp_path, {"K1": [(1.0, 1.0, 0.0, 1.05, 1.05, 3.08)]})
+def test_pano_akri_mesa_stin_orofi_kovetai_stin_koupasti(tmp_path: Path) -> None:
+    """#180: ο ορθοστάτης που μπαίνει στην οροφή κόβεται στο ύψος της κουπαστής, όχι στην κάτω παρειά της πλάκας."""
+    eis = ftiaxe(tmp_path, {"K1": ME_KOUPASTI})
     sha = hashlib.sha256(eis.read_bytes()).hexdigest()
     ap = orthostates(eis, tmp_path / "neo.ifc")
     assert hashlib.sha256(eis.read_bytes()).hexdigest() == sha  # η είσοδος δεν αλλάζει
     g = ap.anafora["orthostates"][0]
     assert g["prin"]["evrimata"] == ["KAG-ORTH-DIAPERASI"]
     assert g["prin"]["diaperasi_pano_m"] == pytest.approx(0.08)
+    assert g["prin"]["koupasti_m"] == pytest.approx(1.05)
     assert g["energeia"] == "diorthothike"
-    assert g["allages"]["kopsimo_m"] == pytest.approx(0.08)
+    assert g["allages"] == {"kopsimo_m": pytest.approx(2.03), "kopsimo_sto": "koupasti"}
     assert g["meta"]["evrimata"] == []
     assert g["meta"]["diaperasi_pano_m"] == pytest.approx(0.0)
-    assert g["meta"]["zmax_m"] == pytest.approx(3.0)
-    assert _korifes_neou(ap.arxeio)[:, 2].max() == pytest.approx(3.0)
+    assert g["meta"]["zmax_m"] == pytest.approx(1.05)
+    assert _korifes_neou(ap.arxeio)[:, 2].max() == pytest.approx(1.05)
+    assert ap.anafora["oria"]["kopsimo"] == "koupasti"
     assert ap.anafora["eisodos"]["sha256"] == sha
     assert ap.anafora["exodos"]["sha256"] == hashlib.sha256(ap.arxeio.read_bytes()).hexdigest()
+
+
+def test_os_tin_plaka_mono_me_riti_epilogi(tmp_path: Path) -> None:
+    eis = ftiaxe(tmp_path, {"K1": ME_KOUPASTI})
+    ap = orthostates(eis, tmp_path / "neo.ifc", os_plaka=True)
+    g = ap.anafora["orthostates"][0]
+    assert g["allages"] == {"kopsimo_m": pytest.approx(0.08), "kopsimo_sto": "plaka"}
+    assert g["meta"]["evrimata"] == []
+    assert g["meta"]["zmax_m"] == pytest.approx(3.0)
+    assert ap.anafora["oria"]["kopsimo"] == "plaka"
+
+
+def test_diaperasi_xoris_koupasti_menei_me_aitia(tmp_path: Path) -> None:
+    g, ap = _ena(tmp_path, [(1.0, 1.0, 0.0, 1.05, 1.05, 3.08)])
+    assert g["prin"]["koupasti_m"] is None
+    assert g["energeia"] == "paraleipsi"
+    assert g["aities"] == ["DIAPERASI-XORIS-KOUPASTI"]
+    assert g["meta"]["evrimata"] == ["KAG-ORTH-DIAPERASI"]
+    assert _korifes_neou(ap.arxeio)[:, 2].max() == pytest.approx(3.08)
 
 
 def test_kato_akri_mesa_sto_dapedo_mono_anafora(tmp_path: Path) -> None:
@@ -234,6 +260,22 @@ def test_vasi_konta_stin_akri_xoris_metakinisi(tmp_path: Path) -> None:
     assert g["aities"] == ["AKRI-XORIS-METAKINISI"]
 
 
+def test_metakinisi_pou_xorizei_apo_tin_koupasti_den_ginetai(tmp_path: Path) -> None:
+    """Κουπαστή κατά x στην άκρη, στο ίδιο faceset: ο ορθοστάτης δεν φεύγει μόνος του προς τα μέσα (θα ξεκολλούσε)."""
+    g, ap = _ena(tmp_path, [(1.0, 1.93, 0.0, 1.05, 1.98, 1.0), (0.0, 1.93, 1.0, 3.0, 1.98, 1.05)])
+    assert g["prin"]["evrimata"] == ["KAG-ORTH-AKRI"]
+    assert g["energeia"] == "paraleipsi"
+    assert g["aities"] == ["AKRI-APOSYNDESI"]
+    assert "metakinisi_m" not in g["allages"]
+    assert _korifes_neou(ap.arxeio)[:, 1].max() == pytest.approx(1.98)
+    # κουπαστή κάθετα στην άκρη (κατά y): μετά τη μετακίνηση ο ορθοστάτης μένει κάτω από αυτή → μετακινείται
+    (tmp_path / "b").mkdir()
+    g2, _ = _ena(tmp_path / "b", [(1.0, 1.93, 0.0, 1.05, 1.98, 1.0), (1.0, 0.0, 1.0, 1.05, 1.99, 1.05)])
+    assert g2["aities"] == []
+    assert g2["allages"]["metakinisi_m"][1] == pytest.approx(-0.081, abs=2e-3)
+    assert g2["meta"]["evrimata"] == []
+
+
 def test_vasi_poli_makria_den_metakineitai(tmp_path: Path) -> None:
     g, _ = _ena(tmp_path, [(1.0, 1.93, 0.0, 1.05, 1.98, 1.0)], akri=0.45)
     assert g["aities"] == ["AKRI-MAKRIA"]
@@ -241,12 +283,16 @@ def test_vasi_poli_makria_den_metakineitai(tmp_path: Path) -> None:
 
 def test_gamma_olokliro_sfalma_tou_180(tmp_path: Path) -> None:
     """Και τα τρία μαζί: η πάνω άκρη στην οροφή, ελεύθερο σκέλος, βάση στην άκρη — σε χιλιοστά."""
-    eis = ftiaxe(tmp_path, {"K1": GAMMA_180}, toixos=True, mm=True)
+    # + κάτω ράβδος του ίδιου κάγκελου με κενό 5 εκ. από το δάπεδο, που δεν ακουμπά τον ορθοστάτη
+    eis = ftiaxe(tmp_path, {"K1": [*GAMMA_180, (-0.9, 1.0, 0.05, 0.9, 1.04, 0.09)]}, toixos=True, mm=True)
     ap = orthostates(eis, tmp_path / "neo.ifc")
     g = ap.anafora["orthostates"][0]
     assert g["prin"]["evrimata"] == ["KAG-ORTH-DIAPERASI", "KAG-ORTH-ELEFTHERO", "KAG-ORTH-AKRI"]
-    assert set(g["allages"]) == {"metakinisi_m", "kopsimo_m", "epektasi_m"}
+    assert set(g["allages"]) == {"metakinisi_m", "kopsimo_m", "kopsimo_sto", "epektasi_m"}
+    assert g["allages"]["kopsimo_sto"] == "koupasti"
     assert g["meta"]["evrimata"] == []
+    assert g["meta"]["zmax_m"] == pytest.approx(1.05)  # πάνω παρειά του οριζόντιου σκέλους, όχι η οροφή (3,0)
+    assert ap.anafora["elegxos_kag01"] and all(not e["meta"] for e in ap.anafora["elegxos_kag01"].values())
     assert ap.anafora["synopsi"] == {
         "orthostates": 1,
         "me_sfalma_prin": 1,
@@ -302,7 +348,7 @@ def test_kathorismeni_exodos(tmp_path: Path) -> None:
 
 
 def test_cli(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    eis = ftiaxe(tmp_path, {"K1": [(1.0, 1.0, 0.0, 1.05, 1.05, 3.08)]})
+    eis = ftiaxe(tmp_path, {"K1": ME_KOUPASTI})
     neo = tmp_path / "neo.ifc"
     assert main(["kagkela-orthostates", str(eis), str(neo)]) == 0
     anafora = json.loads(arxeio_anaforas(neo).read_text(encoding="utf-8"))
@@ -311,3 +357,5 @@ def test_cli(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     assert "διορθώθηκαν: 1" in out
     assert main(["kagkela-orthostates", str(eis), str(neo)]) == 2
     assert main(["kagkela-orthostates", str(eis), str(neo), "--force", "--akri", "0.12", "--xoris-metakinisi"]) == 0
+    assert main(["kagkela-orthostates", str(eis), str(neo), "--force", "--os-tin-plaka"]) == 0
+    assert json.loads(arxeio_anaforas(neo).read_text(encoding="utf-8"))["oria"]["kopsimo"] == "plaka"

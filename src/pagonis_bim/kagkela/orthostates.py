@@ -7,14 +7,19 @@
 ορθοστάτη «Γ» του 6ου ορόφου (#180):
 
 * ``KAG-ORTH-DIAPERASI``: η πάνω άκρη μπαίνει στην πλάκα από πάνω (κατακόρυφη ακτίνα από το μέσο ύψος του κομματιού
-  προς τα πάνω, στο ίδιο x, y κάθε κορυφής). Διόρθωση: οι κορυφές πάνω από την κάτω παρειά της πλάκας κατεβαίνουν
-  πάνω της (ακουμπά, τομή στερεών 0). ``KAG-ORTH-DIAPERASI-KATO`` (η κάτω άκρη μέσα στο δάπεδο): μόνο αναφορά.
+  προς τα πάνω, στο ίδιο x, y κάθε κορυφής). Διόρθωση: ο ορθοστάτης κόβεται **στο ύψος της κουπαστής**, δηλαδή στην
+  πάνω παρειά του δικού του οριζόντιου σκέλους («Γ») ή της ψηλότερης οριζόντιας ράβδου του ίδιου κάγκελου που τον
+  ακουμπά (κάτω από την πλάκα). Αν δεν βρεθεί κουπαστή, μένει με αιτία ``DIAPERASI-XORIS-KOUPASTI``. Το κόψιμο στην
+  κάτω παρειά της πλάκας (ο ορθοστάτης ακουμπά την πλάκα) γίνεται μόνο με ρητή επιλογή (``os_plaka``).
+  ``KAG-ORTH-DIAPERASI-KATO`` (η κάτω άκρη μέσα στο δάπεδο): μόνο αναφορά.
 * ``KAG-ORTH-ELEFTHERO``: οριζόντια άκρη (π.χ. το οριζόντιο σκέλος του «Γ») που δεν ακουμπά τίποτα (δομικό στοιχείο ή
   άλλο κομμάτι κάγκελου) ούτε μπροστά ούτε από πάνω / κάτω. Διόρθωση: το σκέλος μακραίνει κατά τον άξονά του ως το
   πρώτο στοιχείο μπροστά του, αν αυτό είναι έως ``EPEKTASI_MAX_M``· αλλιώς μένει και γράφεται η αιτία.
 * ``KAG-ORTH-AKRI``: η βάση πατά πάνω σε πλάκα πιο κοντά από ``akri`` (προεπιλογή 10 εκ.) στην άκρη της, ή
   προεξέχει από αυτή. Διόρθωση: όλο το κομμάτι μετακινείται οριζόντια προς τα μέσα, όσο λιγότερο γίνεται
-  (έως ``METAKINISI_MAX_M``). Ορθοστάτης στο πλάι της πλάκας (δεν πατά πάνω της) δεν ελέγχεται εδώ.
+  (έως ``METAKINISI_MAX_M``). Μετακινείται μόνο ο ορθοστάτης: αν έτσι χάνει την επαφή με άλλο μέλος του κάγκελου
+  που ακουμπούσε (κουπαστή, ράβδο, πλήρωση), δεν μετακινείται και γράφεται η αιτία ``AKRI-APOSYNDESI``. Ορθοστάτης
+  στο πλάι της πλάκας (δεν πατά πάνω της) δεν ελέγχεται εδώ.
 
 Η σειρά της διόρθωσης: μετακίνηση → κόψιμο της πάνω άκρης → επέκταση. Τοπολογία, GlobalId, ιδιότητες και τοποθέτηση
 δεν αλλάζουν· αλλάζουν μόνο οι συντεταγμένες του ``IfcTriangulatedFaceSet``. Η αναφορά γράφει πριν / μετά ανά
@@ -38,9 +43,10 @@ from shapely.geometry import MultiPoint, Polygon
 from shapely.ops import nearest_points, unary_union
 
 from ..dedomena3d.stathmes import orofos_tou
+from ..plegma import plegmata as _plegmata
 from ..toixoi.xorismos import Apotelesma, _sha, kommatia
 from .diorthosi import _apo_kosmo, _faceset, _kosmos, _pinakas
-from .elegxos import _ORTHOSTATIS_MIN, _domika, _katataxi, _meri, _plegmata
+from .elegxos import _ORTHOSTATIS_MIN, _domika, _katataxi, _meri
 from .elegxos import elegxos as kagkela_elegxos
 
 PROSARMOGEAS = "pagonis_bim.kagkela.orthostates 1.0"
@@ -187,10 +193,13 @@ class _Montelo:
     domika: _Plegma
     ola: _Plegma
     fs: dict[int, tuple[Any, NDArray[np.float64]]]  # id στοιχείου → (faceset, πίνακας)
+    meli: list[tuple[int, int, NDArray[np.float64]]] = field(default_factory=list)  # (κλειδί, id κάγκελου, κορυφές)
 
 
 def _montelo(f: Any, kl_m: float, gids: set[str]) -> _Montelo:
-    stoixeia = _stoixeia(f, gids)
+    """Όλα τα μέλη όλων των κάγκελων (για επαφές και κουπαστή)· ορθοστάτες μόνο από τα επιλεγμένα (``gids``)."""
+    epilegmena = {int(el.id()) for el, _ in _stoixeia(f, gids)}
+    stoixeia = _stoixeia(f, set())
     kagkela_ids = {int(e.id()) for r in f.by_type("IfcRailing") for e in (r, *_meri(r))}
     domika = _domika(f, kagkela_ids)
     pl = _plegmata(f, domika)
@@ -199,10 +208,12 @@ def _montelo(f: Any, kl_m: float, gids: set[str]) -> _Montelo:
     parakampsi: list[dict[str, Any]] = []
     fs: dict[int, tuple[Any, NDArray[np.float64]]] = {}
     omades_kag: list[tuple[int, NDArray[np.float64]]] = []
+    meli: list[tuple[int, int, NDArray[np.float64]]] = []
     for el, r in stoixeia:
         apot = _kommatia_stoixeiou(el, kl_m)
         if isinstance(apot, str):
-            parakampsi.append({"global_id": el.GlobalId, "kagkelo": r.GlobalId, "aitia": apot})
+            if int(el.id()) in epilegmena:
+                parakampsi.append({"global_id": el.GlobalId, "kagkelo": r.GlobalId, "aitia": apot})
             continue
         fset, m, lista = apot
         fs[int(el.id())] = (fset, m)
@@ -211,9 +222,36 @@ def _montelo(f: Any, kl_m: float, gids: set[str]) -> _Montelo:
             w = _kosmos(simeia[idx], m, kl_m)
             kleidi = -(len(omades_kag) + 1)
             omades_kag.append((kleidi, w[tri]))
-            if _einai_orthostatis(w, bool(gids)):
+            meli.append((kleidi, int(r.id()), w))
+            if int(el.id()) in epilegmena and _einai_orthostatis(w, bool(gids)):
                 orth.append(_Orth(el, r, ar, idx, tri, w, kleidi))
-    return _Montelo(orth, parakampsi, _Plegma(omades_dom), _Plegma(omades_dom + omades_kag), fs)
+    return _Montelo(orth, parakampsi, _Plegma(omades_dom), _Plegma(omades_dom + omades_kag), fs, meli)
+
+
+def _akoumpoun(a: NDArray[np.float64], b: NDArray[np.float64]) -> bool:
+    """Τα περιβάλλοντα κουτιά των δύο πλεγμάτων ακουμπούν ή τέμνονται (κενό έως ANOXI_M σε κάθε άξονα)."""
+    return bool(np.all(a.min(axis=0) <= b.max(axis=0) + ANOXI_M) and np.all(b.min(axis=0) <= a.max(axis=0) + ANOXI_M))
+
+
+def _epafes(mo: _Montelo, o: _Orth, w: NDArray[np.float64]) -> set[int]:
+    """Τα άλλα μέλη του ίδιου κάγκελου (κλειδιά) που ακουμπά ο ορθοστάτης με κορυφές ``w``."""
+    kag = int(o.kagkelo.id())
+    return {k for k, r, wm in mo.meli if r == kag and k != o.kleidi and _akoumpoun(w, wm)}
+
+
+def _koupasti(mo: _Montelo, o: _Orth) -> float | None:
+    """Το ύψος της κουπαστής για τον ορθοστάτη: η πάνω παρειά του δικού του οριζόντιου σκέλους ή της ψηλότερης
+    οριζόντιας ράβδου του ίδιου κάγκελου που τον ακουμπά, κάτω από την πλάκα από πάνω· None αν δεν υπάρχει."""
+    zmin = float(o.w[:, 2].min())
+    ypopsifia = [float(o.w[maska, 2].max()) for maska, _ in _akra(o.w)]
+    kag = int(o.kagkelo.id())
+    for k, r, wm in mo.meli:
+        if r == kag and k != o.kleidi and _katataxi(wm).eidos == "orizontio" and _akoumpoun(o.w, wm):
+            ypopsifia.append(float(wm[:, 2].max()))
+    pano = _pano_pleura(mo, o.w)
+    orio = min(pano.values()) + ANOXI_M if pano else float("inf")
+    ypopsifia = [z for z in ypopsifia if zmin + _YPSOS_MIN <= z <= orio]
+    return max(ypopsifia) if ypopsifia else None
 
 
 def _xy_monadika(w: NDArray[np.float64]) -> NDArray[np.float64]:
@@ -344,6 +382,7 @@ def _metatopisi(g: Any, dx: float, dy: float) -> Any:
 
 def _metra(mo: _Montelo, o: _Orth, akri: float) -> dict[str, Any]:
     pano, kato = _diaperasi(mo, o.w)
+    koupasti = _koupasti(mo, o)
     akra: list[dict[str, Any]] = []
     for maska, d in _akra(o.w):
         keno = _akri_eleftheri(mo, o.w, maska, d, o.kleidi)
@@ -369,6 +408,7 @@ def _metra(mo: _Montelo, o: _Orth, akri: float) -> dict[str, Any]:
     return {
         "zmin_m": _r(o.w[:, 2].min()),
         "zmax_m": _r(o.w[:, 2].max()),
+        "koupasti_m": None if koupasti is None else _r(koupasti),
         "diaperasi_pano_m": _r(pano),
         "diaperasi_kato_m": _r(kato),
         "akra": akra,
@@ -381,7 +421,7 @@ def _r(x: Any) -> float:
     return round(float(x), 3) + 0.0
 
 
-def _diorthose(mo: _Montelo, o: _Orth, akri: float, me_metakinisi: bool) -> list[str]:
+def _diorthose(mo: _Montelo, o: _Orth, akri: float, me_metakinisi: bool, os_plaka: bool = False) -> list[str]:
     """Διορθώνει το o.w επί τόπου· επιστρέφει όσα δεν διορθώθηκαν (αιτίες)."""
     aities: list[str] = []
     vasi = _vasi(mo, o.w)
@@ -392,17 +432,34 @@ def _diorthose(mo: _Montelo, o: _Orth, akri: float, me_metakinisi: bool) -> list
         elif float(np.hypot(*v)) > METAKINISI_MAX_M:
             aities.append("AKRI-MAKRIA")
         else:
-            o.w[:, :2] += v
-            o.allages["metakinisi_m"] = [_r(v[0]), _r(v[1])]
-    pano = _pano_pleura(mo, o.w)
-    kopsimo = 0.0
-    for i, (x, y, z) in enumerate(o.w):
-        zs = pano.get((round(float(x), 4), round(float(y), 4)))
-        if zs is not None and z > zs + 1e-9:
-            kopsimo = max(kopsimo, float(z) - zs)
-            o.w[i, 2] = zs
-    if kopsimo > 0:
-        o.allages["kopsimo_m"] = _r(kopsimo)
+            neo = o.w.copy()
+            neo[:, :2] += v
+            if _epafes(mo, o, o.w) - _epafes(mo, o, neo):  # θα ξεκολλούσε από κουπαστή / ράβδο / πλήρωση
+                aities.append("AKRI-APOSYNDESI")
+            else:
+                o.w[:] = neo
+                o.allages["metakinisi_m"] = [_r(v[0]), _r(v[1])]
+    if _diaperasi(mo, o.w)[0] > 1e-9:
+        if os_plaka:  # ρητή επιλογή: ο ορθοστάτης ακουμπά την κάτω παρειά της πλάκας
+            pano = _pano_pleura(mo, o.w)
+            kopsimo = 0.0
+            for i, (x, y, z) in enumerate(o.w):
+                zs = pano.get((round(float(x), 4), round(float(y), 4)))
+                if zs is not None and z > zs + 1e-9:
+                    kopsimo = max(kopsimo, float(z) - zs)
+                    o.w[i, 2] = zs
+            if kopsimo > 0:
+                o.allages["kopsimo_m"] = _r(kopsimo)
+                o.allages["kopsimo_sto"] = "plaka"
+        else:
+            zk = _koupasti(mo, o)
+            if zk is None:
+                aities.append("DIAPERASI-XORIS-KOUPASTI")
+            else:
+                kopsimo = float(o.w[:, 2].max()) - zk
+                o.w[:, 2] = np.minimum(o.w[:, 2], zk)
+                o.allages["kopsimo_m"] = _r(kopsimo)
+                o.allages["kopsimo_sto"] = "koupasti"
     epektaseis: list[float] = []
     for maska, d in _akra(o.w):
         keno = _akri_eleftheri(mo, o.w, maska, d, o.kleidi)
@@ -484,6 +541,7 @@ def orthostates(
     akri: float = AKRI_MIN_M,
     metakinisi: bool = True,
     antikatastasi: bool = False,
+    os_plaka: bool = False,
 ) -> Apotelesma:
     """Διαβάζει το IFC (μόνο ανάγνωση), διορθώνει τους ορθοστάτες και γράφει ΝΕΟ αρχείο + αναφορά + όψη SVG."""
     eisodos, exodos = Path(eisodos), Path(exodos)
@@ -523,7 +581,7 @@ def orthostates(
             "aities": [],
         }
         if prin["evrimata"]:
-            g["aities"] = _diorthose(mo, o, akri, metakinisi)
+            g["aities"] = _diorthose(mo, o, akri, metakinisi, os_plaka)
             g["allages"] = o.allages
             if o.allages:
                 g["energeia"] = "diorthothike"
@@ -565,6 +623,7 @@ def orthostates(
             "anoxi_m": ANOXI_M,
             "epektasi_max_m": EPEKTASI_MAX_M,
             "metakinisi_max_m": METAKINISI_MAX_M if metakinisi else 0.0,
+            "kopsimo": "plaka" if os_plaka else "koupasti",
         },
         "global_ids": sorted(gids),
         "synopsi": {

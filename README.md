@@ -498,3 +498,5 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\antigrafo_bim.ps1
 `python -m pagonis_bim moufes-elegxos <μοντέλο.ifc> <φάκελος εξόδου> [--anatheorisi P05]` → `moufes_elegxos.json` (σχήμα v1, sha256) και `.md`: διελεύσεις χωρίς οπή / μούφα, οπές σε δοκάρια, ασύνδετη όδευση, γωνίες χωρίς εξάρτημα, κλίσεις και φορά ροής. Περιγραφή: `docs/entoles/moufes-elegxos.md`.
 
 `python -m pagonis_bim moufes-kataskevi <μοντέλο.ifc> <νέο.ifc>` → ΝΕΟ IFC με γωνίες (`IfcPipeFitting` BEND), θύρες + `IfcRelConnectsPorts` σε `IfcDistributionSystem`, οπές με `IfcRelVoidsElement` και μούφες διέλευσης· το αρχικό δεν αλλάζει. Περιγραφή: `docs/entoles/moufes-kataskevi.md`.
+
+`python -m pagonis_bim symfiliosi <φάκελος DXF> <μοντέλο.ifc> <μητρώο.json> <έξοδος>` → συμφιλίωση κατόψεων DWG (DXF) με το IFC: νέο μητρώο διαφορών με καταστάσεις, αναφορά πριν / μετά (md + json) και PNG επικάλυψης ανά όροφο· οι είσοδοι δεν αλλάζουν. Περιγραφή: `docs/entoles/symfiliosi.md`.

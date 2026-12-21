@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/YorgosPag/pagonis-bim/symfiliosi/mitroo_diaforon.schema.json",
+  "title": "Μητρώο διαφορών DWG ↔ μοντέλου (ΣΥΜΦ-01)",
+  "description": "Θέματα με κατάσταση ΕΚΚΡΕΜΕΙ → ΑΠΟΦΑΣΙΣΤΗΚΕ → ΔΙΟΡΘΩΘΗΚΕ → ΕΠΑΛΗΘΕΥΤΗΚΕ. Επιπλέον πεδία επιτρέπονται (αποφάσεις, σημειώσεις, πληροφορίες του γραφείου).",
+  "type": "object",
+  "required": ["diafores"],
+  "properties": {
+    "titlos": {"type": "string"},
+    "kanones": {"type": "array", "items": {"type": "string"}},
+    "arxiki_sygkrisi": {
+      "type": "object",
+      "properties": {"arxeio": {"type": "string"}, "sha256": {"type": "string"}}
+    },
+    "diafores": {"type": "array", "items": {"$ref": "#/$defs/thema"}},
+    "tre3imata": {"type": "array", "items": {"$ref": "#/$defs/tre3imo"}}
+  },
+  "$defs": {
+    "thema": {
+      "type": "object",
+      "required": ["id", "katigoria", "katastasi", "simeioseis"],
+      "properties": {
+        "id": {"type": "string", "pattern": "^ΔΙΑΦ-\\d{3,}$"},
+        "orofoi": {"type": "array", "items": {"type": "string"}},
+        "katigoria": {"type": "string", "minLength": 1},
+        "katastasi": {"enum": ["ΕΚΚΡΕΜΕΙ", "ΑΠΟΦΑΣΙΣΤΗΚΕ", "ΔΙΟΡΘΩΘΗΚΕ", "ΕΠΑΛΗΘΕΥΤΗΚΕ"]},
+        "proteraiotita": {"type": ["integer", "null"]},
+        "dwg": {"type": ["string", "null"]},
+        "montelo": {"type": ["string", "null"]},
+        "apofasi": {"type": ["string", "null"]},
+        "apofasi_apo": {"type": ["string", "null"]},
+        "apofasi_imerominia": {"type": ["string", "null"]},
+        "diorthosi_anatheorisi": {"type": ["string", "null"]},
+        "epalitheftike_tre3imo": {"type": ["string", "null"]},
+        "simeioseis": {"type": "array"},
+        "simaia": {"type": "string"},
+        "thesi": {
+          "type": "object",
+          "properties": {
+            "orofoi_n": {"type": "array", "items": {"type": "integer"}},
+            "zoni": {"type": ["array", "null"], "items": {"type": "number"}, "minItems": 4, "maxItems": 4},
+            "gid": {"type": "array"}
+          }
+        }
+      }
+    },
+    "tre3imo": {
+      "type": "object",
+      "required": ["id", "imerominia", "piges", "synola"],
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "imerominia": {"type": "string"},
+        "piges": {"type": "object"},
+        "synola": {"type": "object"}
+      }
+    }
+  }
+}

@@ -56,8 +56,12 @@ def trexe(a: argparse.Namespace) -> int:
         elaxista = _elaxista(a.elaxisto_paxos)
         ifc = Path(a.ifc)
         fakelos = Path(a.exodos)
-        # πριν από κάθε εγγραφή (και πριν από το νέο IFC): αναφορά πάνω στην είσοδο ή σε υπάρχοντα αρχεία
+        # πριν από κάθε εγγραφή (και πριν από το νέο IFC): φάκελος «public», αναφορά πάνω στην είσοδο ή στο νέο IFC,
+        # υπάρχοντα αρχεία
+        x._elegxos_fakelou(fakelos)
         exodoi = [fakelos / n for n in (x.ARXEIO, x.ARXEIO_MD, f"{x.ARXEIO}.sha256")]
+        if a.exodos_ifc and any(x.idio_arxeio(e, Path(a.exodos_ifc)) for e in exodoi):
+            raise ValueError(f"το --exodos-ifc συμπίπτει με αρχείο της αναφοράς: {a.exodos_ifc}")
         if ifc.is_file() and any(x.idio_arxeio(e, ifc) for e in exodoi):
             raise ValueError(f"η έξοδος θα έγραφε πάνω στο IFC εισόδου: {ifc} (ούτε με --force)")
         yparxoun = [e for e in exodoi if e.exists()]

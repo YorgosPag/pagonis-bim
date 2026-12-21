@@ -395,3 +395,18 @@ def test_ntetermenismos_me_sygkrousi(tmp_path: Path) -> None:
     a, b = exagogi(ifc, "P04"), exagogi(ifc, "P04")
     assert a.dedomena["synopsi"]["ana_kodiko"]["EXO-SYGKROUSI"] == 1
     assert a.periexomeno == b.periexomeno and a.md == b.md
+
+
+def test_cli_elegxoi_prin_ti_diorthosi(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    ifc = ftiaxe(tmp_path, OLA)
+    neo = tmp_path / "neo.ifc"
+    diorth = ["--diorthosi-paxos", "0.18", "--pigi-paxous", "Σ-03", "--exodos-ifc"]
+    # φάκελος αναφοράς κάτω από public ⇒ 2 και ΚΑΝΕΝΑ νέο IFC
+    assert main(["exostes", str(ifc), str(tmp_path / "public" / "r"), *diorth, str(neo)]) == 2
+    assert "public" in capsys.readouterr().err and not neo.exists()
+    # το --exodos-ifc είναι ένα από τα αρχεία της αναφοράς ⇒ 2 ακόμα και με --force, τίποτα δεν γράφεται
+    r = tmp_path / "r"
+    for onoma in (ARXEIO, ARXEIO_MD, f"{ARXEIO}.sha256"):
+        assert main(["exostes", str(ifc), str(r), *diorth, str(r / onoma), "--force"]) == 2
+        assert "συμπίπτει" in capsys.readouterr().err
+    assert not r.exists()

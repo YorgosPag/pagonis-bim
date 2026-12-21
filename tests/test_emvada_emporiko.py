@@ -128,7 +128,9 @@ def test_keno_sto_ypsos_tomis(tmp_path: Path) -> None:
     f.by_type("IfcBuildingStorey")[0].Elevation = 5000.0  # χιλιοστά (μονάδα του αρχείου)
     f.write(str(diadromi))
     res = exagogi(diadromi)
-    assert res.dedomena["ana_orofo"] == []
+    [o] = res.dedomena["ana_orofo"]
+    assert o["emporiko_k083"]["timi_m2"] is None and o["emporiko_k083"]["pigi"] == "leipei"
+    assert o["stathera_10cm_m2"] is None and o["diafora_m2"] is None and o["efedreies"] == []
     assert any(a.startswith("EMVADA-EMPORIKO-KENO 01") for a in res.dedomena["anafores"])
 
 
@@ -156,3 +158,15 @@ def test_anoixtos() -> None:
     ixoros = ifcopenshell.api.root.create_entity(f, ifc_class="IfcSpace", name="Ημιυπαίθριος 1")
     kleistos = ifcopenshell.api.root.create_entity(f, ifc_class="IfcSpace", name="Σαλόνι")
     assert anoixtos(ixoros) and not anoixtos(kleistos)
+
+
+def test_anoixtos_xoros_perikleismenos_den_mpainei_sto_emporiko(tmp_path: Path) -> None:
+    """Κ-083 σημ. 4: εξώστης μέσα στο περίγραμμα (γέμισμα οπών) αφαιρείται από το εμπορικό."""
+    diadromi = ftiaxe(tmp_path / "a.ifc", None)
+    prin = _orofos(exagogi(diadromi))["emporiko_k083"]["timi_m2"]
+    f = ifcopenshell.open(str(diadromi))
+    ctx = f.by_type("IfcGeometricRepresentationSubContext")[0]
+    _kouti(f, ctx, "IfcSpace", "ΕΞΩΣΤΗΣ_ΜΕΣΑ", 1.0, 1.0, 3.0, 3.0, predefined_type="EXTERNAL")
+    f.write(str(diadromi))
+    meta = _orofos(exagogi(diadromi))
+    assert meta["emporiko_k083"]["timi_m2"] == pytest.approx(prin - 4.0, abs=0.02)

@@ -37,7 +37,7 @@ from ..keluphos.elegxos import einai_monosi
 YPSOS_TOMIS_M = 1.10
 EMPORIKO_ETICS_M = 0.10  # Κ-083 σημ. 2 (EMPORIKO.ETICS_CM = 10)
 LOURIDA_ELEGXOU_M = 0.02
-ELAXISTO_KENO_M = 0.01
+ELAXISTO_KENO_M = 0.02  # απόφαση Γιώργου: ελάχιστο κενό 2 εκ.
 KELYFOS = ("IfcWall", "IfcColumn", "IfcCurtainWall")
 LEXEIS_ANOIXTOU = ("ΗΜΙΥΠΑΙΘΡ", "ΕΞΩΣΤ", "ΜΠΑΛΚΟΝ", "BALCON", "LOGGIA", "TERRACE")
 _STROGGYLO = 7  # συντεταγμένες τομής στο 0,1 μm, ώστε οι κοινές ακμές να δίνουν ίδια σημεία
@@ -176,21 +176,37 @@ def ana_orofo(f: Any, anafores: list[str]) -> list[dict[str, Any]]:
     monoseis_id = {e.GlobalId for e in monoseis}
     kelyfos = [e for e in kelyfos if e.GlobalId not in monoseis_id]
     xoroi = [x for x in f.by_type("IfcSpace") if not anoixtos(x)]
-    plegmata = _plegmata(f, kelyfos + monoseis + xoroi)
+    anoixtoi = [x for x in f.by_type("IfcSpace") if anoixtos(x)]
+    plegmata = _plegmata(f, kelyfos + monoseis + xoroi + anoixtoi)
     ap = []
     for orofos, ffl in orofoi:
         h = ffl + YPSOS_TOMIS_M
         tomes = {g: tomi_plegmatos(k, t, h) for g, (k, t) in sorted(plegmata.items())}
         toixoi = {e.GlobalId: tomes[e.GlobalId] for e in kelyfos if not tomes.get(e.GlobalId, _keno()).is_empty}
         vasi = _gemise(unary_union(list(toixoi.values()) + [tomes.get(x.GlobalId, _keno()) for x in xoroi]))
+        # Κ-083 σημ. 4: ο ανοιχτός χώρος (εξώστης, ημιυπαίθριος) αφαιρείται ΜΕΤΑ το γέμισμα των οπών,
+        # ώστε να μην μπαίνει στο εμπορικό όταν τον περικλείουν τοίχοι ή στηθαίο πάνω από το ύψος τομής
+        anoixto = unary_union([tomes.get(x.GlobalId, _keno()) for x in anoixtoi])
         onoma = orofos.Name or orofos.GlobalId
         if vasi.is_empty:
             anafores.append(f"EMVADA-EMPORIKO-KENO {onoma}: κανένα στοιχείο κελύφους στο ύψος τομής {h:.2f} μ.")
+            ap.append(
+                {
+                    "orofos": onoma,
+                    "global_id": orofos.GlobalId,
+                    "stathmi_m": round(ffl, 3) + 0.0,
+                    "ypsos_tomis_m": round(h, 3) + 0.0,
+                    "emporiko_k083": {"orismos": "emporiko_k083", "timi_m2": None, "pigi": "leipei", "methodos": None},
+                    "stathera_10cm_m2": None,
+                    "diafora_m2": None,
+                    "efedreies": [],
+                }
+            )
             continue
         monosi = unary_union([tomes[e.GlobalId] for e in monoseis if e.GlobalId in tomes])
         lorides, grammes = _efedreies(vasi, monosi, toixoi)
-        emporiko = _gemise(unary_union([vasi, monosi, *lorides])).area
-        stathero = _gemise(vasi.buffer(EMPORIKO_ETICS_M, join_style="mitre")).area
+        emporiko = _gemise(unary_union([vasi, monosi, *lorides])).difference(anoixto).area
+        stathero = _gemise(vasi.buffer(EMPORIKO_ETICS_M, join_style="mitre")).difference(anoixto).area
         for gid, mikos in grammes:
             anafores.append(f"EMVADA-EFEDREIA-ETICS {onoma} {gid}: {mikos:.2f} μ. χωρίς θερμοπρόσοψη, λωρίδα 10 εκ.")
         diafora = round(emporiko - stathero, 2) + 0.0

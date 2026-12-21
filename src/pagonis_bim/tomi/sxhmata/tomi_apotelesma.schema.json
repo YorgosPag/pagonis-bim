@@ -1,15 +1,35 @@
 {
  "$schema": "https://json-schema.org/draft/2020-12/schema",
- "title": "ΤΟΜ-02.1: αποτέλεσμα τομής",
+ "title": "ΤΟΜ-02.1 / 02.2: αποτέλεσμα τομής",
  "type": "object",
  "additionalProperties": false,
- "required": ["ekdosi_sxhmatos", "prosarmogeas", "pigi_ifc", "pigi_orismou", "orismos", "exodos", "layers", "stoixeia", "staxmes", "agnosta", "paraleipseis", "anafores"],
+ "required": ["ekdosi_sxhmatos", "prosarmogeas", "pigi_ifc", "pigi_orismou", "orismos", "katastasi", "piso", "exodos", "layers", "stoixeia", "staxmes", "agnosta", "paraleipseis", "anafores"],
  "properties": {
-  "ekdosi_sxhmatos": {"const": 1},
+  "ekdosi_sxhmatos": {"const": 2},
   "prosarmogeas": {"type": "string"},
   "pigi_ifc": {"$ref": "#/$defs/pigi"},
   "pigi_orismou": {"$ref": "#/$defs/pigi"},
   "orismos": {"type": "object"},
+  "katastasi": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": ["kodikos", "anatheorisi"],
+   "properties": {
+    "kodikos": {"const": "S0"},
+    "anatheorisi": {"type": "string", "pattern": "^P[0-9]{2}$"}
+   }
+  },
+  "piso": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": ["layer", "vathos_m", "grammes", "mikos_m"],
+   "properties": {
+    "layer": {"const": "A-SECT-MBND"},
+    "vathos_m": {"type": "number", "exclusiveMinimum": 0},
+    "grammes": {"type": "integer", "minimum": 0},
+    "mikos_m": {"type": "number", "minimum": 0}
+   }
+  },
   "exodos": {
    "type": "object",
    "additionalProperties": false,

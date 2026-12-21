@@ -20,7 +20,7 @@ import ifcopenshell.api.unit
 import pytest
 
 from pagonis_bim.cli import main
-from pagonis_bim.fotistika import ARXEIO, csv_bytes, epikyrosi, exagogi, grapse, md_bytes
+from pagonis_bim.fotistika import ARXEIO, csv_bytes, epikyrosi, exagogi, grapse, html_bytes, md_bytes
 
 
 def _pigi(f: Any, roi: float, kelvin: float) -> Any:
@@ -157,7 +157,13 @@ def test_csv_md_grapse(tmp_path: Path) -> None:
     md = md_bytes(a).decode("utf-8")
     assert "| 01 | =ΧΩΝΕΥΤΟ-LED | 3 | 39 | 0 |" in md and "αναθεώρηση P04" in md
     grammena = grapse(a, tmp_path / "ex")
-    assert [p.name for p in grammena] == [ARXEIO, "fotistika.csv", "fotistika.md", f"{ARXEIO}.sha256"]
+    assert [p.name for p in grammena] == [
+        ARXEIO,
+        "fotistika.csv",
+        "fotistika.md",
+        "fotistika.html",
+        f"{ARXEIO}.sha256",
+    ]
     assert json.loads(grammena[0].read_text(encoding="utf-8")) == a.dedomena
     with pytest.raises(ValueError, match="public"):
         grapse(a, tmp_path / "public")
@@ -239,3 +245,53 @@ def test_pigi_apo_typo_me_mapped_item_sto_stoixeio(tmp_path: Path) -> None:
     g = next(x for x in exagogi(p).dedomena["fotistika"] if x["kodikos"] == "Φ-01")
     assert g["roi_lm"] == 900.0
     assert g["thermokrasia_k"] == 3000.0
+
+
+def test_xoris_pigi_fotos_leipei_roi(tmp_path: Path) -> None:
+    """#120: τη ροή δεν την ελέγχει το IDS (D08)· φωτιστικό χωρίς IfcLightSourceGoniometric βγάζει FOT-LEIPEI roi_lm."""
+    f = ifcopenshell.open(str(ftiaxe(tmp_path)))
+    typos = f.by_type("IfcLightFixtureType")[0]
+    typos.RepresentationMaps = None
+    p = tmp_path / "xoris_pigi.ifc"
+    f.write(str(p))
+    d = exagogi(p).dedomena
+    g = next(x for x in d["fotistika"] if x["kodikos"] == "Φ-01")
+    assert g["roi_lm"] is None and g["thermokrasia_k"] is None and g["isxys_w"] == 12.0
+    assert f"FOT-LEIPEI {g['global_id']}: κενά πεδία roi_lm" in d["anafores"]
+
+
+def test_xoros_apo_referenced_in_structures(tmp_path: Path) -> None:
+    """#117: φωτιστικό στον όροφο, με αναφορά (IfcRelReferencedInSpatialStructure) στον εξώστη: ο χώρος βρίσκεται."""
+    f = ifcopenshell.open(str(ftiaxe(tmp_path)))
+    exostis = f.by_type("IfcSpace")[0]
+    e = next(x for x in f.by_type("IfcLightFixture") if x.Name == "Φ-ΓΥΜΝΟ")
+    assert not e.ReferencedInStructures and e.ContainedInStructure[0].RelatingStructure.is_a("IfcBuildingStorey")
+    ifcopenshell.api.spatial.reference_structure(f, products=[e], relating_structure=exostis)
+    p = tmp_path / "anafora.ifc"
+    f.write(str(p))
+    g = next(x for x in exagogi(p).dedomena["fotistika"] if x["kodikos"] == "Φ-ΓΥΜΝΟ")
+    assert g["xoros"] == "Εξώστης Α1" and g["orofos"] == "01"
+
+
+def test_html_gia_pdf(tmp_path: Path) -> None:
+    """#116 / #109: σελίδα εκτύπωσης A4 οριζόντια, ένας πίνακας ανά όροφο, χωρίς νέα εξάρτηση."""
+    p = ftiaxe(tmp_path)
+    a = exagogi(p, "P04")
+    h = html_bytes(a).decode("utf-8")
+    assert h.startswith("<!DOCTYPE html>") and '<meta charset="utf-8">' in h
+    assert "size: A4 landscape" in h and "αναθεώρηση P04" in h and a.dedomena["pigi_ifc"]["sha256"] in h
+    assert h.count('<section class="orofos">') == 1 and "Όροφος 01" in h
+    assert "&#x27;" not in h and "<td>=ΧΩΝΕΥΤΟ-LED</td>" in h  # HTML escape, όχι CSV
+    assert '<td class="n">39</td>' in h and '<td>—</td><td class="n">1</td>' in h  # σύνοψη, ομάδα χωρίς ισχύ
+    assert "FOT-LEIPEI" in h and "<th>Ροή (lm)</th>" in h and h.count("<th>") == 5 + 11
+    assert html_bytes(exagogi(p, "P04")) == html_bytes(a)
+
+
+def test_html_escape(tmp_path: Path) -> None:
+    f = ifcopenshell.open(str(ftiaxe(tmp_path)))
+    e = next(x for x in f.by_type("IfcLightFixture") if x.Tag == "Φ-01")
+    e.Tag = "<b>Φ&1</b>"
+    p = tmp_path / "escape.ifc"
+    f.write(str(p))
+    h = html_bytes(exagogi(p)).decode("utf-8")
+    assert "<b>Φ&1</b>" not in h and "&lt;b&gt;Φ&amp;1&lt;/b&gt;" in h

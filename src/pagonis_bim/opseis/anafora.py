@@ -21,11 +21,12 @@ from typing import Any
 
 import ifcopenshell
 import numpy as np
+import shapely
 
 from ..dedomena3d.stathmes import orofos_tou
 from ..kagkela.elegxos import _plegmata
 from ..keluphos.elegxos import _kathetoi, deigmata
-from .geometria import ANOXI_EPIPEDOU_M, ELAXISTO_EMVADO_M2, ELAXISTO_PAXOS_M, VIMA_M, _sto_epipedo, paxos
+from .geometria import _IDIA_FORA, ANOXI_EPIPEDOU_M, ELAXISTO_EMVADO_M2, ELAXISTO_PAXOS_M, VIMA_M, paxos
 
 ARXEIO = "opseis.json"
 EKDOSI = 1
@@ -77,7 +78,7 @@ def _zevgi(koutia: dict[str, Any], anoxi: float) -> list[tuple[str, str]]:
     return ap
 
 
-MEGISTA_DEIGMATA = 20_000  # ανά στοιχείο: πάνω από αυτά το βήμα μεγαλώνει (μεγάλα / λεπτόστενα πλέγματα)
+MEGISTA_DEIGMATA = 200_000  # ανά ζεύγος: πάνω από αυτά το βήμα μεγαλώνει και το ζεύγος σημειώνεται `periorismeno`
 
 
 def _plithos_deigmaton(tri: Any, vima: float) -> int:
@@ -86,40 +87,107 @@ def _plithos_deigmaton(tri: Any, vima: float) -> int:
     return int((k * k).sum())
 
 
-def _vima_stoixeiou(tri: Any, vima: float) -> float:
-    """Το βήμα δειγμάτων του στοιχείου: `vima`, ή μεγαλύτερο ώστε τα δείγματα ≤ MEGISTA_DEIGMATA."""
+def _vima_zevgous(tri: Any, vima: float) -> float:
+    """Το βήμα δειγμάτων του ζεύγους: `vima`, ή μεγαλύτερο ώστε τα δείγματα ≤ MEGISTA_DEIGMATA."""
     while _plithos_deigmaton(tri, vima) > MEGISTA_DEIGMATA and vima < 10.0:
         vima *= 1.5
     return vima
 
 
+def _mesa_sto_kouti(t: Any, kato: Any, pano: Any) -> Any:
+    return t[np.all((t.max(axis=1) >= kato) & (t.min(axis=1) <= pano), axis=1)]
+
+
+def _emvado(t: Any) -> float:
+    return float(np.linalg.norm(np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]), axis=1).sum() / 2)
+
+
+def _zevgi_simeion_trigonon(ps: Any, ii: Any, uu: Any, tri: Any, nu: Any, seira: Any, arxi: Any) -> tuple[Any, Any]:
+    """(σημείο, τρίγωνο) υποψήφια: για κάθε επίπεδο τα σημεία του με τα τρίγωνα του επιπέδου· σε επίπεδο με πολλά
+    τρίγωνα μόνο όσα περιέχουν το σημείο στην προβολή (STRtree, με περιθώριο)."""
+    out_i: list[Any] = [np.zeros(0, dtype=np.int64)]
+    out_j: list[Any] = [np.zeros(0, dtype=np.int64)]
+    for u in np.unique(uu):
+        simeia = ii[uu == u]
+        trigona = seira[arxi[u] : arxi[u + 1]]
+        if len(trigona) * len(simeia) <= 50_000:
+            out_i.append(np.repeat(simeia, len(trigona)))
+            out_j.append(np.tile(trigona, len(simeia)))
+            continue
+        axones = [k for k in range(3) if k != int(np.argmax(np.abs(nu[u])))]
+        poly = shapely.polygons(tri[trigona][:, :, axones])
+        dentro = shapely.STRtree(poly)
+        qi, qt = dentro.query(shapely.points(ps[simeia][:, axones]), predicate="dwithin", distance=1e-6)
+        out_i.append(simeia[qi])
+        out_j.append(trigona[qt])
+    return np.concatenate(out_i), np.concatenate(out_j)
+
+
+def _sto_epipedo_araio(p: Any, n: Any, tri: Any, anoxi: float) -> Any:
+    """Ίδιο με το `geometria._sto_epipedo`, χωρίς τον πλήρη πίνακα σημεία × τρίγωνα: τα τρίγωνα ομαδοποιούνται
+    ανά επίπεδο (κάθετη / απόσταση), τα σημεία ταιριάζουν πρώτα με τα επίπεδα (με περιθώριο) και ο ακριβής
+    έλεγχος (φορά, απόσταση, βαρυκεντρικά) γίνεται μόνο για τα τρίγωνα των επιπέδων που ταιριάζουν."""
+    nt, emv = _kathetoi(tri)
+    tri, nt = tri[emv > 1e-12], nt[emv > 1e-12]
+    ap = np.zeros(len(p), dtype=bool)
+    if not len(tri) or not len(p):
+        return ap
+    a, v0, v1 = tri[:, 0], tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0]
+    d00, d01, d11 = (v0 * v0).sum(1), (v0 * v1).sum(1), (v1 * v1).sum(1)
+    den = d00 * d11 - d01 * d01
+    ofs = (a * nt).sum(1)
+    kleidi = np.round(np.column_stack([nt * 1e3, ofs * 1e3])).astype(np.int64)
+    _, proto, omada = np.unique(kleidi, axis=0, return_index=True, return_inverse=True)
+    omada = omada.reshape(-1)
+    seira = np.argsort(omada, kind="stable")
+    arxi = np.searchsorted(omada[seira], np.arange(len(proto) + 1))
+    nu, ou = nt[proto], ofs[proto]
+    perithorio = anoxi + 2e-3  # στρογγύλευση κλειδιού: απόσταση ≤ 0,5 χιλ. + κάθετη ≤ 1e-3 σε κτίριο ±1 χλμ.
+    vima = max(1, 4_000_000 // len(proto))
+    for i0 in range(0, len(p), vima):
+        ps, ns = p[i0 : i0 + vima], n[i0 : i0 + vima]
+        ii, uu = np.nonzero((ns @ nu.T > _IDIA_FORA - 2e-3) & (np.abs(ps @ nu.T - ou) <= perithorio))
+        if not len(ii):
+            continue
+        ii, jj = _zevgi_simeion_trigonon(ps, ii, uu, tri, nu, seira, arxi)
+        if not len(ii):
+            continue
+        v2 = ps[ii] - a[jj]
+        ok = ((ns[ii] * nt[jj]).sum(1) > _IDIA_FORA) & (np.abs((v2 * nt[jj]).sum(1)) <= anoxi)
+        d20, d21 = (v2 * v0[jj]).sum(1), (v2 * v1[jj]).sum(1)
+        bv = (d11[jj] * d20 - d01[jj] * d21) / den[jj]
+        bw = (d00[jj] * d21 - d01[jj] * d20) / den[jj]
+        ok &= (bv >= -1e-9) & (bw >= -1e-9) & (bv + bw <= 1 + 1e-9)
+        ap[i0 + ii[ok]] = True
+    return ap
+
+
 def _sympiptouses(
     tri: dict[str, Any], kouti: dict[str, Any], anoxi: float, vima: float
-) -> list[tuple[str, str, float]]:
-    """Ίδιο κριτήριο με το `geometria.sympiptouses`, για πολλά στοιχεία: δείγματα κάθε στοιχείου μία φορά,
-    μόνο ζεύγη με επικαλυπτόμενα κουτιά και μόνο τα τρίγωνα του β μέσα στο κουτί του α."""
-    geitones: dict[str, list[str]] = {}
+) -> list[tuple[str, str, float, float, bool]]:
+    """Ίδιο κριτήριο με το `geometria.sympiptouses` (όψεις ίδιας φοράς στο ίδιο επίπεδο), ανά ζεύγος:
+    μόνο ζεύγη με επικαλυπτόμενα κουτιά· δείγματα μόνο από τα τρίγωνα μέσα στην κοινή ζώνη των κουτιών και
+    από το στοιχείο με το μικρότερο εμβαδό εκεί (λεπτή λωρίδα πάνω σε μεγάλη πλάκα: δείγματα από τη λωρίδα).
+    Επιστρέφει (α, β, m², βήμα, περιορισμένο)."""
+    ap: list[tuple[str, str, float, float, bool]] = []
     for a, b in _zevgi(kouti, anoxi):
-        geitones.setdefault(a, []).append(b)
-    ap: list[tuple[str, str, float]] = []
-    for a in sorted(geitones):
-        ta = tri[a]
-        n, _ = _kathetoi(ta)
-        p, w, ti = deigmata(ta, _vima_stoixeiou(ta, vima))
-        if not len(p):
+        kato = np.maximum(kouti[a][:3], kouti[b][:3]) - anoxi
+        pano = np.minimum(kouti[a][3:], kouti[b][3:]) + anoxi
+        ta, tb = _mesa_sto_kouti(tri[a], kato, pano), _mesa_sto_kouti(tri[b], kato, pano)
+        if not len(ta) or not len(tb):
             continue
-        na = n[ti]
-        ka, pa = kouti[a][:3] - anoxi, kouti[a][3:] + anoxi
-        for b in geitones[a]:
-            mesa = np.all((p >= kouti[b][:3] - anoxi) & (p <= kouti[b][3:] + anoxi), axis=1)
-            if not mesa.any():
-                continue
-            tb = tri[b]
-            tb = tb[np.all((tb.max(axis=1) >= ka) & (tb.min(axis=1) <= pa), axis=1)]
-            with np.errstate(divide="ignore", invalid="ignore"):  # εκφυλισμένα τρίγωνα: NaN ⇒ όχι μέσα
-                emv = float(w[mesa][_sto_epipedo(p[mesa], na[mesa], tb, anoxi)].sum())
-            if emv > ELAXISTO_EMVADO_M2:
-                ap.append((a, b, round(emv, 3)))
+        if _emvado(tb) < _emvado(ta):
+            ta, tb = tb, ta
+        v = _vima_zevgous(ta, vima)
+        n, _ = _kathetoi(ta)
+        p, w, ti = deigmata(ta, v)
+        mesa = np.all((p >= kato) & (p <= pano), axis=1)
+        if not mesa.any():
+            continue
+        with np.errstate(divide="ignore", invalid="ignore"):  # εκφυλισμένα τρίγωνα: NaN ⇒ όχι μέσα
+            emv = float(w[mesa][_sto_epipedo_araio(p[mesa], n[ti][mesa], tb, anoxi)].sum())
+        if emv > ELAXISTO_EMVADO_M2:
+            ap.append((a, b, round(emv, 3), round(v, 4), v > vima))
     return ap
 
 
@@ -169,8 +237,14 @@ def anafora(
     orofoi: dict[str, Any] = {}
     for onoma_orofou, o in sorted(ana_orofo.items()):
         zevgi: list[dict[str, Any]] = [
-            {"global_id": [a, b], "onomata": [o["_onoma"][a], o["_onoma"][b]], "emvado_m2": emv}
-            for a, b, emv in _sympiptouses(o["_tri"], o["_kouti"], ANOXI_EPIPEDOU_M, vima)
+            {
+                "global_id": [a, b],
+                "onomata": [o["_onoma"][a], o["_onoma"][b]],
+                "emvado_m2": emv,
+                "vima_m": v,
+                "periorismeno": per,
+            }
+            for a, b, emv, v, per in _sympiptouses(o["_tri"], o["_kouti"], ANOXI_EPIPEDOU_M, vima)
         ]
         zevgi.sort(key=lambda z: (-z["emvado_m2"], z["global_id"]))
         orofoi[onoma_orofou] = {
@@ -198,6 +272,7 @@ def anafora(
         "synopsi": {
             "stoixeia": sum(o["stoixeia"] for o in orofoi.values()),
             "zevgi": sum(len(o["sympiptouses"]) for o in orofoi.values()),
+            "periorismena": sum(z["periorismeno"] for o in orofoi.values() for z in o["sympiptouses"]),
             "emvado_m2": round(sum(o["sympiptouses_m2"] for o in orofoi.values()), 3),
         },
     }
@@ -211,6 +286,10 @@ def _xalaro(s: dict[str, Any]) -> bool:
     return p is not None and k is not None and k >= 2 * p
 
 
+def _md(onoma: Any) -> str:
+    return str(onoma or "—").replace("|", "\\|").replace("\n", " ")
+
+
 def md_bytes(a: Apotelesma) -> bytes:
     d = a.dedomena
     s = d["synopsi"]
@@ -220,6 +299,10 @@ def md_bytes(a: Apotelesma) -> bytes:
         f"IFC `{d['pigi_ifc']['arxeio']}` · sha256 `{d['pigi_ifc']['sha256']}` · αναθεώρηση "
         f"{d['pigi_ifc']['anatheorisi'] or '—'} · στοιχεία {s['stoixeia']} · ζεύγη {s['zevgi']} · "
         f"{s['emvado_m2']:g} m²",
+        "",
+        "Μόνο ζεύγη του ίδιου ορόφου. Τα m² είναι κατά προσέγγιση (δείγματα ανά "
+        f"{d['oria']['vima_m']:g} μ.)· `*` = ζεύγος με αραιότερα δείγματα (όριο {d['oria']['megista_deigmata']} "
+        f"δείγματα ανά ζεύγος): {s['periorismena']}.",
         "",
         *([] if d["oria"]["me_paxos"] else ["Πάχος στρώσης: δεν υπολογίστηκε (`--paxos`).", ""]),
         "| Όροφος | Στοιχεία | Ζεύγη συμπτωματικών όψεων | m² | Λεπτά με χαλαρό `thin` |",
@@ -239,7 +322,11 @@ def md_bytes(a: Apotelesma) -> bytes:
                 "| Στοιχείο α | Στοιχείο β | m² |",
                 "|---|---|---|",
             ]
-            g += [f"| {z['onomata'][0]} | {z['onomata'][1]} | {z['emvado_m2']:g} |" for z in o["sympiptouses"]]
+            g += [
+                f"| {_md(z['onomata'][0])} | {_md(z['onomata'][1])} | "
+                f"{z['emvado_m2']:g}{' *' if z['periorismeno'] else ''} |"
+                for z in o["sympiptouses"]
+            ]
         xalara = [x for x in o["lepta"] if _xalaro(x)]
         if xalara:
             g += [
@@ -252,7 +339,7 @@ def md_bytes(a: Apotelesma) -> bytes:
             for x in xalara:
                 orio = "καμία απλοποίηση" if x["orio_aplopoiisis_m"] is None else f"{x['orio_aplopoiisis_m'] * 1000:g}"
                 g.append(
-                    f"| {x['onoma'] or x['global_id']} | {x['klasi']} | {x['paxos_m'] * 1000:g} | "
+                    f"| {_md(x['onoma'] or x['global_id'])} | {x['klasi']} | {x['paxos_m'] * 1000:g} | "
                     f"{x['kouti_min_m'] * 1000:g} | {orio} |"
                 )
     return ("\n".join(g) + "\n").encode("utf-8")

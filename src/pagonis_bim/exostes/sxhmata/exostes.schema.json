@@ -16,7 +16,7 @@
         "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
       }
     },
-    "kodikos": {"enum": ["EXO-FYLLO", "EXO-ANOIXTO", "EXO-MI-POLLAPLO", "EXO-PROSANATOLISMOS", "EXO-LEPTO"]}
+    "kodikos": {"enum": ["EXO-FYLLO", "EXO-ANOIXTO", "EXO-MI-POLLAPLO", "EXO-PROSANATOLISMOS", "EXO-LEPTO", "EXO-DIPLI-PLAKA"]}
   },
   "properties": {
     "ekdosi_sxhmatos": {"const": 1},

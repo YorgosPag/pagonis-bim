@@ -304,3 +304,31 @@ def test_cli(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     assert main(["exostes", str(ifc), str(tmp_path / "r3"), "--exodos-ifc", str(neo)]) == 2
     assert main(["exostes", str(ifc), str(tmp_path / "r3"), "--elaxisto-paxos", "IfcSlab"]) == 2
     assert "ΚΛΑΣΗ=μέτρα" in capsys.readouterr().err
+
+
+class _Plaka:
+    def __init__(self, gid: str) -> None:
+        self.GlobalId = gid
+
+    def is_a(self, klasi: str) -> bool:
+        return klasi == "IfcSlab"
+
+
+def _tri_orthogonio(x0: float, x1: float, z: float) -> Any:
+    p = [(x0, 0, z), (x1, 0, z), (x1, 1, z), (x0, 1, z)]
+    return np.array([[p[0], p[1], p[2]], [p[0], p[2], p[3]]], dtype=float)
+
+
+def test_dipli_plaka() -> None:
+    from pagonis_bim.exostes.elegxos import dipli_plaka
+
+    a, b, c, d = (_Plaka(g) for g in "abcd")
+    ok = dipli_plaka(
+        [
+            (a, "ΕΞΩΣΤΗΣ_1_01", _tri_orthogonio(0, 2, 3.0)),
+            (b, "ΕΞΩΣΤΗΣ_1_02", _tri_orthogonio(2.01, 4, 3.0)),  # ακουμπά, ίδια στάθμη
+            (c, "ΕΞΩΣΤΗΣ_1_03", _tri_orthogonio(4.01, 6, 3.5)),  # άλλη στάθμη
+            (d, "ΕΞΩΣΤΗΣ_1_04", _tri_orthogonio(10, 12, 3.0)),  # μακριά
+        ]
+    )
+    assert [(x.GlobalId, y.GlobalId) for x, y in ok] == [("a", "b")]

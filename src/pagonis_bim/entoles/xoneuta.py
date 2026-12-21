@@ -13,6 +13,8 @@ import sys
 from pathlib import Path
 from typing import Any
 
+import ifcopenshell
+
 ONOMA = "xoneuta"
 PERIGRAFI = "διάγνωση χωνευτών φωτιστικών: φορέας, εσοχή, θήκη, IP/IK → JSON + MD, κωδικός 1 αν βρεθεί σφάλμα (#106)"
 
@@ -35,12 +37,16 @@ def trexe(a: argparse.Namespace) -> int:
         if not 0.0 <= a.epikalypsi_m <= 0.2:
             raise ValueError(f"--epikalypsi-m εκτός 0–0,20 μ.: {a.epikalypsi_m}")
         fakelos = Path(a.exodos)
-        yparxoun = [fakelos / n for n in (x.ARXEIO, x.ARXEIO_MD, f"{x.ARXEIO}.sha256") if (fakelos / n).exists()]
+        exodoi = [fakelos / n for n in (x.ARXEIO, x.ARXEIO_MD, f"{x.ARXEIO}.sha256")]
+        ifc = Path(a.ifc)
+        if ifc.is_file() and any(e.exists() and e.samefile(ifc) for e in exodoi):
+            raise ValueError(f"η έξοδος θα έγραφε πάνω στο IFC εισόδου: {ifc} (ούτε με --force)")
+        yparxoun = [e for e in exodoi if e.exists()]
         if yparxoun and not a.force:
             raise ValueError(f"υπάρχει ήδη {yparxoun[0]} (--force για αντικατάσταση)")
         apotelesma = x.exagogi(Path(a.ifc), a.anatheorisi, a.epikalypsi_m)
         grammena = x.grapse(apotelesma, fakelos)
-    except (OSError, ValueError) as e:
+    except (OSError, ValueError, RuntimeError, ifcopenshell.Error) as e:  # όχι IFC ⇒ 2, όχι traceback
         print(f"✗ {ONOMA}: {e}", file=sys.stderr)
         return 2
     s = apotelesma.dedomena["synopsi"]
@@ -49,4 +55,6 @@ def trexe(a: argparse.Namespace) -> int:
         f"{grammena[0].name}: φωτιστικά {s['fotistika']} · με φορέα {s['me_forea']} · με εσοχή {s['me_esoxi']} · "
         f"με θήκη {s['me_thiki']} · σφάλματα {sfalmata} · sha256 {apotelesma.sha256} → {grammena[0].parent}"
     )
+    if s["den_elegxthikan"]:
+        print(x.den_elegxthikan(apotelesma.dedomena))
     return 1 if sfalmata else 0

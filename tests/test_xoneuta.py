@@ -308,3 +308,51 @@ def test_entoli_xoneuta(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> N
     m2.stoixeio("IfcJunctionBox", "ΘΗΚΗ_ΣΠΟΤ", OPI)
     m2.stoixeio("IfcLightFixture", "ΣΠΟΤ_1_11_1", SPOT, **IP_IK, **REC)
     assert main(["xoneuta", str(m2.grapse(kalo_dir)), str(tmp_path / "w")]) == 0
+
+
+def test_entoli_mi_ifc_kai_idio_arxeio(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Αρχείο που δεν είναι IFC ⇒ 2 χωρίς traceback· έξοδος πάνω στο IFC εισόδου ⇒ 2, ακόμα και με --force."""
+    from pagonis_bim.cli import main
+
+    keimeno = tmp_path / "keimeno.ifc"
+    keimeno.write_text("δεν είναι IFC\n", encoding="utf-8")
+    assert main(["xoneuta", str(keimeno), str(tmp_path / "a")]) == 2
+    assert "xoneuta" in capsys.readouterr().err
+
+    m = Ifc()
+    m.stoixeio("IfcSlab", "ΠΛΑΚΑ_ΕΞΩΣΤΗ_1", PLAKA)
+    m.stoixeio("IfcLightFixture", "ΣΠΟΤ_1_11_1", SPOT, **REC)
+    fakelos = tmp_path / "ex"
+    fakelos.mkdir()
+    eisodos = m.grapse(fakelos).rename(fakelos / "xoneuta.json")  # το IFC λέγεται όπως η έξοδος
+    prin = eisodos.read_bytes()
+    for force in ([], ["--force"]):
+        assert main(["xoneuta", str(eisodos), str(fakelos), *force]) == 2
+        assert "πάνω στο IFC εισόδου" in capsys.readouterr().err
+    assert eisodos.read_bytes() == prin
+
+
+def test_entoli_den_elegxthikan(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Χωρίς τύπο στήριξης: «⚠ δεν ελέγχθηκε: N/M» στο stdout και στην αρχή του MD, den_elegxthikan στη σύνοψη."""
+    from pagonis_bim.cli import main
+
+    m = Ifc()
+    m.stoixeio("IfcSlab", "ΠΛΑΚΑ_ΕΞΩΣΤΗ_1", PLAKA)
+    m.stoixeio("IfcLightFixture", "ΣΠΟΤ_ΑΓΝΩΣΤΟ", SPOT)
+    m.stoixeio("IfcLightFixture", "ΣΠΟΤ_ΧΩΝΕΥΤΟ", SPOT, **REC)
+    ex = tmp_path / "ex"
+    assert main(["xoneuta", str(m.grapse(tmp_path)), str(ex)]) == 1
+    assert "⚠ δεν ελέγχθηκε: 1/2" in capsys.readouterr().out
+    d = json.loads((ex / "xoneuta.json").read_text(encoding="utf-8"))
+    assert d["synopsi"]["den_elegxthikan"] == 1 and epikyrosi(d) == []
+    md = (ex / "xoneuta.md").read_text(encoding="utf-8").splitlines()
+    assert md[2].startswith("⚠ δεν ελέγχθηκε: 1/2")
+
+    m2 = Ifc()
+    m2.stoixeio("IfcSlab", "ΠΛΑΚΑ_ΕΞΩΣΤΗ_1", PLAKA)
+    m2.stoixeio("IfcLightFixture", "ΣΠΟΤ_ΧΩΝΕΥΤΟ", SPOT, **REC)
+    k = tmp_path / "k"
+    k.mkdir()
+    assert main(["xoneuta", str(m2.grapse(k)), str(tmp_path / "ex2")]) == 1
+    assert "δεν ελέγχθηκε" not in capsys.readouterr().out
+    assert "δεν ελέγχθηκε" not in (tmp_path / "ex2" / "xoneuta.md").read_text(encoding="utf-8")

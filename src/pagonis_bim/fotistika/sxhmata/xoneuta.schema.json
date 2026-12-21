@@ -42,12 +42,13 @@
     "synopsi": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["fotistika", "me_forea", "me_esoxi", "me_thiki", "ana_kodiko"],
+      "required": ["fotistika", "me_forea", "me_esoxi", "me_thiki", "den_elegxthikan", "ana_kodiko"],
       "properties": {
         "fotistika": {"type": "integer", "minimum": 0},
         "me_forea": {"type": "integer", "minimum": 0},
         "me_esoxi": {"type": "integer", "minimum": 0},
         "me_thiki": {"type": "integer", "minimum": 0},
+        "den_elegxthikan": {"type": "integer", "minimum": 0, "description": "κάτω από πλάκα χωρίς τύπο στήριξης: δεν ελέγχθηκαν ως χωνευτά"},
         "ana_kodiko": {
           "type": "object",
           "additionalProperties": false,

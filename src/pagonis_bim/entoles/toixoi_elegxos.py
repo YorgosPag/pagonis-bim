@@ -33,6 +33,11 @@ def _orofos(el: Any) -> str:
     return "—" if o is None else str(o.Name or o.GlobalId)
 
 
+def _sha256(arxeio: Path) -> str:
+    with arxeio.open("rb") as r:
+        return hashlib.file_digest(r, "sha256").hexdigest()
+
+
 def anafora(ifc: Path) -> dict[str, Any]:
     """Η αναφορά ως λεξικό (ντετερμινιστική: ίδιο IFC ⇒ ίδιο JSON)."""
     ifc = Path(ifc)
@@ -49,7 +54,7 @@ def anafora(ifc: Path) -> dict[str, Any]:
         e["orofos"] = orofos
         ana_orofo[orofos]["me_asyndeta"] += 1
     return {
-        "pigi_ifc": {"arxeio": ifc.name, "sha256": hashlib.sha256(ifc.read_bytes()).hexdigest()},
+        "pigi_ifc": {"arxeio": ifc.name, "sha256": _sha256(ifc)},
         "ana_orofo": dict(sorted(ana_orofo.items())),
         "toixoi_me_asyndeta": sorted(evrimata, key=lambda e: (e["orofos"], str(e["onoma"]), e["global_id"])),
     }
@@ -58,7 +63,7 @@ def anafora(ifc: Path) -> dict[str, Any]:
 def trexe(a: argparse.Namespace) -> int:
     try:
         d = anafora(Path(a.ifc))
-    except (OSError, ValueError, RuntimeError) as e:
+    except (OSError, ValueError, RuntimeError, ifcopenshell.Error) as e:  # όχι IFC ⇒ 2, όχι traceback / 1
         print(f"✗ {ONOMA}: {e}", file=sys.stderr)
         return 2
     print(json.dumps(d, ensure_ascii=False, sort_keys=True, indent=1))

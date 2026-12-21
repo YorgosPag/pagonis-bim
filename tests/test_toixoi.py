@@ -349,3 +349,7 @@ def test_cli_toixoi_elegxos(tmp_path: Path, capsys: pytest.CaptureFixture[str]) 
     assert meta["toixoi_me_asyndeta"] == [] and meta["ana_orofo"]["01"]["me_asyndeta"] == 0
     assert main(["toixoi-elegxos", str(tmp_path / "den.ifc")]) == 2
     assert "toixoi-elegxos" in capsys.readouterr().err
+    keimeno = tmp_path / "keimeno.ifc"
+    keimeno.write_text("δεν είναι IFC\n", encoding="utf-8")
+    assert main(["toixoi-elegxos", str(keimeno)]) == 2  # όχι 1 («βρέθηκαν»), όχι traceback
+    assert "toixoi-elegxos" in capsys.readouterr().err

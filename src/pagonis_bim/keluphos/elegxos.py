@@ -77,6 +77,7 @@ KODIKOI = (
     "THKE-FETA",
     "THKE-SYMPIPTOUSA",
     "THKE-AKALYPTO-FERON",
+    "THKE-GONIA",
     "THKE-AVEVAIO",
 )
 _APAGOREYMENOS_FAKELOS = "public"
@@ -555,6 +556,7 @@ def elegxos(
     ``oria_xorou``: κλειδιά πλακών με IfcRelSpaceBoundary EXTERNAL· ``plakes_exodos``: γεμίζει με τις πλάκες κελύφους.
     """
     from .akalypto import akalypto_feron
+    from .gonia import gonies
     from .plakes_geometria import plaka_geometria
 
     st = sorted(st, key=lambda s: s.kleidi)
@@ -590,6 +592,7 @@ def elegxos(
     evrimata += [_aveveo(x) for x in aveveoi]
     tri_kel = np.concatenate([x.tri[_kathetoi(x.tri)[0][:, 2] < -0.5] for x in keluphos]) if keluphos else None
     evrimata += akalypto_feron(st, monoseis, voras, tri_kel)
+    evrimata += gonies(st, monoseis, voras)
     evrimata.sort(key=lambda e: (KODIKOI.index(e["kodikos"]), e["global_ids"], e["thesi_m"]))
     metrites = {
         "stoixeia": len(st),
@@ -671,6 +674,7 @@ PROTASEIS = {
     "THKE-SYGKROUSI": "απομάκρυνση της μόνωσης από το στοιχείο που δεν είναι μόνωση, ή διόρθωση πάχους",
     "THKE-FETA": "αύξηση πάχους ή ένωση με όμορο τεμάχιο μόνωσης (λεπτό «φύλλο» κάτω από το ελάχιστο)",
     "THKE-AKALYPTO-FERON": "μόνωση ή πτερύγιο στις ακάλυπτες όψεις φέροντος που βλέπουν έξω (EAE ETICS §10.2.1)",
+    "THKE-GONIA": "συνέχεια μόνωσης στη γωνία: interlocked ολόκληρα και μισά φύλλα, χωρίς κομμάτια (EAE §10.2.1)",
     "THKE-AVEVAIO": "έλεγχος με το χέρι: αν είναι κέλυφος, μόνωση από κάτω ή όρια χώρου (IfcRelSpaceBoundary)",
     "THKE-SYMPIPTOUSA": "αν οι δύο όψεις στο ίδιο επίπεδο είναι ένα στρώμα, ένωση σε ένα στοιχείο",
 }

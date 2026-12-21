@@ -29,7 +29,6 @@ from __future__ import annotations
 import hashlib
 import json
 import math
-import os
 from dataclasses import dataclass
 from functools import cache
 from importlib import resources
@@ -45,6 +44,7 @@ from numpy.typing import NDArray
 from shapely import MultiPoint, Point, Polygon
 
 from ..dedomena3d.stathmes import orofoi_kosmou, orofos_tou
+from ..plegma import plegmata as plegmata_ifc
 
 EKDOSI_SXHMATOS = 1
 PROSARMOGEAS = "pagonis_bim.kagkela 1.0"
@@ -138,28 +138,6 @@ def _m(x: float | None) -> float | None:
 
 
 # ---------------------------------------------------------------- γεωμετρία
-
-
-def _plegmata(f: Any, stoixeia: list[Any]) -> dict[int, tuple[NDArray[np.float64], NDArray[np.int64]]]:
-    """Τρίγωνα σε συντεταγμένες κόσμου (μέτρα) ανά step id."""
-    lista = [e for e in stoixeia if getattr(e, "Representation", None) is not None]
-    ap: dict[int, tuple[NDArray[np.float64], NDArray[np.int64]]] = {}
-    if not lista:
-        return ap
-    ry = ifcopenshell.geom.settings()
-    ry.set("use-world-coords", True)
-    it = ifcopenshell.geom.iterator(ry, f, max(1, os.cpu_count() or 1), include=lista)
-    if it.initialize():
-        while True:
-            forma = it.get()
-            g = forma.geometry
-            v = np.asarray(g.verts, dtype=np.float64).reshape(-1, 3)
-            t = np.asarray(g.faces, dtype=np.int64).reshape(-1, 3)
-            if len(t):
-                ap[forma.id] = (v, t)
-            if not it.next():
-                break
-    return ap
 
 
 def _kommatia(v: NDArray[np.float64], t: NDArray[np.int64]) -> list[NDArray[np.float64]]:
@@ -750,11 +728,11 @@ def elegxos(ifc: Path, anatheorisi: str | None = None, *, ola_ta_domika: bool = 
     meri = [m for r in kagkela for m in _meri(r)]
     kagkela_ids = {int(e.id()) for e in [*kagkela, *meri]}
     domika = _domika(f, kagkela_ids)
-    plegmata = _plegmata(f, [*kagkela, *meri])
+    plegmata = plegmata_ifc(f, [*kagkela, *meri])
     if not ola_ta_domika:
         koutia = [np.concatenate([v.min(axis=0), v.max(axis=0)]) for v, _t in plegmata.values()]
         domika = _domika_konta(domika, koutia, kl_m)
-    plegmata.update(_plegmata(f, domika))
+    plegmata.update(plegmata_ifc(f, domika))
     aktines = _Aktines([plegmata[e.id()] for e in domika if e.id() in plegmata])
     ffl = {o.id(): z for o, z in orofoi_kosmou(f)}
     if not kagkela:

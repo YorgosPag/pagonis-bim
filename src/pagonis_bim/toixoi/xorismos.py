@@ -158,12 +158,73 @@ def _antistoixisi(anoigmata: list[tuple[Any, Kouti]], meri: list[NDArray[np.floa
     return stoxoi
 
 
-def _antikatastasi_sxeseon(f: Any, palio: Any, nea: list[Any]) -> None:
-    """Τα μέρη μπαίνουν δίπλα στο αρχικό σε υλικό, ιδιότητες, τύπο και ομάδες (όχι σε όροφο / σύνθεση)."""
+AYKSON = "Αύξων_εξαγωγής"  # ιδιότητα του PGH_C4D: ΜΟΝΑΔΙΚΗ ανά στοιχείο (η ροή 3D σταματά σε διπλό)
+
+
+def _aykson_idiotita(pset: Any) -> Any | None:
+    if not pset.is_a("IfcPropertySet"):
+        return None
+    for pr in pset.HasProperties or ():
+        if pr.is_a("IfcPropertySingleValue") and pr.Name == AYKSON and pr.NominalValue is not None:
+            return pr
+    return None
+
+
+def megistos_aykson(f: Any) -> int:
+    """Ο μεγαλύτερος αύξων εξαγωγής του αρχείου (0 αν δεν υπάρχει)."""
+    m = 0
+    for ps in f.by_type("IfcPropertySet"):
+        pr = _aykson_idiotita(ps)
+        if pr is not None and isinstance(pr.NominalValue.wrappedValue, int):
+            m = max(m, int(pr.NominalValue.wrappedValue))
+    return m
+
+
+def _idio_pset_me_neo_aykson(f: Any, rel: Any, pr: Any, meros: Any, aykson: int) -> None:
+    """Δικό του IfcPropertySet για το μέρος: ίδιες ιδιότητες, νέος μοναδικός αύξων."""
+    pset = rel.RelatingPropertyDefinition
+    nea = f.create_entity(
+        "IfcPropertySingleValue",
+        Name=pr.Name,
+        NominalValue=f.create_entity(pr.NominalValue.is_a(), aykson),
+        Unit=pr.Unit,
+    )
+    for ap in ("Description", "Specification"):  # IFC4: Description, IFC4X3: Specification
+        if hasattr(pr, ap):
+            setattr(nea, ap, getattr(pr, ap))
+    neo = f.create_entity(
+        "IfcPropertySet",
+        GlobalId=_guid(meros.GlobalId, "pset-" + str(pset.Name)),
+        OwnerHistory=pset.OwnerHistory,
+        Name=pset.Name,
+        Description=pset.Description,
+        HasProperties=[nea if x.id() == pr.id() else x for x in pset.HasProperties],
+    )
+    f.create_entity(
+        "IfcRelDefinesByProperties",
+        GlobalId=_guid(meros.GlobalId, "rel-" + str(pset.Name)),
+        OwnerHistory=rel.OwnerHistory,
+        RelatedObjects=[meros],
+        RelatingPropertyDefinition=neo,
+    )
+
+
+def _antikatastasi_sxeseon(f: Any, palio: Any, nea: list[Any], metritis: list[int]) -> None:
+    """Τα μέρη μπαίνουν δίπλα στο αρχικό σε υλικό, ιδιότητες, τύπο και ομάδες (όχι σε όροφο / σύνθεση).
+
+    Ο αύξων εξαγωγής δεν κληρονομείται: κάθε μέρος παίρνει νέο, μετά τον μέγιστο του αρχείου (``metritis[0]``).
+    """
     klaseis = ("IfcRelAssociatesMaterial", "IfcRelDefinesByProperties", "IfcRelDefinesByType", "IfcRelAssignsToGroup")
-    for rel in f.get_inverse(palio):
-        if any(rel.is_a(k) for k in klaseis):
+    for rel in sorted(f.get_inverse(palio), key=lambda x: x.id()):
+        if not any(rel.is_a(k) for k in klaseis):
+            continue
+        pr = _aykson_idiotita(rel.RelatingPropertyDefinition) if rel.is_a("IfcRelDefinesByProperties") else None
+        if pr is None:
             rel.RelatedObjects = [*rel.RelatedObjects, *nea]
+            continue
+        for meros in nea:
+            metritis[0] += 1
+            _idio_pset_me_neo_aykson(f, rel, pr, meros, metritis[0])
 
 
 def _kommatia_toixou(
@@ -265,7 +326,7 @@ def _chorise(
         )
         meri.append(meros)
         stats["ogkos_meta"] += ogkos(p, t)
-    _antikatastasi_sxeseon(f, toixos, meri)
+    _antikatastasi_sxeseon(f, toixos, meri, anafora["_aykson"])
     for (rel, _), i in zip(anoigmata, stoxoi, strict=True):
         rel.RelatingBuildingElement = meri[i]
         anafora["anoigmata"].append({"anoigma": rel.RelatedOpeningElement.GlobalId, "meros": meri[i].GlobalId})
@@ -304,6 +365,7 @@ def xorismos(eisodos: Path, exodos: Path) -> Apotelesma:
         "goneies": [],
         "goneies_parakampsi": [],
         "anoigmata": [],
+        "_aykson": [megistos_aykson(f)],
         "_ekatosto": 0.01 / kl_m,
         "_xiliosto": 0.001 / kl_m,
     }
@@ -329,7 +391,7 @@ def xorismos(eisodos: Path, exodos: Path) -> Apotelesma:
         k: {**v, "ogkos_prin": round(v["ogkos_prin"] * m3, 4) + 0.0, "ogkos_meta": round(v["ogkos_meta"] * m3, 4) + 0.0}
         for k, v in sorted(anafora["ana_orofo"].items())
     }
-    del anafora["_ekatosto"], anafora["_xiliosto"]
+    del anafora["_ekatosto"], anafora["_xiliosto"], anafora["_aykson"]
     anafora["exodos"] = {"arxeio": exodos.name, "sha256": _sha(exodos)}
     return Apotelesma(arxeio=exodos, anafora=anafora)
 

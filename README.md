@@ -485,3 +485,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\antigrafo_bim.ps1
 .venv\Scripts\python -c "import importlib.util as u, pathlib as p; from pagonis_bim.blender import runner as r; s=p.Path(u.find_spec('pagonis_bim.blender.xoris_online').origin); print(r.trexe_script(s, ['--elegxos'], log=p.Path('xo.log'), factory_startup=False))"
 ```
 (χωρίς `--elegxos` εφαρμόζει και αποθηκεύει)· δοκιμή: `tests/test_blender_xoris_online.py`.
+
+## Εντολές (ΕΝΤ-01)
+
+Μία μονάδα ανά εντολή στο `src/pagonis_bim/entoles/`· τεκμηρίωση στο `docs/entoles/<όνομα>.md`.

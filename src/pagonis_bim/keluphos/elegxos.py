@@ -48,7 +48,7 @@ from numpy.typing import NDArray
 from ..dedomena3d.stathmes import orofos_tou
 from ..plegma import plegmata as plegmata_ifc
 
-EKDOSI_SXHMATOS = 2
+EKDOSI_SXHMATOS = 3
 PROSARMOGEAS = "pagonis_bim.keluphos 1.0"
 ARXEIO = "keluphos.json"
 ARXEIO_MD = "keluphos.md"
@@ -70,7 +70,15 @@ _TAIRIASMA = re.compile(
 )
 _FERONTA = ("IfcBeam", "IfcColumn", "IfcSlab")
 _STEREA = ("IfcBeam", "IfcColumn", "IfcSlab", "IfcWall", "IfcFooting", "IfcMember", "IfcPlate", "IfcPile", "IfcRoof")
-KODIKOI = ("THKE-KENO", "THKE-EPIKALYPSI", "THKE-SYGKROUSI", "THKE-FETA", "THKE-SYMPIPTOUSA", "THKE-AKALYPTO-FERON")
+KODIKOI = (
+    "THKE-KENO",
+    "THKE-EPIKALYPSI",
+    "THKE-SYGKROUSI",
+    "THKE-FETA",
+    "THKE-SYMPIPTOUSA",
+    "THKE-AKALYPTO-FERON",
+    "THKE-AVEVAIO",
+)
 _APAGOREYMENOS_FAKELOS = "public"
 _EPS = 1e-3  # μετατόπιση της αρχής της ακτίνας από την όψη
 _KELI_M = 2.0  # πλακίδια χώρου για το προφιλτράρισμα
@@ -315,6 +323,20 @@ def _plakes_keluphous(st: list[Stoixeio], monoseis: list[Stoixeio], tri_mon: Pin
     return ap
 
 
+def _aveveo(s: Stoixeio) -> dict[str, Any]:
+    p = s.tri.reshape(-1, 3)
+    kentro = (p.min(axis=0) + p.max(axis=0)) / 2
+    return {
+        "kodikos": "THKE-AVEVAIO",
+        "global_ids": [s.kleidi],
+        "thesi_m": _thesi(kentro),
+        "emvado_m2": None,
+        "ogkos_m3": None,
+        "keimeno": "κλειστός χώρος από πάνω, μερικώς ανοιχτό περιβάλλον από κάτω (1–2 από 8 ακτίνες): "
+        "δεν αναγνωρίστηκε ως κέλυφος",
+    }
+
+
 def _keno(
     st: list[Stoixeio], keluphos: list[Stoixeio], monoseis: list[Stoixeio], tri_mon: Pinakas
 ) -> tuple[list[dict[str, Any]], int]:
@@ -522,20 +544,50 @@ def _sto_epipedo(p: Pinakas, n: Pinakas, tri: Pinakas) -> NDArray[np.bool_]:
     return ap
 
 
-def elegxos(st: list[Stoixeio], voras: tuple[float, float] = (0.0, 1.0)) -> tuple[list[dict[str, Any]], dict[str, int]]:
-    """Καθαρός έλεγχος πάνω σε τρίγωνα: (ευρήματα χωρίς όνομα / όροφο, μετρητές). ``voras``: TrueNorth (x, y)."""
+def elegxos(
+    st: list[Stoixeio],
+    voras: tuple[float, float] = (0.0, 1.0),
+    oria_xorou: frozenset[str] = frozenset(),
+    plakes_exodos: list[dict[str, Any]] | None = None,
+) -> tuple[list[dict[str, Any]], dict[str, int]]:
+    """Καθαρός έλεγχος πάνω σε τρίγωνα: (ευρήματα χωρίς όνομα / όροφο, μετρητές). ``voras``: TrueNorth (x, y).
+
+    ``oria_xorou``: κλειδιά πλακών με IfcRelSpaceBoundary EXTERNAL· ``plakes_exodos``: γεμίζει με τις πλάκες κελύφους.
+    """
     from .akalypto import akalypto_feron
+    from .plakes_geometria import plaka_geometria
 
     st = sorted(st, key=lambda s: s.kleidi)
     monoseis = [s for s in st if s.monosi]
     tri_mon = np.concatenate([s.tri for s in monoseis]) if monoseis else np.zeros((0, 3, 3))
     keluphos = _plakes_keluphous(st, monoseis, tri_mon) if monoseis else []
+    anagn = {x.kleidi: "monosi" for x in keluphos}
+    aveveoi: list[Stoixeio] = []
+    if monoseis:
+        tri_ola = np.concatenate([x.tri for x in st])
+        for x in st:
+            if not x.plaka or x.provolos or x.ektos or x.monosi or x.kleidi in anagn:
+                continue
+            if x.kleidi in oria_xorou:
+                anagn[x.kleidi] = "oria_xorou"
+                keluphos.append(x)
+                continue
+            nai, aveveo = plaka_geometria(x, tri_ola)
+            if nai:
+                anagn[x.kleidi] = "geometria"
+                keluphos.append(x)
+            elif aveveo:
+                aveveoi.append(x)
+        keluphos.sort(key=lambda x: x.kleidi)
+    if plakes_exodos is not None:
+        plakes_exodos += [{"global_id": x.kleidi, "anagnorisi": anagn[x.kleidi]} for x in keluphos]
     evrimata: list[dict[str, Any]] = []
     deigmata_kel = 0
     if keluphos:
         evrimata, deigmata_kel = _keno(st, keluphos, monoseis, tri_mon)
     evrimata = evrimata + _epikalypsi(monoseis) + _sygkrousi(st, monoseis) + _feta(monoseis)
     evrimata += _sympiptousa(st, monoseis)
+    evrimata += [_aveveo(x) for x in aveveoi]
     tri_kel = np.concatenate([x.tri[_kathetoi(x.tri)[0][:, 2] < -0.5] for x in keluphos]) if keluphos else None
     evrimata += akalypto_feron(st, monoseis, voras, tri_kel)
     evrimata.sort(key=lambda e: (KODIKOI.index(e["kodikos"]), e["global_ids"], e["thesi_m"]))
@@ -611,12 +663,15 @@ def _keli(x: object) -> str:
     return str(x if x is not None else "—").replace("|", "\\|").replace("\n", " ")
 
 
+_PROEIDOPOIISEIS = ("THKE-SYMPIPTOUSA", "THKE-AVEVAIO")
+
 PROTASEIS = {
     "THKE-KENO": "κάλυψη της γυμνής επιφάνειας με μόνωση, συνεχή με την όμορη μόνωση της ίδιας στάθμης",
     "THKE-EPIKALYPSI": "αφαίρεση ή μείωση του ενός από τα επικαλυπτόμενα στερεά, ώστε να μένει ένα στρώμα",
     "THKE-SYGKROUSI": "απομάκρυνση της μόνωσης από το στοιχείο που δεν είναι μόνωση, ή διόρθωση πάχους",
     "THKE-FETA": "αύξηση πάχους ή ένωση με όμορο τεμάχιο μόνωσης (λεπτό «φύλλο» κάτω από το ελάχιστο)",
     "THKE-AKALYPTO-FERON": "μόνωση ή πτερύγιο στις ακάλυπτες όψεις φέροντος που βλέπουν έξω (EAE ETICS §10.2.1)",
+    "THKE-AVEVAIO": "έλεγχος με το χέρι: αν είναι κέλυφος, μόνωση από κάτω ή όρια χώρου (IfcRelSpaceBoundary)",
     "THKE-SYMPIPTOUSA": "αν οι δύο όψεις στο ίδιο επίπεδο είναι ένα στρώμα, ένωση σε ένα στοιχείο",
 }
 
@@ -721,7 +776,15 @@ def exagogi(ifc: Path, anatheorisi: str | None = None) -> Apotelesma:
     if voras is None:
         anafores.append("THKE-XORIS-TRUENORTH: δεν υπάρχει TrueNorth· ο προσανατολισμός ως προς +Y του IFC")
         voras = (0.0, 1.0)
-    raw, metrites = elegxos(st, voras)
+    oria = frozenset(
+        str(r.RelatedBuildingElement.GlobalId)
+        for r in f.by_type("IfcRelSpaceBoundary")
+        if getattr(r, "InternalOrExternalBoundary", None) == "EXTERNAL"
+        and r.RelatedBuildingElement is not None
+        and r.RelatedBuildingElement.is_a("IfcSlab")
+    )
+    plakes: list[dict[str, Any]] = []
+    raw, metrites = elegxos(st, voras, oria, plakes)
     if not metrites["stoixeia_monosis"]:
         anafores.append("THKE-XORIS-MONOSI: δεν βρέθηκε στοιχείο μόνωσης· ο έλεγχος κενών δεν έγινε")
     evrimata = []
@@ -731,7 +794,7 @@ def exagogi(ifc: Path, anatheorisi: str | None = None) -> Apotelesma:
         evrimata.append(
             {
                 **e,
-                "varytita": "proeidopoiisi" if e["kodikos"] == "THKE-SYMPIPTOUSA" else "sfalma",
+                "varytita": "proeidopoiisi" if e["kodikos"] in _PROEIDOPOIISEIS else "sfalma",
                 "klasi": el.is_a(),
                 "onoma": str(el.Name) if el.Name else None,
                 "orofos": str(orofos.Name) if orofos is not None and orofos.Name else None,
@@ -766,6 +829,7 @@ def exagogi(ifc: Path, anatheorisi: str | None = None) -> Apotelesma:
             "proeidopoiiseis": sum(1 for e in evrimata if e["varytita"] == "proeidopoiisi"),
         },
         "evrimata": evrimata,
+        "plakes_keluphous": plakes,
         "provoloi_ektos": [
             {
                 "global_id": str(e.GlobalId),

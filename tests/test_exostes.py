@@ -477,3 +477,68 @@ def test_dipli_plaka_pedia_v2(tmp_path: Path) -> None:
     dp = next(e for e in a.dedomena["evrimata"] if e["kodikos"] == "EXO-DIPLI-PLAKA")
     assert dp["idios_exostis"] is True and dp["koinos_ogkos_m3"] is None and len(dp["allo_global_id"]) == 22
     assert a.dedomena["ekdosi_sxhmatos"] == 2 and a.dedomena["synopsi"]["ana_kodiko"]["EXO-DIPLI-PLAKA"] == 1
+
+
+# ΕΞΩ-02 (#187): πλάκα κτιρίου 6 × 4 μ., εξώστης σπασμένος σε δύο κομμάτια (κοινή ακμή y = 2 μ.) στο x = 6 μ.
+def _o187(klasi: str, onoma: str, k: Mesh, goneas: str | None = None) -> Orismos:
+    return (klasi, onoma, k, (0, 0, 3000, 0), None, goneas)
+
+
+KTIRIO_187 = _o187("IfcSlab", "ΠΛΑΚΑ_ΔΑΠΕΔΟΥ_1", kouti(0, 0, 0, 6000, 4000, 150))
+EXO_A_187 = _o187("IfcSlab", "ΧΡΩΜΑ_Α", kouti(6000, 0, 0, 7200, 2000, 150), "ΠΛΑΚΑ_ΕΞΩΣΤΗ_1")
+EXO_B_187 = _o187("IfcSlab", "ΧΡΩΜΑ_Β", kouti(6000, 2000, 0, 7200, 4000, 150), "ΠΛΑΚΑ_ΕΞΩΣΤΗ_2")
+LED_EMPROS = _o187("IfcLightFixture", "LED_ΕΜΠΡΟΣ", kouti(7150, 20, -20, 7190, 3980, -8))
+LED_PLAI = _o187("IfcLightFixture", "LED_ΠΛΑΪ", kouti(6000, 20, -20, 7190, 40, -8))
+
+
+def _enosi(*meshes: Mesh) -> Mesh:
+    simeia: list[Any] = []
+    tri: list[Any] = []
+    for sm, tr in meshes:
+        tri += [tuple(i + len(simeia) for i in t) for t in tr]
+        simeia += sm
+    return simeia, tri
+
+
+# ένα στοιχείο σε σχήμα Π: μπροστά + δύο πλάγια σκέλη που τελειώνουν στην ακμή του κτιρίου
+LED_PI = _o187(
+    "IfcLightFixture",
+    "LED_Π",
+    _enosi(
+        kouti(7150, 20, -20, 7190, 1980, -8), kouti(6000, 20, -20, 7150, 40, -8), kouti(6000, 1960, -20, 7150, 1980, -8)
+    ),
+)
+LED_ENOSI = _o187("IfcLightFixture", "LED_ΕΝΩΣΗ", kouti(6000, 1990, -20, 7190, 2010, -8))
+SPOT = _o187("IfcLightFixture", "ΣΠΟΤ", kouti(6970, 1970, -20, 7030, 2030, -8))
+PLAKAKI = _o187("IfcSlab", "ΠΛΑΚΑΚΙ", kouti(-2000, -2000, 2000, -1000, -1000, 2070))
+ETICS_NOTIO = _o187("IfcCovering", "ΘΕΡΜΟΠΡΟΣΟΨΗ_Ν", kouti(-100, -100, -500, 6000, 0, 500))
+ETICS_DYTIKO = _o187("IfcCovering", "ΘΕΡΜΟΠΡΟΣΟΨΗ_Δ", kouti(-100, 0, -500, 0, 4000, 500))
+
+
+def test_led_mono_stin_akri_pou_den_akoumpa(tmp_path: Path) -> None:
+    """Το LED στην κοινή ακμή των κομματιών = σφάλμα· μπροστά και στο πλάι (τελειώνει στο κτίριο) = εντάξει."""
+    a = exagogi(ftiaxe(tmp_path, [KTIRIO_187, EXO_A_187, EXO_B_187, LED_EMPROS, LED_PLAI, LED_ENOSI, SPOT]))
+    led = [e for e in a.dedomena["evrimata"] if e["kodikos"] == "EXO-LED-ESOTERIKO"]
+    assert [(e["onoma"], e["varytita"], e["klasi"]) for e in led] == [("LED_ΕΝΩΣΗ", "sfalma", "IfcLightFixture")]
+    # 1,20 κοινή ακμή + 0,16 στην ακμή του κτιρίου (μέσα στη ζώνη) − 2 × 0,15 (άκρα)
+    assert led[0]["mikos_oriou_m"] == pytest.approx(1.07, abs=0.03)
+    assert led[0]["exostis"] in ("ΠΛΑΚΑ_ΕΞΩΣΤΗ_1", "ΠΛΑΚΑ_ΕΞΩΣΤΗ_2") and len(led[0]["allo_global_id"]) == 22
+    p = a.dedomena["parametroi"]
+    assert (p["zoni_led_m"], p["ypsos_led_m"], p["apostasi_etics_m"]) == (0.15, 0.5, 0.15)
+    # LED σε σχήμα Π (μπροστά + δύο πλάγια που τελειώνουν στο κτίριο): τα δύο άκρα στην ίδια ακμή δεν αθροίζονται
+    a = exagogi(ftiaxe(tmp_path, [KTIRIO_187, EXO_A_187, LED_PI], onoma="p.ifc"))
+    assert not [e for e in a.dedomena["evrimata"] if e["kodikos"] == "EXO-LED-ESOTERIKO"]
+    assert not [e for e in a.dedomena["evrimata"] if e["kodikos"] == "EXO-METOPO-ETICS"]  # καμία μόνωση: σιωπή
+
+
+def test_metopo_plakas_xoris_etics(tmp_path: Path) -> None:
+    """Μόνωση στο νότιο και στο δυτικό μέτωπο· το βόρειο (6 μ.) μένει ακάλυπτο, το ανατολικό ακουμπά εξώστες."""
+    a = exagogi(ftiaxe(tmp_path, [KTIRIO_187, EXO_A_187, EXO_B_187, ETICS_NOTIO, ETICS_DYTIKO]))
+    (m,) = [e for e in a.dedomena["evrimata"] if e["kodikos"] == "EXO-METOPO-ETICS"]
+    assert (m["onoma"], m["varytita"], m["exostis"]) == ("ΠΛΑΚΑ_ΔΑΠΕΔΟΥ_1", "proeidopoiisi", None)
+    assert m["mikos_oriou_m"] == pytest.approx(6.0 - 0.15 - 0.02, abs=0.01)
+    assert m["thesi_m"][1] == pytest.approx(4.0) and m["thesi_m"][2] == pytest.approx(3.075)
+    # χωρίς εξώστες ακάλυπτα μένουν το βόρειο και το ανατολικό: 6 + 4 μ. (μείον τις γωνίες μέσα στα 15 εκ.)
+    a = exagogi(ftiaxe(tmp_path, [KTIRIO_187, ETICS_NOTIO, ETICS_DYTIKO, PLAKAKI], onoma="xoris.ifc"))
+    (m,) = [e for e in a.dedomena["evrimata"] if e["kodikos"] == "EXO-METOPO-ETICS"]
+    assert m["mikos_oriou_m"] == pytest.approx(10.0 - 0.15 - 0.15, abs=0.01)  # το πλακάκι (7 εκ.) δεν μετρά

@@ -30,6 +30,8 @@ def _mesa_se_git(p: Path) -> bool:
 def trexe(a: argparse.Namespace) -> int:
     try:
         eisodos, exodos = Path(a.ifc), Path(a.exodos)
+        if exodos.resolve() == eisodos.resolve() or (exodos.exists() and eisodos.exists() and exodos.samefile(eisodos)):
+            raise ValueError("η έξοδος είναι το ίδιο αρχείο με την είσοδο (ούτε με --force)")
         if exodos.suffix.lower() != ".ifc":
             raise ValueError("η έξοδος πρέπει να είναι αρχείο .ifc")
         if "public" in {x.casefold() for x in exodos.resolve().parts}:

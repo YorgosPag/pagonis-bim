@@ -121,3 +121,12 @@ def test_cli(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     assert (exo.parent / "moufes_kataskevi.json").is_file()
     assert main(["moufes-kataskevi", str(eis), str(exo)]) == 2  # υπάρχει ήδη
     assert main(["moufes-kataskevi", str(eis), str(tmp_path / "x.txt")]) == 2
+
+
+def test_cli_idia_eisodos_kai_me_force(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    eis = _gonia_mont().grapse(tmp_path, "a.ifc")
+    s0 = _sha(eis)
+    assert main(["moufes-kataskevi", str(eis), str(eis), "--force"]) == 2
+    assert main(["moufes-kataskevi", str(eis), str(tmp_path / "." / "a.ifc"), "--force"]) == 2
+    assert _sha(eis) == s0
+    assert "ίδιο αρχείο" in capsys.readouterr().err

@@ -19,6 +19,7 @@ plakes   <μοντέλο.ifc> <φάκελος εξόδου> [--anatheorisi P03] 
 kagkela-statiki <μοντέλο.ifc> <φάκελος εξόδου> [--katigoria A] [--anatheorisi P03]   (ΚΑΓ-01, στατικός)
 kagkela-vivliothiki <μοντέλο.ifc> <νέο.ifc> [--typos ΚΑΓΚΕΛΟ=KAG_RAVDOI_PLAI …] [--force] | --lista (ΚΑΓ-01)
 toixoi   <μοντέλο.ifc> <νέο.ifc>                                                     (ΤΟΙΧ-01)
+fanari <μοντέλο.ifc> <νέο.ifc> [--pgh-id 41D88547D382] [--mono-anafora] [--force]      (ΦΑΝ-01, κάγκελο αντί ΜΕΣΟΤΟΙΧΟΣ)
 kagkela-keno <μοντέλο.ifc> <νέο.ifc> [--keno 0.04] [--force]           (ΚΑΓ-01 διόρθωση, γωνίες ΚΑΤ-01)
 marmara-kommatia <μοντέλο.ifc> <νέο.ifc> [--megisto-mikos 1.50] [--armos 0.003]   (ΚΑΤ-01 σημ. 2)
 ydrorroes <μοντέλο.ifc> <νέο.ifc> [--klisi 0.02] [--perithorio 0.01]                 (ΔΙΚ-01)
@@ -52,6 +53,9 @@ from .epipla import epipla as epipla_ektelesi
 from .exostes import diorthosi as exostes_diorthosi
 from .exostes import exagogi as exostes_exagogi
 from .exostes import grapse as exostes_grapse
+from .fanari import PGH_ID_PROEPILOGI
+from .fanari import arxeio_anaforas as fanari_anafora
+from .fanari import fanari as fanari_diorthosi
 from .fora import elegxos as fora_elegxos
 from .fora import elegxos_glb as fora_elegxos_glb
 from .fotismos import exagogi as fotismos_exagogi
@@ -316,6 +320,26 @@ def _toixoi(a: argparse.Namespace) -> int:
         )
     print(
         f"{apotelesma.arxeio.name}: χωρίστηκαν {len(d['xorismenoi'])} · παρακάμφθηκαν {len(d['parakampsi'])} · "
+        f"αναφορά {anafora.name}"
+    )
+    return 0
+
+
+def _fanari(a: argparse.Namespace) -> int:
+    try:
+        ap = fanari_diorthosi(Path(a.ifc), Path(a.exodos), a.pgh_id, antikatastasi=a.force, mono_anafora=a.mono_anafora)
+        anafora = fanari_anafora(Path(a.exodos))
+        anafora.parent.mkdir(parents=True, exist_ok=True)
+        anafora.write_bytes(ap.periexomeno)
+    except (OSError, ValueError) as e:
+        print(f"✗ fanari: {e}", file=sys.stderr)
+        return 2
+    for g in ap.anafora["stoixeia"]:
+        meta = g["meta"] or g["prin"]
+        print(f"{g['global_id']} (PGH_ID {g['pgh_id']}): {g['prin']['klasi']} → {meta['klasi']} · {g['energeia']}")
+    s = ap.anafora["synopsi"]
+    print(
+        f"φανάρι: στοιχεία {s['stoixeia']} · αλλαγή {s['allagi']} · παράκαμψη {s['paraleipsi']} · "
         f"αναφορά {anafora.name}"
     )
     return 0
@@ -862,6 +886,13 @@ def kataskevi_parser() -> argparse.ArgumentParser:
     kk.add_argument("--keno", type=float, default=KENO_STOXOS_M, help="καθαρό κενό σε μέτρα (0.02–0.10)")
     kk.add_argument("--force", action="store_true", help="αντικατάσταση εξόδου (και αναφοράς) που υπάρχει ήδη")
     kk.set_defaults(synartisi=_kagkela_keno)
+    fn = sub.add_parser("fanari", help="φανάρι σκάλας μεζονέτας: IfcRailing αντί ΜΕΣΟΤΟΙΧΟΣ, σε νέο IFC (ΦΑΝ-01)")
+    fn.add_argument("ifc", help="το μοντέλο (.ifc, μόνο ανάγνωση)")
+    fn.add_argument("exodos", help="το νέο IFC (+ αναφορά <όνομα>.fanari.json δίπλα)")
+    fn.add_argument("--pgh-id", action="append", help=f"PGH_ID (επαναλαμβάνεται· προεπιλογή {PGH_ID_PROEPILOGI})")
+    fn.add_argument("--mono-anafora", action="store_true", help="μόνο η αναφορά ΠΡΙΝ, χωρίς νέο IFC")
+    fn.add_argument("--force", action="store_true", help="αντικατάσταση εξόδου (και αναφοράς) που υπάρχει ήδη")
+    fn.set_defaults(synartisi=_fanari)
     g = sub.add_parser("sygkrisi", help="σύγκριση δύο εκδόσεων IFC κατά GlobalId → JSON (ΕΚΔ-01)")
     g.add_argument("palio", help="η παλιά έκδοση (.ifc)")
     g.add_argument("neo", help="η νέα έκδοση (.ifc)")

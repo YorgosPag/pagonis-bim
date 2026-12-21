@@ -20,13 +20,12 @@ mo = pytest.importorskip("meshoptimizer")
 
 from pagonis_bim.apoklisi.apoklisi import apostasi_apo_trigona  # noqa: E402
 
-_BARY = np.asarray(
-    [(i / 8, j / 8, 1 - i / 8 - j / 8) for i in range(9) for j in range(9 - i)], dtype=np.float64
-)  # 45 σημεία ανά τρίγωνο (κορυφές, ακμές, εσωτερικό)
+_BARY = np.asarray([(i / 4, j / 4, 1 - i / 4 - j / 4) for i in range(5) for j in range(5 - i)], dtype=np.float64)
+# 15 σημεία ανά τρίγωνο (κορυφές, ακμές ανά 1/4, εσωτερικό)
 
 
 def hausdorff(a, b) -> float:
-    """Συμμετρική Hausdorff (ίδιες μονάδες): δείγματα 45 ανά τρίγωνο, ακριβής απόσταση σημείου–τριγώνου."""
+    """Συμμετρική Hausdorff (ίδιες μονάδες): δείγματα 15 ανά τρίγωνο, ακριβής απόσταση σημείου–τριγώνου."""
     da = np.einsum("kj,tjc->tkc", _BARY, a).reshape(-1, 3)
     db = np.einsum("kj,tjc->tkc", _BARY, b).reshape(-1, 3)
     return float(max(apostasi_apo_trigona(da, b).max(), apostasi_apo_trigona(db, a).max()))

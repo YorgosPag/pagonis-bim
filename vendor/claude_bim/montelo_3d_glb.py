@@ -278,8 +278,15 @@ def xoroi_glb(src, out, gt, S, rep):
             'primitives_orofoi': prim_orofoi, 'trigwna': nt, 'bbox': [round(v, 3) for v in bbox], 'bytes': len(data), 'sha256': sha}
 
 
+def omades_ogkon(groups, tol):
+    """3D-ΚΟΥΦ-03 (#212): (διαδρομή ομάδας, κομμάτι) ανά όγκο. Τα κομμάτια της ίδιας διαδρομής κρατούν την ίδια
+    διαδρομή (άρα ίδια 'n', 'p', 'kod'): ο κωδικός είναι του τύπου κουφώματος στο C4D, όπως στην πηγή· κάθε όγκος
+    ξεχωρίζει από τα δικά του 'k' (και 'gid')."""
+    return [(gp, c) for gp, os0 in groups.items() for c in synektika_kommatia(os0, tol)]
+
+
 def synektika_kommatia(os_, tol):
-    """3D-ΚΟΥΦ-01 (#51): ίδια διαδρομή ≠ ίδιο κούφωμα (πολλά κουφώματα με το ίδιο όνομα). Σπάει την ομάδα σε
+    """3D-ΚΟΥΦ-03 (#212): ίδια διαδρομή ≠ ίδιο κούφωμα (πολλά κουφώματα με το ίδιο όνομα). Σπάει την ομάδα σε
     συνεκτικά κομμάτια (bbox που ακουμπούν ή τέμνονται, με ανοχή `tol` εκ.)· ένας όγκος ανά κομμάτι = ανά ρολό."""
     par = list(range(len(os_)))
 
@@ -400,7 +407,7 @@ def main():
             if len(I) < t0:
                 inf['apl'] = 'απλοποίηση %d → %d τρίγωνα' % (t0, len(I))
             items.append((fk, o['ly'], mname, P, I, inf))
-    omades = [(gp, c) for gp, os0 in groups.items() for c in synektika_kommatia(os0, S.get('GROUP_TOL_CM', 1.0))]
+    omades = omades_ogkon(groups, S.get('GROUP_TOL_CM', 1.0))
     for gp, os_ in omades:
         bb = [min(o['bb'][i] for o in os_) for i in range(3)] + [max(o['bb'][i] for o in os_) for i in range(3, 6)]
         o = os_[0]

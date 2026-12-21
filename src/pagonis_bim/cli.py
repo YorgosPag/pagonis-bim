@@ -22,6 +22,7 @@ kagkela-keno <μοντέλο.ifc> <νέο.ifc> [--keno 0.04] [--force]          
 marmara-kommatia <μοντέλο.ifc> <νέο.ifc> [--megisto-mikos 1.50] [--armos 0.003]   (ΚΑΤ-01 σημ. 2)
 ydrorroes <μοντέλο.ifc> <νέο.ifc> [--klisi 0.02] [--perithorio 0.01]                 (ΔΙΚ-01)
 ydrorroes-elegxos <μοντέλο.ifc> <φάκελος εξόδου> [--klisi 0.02] [--anatheorisi P04]  (ΔΙΚ-01, μόνο έλεγχος)
+thrausmata <μοντέλο.ifc> <φάκελος εξόδου>                                           (ΘΡΑΥ-01, μόνο αναφορά)
 sygkrisi <παλιό.ifc> <νέο.ifc> <φάκελος εξόδου>                                           (ΕΚΔ-01)
 limnasmata <μοντέλο.ifc> <φάκελος εξόδου> [--elaxisti-klisi %] [--anatheorisi P03]     (ΛΙΜ-01)
 epipla   <κάτοψη.dxf> <μοντέλο.ifc> <φάκελος εξόδου> [--orofos ΟΝΟΜΑ] [--monada-dxf mm|cm|m]          (ΕΠΙΠ-01)
@@ -94,6 +95,8 @@ from .roi.ektelestis import ONOMA_ERGOU
 from .roi.stadia_dokimis import SEIRA, stadia_dokimis
 from .sygkrisi import exagogi as sygkrisi_exagogi
 from .sygkrisi import grapse as sygkrisi_grapse
+from .thrausmata import anichnefse as thrausmata_anichnefse
+from .thrausmata import grapse as thrausmata_grapse
 from .toixoi import xorismos as toixoi_xorismos
 from .tomi import apo_arxeio as tomi_apo_arxeio
 from .tomi import apo_parametrous as tomi_apo_parametrous
@@ -339,6 +342,21 @@ def _marmara(a: argparse.Namespace) -> int:
     print(
         f"{apotelesma.arxeio.name}: μάρμαρα {s['marmara']} · κόπηκαν {s['kopikan']} · κομμάτια {s['kommatia']} · "
         f"παράκαμψη {s['paraleipsi']} · αναφορά {anafora.name}"
+    )
+    return 0
+
+
+def _thrausmata(a: argparse.Namespace) -> int:
+    try:
+        apotelesma = thrausmata_anichnefse(Path(a.ifc))
+        arxeio = thrausmata_grapse(apotelesma, Path(a.exodos))
+    except (OSError, ValueError) as e:
+        print(f"✗ thrausmata: {e}", file=sys.stderr)
+        return 2
+    s = apotelesma.anafora["synopsi"]
+    print(
+        f"{arxeio.name}: προϊόντα {s['proionta']} · θραύσματα {s['thrausmata']} · "
+        f"μικρά κομμάτια {s['mikra_kommatia']} · χωρίς γεωμετρία {s['xoris_geometria']} · {arxeio}"
     )
     return 0
 
@@ -795,6 +813,10 @@ def kataskevi_parser() -> argparse.ArgumentParser:
     ep.add_argument("--orofos", help="όνομα ή GlobalId του ορόφου της κάτοψης (υποχρεωτικό με > 1 ορόφους)")
     ep.add_argument("--monada-dxf", choices=["mm", "cm", "m"], help="μονάδα του DXF, αν δεν τη λέει το $INSUNITS")
     ep.set_defaults(synartisi=_epipla)
+    th = sub.add_parser("thrausmata", help="θραύσματα και μικρά κομμάτια στο IFC: μόνο αναφορά και πρόταση (ΘΡΑΥ-01)")
+    th.add_argument("ifc", help="το μοντέλο (.ifc, μόνο ανάγνωση)")
+    th.add_argument("exodos", help="φάκελος εξόδου (thrausmata.json + .sha256)")
+    th.set_defaults(synartisi=_thrausmata)
     mk = sub.add_parser("marmara-kommatia", help="μάρμαρο ποδιάς σε κομμάτια κοπής με αρμούς και φάλτσα, σε νέο IFC")
     mk.add_argument("ifc", help="το μοντέλο (.ifc, μόνο ανάγνωση)")
     mk.add_argument("exodos", help="το νέο IFC (+ αναφορά <όνομα>.marmara_kommatia.json δίπλα)")

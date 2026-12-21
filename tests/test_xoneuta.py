@@ -278,3 +278,33 @@ def test_epifaneias_me_ip_ik_kato_apo_stegastro(tmp_path: Path) -> None:
     assert d["evrimata"] == []
     x = d["fotistika"][0]
     assert (x["katastasi"], x["ektos"], x["foreas"]["eidos"]) == ("oxi_xoneuto", True, "stegastro")
+
+
+def test_entoli_xoneuta(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Η εντολή `xoneuta`: κωδικός 1 με σφάλμα, 0 χωρίς, 2 σε κακή είσοδο, χωρίς αντικατάσταση χωρίς --force."""
+    from pagonis_bim.cli import main
+
+    m = Ifc()
+    m.stoixeio("IfcSlab", "ΠΛΑΚΑ_ΕΞΩΣΤΗ_1", PLAKA)
+    m.stoixeio("IfcLightFixture", "ΣΠΟΤ_1_11_1", SPOT, **REC)
+    kako = m.grapse(tmp_path)
+    ex = tmp_path / "ex"
+    assert main(["xoneuta", str(kako), str(ex), "--anatheorisi", "P04"]) == 1
+    assert "σφάλματα 2" in capsys.readouterr().out
+    d = json.loads((ex / "xoneuta.json").read_text(encoding="utf-8"))
+    assert d["pigi_ifc"]["anatheorisi"] == "P04" and (ex / "xoneuta.md").is_file()
+    assert main(["xoneuta", str(kako), str(ex)]) == 2  # υπάρχει ήδη
+    assert "--force" in capsys.readouterr().err
+    assert main(["xoneuta", str(kako), str(ex), "--force"]) == 1
+    assert main(["xoneuta", str(kako), str(tmp_path / "public" / "x")]) == 2
+    assert main(["xoneuta", str(tmp_path / "den.ifc"), str(tmp_path / "y")]) == 2
+    assert main(["xoneuta", str(kako), str(tmp_path / "z"), "--epikalypsi-m", "-1"]) == 2
+
+    kalo_dir = tmp_path / "kalo"
+    kalo_dir.mkdir()
+    m2 = Ifc()
+    plaka = m2.stoixeio("IfcSlab", "ΠΛΑΚΑ_ΕΞΩΣΤΗ_1", PLAKA)
+    m2.opi(plaka, OPI)
+    m2.stoixeio("IfcJunctionBox", "ΘΗΚΗ_ΣΠΟΤ", OPI)
+    m2.stoixeio("IfcLightFixture", "ΣΠΟΤ_1_11_1", SPOT, **IP_IK, **REC)
+    assert main(["xoneuta", str(m2.grapse(kalo_dir)), str(tmp_path / "w")]) == 0

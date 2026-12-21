@@ -1,0 +1,525 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""montelo_3d_glb.py: μοντέλο C4D → glTF 2.0 / GLB (ISO/IEC 12113:2022) ανά όροφο, για το 3D της σελίδας ελέγχων.
+
+Καθολικό script (εγχ. §86, Κ-086). Είσοδος: η εξαγωγή του scripts\\eksagwgi_3d_c4d.py (μόνο ανάγνωση στο C4D):
+    <ΜΟΝΤΕΛΟ_3D>/montelo_3d.json + montelo_3d.bin
+Έξοδος, στον φάκελο εξόδου:
+    montelo_3d_<όροφος>.glb      ένα ανά όροφο (0…6, st = στέγη), «μακρινό» επίπεδο λεπτομέρειας (§77.4, §82)
+    montelo_3d_<όροφος>.js       το ίδιο GLB σε base64, για τη σελίδα που ανοίγει με διπλό κλικ (file://)
+    montelo_3d_index.js / .json  όροφοι, στάθμες, layers, υλικά, όρια, αποτυπώματα sha256
+    montelo_3d_anafora.txt       τι κόπηκε, τι απλοποιήθηκε, πολύγωνα ανά όροφο και ανά κούφωμα (όριο §77.11)
+
+Χρήση:  python3 montelo_3d_glb.py <φάκελος ΜΟΝΤΕΛΟ_3D> <φάκελος εξόδου> [--gltf-transform <εντολή>]
+
+Κανόνες (από το εγχειρίδιο, όχι «στον αέρα»):
+  • §82.6 / EN ISO 7519:2025 §5.3: μικροεξαρτήματα (χερούλια, μεντεσέδες, πηχάκια, λάστιχα) δεν δείχνονται κάτω από 1:20.
+  • §77.4: «μακρινό» = απλοί όγκοι + τζάμι· §77.11: μακρινό κούφωμα ≤ 5 % του κοντινού (≤ 1.000 τρίγωνα).
+  • Συντεταγμένες της σελίδας (μέτρα): x = (X − TX0)/100, y = Y/100, z = −(Z − TX1)/100 (glTF: δεξιόστροφο, Y πάνω)·
+    έτσι η κάτοψη από πάνω (−Z πάνω στην οθόνη) ταυτίζεται με την κάτοψη της σελίδας (ergo_kolokytha MODEL_TX).
+  • Χρώμα κάθε primitive = το χρώμα του layer του C4D (όπως η τομή του μοντέλου στην κάτοψη)· το υλικό μένει στα extras.
+  • Κάθε τρίγωνο κρατά τον αριθμό του στοιχείου του (_FEATURE_ID_0): κλικ → όνομα, κωδικός, layer, User Data.
+  • 1.1 (17/12/2026, C-07 · Κ-099): όταν η είσοδος έρχεται από το IFC (scripts\\bim\\ifc_se_montelo3d.py), κάθε στοιχείο
+    (features) κρατά και το GlobalId του IFC ('gid'· λίστα για τους όγκους από πολλά στοιχεία, π.χ. ρολά) — η ΜΙΑ ταυτότητα
+    για θέματα BCF, σύγκριση αναθεωρήσεων και κάτοψη ↔ 3D. Γεωμετρία, υλικά και σειρά ίδια με την 1.0.
+  • 1.2 (17/12/2026, C-07 σημ. 18 · Κ-099): αν η είσοδος έχει montelo_3d_xoroi.json (ifc_se_montelo3d.py 1.1 — οι χώροι
+    IfcSpace των ακινήτων), γράφει ΧΩΡΙΣΤΟ montelo_3d_xoroi.glb / .js: ένα primitive ανά όροφο, ένα feature ανά χώρο
+    (κωδικός ακινήτου, GlobalId, IfcZone, εμβαδό / ύψος / όγκος από το Qto_SpaceBaseQuantities), υλικό = το layer του IFC
+    (διάφανο), «orato» = LayerOn του IFC (κρυφό από προεπιλογή). Στο index: νέο κλειδί «xoroi» (οι όροφοι ΔΕΝ αλλάζουν —
+    η σημερινή σελίδα το αγνοεί· το διαβάζει η Φ4 των 3D θεμάτων).
+"""
+EKDOSI = '1.2 (17/12/2026)'
+import json, math, os, re, sys, hashlib, base64, struct, subprocess, shutil
+import numpy as np
+import meshoptimizer as mo
+
+SETTINGS = {
+    'TX': (4817.6, 3677.4),          # ergo_kolokytha.py MODEL_TX: X = 100x + 4817.6, Z = 100y + 3677.4
+    'L_OFS': -300.0, 'L_STEP': 300.0, 'FFL': 10.0, 'TOMI': 110.0,   # όπως tomi_montelou.py (H = L + 110 = +1,00)
+    'OROFOI': 7,                     # 0 … 6· ό,τι είναι πάνω από τον 6ο → «st» (στέγη)
+    'DROP': ['ΧΕΡΟΥΛΙ', 'ΜΕΝΤΕΣΕΣ', 'ΠΗΧΑΚΙ', 'ΛΑΣΤΙΧ', 'ΒΙΔ'],   # §82.6 μικροεξαρτήματα
+    'KOUTI': 'ΚΟΥΤΙ_',               # §77.1 «μόνο ό,τι φαίνεται»: ό,τι είναι ολόκληρο μέσα σε αδελφό ΚΟΥΤΙ_* (άξονας, τύμπανο ρολού) φεύγει
+    'KOUTI_TOL_CM': 1.0,
+    'BOX_GROUP': ['ΦΥΛΛΑΡΑΚΙΑ'],     # ομάδα → ένας όγκος (η κουρτίνα του ρολού)
+    'BOX_GLASS': ['ΣΥΣΤΗΜΑ_ΤΖΑΜΙΩΝ'],  # υαλοπίνακας με λάστιχα → ένας λεπτός όγκος «τζάμι»
+    'GLASS_MAT': 'ΤΖΑΜΙ_ΚΟΥΦΩΜΑΤΟΣ',
+    'WELD_CM': 0.01,
+    'SIMPL_MIN_TRIS': 200, 'SIMPL_ERR_CM': 0.5,                    # απλοποίηση που κρατά την τοπολογία
+    'SIMPL_LOCK_BORDER': True,       # ΑΠΛ-01 (#214): οι κορυφές του περιγράμματος (ανοιχτά πλέγματα) δεν μετακινούνται
+    'SLOPPY_LAYERS': ['ΚΟΥΦΩΜΑΤΑ'], 'SLOPPY_MIN_TRIS': 300, 'SLOPPY_ERR_CM': 1.5,   # προφίλ κουφωμάτων
+    'KOUF_OMADA': re.compile(r'^(ΚΟΥΦΩΜΑ|ΘΥΡΑ|ΠΟΡΤΑ|ΕΞΩΠΟΡΤΑ)_'),     # «συναρμολόγημα» για το όριο §77.11
+    'KOUF_ORIO': 1000,
+}
+KOD_RE = re.compile(r'(?<![0-9A-Za-zΑ-Ωα-ω])((?:[A-ZΑ-Ω]{1,4}\d{0,2})(?:-[A-ZΑ-Ω0-9]{1,4})*-\d{1,3}(?:\.\d{1,3})?[A-ZΑ-Ω]?)(?![0-9A-Za-zΑ-Ωα-ω])')
+UD_KOD = ('ΚΩΔΙΚΟΣ_ΣΤΟΙΧΕΙΟΥ', 'KWDIKOS_STOIXEIOY')
+
+
+def stem(n):
+    return re.sub(r'[_\-\.\s]*\d.*$', '', n)
+
+
+def kodikos(o):
+    for k in UD_KOD:
+        v = o['ud'].get(k)
+        if v:
+            return str(v)
+    for part in reversed(o['p'].split('/')):
+        m = KOD_RE.search(part)
+        if m:
+            return m.group(1)
+    return ''
+
+
+def orofos_key(o, S):
+    if o['f'] is not None:
+        return str(o['f'])
+    parts = o['p'].split('/')
+    if parts[0] == 'ΣΤΕΓΗ':
+        return 'st'
+    if len(parts) > 1:
+        m = re.search(r'_(ΟΡΟΦΟΣ_(\d)|ΙΣΟΓΕΙΟ|ΣΤΕΓΗ)$', parts[1])
+        if m:
+            return m.group(2) if m.group(2) else ('0' if m.group(1) == 'ΙΣΟΓΕΙΟ' else 'st')
+    b = o['bb']
+    ym = (b[1] + b[4]) / 2.0
+    f = int(math.floor((ym - S['L_OFS']) / S['L_STEP']))
+    if f >= S['OROFOI']:
+        return 'st'
+    return str(max(0, f))
+
+
+def weld(P, I, q):
+    k = np.round(P / q).astype(np.int64)
+    u, inv = np.unique(k, axis=0, return_inverse=True)
+    inv = inv.reshape(-1)
+    P2 = np.zeros((len(u), 3), np.float32)
+    P2[inv] = P
+    I2 = inv[I]
+    ok = (I2[:, 0] != I2[:, 1]) & (I2[:, 1] != I2[:, 2]) & (I2[:, 0] != I2[:, 2])
+    return P2, I2[ok].astype(np.uint32)
+
+
+def compact(P, I):
+    used, inv = np.unique(I.reshape(-1), return_inverse=True)
+    return P[used], inv.reshape(-1, 3).astype(np.uint32)
+
+
+def simplify(P, I, err_cm, sloppy=False, lock_border=False):
+    idx = np.ascontiguousarray(I.reshape(-1), dtype=np.uint32)
+    dst = np.zeros_like(idx)
+    Pc = np.ascontiguousarray(P, dtype=np.float32)
+    if sloppy:
+        ext = float((P.max(0) - P.min(0)).max()) or 1.0
+        n = mo.simplify_sloppy(dst, idx, Pc, target_index_count=0, target_error=err_cm / ext)
+    else:
+        opts = mo.SIMPLIFY_ERROR_ABSOLUTE | (mo.SIMPLIFY_LOCK_BORDER if lock_border else 0)
+        n = mo.simplify(dst, idx, Pc, target_index_count=0, target_error=err_cm, options=opts)
+    if n < 3:
+        return I
+    return dst[:n].reshape(-1, 3)
+
+
+def box(bb):
+    x0, y0, z0, x1, y1, z1 = bb
+    P = np.array([[x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0],
+                  [x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]], np.float32)
+    I = np.array([[0, 2, 1], [0, 3, 2], [4, 5, 6], [4, 6, 7], [0, 1, 5], [0, 5, 4],
+                  [3, 7, 6], [3, 6, 2], [0, 4, 7], [0, 7, 3], [1, 2, 6], [1, 6, 5]], np.uint32)
+    return P, I
+
+
+def to_page(P, S):
+    tx, tz = S['TX']
+    Q = np.empty_like(P, dtype=np.float32)
+    Q[:, 0] = (P[:, 0] - tx) / 100.0
+    Q[:, 1] = P[:, 1] / 100.0
+    Q[:, 2] = -(P[:, 2] - tz) / 100.0
+    return Q
+
+
+def signed_volume(P, I):
+    a, b, c = P[I[:, 0]], P[I[:, 1]], P[I[:, 2]]
+    return float(np.einsum('ij,ij->i', a, np.cross(b, c)).sum() / 6.0)
+
+
+def kleisto_kelyfos(I):
+    """Κλειστό κέλυφος: σχεδόν κάθε ακμή ανήκει σε ακριβώς δύο τρίγωνα (≥ 99 %)."""
+    if len(I) < 4:
+        return False
+    E = np.sort(np.concatenate([I[:, [0, 1]], I[:, [1, 2]], I[:, [2, 0]]]), axis=1)
+    _, c = np.unique(E, axis=0, return_counts=True)
+    return (c == 2).mean() >= 0.99
+
+
+def hexcol(c):
+    return '#%02x%02x%02x' % tuple(int(round(max(0, min(1, v)) * 255)) for v in c)
+
+
+def write_glb(path, floor_key, prims, materials, features, extras, onoma=None):
+    """prims: λίστα (mat_index, P float32 Nx3, I uint32 Mx3, F uint16 N)."""
+    bin_parts, views, accessors, gprims = [], [], [], []
+    off = 0
+
+    def add(data, target=None):
+        nonlocal off
+        b = data.tobytes()
+        pad = (-len(b)) % 4
+        bin_parts.append(b + b'\x00' * pad)
+        v = {'buffer': 0, 'byteOffset': off, 'byteLength': len(b)}
+        if target:
+            v['target'] = target
+        views.append(v)
+        off += len(b) + pad
+        return len(views) - 1
+
+    for mi, P, I, F in prims:
+        pv = add(P.astype(np.float32), 34962)
+        accessors.append({'bufferView': pv, 'componentType': 5126, 'count': len(P), 'type': 'VEC3',
+                          'min': [float(x) for x in P.min(0)], 'max': [float(x) for x in P.max(0)]})
+        pa = len(accessors) - 1
+        fv = add(F.astype(np.uint16), 34962)
+        accessors.append({'bufferView': fv, 'componentType': 5123, 'count': len(F), 'type': 'SCALAR'})
+        fa = len(accessors) - 1
+        big = len(P) > 65535
+        iv = add(I.reshape(-1).astype(np.uint32 if big else np.uint16), 34963)
+        accessors.append({'bufferView': iv, 'componentType': 5125 if big else 5123, 'count': int(I.size), 'type': 'SCALAR'})
+        gprims.append({'attributes': {'POSITION': pa, '_FEATURE_ID_0': fa}, 'indices': len(accessors) - 1, 'material': mi, 'mode': 4})
+    binb = b''.join(bin_parts)
+    nm = onoma or ('orofos_' + floor_key)
+    gl = {
+        'asset': {'version': '2.0', 'generator': 'PAGONIS montelo_3d_glb.py %s (Κ-086)' % EKDOSI,
+                  'copyright': 'PAGONIS energo — εσωτερικό, μόνο πίσω από σύνδεση (εγχ. §48)'},
+        'scene': 0,
+        'scenes': [{'name': nm, 'nodes': [0], 'extras': extras}],
+        'nodes': [{'name': nm, 'mesh': 0}],
+        'meshes': [{'name': nm, 'primitives': gprims, 'extras': {'features': features}}],
+        'materials': materials,
+        'buffers': [{'byteLength': len(binb)}],
+        'bufferViews': views,
+        'accessors': accessors,
+    }
+    js = json.dumps(gl, ensure_ascii=False, separators=(',', ':')).encode('utf-8')
+    js += b' ' * ((-len(js)) % 4)
+    total = 12 + 8 + len(js) + 8 + len(binb)
+    with open(path, 'wb') as f:
+        f.write(struct.pack('<III', 0x46546C67, 2, total))
+        f.write(struct.pack('<II', len(js), 0x4E4F534A)); f.write(js)
+        f.write(struct.pack('<II', len(binb), 0x004E4942)); f.write(binb)
+
+
+def xoroi_glb(src, out, gt, S, rep):
+    """1.2 (C-07, σημ. 18): χώροι ακινήτων (IfcSpace) → montelo_3d_xoroi.glb / .js, χωριστά από τους ορόφους. → εγγραφή index ή None."""
+    p = os.path.join(src, 'montelo_3d_xoroi.json')
+    if not os.path.exists(p):
+        return None
+    X = json.load(open(p, encoding='utf-8'))
+    fkey = lambda v: (int(v) if str(v).isdigit() else 99)
+    xs = sorted(X['xoroi'], key=lambda x: (fkey(x['f']), x['kod'] or '', x['gid']))
+    materials, mi_of = [], {}
+    for ly in sorted(set(x['ly'] for x in xs)):
+        L = X['layers'][ly]
+        a = round(1.0 - float(L['diafaneia']), 4)
+        mi_of[ly] = len(materials)
+        materials.append({'name': ly, 'pbrMetallicRoughness': {'baseColorFactor': list(L['col']) + [a], 'metallicFactor': 0.0,
+                                                               'roughnessFactor': 1.0},
+                          'alphaMode': 'BLEND' if a < 1.0 else 'OPAQUE', 'doubleSided': True,
+                          'extras': {'layer': ly, 'layer_rgb': hexcol(L['col']), 'orato': bool(L['orato']), 'diafaneia': L['diafaneia']}})
+    feats, groups, flip = [], {}, 0
+    for x in xs:
+        Q = to_page(np.array(x['P'], dtype=np.float64), S)
+        I = np.array(x['I'], dtype=np.int64)
+        if signed_volume(Q.astype(np.float64), I) < 0:
+            I = I[:, [0, 2, 1]]
+            flip += 1
+        fid = len(feats)
+        z = x.get('zoni') or {}
+        feats.append({'kod': x['kod'], 'n': x['n'], 'ly': x['ly'], 'gid': x['gid'], 'ifc': x['ifc'], 'eidos': x['eidos'],
+                      'f': None if x['f'] is None else str(x['f']), 'zoni': z.get('kod'), 'zoni_gid': z.get('gid'),
+                      'zoni_eidos': z.get('eidos'), 'meros_tou': x.get('meros_tou'),
+                      'epipedo': x.get('epipedo'), 'emvado': x.get('emvado_m2'), 'ypsos': x.get('ypsos_m'), 'ogkos': x.get('ogkos_m3'),
+                      'bb': [round(float(v), 3) for v in np.concatenate([Q.min(0), Q.max(0)])]})
+        groups.setdefault((fkey(x['f']), str(x['f']), mi_of[x['ly']]), []).append((Q, I, fid))
+    prims, prim_orofoi = [], []
+    for (_, fk, mi), lst in sorted(groups.items()):
+        Ps, Is, Fs, nn = [], [], [], 0
+        for Q, I, fid in lst:
+            Ps.append(Q); Is.append(I + nn); Fs.append(np.full(len(Q), fid, np.uint16)); nn += len(Q)
+        prims.append((mi, np.vstack(Ps), np.vstack(Is), np.concatenate(Fs)))
+        prim_orofoi.append(fk)
+    allb = np.array([f_['bb'] for f_ in feats])
+    bbox = [float(allb[:, i].min()) for i in range(3)] + [float(allb[:, i].max()) for i in range(3, 6)]
+    lys = sorted(mi_of)
+    extras = {'eidos': 'xoroi_akiniton', 'layers': lys, 'orato': any(m['extras']['orato'] for m in materials),
+              'primitives_orofoi': prim_orofoi, 'bbox': bbox, 'pigi': X['eggrafo'] + ' ' + X['xronos']}
+    raw = os.path.join(out, '_raw_montelo_3d_xoroi.glb')
+    write_glb(raw, 'xoroi', prims, materials, feats, extras, onoma='xoroi_akiniton')
+    final = os.path.join(out, 'montelo_3d_xoroi.glb')
+    if gt:
+        r = subprocess.run(gt.split() + ['meshopt', raw, final, '--level', 'medium'], capture_output=True, text=True)
+        if r.returncode != 0:
+            raise SystemExit('gltf-transform: ' + r.stderr[-2000:])
+        os.remove(raw)
+    else:
+        shutil.move(raw, final)
+    data = open(final, 'rb').read()
+    sha = hashlib.sha256(data).hexdigest()
+    with open(os.path.join(out, 'montelo_3d_xoroi.js'), 'w', encoding='ascii') as f:
+        f.write('/* montelo_3d_xoroi: GLB (glTF 2.0) base64 - internal only, never on a public page */\n')
+        f.write('ELEGXOI3D.xoroi(%s,"%s");\n' % (json.dumps(sha), base64.b64encode(data).decode('ascii')))
+    nt = sum(len(p_[2]) for p_ in prims)
+    per = {}
+    for f_ in feats:
+        per[f_['f']] = per.get(f_['f'], 0) + 1
+    rep.append('χώροι (IfcSpace): %d σε %d ακίνητα · layers %s · ορατοί από προεπιλογή: %s · όροφοι %s · τρίγωνα %d · '
+               'φορά διορθώθηκε %d · GLB %.1f KB'
+               % (len(feats), len(set(f_['zoni'] for f_ in feats if f_['zoni_eidos'] == 'ΑΚΙΝΗΤΟ')), ', '.join(lys), extras['orato'],
+                  ', '.join('%s:%d' % kv for kv in per.items()), nt, flip, len(data) / 1024))
+    return {'arxeio': 'montelo_3d_xoroi.glb', 'js': 'montelo_3d_xoroi.js', 'layers': {ly: hexcol(X['layers'][ly]['col']) for ly in lys},
+            'diafaneia': {ly: X['layers'][ly]['diafaneia'] for ly in lys}, 'orato': extras['orato'],
+            'plithos': len(feats), 'akinita': len(set(f_['zoni'] for f_ in feats if f_['zoni_eidos'] == 'ΑΚΙΝΗΤΟ')), 'ana_orofo': per,
+            'primitives_orofoi': prim_orofoi, 'trigwna': nt, 'bbox': [round(v, 3) for v in bbox], 'bytes': len(data), 'sha256': sha}
+
+
+def main():
+    S = SETTINGS
+    args = sys.argv[1:]
+    gt = None
+    if '--gltf-transform' in args:
+        i = args.index('--gltf-transform'); gt = args[i + 1]; del args[i:i + 2]
+    src, out = args[0], args[1]
+    os.makedirs(out, exist_ok=True)
+    M = json.load(open(os.path.join(src, 'montelo_3d.json'), encoding='utf-8'))
+    B = open(os.path.join(src, 'montelo_3d.bin'), 'rb').read()
+    layers, mats = M['layers'], M['mats']
+    rep = ['MONTELO 3D → GLB · πηγή: %s %s · αλλαγές πριν από την εξαγωγή: %s' % (M['eggrafo'], M['xronos'], M['allages_prin'])]
+
+    def seg(s):
+        off, npt, ioff, nt = s[0], s[1], s[2], s[3]
+        P = np.frombuffer(B, dtype='<f4', count=npt * 3, offset=off).reshape(-1, 3)
+        I = np.frombuffer(B, dtype='<u4', count=nt * 3, offset=ioff).reshape(-1, 3)
+        return P, I
+
+    # 1. στοιχεία → (όροφος, layer, υλικό, P, I, πληροφορίες)
+    items = []           # (floor, ly, mat, P, I, info)
+    groups = {}          # BOX_GROUP: διαδρομή ομάδας → [στοιχεία]
+    cnt = {'drop': 0, 'drop_tris': 0, 'box_glass': 0, 'box_group': 0, 'simpl': 0, 'sloppy': 0}
+    tris_in = 0
+    kouti = {}           # γονική διαδρομή → bbox των ΚΟΥΤΙ_* (cm, C4D)
+    for o in M['objs']:
+        if o['n'].startswith(S['KOUTI']):
+            kouti.setdefault(o['p'].rsplit('/', 1)[0], []).append(o['bb'])
+    tol = S['KOUTI_TOL_CM']
+    cnt['krymmeno'] = 0
+
+    def mesa_se_kouti(o):
+        if o['n'].startswith(S['KOUTI']):
+            return False
+        b = o['bb']
+        for kb in kouti.get(o['p'].rsplit('/', 1)[0], []):
+            if all(b[i] >= kb[i] - tol for i in range(3)) and all(b[i] <= kb[i] + tol for i in range(3, 6)):
+                return True
+        return False
+
+    for o in M['objs']:
+        tris_in += o['nt']
+        n = o['n']
+        if any(n.startswith(d) for d in S['DROP']):
+            cnt['drop'] += 1; cnt['drop_tris'] += o['nt']
+            continue
+        if mesa_se_kouti(o):
+            cnt['krymmeno'] += 1; cnt['drop_tris'] += o['nt']
+            continue
+        parts = o['p'].split('/')
+        gi = next((i for i, p in enumerate(parts[:-1]) if p in S['BOX_GROUP']), None)
+        if gi is not None:
+            groups.setdefault('/'.join(parts[:gi + 1]), []).append(o)
+            continue
+        info = {'n': n, 'p': o['p'], 'ly': o['ly'], 'kod': kodikos(o), 'mat': o['mat'], 'ud': o['ud'], 'k': o['k']}
+        if o.get('gid'):                     # 1.1 (C-07): ταυτότητα IFC (ISO 16739-1 GlobalId) — κλειδί για BCF / σύγκριση
+            info['gid'] = o['gid']
+        fk = orofos_key(o, S)
+        if any(n.startswith(b) for b in S['BOX_GLASS']):
+            P, I = box(o['bb'])
+            info['apl'] = 'όγκος τζαμιού (§77.4)'
+            items.append((fk, o['ly'], S['GLASS_MAT'], P, I, info)); cnt['box_glass'] += 1
+            continue
+        by_mat = {}
+        for s in o['seg']:
+            by_mat.setdefault(s[4] or o['mat'] or '-', []).append(s)
+        for mname, ss in by_mat.items():
+            Ps, Is, nn = [], [], 0
+            for s in ss:
+                P, I = seg(s); Ps.append(P); Is.append(I + nn); nn += len(P)
+            P, I = weld(np.vstack(Ps), np.vstack(Is), S['WELD_CM'])
+            if len(I) == 0:
+                continue
+            t0 = len(I)
+            I_orig = I
+            # το σφάλμα απλοποίησης δεν ξεπερνά το 1/4 του λεπτότερου μεγέθους (π.χ. πλακάκι 1 εκ. → 0,25 εκ.),
+            # αλλιώς οι δύο όψεις ενός λεπτού στοιχείου «κλείνουν» και τα τρίγωνα αναποδογυρίζουν
+            thin = float((P.max(0) - P.min(0)).min())
+            v0 = signed_volume(P, I_orig) if kleisto_kelyfos(I_orig) else 0.0   # όγκος έχει νόημα μόνο σε κλειστό κέλυφος
+
+            def kratisi(Inew, max_rel):
+                # έλεγχος (κλειστά στερεά): ο όγκος δεν αλλάζει πρόσημο ούτε πάνω από max_rel, αλλιώς μένει το προηγούμενο
+                v1 = signed_volume(P, Inew)
+                if abs(v0) > 1e-6 and (v1 * v0 < 0 or abs(v1 - v0) > max_rel * abs(v0)):
+                    cnt['apl_aporripsi'] = cnt.get('apl_aporripsi', 0) + 1
+                    return False
+                return True
+            if t0 > S['SIMPL_MIN_TRIS']:
+                In = simplify(P, I, min(S['SIMPL_ERR_CM'], 0.25 * thin), lock_border=S['SIMPL_LOCK_BORDER']); cnt['simpl'] += 1
+                if kratisi(In, 0.15):
+                    I = In
+            if o['ly'] in S['SLOPPY_LAYERS'] and len(I) > S['SLOPPY_MIN_TRIS']:
+                In = simplify(P, I, min(S['SLOPPY_ERR_CM'], 0.3 * thin), sloppy=True); cnt['sloppy'] += 1
+                if kratisi(In, 0.6):
+                    I = In
+            P, I = compact(P, I)
+            if t0 >= 12 and len(I) < 12:          # λιγότερα από έναν όγκο (π.χ. οδηγός ρολού) → ο όγκος του (§77.4)
+                P, I = box([float(x) for x in np.concatenate([P.min(0), P.max(0)])])
+            inf = dict(info)
+            if len(I) < t0:
+                inf['apl'] = 'απλοποίηση %d → %d τρίγωνα' % (t0, len(I))
+            items.append((fk, o['ly'], mname, P, I, inf))
+    for gp, os_ in groups.items():
+        bb = [min(o['bb'][i] for o in os_) for i in range(3)] + [max(o['bb'][i] for o in os_) for i in range(3, 6)]
+        o = os_[0]
+        P, I = box(bb)
+        info = {'n': gp.split('/')[-1], 'p': gp, 'ly': o['ly'], 'kod': kodikos({'ud': {}, 'p': gp}), 'mat': o['mat'],
+                'ud': {}, 'k': [x['k'] for x in os_], 'apl': '%d φυλλαράκια → ένας όγκος (§77.4)' % len(os_)}
+        if any(x.get('gid') for x in os_):   # 1.1: ένας όγκος από πολλά στοιχεία → όλα τα GlobalId, με τη σειρά του 'k'
+            info['gid'] = [x.get('gid') for x in os_]
+        items.append((orofos_key(o, S), o['ly'], o['mat'] or '-', P, I, info)); cnt['box_group'] += 1
+
+    # φορά τριγώνων: το C4D είναι αριστερόστροφο, το glTF δεξιόστροφο (z → −z) → αντιστροφή a,b,c → a,c,b.
+    # Κάθε κλειστό στερεό ελέγχεται με τον προσημασμένο όγκο: αρνητικός = κάθετα προς τα μέσα στο C4D → διορθώνεται εδώ,
+    # ώστε στην τομή οι πίσω όψεις να δείχνουν το «γέμισμα» της τομής (ISO 128-50 / poché) σωστά.
+    cnt['fora'] = 0
+
+    def orient(Q, I):
+        """→ (τρίγωνα με κάθετα προς τα έξω, κλειστό στερεό;). Ανοιχτά κελύφη (όγκος ≈ 0) δεν έχουν «μέσα»."""
+        Isw = I[:, [0, 2, 1]]
+        ext = Q.max(0) - Q.min(0)
+        bv = float(np.prod(np.maximum(ext, 1e-4)))
+        r = signed_volume(Q, Isw) / bv
+        if r < -0.05:
+            cnt['fora'] += 1
+            return np.ascontiguousarray(I), True
+        return np.ascontiguousarray(Isw), r > 0.05
+
+    # 2. υλικά glTF = (layer, υλικό)
+    mat_index, materials = {}, []
+
+    def material(ly, mname, kleisto):
+        key = (ly, mname, kleisto)
+        if key in mat_index:
+            return mat_index[key]
+        lc = (layers.get(ly) or {}).get('col') or [0.7, 0.7, 0.7]
+        md = mats.get(mname) or {}
+        mc = md.get('col') or lc
+        glass = mname == S['GLASS_MAT'] or (md.get('ut') == 1 and (md.get('tbr') or 0) > 0.5)
+        m = {'name': ly + '|' + mname + ('' if kleisto else '|ανοιχτό'),
+             'pbrMetallicRoughness': {'baseColorFactor': [lc[0], lc[1], lc[2], 0.35 if glass else 1.0],
+                                      'metallicFactor': 0.0, 'roughnessFactor': 0.9},
+             'doubleSided': True,
+             'extras': {'layer': ly, 'yliko': mname, 'layer_rgb': hexcol(lc), 'yliko_rgb': hexcol(mc), 'tzami': glass,
+                        'kleisto': bool(kleisto) and not glass}}
+        if glass:
+            m['alphaMode'] = 'BLEND'
+        materials.append(m)
+        mat_index[key] = len(materials) - 1
+        return mat_index[key]
+
+    # 3. ανά όροφο
+    floors = sorted(set(it[0] for it in items), key=lambda k: (k == 'st', int(k) if k.isdigit() else 99))
+    index = {'v': 1, 'pigi': {'eggrafo': M['eggrafo'], 'xronos': M['xronos'], 'allages_prin': M['allages_prin']},
+             'monades': 'm, συντεταγμένες σελίδας (κάτοψη x, y → glTF x, −z)', 'tx': S['TX'],
+             'orofoi': [], 'layers': {k: hexcol(v.get('col') or [0.7] * 3) for k, v in layers.items()}}
+    kouf_tris = {}
+    tris_out = 0
+    for fk in floors:
+        fits = [it for it in items if it[0] == fk]
+        feats, prim_data = [], {}
+        for (_, ly, mname, P, I, info) in fits:
+            fid = len(feats)
+            Q = to_page(P, S)
+            bbp = [float(x) for x in np.concatenate([Q.min(0), Q.max(0)])]
+            info = dict(info); info['bb'] = [round(x, 3) for x in bbp]; info['t'] = int(len(I))
+            feats.append(info)
+            Io, kl = orient(Q, I)
+            mi = material(ly, mname, kl)
+            prim_data.setdefault(mi, []).append((Q, Io, fid))
+            # όριο §77.11 ανά συναρμολόγημα κουφώματος (όριο × αριθμός τελάρων του συναρμολογήματος)
+            for part in info['p'].split('/'):
+                if S['KOUF_OMADA'].match(part):
+                    kt = kouf_tris.setdefault((fk, part), [0, 0])
+                    kt[0] += len(I)
+                    if info['n'].startswith('ΤΕΛΑΡΟ'):
+                        kt[1] += 1
+                    break
+        prims = []
+        for mi, lst in sorted(prim_data.items()):
+            Ps, Is, Fs, nn = [], [], [], 0
+            for Q, I, fid in lst:
+                Ps.append(Q); Is.append(I + nn); Fs.append(np.full(len(Q), fid, np.uint16)); nn += len(Q)
+            prims.append((mi, np.vstack(Ps), np.vstack(Is), np.concatenate(Fs)))
+        nt = sum(len(p[2]) for p in prims)
+        tris_out += nt
+        if fk.isdigit():
+            L = S['L_OFS'] + int(fk) * S['L_STEP']
+            lev = {'L': L / 100.0, 'FFL': (L + S['FFL']) / 100.0, 'tomi': (L + S['TOMI']) / 100.0}
+        else:
+            lev = {}
+        allb = np.array([f['bb'] for f in feats])
+        bbox = [float(allb[:, i].min()) for i in range(3)] + [float(allb[:, i].max()) for i in range(3, 6)]
+        extras = {'orofos': fk, 'stathmes': lev, 'bbox': bbox, 'pigi': M['eggrafo'] + ' ' + M['xronos']}
+        raw = os.path.join(out, '_raw_montelo_3d_%s.glb' % fk)
+        write_glb(raw, fk, prims, materials, feats, extras)
+        final = os.path.join(out, 'montelo_3d_%s.glb' % fk)
+        if gt:
+            r = subprocess.run(gt.split() + ['meshopt', raw, final, '--level', 'medium'], capture_output=True, text=True)
+            if r.returncode != 0:
+                raise SystemExit('gltf-transform: ' + r.stderr[-2000:])
+            os.remove(raw)
+        else:
+            shutil.move(raw, final)
+        data = open(final, 'rb').read()
+        sha = hashlib.sha256(data).hexdigest()
+        with open(os.path.join(out, 'montelo_3d_%s.js' % fk), 'w', encoding='ascii') as f:
+            f.write('/* montelo_3d_%s: GLB (glTF 2.0) base64 - internal only, never on a public page */\n' % fk)
+            f.write('ELEGXOI3D.orofos(%s,%s,"%s");\n' % (json.dumps(fk), json.dumps(sha), base64.b64encode(data).decode('ascii')))
+        index['orofoi'].append({'id': fk, 'onoma': ('Ισόγειο' if fk == '0' else ('Στέγη' if fk == 'st' else '%sος όροφος' % fk)),
+                                'stathmes': lev, 'bbox': [round(x, 3) for x in bbox], 'stoixeia': len(feats), 'trigwna': nt,
+                                'bytes': len(data), 'sha256': sha})
+        rep.append('όροφος %-2s: στοιχεία %4d, τρίγωνα %7d, primitives %2d, GLB %6.0f KB' % (fk, len(feats), nt, len(prims), len(data) / 1024))
+    index['materials'] = [{'name': m['name'], 'layer': m['extras']['layer'], 'yliko': m['extras']['yliko'],
+                           'layer_rgb': m['extras']['layer_rgb'], 'yliko_rgb': m['extras']['yliko_rgb'], 'tzami': m['extras']['tzami'],
+                           'kleisto': m['extras']['kleisto']}
+                          for m in materials]
+    xi = xoroi_glb(src, out, gt, S, rep)
+    if xi is not None:
+        index['xoroi'] = xi
+    with open(os.path.join(out, 'montelo_3d_index.json'), 'w', encoding='utf-8') as f:
+        json.dump(index, f, ensure_ascii=False, indent=1)
+    with open(os.path.join(out, 'montelo_3d_index.js'), 'w', encoding='utf-8') as f:
+        f.write('ELEGXOI3D.index(' + json.dumps(index, ensure_ascii=False) + ');\n')
+    over = sorted([(v[0], max(1, v[1]), k) for k, v in kouf_tris.items() if v[0] > S['KOUF_ORIO'] * max(1, v[1])], reverse=True)
+    rep.append('τρίγωνα: είσοδος %d → έξοδος %d (%.1f %%)' % (tris_in, tris_out, 100.0 * tris_out / max(1, tris_in)))
+    rep.append('φορά τριγώνων: διορθώθηκαν %d στερεά με κάθετα προς τα μέσα (από το C4D)' % cnt['fora'])
+    rep.append('απλοποιήσεις κλειστών στερεών που απορρίφθηκαν (άλλαζε ο όγκος): %d' % cnt.get('apl_aporripsi', 0))
+    rep.append('κόπηκαν: μικροεξαρτήματα §82.6 %d · κρυμμένα μέσα σε κουτί §77.1 %d · σύνολο %d τρίγωνα · όγκοι τζαμιών %d · '
+               'ρολά ως ένας όγκος %d · απλοποιήσεις (0,5 εκ.) %d · προφίλ κουφωμάτων (%.1f εκ.) %d'
+               % (cnt['drop'], cnt['krymmeno'], cnt['drop_tris'], cnt['box_glass'], cnt['box_group'], cnt['simpl'],
+                  S['SLOPPY_ERR_CM'], cnt['sloppy']))
+    per_t = [v[0] / max(1, v[1]) for v in kouf_tris.values()]
+    rep.append('κουφώματα (συναρμολογήματα): %d · τρίγωνα ανά τελάρο: μέσος όρος %.0f, μέγιστο %.0f · πάνω από το όριο §77.11 (%d ανά τελάρο): %d'
+               % (len(kouf_tris), np.mean(per_t) if per_t else 0, max(per_t) if per_t else 0, S['KOUF_ORIO'], len(over)))
+    for v, nt_, k in over[:15]:
+        rep.append('   %s %s: %d τρίγωνα, %d τελάρα' % (k[0], k[1], v, nt_))
+    open(os.path.join(out, 'montelo_3d_anafora.txt'), 'w', encoding='utf-8').write('\n'.join(rep) + '\n')
+    print('\n'.join(rep))
+
+
+if __name__ == '__main__':
+    main()

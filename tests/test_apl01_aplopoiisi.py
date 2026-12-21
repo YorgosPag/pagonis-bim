@@ -1,9 +1,9 @@
-"""ΑΠΛ-01 (#214): μέτρηση της απλοποίησης του GLB σε καμπύλη επιφάνεια (συνθετικός ημικύλινδρος).
+"""ΑΠΛ-01 (#214) ΠΕΙΡΑΜΑ (κλάδος claude/apl01-peirama-lock, ΔΕΝ γίνεται PR): LOCK_BORDER στην απλοποίηση του GLB.
 
-Μετρά την απλοποίηση του `vendor/claude_bim/montelo_3d_glb.py` (`simplify`, meshopt `SIMPLIFY_ERROR_ABSOLUTE`, χωρίς
-`LOCK_BORDER`) με την απόσταση Hausdorff του `pagonis_bim.apoklisi`: τρίγωνα και απόκλιση πριν / μετά, και με
-`LOCK_BORDER` για σύγκριση. Θέλει το πραγματικό meshoptimizer. Αυτό δεν είναι εξάρτηση του repository: όπου λείπει
-(τοπικά, κύριο CI) το τεστ παραλείπεται. Τρέχει στη χωριστή εργασία `.github/workflows/apl01.yml`.
+Συγκρίνει σε συνθετικά κελύφη (εκ., όπως η είσοδος του C4D): σήμερα (vendor, χωρίς LOCK_BORDER), LOCK_BORDER παντού,
+LOCK_BORDER ανά πλέγμα (μόνο όταν δεν είναι κλειστό κέλυφος) και μισό σφάλμα χωρίς LOCK_BORDER. Μετρά τρίγωνα,
+Hausdorff (pagonis_bim.apoklisi) και μέγεθος ακατέργαστου GLB (write_glb του αντιγράφου, χωρίς gltf-transform).
+Το αντίγραφο tests/apl01_peirama/montelo_3d_glb_lock.py = vendor + η προτεινόμενη αλλαγή.
 """
 
 from __future__ import annotations
@@ -21,73 +21,143 @@ mo = pytest.importorskip("meshoptimizer")
 from pagonis_bim.apoklisi.apoklisi import apoklisi_epifaneion  # noqa: E402
 
 RIZA = Path(__file__).resolve().parents[1]
-AKTINA_CM, MIKOS_CM, TMIMATA = 50.0, 100.0, 64  # ημικύκλιο Ø1,00 μ., μήκος 1,00 μ., 64 τμήματα (≈ 1,2 χιλ. βέλος)
 
 
-def _fortose() -> types.ModuleType:
-    spec = importlib.util.spec_from_file_location(
-        "montelo_3d_glb", RIZA / "vendor" / "claude_bim" / "montelo_3d_glb.py"
-    )
+def _fortose(onoma: str, p: Path) -> types.ModuleType:
+    spec = importlib.util.spec_from_file_location(onoma, p)
     assert spec and spec.loader
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod
 
 
-GLB = _fortose()
+GLB = _fortose("montelo_3d_glb", RIZA / "vendor" / "claude_bim" / "montelo_3d_glb.py")
+LOCK = _fortose("montelo_3d_glb_lock", RIZA / "tests" / "apl01_peirama" / "montelo_3d_glb_lock.py")
 
 
-def _imikylindros(kleistos: bool) -> tuple[np.ndarray, np.ndarray]:
-    """Ημικύλινδρος σε εκ. (όπως η είσοδος του C4D), κορυφές ενωμένες. kleistos: με βάση και δύο καπάκια."""
-    gonies = np.linspace(0.0, math.pi, TMIMATA + 1)
-    P = [[AKTINA_CM * math.cos(g), AKTINA_CM * math.sin(g), z] for z in (0.0, MIKOS_CM) for g in gonies]
-    n = TMIMATA + 1
+def _plegma_grid(f, nu: int, nv: int, kleisto_u: bool = False):
+    """Επιφάνεια από f(u, v) σε [0,1]², nu × nv τμήματα."""
+    P = [f(i / nu, j / nv) for j in range(nv + 1) for i in range(nu + 1)]
     T = []
-    for i in range(TMIMATA):
-        a, b, c, d = i, i + 1, n + i, n + i + 1
-        T += [[a, c, b], [b, c, d]]
-    if kleistos:
-        for z in (0.0, MIKOS_CM):  # κέντρα των καπακιών: δείκτες 2n, 2n + 1
-            P.append([0.0, 0.0, z])
-        for i in range(TMIMATA):
-            T += [[2 * n, i + 1, i], [2 * n + 1, n + i, n + i + 1]]
-        T += [[0, n, 2 * n], [2 * n, n, 2 * n + 1], [TMIMATA, 2 * n, n + TMIMATA], [n + TMIMATA, 2 * n, 2 * n + 1]]
-    return np.asarray(P, dtype=np.float32), np.asarray(T, dtype=np.uint32)
+    w = nu + 1
+    for j in range(nv):
+        for i in range(nu):
+            a, b, c, d = j * w + i, j * w + i + 1, (j + 1) * w + i, (j + 1) * w + i + 1
+            T += [[a, c, b], [b, c, d]]
+    return np.asarray(P, dtype=np.float64), np.asarray(T, dtype=np.int64)
 
 
-def _trigona_m(P: np.ndarray, T: np.ndarray) -> np.ndarray:
-    return np.asarray(P, dtype=np.float64)[np.asarray(T, dtype=np.int64)] / 100.0
+def _enose(*meshes):
+    Ps, Ts, n = [], [], 0
+    for P, T in meshes:
+        Ps.append(P)
+        Ts.append(T + n)
+        n += len(P)
+    return np.vstack(Ps), np.vstack(Ts)
 
 
-def _me_lock_border(P: np.ndarray, T: np.ndarray, err_cm: float) -> np.ndarray:
-    idx = np.ascontiguousarray(T.reshape(-1), dtype=np.uint32)
-    dst = np.zeros_like(idx)
-    epiloges = mo.SIMPLIFY_ERROR_ABSOLUTE | mo.SIMPLIFY_LOCK_BORDER
-    n = mo.simplify(dst, idx, np.ascontiguousarray(P, dtype=np.float32), target_index_count=0, target_error=err_cm,
-                    options=epiloges)  # fmt: skip
-    return T if n < 3 else dst[:n].reshape(-1, 3)
+def imikylindros(kleistos: bool):
+    R, L, N = 50.0, 100.0, 64
+    pl = _plegma_grid(lambda u, v: [R * math.cos(math.pi * u), R * math.sin(math.pi * u), L * v], N, 1)
+    if not kleistos:
+        return pl
+    vasi = _plegma_grid(lambda u, v: [R - 2 * R * u, 0.0, L * v], 2, 1)  # κορυφή στο κέντρο, όπως τα καπάκια
+    kap = [
+        _plegma_grid(lambda u, v, z=z: [R * math.cos(math.pi * u) * v, R * math.sin(math.pi * u) * v, z], N, 1)
+        for z in (0.0, L)
+    ]
+    return _enose(pl, vasi, *kap)
 
 
-def _metrisi(P: np.ndarray, T: np.ndarray, T2: np.ndarray) -> tuple[int, int, float]:
-    h = apoklisi_epifaneion(_trigona_m(P, T), _trigona_m(P, T2), vima=0.01)
-    assert h is not None
-    return len(T), len(T2), h * 100.0
+def leptos_daktylios():
+    """Μισός δακτύλιος (επίστρωση εξώστη): R 200…250 εκ., πάχος 1 εκ., 128 τμήματα, κλειστό στερεό."""
+    N, r0, r1, t = 128, 200.0, 250.0, 1.0
+
+    def ep(z):
+        return _plegma_grid(
+            lambda u, v: [
+                (r0 + (r1 - r0) * v) * math.cos(math.pi * u),
+                (r0 + (r1 - r0) * v) * math.sin(math.pi * u),
+                z,
+            ],
+            N,
+            4,
+        )
+
+    def toixos(r):
+        return _plegma_grid(lambda u, v: [r * math.cos(math.pi * u), r * math.sin(math.pi * u), t * v], N, 1)
+
+    akra = [_plegma_grid(lambda u, v, s=s: [s * (r0 + (r1 - r0) * u), 0.0, t * v], 4, 1) for s in (1.0, -1.0)]
+    return _enose(ep(0.0), ep(t), toixos(r0), toixos(r1), *akra)
 
 
-@pytest.mark.parametrize("kleistos", [True, False], ids=["kleistos", "anoiktos"])
-def test_imikylindros_apoklisi_mesa_sto_orio(kleistos: bool, capsys: pytest.CaptureFixture[str]) -> None:
-    """Η σημερινή απλοποίηση (SIMPL_ERR_CM, χωρίς LOCK_BORDER) και με LOCK_BORDER: απόκλιση Hausdorff ≤ 2 × όριο."""
-    P, T = _imikylindros(kleistos)
-    err = GLB.SETTINGS["SIMPL_ERR_CM"]
-    simera = _metrisi(P, T, GLB.simplify(P, T, err))
-    lock = _metrisi(P, T, _me_lock_border(P, T, err))
-    with capsys.disabled():
-        for onoma, (prin, meta, h) in (("σήμερα", simera), ("LOCK_BORDER", lock)):
-            print(
-                f"\nΑΠΛ-01 {'κλειστός' if kleistos else 'ανοιχτός'} {onoma}: {prin}→{meta} τρίγωνα, "
-                f"Hausdorff {h:.3f} εκ."
-            )
-    for _prin, meta, h in (simera, lock):
-        assert meta >= 2
-        assert h <= 2 * err, f"απόκλιση {h:.3f} εκ. > {2 * err} εκ."
-    assert simera[1] < simera[0], "το meshoptimizer απλοποίησε (η μέτρηση δεν είναι κενή)"
+def troulos():
+    """Ανοιχτό σφαιρικό καπάκι R 100 εκ. ως 60° (καμπύλο περίγραμμα), 64 × 24."""
+    R = 100.0
+    return _plegma_grid(
+        lambda u, v: [
+            R * math.sin(math.radians(60) * v) * math.cos(2 * math.pi * u),
+            R * math.sin(math.radians(60) * v) * math.sin(2 * math.pi * u),
+            R * math.cos(math.radians(60) * v),
+        ],
+        64,
+        24,
+    )
+
+
+def kampylo_panel():
+    """Ανοιχτό καμπύλο πάνελ όψης: τόξο 90° R 150 εκ., ύψος 200 εκ., 48 × 20 (το επίπεδο φύλλο δεν απλοποιείται:
+    thin = 0 ⇒ σφάλμα 0)."""
+    R = 150.0
+    return _plegma_grid(lambda u, v: [R * math.cos(math.pi / 2 * u), R * math.sin(math.pi / 2 * u), 200.0 * v], 48, 20)
+
+
+def _kollise(P, T):
+    """Όπως το main(): weld στα WELD_CM, ώστε κοινές ακμές να γίνουν κοινές κορυφές."""
+    return GLB.weld(np.asarray(P, dtype=np.float64), np.asarray(T, dtype=np.int64), GLB.SETTINGS["WELD_CM"])
+
+
+def _glb_bytes(tmp: Path, P, ind) -> int:
+    P2, I2 = GLB.compact(np.asarray(P), np.asarray(ind))
+    p = tmp / "x.glb"
+    LOCK.write_glb(str(p), "0", [(0, (P2 / 100.0).astype(np.float32), I2, np.zeros(len(P2), np.uint16))], [{}], [], {})
+    return p.stat().st_size
+
+
+KELYFI = {
+    "omada_a": [
+        ("ημικύλινδρος ανοιχτός", lambda: imikylindros(False), 0.01),
+        ("ημικύλινδρος κλειστός", lambda: imikylindros(True), 0.01),
+        ("τρούλος ανοιχτός", troulos, 0.01),
+    ],
+    "omada_b": [
+        ("λεπτός δακτύλιος 1 εκ. κλειστός", leptos_daktylios, 0.03),
+        ("καμπύλο πάνελ ανοιχτό", kampylo_panel, 0.02),
+    ],
+}
+
+
+@pytest.mark.parametrize("omada", ["omada_a", "omada_b"])
+def test_peirama_lock_border(omada: str, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    S = LOCK.SETTINGS
+    for onoma, ftiaxe, vima in KELYFI[omada]:
+        P, T = _kollise(*ftiaxe())
+        thin = float((P.max(0) - P.min(0)).min())
+        err = min(S["SIMPL_ERR_CM"], 0.25 * thin)
+        kleisto = bool(GLB.kleisto_kelyfos(T))
+        parallages = {
+            "σήμερα": GLB.simplify(P, T, err),
+            "LOCK_BORDER παντού": LOCK.simplify(P, T, err, lock_border=True),
+            "LOCK_BORDER ανά πλέγμα": LOCK.simplify(P, T, err, lock_border=not kleisto),
+            "μισό σφάλμα, χωρίς LOCK": GLB.simplify(P, T, err / 2),
+        }
+        b0 = _glb_bytes(tmp_path, P, T)
+        tri = np.asarray(P, dtype=np.float64)[np.asarray(T, dtype=np.int64)] / 100.0
+        with capsys.disabled():
+            print(f"\nΑΠΛ-01 {onoma}: {len(T)} τρίγωνα, κλειστό={kleisto}, err={err:.3f} εκ., GLB πηγής {b0} B")
+            for k, ind_ in parallages.items():
+                ind = np.asarray(ind_, dtype=np.int64)
+                h = apoklisi_epifaneion(tri, np.asarray(P, dtype=np.float64)[ind] / 100.0, vima=vima)
+                assert h is not None
+                print(f"ΑΠΛ-01   {onoma} | {k}: {len(T)}→{len(ind)} τρίγωνα, Hausdorff {100 * h:.3f} εκ., "
+                      f"GLB {_glb_bytes(tmp_path, P, ind)} B")  # fmt: skip

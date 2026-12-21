@@ -275,7 +275,7 @@ def _kouti_meta(f: Any, gid: str) -> Any:
 
 
 def elegxos_plegmata(f: Any, stoixeia: list[Any]) -> Any:
-    from pagonis_bim.kagkela.elegxos import _plegmata
+    from pagonis_bim.plegma import plegmata as _plegmata
 
     return _plegmata(f, stoixeia)
 
@@ -351,3 +351,62 @@ def test_meta_ti_diorthosi_o_elegxos_den_vgazei_kato_evrima(tmp_path: Path, z_ka
     assert g["energeia"] == "diorthothike"
     meta = elegxos(neo).dedomena["kagkela"][0]
     assert not [e for e in meta["evrimata"] if e["kodikos"].startswith("KAG-KATO")]
+
+
+def test_exodos_oxi_kato_apo_public(tmp_path: Path) -> None:
+    eis = ftiaxe(tmp_path, {"K1": kagkelo()})
+    with pytest.raises(ValueError, match="public"):
+        diorthosi(eis, tmp_path / "public" / "neo.ifc")
+    with pytest.raises(ValueError, match="public"):
+        diorthosi(eis, tmp_path / "Public" / "neo.ifc", antikatastasi=True)
+    assert not (tmp_path / "public").exists()
+
+
+def test_exodos_samefile_me_tin_eisodo(tmp_path: Path) -> None:
+    """Άλλη διαδρομή προς το ίδιο αρχείο (hard link): το IFC εισόδου δεν γράφεται ποτέ, ούτε με --force."""
+    eis = ftiaxe(tmp_path, {"K1": kagkelo()})
+    sha_prin = hashlib.sha256(eis.read_bytes()).hexdigest()
+    syndesmos = tmp_path / "allo_onoma.ifc"
+    try:
+        syndesmos.hardlink_to(eis)
+    except OSError:  # pragma: no cover - σύστημα αρχείων χωρίς hard links
+        pytest.skip("χωρίς hard links")
+    with pytest.raises(ValueError, match="νέο αρχείο"):
+        diorthosi(eis, syndesmos, antikatastasi=True)
+    with pytest.raises(ValueError, match="νέο αρχείο"):
+        diorthosi(eis, tmp_path / "." / eis.name, antikatastasi=True)
+    assert hashlib.sha256(eis.read_bytes()).hexdigest() == sha_prin
+
+
+def test_exodos_i_anafora_yparxei_idi_xoris_force(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    eis = ftiaxe(tmp_path, {"K1": kagkelo()})
+    neo = tmp_path / "neo.ifc"
+    neo.write_bytes(b"palio")
+    with pytest.raises(ValueError, match="υπάρχει ήδη"):
+        diorthosi(eis, neo)
+    assert neo.read_bytes() == b"palio"
+    assert main(["kagkela-keno", str(eis), str(neo)]) == 2
+    assert "--force" in capsys.readouterr().err
+    assert neo.read_bytes() == b"palio"
+    # μόνο η αναφορά υπάρχει
+    neo2 = tmp_path / "neo2.ifc"
+    (tmp_path / "neo2.ifc.kagkela_keno.json").write_text("{}", encoding="utf-8")
+    with pytest.raises(ValueError, match="υπάρχει ήδη"):
+        diorthosi(eis, neo2)
+    assert not neo2.exists()
+    # με --force γράφονται και τα δύο
+    assert main(["kagkela-keno", str(eis), str(neo), "--force"]) == 0
+    assert neo.read_bytes() != b"palio"
+    anafora = json.loads((tmp_path / "neo.ifc.kagkela_keno.json").read_text(encoding="utf-8"))
+    assert anafora["synopsi"]["diorthothikan"] == 1
+
+
+def test_meta_ti_diorthosi_kai_sti_gonia_kanena_kato_evrima(tmp_path: Path) -> None:
+    """Και τα κάγκελα που διορθώθηκαν μαζί με φάλτσα γωνία δεν βγάζουν KAG-KATO-* στον έλεγχο."""
+    eis = ftiaxe(tmp_path, {"K1": kagkelo(), "K2": kagkelo_y()})
+    ap = diorthosi(eis, tmp_path / "neo.ifc")
+    assert ap.anafora["synopsi"]["gonies"] == 1
+    assert {g["energeia"] for g in ap.anafora["kagkela"]} <= {"diorthothike", "gonia"}
+    assert ap.anafora["synopsi"]["diorthothikan"] >= 1
+    for g in elegxos(ap.arxeio).dedomena["kagkela"]:
+        assert not [e for e in g["evrimata"] if e["kodikos"].startswith("KAG-KATO")], g["global_id"]

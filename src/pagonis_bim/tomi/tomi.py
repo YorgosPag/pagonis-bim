@@ -13,6 +13,7 @@ import json
 import os
 import re
 from collections import Counter
+from collections.abc import Callable
 from functools import cache
 from importlib import resources
 from pathlib import Path
@@ -95,8 +96,13 @@ def tome(
     orismos: Orismos,
     pigi_orismou: dict[str, Any] | None = None,
     anatheorisi: str = ANATHEORISI_PROEPILOGI,
+    *,
+    simeioseis: Callable[[Zichnos], None] | None = None,
 ) -> Apotelesma:
-    """Κάνει την τομή. FileNotFoundError / ValueError για λάθη εισόδου."""
+    """Κάνει την τομή. FileNotFoundError / ValueError για λάθη εισόδου.
+
+    `simeioseis`: προσθέτει διαστάσεις / κείμενα / γραμμές στο σχέδιο πριν από την έξοδο (π.χ. αναπτύγματα ΣΧΕ-01).
+    """
     pachos(NARROW, orismos.klimaka)  # κλίμακα χωρίς πάχη γραμμών ⇒ ValueError πριν από κάθε δουλειά
     if not _ANATHEORISI.fullmatch(anatheorisi):
         raise ValueError(f"αναθεώρηση «{anatheorisi}»: δεκτή μόνο P01 … P99 (κατάσταση {KATASTASI}, ISO 19650)")
@@ -214,6 +220,9 @@ def tome(
             staxmes_dedomena.append(
                 {"onoma": o.Name, "ypsometro_m": round(y, 6), "sxetiko_m": round(y - miden, 6), "keimeno": keimeno}
             )
+
+    if simeioseis is not None:
+        simeioseis(z)
 
     anafores: list[dict[str, Any]] = []
     if elleipei_isexternal:

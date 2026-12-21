@@ -44,7 +44,7 @@ import ifcopenshell.util.unit as uun
 import numpy as np
 from numpy.typing import NDArray
 
-from ..kagkela.elegxos import _plegmata
+from ..plegma import plegmata as plegmata_ifc
 from ..toixoi.xorismos import Apotelesma, _guid, _sha
 
 PROSARMOGEAS = "pagonis_bim.ydrorroes 1.0"
@@ -579,7 +579,7 @@ def diorthosi(
     sola: list[Any] = sorted(f.by_type("IfcPipeSegment"), key=lambda e: str(e.GlobalId))
     sxares_ifc: list[Any] = sorted(f.by_type("IfcWasteTerminal"), key=lambda e: str(e.GlobalId))
     plakes_ifc: list[Any] = sorted(f.by_type("IfcSlab"), key=lambda e: str(e.GlobalId))
-    pl = _plegmata(f, [*sola, *sxares_ifc, *plakes_ifc])
+    pl = plegmata_ifc(f, [*sola, *sxares_ifc, *plakes_ifc])
 
     anafora: dict[str, Any] = {
         "prosarmogeas": PROSARMOGEAS,

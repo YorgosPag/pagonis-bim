@@ -258,3 +258,23 @@ def test_pliroforia_klasi_me_predefined_type() -> None:
     pl = pliroforia(f)
     assert pl[x.GlobalId][0] == "IfcSpace.INTERNAL"
     assert pl[t.GlobalId][0] == "IfcWall"
+
+
+def test_pliroforia_klasi_notdefined_opws_o_paragogos() -> None:
+    """NOTDEFINED (και USERDEFINED) γράφονται όπως στο ifc_se_montelo3d.py: `Κλάση.PredefinedType`."""
+    import ifcopenshell.api
+
+    from pagonis_bim.glb_klasi.emploutismos import pliroforia
+
+    f = ifcopenshell.api.run("project.create_file", version="IFC4X3")
+    nd = ifcopenshell.api.run("root.create_entity", f, ifc_class="IfcSlab", name="Π", predefined_type="NOTDEFINED")
+    ud = ifcopenshell.api.run("root.create_entity", f, ifc_class="IfcMember", name="Μ", predefined_type="USERDEFINED")
+    ka = ifcopenshell.api.run("root.create_entity", f, ifc_class="IfcColumn", name="Κ")
+    ka.PredefinedType = None
+    pl = pliroforia(f)
+    assert pl[nd.GlobalId][0] == "IfcSlab.NOTDEFINED"
+    assert pl[ud.GlobalId][0] == "IfcMember.USERDEFINED"
+    assert pl[ka.GlobalId][0] == "IfcColumn"
+    # ίδια συνάρτηση με τον παραγωγό
+    for e in (nd, ud, ka):
+        assert pl[e.GlobalId][0] == e.is_a() + ("." + e.PredefinedType if getattr(e, "PredefinedType", None) else "")

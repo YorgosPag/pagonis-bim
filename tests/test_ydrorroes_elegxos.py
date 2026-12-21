@@ -9,13 +9,15 @@ from typing import Any
 
 import ifcopenshell
 import ifcopenshell.api.material
+import ifcopenshell.api.project
 import ifcopenshell.api.root
 import ifcopenshell.api.spatial
+import ifcopenshell.api.unit
 import pytest
 
 from pagonis_bim.cli import main
 from pagonis_bim.ydrorroes import diorthosi, elegxos
-from pagonis_bim.ydrorroes.elegxos import ARXEIO, epikyrosi, grapse, md_bytes
+from pagonis_bim.ydrorroes.elegxos import ARXEIO, _z_edafous, epikyrosi, grapse, md_bytes
 from test_ydrorroes import KATAKORYFO, ORIZONTIO, _klasiko, ftiaxe
 
 
@@ -169,3 +171,43 @@ def test_stili_keno_kai_akro(tmp_path: Path) -> None:
     assert len(keno) == 1 and keno[0]["kenos_m"] == pytest.approx(0.4) and keno[0]["varytita"] == "sfalma"
     akro = [x for x in a.dedomena["euremata"] if x["kodikos"] == "DIK-STILI-AKRO"]
     assert akro == []  # καταλήγει κάτω από τον όροφο (έδαφος): όχι προειδοποίηση
+
+
+_ANO = (1.44, -0.03, 1.5, 1.56, 0.03, 2.9)  # κατακόρυφο κομμάτι ψηλά πάνω από το έδαφος
+
+
+def _akra(a: Any) -> list[dict[str, Any]]:
+    return [x for x in a.dedomena["euremata"] if x["kodikos"] == "DIK-STILI-AKRO"]
+
+
+def test_stili_akro_thetiko(tmp_path: Path) -> None:
+    """Στήλη που καταλήγει στον αέρα (1,5 μ. πάνω από το έδαφος, τίποτα από κάτω) → προειδοποίηση."""
+    a = elegxos(ftiaxe(tmp_path, {"Ydr_V": [_ANO]}, sxares={}))
+    akra = _akra(a)
+    assert len(akra) == 1 and akra[0]["varytita"] == "proeidopoiisi" and akra[0]["kato_z_m"] == pytest.approx(1.5)
+
+
+def test_stili_akro_arnitiko_sxara(tmp_path: Path) -> None:
+    """Σχάρα ακριβώς στο κάτω άκρο της στήλης → καμία προειδοποίηση."""
+    sxara = (1.40, -0.10, 1.48, 1.60, 0.10, 1.5)
+    assert _akra(elegxos(ftiaxe(tmp_path, {"Ydr_V": [_ANO]}, sxares={"Sx": sxara}))) == []
+
+
+def test_stili_keno_me_exartima(tmp_path: Path) -> None:
+    """Κενό 0,4 μ. αλλά με εξάρτημα ανάμεσα → όχι DIK-STILI-KENO."""
+    kato = (1.44, -0.03, -3.0, 1.56, 0.03, -1.6)
+    panw = (1.44, -0.03, -1.2, 1.56, 0.03, -0.2)
+    moufa = (1.40, -0.08, -1.65, 1.60, 0.08, -1.15)
+    a = elegxos(ftiaxe(tmp_path, {"V1": [kato], "V2": [panw]}, exartimata={"Moufa": moufa}))
+    assert [x for x in a.dedomena["euremata"] if x["kodikos"] == "DIK-STILI-KENO"] == []
+
+
+def test_edafos_me_ypogeio(tmp_path: Path) -> None:
+    """Με υπόγειο (Elevation −3) το έδαφος είναι ο όροφος πιο κοντά στο 0, όχι το χαμηλότερο."""
+    f = ifcopenshell.api.project.create_file(version="IFC4X3")
+    ifcopenshell.api.root.create_entity(f, ifc_class="IfcProject", name="P")
+    ifcopenshell.api.unit.assign_unit(f, length={"is_metric": True, "raw": "METERS"})
+    for onoma, z in (("YP", -3.0), ("ISO", 0.0), ("A", 3.0)):
+        o = ifcopenshell.api.root.create_entity(f, ifc_class="IfcBuildingStorey", name=onoma)
+        o.Elevation = z
+    assert _z_edafous(f) == 0.0

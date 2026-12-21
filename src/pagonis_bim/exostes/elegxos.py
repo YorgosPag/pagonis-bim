@@ -519,9 +519,23 @@ def _elegxos_fakelou(fakelos: Path) -> Path:
     return fakelos
 
 
-def grapse(a: Apotelesma, fakelos: Path) -> list[Path]:
-    """Γράφει JSON, Markdown και το .sha256 του JSON (τελευταίο). Αρνείται φάκελο «public»."""
+def idio_arxeio(a: Path, b: Path) -> bool:
+    """Ίδιο αρχείο: ίδια διαδρομή ή ίδιο αρχείο στον δίσκο (hardlink / symlink: `Path.samefile`)."""
+    if a.resolve() == b.resolve():
+        return True
+    return a.exists() and b.exists() and a.samefile(b)
+
+
+def grapse(a: Apotelesma, fakelos: Path, *, force: bool = False, eisodos: Path | None = None) -> list[Path]:
+    """Γράφει JSON, Markdown και το .sha256 του JSON (τελευταίο). Αρνείται φάκελο «public», αρχεία που υπάρχουν
+    χωρίς `force` και (πάντα) έξοδο που είναι το ίδιο αρχείο με το IFC `eisodos`."""
     fakelos = _elegxos_fakelou(fakelos)
+    exodoi = [fakelos / n for n in (ARXEIO, ARXEIO_MD, f"{ARXEIO}.sha256")]
+    if eisodos is not None and any(idio_arxeio(e, Path(eisodos)) for e in exodoi):
+        raise ValueError(f"η έξοδος θα έγραφε πάνω στο IFC εισόδου: {eisodos} (ούτε με --force)")
+    yparxoun = [e for e in exodoi if e.exists()]
+    if yparxoun and not force:
+        raise ValueError(f"υπάρχει ήδη {yparxoun[0]} (--force για αντικατάσταση)")
     fakelos.mkdir(parents=True, exist_ok=True)
     p = fakelos / ARXEIO
     p.write_bytes(a.periexomeno)
@@ -572,13 +586,16 @@ def diorthosi(
     *,
     ola: bool = False,
     global_ids: list[str] | None = None,
+    force: bool = False,
 ) -> dict[str, Any]:
     """Δίνει πάχος στις οριζόντιες IfcSlab-φύλλα εξωστών και γράφει ΝΕΟ IFC. Επιστρέφει την εγγραφή της αναφοράς."""
     eisodos, exodos = Path(eisodos), Path(exodos)
     if not eisodos.is_file():
         raise FileNotFoundError(f"δεν υπάρχει το IFC: {eisodos}")
-    if exodos.resolve() == eisodos.resolve():
+    if idio_arxeio(exodos, eisodos):
         raise ValueError("η έξοδος πρέπει να είναι νέο αρχείο: το IFC εισόδου μόνο διαβάζεται")
+    if exodos.exists() and not force:
+        raise ValueError(f"υπάρχει ήδη {exodos} (--force για αντικατάσταση)")
     _elegxos_fakelou(exodos.parent)
     if not paxos_m > 0:
         raise ValueError(f"το πάχος πρέπει να είναι θετικό: {paxos_m}")

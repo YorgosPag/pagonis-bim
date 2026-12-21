@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pagonis-bim/kagkela_pinakas.schema.json",
+  "title": "Πίνακας κάγκελων για το συνεργείο, από το IFC (ΚΑΓ-01)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["ekdosi_sxhmatos", "prosarmogeas", "pigi_ifc", "pyknotites_kg_m3", "omades", "synolo", "kagkela", "anafores"],
+  "$defs": {
+    "arithmos": {"type": ["number", "null"], "minimum": 0},
+    "plithos": {"type": ["integer", "null"], "minimum": 0},
+    "omada": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["typos", "orofos", "plithos", "mikos_m", "orthostates", "gonies", "agkyria", "epifaneia_vafis_m2", "varos_kg"],
+      "properties": {
+        "typos": {"type": "string"},
+        "orofos": {"type": "string"},
+        "plithos": {"type": "integer", "minimum": 0},
+        "mikos_m": {"$ref": "#/$defs/arithmos"},
+        "orthostates": {"$ref": "#/$defs/plithos"},
+        "gonies": {"$ref": "#/$defs/plithos"},
+        "agkyria": {"$ref": "#/$defs/plithos"},
+        "epifaneia_vafis_m2": {"$ref": "#/$defs/arithmos"},
+        "varos_kg": {"$ref": "#/$defs/arithmos"}
+      }
+    }
+  },
+  "properties": {
+    "ekdosi_sxhmatos": {"const": 1},
+    "prosarmogeas": {"type": "string"},
+    "pigi_ifc": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["arxeio", "bytes", "md5", "sha256", "sxhma", "anatheorisi"],
+      "properties": {
+        "arxeio": {"type": "string"},
+        "bytes": {"type": "integer", "minimum": 0},
+        "md5": {"type": "string", "pattern": "^[0-9a-f]{32}$"},
+        "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "sxhma": {"type": "string"},
+        "anatheorisi": {"type": ["string", "null"]}
+      }
+    },
+    "pyknotites_kg_m3": {"type": "object", "additionalProperties": {"type": "number", "exclusiveMinimum": 0}},
+    "omades": {"type": "array", "items": {"$ref": "#/$defs/omada"}},
+    "synolo": {"$ref": "#/$defs/omada"},
+    "kagkela": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["global_id", "onoma", "typos", "orofos", "ylika", "mikos_m", "orthostates", "gonies", "agkyria", "epifaneia_vafis_m2", "varos_kg"],
+        "properties": {
+          "global_id": {"type": "string"},
+          "onoma": {"type": ["string", "null"]},
+          "typos": {"type": "string"},
+          "orofos": {"type": "string"},
+          "ylika": {"type": "array", "items": {"type": "string"}},
+          "mikos_m": {"$ref": "#/$defs/arithmos"},
+          "orthostates": {"$ref": "#/$defs/plithos"},
+          "gonies": {"$ref": "#/$defs/plithos"},
+          "agkyria": {"$ref": "#/$defs/plithos"},
+          "epifaneia_vafis_m2": {"$ref": "#/$defs/arithmos"},
+          "varos_kg": {"$ref": "#/$defs/arithmos"}
+        }
+      }
+    },
+    "anafores": {"type": "array", "items": {"type": "string"}}
+  }
+}

@@ -1,0 +1,83 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "ΜΟΥΦ-01: έλεγχος μουφών, οπών διέλευσης και κλίσεων",
+ "type": "object",
+ "additionalProperties": false,
+ "required": ["ekdosi_sxhmatos", "prosarmogeas", "pigi_ifc", "parametroi", "tmimata", "anoigmata", "dielefseis", "euremata", "parakampsi", "synolo"],
+ "properties": {
+  "ekdosi_sxhmatos": {"const": 1},
+  "prosarmogeas": {"type": "string"},
+  "pigi_ifc": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": ["arxeio", "bytes", "md5", "sha256", "sxhma", "anatheorisi"],
+   "properties": {
+    "arxeio": {"type": "string"},
+    "bytes": {"type": "integer", "minimum": 0},
+    "md5": {"type": "string", "pattern": "^[0-9a-f]{32}$"},
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "sxhma": {"type": "string"},
+    "anatheorisi": {"type": ["string", "null"]}
+   }
+  },
+  "parametroi": {
+   "type": "object",
+   "additionalProperties": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["timi", "pigi"],
+    "properties": {"timi": {}, "pigi": {"type": "string", "minLength": 1}}
+   }
+  },
+  "tmimata": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": ["global_id", "orofos", "diametros_m", "mikos_m", "katakoryfos", "klisi_pct", "elaxisto_pct", "pigi_elaxistou", "apotelesma"],
+    "properties": {
+     "global_id": {"type": "string"},
+     "orofos": {"type": "string"},
+     "diametros_m": {"type": "number"},
+     "mikos_m": {"type": "number"},
+     "katakoryfos": {"type": "boolean"},
+     "klisi_pct": {"type": ["number", "null"]},
+     "elaxisto_pct": {"type": ["number", "null"]},
+     "pigi_elaxistou": {"type": ["string", "null"]},
+     "apotelesma": {"enum": ["NAI", "OXI", "KATAKORYFOS"]}
+    }
+   }
+  },
+  "anoigmata": {"type": "array", "items": {"type": "object", "required": ["global_id", "gonas", "solines", "moufes"]}},
+  "dielefseis": {"type": "array", "items": {"type": "object", "required": ["anoigma", "gonas", "solinas", "moufa", "pyrasfaleia"]}},
+  "euremata": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": ["kodikos", "varytita", "stoixeia", "onomata", "perigrafi"],
+    "properties": {
+     "kodikos": {"type": "string", "pattern": "^ΜΟΥΦ-Ε"},
+     "varytita": {"enum": ["sfalma", "proeidopoiisi"]},
+     "stoixeia": {"type": "array", "items": {"type": "string"}},
+     "onomata": {"type": "array", "items": {"type": "string"}},
+     "perigrafi": {"type": "string"}
+    }
+   }
+  },
+  "parakampsi": {"type": "array", "items": {"type": "object", "required": ["global_id", "aitia"]}},
+  "synolo": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": ["solines", "anoigmata", "dielefseis", "moufes", "sfalmata", "proeidopoiiseis", "ana_kodiko", "apotelesma"],
+   "properties": {
+    "solines": {"type": "integer"},
+    "anoigmata": {"type": "integer"},
+    "dielefseis": {"type": "integer"},
+    "moufes": {"type": "integer"},
+    "sfalmata": {"type": "integer"},
+    "proeidopoiiseis": {"type": "integer"},
+    "ana_kodiko": {"type": "object", "additionalProperties": {"type": "integer"}},
+    "apotelesma": {"enum": ["NAI", "OXI"]}
+   }
+  }
+ }
+}

@@ -1,0 +1,567 @@
+# mypy: disallow-untyped-calls=False
+"""ΜΟΥΦ-01: έλεγχος μουφών, οπών διέλευσης και κλίσεων σωληνώσεων στο IFC — μόνο ανάγνωση (#249, #85).
+
+Ευρήματα (σφάλμα = ``sfalma``, προειδοποίηση = ``proeidopoiisi``):
+
+* ``ΜΟΥΦ-Ε01`` (σφάλμα): σωλήνας περνά μέσα από πλάκα ή τοίχο χωρίς οπή (ο άξονας ή η περιφέρειά του τέμνουν
+  το πλέγμα, που έχει ήδη αφαιρεμένες τις οπές).
+* ``ΜΟΥΦ-Ε02`` (σφάλμα): σωλήνας, οπή ή μούφα μέσα σε δοκάρι ή κολόνα.
+* ``ΜΟΥΦ-Ε03`` (προειδοποίηση): οπή πιο κοντά στην ακμή δοκαριού / κολόνας από το όριο των παραμέτρων.
+* ``ΜΟΥΦ-Ε04`` (προειδοποίηση): ορφανή οπή (χωρίς ``IfcRelVoidsElement`` ή χωρίς σωλήνα / μούφα μέσα της).
+* ``ΜΟΥΦ-Ε05`` (σφάλμα): σωλήνας περνά από οπή χωρίς μούφα διέλευσης.
+* ``ΜΟΥΦ-Ε06`` (σφάλμα): σωλήνας χωρίς θύρες ή με ασύνδετη θύρα (κενό στην όδευση).
+* ``ΜΟΥΦ-Ε07`` (σφάλμα): αλλαγή διεύθυνσης δύο σωλήνων χωρίς ``IfcPipeFitting``.
+* ``ΜΟΥΦ-Ε-ΚΛΙΣΗ`` (σφάλμα): κλίση κάτω από το ελάχιστο (ή πάνω από το μέγιστο, αν υπάρχει πηγή).
+* ``ΜΟΥΦ-Ε-ΑΝΤΙΡΡΟΗ`` (σφάλμα): η φορά από τις θύρες ανεβαίνει προς τον αποδέκτη.
+* ``ΜΟΥΦ-Ε-ΜΗΔΕΝ`` (σφάλμα): μη κατακόρυφος σωλήνας με μηδενική κλίση.
+
+Οι τιμές που δεν έχουν πηγή γράφονται στο ``parametroi`` με την ένδειξη «χωρίς πηγή»· καμία τιμή από μνήμη.
+Η είσοδος δεν αλλάζει· η αναφορά είναι ντετερμινιστική (ταξινόμηση κατά GlobalId).
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+import ifcopenshell
+import ifcopenshell.util.element
+import ifcopenshell.util.placement
+import ifcopenshell.util.system
+import ifcopenshell.util.unit as uun
+import jsonschema
+import numpy as np
+from numpy.typing import NDArray
+
+from ..plegma import plegmata as plegmata_ifc
+from ..ydrorroes.diorthosi import _PARALLHLA, ELAXISTI_KLISI, PIGI_KLISIS, _aggizoun
+from ..ydrorroes.elegxos import _exartima_anamesa
+
+PROSARMOGEAS = "pagonis_bim.moufes.elegxos 1.0"
+ARXEIO = "moufes_elegxos.json"
+SXHMA = "moufes_elegxos.schema.json"
+_APAGOREYMENOS_FAKELOS = "public"
+_KATAKORYFO = 0.99  # |u_z| από εδώ και πάνω ⇒ κατακόρυφος
+_ESOXI_PERIFEREIAS = 0.001  # οι γραμμές περιφέρειας μπαίνουν 1 χιλ. προς τα μέσα
+_ESOXI_AKRON = 0.001  # ο έλεγχος τομής αφήνει 1 χιλ. από κάθε άκρο
+_KLASEIS_PLAKAS_TOIXOU = ("IfcSlab", "IfcWall")
+_KLASEIS_FEROUSAS = ("IfcBeam", "IfcColumn")
+
+
+def parametroi_arxeiou() -> dict[str, dict[str, Any]]:
+    d: dict[str, dict[str, Any]] = json.loads((Path(__file__).parent / "parametroi.json").read_text(encoding="utf-8"))
+    return d
+
+
+@dataclass(frozen=True)
+class Apotelesma:
+    dedomena: dict[str, Any]
+
+    @property
+    def json_bytes(self) -> bytes:
+        return (json.dumps(self.dedomena, ensure_ascii=False, sort_keys=True, indent=1) + "\n").encode("utf-8")
+
+
+@dataclass
+class Solinas:
+    e: Any
+    a: NDArray[np.float64]  # άνω άκρο
+    b: NDArray[np.float64]  # κάτω άκρο
+    w: NDArray[np.float64]
+    n: NDArray[np.float64]
+    d: float
+    korifes: NDArray[np.float64]
+    extra: dict[str, Any] = field(default_factory=dict)
+
+    @property
+    def u(self) -> NDArray[np.float64]:
+        x = self.b - self.a
+        return np.asarray(x / np.linalg.norm(x), dtype=np.float64)
+
+    @property
+    def mikos(self) -> float:
+        return float(np.linalg.norm(self.b - self.a))
+
+    @property
+    def katakoryfos(self) -> bool:
+        return abs(float(self.u[2])) >= _KATAKORYFO
+
+
+def _r(x: float, psifia: int = 4) -> float:
+    return round(float(x), psifia) + 0.0
+
+
+def _md(p: Path, alg: str) -> str:
+    h = hashlib.new(alg)
+    h.update(p.read_bytes())
+    return h.hexdigest()
+
+
+def _orofos(e: Any) -> str:
+    c = ifcopenshell.util.element.get_container(e)
+    return str(c.Name) if c is not None and c.Name else "—"
+
+
+def _eurima(kodikos: str, varytita: str, stoixeia: list[Any], perigrafi: str, **timi: Any) -> dict[str, Any]:
+    return {
+        "kodikos": kodikos,
+        "varytita": varytita,
+        "stoixeia": [str(e.GlobalId) for e in stoixeia],
+        "onomata": [str(e.Name or "") for e in stoixeia],
+        "perigrafi": perigrafi,
+        **timi,
+    }
+
+
+def _axonas(e: Any, v: NDArray[np.float64]) -> Solinas | None:
+    """Άξονας και διάμετρος από το πλέγμα (κύρια διεύθυνση)· άνω άκρο πρώτο."""
+    if len(v) < 4:
+        return None
+    c = v.mean(axis=0)
+    _, _, vt = np.linalg.svd(v - c, full_matrices=False)
+    u, w, n = vt[0], vt[1], vt[2]
+    if u[2] > 0:
+        u = -u
+    pu, pw, pn = (v - c) @ u, (v - c) @ w, (v - c) @ n
+    tol = max(0.001, 0.02 * float(np.ptp(pu)))
+    a = v[pu <= pu.min() + tol].mean(axis=0)
+    b = v[pu >= pu.max() - tol].mean(axis=0)
+    d = max(float(np.ptp(pw)), float(np.ptp(pn)))
+    if d <= 1e-4 or float(np.linalg.norm(b - a)) <= 1e-4:
+        return None
+    return Solinas(e, a, b, w, n, d, v)
+
+
+def _tomi_tmimatos(
+    p0: NDArray[np.float64], p1: NDArray[np.float64], v: NDArray[np.float64], tri: NDArray[np.int64]
+) -> bool:
+    """Möller–Trumbore: το ευθύγραμμο τμήμα p0→p1 (χωρίς τα άκρα του) τέμνει κάποιο τρίγωνο."""
+    d = p1 - p0
+    mikos = float(np.linalg.norm(d))
+    if mikos <= 2 * _ESOXI_AKRON:
+        return False
+    a, b, c = v[tri[:, 0]], v[tri[:, 1]], v[tri[:, 2]]
+    e1, e2 = b - a, c - a
+    h = np.cross(d, e2)
+    det = np.einsum("ij,ij->i", e1, h)
+    ok = np.abs(det) > 1e-12
+    with np.errstate(divide="ignore", invalid="ignore"):
+        f = 1.0 / det
+        s = p0 - a
+        uu = f * np.einsum("ij,ij->i", s, h)
+        q = np.cross(s, e1)
+        vv = f * (q @ d)
+        t = f * np.einsum("ij,ij->i", e2, q)
+        eps = _ESOXI_AKRON / mikos
+        return bool(np.any(ok & (uu >= 0) & (vv >= 0) & (uu + vv <= 1) & (t > eps) & (t < 1 - eps)))
+
+
+def _tomi_solina(s: Solinas, v: NDArray[np.float64], tri: NDArray[np.int64]) -> bool:
+    """Ο άξονας ή 4 γραμμές στην περιφέρεια (1 χιλ. προς τα μέσα) τέμνουν το πλέγμα."""
+    r = max(s.d / 2 - _ESOXI_PERIFEREIAS, 0.0)
+    for dw, dn in ((0, 0), (r, 0), (-r, 0), (0, r), (0, -r)):
+        m = s.w * dw + s.n * dn
+        if _tomi_tmimatos(s.a + m, s.b + m, v, tri):
+            return True
+    return False
+
+
+def _kouti(v: NDArray[np.float64]) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
+    return v.min(axis=0), v.max(axis=0)
+
+
+def _apostasi_koution(a: tuple[Any, Any], b: tuple[Any, Any]) -> float:
+    kena = np.maximum(0.0, np.maximum(a[0] - b[1], b[0] - a[1]))
+    return float(np.linalg.norm(kena))
+
+
+def _anoigei(a: tuple[Any, Any], b: tuple[Any, Any], anoxi: float) -> bool:
+    return bool(np.all(a[0] - anoxi <= b[1]) and np.all(b[0] - anoxi <= a[1]))
+
+
+def einai_moufa(e: Any, lexeis: list[str]) -> bool:
+    """``IfcPipeFitting`` με λέξη μούφας διέλευσης στο Name / ObjectType."""
+    if not e.is_a("IfcPipeFitting"):
+        return False
+    keimeno = f"{e.Name or ''} {e.ObjectType or ''}".casefold()
+    return any(x.casefold() in keimeno for x in lexeis)
+
+
+def _systima(e: Any) -> str | None:
+    for r in getattr(e, "HasAssignments", None) or []:
+        if r.is_a("IfcRelAssignsToGroup") and r.RelatingGroup.is_a("IfcDistributionSystem"):
+            return str(r.RelatingGroup.Name or r.RelatingGroup.PredefinedType or "")
+    return None
+
+
+def _theseis_thyron(e: Any, klimaka: float) -> list[tuple[Any, NDArray[np.float64] | None]]:
+    ap = []
+    for p in ifcopenshell.util.system.get_ports(e):
+        z: NDArray[np.float64] | None = None
+        if p.ObjectPlacement is not None:
+            z = np.asarray(ifcopenshell.util.placement.get_local_placement(p.ObjectPlacement)[:3, 3]) * klimaka
+        ap.append((p, z))
+    return ap
+
+
+def _fora_apo_thyres(thyres: list[tuple[Any, NDArray[np.float64] | None]]) -> float | None:
+    """Δz (έξοδος − είσοδος) από τις θύρες SOURCE / SINK· None αν δεν προσδιορίζεται."""
+    eisodos = [z for p, z in thyres if z is not None and p.FlowDirection == "SINK"]
+    exodos = [z for p, z in thyres if z is not None and p.FlowDirection == "SOURCE"]
+    if len(eisodos) != 1 or len(exodos) != 1:
+        return None
+    return float(exodos[0][2] - eisodos[0][2])
+
+
+def _asyndeti(thyres: list[tuple[Any, Any]]) -> int:
+    return sum(1 for p, _ in thyres if not p.ConnectedTo and not p.ConnectedFrom)
+
+
+def _gonea_anoigmatos(op: Any) -> Any | None:
+    for r in getattr(op, "VoidsElements", None) or []:
+        return r.RelatingBuildingElement
+    return None
+
+
+def _pyrasfaleia(host: Any) -> str | None:
+    ps = ifcopenshell.util.element.get_psets(host)
+    for pset in ps.values():
+        x = pset.get("FireRating")
+        if x:
+            return str(x)
+    return None
+
+
+def elegxos(ifc: Path, anatheorisi: str | None = None) -> Apotelesma:
+    """Έλεγχος μουφών / οπών / κλίσεων του IFC· η είσοδος μόνο διαβάζεται."""
+    par = parametroi_arxeiou()
+    anoxi = float(par["anoxi_epafis_m"]["timi"])
+    elax_akmis = float(par["elaxisti_apostasi_akmis_m"]["timi"])
+    anoxi_orf = float(par["anoxi_orfanis_opis_m"]["timi"])
+    mideniki = float(par["mideniki_klisi_pct"]["timi"])
+    megisti = par["megisti_klisi_pct"]["timi"]
+    anoxi_antirrois = float(par["anoxi_antirrois_m"]["timi"])
+    lexeis = [str(x) for x in par["lexeis_moufas"]["timi"]]
+    elax_pct = ELAXISTI_KLISI * 100.0
+
+    f = ifcopenshell.open(str(ifc))
+    klimaka = float(uun.calculate_unit_scale(f))
+    def_gid = lambda e: str(e.GlobalId)  # noqa: E731
+    sola: list[Any] = sorted(f.by_type("IfcPipeSegment"), key=def_gid)
+    exartimata_oloi: list[Any] = sorted(f.by_type("IfcPipeFitting"), key=def_gid)
+    moufes = [e for e in exartimata_oloi if einai_moufa(e, lexeis)]
+    exartimata = [e for e in exartimata_oloi if e not in moufes]
+    gonoi: list[Any] = sorted(
+        [e for k in (*_KLASEIS_PLAKAS_TOIXOU, *_KLASEIS_FEROUSAS) for e in f.by_type(k)], key=def_gid
+    )
+    anoigmata_ifc: list[Any] = sorted(f.by_type("IfcOpeningElement"), key=def_gid)
+    pl = plegmata_ifc(f, [*sola, *exartimata_oloi, *gonoi, *anoigmata_ifc])
+
+    euremata: list[dict[str, Any]] = []
+    parakampsi: list[dict[str, Any]] = []
+    solines: list[Solinas] = []
+    for e in sola:
+        if e.id() not in pl:
+            parakampsi.append({"global_id": str(e.GlobalId), "onoma": e.Name, "aitia": "XORIS-GEOMETRIA"})
+            continue
+        s = _axonas(e, pl[e.id()][0])
+        if s is None:
+            parakampsi.append({"global_id": str(e.GlobalId), "onoma": e.Name, "aitia": "ARKETA-MIKRO"})
+            continue
+        solines.append(s)
+
+    kouta = {s.e.id(): _kouti(s.korifes) for s in solines}
+    kouta_exart = {e.id(): _kouti(pl[e.id()][0]) for e in exartimata if e.id() in pl}
+    kouta_moufon = {e.id(): _kouti(pl[e.id()][0]) for e in moufes if e.id() in pl}
+    kouta_gonon = {e.id(): _kouti(pl[e.id()][0]) for e in gonoi if e.id() in pl}
+
+    # διελεύσεις μέσα από πλάκες / τοίχους / φέροντα
+    for s in solines:
+        kb = kouta[s.e.id()]
+        for g in gonoi:
+            if g.id() not in kouta_gonon or not _anoigei(kb, kouta_gonon[g.id()], s.d):
+                continue
+            if not _tomi_solina(s, *pl[g.id()]):
+                continue
+            if g.is_a() in _KLASEIS_FEROUSAS:
+                euremata.append(_eurima("ΜΟΥΦ-Ε02", "sfalma", [s.e, g], f"σωλήνας μέσα σε {g.is_a()}"))
+            else:
+                euremata.append(_eurima("ΜΟΥΦ-Ε01", "sfalma", [s.e, g], f"σωλήνας διαπερνά {g.is_a()} χωρίς οπή"))
+
+    # οπές
+    anoigmata: list[dict[str, Any]] = []
+    dielefseis: list[dict[str, Any]] = []
+    for op in anoigmata_ifc:
+        if getattr(op, "HasFillings", None):  # οπή κουφώματος: όχι δική μας
+            continue
+        goneas = _gonea_anoigmatos(op)
+        kp = _kouti(pl[op.id()][0]) if op.id() in pl else None
+        solines_mesa = [s for s in solines if kp is not None and _anoigei(kouta[s.e.id()], kp, anoxi)]
+        exart_mesa = [
+            e
+            for e in exartimata
+            if kp is not None and e.id() in kouta_exart and _anoigei(kouta_exart[e.id()], kp, anoxi)
+        ]
+        moufes_mesa = [
+            e for e in moufes if kp is not None and e.id() in kouta_moufon and _anoigei(kouta_moufon[e.id()], kp, anoxi)
+        ]
+        anoigmata.append(
+            {
+                "global_id": str(op.GlobalId),
+                "onoma": op.Name,
+                "gonas": str(goneas.GlobalId) if goneas is not None else None,
+                "klasi_gonea": goneas.is_a() if goneas is not None else None,
+                "solines": [str(s.e.GlobalId) for s in solines_mesa],
+                "moufes": [str(e.GlobalId) for e in moufes_mesa],
+            }
+        )
+        if goneas is None:
+            euremata.append(_eurima("ΜΟΥΦ-Ε04", "proeidopoiisi", [op], "οπή χωρίς IfcRelVoidsElement (ορφανή)"))
+            continue
+        if goneas.is_a() in _KLASEIS_FEROUSAS:
+            euremata.append(_eurima("ΜΟΥΦ-Ε02", "sfalma", [op, goneas], f"οπή μέσα σε {goneas.is_a()}"))
+        if kp is not None:
+            for g in gonoi:
+                if g.is_a() in _KLASEIS_FEROUSAS and g != goneas and g.id() in kouta_gonon:
+                    apo = _apostasi_koution(kp, kouta_gonon[g.id()])
+                    if apo < elax_akmis:
+                        euremata.append(
+                            _eurima(
+                                "ΜΟΥΦ-Ε03",
+                                "proeidopoiisi",
+                                [op, g],
+                                f"οπή {_r(apo, 3)} μ. από την ακμή {g.is_a()} (ελάχιστο {elax_akmis} μ.)",
+                                apostasi_m=_r(apo, 3),
+                            )
+                        )
+        if kp is not None and not solines_mesa and not exart_mesa and not moufes_mesa:
+            kena = any(_apostasi_koution(kp, kouta[s.e.id()]) <= anoxi_orf for s in solines) or any(
+                _apostasi_koution(kp, k) <= anoxi_orf for k in kouta_exart.values()
+            )
+            if not kena:
+                euremata.append(_eurima("ΜΟΥΦ-Ε04", "proeidopoiisi", [op, goneas], "ορφανή οπή (κανένας σωλήνας μέσα)"))
+        for s in solines_mesa:
+            moufa = moufes_mesa[0] if moufes_mesa else None
+            dielefseis.append(
+                {
+                    "anoigma": str(op.GlobalId),
+                    "gonas": str(goneas.GlobalId),
+                    "klasi_gonea": goneas.is_a(),
+                    "solinas": str(s.e.GlobalId),
+                    "diametros_m": _r(s.d),
+                    "moufa": str(moufa.GlobalId) if moufa is not None else None,
+                    "pyrasfaleia": _pyrasfaleia(goneas),
+                }
+            )
+            if moufa is None:
+                euremata.append(_eurima("ΜΟΥΦ-Ε05", "sfalma", [s.e, op], "διέλευση από οπή χωρίς μούφα διέλευσης"))
+
+    # όδευση: θύρες
+    for s in solines:
+        th = _theseis_thyron(s.e, klimaka)
+        if not th:
+            euremata.append(
+                _eurima(
+                    "ΜΟΥΦ-Ε06",
+                    "sfalma",
+                    [s.e],
+                    "σωλήνας χωρίς θύρες (δεν ανήκει σε συνεχή όδευση)",
+                    aitia="XORIS-THYRES",
+                )
+            )
+        elif (k := _asyndeti(th)) > 0:
+            euremata.append(
+                _eurima("ΜΟΥΦ-Ε06", "sfalma", [s.e], f"{k} ασύνδετη θύρα (κενό στην όδευση)", aitia="ASYNDETI-THYRA")
+            )
+
+    # αλλαγή διεύθυνσης χωρίς εξάρτημα
+    exart_koutia = [(e, v) for e in exartimata if e.id() in pl for v in [pl[e.id()][0]]]
+    for i, a in enumerate(solines):
+        for b in solines[i + 1 :]:
+            if not _aggizoun(a.korifes, b.korifes):
+                continue
+            apo = min(float(np.linalg.norm(p - q)) for p in (a.a, a.b) for q in (b.a, b.b))
+            if apo > max(a.d, b.d):
+                continue
+            syn = abs(float(a.u @ b.u))
+            if syn >= _PARALLHLA or _exartima_anamesa(a.e, b.e, exart_koutia, a.korifes, b.korifes):
+                continue
+            moires = _r(float(np.degrees(np.arccos(min(1.0, syn)))), 1)
+            euremata.append(
+                _eurima("ΜΟΥΦ-Ε07", "sfalma", [a.e, b.e], "αλλαγή διεύθυνσης χωρίς IfcPipeFitting", gonia_moires=moires)
+            )
+
+    # κλίσεις
+    tmimata: list[dict[str, Any]] = []
+    for s in solines:
+        thyres = _theseis_thyron(s.e, klimaka)
+        grammi: dict[str, Any] = {
+            "global_id": str(s.e.GlobalId),
+            "onoma": s.e.Name,
+            "orofos": _orofos(s.e),
+            "systima": _systima(s.e),
+            "diametros_m": _r(s.d),
+            "mikos_m": _r(s.mikos),
+            "katakoryfos": s.katakoryfos,
+            "klisi_pct": None,
+            "elaxisto_pct": None,
+            "pigi_elaxistou": None,
+            "apotelesma": "KATAKORYFOS",
+        }
+        tmimata.append(grammi)
+        if s.katakoryfos:
+            continue
+        orizontio = float(np.linalg.norm((s.b - s.a)[:2]))
+        klisi = 100.0 * abs(float((s.b - s.a)[2])) / orizontio if orizontio > 1e-6 else None
+        grammi.update({"klisi_pct": _r(klisi, 3) if klisi is not None else None})
+        grammi.update({"elaxisto_pct": _r(elax_pct, 3), "pigi_elaxistou": PIGI_KLISIS, "apotelesma": "NAI"})
+        if klisi is None:
+            continue
+        kodikoi: list[str] = []
+        if klisi < mideniki:
+            kodikoi.append("ΜΟΥΦ-Ε-ΜΗΔΕΝ")
+            euremata.append(_eurima("ΜΟΥΦ-Ε-ΜΗΔΕΝ", "sfalma", [s.e], "μηδενική κλίση", klisi_pct=_r(klisi, 3)))
+        elif klisi < elax_pct - 1e-9:
+            kodikoi.append("ΜΟΥΦ-Ε-ΚΛΙΣΗ")
+            euremata.append(
+                _eurima(
+                    "ΜΟΥΦ-Ε-ΚΛΙΣΗ",
+                    "sfalma",
+                    [s.e],
+                    f"κλίση {_r(klisi, 3)} % < ελάχιστο {_r(elax_pct, 3)} %",
+                    klisi_pct=_r(klisi, 3),
+                )
+            )
+        elif megisti is not None and klisi > float(megisti):
+            kodikoi.append("ΜΟΥΦ-Ε-ΚΛΙΣΗ")
+            euremata.append(
+                _eurima(
+                    "ΜΟΥΦ-Ε-ΚΛΙΣΗ",
+                    "sfalma",
+                    [s.e],
+                    f"κλίση {_r(klisi, 3)} % > μέγιστο {megisti} %",
+                    klisi_pct=_r(klisi, 3),
+                )
+            )
+        dz = _fora_apo_thyres(thyres)
+        grammi["fora_apo_thyres"] = None if dz is None else _r(dz, 4)
+        if dz is not None and dz > anoxi_antirrois:
+            kodikoi.append("ΜΟΥΦ-Ε-ΑΝΤΙΡΡΟΗ")
+            euremata.append(
+                _eurima(
+                    "ΜΟΥΦ-Ε-ΑΝΤΙΡΡΟΗ",
+                    "sfalma",
+                    [s.e],
+                    "η ροή από τις θύρες ανεβαίνει προς τον αποδέκτη",
+                    dz_m=_r(dz, 4),
+                )
+            )
+        if kodikoi:
+            grammi["apotelesma"] = "OXI"
+            grammi["kodikoi"] = kodikoi
+
+    euremata.sort(key=lambda x: (x["kodikos"], x["stoixeia"]))
+    kodikoi_olon = sorted({x["kodikos"] for x in euremata})
+    dedomena: dict[str, Any] = {
+        "ekdosi_sxhmatos": 1,
+        "prosarmogeas": PROSARMOGEAS,
+        "pigi_ifc": {
+            "arxeio": ifc.name,
+            "bytes": ifc.stat().st_size,
+            "md5": _md(ifc, "md5"),
+            "sha256": _md(ifc, "sha256"),
+            "sxhma": str(f.schema),
+            "anatheorisi": anatheorisi,
+        },
+        "parametroi": {
+            **par,
+            "elaxisti_klisi_pct": {"timi": _r(elax_pct, 3), "pigi": PIGI_KLISIS},
+        },
+        "tmimata": tmimata,
+        "anoigmata": anoigmata,
+        "dielefseis": dielefseis,
+        "euremata": euremata,
+        "parakampsi": parakampsi,
+        "synolo": {
+            "solines": len(solines),
+            "anoigmata": len(anoigmata),
+            "dielefseis": len(dielefseis),
+            "moufes": len(moufes),
+            "sfalmata": sum(1 for x in euremata if x["varytita"] == "sfalma"),
+            "proeidopoiiseis": sum(1 for x in euremata if x["varytita"] == "proeidopoiisi"),
+            "ana_kodiko": {k: sum(1 for x in euremata if x["kodikos"] == k) for k in kodikoi_olon},
+            "apotelesma": "OXI" if any(x["varytita"] == "sfalma" for x in euremata) else "NAI",
+        },
+    }
+    epikyrosi(dedomena)
+    return Apotelesma(dedomena)
+
+
+def epikyrosi(dedomena: dict[str, Any]) -> None:
+    sxhma = json.loads((Path(__file__).parent / "sxhmata" / SXHMA).read_text(encoding="utf-8"))
+    jsonschema.Draft202012Validator(sxhma).validate(dedomena)
+
+
+def md_bytes(a: Apotelesma) -> bytes:
+    d = a.dedomena
+    s = d["synolo"]
+    p = d["pigi_ifc"]
+    gr = [
+        "# Μούφες, οπές διέλευσης και κλίσεις: έλεγχος (ΜΟΥΦ-01)",
+        "",
+        f"Πηγή: `{p['arxeio']}` · sha256 `{p['sha256']}` · αναθεώρηση {p['anatheorisi'] or '—'}",
+        "",
+        f"**Αποτέλεσμα: {'ΝΑΙ' if s['apotelesma'] == 'NAI' else 'ΟΧΙ'}** · σφάλματα {s['sfalmata']} · "
+        f"προειδοποιήσεις {s['proeidopoiiseis']} · σωλήνες {s['solines']} · οπές {s['anoigmata']} · "
+        f"διελεύσεις {s['dielefseis']} · μούφες {s['moufes']}",
+        "",
+        "## Ευρήματα ανά κωδικό",
+        "",
+    ]
+    gr += [f"- **{k}**: {n}" for k, n in s["ana_kodiko"].items()] or ["Κανένα."]
+    gr += [
+        "",
+        "## Κλίσεις",
+        "",
+        "| Τμήμα | Όροφος | Διάμετρος (μ) | Μήκος (μ) | Κλίση % | Ελάχιστο % | Αποτέλεσμα |",
+        "|---|---|---:|---:|---:|---:|---|",
+    ]
+    for x in d["tmimata"]:
+        kl = "—" if x["klisi_pct"] is None else f"{x['klisi_pct']:.3f}"
+        el = "—" if x["elaxisto_pct"] is None else f"{x['elaxisto_pct']:.3f}"
+        gr.append(
+            f"| `{x['global_id']}` {x['onoma'] or ''} | {x['orofos']} | {x['diametros_m']:.3f} | {x['mikos_m']:.3f} "
+            f"| {kl} | {el} | {x['apotelesma']} |"
+        )
+    gr += ["", "## Ευρήματα", ""]
+    if not d["euremata"]:
+        gr.append("Κανένα.")
+    for x in d["euremata"]:
+        stoixeia = ", ".join(f"`{g}` {o}".rstrip() for g, o in zip(x["stoixeia"], x["onomata"], strict=True))
+        gr.append(f"- **{x['kodikos']}** ({x['varytita']}): {x['perigrafi']}" + (f" — {stoixeia}" if stoixeia else ""))
+    gr += ["", "## Παράμετροι και πηγές", ""]
+    for k, v in sorted(d["parametroi"].items()):
+        gr.append(f"- `{k}` = {v['timi']} — {v['pigi']}")
+    if d["parakampsi"]:
+        gr += ["", "## Δεν ελέγχθηκαν", ""]
+        gr += [f"- `{x['global_id']}` {x['onoma'] or ''}: {x['aitia']}" for x in d["parakampsi"]]
+    return ("\n".join(gr) + "\n").encode("utf-8")
+
+
+def grapse(a: Apotelesma, fakelos: Path) -> list[Path]:
+    """Γράφει JSON, Markdown και το .sha256 του JSON (τελευταίο). Αρνείται φάκελο «public»."""
+    if _APAGOREYMENOS_FAKELOS in {x.casefold() for x in fakelos.resolve().parts}:
+        raise ValueError("η αναφορά δεν γράφεται σε φάκελο «public»")
+    fakelos.mkdir(parents=True, exist_ok=True)
+    ap = []
+    for onoma, periexomeno in ((ARXEIO, a.json_bytes), ("moufes_elegxos.md", md_bytes(a))):
+        p = fakelos / onoma
+        p.write_bytes(periexomeno)
+        ap.append(p)
+    athroisma = fakelos / f"{ARXEIO}.sha256"
+    athroisma.write_text(f"{hashlib.sha256(a.json_bytes).hexdigest()}  {ARXEIO}\n", encoding="utf-8")
+    ap.append(athroisma)
+    return ap

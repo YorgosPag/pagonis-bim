@@ -125,7 +125,8 @@ def ftiaxe(diadromi: Path, stoixeia: list[Orismos]) -> Path:
 
 
 def _kodikoi(a: Any) -> list[tuple[str, str | None]]:
-    return [(e["kodikos"], e["onoma"]) for e in a.dedomena["evrimata"]]
+    # το THKE-AKALYPTO-FERON (#188) ελέγχεται στα δικά του τεστ· τα μικρά μοντέλα εδώ είναι ανοιχτά στον αέρα
+    return [(e["kodikos"], e["onoma"]) for e in a.dedomena["evrimata"] if e["kodikos"] != "THKE-AKALYPTO-FERON"]
 
 
 def test_tairiazei_monosi() -> None:
@@ -151,7 +152,7 @@ def test_a_fyllo_kommeno_gyro_apo_stylo_dinei_keno(tmp_path: Path) -> None:
     assert e["emvado_m2"] == pytest.approx(1.6 * 0.9, abs=0.04)  # 4 πλευρές × 0,90 (κάτω από το φύλλο ως −1,00, Κ-104)
     assert e["thesi_m"][0] == pytest.approx(2.0, abs=0.01) and 2.0 < e["thesi_m"][2] < 2.9
     s = a.dedomena["synopsi"]
-    assert s["plakes_keluphous"] == 1 and s["stoixeia_monosis"] == 1 and s["sfalmata"] == 1
+    assert s["plakes_keluphous"] == 1 and s["stoixeia_monosis"] == 1 and s["ana_kodiko"]["THKE-KENO"] == 1
     assert epikyrosi(a.dedomena) == []
 
 
@@ -224,7 +225,7 @@ def test_e_sympiptousa_opsi(tmp_path: Path) -> None:
         None,
     )
     a = exagogi(ftiaxe(tmp_path, [plaka, metopo]))
-    ev = a.dedomena["evrimata"]
+    ev = [e for e in a.dedomena["evrimata"] if e["kodikos"] != "THKE-AKALYPTO-FERON"]
     # η θερμοπρόσοψη είναι μέσα στην πλάκα: σύγκρουση (0,05 × 1 × 0,2 m³) και z-fighting
     assert [(e["kodikos"], e["varytita"]) for e in ev] == [
         ("THKE-SYGKROUSI", "sfalma"),
@@ -271,12 +272,12 @@ def test_ntermin_ismos_md_public_cli(tmp_path: Path, capsys: pytest.CaptureFixtu
         grapse(a1, tmp_path / "public" / "x")
     ex = tmp_path / "exodos"
     assert main(["keluphos", str(ifc), str(ex), "--anatheorisi", "P04"]) == 0
-    assert "σφάλματα 1" in capsys.readouterr().out
+    assert f"σφάλματα {a1.dedomena['synopsi']['sfalmata']}" in capsys.readouterr().out
     assert (ex / ARXEIO).read_bytes() == a1.periexomeno
     assert (ex / ARXEIO_MD).read_bytes() == a1.md
     assert (ex / f"{ARXEIO}.sha256").read_text(encoding="ascii") == f"{a1.sha256}  {ARXEIO}\n"
     assert epikyrosi(json.loads((ex / ARXEIO).read_text(encoding="utf-8"))) == []
-    assert epikyrosi({"ekdosi_sxhmatos": 2}) != []
+    assert epikyrosi({"ekdosi_sxhmatos": 3}) != []
     assert main(["keluphos", str(tmp_path / "den.ifc"), str(ex)]) == 2
     assert "δεν υπάρχει" in capsys.readouterr().err
 
@@ -404,3 +405,66 @@ def test_synopsi_protaseon_se_md() -> None:
     assert "| THKE-KENO | 2 | 2.00 | — |" in md
     assert "| 2.00 | 0 |" not in md
     assert "THKE-FETA" not in md.split("## Σύνοψη")[1]
+
+
+# ------------------------------------------------ ΘΚΕ-02 / Κ1 (#188): THKE-AKALYPTO-FERON
+
+
+def _mon(koutia: list[Kouti], onoma: str = "ΘΕΡΜΟΠΡΟΣΟΨΗ_Τ") -> Orismos:
+    return ("IfcCovering", onoma, koutia, "INSULATION", None, None, None)
+
+
+def _k1(a: Any) -> list[dict[str, Any]]:
+    return [e for e in a.dedomena["evrimata"] if e["kodikos"] == "THKE-AKALYPTO-FERON"]
+
+
+TOIXOS_EX: Orismos = ("IfcWall", "ΤΟΙΧΟΣ_ΕΞ", [(0, 0, 0, 4000, 200, 3000)], None, True, None, None)
+
+
+def test_h_fterygio_toixiou_akalypto(tmp_path: Path) -> None:
+    # μόνωση 100 χιλ. μπροστά (y<0) από το μισό του εξωτερικού τοίχου· ακάλυπτο το άλλο μισό, ≤ 1 m από τη μόνωση
+    a = exagogi(ftiaxe(tmp_path, [TOIXOS_EX, _mon([(0, -100, 0, 2000, 0, 3000)])]), "P99")
+    k = [e for e in _k1(a) if e["prosanatolismos"] == "N"]  # η μπροστινή όψη (n = −Y)
+    assert [e["onoma"] for e in k] == ["ΤΟΙΧΟΣ_ΕΞ"] and k[0]["varytita"] == "sfalma" and k[0]["klasi"] == "IfcWall"
+    assert k[0]["emvado_m2"] == pytest.approx(1.0 * 3.0, abs=0.5)  # η ζώνη 1,00 m δίπλα στη μόνωση
+    assert k[0]["pterygio"] is False and k[0]["kampylo"] is False and k[0]["prosanatolismos"] == "N"
+    assert a.dedomena["provoloi_ektos"] == [] and a.dedomena["ekdosi_sxhmatos"] == 2
+    assert any("THKE-XORIS-TRUENORTH" in x for x in a.dedomena["anafores"])
+    assert epikyrosi(a.dedomena) == []
+
+
+def test_h_pterygio_ektos_epipedou_monosis(tmp_path: Path) -> None:
+    stylos = ("IfcColumn", "ΠΤΕΡΥΓΙΟ", [(2100, -300, 0, 2400, 0, 3000)], None, None, None, None)
+    a = exagogi(ftiaxe(tmp_path, [TOIXOS_EX, _mon([(0, -100, 0, 2000, 0, 3000)]), stylos]))
+    p = [e for e in _k1(a) if e["onoma"] == "ΠΤΕΡΥΓΙΟ" and e["prosanatolismos"] == "N"]  # μπροστινή όψη
+    assert p and all(e["pterygio"] is True for e in p)
+
+
+def test_h2_mantra_makria_den_vgainei(tmp_path: Path) -> None:
+    makria = _mon([(10000, -100, 0, 11000, 0, 3000)], "ΘΕΡΜΟΠΡΟΣΟΨΗ_ΜΑΚΡΙΑ")
+    assert _k1(exagogi(ftiaxe(tmp_path, [TOIXOS_EX, makria]))) == []
+
+
+def test_h3_esoteriko_ntoulapi_den_einai_exo(tmp_path: Path) -> None:
+    stylos: Orismos = ("IfcColumn", "ΚΟΛΩΝΑ_ΜΕΣΑ", [(1800, 1800, 0, 2200, 2200, 3000)], None, None, None, None)
+    mon = _mon([(2200, 1800, 1000, 2300, 2200, 2000)])
+    anoixto = exagogi(ftiaxe(tmp_path, [stylos, mon]))
+    assert {e["onoma"] for e in _k1(anoixto)} == {"ΚΟΛΩΝΑ_ΜΕΣΑ"}
+    kouti = [
+        (-300, -300, -200, 4300, 4300, 0),
+        (-300, -300, 3000, 4300, 4300, 3200),
+        (-300, -300, 0, 4300, 0, 3000),
+        (-300, 4000, 0, 4300, 4300, 3000),
+        (-300, 0, 0, 0, 4000, 3000),
+        (4000, 0, 0, 4300, 4000, 3000),
+    ]
+    domata = [("IfcWall", f"ΔΩΜΑΤΙΟ_{i}", [k], None, None, None, None) for i, k in enumerate(kouti)]
+    kleisto = exagogi(ftiaxe(tmp_path / "k", [stylos, mon, *domata]) if (tmp_path / "k").mkdir() is None else tmp_path)
+    assert [e for e in _k1(kleisto) if e["onoma"] == "ΚΟΛΩΝΑ_ΜΕΣΑ"] == []
+
+
+def test_sxhma_v2_kai_ntetermenismos_k1(tmp_path: Path) -> None:
+    ifc = ftiaxe(tmp_path, [TOIXOS_EX, _mon([(0, -100, 0, 2000, 0, 3000)])])
+    a1, a2 = exagogi(ifc), exagogi(ifc)
+    assert a1.periexomeno == a2.periexomeno and a1.dedomena["synopsi"]["ana_kodiko"]["THKE-AKALYPTO-FERON"] >= 1
+    assert "THKE-AKALYPTO-FERON" in a1.md.decode("utf-8")

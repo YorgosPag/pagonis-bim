@@ -48,7 +48,7 @@ from numpy.typing import NDArray
 from ..dedomena3d.stathmes import orofos_tou
 from ..plegma import plegmata as plegmata_ifc
 
-EKDOSI_SXHMATOS = 1
+EKDOSI_SXHMATOS = 2
 PROSARMOGEAS = "pagonis_bim.keluphos 1.0"
 ARXEIO = "keluphos.json"
 ARXEIO_MD = "keluphos.md"
@@ -70,7 +70,7 @@ _TAIRIASMA = re.compile(
 )
 _FERONTA = ("IfcBeam", "IfcColumn", "IfcSlab")
 _STEREA = ("IfcBeam", "IfcColumn", "IfcSlab", "IfcWall", "IfcFooting", "IfcMember", "IfcPlate", "IfcPile", "IfcRoof")
-KODIKOI = ("THKE-KENO", "THKE-EPIKALYPSI", "THKE-SYGKROUSI", "THKE-FETA", "THKE-SYMPIPTOUSA")
+KODIKOI = ("THKE-KENO", "THKE-EPIKALYPSI", "THKE-SYGKROUSI", "THKE-FETA", "THKE-SYMPIPTOUSA", "THKE-AKALYPTO-FERON")
 _APAGOREYMENOS_FAKELOS = "public"
 _EPS = 1e-3  # μετατόπιση της αρχής της ακτίνας από την όψη
 _KELI_M = 2.0  # πλακίδια χώρου για το προφιλτράρισμα
@@ -103,6 +103,9 @@ class Stoixeio:
     plaka: bool = False
     stereo: bool = False
     ektos: bool = False
+    ypostroma: bool = False  # φέρον στοιχείο ή εξωτερικός τοίχος: όψεις που θέλουν μόνωση (Κ1, #188)
+    empodio: bool = False  # εμπόδιο για το «έξω» (στερεό ή κούφωμα· όχι μόνωση)
+    provolos: bool = False  # εξώστης / πρόβολος: εκτός Κ1–Κ3, μόνο στη λίστα provoloi_ektos
 
     @property
     def kato(self) -> Pinakas:
@@ -258,11 +261,16 @@ def mesa_se(o: Pinakas, sterea: list[Stoixeio]) -> NDArray[np.int64]:
 
 def _perioxes(p: Pinakas, w: Pinakas) -> list[tuple[float, Pinakas]]:
     """Συνεκτικές περιοχές (κελιά _SYNDESI_M, 26 γείτονες): (εμβαδό, κέντρο βάρους)."""
+    return [(e, k) for e, k, _ in perioxes_me_deiktes(p, w)]
+
+
+def perioxes_me_deiktes(p: Pinakas, w: Pinakas) -> list[tuple[float, Pinakas, NDArray[np.int64]]]:
+    """Όπως η ``_perioxes``, με τους δείκτες των δειγμάτων κάθε περιοχής."""
     kelia: dict[tuple[int, ...], list[int]] = {}
     for i, k in enumerate(map(tuple, np.floor(p / _SYNDESI_M).astype(np.int64).tolist())):
         kelia.setdefault(k, []).append(i)
     episkeftike: set[tuple[int, ...]] = set()
-    ap: list[tuple[float, Pinakas]] = []
+    ap: list[tuple[float, Pinakas, NDArray[np.int64]]] = []
     for arxi in sorted(kelia):
         if arxi in episkeftike:
             continue
@@ -280,7 +288,7 @@ def _perioxes(p: Pinakas, w: Pinakas) -> list[tuple[float, Pinakas]]:
                             oura.append(g)
         m = np.asarray(sorted(meli), dtype=np.int64)
         e = float(w[m].sum())
-        ap.append((e, (p[m] * w[m, None]).sum(axis=0) / e))
+        ap.append((e, (p[m] * w[m, None]).sum(axis=0) / e, m))
     return ap
 
 
@@ -514,8 +522,10 @@ def _sto_epipedo(p: Pinakas, n: Pinakas, tri: Pinakas) -> NDArray[np.bool_]:
     return ap
 
 
-def elegxos(st: list[Stoixeio]) -> tuple[list[dict[str, Any]], dict[str, int]]:
-    """Καθαρός έλεγχος πάνω σε τρίγωνα: (ευρήματα χωρίς όνομα / όροφο, μετρητές)."""
+def elegxos(st: list[Stoixeio], voras: tuple[float, float] = (0.0, 1.0)) -> tuple[list[dict[str, Any]], dict[str, int]]:
+    """Καθαρός έλεγχος πάνω σε τρίγωνα: (ευρήματα χωρίς όνομα / όροφο, μετρητές). ``voras``: TrueNorth (x, y)."""
+    from .akalypto import akalypto_feron
+
     st = sorted(st, key=lambda s: s.kleidi)
     monoseis = [s for s in st if s.monosi]
     tri_mon = np.concatenate([s.tri for s in monoseis]) if monoseis else np.zeros((0, 3, 3))
@@ -526,6 +536,8 @@ def elegxos(st: list[Stoixeio]) -> tuple[list[dict[str, Any]], dict[str, int]]:
         evrimata, deigmata_kel = _keno(st, keluphos, monoseis, tri_mon)
     evrimata = evrimata + _epikalypsi(monoseis) + _sygkrousi(st, monoseis) + _feta(monoseis)
     evrimata += _sympiptousa(st, monoseis)
+    tri_kel = np.concatenate([x.tri[_kathetoi(x.tri)[0][:, 2] < -0.5] for x in keluphos]) if keluphos else None
+    evrimata += akalypto_feron(st, monoseis, voras, tri_kel)
     evrimata.sort(key=lambda e: (KODIKOI.index(e["kodikos"]), e["global_ids"], e["thesi_m"]))
     metrites = {
         "stoixeia": len(st),
@@ -563,6 +575,38 @@ def _ektos(el: Any) -> bool:
     return False
 
 
+_LEXEIS_PROVOLOU = ("ΕΞΩΣΤ", "ΠΡΟΒΟΛ")
+_EMPODIA_EXTRA = ("IfcWindow", "IfcDoor", "IfcCurtainWall", "IfcStair", "IfcStairFlight", "IfcGeographicElement")
+_ASYMVATA_EMPODIOU = ("IfcCovering", "IfcRailing", "IfcFurnishingElement", "IfcSpace", "IfcOpeningElement")
+
+
+def _provolos(el: Any) -> bool:
+    """Εξώστης / πρόβολος: πλάκα με «ΕΞΩΣΤ» / «ΠΡΟΒΟΛ» στο όνομα ή IsExternal=True."""
+    return el.is_a("IfcSlab") and (_ektos(el) or any(x in str(el.Name or "").upper() for x in _LEXEIS_PROVOLOU))
+
+
+def _ypostroma(el: Any) -> bool:
+    """Υπόστρωμα της μόνωσης: δοκός, υποστύλωμα, πλάκα, φέρων ή εξωτερικός τοίχος."""
+    if el.is_a("IfcWall"):
+        if _ektos(el) or "ΦΕΡΩΝ" in str(el.Name or "").upper():
+            return True
+        return any(isinstance(ps, dict) and ps.get("LoadBearing") is True for ps in uel.get_psets(el).values())
+    return any(el.is_a(k) for k in _FERONTA)
+
+
+def _empodio(el: Any) -> bool:
+    if any(el.is_a(k) for k in _ASYMVATA_EMPODIOU) or einai_monosi(el):
+        return False
+    return any(el.is_a(k) for k in (*_STEREA, *_EMPODIA_EXTRA))
+
+
+def _voras_ifc(f: Any) -> tuple[float, float] | None:
+    from ..dedomena3d.exagogi import _true_north
+
+    tn = _true_north(f)
+    return None if tn is None else (tn[0], tn[1])
+
+
 def _keli(x: object) -> str:
     return str(x if x is not None else "—").replace("|", "\\|").replace("\n", " ")
 
@@ -572,6 +616,7 @@ PROTASEIS = {
     "THKE-EPIKALYPSI": "αφαίρεση ή μείωση του ενός από τα επικαλυπτόμενα στερεά, ώστε να μένει ένα στρώμα",
     "THKE-SYGKROUSI": "απομάκρυνση της μόνωσης από το στοιχείο που δεν είναι μόνωση, ή διόρθωση πάχους",
     "THKE-FETA": "αύξηση πάχους ή ένωση με όμορο τεμάχιο μόνωσης (λεπτό «φύλλο» κάτω από το ελάχιστο)",
+    "THKE-AKALYPTO-FERON": "μόνωση ή πτερύγιο στις ακάλυπτες όψεις φέροντος που βλέπουν έξω (EAE ETICS §10.2.1)",
     "THKE-SYMPIPTOUSA": "αν οι δύο όψεις στο ίδιο επίπεδο είναι ένα στρώμα, ένωση σε ένα στοιχείο",
 }
 
@@ -665,11 +710,18 @@ def exagogi(ifc: Path, anatheorisi: str | None = None) -> Apotelesma:
             plaka=e.is_a("IfcSlab"),
             stereo=any(e.is_a(k) for k in _STEREA),
             ektos=_ektos(e),
+            ypostroma=_ypostroma(e),
+            empodio=_empodio(e),
+            provolos=_provolos(e),
         )
         for e in lista
         if e.id() in geometria
     ]
-    raw, metrites = elegxos(st)
+    voras = _voras_ifc(f)
+    if voras is None:
+        anafores.append("THKE-XORIS-TRUENORTH: δεν υπάρχει TrueNorth· ο προσανατολισμός ως προς +Y του IFC")
+        voras = (0.0, 1.0)
+    raw, metrites = elegxos(st, voras)
     if not metrites["stoixeia_monosis"]:
         anafores.append("THKE-XORIS-MONOSI: δεν βρέθηκε στοιχείο μόνωσης· ο έλεγχος κενών δεν έγινε")
     evrimata = []
@@ -714,6 +766,16 @@ def exagogi(ifc: Path, anatheorisi: str | None = None) -> Apotelesma:
             "proeidopoiiseis": sum(1 for e in evrimata if e["varytita"] == "proeidopoiisi"),
         },
         "evrimata": evrimata,
+        "provoloi_ektos": [
+            {
+                "global_id": str(e.GlobalId),
+                "klasi": e.is_a(),
+                "onoma": str(e.Name) if e.Name else None,
+                "orofos": (lambda o: str(o.Name) if o is not None and o.Name else None)(orofos_tou(e)),
+            }
+            for e in lista
+            if e.id() in geometria and _provolos(e)
+        ],
         "anafores": sorted(anafores),
     }
     lathi = epikyrosi(dedomena)

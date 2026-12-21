@@ -223,3 +223,40 @@ def test_anatheorisi_kai_grammes_piso(ifc: Path, ap: Any) -> None:
         assert bool(doc.modelspace().query('LWPOLYLINE[layer=="A-SECT-MBND"]')) is piso
         diastaseis = doc.modelspace().query('LWPOLYLINE[layer=="A-ANNO-DIMS"]')
         assert diastaseis and all(not e.closed for e in diastaseis)
+
+
+def test_cli(ifc: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    from pagonis_bim.cli import main
+
+    exodos = tmp_path / "out"
+    assert main(["anaptygmata", str(ifc), "--xoros", "Saloni", str(exodos)]) == 0
+    out = capsys.readouterr().out
+    assert "anaptygmata_Saloni.json" in out and "Α " in out and "1:50" in out
+    onomata = sorted(p.name for p in exodos.iterdir())
+    assert onomata[-2:] == ["anaptygmata_Saloni.json", "anaptygmata_Saloni.json.sha256"] and len(onomata) == 10
+    proto = (exodos / "anaptygmata_Saloni.json").read_bytes()
+    # υπάρχουν ήδη ⇒ 2 χωρίς --force· με --force ίδια bytes
+    assert main(["anaptygmata", str(ifc), "--xoros", "Saloni", str(exodos)]) == 2
+    assert "--force" in capsys.readouterr().err
+    assert main(["anaptygmata", str(ifc), "--xoros", "Saloni", str(exodos), "--force", "--klimaka", "50"]) == 0
+    assert (exodos / "anaptygmata_Saloni.json").read_bytes() == proto
+    capsys.readouterr()
+    # λάθη εισόδου ⇒ 2, χωρίς traceback
+    assert main(["anaptygmata", str(ifc), "--xoros", "Kouzina", str(tmp_path / "o2")]) == 2
+    assert "δεν υπάρχει IfcSpace" in capsys.readouterr().err
+    keimeno = tmp_path / "keimeno.ifc"
+    keimeno.write_text("όχι IFC", encoding="utf-8")
+    assert main(["anaptygmata", str(keimeno), "--xoros", "Saloni", str(tmp_path / "o3")]) == 2
+    assert main(["anaptygmata", str(ifc), "--xoros", "Saloni", str(tmp_path / "public" / "x")]) == 2
+    assert "public" in capsys.readouterr().err
+    assert main(["anaptygmata", str(ifc), "--xoros", "Saloni", str(tmp_path / "o4"), "--anatheorisi", "X1"]) == 2
+    assert main(["anaptygmata", str(ifc), "--xoros", "Saloni", str(tmp_path / "o5"), "--vathos", "0"]) == 2
+
+
+def test_cli_ifc_os_exodos(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    from pagonis_bim.cli import main
+
+    ifc = ftiaxe_ifc(tmp_path / "anaptygmata_Saloni.json")  # το IFC έχει το όνομα μιας εξόδου
+    assert main(["anaptygmata", str(ifc), "--xoros", "Saloni", str(tmp_path), "--force"]) == 2
+    assert "IFC εισόδου" in capsys.readouterr().err
+    assert ifc.read_bytes().startswith(b"ISO-10303-21")

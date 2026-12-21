@@ -73,7 +73,7 @@
     "type": "object",
     "required": ["kodikos", "varytita", "stoixeia", "onomata", "perigrafi"],
     "properties": {
-     "kodikos": {"enum": ["DIK-ASYNDETO", "DIK-SYSTIMA", "DIK-GONIA", "DIK-ENOSI", "DIK-KLISI", "DIK-PLAKA", "DIK-DIASTOLI", "DIK-STILI-KENO", "DIK-STILI-AKRO"]},
+     "kodikos": {"enum": ["DIK-ASYNDETO", "DIK-SYSTIMA", "DIK-GONIA", "DIK-ENOSI", "DIK-KLISI", "DIK-PLAKA", "DIK-DIASTOLI", "DIK-STILI-KENO", "DIK-STILI-AKRO", "DIK-ETICS-MESA", "DIK-ETICS-APOSTASI"]},
      "varytita": {"enum": ["sfalma", "proeidopoiisi"]},
      "stoixeia": {"type": "array", "items": {"type": "string"}},
      "onomata": {"type": "array", "items": {"type": "string"}},
@@ -81,6 +81,7 @@
      "gonia_moires": {"type": "number"},
      "klisi_pct": {"type": "number"},
      "z_m": {"type": "array", "items": {"type": "number"}},
+     "apostasi_m": {"type": "number"},
      "kenos_m": {"type": "number", "minimum": 0},
      "kato_z_m": {"type": "number"},
      "orofos": {"type": "string"}

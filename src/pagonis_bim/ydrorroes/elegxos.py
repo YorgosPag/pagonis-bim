@@ -35,6 +35,7 @@ import jsonschema
 import numpy as np
 from numpy.typing import NDArray
 
+from ..keluphos.elegxos import einai_monosi
 from ..plegma import plegmata as plegmata_ifc
 from .diorthosi import (
     _PARALLHLA,
@@ -302,6 +303,92 @@ def _stiles(
     return ev
 
 
+# Επιλογή του γραφείου, όχι όριο προτύπου: κανένα πρότυπο (ούτε το EN 12056-3) δεν ορίζει απόσταση σωλήνα από μόνωση
+# ETICS. Στηρίγματα μέσα από τη μόνωση: οδηγίες του συστήματος ETICS (ETAG 004 / EAD 040083-00-0404).
+ELAXISTI_APOSTASI_ETICS = 0.03
+_YPSI_TOMIS = 5  # οριζόντιες τομές της μόνωσης στο ύψος κάθε κατακόρυφου κομματιού
+
+
+def _tomi_z(tri: NDArray[np.float64], z: float) -> NDArray[np.float64]:
+    """Τμήματα (n, 2, 2) της οριζόντιας τομής ενός πλέγματος (n, 3, 3) στο ύψος z."""
+    dz = tri[:, :, 2] - z
+    kovei = (dz.min(axis=1) < 0) & (dz.max(axis=1) > 0)
+    tri, dz = tri[kovei], dz[kovei]
+    simeia = []
+    for i, j in ((0, 1), (1, 2), (2, 0)):
+        a, b = tri[:, i], tri[:, j]
+        da, db = dz[:, i], dz[:, j]
+        allazei = (da < 0) != (db < 0)
+        t = np.where(allazei, da / np.where(da == db, 1.0, da - db), np.nan)
+        simeia.append(a[:, :2] + t[:, None] * (b[:, :2] - a[:, :2]))
+    s3 = np.stack(simeia, axis=1)  # (n, 3, 2): ακριβώς δύο έγκυρα σημεία ανά τρίγωνο που κόβεται
+    egkyra = ~np.isnan(s3[:, :, 0])
+    ap = [s3[k][egkyra[k]][:2] for k in range(len(s3)) if egkyra[k].sum() >= 2]
+    return np.asarray(ap, dtype=np.float64).reshape(-1, 2, 2)
+
+
+def _apostasi_tomis(kentro: NDArray[np.float64], tm: NDArray[np.float64]) -> float:
+    """Προσημασμένη απόσταση του σημείου από την τομή: αρνητική όταν είναι μέσα (ισοτιμία τομών ακτίνας προς +x)."""
+    a, b = tm[:, 0], tm[:, 1]
+    ab = b - a
+    t = np.clip(np.einsum("ij,ij->i", kentro - a, ab) / np.maximum(np.einsum("ij,ij->i", ab, ab), 1e-18), 0.0, 1.0)
+    d = float(np.min(np.linalg.norm(a + t[:, None] * ab - kentro, axis=1)))
+    pernaei = (a[:, 1] > kentro[1]) != (b[:, 1] > kentro[1])
+    x = a[:, 0] + (kentro[1] - a[:, 1]) * ab[:, 0] / np.where(ab[:, 1] == 0, 1.0, ab[:, 1])
+    mesa = int(np.count_nonzero(pernaei & (x > kentro[0]))) % 2 == 1
+    return -d if mesa else d
+
+
+def _etics(
+    katakoryfa: list[Tmima], korifes: dict[int, NDArray[np.float64]], monoseis: list[Any], pl: dict[int, Any]
+) -> list[dict[str, Any]]:
+    """ΥΔΡ-02 (#186): κατακόρυφο κομμάτι μέσα στη μόνωση (σφάλμα) ή πιο κοντά από 3 εκ. (προειδοποίηση).
+
+    Η απόσταση μετριέται από το πραγματικό πλέγμα της μόνωσης, σε οριζόντιες τομές στο ύψος του κομματιού, όχι από
+    το περιβάλλον κουτί: μόνωση σε λοξό τοίχο ή σε γωνία Γ μετρά κανονικά."""
+    ev: list[dict[str, Any]] = []
+    plegmata = []
+    for m in monoseis:
+        if m.id() not in pl:
+            continue
+        v, tr = pl[m.id()]
+        tri = np.asarray(v, dtype=np.float64)[np.asarray(tr)]
+        plegmata.append((tri.reshape(-1, 3).min(axis=0), tri.reshape(-1, 3).max(axis=0), tri))
+    for t in katakoryfa:
+        w = korifes[t.stoixeio.id()]
+        lo, hi = w.min(axis=0), w.max(axis=0)
+        kentro = (lo[:2] + hi[:2]) / 2
+        r = max(t.b, t.h) / 2
+        orio = r + ELAXISTI_APOSTASI_ETICS
+        xamilo = None
+        for mlo, mhi, tri in plegmata:
+            z0, z1 = max(lo[2], mlo[2]), min(hi[2], mhi[2])
+            if z1 <= z0 or np.any(mlo[:2] - orio > kentro) or np.any(mhi[:2] + orio < kentro):
+                continue
+            for z in z0 + (np.arange(_YPSI_TOMIS) + 0.5) * (z1 - z0) / _YPSI_TOMIS:
+                tm = _tomi_z(tri, float(z))
+                if not len(tm):
+                    continue
+                apostasi = _apostasi_tomis(kentro, tm) - r
+                if xamilo is None or apostasi < xamilo:
+                    xamilo = apostasi
+        if xamilo is None or xamilo >= ELAXISTI_APOSTASI_ETICS:
+            continue
+        mesa = xamilo < 0
+        ev.append(
+            _eurima(
+                "DIK-ETICS-MESA" if mesa else "DIK-ETICS-APOSTASI",
+                "sfalma" if mesa else "proeidopoiisi",
+                [t.stoixeio],
+                "η υδρορροή μπαίνει μέσα στη μόνωση"
+                if mesa
+                else "η υδρορροή απέχει λιγότερο από 3 εκ. (επιλογή γραφείου) από τη μόνωση",
+                apostasi_m=_r(xamilo, 3),
+            )
+        )
+    return ev
+
+
 def _z_edafous(f: Any) -> float:
     """Στάθμη εδάφους (μέτρα): ο όροφος με Elevation πιο κοντά στο 0 (το υπόγειο δεν μετράει ως έδαφος)."""
     ypsometra = [float(o.Elevation or 0.0) for o in f.by_type("IfcBuildingStorey")]
@@ -317,7 +404,16 @@ def elegxos(ifc: Path, klisi: float = ELAXISTI_KLISI, anatheorisi: str | None = 
     exartimata_ifc: list[Any] = sorted(f.by_type("IfcPipeFitting"), key=lambda e: str(e.GlobalId))
     sxares_ifc: list[Any] = sorted(f.by_type("IfcWasteTerminal"), key=lambda e: str(e.GlobalId))
     plakes_ifc: list[Any] = sorted(f.by_type("IfcSlab"), key=lambda e: str(e.GlobalId))
-    pl = plegmata_ifc(f, [*sola, *exartimata_ifc, *sxares_ifc, *plakes_ifc])
+    monoseis_ifc: list[Any] = sorted(
+        (
+            e
+            for k in ("IfcCovering", "IfcBuildingElementProxy", "IfcPlate", "IfcWall", "IfcMember")
+            for e in f.by_type(k)
+            if einai_monosi(e)
+        ),
+        key=lambda e: str(e.GlobalId),
+    )
+    pl = plegmata_ifc(f, [*sola, *exartimata_ifc, *sxares_ifc, *plakes_ifc, *monoseis_ifc])
 
     euremata: list[dict[str, Any]] = []
     parakampsi: list[dict[str, Any]] = []
@@ -387,6 +483,8 @@ def elegxos(ifc: Path, klisi: float = ELAXISTI_KLISI, anatheorisi: str | None = 
             katakoryfa, tmimata, korifes, exartimata, [pl[x.id()][0] for x in sxares_ifc if x.id() in pl], z_edafous
         )
     )
+
+    euremata.extend(_etics(katakoryfa, korifes, monoseis_ifc, pl))
 
     # διέλευση πλακών
     plakes = [(p, *pl[p.id()]) for p in plakes_ifc if p.id() in pl]

@@ -173,6 +173,41 @@ def test_stili_keno_kai_akro(tmp_path: Path) -> None:
     assert akro == []  # καταλήγει κάτω από τον όροφο (έδαφος): όχι προειδοποίηση
 
 
+def test_etics_mesa_kai_apostasi(tmp_path: Path) -> None:
+    """ΥΔΡ-02 (#186): σωλήνας μέσα στη μόνωση = σφάλμα· 1 εκ. από αυτή = προειδοποίηση· 10 εκ. = εντάξει."""
+    kato = (1.44, -0.03, -3.0, 1.56, 0.03, -1.6)
+    for onoma, mon, kodikos in (
+        ("a", (1.40, -0.20, -3.0, 1.60, 0.20, -1.6), "DIK-ETICS-MESA"),
+        ("b", (1.57, -0.20, -3.0, 1.77, 0.20, -1.6), "DIK-ETICS-APOSTASI"),
+        ("c", (1.66, -0.20, -3.0, 1.86, 0.20, -1.6), None),
+    ):
+        d = tmp_path / onoma
+        d.mkdir()
+        a = elegxos(ftiaxe(d, {"Ydr_V1": [kato]}, monoseis={"MONOSI_ETICS": mon}))
+        kk = {x["kodikos"] for x in a.dedomena["euremata"] if x["kodikos"].startswith("DIK-ETICS")}
+        assert kk == ({kodikos} if kodikos else set()), onoma
+
+
+def test_etics_gonia_gamma(tmp_path: Path) -> None:
+    """Μόνωση σε γωνία Γ (κουτί 2 × 2 μ., παλιά αγνοούνταν σιωπηλά): απόσταση από το πραγματικό πλέγμα."""
+    gamma = [(0.0, 0.0, -3.0, 2.0, 0.1, -1.6), (1.9, 0.1, -3.0, 2.0, 2.0, -1.6)]  # δύο σκέλη, κοινή έδρα
+    for onoma, (x, y), kodikos in (
+        ("mesa", (1.95, 1.0), "DIK-ETICS-MESA"),
+        ("konta", (2.04, 1.0), "DIK-ETICS-APOSTASI"),  # 1 εκ. έξω από το σκέλος
+        ("kentro_koutiou", (1.0, 1.0), None),  # μέσα στο AABB, 0,9 μ. από το πλέγμα
+        ("gonia_exo", (1.0, -0.04), "DIK-ETICS-APOSTASI"),  # 1 εκ. κάτω από το άλλο σκέλος
+    ):
+        d = tmp_path / onoma
+        d.mkdir()
+        sol = (x - 0.03, y - 0.03, -3.0, x + 0.03, y + 0.03, -1.6)
+        a = elegxos(ftiaxe(d, {"Ydr_V1": [sol]}, monoseis={"MONOSI_ETICS": gamma}))
+        kk = {e["kodikos"] for e in a.dedomena["euremata"] if e["kodikos"].startswith("DIK-ETICS")}
+        assert kk == ({kodikos} if kodikos else set()), onoma
+        if kodikos == "DIK-ETICS-APOSTASI":
+            e = next(e for e in a.dedomena["euremata"] if e["kodikos"] == kodikos)
+            assert e["apostasi_m"] == pytest.approx(0.01, abs=1e-3), onoma
+
+
 _ANO = (1.44, -0.03, 1.5, 1.56, 0.03, 2.9)  # κατακόρυφο κομμάτι ψηλά πάνω από το έδαφος
 
 

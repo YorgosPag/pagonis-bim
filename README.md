@@ -171,7 +171,7 @@ Draft 2020-12 (`sxhmata/`), έκδοση **`ekdosi_ylikon`** κατά Semantic V
 
 ## Πίνακας κουφωμάτων (ΣΧΕ-02, φάση 1)
 
-`python -m pagonis_bim koufomata <μοντέλο.ifc> <φάκελος> [--anatheorisi P03]` → `koufomata.json` (σχήμα, sha256), `.csv` (UTF-8 με BOM), `.dxf` (πίνακας, στυλ GR-ARIAL) και `.svg` προεπισκόπηση. Μία γραμμή ανά `IfcDoor` / `IfcWindow`: κωδικός (Tag / Name), τύπος, όροφος, χώρος (από `IfcRelSpaceBoundary`), πλάτος × ύψος, ποδιά / πρέκι από τη στάθμη του ορόφου, φύλλα, `OperationType` / `PartitioningType`, φορά, υλικό πλαισίου, υαλοπίνακας, GlobalId. Ό,τι λείπει από το IFC μένει κενό και γράφεται στις `anafores` (`KOUFOMA-LEIPEI`)· ποτέ εικασία. Σύμβολα ανά κλίμακα (Κ-082) και PDF: επόμενη φάση.
+`python -m pagonis_bim koufomata <μοντέλο.ifc> <φάκελος> [--anatheorisi P03]` → `koufomata.json` (σχήμα, sha256), `.csv` (UTF-8 με BOM), `.dxf` (πίνακας, στυλ GR-ARIAL) `.svg` προεπισκόπηση και `.html` εκτύπωσης A4 οριζόντια για PDF (σύνοψη ανά όροφο, ένας πίνακας ανά όροφο σε νέα σελίδα· PDF χωρίς οθόνη με τον Edge, όπως στον πίνακα φωτιστικών: `msedge --headless --disable-gpu --no-pdf-header-footer --print-to-pdf=<φάκελος>\koufomata.pdf <φάκελος>\koufomata.html`). Μία γραμμή ανά `IfcDoor` / `IfcWindow`: κωδικός (Tag / Name), τύπος, όροφος, χώρος (από `IfcRelSpaceBoundary`), πλάτος × ύψος, ποδιά / πρέκι από τη στάθμη του ορόφου, φύλλα, `OperationType` / `PartitioningType`, φορά, υλικό πλαισίου, υαλοπίνακας, GlobalId. Ό,τι λείπει από το IFC μένει κενό και γράφεται στις `anafores` (`KOUFOMA-LEIPEI`)· ποτέ εικασία. Σύμβολα ανά κλίμακα (Κ-082): ΣΧΕ-02Β.
 
 ### Σύμβολο πόρτας ανά κλίμακα (ΣΧΕ-02Β, Κ-082)
 

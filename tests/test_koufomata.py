@@ -21,7 +21,7 @@ import numpy as np
 import pytest
 
 from pagonis_bim.cli import main
-from pagonis_bim.koufomata import ARXEIO, csv_bytes, dxf_bytes, epikyrosi, exagogi, grapse, svg_bytes, sxhma
+from pagonis_bim.koufomata import ARXEIO, csv_bytes, dxf_bytes, epikyrosi, exagogi, grapse, html_bytes, svg_bytes, sxhma
 
 
 def ftiaxe(diadromi: Path) -> Path:
@@ -134,7 +134,14 @@ def test_csv_injection_pliris_lista_owasp(ifc: Path, arxi: str) -> None:
 def test_grapse_kai_apagoreusi_public(ifc: Path, tmp_path: Path) -> None:
     a = exagogi(ifc)
     gr = grapse(a, tmp_path / "ex")
-    assert [p.name for p in gr] == [ARXEIO, "koufomata.csv", "koufomata.dxf", "koufomata.svg", f"{ARXEIO}.sha256"]
+    assert [p.name for p in gr] == [
+        ARXEIO,
+        "koufomata.csv",
+        "koufomata.dxf",
+        "koufomata.svg",
+        "koufomata.html",
+        f"{ARXEIO}.sha256",
+    ]
     assert (tmp_path / "ex" / f"{ARXEIO}.sha256").read_text().startswith(a.sha256)
     with pytest.raises(ValueError, match="public"):
         grapse(a, tmp_path / "public" / "x")
@@ -266,3 +273,28 @@ def test_csv_injection_mono_sto_csv(tmp_path: Path) -> None:
     a = exagogi(p)
     assert a.dedomena["koufomata"][0]["kodikos"] == "=1+1"
     assert "'=1+1" in csv_bytes(a).decode("utf-8-sig")
+
+
+def test_html_ektyposi_ana_orofo(ifc: Path) -> None:
+    """#65 «PDF»: σελίδα εκτύπωσης A4 οριζόντια, σύνοψη ανά όροφο και ένας πίνακας ανά όροφο, ντετερμινιστική."""
+    a = exagogi(ifc, "P04")
+    h = html_bytes(a).decode("utf-8")
+    assert h == html_bytes(exagogi(ifc, "P04")).decode("utf-8")
+    assert "size: A4 landscape" in h and a.dedomena["pigi_ifc"]["sha256"] in h and "αναθεώρηση P04" in h
+    orofoi = {str(g["orofos"] or "—") for g in a.dedomena["koufomata"]}
+    assert h.count('<section class="orofos">') == len(orofoi)
+    assert h.count("<tbody>") == len(orofoi) + 1  # σύνοψη + ένας ανά όροφο
+    for g in a.dedomena["koufomata"]:
+        assert g["global_id"] in h
+    portes = sum(1 for g in a.dedomena["koufomata"] if g["klasi"] == "IfcDoor")
+    parathyra = sum(1 for g in a.dedomena["koufomata"] if g["klasi"] == "IfcWindow")
+    assert portes and parathyra and f'<td class="n">{portes}</td>' in h and f'<td class="n">{parathyra}</td>' in h
+    assert "<td>—</td>" in h  # κούφωμα χωρίς ιδιότητες: κενό, ποτέ εικασία
+
+
+def test_html_diafygi_keimenou(ifc: Path) -> None:
+    a = exagogi(ifc)
+    g = dict(a.dedomena["koufomata"][0], kodikos='<script>alert("x")</script>')
+    b = type(a)(dedomena={**a.dedomena, "koufomata": [g]}, periexomeno=a.periexomeno)
+    h = html_bytes(b).decode("utf-8")
+    assert "<script>" not in h and "&lt;script&gt;" in h

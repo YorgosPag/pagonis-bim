@@ -1,4 +1,4 @@
-"""ΣΧΕ-02: πίνακας κουφωμάτων από IfcDoor / IfcWindow (JSON + CSV + DXF πίνακα + SVG).
+"""ΣΧΕ-02: πίνακας κουφωμάτων από IfcDoor / IfcWindow (JSON + CSV + DXF πίνακα + SVG + HTML εκτύπωσης για PDF).
 
 Κάθε τιμή που λείπει από το IFC μένει κενή (null / κενό κελί) και γράφεται στις αναφορές· ποτέ εικασία.
 Μήκη σε μέτρα (κλίμακα από το IfcUnitAssignment). Ίδιο IFC ⇒ ίδια bytes (σταθερή σειρά, καμία ώρα εκτέλεσης).
@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import csv
 import hashlib
+import html
 import io
 import json
 from dataclasses import dataclass
@@ -333,8 +334,101 @@ def svg_bytes(a: Apotelesma, titlos: str) -> bytes:
     return ("\n".join(out) + "\n").encode("utf-8")
 
 
+KEFALIDES_HTML: dict[str, str] = {
+    "kodikos": "Κωδικός",
+    "typos": "Τύπος",
+    "orofos": "Όροφος",
+    "xoros": "Χώρος",
+    "platos_m": "Πλάτος (m)",
+    "ypsos_m": "Ύψος (m)",
+    "podia_m": "Ποδιά (m)",
+    "prekoi_m": "Πρέκι (m)",
+    "fylla": "Φύλλα",
+    "operation_type": "Λειτουργία",
+    "fora": "Φορά",
+    "yliko_plaisiou": "Υλικό πλαισίου",
+    "yalopinakas": "Υαλοπίνακας",
+    "global_id": "GlobalId",
+}
+
+_HTML_STYL = """@page { size: A4 landscape; margin: 12mm; }
+body { font-family: Arial, "DejaVu Sans", sans-serif; font-size: 8pt; color: #000; }
+h1 { font-size: 12pt; margin: 0 0 2mm; } h2 { font-size: 10pt; margin: 4mm 0 2mm; }
+p { margin: 0 0 2mm; } table { border-collapse: collapse; width: 100%; }
+th, td { border: 0.2mm solid #000; padding: 0.6mm 1mm; text-align: left; vertical-align: top; }
+th { background: #e6e6e6; } td.n { text-align: right; }
+thead { display: table-header-group; } tr { break-inside: avoid; }
+section.orofos { break-before: page; }"""
+
+_ONOMA_KLASIS = {"IfcDoor": "Πόρτες", "IfcWindow": "Παράθυρα"}
+
+
+def _html_keli(x: Any) -> str:
+    keli = html.escape(_keli(x) or "—")
+    arithmos = isinstance(x, int | float) and not isinstance(x, bool)
+    return f'<td class="n">{keli}</td>' if arithmos else f"<td>{keli}</td>"
+
+
+def _html_pinakas(kefalides: list[str], grammes: list[list[Any]]) -> list[str]:
+    out = ["<table>", "<thead><tr>" + "".join(f"<th>{html.escape(k)}</th>" for k in kefalides) + "</tr></thead>"]
+    out += ["<tbody>", *("<tr>" + "".join(_html_keli(x) for x in g) + "</tr>" for g in grammes), "</tbody></table>"]
+    return out
+
+
+def html_bytes(a: Apotelesma) -> bytes:
+    """Σελίδα εκτύπωσης A4 οριζόντια για PDF (το «PDF» του #65), μόνο με τη βιβλιοθήκη της Python.
+
+    Σύνοψη ανά όροφο (πόρτες / παράθυρα), αναφορές, μετά ένας πίνακας ανά όροφο σε νέα σελίδα με επανάληψη κεφαλίδας.
+    Κενό κελί = λείπει από το IFC («—»). Το PDF βγαίνει χωρίς οθόνη με τον Edge των Windows (εντολή στο README),
+    όπως ο πίνακας φωτιστικών (ΦΩΤ-02)· καμία νέα εξάρτηση. Ίδιο IFC ⇒ ίδια bytes.
+    """
+    d = a.dedomena
+    pigi = d["pigi_ifc"]
+    ypotitlos = f"Πηγή: {pigi['arxeio']} · sha256 {pigi['sha256']}" + (
+        f" · αναθεώρηση {pigi['anatheorisi']}" if pigi["anatheorisi"] else ""
+    )
+    titlos = "Πίνακας κουφωμάτων από το IFC (ΣΧΕ-02)"
+    orofoi: dict[str, list[dict[str, Any]]] = {}
+    for g in d["koufomata"]:
+        orofoi.setdefault(str(g["orofos"] or "—"), []).append(g)
+    synopsi = [
+        [
+            orofos,
+            sum(1 for g in lista if g["klasi"] == "IfcDoor"),
+            sum(1 for g in lista if g["klasi"] == "IfcWindow"),
+            len(lista),
+        ]
+        for orofos, lista in sorted(orofoi.items())
+    ]
+    out = [
+        "<!DOCTYPE html>",
+        '<html lang="el">',
+        '<head><meta charset="utf-8">',
+        f"<title>{html.escape(titlos)}</title>",
+        f"<style>\n{_HTML_STYL}\n</style></head>",
+        "<body>",
+        f"<h1>{html.escape(titlos)}</h1>",
+        f"<p>{html.escape(ypotitlos)}</p>",
+        "<h2>Ανά όροφο</h2>",
+        *_html_pinakas(["Όροφος", _ONOMA_KLASIS["IfcDoor"], _ONOMA_KLASIS["IfcWindow"], "Σύνολο"], synopsi),
+    ]
+    if d["anafores"]:
+        out += ["<h2>Αναφορές</h2>", "<ul>", *(f"<li>{html.escape(x)}</li>" for x in d["anafores"]), "</ul>"]
+    for orofos in sorted(orofoi):
+        out += [
+            '<section class="orofos">',
+            f"<h1>{html.escape(titlos)}</h1>",
+            f"<p>{html.escape(ypotitlos)}</p>",
+            f"<h2>Όροφος {html.escape(orofos)}</h2>",
+            *_html_pinakas([KEFALIDES_HTML[k] for k in STILES], [[g[k] for k in STILES] for g in orofoi[orofos]]),
+            "</section>",
+        ]
+    out += ["</body>", "</html>"]
+    return ("\n".join(out) + "\n").encode("utf-8")
+
+
 def grapse(a: Apotelesma, fakelos: Path) -> list[Path]:
-    """Γράφει JSON, CSV, DXF, SVG και το .sha256 του JSON (τελευταίο). Αρνείται φάκελο «public»."""
+    """Γράφει JSON, CSV, DXF, SVG, HTML (για PDF) και το .sha256 του JSON (τελευταίο). Αρνείται φάκελο «public»."""
     fakelos = Path(fakelos).resolve()
     if any(meros.lower() == _APAGOREYMENOS_FAKELOS for meros in fakelos.parts):
         raise ValueError(f"η έξοδος δεν γράφεται κάτω από «{_APAGOREYMENOS_FAKELOS}»: {fakelos}")
@@ -344,6 +438,7 @@ def grapse(a: Apotelesma, fakelos: Path) -> list[Path]:
         "koufomata.csv": csv_bytes(a),
         "koufomata.dxf": dxf_bytes(a),
         "koufomata.svg": svg_bytes(a, "Πίνακας κουφωμάτων"),
+        "koufomata.html": html_bytes(a),
     }
     grammena = []
     for onoma, periexomeno in arxeia.items():

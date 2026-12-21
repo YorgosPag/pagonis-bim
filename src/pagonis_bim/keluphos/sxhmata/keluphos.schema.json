@@ -25,7 +25,7 @@
       "type": "object",
       "additionalProperties": false,
       "required": ["elaxisto_mikos_m", "pigi_mikous", "vima_m", "aktina_m", "anoxi_emvadou_m2", "anoxi_ogkou_m3",
-        "anoxi_epipedou_m", "lexeis_monosis"],
+        "anoxi_epipedou_m", "elaxisto_paxos_m", "lexeis_monosis"],
       "properties": {
         "elaxisto_mikos_m": {"type": "number", "exclusiveMinimum": 0},
         "pigi_mikous": {"type": "string"},
@@ -34,6 +34,7 @@
         "anoxi_emvadou_m2": {"type": "number", "minimum": 0},
         "anoxi_ogkou_m3": {"type": "number", "minimum": 0},
         "anoxi_epipedou_m": {"type": "number", "minimum": 0},
+        "elaxisto_paxos_m": {"type": "number", "minimum": 0},
         "lexeis_monosis": {"type": "array", "items": {"type": "string"}}
       }
     },
@@ -50,10 +51,12 @@
         "ana_kodiko": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["THKE-KENO", "THKE-EPIKALYPSI", "THKE-SYMPIPTOUSA"],
+          "required": ["THKE-KENO", "THKE-EPIKALYPSI", "THKE-SYGKROUSI", "THKE-FETA", "THKE-SYMPIPTOUSA"],
           "properties": {
             "THKE-KENO": {"type": "integer", "minimum": 0},
             "THKE-EPIKALYPSI": {"type": "integer", "minimum": 0},
+            "THKE-SYGKROUSI": {"type": "integer", "minimum": 0},
+            "THKE-FETA": {"type": "integer", "minimum": 0},
             "THKE-SYMPIPTOUSA": {"type": "integer", "minimum": 0}
           }
         },
@@ -69,7 +72,7 @@
         "required": ["kodikos", "varytita", "global_ids", "klasi", "onoma", "orofos", "thesi_m", "emvado_m2", "ogkos_m3",
           "keimeno"],
         "properties": {
-          "kodikos": {"enum": ["THKE-KENO", "THKE-EPIKALYPSI", "THKE-SYMPIPTOUSA"]},
+          "kodikos": {"enum": ["THKE-KENO", "THKE-EPIKALYPSI", "THKE-SYGKROUSI", "THKE-FETA", "THKE-SYMPIPTOUSA"]},
           "varytita": {"enum": ["sfalma", "proeidopoiisi"]},
           "global_ids": {"type": "array", "items": {"type": "string"}, "minItems": 1, "maxItems": 2},
           "klasi": {"type": "string"},

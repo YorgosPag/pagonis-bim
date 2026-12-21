@@ -46,6 +46,7 @@ def ftiaxe(
     sola: dict[str, list[Kouti]],
     *,
     sxares: dict[str, Kouti] | None = None,
+    monoseis: dict[str, Kouti | list[Kouti]] | None = None,
     exartimata: dict[str, Kouti] | None = None,
     mm: bool = False,
     onoma: str = "ydr.ifc",
@@ -96,6 +97,8 @@ def ftiaxe(
     stoixeio("IfcSlab", "Plaka", [PLAKA], predefined_type="FLOOR")
     for onoma_, k in (sxares if sxares is not None else {"Sxara": SXARA}).items():
         stoixeio("IfcWasteTerminal", onoma_, [k], predefined_type="ROOFDRAIN")
+    for onoma_, k in (monoseis or {}).items():
+        stoixeio("IfcCovering", onoma_, k if isinstance(k, list) else [k], predefined_type="INSULATION")
     for onoma_, k in (exartimata or {}).items():
         stoixeio("IfcPipeFitting", onoma_, [k], predefined_type="JUNCTION")
     for onoma_, koutia in sola.items():

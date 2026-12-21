@@ -209,8 +209,15 @@ def _katataxi(p: NDArray[np.float64]) -> _Kommati:
 class _Aktines:
     """Κατακόρυφες ακτίνες προς τα κάτω πάνω σε όλα τα τρίγωνα των δομικών στοιχείων (numpy, ανά σημείο)."""
 
-    def __init__(self, plegmata: list[tuple[NDArray[np.float64], NDArray[np.int64]]]) -> None:
-        if plegmata:
+    def __init__(
+        self,
+        plegmata: list[tuple[NDArray[np.float64], NDArray[np.int64]]],
+        *,
+        trigona: NDArray[np.float64] | None = None,
+    ) -> None:
+        if trigona is not None:
+            self.tri = trigona
+        elif plegmata:
             self.tri = np.concatenate([v[t] for v, t in plegmata])  # (n, 3, 3)
         else:
             self.tri = np.zeros((0, 3, 3))
@@ -218,6 +225,23 @@ class _Aktines:
         self.xmax = self.tri[:, :, 0].max(axis=1) if len(self.tri) else np.zeros(0)
         self.ymin = self.tri[:, :, 1].min(axis=1) if len(self.tri) else np.zeros(0)
         self.ymax = self.tri[:, :, 1].max(axis=1) if len(self.tri) else np.zeros(0)
+
+    def perioxi(self, x0: float, y0: float, x1: float, y1: float, z0: float, z1: float) -> _Aktines:
+        """Μόνο τα τρίγωνα που τέμνουν το κουτί: ίδιο αποτέλεσμα με λιγότερα τρίγωνα."""
+        e = 1e-9
+        if not len(self.tri):
+            return self
+        zmin = self.tri[:, :, 2].min(axis=1)
+        zmax = self.tri[:, :, 2].max(axis=1)
+        m = (
+            (self.xmax >= x0 - e)
+            & (self.xmin <= x1 + e)
+            & (self.ymax >= y0 - e)
+            & (self.ymin <= y1 + e)
+            & (zmax >= z0 - e)
+            & (zmin <= z1 + e)
+        )
+        return _Aktines([], trigona=self.tri[m])
 
     def epifaneia(self, x: float, y: float, z: float) -> float | None:
         """Το ψηλότερο z τριγώνου κάτω από (x, y) με z ≤ z + 2 χιλ. και όχι βαθύτερα από 0,50."""
@@ -251,11 +275,19 @@ def _deigmata(k: _Kommati) -> list[tuple[float, float]]:
 def _epifaneies(aktines: _Aktines, k: _Kommati) -> list[float]:
     ap: list[float] = []
     ax, ay = k.axonas
-    for x, y in _deigmata(k):
+    deigmata = _deigmata(k)
+    # μόνο τα τρίγωνα γύρω από το κομμάτι (σε μεγάλο IFC τα τρίγωνα όλου του κτιρίου είναι πολλά)
+    xs = [x for x, _ in deigmata]
+    ys = [y for _, y in deigmata]
+    p = _PLAGIA_M + 1e-6
+    aktines = aktines.perioxi(
+        min(xs) - p, min(ys) - p, max(xs) + p, max(ys) + p, k.zmin - _VATHOS_AKTINAS - 1e-6, k.zmin + 0.002 + 1e-6
+    )
+    for x, y in deigmata:
         z = aktines.epifaneia(x, y, k.zmin)
         if z is None:  # κάγκελο στο πλάι της πλάκας: δοκιμή δεξιά / αριστερά
             plagies = [aktines.epifaneia(x - ay * s, y + ax * s, k.zmin) for s in (_PLAGIA_M, -_PLAGIA_M)]
-            yp = [p for p in plagies if p is not None]
+            yp = [q for q in plagies if q is not None]
             z = max(yp) if yp else None
         if z is not None:
             ap.append(z)

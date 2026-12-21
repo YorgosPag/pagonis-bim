@@ -17,7 +17,16 @@ from datetime import datetime
 from pathlib import Path, PurePosixPath
 from typing import Any
 
-from .eggrafi import arxeio, elegxos_url, epikyrosi, grapse
+from .eggrafi import (
+    EGKEKRIMENES_PIGES,
+    PLIROFORIAKO,
+    PLIROFORIAKOI_EKDOTES,
+    arxeio,
+    eidos,
+    elegxos_url,
+    epikyrosi,
+    grapse,
+)
 from .elegxos import Lipsi
 
 Wayback = Callable[[str], tuple[str | None, str | None]]
@@ -92,8 +101,10 @@ def _proelegxos(
         raise ValueError(aitia)
     kwdikos = str(meta.get("kwdikos", ""))
     lipseis = [(url_keimenou, "keimeno")] + ([(str(praxi.get("url", "")), "fek")] if "fek" in praxi else [])
+    # Πρώτο φίλτρο πριν από το δίκτυο· το ακριβές (ποιο host για ποιο είδος) το επιβάλλει η `epikyrosi` παρακάτω.
+    epitreptoi = EGKEKRIMENES_PIGES | (PLIROFORIAKOI_EKDOTES if eidos(meta) == PLIROFORIAKO else frozenset())
     for url, _ in lipseis:
-        if (aitia := elegxos_url(url)) is not None:
+        if (aitia := elegxos_url(url, epitreptoi)) is not None:
             raise ValueError(aitia)
     dokimi = [arxeio(url, b"\0", _antigrafo(url, onoma, kwdikos), wayback_sfalma="-") for url, onoma in lipseis]
     if "fek" in praxi:
@@ -131,7 +142,7 @@ def lipsi_eggrafis(
     wayback: Wayback,
     pote: datetime | None = None,
 ) -> tuple[Path, list[str]]:
-    """Φτιάχνει εγγραφή + αντίγραφα. `meta`: kwdikos, titlos, foreas, ekdosi, egkrisi_lipsis.
+    """Φτιάχνει εγγραφή + αντίγραφα. `meta`: kwdikos, titlos, foreas, ekdosi, egkrisi_lipsis [, eidos, simeiosi].
 
     `praxi`: ``{"fek": {arithmos, teuxos, imerominia}, "url": <et.gr>}`` ή ``{"den_fek": ..., "pou_vrethike": ...}``.
     Επιστρέφει (διαδρομή εγγραφής, μηνύματα για Wayback που απέτυχε). Σφάλμα ⇒ ValueError και τίποτα γραμμένο:

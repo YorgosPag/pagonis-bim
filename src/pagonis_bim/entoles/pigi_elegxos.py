@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import argparse
 import sys
+from functools import partial
 from pathlib import Path
 from typing import Any
 
+from ..pigi.eggrafi import PLIROFORIAKOI_EKDOTES
 from ..pigi.elegxos import elegxe_fakelo, lipsi_diktyou
 
 ONOMA = "pigi-elegxos"
@@ -26,7 +28,8 @@ def trexe(a: argparse.Namespace) -> int:
         print(f"✗ pigi-elegxos: δεν υπάρχει ο φάκελος {fakelos}", file=sys.stderr)
         return 2
     try:
-        kodikos, minymata = elegxe_fakelo(fakelos, lipsi_diktyou)
+        pliroforiaka = partial(lipsi_diktyou, epitreptoi=PLIROFORIAKOI_EKDOTES)
+        kodikos, minymata = elegxe_fakelo(fakelos, lipsi_diktyou, lipsi_pliroforiakon=pliroforiaka)
     except (OSError, ValueError) as e:
         print(f"✗ pigi-elegxos: {e}", file=sys.stderr)
         return 2

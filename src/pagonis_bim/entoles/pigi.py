@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import argparse
 import sys
+from functools import partial
 from pathlib import Path
 from typing import Any
 
-from ..pigi.elegxos import lipsi_diktyou
+from ..pigi.eggrafi import KANONISTIKO, PLIROFORIAKO, PLIROFORIAKOI_EKDOTES
+from ..pigi.elegxos import Lipsi, lipsi_diktyou
 from ..pigi.lipsi import lipsi_eggrafis, wayback_diktyou
 from .pigi_elegxos import PROEPILOGI
 
@@ -17,7 +19,9 @@ PERIGRAFI = "κατεβάζει επίσημο έγγραφο + πράξη ισ�
 
 def parser(sub: Any) -> argparse.ArgumentParser:
     p: argparse.ArgumentParser = sub.add_parser(ONOMA, help=PERIGRAFI)
-    p.add_argument("url", help="https διεύθυνση του πλήρους κειμένου στον φορέα (π.χ. web.tee.gr)")
+    p.add_argument(
+        "url", help="https διεύθυνση του πλήρους κειμένου στον φορέα (π.χ. web.tee.gr· pliroforiako: www.ea-etics.com)"
+    )
     p.add_argument("--kwdikos", required=True, help="π.χ. TOTEE-2412-86")
     p.add_argument("--titlos", required=True)
     p.add_argument("--foreas", required=True)
@@ -26,6 +30,13 @@ def parser(sub: Any) -> argparse.ArgumentParser:
     p.add_argument("--egkrisi-anafora", required=True, help="πού δόθηκε η έγκριση (π.χ. σχόλιο εισιτηρίου)")
     p.add_argument("--antigrafa", required=True, help="φάκελος αντιγράφων στα δεδομένα του γραφείου (ΕΚΤΟΣ git)")
     p.add_argument("--fakelos", default=str(PROEPILOGI), help="φάκελος εγγραφών (mitroo/piges)")
+    p.add_argument(
+        "--eidos",
+        choices=(KANONISTIKO, PLIROFORIAKO),
+        default=KANONISTIKO,
+        help="kanonistiko (προεπιλογή, βάση κανόνα) ή pliroforiako (οδηγός κλάδου, ποτέ βάση κανόνα· Κ-092 σημ. 9)",
+    )
+    p.add_argument("--simeiosi", help="ελεύθερη σημείωση στην εγγραφή")
     fek = p.add_argument_group("πράξη ισχύος: ή ΦΕΚ ή ρητά «δεν δημοσιεύθηκε»")
     fek.add_argument("--fek-url", help="https διεύθυνση του ΦΕΚ στο et.gr / search.et.gr")
     fek.add_argument("--fek-arithmos")
@@ -43,6 +54,10 @@ def trexe(a: argparse.Namespace) -> int:
         "ekdosi": a.ekdosi,
         "egkrisi_lipsis": {"apo": a.egkrisi_apo, "anafora": a.egkrisi_anafora},
     }
+    if a.eidos != KANONISTIKO:  # η κανονιστική εγγραφή μένει ίδια με πριν (χωρίς πεδίο = kanonistiko)
+        meta["eidos"] = a.eidos
+    if a.simeiosi:
+        meta["simeiosi"] = a.simeiosi
     fek = (a.fek_url, a.fek_arithmos, a.fek_teuxos, a.fek_imerominia)
     if all(fek) and not a.den_fek_pou:
         praxi: dict[str, Any] = {
@@ -54,6 +69,9 @@ def trexe(a: argparse.Namespace) -> int:
     else:
         print("✗ pigi: δώσε ή και τα τέσσερα --fek-* ή μόνο --den-fek-pou", file=sys.stderr)
         return 2
+    lipsi: Lipsi = lipsi_diktyou
+    if a.eidos == PLIROFORIAKO:
+        lipsi = partial(lipsi_diktyou, epitreptoi=PLIROFORIAKOI_EKDOTES)
     try:
         eggrafi, minymata = lipsi_eggrafis(
             meta=meta,
@@ -61,7 +79,7 @@ def trexe(a: argparse.Namespace) -> int:
             praxi=praxi,
             fakelos_eggrafon=Path(a.fakelos),
             fakelos_antigrafon=Path(a.antigrafa),
-            lipsi=lipsi_diktyou,
+            lipsi=lipsi,
             wayback=wayback_diktyou,
         )
     except (OSError, ValueError) as e:

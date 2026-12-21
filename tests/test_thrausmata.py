@@ -96,13 +96,32 @@ def test_grapse_kai_public(tmp_path: Path) -> None:
 
 def test_cli(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     ifc = _ifc(tmp_path)
-    assert main(["thrausmata", str(ifc), str(tmp_path / "o1")]) == 0
+    assert main(["thrausmata", str(ifc), str(tmp_path / "o1")]) == 1  # 1 = υπάρχουν ευρήματα
     assert "θραύσματα 4 · μικρά κομμάτια 1" in capsys.readouterr().out
-    assert main(["thrausmata", str(ifc), str(tmp_path / "o2")]) == 0
+    assert main(["thrausmata", str(ifc), str(tmp_path / "o2")]) == 1
     assert (tmp_path / "o1" / ARXEIO).read_bytes() == (tmp_path / "o2" / ARXEIO).read_bytes()
     prin = (tmp_path / "o1" / ARXEIO).read_bytes()
     assert main(["thrausmata", str(ifc), str(tmp_path / "o1")]) == 2  # υπάρχει ήδη: άρνηση
     assert "--force" in capsys.readouterr().err
     assert (tmp_path / "o1" / ARXEIO).read_bytes() == prin
-    assert main(["thrausmata", str(ifc), str(tmp_path / "o1"), "--force"]) == 0
+    assert main(["thrausmata", str(ifc), str(tmp_path / "o1"), "--force"]) == 1
+    kathari = ftiaxe(tmp_path / "kathari.ifc")  # μόνο ο τοίχος του mikro_ifc: κανένα εύρημα
+    assert main(["thrausmata", str(kathari), str(tmp_path / "o4")]) == 0
+    oxi_ifc = tmp_path / "oxi.ifc"
+    oxi_ifc.write_text("δεν είναι IFC", encoding="utf-8")
+    assert main(["thrausmata", str(oxi_ifc), str(tmp_path / "o5")]) == 2  # όχι traceback
+    assert "✗ thrausmata" in capsys.readouterr().err
+
+
+def test_exodos_pote_pano_stin_eisodo(tmp_path: Path) -> None:
+    fakelos = tmp_path / "f"
+    fakelos.mkdir()
+    ifc = fakelos / ARXEIO  # η είσοδος έχει το όνομα της αναφοράς, στον ίδιο φάκελο
+    ifc.write_bytes(_ifc(tmp_path).read_bytes())
+    prin = ifc.read_bytes()
+    ap = anichnefse(ifc)
+    for force in (False, True):
+        with pytest.raises(ValueError, match="ίδιο αρχείο"):
+            grapse(ap, fakelos, antikatastasi=force)
+    assert ifc.read_bytes() == prin
     assert main(["thrausmata", str(tmp_path / "den.ifc"), str(tmp_path / "o3")]) == 2

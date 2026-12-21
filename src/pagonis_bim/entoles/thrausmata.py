@@ -7,6 +7,8 @@ import sys
 from pathlib import Path
 from typing import Any
 
+import ifcopenshell
+
 from ..thrausmata import anichnefse, grapse
 
 ONOMA = "thrausmata"
@@ -25,7 +27,7 @@ def trexe(a: argparse.Namespace) -> int:
     try:
         apotelesma = anichnefse(Path(a.ifc))
         arxeio = grapse(apotelesma, Path(a.exodos), antikatastasi=a.force)
-    except (OSError, ValueError) as e:
+    except (OSError, ValueError, ifcopenshell.Error) as e:
         print(f"✗ thrausmata: {e}", file=sys.stderr)
         return 2
     s = apotelesma.anafora["synopsi"]
@@ -33,4 +35,4 @@ def trexe(a: argparse.Namespace) -> int:
         f"{arxeio.name}: στοιχεία {s['stoixeia_ifc']} · θραύσματα {s['thrausmata']} · "
         f"μικρά κομμάτια {s['mikra_kommatia']} · χωρίς γεωμετρία {s['xoris_geometria']} · {arxeio}"
     )
-    return 0
+    return 1 if s["thrausmata"] or s["mikra_kommatia"] else 0  # 1 = υπάρχουν ευρήματα για τον μελετητή

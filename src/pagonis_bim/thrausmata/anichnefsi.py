@@ -39,6 +39,7 @@ EXAIROUNTAI = ("IfcFeatureElement", "IfcVirtualElement")
 @dataclass(frozen=True)
 class Apotelesma:
     anafora: dict[str, Any]
+    ifc: Path | None = None  # η είσοδος: η έξοδος δεν γράφεται ποτέ πάνω της
 
     @property
     def periexomeno(self) -> bytes:
@@ -127,7 +128,7 @@ def anichnefse(ifc: Path) -> Apotelesma:
         },
         "stoixeia": stoixeia,
     }
-    return Apotelesma(anafora)
+    return Apotelesma(anafora, ifc)
 
 
 def grapse(apotelesma: Apotelesma, fakelos: Path, *, antikatastasi: bool = False) -> Path:
@@ -138,6 +139,11 @@ def grapse(apotelesma: Apotelesma, fakelos: Path, *, antikatastasi: bool = False
     if "public" in {p.lower() for p in fakelos.resolve().parts}:
         raise ValueError("ο φάκελος εξόδου δεν μπορεί να είναι μέσα σε «public»")
     p = fakelos / ARXEIO
+    sha = fakelos / f"{ARXEIO}.sha256"
+    if apotelesma.ifc is not None and apotelesma.ifc.exists():
+        for x in (p, sha):  # ούτε με --force: η είσοδος δεν αλλάζει ποτέ
+            if x.resolve() == apotelesma.ifc.resolve() or (x.exists() and x.samefile(apotelesma.ifc)):
+                raise ValueError(f"η έξοδος {x} είναι το ίδιο αρχείο με την είσοδο (η είσοδος δεν αλλάζει ποτέ)")
     if not antikatastasi:
         yparxoun = [x for x in (p, fakelos / f"{ARXEIO}.sha256") if x.exists()]
         if yparxoun:

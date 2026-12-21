@@ -38,6 +38,12 @@ def parser(sub: Any) -> argparse.ArgumentParser:
         help=f"κανονική έκφραση με μία ομάδα = αριθμός ορόφου (= όνομα ορόφου στο IFC)· προεπιλογή {PROTYPO_DXF}",
     )
     p.add_argument("--tre3imo", default=None, help="κωδικός τρεξίματος (προεπιλογή: ΤΡΕΞ-ημερομηνία-ώρα)")
+    p.add_argument(
+        "--nok",
+        action="store_true",
+        help="σύγκριση και των κατηγοριών ΝΟΚ (ημιυπαίθριοι, εξώστες, έρκερ, κλιμακοστάσιο)· πειραματικό, "
+        "χωρίς ισοτιμία με τον έλεγχο ΝΟΚ (ΣΥΜΦ-02)· χωρίς αυτό τα θέματά τους μένουν ως έχουν",
+    )
     p.add_argument("--force", action="store_true", help="αντικατάσταση υπάρχουσας εξόδου")
     return p
 
@@ -61,7 +67,14 @@ def trexe(a: argparse.Namespace) -> int:
         if yparxoun and not a.force:
             raise ValueError(f"υπάρχει ήδη {yparxoun[0]} (--force για αντικατάσταση)")
         apot = symfiliose(
-            dxf_fakelos, Path(a.ifc), mitroo, fakelos, orio=a.orio, protypo=a.dxf_protypo, tre3imo_id=a.tre3imo
+            dxf_fakelos,
+            Path(a.ifc),
+            mitroo,
+            fakelos,
+            orio=a.orio,
+            protypo=a.dxf_protypo,
+            tre3imo_id=a.tre3imo,
+            nok=a.nok,
         )
     except (OSError, ValueError, RuntimeError, ifcopenshell.Error) as e:
         print(f"✗ symfiliosi: {e}", file=sys.stderr)
@@ -70,6 +83,8 @@ def trexe(a: argparse.Namespace) -> int:
     print(
         f"{ARXEIO_MITROOU}: ευρήματα {s['evrimata']} · ξαναβρέθηκαν {s['vrethikan']} · νέα {s['nea']} · "
         f"επαληθεύτηκαν {s['epalitheftikan']} · εξαφανίστηκαν χωρίς απόφαση {s['exafanistikan_xoris_apofasi']} · "
-        f"εκτός ελέγχου {s['ektos_elegxou']} → {fakelos}"
+        f"εκτός ελέγχου {s['ektos_elegxou']} · ΝΟΚ "
+        + ("πειραματικά" if a.nok else f"αμετάβλητα {s['nok_amethikta']}")
+        + f" → {fakelos}"
     )
     return 0

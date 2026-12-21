@@ -24,6 +24,11 @@ KATASTASEIS = (EKKREMEI, APOFASISTIKE, DIORTHOTHIKE, EPALITHEFTIKE)
 SIMAIA_EXAFANISTIKE = "εξαφανίστηκε χωρίς απόφαση"
 SIMAIA_DIORTHOSI_VRETHIKE = "δηλώθηκε διορθωμένο αλλά βρέθηκε ξανά"
 SIMAIA_EPANEMFANISTIKE = "επανεμφανίστηκε μετά την επαλήθευση"
+PEIRAMATIKO = "πειραματικό (χωρίς ισοτιμία με τον έλεγχο ΝΟΚ)"
+
+# οικογένειες του ΝΟΚ: συγκρίνονται μόνο με `--nok` (ΣΥΜΦ-02: ισοτιμία με τον έλεγχο ΝΟΚ του γραφείου)
+OIKOGENEIES_NOK = frozenset({"imiypaithrios", "erker", "exostis", "klimakostasio"})
+OIKOGENEIES_OLES = frozenset({"tomi", *OIKOGENEIES_NOK})
 
 ANOXI_THESIS = 0.5  # μ.: ανοχή θέσης για την αντιστοίχιση ανά περιοχή
 RE_KODIKOS = re.compile(r"^ΔΙΑΦ-(\d{3,})$")
@@ -149,6 +154,7 @@ class Enimerosi:
     ektos_elegxou: list[str]
     simaies: dict[str, str]
     kodikoi: list[str] = field(default_factory=list)  # κωδικός ανά εύρημα (ίδια σειρά)
+    ektos_trexsimatos: list[str] = field(default_factory=list)  # οικογένεια που δεν συγκρίθηκε: μένει ως έχει
 
 
 def enimerose(
@@ -156,19 +162,28 @@ def enimerose(
     evrimata: list[dict[str, Any]],
     arxiki: dict[str, dict[str, Any]],
     tre3imo: dict[str, Any],
+    oikogeneies: frozenset[str] = OIKOGENEIES_OLES,
 ) -> Enimerosi:
-    """Νέο μητρώο (αντίγραφο) με τις μεταβάσεις του τρεξίματος. Το `mitroo` εισόδου δεν αλλάζει."""
+    """Νέο μητρώο (αντίγραφο) με τις μεταβάσεις του τρεξίματος. Το `mitroo` εισόδου δεν αλλάζει.
+
+    Θέματα οικογένειας εκτός `oikogeneies` (δεν συγκρίθηκε σε αυτό το τρέξιμο) περνούν αυτούσια: χωρίς σημαία,
+    χωρίς αλλαγή κατάστασης, και κανένα εύρημα δεν ταιριάζει μαζί τους."""
     neo = copy.deepcopy(mitroo)
     themata: list[dict[str, Any]] = neo.setdefault("diafores", [])
     tid = tre3imo["id"]
-    pianei = antistoixise(themata, evrimata, arxiki)
+    elegxomena = [th for th in themata if oikogeneia(th.get("katigoria", "")) in oikogeneies]
+    pianei = antistoixise(elegxomena, evrimata, arxiki)
     ana_id = {th["id"]: th for th in themata}
     vrethikan_ids = set(pianei.values())
     res = Enimerosi(neo, [], [], [], [], [], {})
 
     for th in themata:
+        oik = oikogeneia(th.get("katigoria", ""))
+        if oik is not None and oik not in oikogeneies:
+            res.ektos_trexsimatos.append(th["id"])
+            continue
         th.pop("simaia", None)
-        if oikogeneia(th.get("katigoria", "")) is None:
+        if oik is None:
             res.ektos_elegxou.append(th["id"])
             continue
         if th["id"] in vrethikan_ids:
@@ -187,6 +202,8 @@ def enimerose(
     for j, ev in enumerate(evrimata):
         thesi = {k: ev[k] for k in ("orofoi_n", "zoni", "gid", "x", "y") if k in ev}
         teleftaio = {"id": tid, "dwg": ev["dwg"], "montelo": ev["montelo"], "megethos": ev["megethos"]}
+        if ev.get("peiramatiko"):
+            teleftaio["peiramatiko"] = ev["peiramatiko"]
         if j in pianei:
             th = ana_id[pianei[j]]
             th.setdefault("thesi", thesi)
@@ -220,6 +237,7 @@ def enimerose(
                 "thesi": thesi,
                 "proti_emfanisi_tre3imo": tid,
                 "teleftaio_tre3imo": teleftaio,
+                **({"peiramatiko": ev["peiramatiko"]} if ev.get("peiramatiko") else {}),
             }
         )
         res.nea.append(kodikos)

@@ -180,7 +180,7 @@ def proto(tmp_path_factory: pytest.TempPathFactory) -> tuple[Path, Path, Path, A
     t = tmp_path_factory.mktemp("symf")
     dx, ifc = _senario(t / "a")
     mit = _mitroo(t / "mitroo.json")
-    a = symfiliose(dx, ifc, mit, t / "exodos1", tre3imo_id="Τ1", imerominia="2026-12-21")
+    a = symfiliose(dx, ifc, mit, t / "exodos1", tre3imo_id="Τ1", imerominia="2026-12-21", nok=True)
     return dx, ifc, t / "exodos1", a
 
 
@@ -206,6 +206,11 @@ def test_proto_trexsimo_evrimata(proto: tuple[Path, Path, Path, Any]) -> None:
     elegxe_mitroo(json.loads((ex / ARXEIO_MITROOU).read_text(encoding="utf-8")))
     md = (ex / ARXEIO_MD).read_text(encoding="utf-8")
     assert "Τρέξιμο **Τ1**" in md and "Πριν / μετά" in md
+    assert mitroo.PEIRAMATIKO in md
+    nok_ev = [e for e in a.anafora["evrimata"] if mitroo.oikogeneia(e["katigoria"]) in mitroo.OIKOGENEIES_NOK]
+    assert nok_ev and all(e["peiramatiko"] == mitroo.PEIRAMATIKO for e in nok_ev)
+    assert all("peiramatiko" not in e for e in a.anafora["evrimata"] if e not in nok_ev)
+    assert {th["id"] for th in a.mitroo["diafores"] if th.get("peiramatiko")} == {e["id"] for e in nok_ev}
     assert a.mitroo["tre3imata"][0]["piges"]["dwg"]["1ος"]["arxeio"] == "A-FP01_X.dxf"
 
 
@@ -227,7 +232,7 @@ def test_metavaseis_katastaseon(tmp_path: Path, proto: tuple[Path, Path, Path, A
     prin = eisodos.read_bytes()
 
     # 2ο τρέξιμο, ίδιο μοντέλο: ο «διορθωμένος» βρίσκεται ξανά, ο επαληθευμένος ξαναεμφανίζεται
-    b = symfiliose(dx, ifc, eisodos, tmp_path / "ex2", tre3imo_id="Τ2", imerominia="2026-12-21")
+    b = symfiliose(dx, ifc, eisodos, tmp_path / "ex2", tre3imo_id="Τ2", imerominia="2026-12-21", nok=True)
     assert eisodos.read_bytes() == prin  # το μητρώο εισόδου δεν αλλάζει
     nb = {th["id"]: th for th in b.mitroo["diafores"]}
     assert nb[eso["id"]]["simaia"] == mitroo.SIMAIA_DIORTHOSI_VRETHIKE
@@ -239,7 +244,7 @@ def test_metavaseis_katastaseon(tmp_path: Path, proto: tuple[Path, Path, Path, A
 
     # 3ο τρέξιμο, διορθωμένο μοντέλο: ΔΙΟΡΘΩΘΗΚΕ → ΕΠΑΛΗΘΕΥΤΗΚΕ, τα άλλα μόνο σημαία
     dx3, ifc3 = _senario(tmp_path / "c", diorthomeno=True)
-    c = symfiliose(dx3, ifc3, eisodos, tmp_path / "ex3", tre3imo_id="Τ3", imerominia="2026-12-22")
+    c = symfiliose(dx3, ifc3, eisodos, tmp_path / "ex3", tre3imo_id="Τ3", imerominia="2026-12-22", nok=True)
     nc = {th["id"]: th for th in c.mitroo["diafores"]}
     assert nc[eso["id"]]["katastasi"] == mitroo.EPALITHEFTIKE
     assert nc[eso["id"]]["epalitheftike_tre3imo"] == "Τ3"
@@ -252,6 +257,35 @@ def test_metavaseis_katastaseon(tmp_path: Path, proto: tuple[Path, Path, Path, A
     assert exo["id"] in c.anafora["exafanistikan_xoris_apofasi"]
     md = (tmp_path / "ex3" / ARXEIO_MD).read_text(encoding="utf-8")
     assert "## Σημαίες" in md and "## Επαληθεύτηκαν" in md
+
+
+def test_xoris_nok_ta_themata_nok_menoun_os_exoun(tmp_path: Path, proto: tuple[Path, Path, Path, Any]) -> None:
+    """Προεπιλογή (χωρίς `--nok`): καμία σύγκριση ΝΟΚ· τα θέματά τους περνούν αυτούσια, χωρίς σημαία ή νέο κωδικό."""
+    ex = proto[2]
+    themata = json.loads((ex / ARXEIO_MITROOU).read_text(encoding="utf-8"))["diafores"]
+    nok_ids = [th["id"] for th in themata if mitroo.oikogeneia(th["katigoria"]) in mitroo.OIKOGENEIES_NOK]
+    assert nok_ids
+    themata[[th["id"] for th in themata].index(nok_ids[0])].update(
+        katastasi=mitroo.APOFASISTIKE, apofasi="μένει ως έχει", simaia="παλιά σημαία", simeioseis=["σημείωση"]
+    )
+    themata.append({"id": "ΔΙΑΦ-090", "katigoria": "Έρκερ", "katastasi": mitroo.EKKREMEI, "simeioseis": []})
+    nok_ids.append("ΔΙΑΦ-090")
+    eisodos = _mitroo(tmp_path / "m.json", themata)
+    prin = {th["id"]: th for th in themata}
+
+    # διορθωμένο μοντέλο: με --nok τα θέματα ΝΟΚ θα «εξαφανίζονταν»· χωρίς αυτό μένουν ίδια
+    dx2, ifc2 = _senario(tmp_path / "d", diorthomeno=True)
+    b = symfiliose(dx2, ifc2, eisodos, tmp_path / "ex", tre3imo_id="Τ4", imerominia="2026-12-22")
+    meta = {th["id"]: th for th in b.mitroo["diafores"]}
+    for i in nok_ids:
+        assert meta[i] == prin[i]
+    s = b.anafora["tre3imo"]["synola"]
+    assert s["nok_amethikta"] == len(nok_ids) and b.anafora["nok_amethikta"] == nok_ids
+    assert b.anafora["tre3imo"]["nok"] is False
+    assert not set(nok_ids) & set(b.anafora["exafanistikan_xoris_apofasi"])
+    assert all(mitroo.oikogeneia(e["katigoria"]) == "tomi" for e in b.anafora["evrimata"])
+    assert all(mitroo.oikogeneia(meta[i]["katigoria"]) == "tomi" for i in b.anafora["nea"])
+    assert "δεν συγκρίθηκαν" in (tmp_path / "ex" / ARXEIO_MD).read_text(encoding="utf-8")
 
 
 # ---------------------------------------------------------------- εντολή
@@ -267,6 +301,9 @@ def test_entoli(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     assert main(args) == 2  # υπάρχει ήδη
     assert "--force" in capsys.readouterr().err
     assert main([*args, "--force"]) == 0
+    assert "ΝΟΚ αμετάβλητα" in capsys.readouterr().out
+    assert main([*args, "--force", "--nok"]) == 0
+    assert "ΝΟΚ πειραματικά" in capsys.readouterr().out
     # άρνηση: φάκελος public, φάκελος του μητρώου / των DXF, μητρώο που λείπει
     assert main(["symfiliosi", str(dx), str(ifc), str(mit), str(tmp_path / "public" / "x")]) == 2
     assert main(["symfiliosi", str(dx), str(ifc), str(mit), str(mit.parent)]) == 2

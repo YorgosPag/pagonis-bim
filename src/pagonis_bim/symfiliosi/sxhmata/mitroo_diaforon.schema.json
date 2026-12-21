@@ -34,6 +34,7 @@
         "epalitheftike_tre3imo": {"type": ["string", "null"]},
         "simeioseis": {"type": "array"},
         "simaia": {"type": "string"},
+        "peiramatiko": {"type": "string"},
         "thesi": {
           "type": "object",
           "properties": {

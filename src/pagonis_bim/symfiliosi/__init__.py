@@ -20,7 +20,7 @@ from . import dxf as dxfmod
 from . import ifc as ifcmod
 from .eikona import epikalypsi
 from .geometria import enosi, plaisio, stroggylo
-from .mitroo import diavase_arxiki, enimerose, metra
+from .mitroo import OIKOGENEIES_NOK, OIKOGENEIES_OLES, PEIRAMATIKO, diavase_arxiki, enimerose, metra, oikogeneia
 from .sygkrisi import Orofos, onoma_orofou, sygkrine
 
 ARXEIO_MITROOU = "mitroo_diaforon.json"
@@ -83,8 +83,11 @@ def symfiliose(
     tre3imo_id: str | None = None,
     imerominia: str | None = None,
     nimata: int | None = None,
+    nok: bool = False,
 ) -> Apotelesma:
-    """Τρέχει τη σύγκριση και γράφει νέο μητρώο, αναφορά και εικόνες στο `exodos`."""
+    """Τρέχει τη σύγκριση και γράφει νέο μητρώο, αναφορά και εικόνες στο `exodos`.
+
+    `nok`: συγκρίνει και τις κατηγορίες του ΝΟΚ (πειραματικά· χωρίς αυτό, τα θέματά τους μένουν ως έχουν)."""
     # ένα διάβασμα: το sha256 της αναφοράς είναι των ίδιων bytes που συγκρίθηκαν, ακόμη κι αν το αρχείο αλλάξει μετά
     mitroo_bytes = Path(mitroo_arxeio).read_bytes()
     mitroo = json.loads(mitroo_bytes.decode("utf-8"))
@@ -102,8 +105,12 @@ def symfiliose(
         z = model.orofoi[onoma]
         epomeno = next((x for x in z_ola if x > z + 0.5), z + 3.0)
         orofoi.append(Orofos(n, onoma, z, epomeno, dxfmod.diavase(p)))
-    apot = sygkrine(model, orofoi, plaisio(orio))
+    apot = sygkrine(model, orofoi, plaisio(orio), nok_energos=nok)
     evrimata = [d.dict() for d in apot.diafores]
+    for e in evrimata:
+        if oikogeneia(e["katigoria"]) in OIKOGENEIES_NOK:
+            e["peiramatiko"] = PEIRAMATIKO
+    oikogeneies = OIKOGENEIES_OLES if nok else OIKOGENEIES_OLES - OIKOGENEIES_NOK
 
     piges = {
         "ifc": {"arxeio": model.arxeio.name, "sha256": model.sha256},
@@ -117,8 +124,9 @@ def symfiliose(
         "piges": piges,
         "orio": list(orio) if orio else None,
         "synola": synola,
+        "nok": nok,
     }
-    en = enimerose(mitroo, evrimata, arxiki, tre3imo)
+    en = enimerose(mitroo, evrimata, arxiki, tre3imo, oikogeneies)
     synola.update(
         {
             "vrethikan": len(en.vrethikan),
@@ -126,6 +134,7 @@ def symfiliose(
             "epalitheftikan": len(en.epalitheftikan),
             "exafanistikan_xoris_apofasi": len(en.exafanistikan),
             "ektos_elegxou": len(en.ektos_elegxou),
+            "nok_amethikta": len(en.ektos_trexsimatos),
         }
     )
     elegxe_mitroo(en.mitroo)
@@ -153,6 +162,7 @@ def symfiliose(
         "epalitheftikan": en.epalitheftikan,
         "exafanistikan_xoris_apofasi": en.exafanistikan,
         "ektos_elegxou": en.ektos_elegxou,
+        "nok_amethikta": en.ektos_trexsimatos,
         "simaies": en.simaies,
         "evrimata": [{"id": k, **e} for k, e in zip(kodikoi, evrimata, strict=True)],
         "lepta_exoterika": apot.lepta_exoterika,
@@ -192,6 +202,12 @@ def _pinakas(prin: dict[str, int], meta: dict[str, int], titlos: str) -> list[st
     return grammes
 
 
+def _grammi_nok(nok: bool, amethikta: int) -> str:
+    if nok:
+        return f"- Κατηγορίες ΝΟΚ: **συγκρίθηκαν — {PEIRAMATIKO}**"
+    return f"- Κατηγορίες ΝΟΚ: δεν συγκρίθηκαν (χωρίς `--nok`)· τα θέματά τους μένουν ως έχουν: **{amethikta}**"
+
+
 def markdown(a: dict[str, Any]) -> str:
     """Η αναφορά σε μορφή markdown (ίδια δεδομένα με το JSON)."""
     t = a["tre3imo"]
@@ -213,6 +229,7 @@ def markdown(a: dict[str, Any]) -> str:
         f"- Επαληθεύτηκαν (ΔΙΟΡΘΩΘΗΚΕ → ΕΠΑΛΗΘΕΥΤΗΚΕ): **{s['epalitheftikan']}**",
         f"- Εξαφανίστηκαν χωρίς απόφαση (σημαία, όχι κλείσιμο): **{s['exafanistikan_xoris_apofasi']}**",
         f"- Εκτός αυτόματου ελέγχου (μένουν όπως είναι): **{s['ektos_elegxou']}**",
+        _grammi_nok(t.get("nok", False), s.get("nok_amethikta", 0)),
         "",
         "## Πριν / μετά",
         "",
@@ -232,10 +249,8 @@ def markdown(a: dict[str, Any]) -> str:
         "|---|---|---|---|---|---|",
     ]
     for e in a["evrimata"]:
-        g.append(
-            f"| {e['id']} | {', '.join(e['orofoi'])} | {e['katigoria']} | {e['dwg']} | {e['montelo']} "
-            f"| {e['megethos']} |"
-        )
+        kat = f"{e['katigoria']} *({e['peiramatiko']})*" if e.get("peiramatiko") else e["katigoria"]
+        g.append(f"| {e['id']} | {', '.join(e['orofoi'])} | {kat} | {e['dwg']} | {e['montelo']} | {e['megethos']} |")
     g += ["", "## Εικόνες", "", "DWG μαύρο (γέμισμα γκρι), μοντέλο κόκκινο, κωδικοί μπλε.", ""]
     g += [f"- `{x}`" for x in a["eikones"]]
     return "\n".join(g) + "\n"

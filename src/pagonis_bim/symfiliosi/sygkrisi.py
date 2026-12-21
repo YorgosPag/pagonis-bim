@@ -467,8 +467,9 @@ class ApotelesmaSygkrisis:
     lepta_exoterika: list[dict[str, Any]]
 
 
-def sygkrine(m: ModeloIfc, orofoi: list[Orofos], orio: Any) -> ApotelesmaSygkrisis:
-    """Όλες οι διαφορές DWG ↔ μοντέλου, ταξινομημένες ντετερμινιστικά."""
+def sygkrine(m: ModeloIfc, orofoi: list[Orofos], orio: Any, nok_energos: bool = False) -> ApotelesmaSygkrisis:
+    """Όλες οι διαφορές DWG ↔ μοντέλου, ταξινομημένες ντετερμινιστικά. Χωρίς `nok_energos` μόνο οι τομές
+    (τοίχοι, ανοίγματα, φέροντα)· οι ΝΟΚ υπολογίζονται πάντα (χρειάζεται το μικτό), αλλά δεν δίνουν ευρήματα."""
     omades: list[_Omada] = []
     diafores: list[Diafora] = []
     endiamesa: list[OrofosSygkrisis] = []
@@ -489,11 +490,12 @@ def sygkrine(m: ModeloIfc, orofoi: list[Orofos], orio: Any) -> ApotelesmaSygkris
         fakelos = enosi(g.buffer(2.0, join_style=MITRE).buffer(-2.0, join_style=MITRE) for g in nd.mikto)
         omades.extend(_tomi_orofou(o.n, d, mm, fakelos))
         endiamesa.append(OrofosSygkrisis(o.n, d["DW"], mm["MW"], d["OPN"], d["grammes"], mm["plaka"], nd, nm))
-        if me_ypaithria:
+        if nok_energos and me_ypaithria:
             diafores += _imiypaithrioi(o.n, nd, nm)
             diafores += _erker(o.n, nd, nm)
             diafores += _exostes(o.n, nd, nm)
-        diafores += _klimakostasio(o.n, nd, nm)
+        if nok_energos:
+            diafores += _klimakostasio(o.n, nd, nm)
 
     # όμοιες ομάδες σε διαδοχικούς ορόφους → ένα εύρημα με πολλούς ορόφους
     sygxoneysi: list[list[_Omada]] = []

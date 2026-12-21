@@ -21,6 +21,7 @@ toixoi   <μοντέλο.ifc> <νέο.ifc>                                      
 kagkela-keno <μοντέλο.ifc> <νέο.ifc> [--keno 0.04] [--force]           (ΚΑΓ-01 διόρθωση, γωνίες ΚΑΤ-01)
 marmara-kommatia <μοντέλο.ifc> <νέο.ifc> [--megisto-mikos 1.50] [--armos 0.003]   (ΚΑΤ-01 σημ. 2)
 ydrorroes <μοντέλο.ifc> <νέο.ifc> [--klisi 0.02] [--perithorio 0.01]                 (ΔΙΚ-01)
+meri <μοντέλο.ifc> <φάκελος εξόδου>                                                    (ΜΕΡΗ-01, μόνο αναφορά)
 ydrorroes-elegxos <μοντέλο.ifc> <φάκελος εξόδου> [--klisi 0.02] [--anatheorisi P04]  (ΔΙΚ-01, μόνο έλεγχος)
 sygkrisi <παλιό.ifc> <νέο.ifc> <φάκελος εξόδου>                                           (ΕΚΔ-01)
 limnasmata <μοντέλο.ifc> <φάκελος εξόδου> [--elaxisti-klisi %] [--anatheorisi P03]     (ΛΙΜ-01)
@@ -85,6 +86,8 @@ from .limnasmata import grapse as limnasmata_grapse
 from .marmara import ARMOS_M as MARMARA_ARMOS
 from .marmara import MEGISTO_MIKOS_M as MARMARA_MEGISTO
 from .marmara import kommatia as marmara_kommatia
+from .meri import anichnefse as meri_anichnefse
+from .meri import grapse as meri_grapse
 from .mitroo.apothiki import FAKELOS_PROEPILOGI as MITROO_PROEPILOGI
 from .mitroo.entoles import prosthese_entoles
 from .plakes import elegxos as plakes_elegxos
@@ -340,6 +343,18 @@ def _marmara(a: argparse.Namespace) -> int:
         f"{apotelesma.arxeio.name}: μάρμαρα {s['marmara']} · κόπηκαν {s['kopikan']} · κομμάτια {s['kommatia']} · "
         f"παράκαμψη {s['paraleipsi']} · αναφορά {anafora.name}"
     )
+    return 0
+
+
+def _meri(a: argparse.Namespace) -> int:
+    try:
+        apotelesma = meri_anichnefse(Path(a.ifc))
+        arxeio = meri_grapse(apotelesma, Path(a.exodos))
+    except (OSError, ValueError) as e:
+        print(f"✗ meri: {e}", file=sys.stderr)
+        return 2
+    s = apotelesma.anafora["synopsi"]
+    print(f"{arxeio.name}: στοιχεία {s['stoixeia']} · χώροι {s['xoroi']} · {s['katastaseis']} · {arxeio}")
     return 0
 
 
@@ -795,6 +810,10 @@ def kataskevi_parser() -> argparse.ArgumentParser:
     ep.add_argument("--orofos", help="όνομα ή GlobalId του ορόφου της κάτοψης (υποχρεωτικό με > 1 ορόφους)")
     ep.add_argument("--monada-dxf", choices=["mm", "cm", "m"], help="μονάδα του DXF, αν δεν τη λέει το $INSUNITS")
     ep.set_defaults(synartisi=_epipla)
+    me = sub.add_parser("meri", help="όψη/επίπεδο των IfcCovering και δάπεδο ανά IfcSpace: μόνο αναφορά (ΜΕΡΗ-01)")
+    me.add_argument("ifc", help="το μοντέλο (.ifc, μόνο ανάγνωση)")
+    me.add_argument("exodos", help="φάκελος εξόδου (meri.json + .sha256)")
+    me.set_defaults(synartisi=_meri)
     mk = sub.add_parser("marmara-kommatia", help="μάρμαρο ποδιάς σε κομμάτια κοπής με αρμούς και φάλτσα, σε νέο IFC")
     mk.add_argument("ifc", help="το μοντέλο (.ifc, μόνο ανάγνωση)")
     mk.add_argument("exodos", help="το νέο IFC (+ αναφορά <όνομα>.marmara_kommatia.json δίπλα)")

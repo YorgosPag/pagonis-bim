@@ -1,7 +1,9 @@
 """ΚΛΑΣΗ-01 (#130): προσθήκη `ifc`, `typos`, `goneas` στα features των GLB της σελίδας, από το IFC (Κ-099).
 
 Για κάθε feature με `gid`:
-- `ifc`    = κλάση IFC του στοιχείου (`IfcWall`, `IfcColumn`, …)·
+- `ifc`    = `Κλάση.PredefinedType` του στοιχείου, όπως τη γράφει ο παραγωγός των GLB
+  (`vendor/claude_bim/ifc_se_montelo3d.py`): `IfcWall.STANDARD`, `IfcSlab.NOTDEFINED`, `IfcSpace.INTERNAL`· σκέτη
+  κλάση (`IfcBuildingElementProxy`) μόνο όταν το PredefinedType λείπει ή είναι κενό·
 - `typos`  = όνομα του IfcTypeObject (IfcRelDefinesByType), αλλιώς `ObjectType`, αλλιώς "" ·
 - `goneas` = GlobalId του γονέα στο IfcRelAggregates (όλο ↔ μέρος), μόνο αν ο γονέας δεν είναι χωρικό στοιχείο
   (όροφος, κτίριο, …)· αλλιώς null.
@@ -97,8 +99,9 @@ def pliroforia(model: Any) -> dict[str, Pliroforia]:
         typos = (t.Name if t is not None else None) or getattr(e, "ObjectType", None) or ""
         g = ifcopenshell.util.element.get_aggregate(e)
         goneas = g.GlobalId if g is not None and not _xoriko(g) else None
+        # ακριβώς όπως ο παραγωγός (vendor/claude_bim/ifc_se_montelo3d.py): και το NOTDEFINED γράφεται
         pre = getattr(e, "PredefinedType", None)
-        klasi = f"{e.is_a()}.{pre}" if pre and pre != "NOTDEFINED" else e.is_a()
+        klasi = e.is_a() + ("." + pre if pre else "")
         apo[e.GlobalId] = (klasi, str(typos), goneas)
     return apo
 

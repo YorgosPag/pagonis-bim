@@ -13,11 +13,12 @@ import ifcopenshell.api.project
 import ifcopenshell.api.root
 import ifcopenshell.api.spatial
 import ifcopenshell.api.unit
+import numpy as np
 import pytest
 
 from pagonis_bim.cli import main
 from pagonis_bim.ydrorroes import diorthosi, elegxos
-from pagonis_bim.ydrorroes.elegxos import ARXEIO, _z_edafous, epikyrosi, grapse, md_bytes
+from pagonis_bim.ydrorroes.elegxos import ARXEIO, _meli_koufomatos, _z_edafous, epikyrosi, grapse, md_bytes
 from test_ydrorroes import KATAKORYFO, ORIZONTIO, _klasiko, ftiaxe
 
 
@@ -246,3 +247,83 @@ def test_edafos_me_ypogeio(tmp_path: Path) -> None:
         o = ifcopenshell.api.root.create_entity(f, ifc_class="IfcBuildingStorey", name=onoma)
         o.Elevation = z
     assert _z_edafous(f) == 0.0
+
+
+def test_ydrorroi_mprosta_se_anoigma(tmp_path: Path) -> None:
+    """ΥΔΡ-02 (#186): κατακόρυφη (x 1,44–1,56, y ±0,03, z −3,0…−1,6) μπροστά από παράθυρο / πόρτα."""
+    kato = (1.44, -0.03, -3.0, 1.56, 0.03, -1.6)
+    for onoma, klasi, kouti, anamenetai in (
+        ("parathyro", "IfcWindow", (1.0, 0.10, -2.5, 2.2, 0.16, -1.0), True),  # 7 εκ. πίσω από τον σωλήνα
+        ("porta", "IfcDoor", (0.9, -0.40, -3.2, 1.8, -0.34, -1.0), True),  # από την άλλη πλευρά
+        ("dipla", "IfcWindow", (1.60, 0.10, -2.5, 2.6, 0.16, -1.0), False),  # το πλάτος ξεκινά 4 εκ. μετά
+        ("makria", "IfcWindow", (1.0, 0.80, -2.5, 2.2, 0.86, -1.0), False),  # 0,77 μ. από τον σωλήνα
+        ("psila", "IfcWindow", (1.0, 0.10, -1.0, 2.2, 0.16, 0.5), False),  # πάνω από το κομμάτι
+        ("mesa", "IfcWindow", (1.30, -0.15, -2.5, 1.70, 0.15, -1.0), True),  # ο σωλήνας μέσα στο κούφωμα: απόσταση 0
+    ):
+        d = tmp_path / onoma
+        d.mkdir()
+        a = elegxos(ftiaxe(d, {"Ydr_V1": [kato]}, koufomata={"K1": (klasi, kouti)}))
+        ev = [x for x in a.dedomena["euremata"] if x["kodikos"] == "DIK-ANOIGMA"]
+        assert bool(ev) is anamenetai, onoma
+        if ev:
+            assert ev[0]["varytita"] == "proeidopoiisi" and ev[0]["onomata"] == ["Ydr_V1", "K1"]
+            assert ("πόρτα" in ev[0]["perigrafi"]) is (klasi == "IfcDoor")
+        assert a.dedomena["parametroi"]["bathos_mprosta_anoigmatos_m"] == 0.5
+        epikyrosi(a.dedomena)
+
+
+def test_anoigma_apostasi(tmp_path: Path) -> None:
+    kato = (1.44, -0.03, -3.0, 1.56, 0.03, -1.6)
+    a = elegxos(
+        ftiaxe(tmp_path, {"Ydr_V1": [kato]}, koufomata={"K1": ("IfcWindow", (1.0, 0.13, -2.5, 2.2, 0.19, -1.0))})
+    )
+    (ev,) = [x for x in a.dedomena["euremata"] if x["kodikos"] == "DIK-ANOIGMA"]
+    assert ev["apostasi_m"] == pytest.approx(0.10, abs=1e-3)  # παρειά σωλήνα 0,03 → παράθυρο 0,13
+
+
+def test_anoigma_syntheto_kai_pollaplo(tmp_path: Path) -> None:
+    """Κούφωμα χωρίς γεωμετρία μετρά με τα μέρη του· ένα πλέγμα με πόρτες σε δύο όψεις (βάθος > 1 μ.) παρακάμπτεται."""
+    kato = (1.44, -0.03, -3.0, 1.56, 0.03, -1.6)
+    d = tmp_path / "s"
+    d.mkdir()
+    meri = [
+        (1.0, 0.10, -2.5, 1.05, 0.16, -1.0),
+        (2.15, 0.10, -2.5, 2.2, 0.16, -1.0),
+        (1.05, 0.12, -2.5, 2.15, 0.14, -1.0),
+    ]
+    a = elegxos(ftiaxe(d, {"Ydr_V1": [kato]}, syntheta={"Syntheto": ("IfcWindow", meri)}))
+    (ev,) = [x for x in a.dedomena["euremata"] if x["kodikos"] == "DIK-ANOIGMA"]
+    assert ev["onomata"] == ["Ydr_V1", "Syntheto"] and ev["apostasi_m"] == pytest.approx(0.07, abs=1e-3)
+    d = tmp_path / "p"
+    d.mkdir()
+    poll = [(1.0, 0.10, -2.5, 2.2, 0.16, -1.0), (1.0, 3.0, -2.5, 2.2, 3.06, -1.0)]
+    a = elegxos(ftiaxe(d, {"Ydr_V1": [kato]}, koufomata={"Portes": ("IfcDoor", poll)}))
+    assert not [x for x in a.dedomena["euremata"] if x["kodikos"] == "DIK-ANOIGMA"]
+    assert [(x["onoma"], x["aitia"]) for x in a.dedomena["parakampsi"]] == [("Portes", "KOUFOMA-POLLAPLO")]
+    assert a.dedomena["parametroi"]["megisto_bathos_koufomatos_m"] == 1.0
+
+    # σύνθετο κούφωμα: μέρη με αρχή τοποθέτησης (0, 0)· μακριά από κάθε κατακόρυφη δεν πλεγματοποιείται
+    f = ifcopenshell.open(str(tmp_path / "s" / "ydr.ifc"))
+    (syn,) = f.by_type("IfcWindow")
+    assert len(_meli_koufomatos(syn, np.array([[1.5, 0.0]]), 1.0) or []) == 3
+    assert _meli_koufomatos(syn, np.array([[2.6, 0.0]]), 1.0) is None  # > 0,50 + 2,00 μ.
+    assert _meli_koufomatos(syn, np.empty((0, 2)), 1.0) is None
+
+
+def test_anoigma_tzami_kai_kasa(tmp_path: Path) -> None:
+    """Σύνθετο κούφωμα με υαλοπίνακα: μετρά ο υαλοπίνακας (όχι τα πλαίσια) + 10 εκ. κάσα ανά πλευρά."""
+    kato = (1.44, -0.03, -3.0, 1.56, 0.03, -1.6)
+    f = ifcopenshell.open(str(ftiaxe(tmp_path, {"Ydr_V1": [kato]}, syntheta={"S": ("IfcWindow", [_TZAMI, _KASA])})))
+    (syn,) = f.by_type("IfcWindow")
+    meros = f.by_type("IfcMember")[0]
+    ifcopenshell.api.root.reassign_class(f, product=meros, ifc_class="IfcPlate")
+    (plaka,) = f.by_type("IfcPlate")
+    assert [m.Name for m in _meli_koufomatos(syn, np.array([[1.5, 0.0]]), 1.0) or []] == [plaka.Name]
+    f.write(str(tmp_path / "t.ifc"))
+    a = elegxos(tmp_path / "t.ifc")
+    assert a.dedomena["parametroi"]["platos_kasas_m"] == 0.1
+    assert [x["kodikos"] for x in a.dedomena["euremata"] if x["kodikos"] == "DIK-ANOIGMA"] == ["DIK-ANOIGMA"]
+
+
+_TZAMI = (1.62, 0.10, -2.5, 2.2, 0.16, -1.0)  # ο υαλοπίνακας ξεκινά 6 εκ. μετά τον σωλήνα· με την κάσα τον καλύπτει
+_KASA = (3.0, 0.10, -2.5, 3.1, 0.16, -1.0)  # πλαίσιο μακριά (δεν μετρά όταν υπάρχει υαλοπίνακας)

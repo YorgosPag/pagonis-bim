@@ -378,3 +378,27 @@ def test_eidos_apo_ton_typo(tmp_path: Path) -> None:
     assert g["meri"] == {"IfcMember.POST": 1}
     assert "KAG-KOUPASTI" in _evr(g)
     assert "KAG-YPSOS" not in _evr(g)
+
+
+def test_aktines_perioxi_idio_apotelesma() -> None:
+    """#118: το φίλτρο περιοχής κρατά μόνο τα τρίγωνα κοντά στο κάγκελο και δίνει ίδια επιφάνεια με όλα τα τρίγωνα."""
+    import numpy as np
+
+    from pagonis_bim.kagkela.elegxos import _Aktines
+
+    def plaka(x0: float, y0: float, z: float) -> tuple[Any, Any]:
+        v = np.array([[x0, y0, z], [x0 + 3, y0, z], [x0 + 3, y0 + 3, z], [x0, y0 + 3, z]], dtype=float)
+        return v, np.array([[0, 1, 2], [0, 2, 3]], dtype=np.int64)
+
+    kontini = plaka(0.0, 0.0, 0.0)
+    makrini = plaka(100.0, 100.0, 0.0)  # άλλο κτίριο
+    psili = plaka(0.0, 0.0, 3.0)  # άλλος όροφος, πάνω από το κάγκελο
+    vathia = plaka(0.0, 0.0, -2.0)  # πολύ βαθύτερα από 0,50 μ.
+    ola = _Aktines([kontini, makrini, psili, vathia])
+    assert len(ola.tri) == 8
+    kouti = ola.perioxi(0.5, 0.5, 2.5, 0.5, 0.07 - 0.5, 0.07 + 0.002)
+    assert len(kouti.tri) == 2
+    for x, y in ((0.5, 0.5), (2.5, 0.5), (1.0, 0.45)):
+        assert kouti.epifaneia(x, y, 0.07) == ola.epifaneia(x, y, 0.07) == pytest.approx(0.0)
+    assert _Aktines([]).perioxi(0, 0, 1, 1, 0, 1).tri.shape == (0, 3, 3)
+    assert _Aktines([]).epifaneia(0.0, 0.0, 0.0) is None

@@ -75,8 +75,9 @@ def ftiaxe(
     marmaro: bool = True,
     eidos: str = "GUARDRAIL",
     domi: Callable[[Any, Any, Any], None] | None = None,
+    ekdosi: str = "IFC4X3",
 ) -> Path:
-    f = ifcopenshell.api.project.create_file(version="IFC4X3")
+    f = ifcopenshell.api.project.create_file(version=ekdosi)
     ergo = ifcopenshell.api.root.create_entity(f, ifc_class="IfcProject", name="KAG")
     ifcopenshell.api.unit.assign_unit(f, length={"is_metric": True, "raw": "METERS"})
     model = ifcopenshell.api.context.add_context(f, context_type="Model")
@@ -143,12 +144,12 @@ def test_koupasti_skalas_xoris_orio_asfaleias(tmp_path: Path) -> None:
     koutia = kagkelo(z_panw=0.95, z_kato=0.18, vima=0.15)
     g = elegxos(ftiaxe(tmp_path, {"K1": koutia}, eidos="HANDRAIL")).dedomena["kagkela"][0]
     assert "KAG-KOUPASTI" in _evr(g)
-    assert not {"KAG-YPSOS", "KAG-KATO-MEGALO", "KAG-KENO-RAVDON", "KAG-SKALI"} & _evr(g)
+    assert not {"KAG-YPSOS", "KAG-KATO-DIETHNES", "KAG-KENO-RAVDON", "KAG-SKALI"} & _evr(g)
     assert not {e["kodikos"] for e in g["evrimata"] if e["varytita"] == "sfalma"}
     # ίδια γεωμετρία ως GUARDRAIL: τα σφάλματα παραμένουν
     (tmp_path / "g").mkdir()
     d = _ena(tmp_path / "g", koutia)
-    assert {"KAG-YPSOS", "KAG-KATO-MEGALO", "KAG-KENO-RAVDON"} <= _evr(d)
+    assert {"KAG-YPSOS", "KAG-KATO-DIETHNES", "KAG-KENO-RAVDON"} <= _evr(d)
     assert "KAG-KOUPASTI" not in _evr(d)
 
 
@@ -185,13 +186,19 @@ def test_kato_rabdos_akoumpa_sto_marmaro(tmp_path: Path) -> None:
 
 
 def test_kato_keno_megalo(tmp_path: Path) -> None:
-    g = _ena(tmp_path, kagkelo(z_kato=0.18))
-    assert g["kato_keno_max_m"] == pytest.approx(0.15)
+    g = _ena(tmp_path, kagkelo(z_kato=0.30))
+    assert g["kato_keno_max_m"] == pytest.approx(0.27)
     assert "KAG-KATO-MEGALO" in _evr(g)
 
 
+def test_kato_keno_diethnes_proeidopoiisi(tmp_path: Path) -> None:
+    g = _ena(tmp_path, kagkelo(z_kato=0.18))
+    assert g["kato_keno_max_m"] == pytest.approx(0.15)
+    assert "KAG-KATO-DIETHNES" in _evr(g) and "KAG-KATO-MEGALO" not in _evr(g)
+
+
 def test_kato_keno_ektos_systasis(tmp_path: Path) -> None:
-    g = _ena(tmp_path, kagkelo(z_kato=0.05))
+    g = _ena(tmp_path, kagkelo(z_kato=0.015))
     assert "KAG-KATO-SYSTASI" in _evr(g)
     assert not {"KAG-KATO-AKOUMPA", "KAG-KATO-MEGALO"} & _evr(g)
 
@@ -334,3 +341,40 @@ def test_cli(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     assert main(["kagkela", str(tmp_path / "den_yparxei.ifc"), str(tmp_path / "ex")]) == 2
     with pytest.raises(FileNotFoundError):
         elegxos(tmp_path / "den_yparxei.ifc")
+
+
+def test_ifc4_domika_ifcbuildingelement(tmp_path: Path) -> None:
+    """IFC4 (όχι 4.3): η πλάκα και το μάρμαρο βρίσκονται μέσω IfcBuildingElement· ίδια μέτρηση με το IFC4X3."""
+    g = _ena(tmp_path, kagkelo(), ekdosi="IFC4")
+    assert g["epifaneia_z_m"] == pytest.approx(0.03)
+    assert g["kato_keno_min_m"] == pytest.approx(0.04)
+
+
+def test_md_anafores_se_lista(tmp_path: Path) -> None:
+    a = elegxos(ftiaxe(tmp_path, {}))
+    keimeno = md_bytes(a).decode("utf-8")
+    assert "\n- KAG-XORIS: το IFC δεν έχει IfcRailing\n" in keimeno
+
+
+def test_eidos_apo_ton_typo(tmp_path: Path) -> None:
+    """Το PredefinedType του IfcRailingType ισχύει (το assign_type το μηδενίζει στο στοιχείο): HANDRAIL και POST."""
+
+    def domi(f: Any, r: Any, soma: Any) -> None:
+        typos = ifcopenshell.api.root.create_entity(f, ifc_class="IfcRailingType", name="Κ", predefined_type="HANDRAIL")
+        ifcopenshell.api.type.assign_type(f, related_objects=[r], relating_type=typos)
+        m = ifcopenshell.api.root.create_entity(f, ifc_class="IfcMember", name="P")
+        mtypos = ifcopenshell.api.root.create_entity(
+            f, ifc_class="IfcMemberType", name="Ορθοστάτης", predefined_type="POST"
+        )
+        ifcopenshell.api.type.assign_type(f, related_objects=[m], relating_type=mtypos)
+        ifcopenshell.api.aggregate.assign_object(f, products=[m], relating_object=r)
+
+    koutia = kagkelo(z_panw=0.95, z_kato=0.18, vima=0.15)
+    ifc = ftiaxe(tmp_path, {"K1": koutia}, domi=domi)
+    r = ifcopenshell.open(str(ifc)).by_type("IfcRailing")[0]
+    assert r.PredefinedType is None  # η αιτία του λάθους: η τιμή μένει μόνο στον τύπο
+    g = elegxos(ifc).dedomena["kagkela"][0]
+    assert g["predefined_type"] == "HANDRAIL"
+    assert g["meri"] == {"IfcMember.POST": 1}
+    assert "KAG-KOUPASTI" in _evr(g)
+    assert "KAG-YPSOS" not in _evr(g)

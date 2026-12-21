@@ -1,5 +1,6 @@
 """ΤΟΜ-02.1: τομή IFC σε DXF — γεωμετρία από το ifcopenshell.geom (συντεταγμένες κόσμου, αφαίρεση ανοιγμάτων),
 τομή τριγώνων με numpy, κλειστά πολύγωνα με shapely, layers Κ-036, γέμισμα από την κατηγορία υλικού, στάθμες ορόφων.
+ΤΟΜ-02.2: ό,τι φαίνεται πίσω από την τομή, μέσα στο βάθος, με αφαίρεση κρυμμένων γραμμών (`piso`, A-SECT-MBND).
 
 Έξοδος (σχήμα `sxhmata/tomi_apotelesma.schema.json`): tomi_<όνομα>.dxf · .svg · .json · .json.sha256.
 Ίδιο IFC + ίδιος ορισμός ⇒ ίδια bytes (σταθερή σειρά, καμία ώρα εκτέλεσης).
@@ -10,6 +11,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 from collections import Counter
 from functools import cache
 from importlib import resources
@@ -24,15 +26,19 @@ from jsonschema import Draft202012Validator
 from ..dedomena3d.stathmes import mideniki_stathmi, orofoi_kosmou
 from . import geometria as geo
 from . import pinakas as pk
+from . import piso
 from .ekdosi import NARROW, Zichnos, dxf_bytes, pachos, svg_bytes
 from .orismos import Orismos, pigi_bytes, se_bytes
 
-EKDOSI_SXHMATOS = 1
-PROSARMOGEAS = "pagonis_bim.tomi 1.0"
+EKDOSI_SXHMATOS = 2
+PROSARMOGEAS = "pagonis_bim.tomi 2.0"
 SXHMA = "tomi_apotelesma.schema.json"
 LAYER_STAXMIS = "A-ANNO-ELEV"
 LAYER_AGNOSTOU = "A-ANNO-UNKN-"
 _APAGOREYMENOS_FAKELOS = "public"
+ANATHEORISI_PROEPILOGI = "P01"
+KATASTASI = "S0"  # ISO 19650: εργασίας· αλλάζει μόνο με έγκριση του Γιώργου (όχι από αυτή την εντολή)
+_ANATHEORISI = re.compile(r"P[0-9]{2}")
 
 
 @cache
@@ -84,9 +90,16 @@ def _pigi_ifc(ifc: Path) -> dict[str, Any]:
     return pigi_bytes(ifc.read_bytes(), ifc.name)
 
 
-def tome(ifc: Path, orismos: Orismos, pigi_orismou: dict[str, Any] | None = None) -> Apotelesma:
+def tome(
+    ifc: Path,
+    orismos: Orismos,
+    pigi_orismou: dict[str, Any] | None = None,
+    anatheorisi: str = ANATHEORISI_PROEPILOGI,
+) -> Apotelesma:
     """Κάνει την τομή. FileNotFoundError / ValueError για λάθη εισόδου."""
     pachos(NARROW, orismos.klimaka)  # κλίμακα χωρίς πάχη γραμμών ⇒ ValueError πριν από κάθε δουλειά
+    if not _ANATHEORISI.fullmatch(anatheorisi):
+        raise ValueError(f"αναθεώρηση «{anatheorisi}»: δεκτή μόνο P01 … P99 (κατάσταση {KATASTASI}, ISO 19650)")
     ifc = Path(ifc)
     if not ifc.is_file():
         raise FileNotFoundError(f"δεν υπάρχει το IFC: {ifc}")
@@ -185,6 +198,9 @@ def tome(ifc: Path, orismos: Orismos, pigi_orismou: dict[str, Any] | None = None
             "emvado_tomis_m2": round(emvado, 6),
         }
 
+    akmes = piso.grammes_piso(f, stoixeia_proc, loc, n, orismos.vathos, [p for _l, _g, p in z.grammes], orismos.oria)
+    z.akmes.extend((piso.LAYER, g) for g in akmes)
+
     staxmes_dedomena: list[dict[str, Any]] = []
     if z.grammes:
         bs = [p.bounds for _, _, p in z.grammes]
@@ -244,6 +260,8 @@ def tome(ifc: Path, orismos: Orismos, pigi_orismou: dict[str, Any] | None = None
         layers.setdefault(layer, {"grammes": 0, "gemismata": 0, "keimena": 0})["gemismata"] += 1
     for layer, _x, _y, _t in z.keimena:
         layers.setdefault(layer, {"grammes": 0, "gemismata": 0, "keimena": 0})["keimena"] += 1
+    for layer, _a in z.akmes:
+        layers.setdefault(layer, {"grammes": 0, "gemismata": 0, "keimena": 0})["grammes"] += 1
     agnosta = {
         k: {"sto_montelo": agnosta_montelo[k], "tememena": agnosta_tememena.get(k, 0)} for k in sorted(agnosta_montelo)
     }
@@ -257,6 +275,13 @@ def tome(ifc: Path, orismos: Orismos, pigi_orismou: dict[str, Any] | None = None
         "pigi_ifc": _pigi_ifc(ifc),
         "pigi_orismou": pigi_orismou or pigi_bytes(orismos.bytes(), None),
         "orismos": orismos.se_dict(),
+        "katastasi": {"kodikos": KATASTASI, "anatheorisi": anatheorisi},
+        "piso": {
+            "layer": piso.LAYER,
+            "vathos_m": orismos.vathos,
+            "grammes": len(akmes),
+            "mikos_m": round(sum(g.length for g in akmes), 6),
+        },
         "exodos": {
             "dxf": {"onoma": basi + ".dxf", "bytes": len(dxf), "sha256": hashlib.sha256(dxf).hexdigest()},
             "svg": {"onoma": basi + ".svg", "bytes": len(svg), "sha256": hashlib.sha256(svg).hexdigest()},

@@ -13,10 +13,15 @@ PGH_C4D.Layer_C4D του περιέχει λέξη του LEXEIS_MONOSIS (`einai
   τομή των περιβαλλόντων κουτιών, έλεγχος «μέσα» με ισοτιμία τομών ακτίνας).
 - THKE-SYMPIPTOUSA (προειδοποίηση): όψη μόνωσης στο ίδιο επίπεδο (≤ ANOXI_EPIPEDOU_M) και με ίδια φορά κάθετης με
   όψη άλλου στοιχείου, με κοινό εμβαδό > ANOXI_EMVADOU_M2 (z-fighting). Αντίθετες κάθετες = κανονική επαφή.
+- THKE-FETA (σφάλμα): στοιχείο μόνωσης με ισοδύναμο πάχος 2V/A < ELAXISTO_PAXOS_M (V με το θεώρημα της απόκλισης,
+  A το εμβαδό της επιφάνειας· για φύλλο ≈ το πάχος του): λεπτή φέτα από κοπή ή άχρηστο υπόλειμμα.
+- THKE-SYGKROUSI (σφάλμα): στοιχείο μόνωσης με κοινό όγκο > ANOXI_OGKOU_M3 με άλλο στοιχείο που δεν είναι μόνωση
+  (σκληρή σύγκρουση: θερμοπρόσοψη μέσα σε διακοσμητικό, μόνωση μέσα στο σκυρόδεμα). Ίδιος πυρήνας όγκου με το
+  THKE-EPIKALYPSI. Επαφή χωρίς κοινό όγκο δεν μετρά.
 
 Όρια φάσης 1: πλάκα κελύφους χωρίς καθόλου μόνωση από κάτω δεν αναγνωρίζεται (θέλει IfcSpace / θερμαινόμενους
 χώρους, επόμενη φάση)· εξώστης χωρίς IsExternal=True με λωρίδα μόνωσης μετρά ως πλάκα κελύφους· μέτωπα πλακών,
-τοίχοι, επιπεδότητα ETICS, φέτες, διπλά PGH_ID και πρόβολοι δεν ελέγχονται ακόμη. Τα στερεά πρέπει να είναι κλειστά.
+τοίχοι, επιπεδότητα ETICS, διπλά PGH_ID και πρόβολοι δεν ελέγχονται ακόμη. Τα στερεά πρέπει να είναι κλειστά.
 Ίδιο IFC ⇒ ίδια bytes (σταθερή σειρά, στρογγύλεμα στο χιλιοστό, καμία ώρα εκτέλεσης).
 """
 
@@ -54,6 +59,7 @@ VIMA_ANIXNEYSIS_M = 0.50  # αραιότερο πλέγμα για την ανα
 AKTINA_M = 0.30  # μέγιστη απόσταση μόνωσης κατά την κάθετη
 ANOXI_EMVADOU_M2 = 0.01
 ANOXI_OGKOU_M3 = 1e-5  # 10 cm³
+ELAXISTO_PAXOS_M = 0.01  # φέτα: ισοδύναμο πάχος κάτω από 1 εκ. (προσθήκη του Γιώργου στο #90, 19/12/2026)
 ANOXI_EPIPEDOU_M = 0.001
 VIMA_OGKOU_M = 0.02
 LEXEIS_MONOSIS = ("ΘΕΡΜΟΠΡΟΣΟΨ", "ΘΕΡΜΟΜΟΝΩΣ", "ΜΟΝΩΣ", "ΠΕΤΡΟΒΑΜΒΑΚ", "INSULATION", "ETICS", "EPS", "XPS")
@@ -63,7 +69,7 @@ _TAIRIASMA = re.compile(
 )
 _FERONTA = ("IfcBeam", "IfcColumn", "IfcSlab")
 _STEREA = ("IfcBeam", "IfcColumn", "IfcSlab", "IfcWall", "IfcFooting", "IfcMember", "IfcPlate", "IfcPile", "IfcRoof")
-KODIKOI = ("THKE-KENO", "THKE-EPIKALYPSI", "THKE-SYMPIPTOUSA")
+KODIKOI = ("THKE-KENO", "THKE-EPIKALYPSI", "THKE-SYGKROUSI", "THKE-FETA", "THKE-SYMPIPTOUSA")
 _APAGOREYMENOS_FAKELOS = "public"
 _EPS = 1e-3  # μετατόπιση της αρχής της ακτίνας από την όψη
 _KELI_M = 2.0  # πλακίδια χώρου για το προφιλτράρισμα
@@ -350,36 +356,103 @@ def _keno(
     return evrimata, deigmata_ola
 
 
+def koinos_ogkos(a: Stoixeio, b: Stoixeio) -> tuple[float, Pinakas | None]:
+    """Κοινός όγκος δύο κλειστών στερεών (m³) και κέντρο του: κέντρα κελιών πλέγματος (≤ VIMA_OGKOU_M, ≤ 25 ανά
+    άξονα) στην τομή των κουτιών, έλεγχος «μέσα» με ισοτιμία τομών. Κουτιά που απλώς ακουμπούν ⇒ (0, None)."""
+    kk = np.maximum(a.kato, b.kato)
+    pp = np.minimum(a.pano, b.pano)
+    if not np.all(pp - kk > ANOXI_EPIPEDOU_M):
+        return 0.0, None
+    plithos = np.clip(np.ceil((pp - kk) / VIMA_OGKOU_M), 1, 25).astype(np.int64)
+    axones = [kk[x] + (np.arange(plithos[x]) + 0.5) * (pp[x] - kk[x]) / plithos[x] for x in range(3)]
+    simeia = np.stack(np.meshgrid(*axones, indexing="ij"), axis=-1).reshape(-1, 3)
+    koina = (mesa_se(simeia, [a]) >= 0) & (mesa_se(simeia, [b]) >= 0)
+    if not koina.any():
+        return 0.0, None
+    return float(koina.mean() * np.prod(pp - kk)), np.asarray(simeia[koina].mean(axis=0), dtype=np.float64)
+
+
+def _ogkos_evrima(kodikos: str, a: Stoixeio, b: Stoixeio, keimeno: str) -> dict[str, Any] | None:
+    ogkos, kentro = koinos_ogkos(a, b)
+    if ogkos <= ANOXI_OGKOU_M3 or kentro is None:
+        return None
+    return {
+        "kodikos": kodikos,
+        "global_ids": [a.kleidi, b.kleidi],
+        "thesi_m": _thesi(kentro),
+        "emvado_m2": None,
+        "ogkos_m3": round(ogkos, 6),
+        "keimeno": keimeno.format(cm3=ogkos * 1e6),
+    }
+
+
 def _epikalypsi(monoseis: list[Stoixeio]) -> list[dict[str, Any]]:
     ap: list[dict[str, Any]] = []
-    if len(monoseis) < 2:
+    for i, a in enumerate(monoseis):
+        for b in monoseis[i + 1 :]:
+            keimeno = "δύο στερεά μόνωσης με κοινό όγκο {cm3:.0f} cm³ (διπλή ή επικαλυπτόμενη μόνωση)"
+            e = _ogkos_evrima("THKE-EPIKALYPSI", a, b, keimeno)
+            if e is not None:
+                ap.append(e)
+    return ap
+
+
+def _sygkrousi(st: list[Stoixeio], monoseis: list[Stoixeio]) -> list[dict[str, Any]]:
+    """Μόνωση ∩ στοιχείο που δεν είναι μόνωση, με κοινό όγκο > ANOXI_OGKOU_M3 (σκληρή σύγκρουση)."""
+    ap: list[dict[str, Any]] = []
+    # μόνο κλειστά στερεά (ο έλεγχος «μέσα» με ισοτιμία δεν ισχύει σε πόρτες, σωλήνες, ανοιχτά πλέγματα)
+    ypopsifia = [x for x in st if x.stereo and not x.monosi]
+    if not ypopsifia or not monoseis:
         return ap
-    kato = np.array([s.kato for s in monoseis])
-    pano = np.array([s.pano for s in monoseis])
-    for i in range(len(monoseis)):
-        k = np.maximum(kato[i], kato[i + 1 :])
-        p = np.minimum(pano[i], pano[i + 1 :])
-        for j in np.nonzero(np.all(p - k > ANOXI_EPIPEDOU_M, axis=1))[0]:
-            kk, pp = k[j], p[j]
-            plithos = np.clip(np.ceil((pp - kk) / VIMA_OGKOU_M), 1, 25).astype(np.int64)
-            axones = [kk[a] + (np.arange(plithos[a]) + 0.5) * (pp[a] - kk[a]) / plithos[a] for a in range(3)]
-            simeia = np.stack(np.meshgrid(*axones, indexing="ij"), axis=-1).reshape(-1, 3)
-            a, b = monoseis[i], monoseis[i + 1 + j]
-            koina = (mesa_se(simeia, [a]) >= 0) & (mesa_se(simeia, [b]) >= 0)
-            ogkos = float(koina.mean() * np.prod(pp - kk))
-            if ogkos > ANOXI_OGKOU_M3:
-                ap.append(
-                    {
-                        "kodikos": "THKE-EPIKALYPSI",
-                        "global_ids": [a.kleidi, b.kleidi],
-                        "thesi_m": _thesi(simeia[koina].mean(axis=0)),
-                        "emvado_m2": None,
-                        "ogkos_m3": round(ogkos, 6),
-                        "keimeno": (
-                            f"δύο στερεά μόνωσης με κοινό όγκο {ogkos * 1e6:.0f} cm³ (διπλή ή επικαλυπτόμενη μόνωση)"
-                        ),
-                    }
-                )
+    kato = np.stack([x.kato for x in ypopsifia])
+    pano = np.stack([x.pano for x in ypopsifia])
+    for mon in monoseis:
+        # διανυσματικό φίλτρο AABB: μόνο όσα τα κουτιά τους επικαλύπτονται πέρα από την ανοχή
+        epikalyptei = np.all(np.minimum(pano, mon.pano) - np.maximum(kato, mon.kato) > ANOXI_EPIPEDOU_M, axis=1)
+        for k in np.flatnonzero(epikalyptei):
+            allo = ypopsifia[int(k)]
+            e = _ogkos_evrima(
+                "THKE-SYGKROUSI",
+                mon,
+                allo,
+                "η μόνωση μοιράζεται όγκο {cm3:.0f} cm³ με άλλο στοιχείο (σκληρή σύγκρουση· η μόνωση μένει συνεχής "
+                "πίσω από το στοιχείο, που ξεκινά από την τελική της επιφάνεια)",
+            )
+            if e is not None:
+                ap.append(e)
+    return ap
+
+
+def isodynamo_paxos(tri: Pinakas) -> float:
+    """2V/A: για φύλλο ≈ το πάχος του (V με το θεώρημα της απόκλισης, A το εμβαδό όλων των όψεων)."""
+    _, emv = _kathetoi(tri)
+    a = float(emv.sum())
+    if a <= 0:
+        return 0.0
+    v = abs(float(np.einsum("ij,ij->i", tri[:, 0], np.cross(tri[:, 1], tri[:, 2])).sum()) / 6)
+    return 2 * v / a
+
+
+def _feta(monoseis: list[Stoixeio]) -> list[dict[str, Any]]:
+    ap: list[dict[str, Any]] = []
+    for mon in monoseis:
+        paxos = isodynamo_paxos(mon.tri)
+        if paxos < ELAXISTO_PAXOS_M:
+            _, emv = _kathetoi(mon.tri)
+            kentra = mon.tri.mean(axis=1)
+            ap.append(
+                {
+                    "kodikos": "THKE-FETA",
+                    "global_ids": [mon.kleidi],
+                    "thesi_m": _thesi((kentra * emv[:, None]).sum(axis=0) / max(float(emv.sum()), 1e-12)),
+                    "emvado_m2": round(float(emv.sum()) / 2, 3),
+                    "ogkos_m3": None,
+                    "keimeno": (
+                        f"φέτα μόνωσης: ισοδύναμο πάχος {paxos * 1000:.1f} χιλ. < {ELAXISTO_PAXOS_M * 1000:.0f} χιλ. "
+                        "(υπόλειμμα κοπής ή διπλή γραμμή)"
+                    ),
+                }
+            )
     return ap
 
 
@@ -450,7 +523,8 @@ def elegxos(st: list[Stoixeio]) -> tuple[list[dict[str, Any]], dict[str, int]]:
     deigmata_kel = 0
     if keluphos:
         evrimata, deigmata_kel = _keno(st, keluphos, monoseis, tri_mon)
-    evrimata = evrimata + _epikalypsi(monoseis) + _sympiptousa(st, monoseis)
+    evrimata = evrimata + _epikalypsi(monoseis) + _sygkrousi(st, monoseis) + _feta(monoseis)
+    evrimata += _sympiptousa(st, monoseis)
     evrimata.sort(key=lambda e: (KODIKOI.index(e["kodikos"]), e["global_ids"], e["thesi_m"]))
     metrites = {
         "stoixeia": len(st),
@@ -607,6 +681,7 @@ def exagogi(ifc: Path, anatheorisi: str | None = None) -> Apotelesma:
             "anoxi_emvadou_m2": ANOXI_EMVADOU_M2,
             "anoxi_ogkou_m3": ANOXI_OGKOU_M3,
             "anoxi_epipedou_m": ANOXI_EPIPEDOU_M,
+            "elaxisto_paxos_m": ELAXISTO_PAXOS_M,
             "lexeis_monosis": list(LEXEIS_MONOSIS),
         },
         "synopsi": {

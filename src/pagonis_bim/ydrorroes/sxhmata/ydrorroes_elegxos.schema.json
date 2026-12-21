@@ -1,0 +1,116 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "ΔΙΚ-01: έλεγχος υδρορροών και σχαρών εξώστη",
+ "type": "object",
+ "additionalProperties": false,
+ "required": ["ekdosi_sxhmatos", "prosarmogeas", "pigi_ifc", "parametroi", "sxares", "orizontia", "euremata", "parakampsi", "synolo"],
+ "properties": {
+  "ekdosi_sxhmatos": {"const": 1},
+  "prosarmogeas": {"type": "string"},
+  "pigi_ifc": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": ["arxeio", "bytes", "md5", "sha256", "sxhma", "anatheorisi"],
+   "properties": {
+    "arxeio": {"type": "string"},
+    "bytes": {"type": "integer", "minimum": 0},
+    "md5": {"type": "string", "pattern": "^[0-9a-f]{32}$"},
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "sxhma": {"type": "string"},
+    "anatheorisi": {"type": ["string", "null"]}
+   }
+  },
+  "parametroi": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": ["elaxisti_klisi", "pigi_klisis", "anoxi_epafis_m", "esoxi_gonias_m", "pigi_diastolis"],
+   "properties": {
+    "elaxisti_klisi": {"type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 0.2},
+    "pigi_klisis": {"type": "string"},
+    "anoxi_epafis_m": {"type": "number"},
+    "esoxi_gonias_m": {"type": "number"},
+    "pigi_diastolis": {"type": "string"}
+   }
+  },
+  "sxares": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["global_id", "onoma", "orofos", "ydrorroi", "apostasi_katopsi_m", "epafi_me_solina", "syndedemeni", "diadromi", "systima"],
+    "properties": {
+     "global_id": {"type": "string"},
+     "onoma": {"type": ["string", "null"]},
+     "orofos": {"type": "string"},
+     "ydrorroi": {"type": ["string", "null"]},
+     "apostasi_katopsi_m": {"type": ["number", "null"], "minimum": 0},
+     "epafi_me_solina": {"type": "boolean"},
+     "syndedemeni": {"type": "boolean"},
+     "diadromi": {"type": "array", "items": {"type": "string"}},
+     "systima": {"type": ["string", "null"]}
+    }
+   }
+  },
+  "orizontia": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["global_id", "onoma", "klisi_pct", "pros_katakoryfi", "mikos_m", "entos"],
+    "properties": {
+     "global_id": {"type": "string"},
+     "onoma": {"type": ["string", "null"]},
+     "klisi_pct": {"type": "number", "minimum": 0},
+     "pros_katakoryfi": {"type": ["boolean", "null"]},
+     "mikos_m": {"type": "number", "minimum": 0},
+     "entos": {"type": "boolean"}
+    }
+   }
+  },
+  "euremata": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": ["kodikos", "varytita", "stoixeia", "onomata", "perigrafi"],
+    "properties": {
+     "kodikos": {"enum": ["DIK-ASYNDETO", "DIK-SYSTIMA", "DIK-GONIA", "DIK-ENOSI", "DIK-KLISI", "DIK-PLAKA", "DIK-DIASTOLI", "DIK-STILI-KENO", "DIK-STILI-AKRO"]},
+     "varytita": {"enum": ["sfalma", "proeidopoiisi"]},
+     "stoixeia": {"type": "array", "items": {"type": "string"}},
+     "onomata": {"type": "array", "items": {"type": "string"}},
+     "perigrafi": {"type": "string"},
+     "gonia_moires": {"type": "number"},
+     "klisi_pct": {"type": "number"},
+     "z_m": {"type": "array", "items": {"type": "number"}},
+     "kenos_m": {"type": "number", "minimum": 0},
+     "kato_z_m": {"type": "number"},
+     "orofos": {"type": "string"}
+    },
+    "additionalProperties": false
+   }
+  },
+  "parakampsi": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["global_id", "onoma", "aitia"],
+    "properties": {"global_id": {"type": "string"}, "onoma": {"type": ["string", "null"]}, "aitia": {"type": "string"}}
+   }
+  },
+  "synolo": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": ["sxares", "syndedemenes", "tmimata", "exartimata", "sfalmata", "proeidopoiiseis", "ana_kodiko", "apotelesma"],
+   "properties": {
+    "sxares": {"type": "integer", "minimum": 0},
+    "syndedemenes": {"type": "integer", "minimum": 0},
+    "tmimata": {"type": "integer", "minimum": 0},
+    "exartimata": {"type": "integer", "minimum": 0},
+    "sfalmata": {"type": "integer", "minimum": 0},
+    "proeidopoiiseis": {"type": "integer", "minimum": 0},
+    "ana_kodiko": {"type": "object", "additionalProperties": {"type": "integer", "minimum": 1}},
+    "apotelesma": {"enum": ["NAI", "OXI"]}
+   }
+  }
+ }
+}

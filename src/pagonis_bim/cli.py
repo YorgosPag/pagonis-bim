@@ -23,6 +23,8 @@ ydrorroes <μοντέλο.ifc> <νέο.ifc> [--klisi 0.02] [--perithorio 0.01]  
 ydrorroes-elegxos <μοντέλο.ifc> <φάκελος εξόδου> [--klisi 0.02] [--anatheorisi P04]  (ΔΙΚ-01, μόνο έλεγχος)
 sygkrisi <παλιό.ifc> <νέο.ifc> <φάκελος εξόδου>                                           (ΕΚΔ-01)
 limnasmata <μοντέλο.ifc> <φάκελος εξόδου> [--elaxisti-klisi %] [--anatheorisi P03]     (ΛΙΜ-01)
+epipla   <κάτοψη.dxf> <μοντέλο.ifc> <φάκελος εξόδου> [--orofos ΟΝΟΜΑ] [--monada-dxf mm|cm|m]          (ΕΠΙΠ-01)
+tomi     <μοντέλο.ifc> (<ορισμός.json> | --axonas x|y --thesi μ --fora +|- --vathos μ) <φάκελος εξόδου>  (ΤΟΜ-02.1)
 katalogos-kopis <μοντέλο.ifc> <φάκελος εξόδου> [--anatheorisi P04]                   (ΚΑΤ-01 σημ. 3)
 fora     <μοντέλο.ifc|.glb> [--diorthosi <νέο.ifc>] [--anafora <αναφορά.json>]           (ΦΟΡΑ-01)
 tomi     <μοντέλο.ifc> (<ορισμός.json> | --axonas x|y --thesi μ --fora +|- --vathos μ) <φάκελος εξόδου>
@@ -43,6 +45,7 @@ from pathlib import Path
 from .dedomena3d import INDEX, exagogi, grapse
 from .emvada import exagogi as emvada_exagogi
 from .emvada import grapse as emvada_grapse
+from .epipla import epipla as epipla_ektelesi
 from .exostes import diorthosi as exostes_diorthosi
 from .exostes import exagogi as exostes_exagogi
 from .exostes import grapse as exostes_grapse
@@ -307,6 +310,25 @@ def _marmara(a: argparse.Namespace) -> int:
     print(
         f"{apotelesma.arxeio.name}: μάρμαρα {s['marmara']} · κόπηκαν {s['kopikan']} · κομμάτια {s['kommatia']} · "
         f"παράκαμψη {s['paraleipsi']} · αναφορά {anafora.name}"
+    )
+    return 0
+
+
+def _epipla(a: argparse.Namespace) -> int:
+    try:
+        apotelesma = epipla_ektelesi(Path(a.dxf), Path(a.ifc), Path(a.exodos), orofos=a.orofos, monada_dxf=a.monada_dxf)
+    except (OSError, ValueError) as e:
+        print(f"✗ epipla: {e}", file=sys.stderr)
+        return 2
+    anafora = apotelesma.arxeio.with_name("epipla.json")
+    anafora.write_bytes(apotelesma.periexomeno)
+    d = apotelesma.anafora
+    for xoros, plithi in d["ana_xoro"].items():
+        print(f"χώρος {xoros}: " + " · ".join(f"{k} {n}" for k, n in plithi.items()))
+    agnosta = ", ".join(f"{a['block']} ×{a['plithos']}" for a in d["agnosta"]) or "κανένα"
+    print(
+        f"{apotelesma.arxeio.name}: έπιπλα {len(d['epipla'])} (χωρίς χώρο {len(d['xoris_xoro'])}) · "
+        f"φρεάτια {len(d['freatia'])} · άγνωστα blocks: {agnosta} · αναφορά {anafora.name}"
     )
     return 0
 
@@ -721,6 +743,13 @@ def kataskevi_parser() -> argparse.ArgumentParser:
     tx.add_argument("ifc", help="το μοντέλο (.ifc, μόνο ανάγνωση)")
     tx.add_argument("exodos", help="το νέο IFC (+ αναφορά <όνομα>.toixoi.json δίπλα)")
     tx.set_defaults(synartisi=_toixoi)
+    ep = sub.add_parser("epipla", help="έπιπλα και φρεάτια της προμελέτης (DXF) → νέο IFC, ένδειξη PROTASI (ΕΠΙΠ-01)")
+    ep.add_argument("dxf", help="η κάτοψη (.dxf, μόνο ανάγνωση)")
+    ep.add_argument("ifc", help="το μοντέλο (.ifc, μόνο ανάγνωση)")
+    ep.add_argument("exodos", help="φάκελος εξόδου: <όνομα>_epipla.ifc + epipla.json (ποτέ κάτω από public)")
+    ep.add_argument("--orofos", help="όνομα ή GlobalId του ορόφου της κάτοψης (υποχρεωτικό με > 1 ορόφους)")
+    ep.add_argument("--monada-dxf", choices=["mm", "cm", "m"], help="μονάδα του DXF, αν δεν τη λέει το $INSUNITS")
+    ep.set_defaults(synartisi=_epipla)
     mk = sub.add_parser("marmara-kommatia", help="μάρμαρο ποδιάς σε κομμάτια κοπής με αρμούς και φάλτσα, σε νέο IFC")
     mk.add_argument("ifc", help="το μοντέλο (.ifc, μόνο ανάγνωση)")
     mk.add_argument("exodos", help="το νέο IFC (+ αναφορά <όνομα>.marmara_kommatia.json δίπλα)")

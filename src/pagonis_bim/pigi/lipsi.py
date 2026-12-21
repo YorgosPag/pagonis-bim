@@ -48,16 +48,61 @@ def _epektasi(url: str) -> str:
     return kataliksi if re.fullmatch(r"\.[a-z0-9]{1,5}", kataliksi) else ".bin"
 
 
-def _arxeio(
-    url: str, onoma: str, kwdikos: str, lipsi: Lipsi, wayback: Wayback, pote: datetime | None
-) -> tuple[dict[str, Any], bytes]:
-    if (aitia := elegxos_url(url)) is not None:
+def elegxos_fakelou_antigrafon(fakelos: Path) -> str | None:
+    """None αν ο φάκελος αντιγράφων είναι εκτός κάθε repository git και εκτός «public» (τα αντίγραφα δεν μπαίνουν
+    ποτέ στο git ούτε δημοσιεύονται)."""
+    pliris = fakelos.resolve()
+    if any(meros.lower() == "public" for meros in pliris.parts):
+        return f"--antigrafa {fakelos}: όχι κάτω από «public»"
+    repo = Path(__file__).resolve().parents[3]
+    for goneas in (pliris, *pliris.parents):
+        if goneas == repo or (goneas / ".git").exists():
+            return f"--antigrafa {fakelos}: όχι μέσα σε repository ({goneas})· τα αντίγραφα μένουν εκτός git"
+    return None
+
+
+def _antigrafo(url: str, onoma: str, kwdikos: str) -> str:
+    return f"piges/{kwdikos}/{onoma}{_epektasi(url)}"
+
+
+def _proelegxos(
+    meta: dict[str, Any], url_keimenou: str, praxi: dict[str, Any], fakelos_eggrafon: Path, fakelos_antigrafon: Path
+) -> list[tuple[str, str]]:
+    """Όλοι οι έλεγχοι που δεν χρειάζονται δίκτυο, ΠΡΙΝ από κάθε λήψη και Save Page Now.
+
+    Η εγγραφή επικυρώνεται ολόκληρη με δοκιμαστικά αρχεία (σχήμα: μοτίβο kwdikos, πεδία ΦΕΚ· φορέας του κειμένου,
+    Εθνικό Τυπογραφείο για την πράξη). Επιστρέφει [(url, σχετική διαδρομή αντιγράφου)] αφού ελέγξει ότι κανένας
+    προορισμός (εγγραφή ή αντίγραφο) δεν υπάρχει ήδη.
+    """
+    if (aitia := elegxos_fakelou_antigrafon(fakelos_antigrafon)) is not None:
         raise ValueError(aitia)
+    kwdikos = str(meta.get("kwdikos", ""))
+    lipseis = [(url_keimenou, "keimeno")] + ([(str(praxi.get("url", "")), "fek")] if "fek" in praxi else [])
+    for url, _ in lipseis:
+        if (aitia := elegxos_url(url)) is not None:
+            raise ValueError(aitia)
+    dokimi = [arxeio(url, b"\0", _antigrafo(url, onoma, kwdikos), wayback_sfalma="-") for url, onoma in lipseis]
+    if "fek" in praxi:
+        praxi_isxyos: dict[str, Any] = {"fek": praxi["fek"], "arxeio": dokimi[1]}
+    else:
+        praxi_isxyos = {"den_fek": praxi.get("den_fek"), "pou_vrethike": praxi.get("pou_vrethike")}
+    if sfalmata := epikyrosi({**meta, "keimeno": dokimi[0], "praxi_isxyos": praxi_isxyos, "elegxoi": []}):
+        raise ValueError("μη έγκυρη εγγραφή:\n" + "\n".join(sfalmata))
+    if (fakelos_eggrafon / f"{kwdikos}.json").exists():
+        raise ValueError(f"{kwdikos}: η εγγραφή υπάρχει ήδη (νέα έκδοση = νέος κωδικός)")
+    antigrafa = [(url, a["antigrafo"]) for (url, _), a in zip(lipseis, dokimi, strict=True)]
+    if yparxoun := [s for _, s in antigrafa if (fakelos_antigrafon / s).exists()]:
+        raise ValueError(f"το αντίγραφο υπάρχει ήδη: {fakelos_antigrafon / yparxoun[0]} (δεν αντικαθίσταται ποτέ)")
+    return antigrafa
+
+
+def _arxeio(
+    url: str, antigrafo: str, lipsi: Lipsi, wayback: Wayback, pote: datetime | None
+) -> tuple[dict[str, Any], bytes]:
     dedomena = lipsi(url)
     if dedomena is None:
         raise ValueError(f"{url}: η λήψη απέτυχε (ή ξεπερνά το όριο μεγέθους)")
     wb, sfalma = wayback(url)
-    antigrafo = f"piges/{kwdikos}/{onoma}{_epektasi(url)}"
     return arxeio(url, dedomena, antigrafo, pote, wayback=wb, wayback_sfalma=sfalma), dedomena
 
 
@@ -75,28 +120,36 @@ def lipsi_eggrafis(
     """Φτιάχνει εγγραφή + αντίγραφα. `meta`: kwdikos, titlos, foreas, ekdosi, egkrisi_lipsis.
 
     `praxi`: ``{"fek": {arithmos, teuxos, imerominia}, "url": <et.gr>}`` ή ``{"den_fek": ..., "pou_vrethike": ...}``.
-    Επιστρέφει (διαδρομή εγγραφής, μηνύματα για Wayback που απέτυχε). ValueError χωρίς να γραφτεί τίποτα.
+    Επιστρέφει (διαδρομή εγγραφής, μηνύματα για Wayback που απέτυχε). Σφάλμα ⇒ ValueError και τίποτα γραμμένο:
+    οι έλεγχοι χωρίς δίκτυο γίνονται πριν από κάθε λήψη, κανένας προορισμός δεν πρέπει να υπάρχει, και αν αποτύχει
+    η εγγραφή σβήνονται τα αντίγραφα που μόλις γράφτηκαν.
     """
-    kwdikos = meta["kwdikos"]
-    if (fakelos_eggrafon / f"{kwdikos}.json").exists():
-        raise ValueError(f"{kwdikos}: η εγγραφή υπάρχει ήδη (νέα έκδοση = νέος κωδικός)")
-    keimeno, dedomena_k = _arxeio(url_keimenou, "keimeno", kwdikos, lipsi, wayback, pote)
-    antigrafa = [(keimeno["antigrafo"], dedomena_k)]
-    arxeia = [keimeno]
+    antigrafa = _proelegxos(meta, url_keimenou, praxi, fakelos_eggrafon, fakelos_antigrafon)
+    arxeia: list[dict[str, Any]] = []
+    dedomena: list[bytes] = []
+    for url, sxetiko in antigrafa:
+        a, d = _arxeio(url, sxetiko, lipsi, wayback, pote)
+        arxeia.append(a)
+        dedomena.append(d)
     if "fek" in praxi:
-        arx, dedomena_f = _arxeio(praxi["url"], "fek", kwdikos, lipsi, wayback, pote)
-        praxi_isxyos: dict[str, Any] = {"fek": praxi["fek"], "arxeio": arx}
-        antigrafa.append((arx["antigrafo"], dedomena_f))
-        arxeia.append(arx)
+        praxi_isxyos: dict[str, Any] = {"fek": praxi["fek"], "arxeio": arxeia[1]}
     else:
         praxi_isxyos = {"den_fek": praxi["den_fek"], "pou_vrethike": praxi["pou_vrethike"]}
-    eggrafi = {**meta, "keimeno": keimeno, "praxi_isxyos": praxi_isxyos, "elegxoi": []}
+    eggrafi = {**meta, "keimeno": arxeia[0], "praxi_isxyos": praxi_isxyos, "elegxoi": []}
     if sfalmata := epikyrosi(eggrafi):
         raise ValueError("μη έγκυρη εγγραφή:\n" + "\n".join(sfalmata))
-    for sxetiko, dedomena in antigrafa:
-        proorismos = fakelos_antigrafon / sxetiko
-        proorismos.parent.mkdir(parents=True, exist_ok=True)
-        with proorismos.open("xb") as f:  # υπάρχον αντίγραφο δεν αντικαθίσταται ποτέ
-            f.write(dedomena)
+    grammena: list[Path] = []
+    try:
+        for a, d in zip(arxeia, dedomena, strict=True):
+            proorismos = fakelos_antigrafon / a["antigrafo"]
+            proorismos.parent.mkdir(parents=True, exist_ok=True)
+            with proorismos.open("xb") as f:  # υπάρχον αντίγραφο δεν αντικαθίσταται ποτέ
+                grammena.append(proorismos)
+                f.write(d)
+        stoxos = grapse(eggrafi, fakelos_eggrafon)
+    except BaseException:
+        for g in grammena:  # σφάλμα ⇒ τίποτα γραμμένο
+            g.unlink(missing_ok=True)
+        raise
     minymata = [f"Wayback απέτυχε: {a['url']} · {a['wayback']['sfalma']}" for a in arxeia if "sfalma" in a["wayback"]]
-    return grapse(eggrafi, fakelos_eggrafon), minymata
+    return stoxos, minymata

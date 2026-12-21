@@ -76,6 +76,7 @@ def ftiaxe(
     eidos: str = "GUARDRAIL",
     domi: Callable[[Any, Any, Any], None] | None = None,
     ekdosi: str = "IFC4X3",
+    toixoi: dict[str, list[Kouti]] | None = None,
 ) -> Path:
     f = ifcopenshell.api.project.create_file(version=ekdosi)
     ergo = ifcopenshell.api.root.create_entity(f, ifc_class="IfcProject", name="KAG")
@@ -102,6 +103,8 @@ def ftiaxe(
     stoixeio("IfcSlab", "Plaka", [(-1.0, -1.0, -0.2, 5.0, 2.0, 0.0)], predefined_type="FLOOR")
     if marmaro:
         stoixeio("IfcCovering", "Marmaro", [(-1.0, 1.85, 0.0, 5.0, 2.0, 0.03)], predefined_type="COPING")
+    for onoma, koutia in (toixoi or {}).items():
+        stoixeio("IfcWall", onoma, koutia)
     for onoma, koutia in kagkela.items():
         r = stoixeio("IfcRailing", onoma, koutia, predefined_type=eidos)
         if domi is not None:
@@ -510,3 +513,117 @@ def test_cli_ola_ta_domika(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -
     assert main(["kagkela", str(p), str(tmp_path / "b"), "--ola-ta-domika"]) == 0
     out = capsys.readouterr().out.splitlines()
     assert out[0].split("sha256 ")[1].split()[0] == out[1].split("sha256 ")[1].split()[0]
+
+
+def _akri(
+    tmp_path: Path, toixoi: dict[str, list[Kouti]], kagkela: dict[str, list[Kouti]] | None = None, kodikos: str = "KENO"
+) -> list[str]:
+    d = elegxos(ftiaxe(tmp_path, kagkela or {"K1": kagkelo()}, toixoi=toixoi)).dedomena
+    return [e["keimeno"] for g in d["kagkela"] for e in g["evrimata"] if e["kodikos"] == f"KAG-AKRI-{kodikos}"]
+
+
+# Στο kagkelo() κουπαστή και κάτω ράβδος φτάνουν ως x = 0, η πρώτη ράβδος είναι στο x = 0,05 και η τελευταία
+# τελειώνει στο x = 2,862· το κενό στη φέτα των ράβδων μετριέται από εκεί (εκεί περνά η σφαίρα).
+TOIXOS_20 = (-0.40, 1.0, 0.0, -0.20, 2.5, 2.6)  # 20 εκ. από την άκρη x = 0 ⇒ 25 εκ. από την πρώτη ράβδο
+
+
+def test_akri_konta_ston_toixo_xoris_evrima(tmp_path: Path) -> None:
+    """#110: τοίχος 3 εκ. από την άκρη (8 εκ. από την πρώτη ράβδο): σφαίρα 10 εκ. δεν περνά· η άλλη άκρη
+    ελεύθερη (μόνο προειδοποίηση)."""
+    assert _akri(tmp_path, {"T": [(-0.25, 1.0, 0.0, -0.03, 2.5, 2.6)]}) == []
+    eleftheres = _akri(tmp_path, {"T": [(-0.25, 1.0, 0.0, -0.03, 2.5, 2.6)]}, kodikos="ELEFTHERI")
+    assert len(eleftheres) == 1 and "(3.00, 1.95)" in eleftheres[0]
+
+
+def test_akri_makria_apo_ton_toixo_me_pigi(tmp_path: Path) -> None:
+    keimena = _akri(tmp_path, {"T": [TOIXOS_20]})
+    assert len(keimena) == 1
+    assert "κενό 25.0 εκ." in keimena[0] and "(0.00, 1.95)" in keimena[0]
+    assert keimena[0].index("Κτιριοδομικός άρθρο 13 / Κ-060") < keimena[0].index("BS 6180")
+
+
+def test_akri_kai_stis_dyo_meries(tmp_path: Path) -> None:
+    keimena = _akri(tmp_path, {"T1": [TOIXOS_20], "T2": [(3.15, 1.0, 0.0, 3.35, 2.5, 2.6)]})
+    assert sorted(k.split(" εκ.")[0] for k in keimena) == ["κενό 25.0", "κενό 28.8"]  # 3,15 − 2,862
+
+
+def test_akri_eleftheri_proeidopoiisi(tmp_path: Path) -> None:
+    """Κανένα εμπόδιο ως 0,60 (καθόλου, τοίχος στα 70 εκ., παράλληλος τοίχος): προειδοποίηση, όχι σφάλμα."""
+    for toixoi in ({}, {"T": [(-1.00, 1.0, 0.0, -0.70, 2.5, 2.6)]}, {"T": [(-1.0, 2.20, 0.0, 5.0, 2.40, 2.6)]}):
+        assert _akri(tmp_path, toixoi) == []
+        assert len(_akri(tmp_path, toixoi, kodikos="ELEFTHERI")) == 2
+
+
+def test_akri_xamilo_senaz_den_kryvei_to_keno(tmp_path: Path) -> None:
+    """Σενάζ ως +0,30 κολλητά στην άκρη δεν κλείνει το κενό από πάνω του (φέτες ύψους 5 εκ.)."""
+    senaz = (-0.25, 1.0, -0.2, -0.03, 2.5, 0.30)
+    keimena = _akri(tmp_path, {"S": [senaz]})
+    assert len(keimena) == 1 and "> 60 εκ." in keimena[0]
+    keimena = _akri(tmp_path, {"S": [senaz], "T": [(-0.50, 1.0, 0.30, -0.25, 2.5, 2.6)]})
+    assert len(keimena) == 1 and "κενό 30.0 εκ." in keimena[0]
+
+
+def test_akri_apo_to_akraio_meli_oxi_tin_koupasti(tmp_path: Path) -> None:
+    """Κουπαστή που προεξέχει 0,30 και φτάνει 2 εκ. από τον τοίχο: το κενό μετριέται από τα μέλη από κάτω."""
+    koutia = kagkelo()
+    koutia[0] = (-0.30, 1.93, 1.0, 3.0, 1.97, 1.05)  # κουπαστή από x = −0,30
+    keimena = _akri(tmp_path, {"T": [(-0.50, 1.0, 0.0, -0.32, 2.5, 2.6)]}, {"K1": koutia})
+    assert len(keimena) == 1 and "κενό 37.0 εκ." in keimena[0] and "(-0.30, 1.95)" in keimena[0]  # 0,05 + 0,32
+
+
+def test_akri_dyo_kagkela_sti_seira(tmp_path: Path) -> None:
+    """Δύο κάγκελα στη σειρά: ράβδοι 8,8 εκ. ανάμεσα = εντάξει· 38,8 εκ. = σφάλμα και στα δύο."""
+    assert _akri(tmp_path, {}, {"K1": kagkelo(x1=3.0), "K2": kagkelo(x0=2.90, x1=5.0)}) == []
+    keimena = _akri(tmp_path, {}, {"K1": kagkelo(x1=3.0), "K2": kagkelo(x0=3.20, x1=5.0)})
+    assert len(keimena) == 2 and all("κενό 38.8 εκ." in k for k in keimena)
+
+
+def test_akri_gonia_den_einai_akri(tmp_path: Path) -> None:
+    """Κάγκελο Γ: η γωνία δεν είναι άκρη, ακόμα κι αν ένας τοίχος είναι 20 εκ. πιο πέρα."""
+    # δεύτερο σκέλος κάθετο, στο x = 3,00 (από το kagkelo με εναλλαγή x ↔ y)
+    katheto = [(x0, y0, z0, x1, y1, z1) for (y0, x0, z0, y1, x1, z1) in kagkelo(y=3.0, x0=0.0, x1=1.95)]
+    toixoi = {"T": [(3.20, 0.0, 0.0, 3.40, 2.5, 2.6)]}
+    assert _akri(tmp_path, toixoi, {"K1": kagkelo(x0=0.0, x1=3.0) + katheto}) == []
+
+
+def test_akri_koupasti_skalas_xoris_elegxo(tmp_path: Path) -> None:
+    ifc = ftiaxe(tmp_path, {"K1": kagkelo()}, toixoi={"T": [TOIXOS_20]}, eidos="HANDRAIL")
+    evr = _evr(elegxos(ifc).dedomena["kagkela"][0])
+    assert "KAG-AKRI-KENO" not in evr and "KAG-AKRI-ELEFTHERI" not in evr
+
+
+def test_akri_kekklimeni_sfina(tmp_path: Path) -> None:
+    """Κεκλιμένη σφήνα (σκάλα / ράμπα / σοφίτα): 3 εκ. από την άκρη με ύψος 0,20, ανεβαίνει ως 2,60 στα 0,80.
+    Κάθε τρίγωνο κόβεται στη φέτα· στο +1,0 η σφήνα απέχει ~0,29 ⇒ κενό ~34 εκ. από την πρώτη ράβδο."""
+    import re
+
+    p = ftiaxe(tmp_path, {"K1": kagkelo()})
+    f = ifcopenshell.open(str(p))
+    orofos: Any = f.by_type("IfcBuildingStorey")[0]
+    soma: Any = next(c for c in f.by_type("IfcGeometricRepresentationSubContext") if c.ContextIdentifier == "Body")
+    e = ifcopenshell.api.root.create_entity(f, ifc_class="IfcWall", name="Sfina")
+    ifcopenshell.api.spatial.assign_container(f, products=[e], relating_structure=orofos)
+    ifcopenshell.api.geometry.edit_object_placement(f, product=e)
+    v = [
+        (-0.03, 1.0, 0.0), (-0.80, 1.0, 0.0), (-0.80, 1.0, 2.6), (-0.03, 1.0, 0.2),
+        (-0.03, 2.5, 0.0), (-0.80, 2.5, 0.0), (-0.80, 2.5, 2.6), (-0.03, 2.5, 0.2),
+    ]  # fmt: skip
+    fa: list[Any] = [(0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)]
+    rep = ifcopenshell.api.geometry.add_mesh_representation(f, context=soma, vertices=[v], faces=[fa])
+    ifcopenshell.api.geometry.assign_representation(f, product=e, representation=rep)
+    f.write(str(p))
+    a = elegxos(p)
+    assert a.periexomeno == elegxos(p, ola_ta_domika=True).periexomeno
+    keimena = [x["keimeno"] for g in a.dedomena["kagkela"] for x in g["evrimata"] if x["kodikos"] == "KAG-AKRI-KENO"]
+    assert len(keimena) == 1 and "(0.00, 1.95)" in keimena[0]
+    m = re.search(r"κενό ([0-9.]+) εκ\.", keimena[0])
+    assert m is not None and float(m.group(1)) == pytest.approx(33.0, abs=2.0)  # 32,1: φέτα +0,95–1,00
+
+
+def test_akri_kagkelo_kata_y(tmp_path: Path) -> None:
+    """Κάγκελο κατά τον άξονα y, χωρίς μάρμαρο: ίδιο κενό 25 εκ. με το κατά x."""
+    kat = [(y0, x0, z0, y1, x1, z1) for (x0, y0, z0, x1, y1, z1) in kagkelo(y=0.5)]
+    p = ftiaxe(tmp_path, {"K1": kat}, toixoi={"T": [(0.0, -0.40, 0.0, 1.0, -0.20, 2.6)]}, marmaro=False)
+    d = elegxos(p).dedomena
+    keimena = [x["keimeno"] for g in d["kagkela"] for x in g["evrimata"] if x["kodikos"] == "KAG-AKRI-KENO"]
+    assert len(keimena) == 1 and "κενό 25.0 εκ." in keimena[0]

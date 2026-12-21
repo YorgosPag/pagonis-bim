@@ -116,7 +116,8 @@ def _sympiptouses(
                 continue
             tb = tri[b]
             tb = tb[np.all((tb.max(axis=1) >= ka) & (tb.min(axis=1) <= pa), axis=1)]
-            emv = float(w[mesa][_sto_epipedo(p[mesa], na[mesa], tb, anoxi)].sum())
+            with np.errstate(divide="ignore", invalid="ignore"):  # εκφυλισμένα τρίγωνα: NaN ⇒ όχι μέσα
+                emv = float(w[mesa][_sto_epipedo(p[mesa], na[mesa], tb, anoxi)].sum())
             if emv > ELAXISTO_EMVADO_M2:
                 ap.append((a, b, round(emv, 3)))
     return ap

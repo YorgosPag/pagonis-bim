@@ -99,11 +99,11 @@
           "emporiko_k083": {
             "allOf": [
               {"$ref": "#/$defs/timi"},
-              {"properties": {"orismos": {"const": "emporiko_k083"}, "timi_m2": {"type": "number", "minimum": 0}}}
+              {"properties": {"orismos": {"const": "emporiko_k083"}, "timi_m2": {"type": ["number", "null"], "minimum": 0}}}
             ]
           },
-          "stathera_10cm_m2": {"type": "number", "minimum": 0, "description": "με σταθερή λωρίδα 10 εκ. (Κ-083 σημ. 5)"},
-          "diafora_m2": {"type": "number"},
+          "stathera_10cm_m2": {"type": ["number", "null"], "minimum": 0, "description": "με σταθερή λωρίδα 10 εκ. (Κ-083 σημ. 5)"},
+          "diafora_m2": {"type": ["number", "null"]},
           "efedreies": {
             "description": "τμήματα χωρίς θερμοπρόσοψη, με λωρίδα 10 εκ. (Κ-083 σημ. 2)",
             "type": "array",

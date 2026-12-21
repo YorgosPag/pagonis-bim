@@ -16,7 +16,7 @@ import ifcopenshell.api.unit
 import numpy as np
 
 from pagonis_bim.limnasmata import epikyrosi, exagogi
-from pagonis_bim.limnasmata.ouranos import ektethimena_trigona
+from pagonis_bim.limnasmata.ouranos import vrexomeno_klasma
 
 Kouti = tuple[float, float, float, float, float, float]
 _OPSEIS = [(3, 2, 1, 0), (5, 6, 7, 4), (1, 5, 4, 0), (2, 6, 5, 1), (3, 7, 6, 2), (0, 4, 7, 3)]
@@ -32,17 +32,27 @@ def _trigona(k: Kouti) -> Any:
     return np.asarray([v[[q[0], q[1], q[2]]] for q in _OPSEIS] + [v[[q[0], q[2], q[3]]] for q in _OPSEIS])
 
 
-def test_skia_apo_allo_stoixeio() -> None:
-    kato = _trigona((0, 0, 0, 4, 2, 0.2))  # πλάκα 4 × 2
-    pano = _trigona((0, 0, 3, 2, 2, 3.2))  # στέγαστρο πάνω από το μισό
-    idio = _trigona((5, 0, 0, 6, 1, 0.2))  # μακριά
-    tri = {1: kato, 2: pano, 3: idio}
-    ypo = {k: np.flatnonzero(_kath(t)[:, 2] > 0.7) for k, t in tri.items()}
-    m = ektethimena_trigona(tri, ypo)
-    kentra_x = kato[ypo[1]].mean(axis=1)[:, 0]
-    assert list(m[1]) == list(kentra_x > 2)  # η κάτω πλάκα βρέχεται μόνο έξω από το στέγαστρο
-    assert m[2].all() and m[3].all()
-    assert ektethimena_trigona({}, {}) == {}
+def _vrexomeno(tri: dict[int, Any], k: int) -> float:
+    t = tri[k]
+    pano = np.flatnonzero(_kath(t)[:, 2] > 0.7)
+    kl = vrexomeno_klasma(tri, {k: (t, pano)})[k]
+    emv = np.linalg.norm(np.cross(t[pano, 1] - t[pano, 0], t[pano, 2] - t[pano, 0]), axis=1) / 2
+    return float((kl * emv).sum())
+
+
+def test_meriki_skiasi_vrexomeno_emvado() -> None:
+    """Πλάκα 4 × 2 (2 πάνω τρίγωνα) με στέγαστρο στο x < 2,7: βρέχονται ≈ 2,6 m², όχι 0 ή 8."""
+    tri = {1: _trigona((0, 0, 0, 4, 2, 0.2)), 2: _trigona((-1, -1, 3, 2.7, 3, 3.2)), 3: _trigona((5, 0, 0, 6, 1, 0.2))}
+    assert abs(_vrexomeno(tri, 1) - 2.6) < 0.15
+    assert abs(_vrexomeno(tri, 2) - 3.7 * 4) < 1e-6 and abs(_vrexomeno(tri, 3) - 1.0) < 1e-6
+    assert vrexomeno_klasma({}, {}) == {}
+
+
+def test_idio_stoixeio_skiazei_ton_eafto_tou() -> None:
+    """Ενωμένα κομμάτια ενός στοιχείου σε άλλο ύψος (C4D): το πάνω σκεπάζει το κάτω."""
+    dyo = np.concatenate([_trigona((0, 0, 0, 2, 2, 0.2)), _trigona((0, 0, 3, 1, 2, 3.2))])
+    # κάτω πλάκα 4 m², μισή σκεπασμένη· πάνω κομμάτι 2 m² βρεγμένο ⇒ 2 + 2
+    assert abs(_vrexomeno({1: dyo}, 1) - 4.0) < 0.15
 
 
 def _kath(t: Any) -> Any:
@@ -87,6 +97,8 @@ def test_ifc_xoris_isexternal(tmp_path: Path) -> None:
     exostis = next(e for e in d["evrimata"] if e["onoma"] == "ΕΞΩΣΤΗΣ" and e["eidos"] == "klisi")
     assert abs(exostis["emvado_m2"] - 8.0) < 1e-6
     assert any(a.startswith("LIM-OURANOS") and "2 στοιχεία" in a for a in d["anafores"])
+    sk = {x["onoma"]: x for x in d["skiasi"]}
+    assert sk["ΕΞΩΣΤΗΣ"]["vrexomeno_m2"] == 8.0 and sk["ΕΞΩΣΤΗΣ"]["skiasmeno_m2"] == 0.0
     p = _ifc(tmp_path)
     assert exagogi(p).periexomeno == exagogi(p).periexomeno
 
@@ -127,6 +139,11 @@ def test_kagkela_kai_diktya_den_elegxontai(tmp_path: Path) -> None:
     agg.assign_object(f, products=[rabdos], relating_object=kagkelo)
     stoixeio("IfcPipeSegment", "ΥΔΡΟΡΡΟΗ", (7, 0, 0, 7.2, 2, 0.1))
     stoixeio("IfcCovering", "ΣΤΡΩΣΗ_ΠΑΝΩ", (0, 0, 3.2, 4, 4, 3.205))  # 5 χιλ. πάνω από τη ΣΤΕΓΗ: τη σκεπάζει
+    stoixeio("IfcFurnishingElement", "ΤΡΑΠΕΖΙ", (1, 4.5, 0.2, 2, 5.5, 0.9))  # ούτε ελέγχεται ούτε σκεπάζει
+    stoixeio("IfcGeographicElement", "ΔΕΝΤΡΟ", (2.5, 4.5, 0.2, 3.5, 5.5, 5.0))
     f.write(str(p))
     d = exagogi(p).dedomena
     assert sorted({e["onoma"] for e in d["evrimata"]}) == ["ΕΞΩΣΤΗΣ", "ΣΤΡΩΣΗ_ΠΑΝΩ"]
+    sk = {x["onoma"]: x for x in d["skiasi"]}
+    assert sk["ΕΞΩΣΤΗΣ"]["vrexomeno_m2"] == 8.0  # το τραπέζι και το δέντρο δεν σκεπάζουν
+    assert sorted(sk) == ["ΕΞΩΣΤΗΣ", "ΣΤΡΩΣΗ_ΠΑΝΩ"]

@@ -4,7 +4,7 @@
   "title": "Κλίσεις και λιμνάσματα εκτεθειμένων επιφανειών από το IFC (ΛΙΜ-01)",
   "type": "object",
   "additionalProperties": false,
-  "required": ["ekdosi_sxhmatos", "prosarmogeas", "pigi_ifc", "parametroi", "elegxthikan", "evrimata", "anafores"],
+  "required": ["ekdosi_sxhmatos", "prosarmogeas", "pigi_ifc", "parametroi", "elegxthikan", "evrimata", "skiasi", "anafores"],
   "properties": {
     "ekdosi_sxhmatos": {"const": 3},
     "prosarmogeas": {"type": "string"},
@@ -56,6 +56,26 @@
           "plithos_yperxeiliston": {"type": ["integer", "null"], "minimum": 0},
           "porta": {"type": ["string", "null"], "description": "GlobalId της πόρτας (pros_porta, yperxeilistis_psila)"},
           "ypsos_mm": {"type": ["number", "null"], "description": "πυθμένας υπερχειλιστή πάνω από το κατώφλι (≥ 0)"}
+        }
+      }
+    },
+    "skiasi": {
+      "description": "«ouranos»: σκίαση ανά ελεγμένο στοιχείο (κενό στο «isexternal»)",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["global_id", "onoma", "orofos", "vrexomeno_m2", "skiasmeno_m2", "trigona_pano", "trigona_merikos",
+                     "trigona_skiasmena"],
+        "properties": {
+          "global_id": {"type": "string"},
+          "onoma": {"type": ["string", "null"]},
+          "orofos": {"type": ["string", "null"]},
+          "vrexomeno_m2": {"type": "number", "minimum": 0},
+          "skiasmeno_m2": {"type": "number", "minimum": 0},
+          "trigona_pano": {"type": "integer", "minimum": 0},
+          "trigona_merikos": {"type": "integer", "minimum": 0},
+          "trigona_skiasmena": {"type": "integer", "minimum": 0}
         }
       }
     },

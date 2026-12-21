@@ -10,8 +10,8 @@
 Ύψος σχάρας: το πάνω όριο της γεωμετρίας της (κόσμος)· χωρίς γεωμετρία, η αρχή του ObjectPlacement.
 Όριο: στηθαία που είναι ξεχωριστά στοιχεία δεν φαίνονται από το στοιχείο της πλάκας (ελεύθερη ακμή).
 «Εκτεθειμένο» (σχήμα 3): `IsExternal = TRUE`, ή, όταν το μοντέλο δεν έχει καθόλου IsExternal (ή με «ouranos»),
-τα τρίγωνα της πάνω επιφάνειας που βλέπουν τον ουρανό (`ouranos.py`)· ελέγχονται μόνο αυτά, μαζί με τα μη πάνω
-τρίγωνα του στοιχείου. Η άκρη ανάμεσα σε βρεγμένο και σκεπασμένο κομμάτι της ίδιας πλάκας λογίζεται ελεύθερη.
+τα πάνω τρίγωνα που βρέχονται έστω και εν μέρει (`ouranos.py`, δείγματα ≤ 0,25 μ.), μαζί με τα μη πάνω τρίγωνα
+του στοιχείου. Η άκρη προς εντελώς σκεπασμένο τρίγωνο λογίζεται ελεύθερη· η σκίαση ανά στοιχείο γράφεται στο «skiasi».
 Ίδιο IFC ⇒ ίδια bytes (σταθερή σειρά, καμία ώρα εκτέλεσης).
 """
 
@@ -484,50 +484,76 @@ def _portes(f: Any, anafores: list[str]) -> list[Porta]:
 
 def _oxi_epifaneia(e: Any) -> bool:
     """Κάγκελα (και τα μέρη τους) και δίκτυα (υδρορροές, σωλήνες: ΔΙΚ-01) δεν είναι επιφάνειες του ΛΙΜ-01."""
-    if e.is_a("IfcRailing") or e.is_a("IfcDistributionElement"):
+    if e.is_a("IfcRailing") or e.is_a("IfcDistributionElement") or _oxi_empodio(e):
         return True
     goneas = uel.get_aggregate(e)
     return goneas is not None and goneas.is_a("IfcRailing")
 
 
-def _ouranos(f: Any, stoixeia: list[Any]) -> tuple[list[Any], dict[int, list[Trigono]], float]:
-    """«ouranos»: (στοιχεία με βρεγμένη πάνω επιφάνεια, τρίγωνα προς ανάλυση ανά id, βρεγμένα m²).
+def _oxi_empodio(e: Any) -> bool:
+    """Έπιπλα και γεωγραφικά στοιχεία (δέντρα, έδαφος) ούτε ελέγχονται ούτε σκεπάζουν από τη βροχή."""
+    return bool(e.is_a("IfcFurnishingElement") or e.is_a("IfcGeographicElement") or e.is_a("IfcVirtualElement"))
 
-    Όλα τα στοιχεία σκιάζουν· ελέγχονται όλα εκτός από κάγκελα και δίκτυα (`_oxi_epifaneia`)."""
+
+def _ouranos(f: Any, stoixeia: list[Any]) -> tuple[list[Any], dict[int, list[Trigono]], float, list[dict[str, Any]]]:
+    """«ouranos»: (στοιχεία με βρεγμένη πάνω επιφάνεια, τρίγωνα προς ανάλυση ανά id, βρεγμένα m², σκίαση ανά στοιχείο).
+
+    Σκιάζουν όλα εκτός από έπιπλα / γεωγραφικά (`_oxi_empodio`)· ελέγχονται όλα εκτός από κάγκελα και δίκτυα
+    (`_oxi_epifaneia`). Στην ανάλυση μένει κάθε πάνω τρίγωνο που βρέχεται έστω και εν μέρει· τα εντελώς σκεπασμένα
+    βγαίνουν, και η άκρη τους λογίζεται ελεύθερη (ερώτηση 4 στο #88)· γι' αυτό γράφεται η σκίαση ανά στοιχείο."""
     import numpy as np
 
     from ..kagkela.elegxos import _plegmata
-    from .ouranos import ektethimena_trigona
+    from .ouranos import vrexomeno_klasma
 
-    pl = _plegmata(f, [e for e in stoixeia if not e.is_a("IfcVirtualElement")])
+    pl = _plegmata(f, [e for e in stoixeia if not _oxi_empodio(e)])
     tri = {k: v[t] for k, (v, t) in pl.items()}
     cos_orio = math.cos(math.radians(ORIO_GONIAS))
-    pano: dict[int, Any] = {}
-    for k, t in tri.items():
+    ypopsifia: dict[int, Any] = {}
+    for e in stoixeia:
+        k = e.id()
+        if k not in tri or _oxi_epifaneia(e):
+            continue
+        t = tri[k]
         n = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])
         m = np.linalg.norm(n, axis=1)
-        pano[k] = np.flatnonzero((m > 1e-12) & (n[:, 2] >= cos_orio * np.where(m > 1e-12, m, 1.0)))
-    maskes = ektethimena_trigona(tri, pano)
+        pano = np.flatnonzero((m > 1e-12) & (n[:, 2] >= cos_orio * np.where(m > 1e-12, m, 1.0)))
+        if len(pano):
+            ypopsifia[k] = (t, pano)
+    klasmata = vrexomeno_klasma(tri, ypopsifia)
     epilegmena: list[Any] = []
     analysi: dict[int, list[Trigono]] = {}
+    skiasi: list[dict[str, Any]] = []
     synolo = 0.0
     for e in stoixeia:
         k = e.id()
-        if k not in tri or not len(pano[k]) or _oxi_epifaneia(e):
+        if k not in ypopsifia:
             continue
-        t = tri[k]
-        vrexei = pano[k][maskes[k]]
-        emv = float(
-            np.linalg.norm(np.cross(t[vrexei, 1] - t[vrexei, 0], t[vrexei, 2] - t[vrexei, 0]), axis=1).sum() / 2
-        )
-        if emv < ELAXISTO_EKTETHIMENO_M2:
+        t, pano = ypopsifia[k]
+        kl = klasmata[k]
+        emv = np.linalg.norm(np.cross(t[pano, 1] - t[pano, 0], t[pano, 2] - t[pano, 0]), axis=1) / 2
+        vrexei = float((kl * emv).sum())
+        if vrexei < ELAXISTO_EKTETHIMENO_M2:
             continue
-        synolo += emv
+        synolo += vrexei
         krata = np.ones(len(t), dtype=bool)
-        krata[pano[k][~maskes[k]]] = False
+        krata[pano[kl <= 0.0]] = False
         epilegmena.append(e)
         analysi[k] = [tuple(tuple(float(c) for c in q) for q in tr) for tr in t[krata]]  # type: ignore[misc]
-    return epilegmena, analysi, synolo
+        skiasi.append(
+            {
+                "global_id": str(e.GlobalId),
+                "onoma": str(e.Name) if getattr(e, "Name", None) else None,
+                "orofos": _orofos(e),
+                "vrexomeno_m2": round(vrexei, 3) + 0.0,
+                "skiasmeno_m2": round(float(((1 - kl) * emv).sum()), 3) + 0.0,
+                "trigona_pano": len(pano),
+                "trigona_merikos": int(((kl > 0) & (kl < 1)).sum()),
+                "trigona_skiasmena": int((kl <= 0).sum()),
+            }
+        )
+    skiasi.sort(key=lambda x: x["global_id"])
+    return epilegmena, analysi, synolo, skiasi
 
 
 def exagogi(
@@ -563,10 +589,11 @@ def exagogi(
         elif k:
             epilegmena.append(e)
     tropos = ektethimena
+    skiasi: list[dict[str, Any]] = []
     if tropos == "auto":
         tropos = "isexternal" if xoris < len(stoixeia) else "ouranos"
     if tropos == "ouranos":
-        epilegmena, trig, vrexei = _ouranos(f, stoixeia)
+        epilegmena, trig, vrexei, skiasi = _ouranos(f, stoixeia)
         anafores.append(
             f"LIM-OURANOS: εκτεθειμένα = πάνω τρίγωνα που βλέπουν τον ουρανό ({len(epilegmena)} στοιχεία, "
             f"{vrexei:.1f} m²)· το IsExternal δεν χρησιμοποιήθηκε"
@@ -620,6 +647,7 @@ def exagogi(
         },
         "elegxthikan": elegxthikan,
         "evrimata": evrimata,
+        "skiasi": skiasi,
         "anafores": sorted(set(anafores)),
     }
     lathi = epikyrosi(dedomena)

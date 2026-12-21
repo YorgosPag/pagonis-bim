@@ -1,10 +1,10 @@
-"""ΛΙΜ-01 (#88): «εκτεθειμένο» χωρίς IsExternal: τρίγωνα της πάνω επιφάνειας που βλέπουν τον ουρανό.
+"""ΛΙΜ-01 (#88): «εκτεθειμένο» χωρίς IsExternal: πάνω επιφάνεια που βλέπει τον ουρανό.
 
-Ένα τρίγωνο της πάνω επιφάνειας (κλίση < 45°) βρέχεται όταν η κατακόρυφη ακτίνα από το κέντρο του προς τα πάνω
-δεν συναντά κανένα άλλο στοιχείο του μοντέλου. Τα εμπόδια είναι τα τρίγωνα όλων των στοιχείων που δεν είναι
-κατακόρυφα. Ψάχνονται με STRtree στην κάτοψη και κρατιούνται όσα είναι πάνω από το κέντρο (z στο επίπεδό τους).
-Το ίδιο το στοιχείο δεν σκιάζει τον εαυτό του: ένα τρίγωνο πάνω από το κέντρο στο ίδιο στοιχείο (π.χ. κάτω όψη
-πρόβολου) δεν μετρά, γιατί μετρά μόνο η πάνω επιφάνεια.
+Κάθε τρίγωνο της πάνω επιφάνειας (κλίση < 45°) υποδιαιρείται σε δείγματα (ισεμβαδικά κομμάτια με ακμή ≤ 0,25 μ.,
+`keluphos.deigmata`). Ένα δείγμα βρέχεται όταν η κατακόρυφη ακτίνα από αυτό προς τα πάνω δεν συναντά κανένα μη
+κατακόρυφο τρίγωνο **κανενός** στοιχείου (και του ίδιου: ενωμένα κομμάτια σε άλλο ύψος σκιάζουν) πάνω από το
+δείγμα, πέρα από την ανοχή. Τα εμπόδια ψάχνονται με STRtree στην κάτοψη. Το κλάσμα βρεγμένου εμβαδού ανά τρίγωνο
+(0…1) είναι το άθροισμα των βαρών των βρεγμένων δειγμάτων προς το εμβαδό του.
 """
 
 from __future__ import annotations
@@ -13,9 +13,10 @@ import numpy as np
 import shapely
 from numpy.typing import NDArray
 
-ANOXI_Z_M = (
-    0.001  # ό,τι είναι ως 1 χιλ. πάνω από το κέντρο (ίδιο επίπεδο, z-fighting) δεν σκιάζει· στρώσεις ≥ 1 χιλ. σκιάζουν
-)
+from ..keluphos.elegxos import deigmata
+
+ANOXI_Z_M = 0.001  # ως 1 χιλ. πάνω από το δείγμα (ίδιο επίπεδο, z-fighting) δεν σκιάζει· στρώσεις ≥ 1 χιλ. σκιάζουν
+VIMA_M = 0.25  # μέγιστη ακμή υποδιαίρεσης για τη σκίαση
 _ORIO_KATAKORYFOU = 0.05  # |nz| κάτω από αυτό: κατακόρυφο τρίγωνο, δεν σκιάζει (μηδενική κάτοψη)
 
 
@@ -25,43 +26,38 @@ def _kathetoi(tri: NDArray[np.float64]) -> tuple[NDArray[np.float64], NDArray[np
     return n / np.where(m > 1e-12, m, 1.0)[:, None], m / 2
 
 
-def ektethimena_trigona(
-    plegmata: dict[int, NDArray[np.float64]], ypopsifia: dict[int, NDArray[np.int64]]
-) -> dict[int, NDArray[np.bool_]]:
-    """`plegmata`: id → τρίγωνα (N × 3 × 3, μέτρα, κόσμος) όλων των στοιχείων (εμπόδια).
-    `ypopsifia`: id → δείκτες τριγώνων προς έλεγχο. Επιστρέφει id → μάσκα «βλέπει τον ουρανό» ανά υποψήφιο."""
-    kleidia = sorted(plegmata)
-    empodia, idioktitis = [], []
-    for k in kleidia:
-        t = plegmata[k]
+def vrexomeno_klasma(
+    empodia: dict[int, NDArray[np.float64]],
+    ypopsifia: dict[int, tuple[NDArray[np.float64], NDArray[np.int64]]],
+    vima: float = VIMA_M,
+) -> dict[int, NDArray[np.float64]]:
+    """`empodia`: id → τρίγωνα (N × 3 × 3, μέτρα, κόσμος) όσων στοιχείων σκιάζουν.
+    `ypopsifia`: id → (τρίγωνα του στοιχείου, δείκτες των πάνω τριγώνων προς έλεγχο).
+    Επιστρέφει id → κλάσμα βρεγμένου εμβαδού (0…1) ανά υποψήφιο τρίγωνο."""
+    lista = []
+    for k in sorted(empodia):
+        t = empodia[k]
         n, emv = _kathetoi(t)
-        mi = (np.abs(n[:, 2]) >= _ORIO_KATAKORYFOU) & (emv > 1e-10)
-        empodia.append(t[mi])
-        idioktitis.append(np.full(int(mi.sum()), k, dtype=np.int64))
-    ap: dict[int, NDArray[np.bool_]] = {k: np.ones(len(v), dtype=bool) for k, v in ypopsifia.items()}
-    if not empodia or not sum(len(e) for e in empodia):
-        return ap
-    olo = np.concatenate(empodia)
-    owner = np.concatenate(idioktitis)
-    dentro = shapely.STRtree(shapely.polygons(olo[:, :, :2]))
-    a = olo[:, 0]
-    n_olo, _ = _kathetoi(olo)
+        lista.append(t[(np.abs(n[:, 2]) >= _ORIO_KATAKORYFOU) & (emv > 1e-10)])
+    olo = np.concatenate(lista) if lista else np.zeros((0, 3, 3))
+    ap: dict[int, NDArray[np.float64]] = {}
+    dentro = shapely.STRtree(shapely.polygons(olo[:, :, :2])) if len(olo) else None
+    a = olo[:, 0] if len(olo) else olo
+    n_olo, _ = _kathetoi(olo) if len(olo) else (olo, olo)
     for k in sorted(ypopsifia):
-        idx = ypopsifia[k]
-        if not len(idx):
+        tri, idx = ypopsifia[k]
+        ap[k] = np.ones(len(idx))
+        if not len(idx) or dentro is None:
             continue
-        c = plegmata[k][idx].mean(axis=1)
-        qi, qt = dentro.query(shapely.points(c[:, :2]), predicate="intersects")
-        if not len(qi):
+        t = tri[idx]
+        _, emv = _kathetoi(t)
+        p, w, ti = deigmata(t, vima)
+        if not len(p):
             continue
-        allo = owner[qt] != k
-        qi, qt = qi[allo], qt[allo]
-        # z του επιπέδου του εμποδίου στο (x, y) του κέντρου
-        d = c[qi] - a[qt]
-        nz = n_olo[qt, 2]
-        z = c[qi, 2] - (d * n_olo[qt]).sum(1) / nz
-        pano = z > c[qi, 2] + ANOXI_Z_M
-        skia = np.zeros(len(idx), dtype=bool)
-        skia[qi[pano]] = True
-        ap[k] = ~skia
+        qi, qt = dentro.query(shapely.points(p[:, :2]), predicate="intersects")
+        z = p[qi, 2] - ((p[qi] - a[qt]) * n_olo[qt]).sum(1) / n_olo[qt, 2]
+        skia = np.zeros(len(p), dtype=bool)
+        skia[qi[z > p[qi, 2] + ANOXI_Z_M]] = True
+        vrexei = np.bincount(ti[~skia], weights=w[~skia], minlength=len(t))
+        ap[k] = np.clip(vrexei / np.where(emv > 1e-12, emv, 1.0), 0.0, 1.0)
     return ap

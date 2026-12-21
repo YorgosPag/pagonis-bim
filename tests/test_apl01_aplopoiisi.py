@@ -18,7 +18,19 @@ import pytest
 np = pytest.importorskip("numpy")
 mo = pytest.importorskip("meshoptimizer")
 
-from pagonis_bim.apoklisi.apoklisi import apoklisi_epifaneion  # noqa: E402
+from pagonis_bim.apoklisi.apoklisi import apostasi_apo_trigona  # noqa: E402
+
+_BARY = np.asarray(
+    [(i / 8, j / 8, 1 - i / 8 - j / 8) for i in range(9) for j in range(9 - i)], dtype=np.float64
+)  # 45 σημεία ανά τρίγωνο (κορυφές, ακμές, εσωτερικό)
+
+
+def hausdorff(a, b) -> float:
+    """Συμμετρική Hausdorff (ίδιες μονάδες): δείγματα 45 ανά τρίγωνο, ακριβής απόσταση σημείου–τριγώνου."""
+    da = np.einsum("kj,tjc->tkc", _BARY, a).reshape(-1, 3)
+    db = np.einsum("kj,tjc->tkc", _BARY, b).reshape(-1, 3)
+    return float(max(apostasi_apo_trigona(da, b).max(), apostasi_apo_trigona(db, a).max()))
+
 
 RIZA = Path(__file__).resolve().parents[1]
 
@@ -140,7 +152,7 @@ KELYFI = {
 @pytest.mark.parametrize("omada", ["omada_a", "omada_b"])
 def test_peirama_lock_border(omada: str, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     S = LOCK.SETTINGS
-    for onoma, ftiaxe, vima in KELYFI[omada]:
+    for onoma, ftiaxe, _vima in KELYFI[omada]:
         P, T = _kollise(*ftiaxe())
         thin = float((P.max(0) - P.min(0)).min())
         err = min(S["SIMPL_ERR_CM"], 0.25 * thin)
@@ -157,7 +169,6 @@ def test_peirama_lock_border(omada: str, tmp_path: Path, capsys: pytest.CaptureF
             print(f"\nΑΠΛ-01 {onoma}: {len(T)} τρίγωνα, κλειστό={kleisto}, err={err:.3f} εκ., GLB πηγής {b0} B")
             for k, ind_ in parallages.items():
                 ind = np.asarray(ind_, dtype=np.int64)
-                h = apoklisi_epifaneion(tri, np.asarray(P, dtype=np.float64)[ind] / 100.0, vima=vima)
-                assert h is not None
+                h = hausdorff(tri, np.asarray(P, dtype=np.float64)[ind] / 100.0)
                 print(f"ΑΠΛ-01   {onoma} | {k}: {len(T)}→{len(ind)} τρίγωνα, Hausdorff {100 * h:.3f} εκ., "
                       f"GLB {_glb_bytes(tmp_path, P, ind)} B")  # fmt: skip

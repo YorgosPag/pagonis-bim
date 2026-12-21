@@ -20,6 +20,7 @@
 from __future__ import annotations
 
 import hashlib
+import itertools
 import json
 from collections import deque
 from dataclasses import dataclass
@@ -29,11 +30,12 @@ from typing import Any
 import ifcopenshell
 import ifcopenshell.util.element
 import ifcopenshell.util.system
+import ifcopenshell.util.unit as uun
 import jsonschema
 import numpy as np
 from numpy.typing import NDArray
 
-from ..kagkela.elegxos import _plegmata
+from ..plegma import plegmata as plegmata_ifc
 from .diorthosi import (
     _PARALLHLA,
     ANOXI_EPAFIS,
@@ -237,6 +239,75 @@ def _plaka(t: Tmima, plakes: list[tuple[Any, NDArray[np.float64], NDArray[np.int
     return ap
 
 
+def _stiles(
+    katakoryfa: list[Tmima],
+    tmimata: list[Tmima],
+    korifes: dict[int, NDArray[np.float64]],
+    exartimata: list[tuple[Any, NDArray[np.float64]]],
+    sxares: list[NDArray[np.float64]],
+    z_edafous: float,
+) -> list[dict[str, Any]]:
+    """Κάθε στήλη (κατακόρυφα κομμάτια στην ίδια κάτοψη): κενό ανάμεσα σε διαδοχικά κομμάτια χωρίς εξάρτημα
+    και ελεύθερο κάτω άκρο (δεν ακουμπά οριζόντιο κομμάτι, εξάρτημα ή σχάρα)."""
+    stiles: list[list[Tmima]] = []
+    for t in sorted(katakoryfa, key=lambda x: min(float(x.arxi[2]), float(x.telos[2]))):
+        for st in stiles:
+            r = max(t.b, t.h) / 2 + 0.02
+            if any(float(np.linalg.norm(t.arxi[:2] - o.arxi[:2])) <= r for o in st):
+                st.append(t)
+                break
+        else:
+            stiles.append([t])
+    ev: list[dict[str, Any]] = []
+    for st in stiles:
+        st.sort(key=lambda x: min(float(x.arxi[2]), float(x.telos[2])))
+        for a, b in itertools.pairwise(st):
+            ztop = max(float(a.arxi[2]), float(a.telos[2]))
+            kenos = min(float(b.arxi[2]), float(b.telos[2])) - ztop
+            if kenos <= ANOXI_EPAFIS or _exartima_anamesa(
+                a.stoixeio, b.stoixeio, exartimata, korifes[a.stoixeio.id()], korifes[b.stoixeio.id()]
+            ):
+                continue
+            ev.append(
+                _eurima(
+                    "DIK-STILI-KENO",
+                    "sfalma",
+                    [a.stoixeio, b.stoixeio],
+                    "κενό ανάμεσα σε διαδοχικά κομμάτια της ίδιας στήλης χωρίς εξάρτημα",
+                    kenos_m=_r(kenos, 3),
+                )
+            )
+        kato = st[0]
+        zkato = min(float(kato.arxi[2]), float(kato.telos[2]))
+        akro = kato.arxi if float(kato.arxi[2]) <= float(kato.telos[2]) else kato.telos
+        r = max(kato.b, kato.h) / 2 + ANOXI_EPAFIS
+        alla = [korifes[o.stoixeio.id()] for o in tmimata if o.stoixeio.id() != kato.stoixeio.id() and o not in st]
+        geitonas = [*alla, *[x for _, x in exartimata], *sxares]
+        if zkato <= z_edafous + 0.5:
+            continue  # καταλήγει στο έδαφος (η έξοδος προς φρεάτιο / αύλακα δεν είναι εξάρτημα του IFC)
+        if not any(
+            bool(np.all(w.min(axis=0)[:2] - r <= akro[:2]) and np.all(akro[:2] <= w.max(axis=0)[:2] + r))
+            and w.min(axis=0)[2] - ANOXI_EPAFIS <= zkato <= w.max(axis=0)[2] + ANOXI_EPAFIS
+            for w in geitonas
+        ):
+            ev.append(
+                _eurima(
+                    "DIK-STILI-AKRO",
+                    "proeidopoiisi",
+                    [kato.stoixeio],
+                    "το κάτω άκρο της στήλης δεν ακουμπά οριζόντιο κομμάτι, εξάρτημα ή σχάρα",
+                    kato_z_m=_r(zkato, 3),
+                )
+            )
+    return ev
+
+
+def _z_edafous(f: Any) -> float:
+    """Στάθμη εδάφους (μέτρα): ο όροφος με Elevation πιο κοντά στο 0 (το υπόγειο δεν μετράει ως έδαφος)."""
+    ypsometra = [float(o.Elevation or 0.0) for o in f.by_type("IfcBuildingStorey")]
+    return min(ypsometra, key=abs, default=0.0) * float(uun.calculate_unit_scale(f))
+
+
 def elegxos(ifc: Path, klisi: float = ELAXISTI_KLISI, anatheorisi: str | None = None) -> Apotelesma:
     """Έλεγχος υδρορροών / σχαρών του IFC· η είσοδος μόνο διαβάζεται."""
     if not 0 < klisi < 0.2:
@@ -246,7 +317,7 @@ def elegxos(ifc: Path, klisi: float = ELAXISTI_KLISI, anatheorisi: str | None = 
     exartimata_ifc: list[Any] = sorted(f.by_type("IfcPipeFitting"), key=lambda e: str(e.GlobalId))
     sxares_ifc: list[Any] = sorted(f.by_type("IfcWasteTerminal"), key=lambda e: str(e.GlobalId))
     plakes_ifc: list[Any] = sorted(f.by_type("IfcSlab"), key=lambda e: str(e.GlobalId))
-    pl = _plegmata(f, [*sola, *exartimata_ifc, *sxares_ifc, *plakes_ifc])
+    pl = plegmata_ifc(f, [*sola, *exartimata_ifc, *sxares_ifc, *plakes_ifc])
 
     euremata: list[dict[str, Any]] = []
     parakampsi: list[dict[str, Any]] = []
@@ -308,6 +379,14 @@ def elegxos(ifc: Path, klisi: float = ELAXISTI_KLISI, anatheorisi: str | None = 
                 else "η κλίση πέφτει μακριά από την κατακόρυφη"
             )
             euremata.append(_eurima("DIK-KLISI", "sfalma", [t.stoixeio], aitia, klisi_pct=k["klisi_pct"]))
+
+    z_edafous = _z_edafous(f)
+    # στήλες: κενά ανάμεσα σε διαδοχικά κατακόρυφα κομμάτια και ελεύθερο κάτω άκρο (ΥΔΡ-02, #186)
+    euremata.extend(
+        _stiles(
+            katakoryfa, tmimata, korifes, exartimata, [pl[x.id()][0] for x in sxares_ifc if x.id() in pl], z_edafous
+        )
+    )
 
     # διέλευση πλακών
     plakes = [(p, *pl[p.id()]) for p in plakes_ifc if p.id() in pl]

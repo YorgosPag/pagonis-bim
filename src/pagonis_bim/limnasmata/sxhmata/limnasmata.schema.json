@@ -4,9 +4,9 @@
   "title": "Κλίσεις και λιμνάσματα εκτεθειμένων επιφανειών από το IFC (ΛΙΜ-01)",
   "type": "object",
   "additionalProperties": false,
-  "required": ["ekdosi_sxhmatos", "prosarmogeas", "pigi_ifc", "parametroi", "elegxthikan", "evrimata", "anafores"],
+  "required": ["ekdosi_sxhmatos", "prosarmogeas", "pigi_ifc", "parametroi", "elegxthikan", "evrimata", "skiasi", "anafores"],
   "properties": {
-    "ekdosi_sxhmatos": {"const": 1},
+    "ekdosi_sxhmatos": {"const": 3},
     "prosarmogeas": {"type": "string"},
     "pigi_ifc": {
       "type": "object",
@@ -24,11 +24,14 @@
     "parametroi": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["elaxisti_klisi_pct", "orio_gonias_moiron", "pigi_klisis"],
+      "required": ["elaxisti_klisi_pct", "orio_gonias_moiron", "pigi_klisis", "pigi_apoxeteusis", "porta_apostasi_m", "ektethimena"],
       "properties": {
         "elaxisti_klisi_pct": {"type": "number", "minimum": 0},
         "orio_gonias_moiron": {"type": "number"},
-        "pigi_klisis": {"type": "string"}
+        "pigi_klisis": {"type": "string"},
+        "pigi_apoxeteusis": {"type": "string"},
+        "porta_apostasi_m": {"type": "number", "minimum": 0},
+        "ektethimena": {"enum": ["isexternal", "ouranos"]}
       }
     },
     "elegxthikan": {"type": "integer", "minimum": 0},
@@ -37,17 +40,42 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["global_id", "klasi", "onoma", "orofos", "eidos", "klisi_pct", "emvado_m2", "vathos_mm", "thesi_m"],
+        "required": ["global_id", "klasi", "onoma", "orofos", "eidos", "klisi_pct", "emvado_m2", "vathos_mm", "thesi_m",
+          "plithos_sxaron", "plithos_yperxeiliston", "porta", "ypsos_mm"],
         "properties": {
           "global_id": {"type": "string"},
           "klasi": {"type": "string"},
           "onoma": {"type": ["string", "null"]},
           "orofos": {"type": ["string", "null"]},
-          "eidos": {"enum": ["klisi", "limnasma"]},
+          "eidos": {"enum": ["klisi", "limnasma", "apoxeteusi", "pros_porta", "yperxeilistis_psila"]},
           "klisi_pct": {"type": ["number", "null"]},
           "emvado_m2": {"type": "number", "minimum": 0},
           "vathos_mm": {"type": ["number", "null"]},
-          "thesi_m": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3}
+          "thesi_m": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3},
+          "plithos_sxaron": {"type": ["integer", "null"], "minimum": 0},
+          "plithos_yperxeiliston": {"type": ["integer", "null"], "minimum": 0},
+          "porta": {"type": ["string", "null"], "description": "GlobalId της πόρτας (pros_porta, yperxeilistis_psila)"},
+          "ypsos_mm": {"type": ["number", "null"], "description": "πυθμένας υπερχειλιστή πάνω από το κατώφλι (≥ 0)"}
+        }
+      }
+    },
+    "skiasi": {
+      "description": "«ouranos»: σκίαση ανά ελεγμένο στοιχείο (κενό στο «isexternal»)",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["global_id", "onoma", "orofos", "vrexomeno_m2", "skiasmeno_m2", "trigona_pano", "trigona_merikos",
+                     "trigona_skiasmena"],
+        "properties": {
+          "global_id": {"type": "string"},
+          "onoma": {"type": ["string", "null"]},
+          "orofos": {"type": ["string", "null"]},
+          "vrexomeno_m2": {"type": "number", "minimum": 0},
+          "skiasmeno_m2": {"type": "number", "minimum": 0},
+          "trigona_pano": {"type": "integer", "minimum": 0},
+          "trigona_merikos": {"type": "integer", "minimum": 0},
+          "trigona_skiasmena": {"type": "integer", "minimum": 0}
         }
       }
     },

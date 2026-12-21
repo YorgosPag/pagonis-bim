@@ -59,6 +59,8 @@ XARAKTIRISTIKA: dict[str, tuple[int, str]] = {
     "A-ANNO-ELEV": (6, NARROW),
     "A-SECT-MBND": (8, NARROW),  # ΤΟΜ-02.2: ό,τι φαίνεται πίσω από την τομή (συνεχής)
     "A-WALL-PATT": (252, NARROW),
+    "A-ANNO-DIMS": (6, NARROW),  # ΣΧΕ-01: διαστάσεις αναπτυγμάτων
+    "A-ANNO-EQPM": (5, NARROW),  # ΣΧΕ-01: εξοπλισμός στα αναπτύγματα
 }
 APLO_PATT = (15, NARROW)  # <layer>-PATT (μαύρο γέμισμα)
 AGNOSTO = (2, NARROW)  # A-ANNO-UNKN-<κλάση>

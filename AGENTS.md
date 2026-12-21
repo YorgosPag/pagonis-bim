@@ -68,6 +68,10 @@
 
 Ετικέτες: `apo-claude`, `anamoni-egkrisis`, `egkrithike`, `aporrifthike`.
 
+## Νέα εντολή CLI (ΕΝΤ-01)
+
+Νέα εντολή = **νέο αρχείο** `src/pagonis_bim/entoles/<onoma>.py` (`ONOMA`, `PERIGRAFI`, `parser(sub)`, `trexe(a)`) + `docs/entoles/<onoma>.md`. Το `cli.py` **δεν** αλλάζει (το μητρώο βρίσκει τα modules μόνο του)· έτσι τα PR δεν συγκρούονται. Οι παλιές εντολές μεταφέρονται σταδιακά, μία ανά PR, χωρίς αλλαγή συμπεριφοράς.
+
 ## Αλλαγές μόνο στην πηγή (ΠΗΓΗ-01, απόφαση Γιώργου 20/12/2026)
 
 Τα παραγόμενα αρχεία (π.χ. `public/index.html`, `public/meleti.html` του pagonis-elegxoi, και ό,τι παράγει εντολή από το IFC) **δεν αλλάζουν με το χέρι**: η επόμενη παραγωγή τα ξαναφτιάχνει και σβήνει ό,τι μπήκε μόνο σε αυτά (έγινε με το `pagonis-elegxoi#83`). Η αλλαγή πάει στην πηγή (με backup στο `_backup`). Πρότυπο: «generated files are not edited by hand».

@@ -1,12 +1,12 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://pagonis-bim/emvada.schema.json",
-  "title": "Εμβαδά από το IFC με ρητό ορισμό (ΕΜΒ-01)",
+  "title": "Εμβαδά από το IFC με ρητό ορισμό (ΕΜΒ-01, ΕΜΒ-02α)",
   "type": "object",
   "additionalProperties": false,
-  "required": ["ekdosi_sxhmatos", "ekdosi_orismon", "prosarmogeas", "pigi_ifc", "orismoi", "xoroi", "ana_akinito", "anafores"],
+  "required": ["ekdosi_sxhmatos", "ekdosi_orismon", "prosarmogeas", "pigi_ifc", "orismoi", "xoroi", "ana_akinito", "ana_orofo", "anafores"],
   "properties": {
-    "ekdosi_sxhmatos": {"const": 1},
+    "ekdosi_sxhmatos": {"const": 2},
     "ekdosi_orismon": {"type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"},
     "prosarmogeas": {"type": "string"},
     "pigi_ifc": {
@@ -81,9 +81,49 @@
         }
       }
     },
+    "ana_orofo": {
+      "description": "εμπορικό Κ-083 ανά όροφο με στάθμη, από οριζόντια τομή στο FFL + 1,10 μ. (ΕΜΒ-02α)",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "orofos", "global_id", "stathmi_m", "ypsos_tomis_m", "emporiko_k083", "stathera_10cm_m2", "diafora_m2",
+          "efedreies"
+        ],
+        "properties": {
+          "orofos": {"type": "string"},
+          "global_id": {"$ref": "#/$defs/global_id"},
+          "stathmi_m": {"type": "number"},
+          "ypsos_tomis_m": {"type": "number"},
+          "emporiko_k083": {
+            "allOf": [
+              {"$ref": "#/$defs/timi"},
+              {"properties": {"orismos": {"const": "emporiko_k083"}, "timi_m2": {"type": ["number", "null"], "minimum": 0}}}
+            ]
+          },
+          "stathera_10cm_m2": {"type": ["number", "null"], "minimum": 0, "description": "με σταθερή λωρίδα 10 εκ. (Κ-083 σημ. 5)"},
+          "diafora_m2": {"type": ["number", "null"]},
+          "efedreies": {
+            "description": "τμήματα χωρίς θερμοπρόσοψη, με λωρίδα 10 εκ. (Κ-083 σημ. 2)",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["global_id", "mikos_m"],
+              "properties": {
+                "global_id": {"anyOf": [{"$ref": "#/$defs/global_id"}, {"type": "null"}]},
+                "mikos_m": {"type": "number", "exclusiveMinimum": 0}
+              }
+            }
+          }
+        }
+      }
+    },
     "anafores": {"type": "array", "items": {"type": "string"}}
   },
   "$defs": {
+    "global_id": {"type": "string", "pattern": "^[0-9A-Za-z_$]{22}$"},
     "orismos": {"enum": ["nok_domisi", "emporiko_k083", "katharo_xorou_din277"]},
     "timi": {
       "type": "object",

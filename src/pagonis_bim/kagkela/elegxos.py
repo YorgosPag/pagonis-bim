@@ -29,7 +29,6 @@ from __future__ import annotations
 import hashlib
 import json
 import math
-import os
 from dataclasses import dataclass
 from functools import cache
 from importlib import resources
@@ -42,9 +41,10 @@ import ifcopenshell.util.element as uel
 import numpy as np
 from jsonschema import Draft202012Validator
 from numpy.typing import NDArray
-from shapely import MultiPoint, Polygon
+from shapely import MultiPoint, Point, Polygon
 
 from ..dedomena3d.stathmes import orofoi_kosmou, orofos_tou
+from ..plegma import plegmata as plegmata_ifc
 
 EKDOSI_SXHMATOS = 1
 PROSARMOGEAS = "pagonis_bim.kagkela 1.0"
@@ -55,7 +55,12 @@ _APAGOREYMENOS_FAKELOS = "public"
 # Κ-060 / Κτιριοδομικός άρθρο 13 / BS 6180
 YPSOS_MIN_M = 1.00
 KENO_MAX_M = 0.10  # σφαίρα 10 εκ. δεν περνά πουθενά (και κάτω από την κάτω ράβδο)
-KATO_SYSTASI_M = (0.03, 0.05)  # ΚΑΓ-01: απορροή, καθαρισμός, όχι διάβρωση· πρόταση 4 εκ.
+# Κάτω κενό (απόφαση συντονιστή 21/12/2026): στόχος 4 εκ. (πρακτική 2–5 εκ.), εντάξει 2–10 εκ.,
+# 10–25 εκ. προειδοποίηση (εντός Κτιριοδομικού 2023 άρθρο 13 παρ. 3β, εκτός ορίου σφαίρας ~10 εκ. UK/ΗΠΑ),
+# ≥ 25 εκ. σφάλμα (άρθρο 13 παρ. 3β). Ενιαίες σταθερές για έλεγχο και διόρθωση.
+KENO_KATO_STOXOS_M = 0.04
+KATO_SYSTASI_M = (0.02, 0.10)
+KATO_KANONISMOS_M = 0.25
 TMIMA_M = 0.50  # ακμή MST πάνω από 0,50 μ. = άλλο τμήμα κάγκελου, όχι κενό πλήρωσης
 AKOUMPA_M = 0.005  # κενό έως 5 χιλ. = ακουμπά
 SKALI_M = (0.10, 0.60)  # ζώνη αναρρίχησης (BS 6180)
@@ -71,6 +76,15 @@ _EPIKALYPSI_M2 = 1e-4  # 1 cm²
 _SKALOPATI_M = 0.002
 _VATHOS_AKTINAS = 0.50  # επιφάνεια πιο βαθιά από 0,50 κάτω από την κάτω ράβδο ⇒ όχι «πατά»
 _PLAGIA_M = 0.10  # αν δεν βρεθεί κάτω, δοκιμή ±10 εκ. κάθετα στη ράβδο (κάγκελο στο πλάι της πλάκας)
+_PERIOXI_M = 0.60  # τριγωνίζονται μόνο δομικά έως 0,60 από το κουτί κάποιου κάγκελου (#118)
+# κενό στις άκρες προς τοίχο / κολόνα / άλλο κάγκελο (Κτιριοδομικός άρθρο 13 / Κ-060· BS 6180 σφαίρα 10 εκ., #110)
+_AKRI_ZONI_M = 0.60  # εμπόδιο έως 0,60 μπροστά από την άκρη· πιο μακριά = ελεύθερη άκρη (προειδοποίηση)
+_AKRI_ENOSI_M = 0.05  # άκρη κουπαστής έως 5 εκ. από άλλη κουπαστή του ίδιου κάγκελου = γωνία, όχι άκρη
+_AKRI_LORIDA_M = 0.05  # μισό πλάτος της λωρίδας μπροστά από την άκρη (εμπόδια)
+_AKRI_MELI_M = 0.15  # μισό πλάτος της ζώνης όπου ψάχνεται το ακραίο σημείο των μελών του κάγκελου
+_AKRI_PISO_M = 0.30  # η λωρίδα ξεκινά 0,30 πίσω από την άκρη της κουπαστής (κουπαστή που προεξέχει)
+_AKRI_FETA_M = 0.05  # φέτες ύψους 5 εκ.: το κενό μετριέται σε κάθε φέτα, κρατιέται το μέγιστο
+_AKRI_PANW_APO_EPIF_M = 0.02  # εμπόδια μόνο πάνω από την επιφάνεια που πατά (όχι το μάρμαρο / η πλάκα)
 
 
 @dataclass(frozen=True)
@@ -124,28 +138,6 @@ def _m(x: float | None) -> float | None:
 
 
 # ---------------------------------------------------------------- γεωμετρία
-
-
-def _plegmata(f: Any, stoixeia: list[Any]) -> dict[int, tuple[NDArray[np.float64], NDArray[np.int64]]]:
-    """Τρίγωνα σε συντεταγμένες κόσμου (μέτρα) ανά step id."""
-    lista = [e for e in stoixeia if getattr(e, "Representation", None) is not None]
-    ap: dict[int, tuple[NDArray[np.float64], NDArray[np.int64]]] = {}
-    if not lista:
-        return ap
-    ry = ifcopenshell.geom.settings()
-    ry.set("use-world-coords", True)
-    it = ifcopenshell.geom.iterator(ry, f, max(1, os.cpu_count() or 1), include=lista)
-    if it.initialize():
-        while True:
-            forma = it.get()
-            g = forma.geometry
-            v = np.asarray(g.verts, dtype=np.float64).reshape(-1, 3)
-            t = np.asarray(g.faces, dtype=np.int64).reshape(-1, 3)
-            if len(t):
-                ap[forma.id] = (v, t)
-            if not it.next():
-                break
-    return ap
 
 
 def _kommatia(v: NDArray[np.float64], t: NDArray[np.int64]) -> list[NDArray[np.float64]]:
@@ -204,8 +196,15 @@ def _katataxi(p: NDArray[np.float64]) -> _Kommati:
 class _Aktines:
     """Κατακόρυφες ακτίνες προς τα κάτω πάνω σε όλα τα τρίγωνα των δομικών στοιχείων (numpy, ανά σημείο)."""
 
-    def __init__(self, plegmata: list[tuple[NDArray[np.float64], NDArray[np.int64]]]) -> None:
-        if plegmata:
+    def __init__(
+        self,
+        plegmata: list[tuple[NDArray[np.float64], NDArray[np.int64]]],
+        *,
+        trigona: NDArray[np.float64] | None = None,
+    ) -> None:
+        if trigona is not None:
+            self.tri = trigona
+        elif plegmata:
             self.tri = np.concatenate([v[t] for v, t in plegmata])  # (n, 3, 3)
         else:
             self.tri = np.zeros((0, 3, 3))
@@ -213,6 +212,23 @@ class _Aktines:
         self.xmax = self.tri[:, :, 0].max(axis=1) if len(self.tri) else np.zeros(0)
         self.ymin = self.tri[:, :, 1].min(axis=1) if len(self.tri) else np.zeros(0)
         self.ymax = self.tri[:, :, 1].max(axis=1) if len(self.tri) else np.zeros(0)
+
+    def perioxi(self, x0: float, y0: float, x1: float, y1: float, z0: float, z1: float) -> _Aktines:
+        """Μόνο τα τρίγωνα που τέμνουν το κουτί: ίδιο αποτέλεσμα με λιγότερα τρίγωνα."""
+        e = 1e-9
+        if not len(self.tri):
+            return self
+        zmin = self.tri[:, :, 2].min(axis=1)
+        zmax = self.tri[:, :, 2].max(axis=1)
+        m = (
+            (self.xmax >= x0 - e)
+            & (self.xmin <= x1 + e)
+            & (self.ymax >= y0 - e)
+            & (self.ymin <= y1 + e)
+            & (zmax >= z0 - e)
+            & (zmin <= z1 + e)
+        )
+        return _Aktines([], trigona=self.tri[m])
 
     def epifaneia(self, x: float, y: float, z: float) -> float | None:
         """Το ψηλότερο z τριγώνου κάτω από (x, y) με z ≤ z + 2 χιλ. και όχι βαθύτερα από 0,50."""
@@ -246,11 +262,19 @@ def _deigmata(k: _Kommati) -> list[tuple[float, float]]:
 def _epifaneies(aktines: _Aktines, k: _Kommati) -> list[float]:
     ap: list[float] = []
     ax, ay = k.axonas
-    for x, y in _deigmata(k):
+    deigmata = _deigmata(k)
+    # μόνο τα τρίγωνα γύρω από το κομμάτι (σε μεγάλο IFC τα τρίγωνα όλου του κτιρίου είναι πολλά)
+    xs = [x for x, _ in deigmata]
+    ys = [y for _, y in deigmata]
+    p = _PLAGIA_M + 1e-6
+    aktines = aktines.perioxi(
+        min(xs) - p, min(ys) - p, max(xs) + p, max(ys) + p, k.zmin - _VATHOS_AKTINAS - 1e-6, k.zmin + 0.002 + 1e-6
+    )
+    for x, y in deigmata:
         z = aktines.epifaneia(x, y, k.zmin)
         if z is None:  # κάγκελο στο πλάι της πλάκας: δοκιμή δεξιά / αριστερά
             plagies = [aktines.epifaneia(x - ay * s, y + ax * s, k.zmin) for s in (_PLAGIA_M, -_PLAGIA_M)]
-            yp = [p for p in plagies if p is not None]
+            yp = [q for q in plagies if q is not None]
             z = max(yp) if yp else None
         if z is not None:
             ap.append(z)
@@ -306,6 +330,115 @@ def _gonies(oriz: list[_Kommati]) -> list[str]:
     return sorted(ap)
 
 
+def _akres(koupastes: list[_Kommati]) -> list[tuple[tuple[float, float], tuple[float, float]]]:
+    """(άκρη, μοναδιαίο προς τα έξω) για κάθε άκρη κουπαστής που δεν ενώνεται με άλλη κουπαστή (γωνία)."""
+    ap: list[tuple[tuple[float, float], tuple[float, float]]] = []
+    for i, k in enumerate(koupastes):
+        cx, cy = k.kentro
+        ax, ay = k.axonas
+        for s in (-1.0, 1.0):
+            akri = (cx + s * ax * k.mikos / 2, cy + s * ay * k.mikos / 2)
+            if any(Point(akri).distance(m.kalyma) <= _AKRI_ENOSI_M for j, m in enumerate(koupastes) if j != i):
+                continue
+            ap.append((akri, (s * ax, s * ay)))
+    return ap
+
+
+def _probolies(geometria: Any, akri: tuple[float, float], exo: tuple[float, float]) -> list[float]:
+    """Προβολές των κορυφών της γεωμετρίας (shapely) στη διεύθυνση `exo`, από την άκρη."""
+    if geometria.is_empty:
+        return []
+    (px, py), (ux, uy) = akri, exo
+    simeia: list[tuple[float, ...]] = []
+    for g in getattr(geometria, "geoms", [geometria]):
+        if isinstance(g, Polygon):
+            simeia.extend(g.exterior.coords)
+        else:
+            simeia.extend(g.coords)
+    return [(x - px) * ux + (y - py) * uy for x, y, *_ in simeia]
+
+
+def _kopi_z(tr: NDArray[np.float64], za: float, zb: float) -> list[tuple[float, float]]:
+    """Το τρίγωνο κομμένο στη ζώνη za ≤ z ≤ zb (δύο επίπεδα, Sutherland–Hodgman), ως σημεία κάτοψης."""
+    poly = [tuple(float(c) for c in q) for q in tr]
+    for orio, panw in ((za, True), (zb, False)):
+        nea: list[tuple[float, ...]] = []
+        for i, a in enumerate(poly):
+            b = poly[(i + 1) % len(poly)]
+            ma, mb = (a[2] >= orio) if panw else (a[2] <= orio), (b[2] >= orio) if panw else (b[2] <= orio)
+            if ma:
+                nea.append(a)
+            if ma != mb:
+                t = (orio - a[2]) / (b[2] - a[2])
+                nea.append(tuple(a[j] + t * (b[j] - a[j]) for j in range(3)))
+        poly = nea
+        if not poly:
+            return []
+    return [(q[0], q[1]) for q in poly]
+
+
+def _topiko(akri: tuple[float, float], exo: tuple[float, float], piso: float, mprosta: float, misos: float) -> Any:
+    """Ορθογώνιο κατά μήκος της `exo`: από −piso ως +mprosta, πλάτος ±misos."""
+    (px, py), (ux, uy) = akri, exo
+    nx, ny = -uy, ux
+    k = [(-piso, -misos), (mprosta, -misos), (mprosta, misos), (-piso, misos)]
+    return Polygon([(px + a * ux + b * nx, py + a * uy + b * ny) for a, b in k])
+
+
+def _keno_akris(
+    akri: tuple[float, float],
+    exo: tuple[float, float],
+    z: tuple[float, float],
+    meli: list[_Kommati],
+    aktines: _Aktines,
+    alla: list[_Kommati],
+) -> tuple[float, float] | None:
+    """Μέγιστο κενό στην άκρη, ανά φέτα ύψους 5 εκ. μέσα στο z = (κάτω, πάνω): (κενό, z φέτας) ή None αν
+    κανένα εμπόδιο ως 0,60 σε καμία φέτα (ελεύθερη άκρη).
+
+    Σε κάθε φέτα: ακραίο σημείο των μελών του κάγκελου (ορθοστάτες, ράβδοι, γυαλί, κουπαστή) προς τα έξω, και
+    πρώτο εμπόδιο μπροστά του (τρίγωνα δομικών, κομμάτια άλλων κάγκελων) σε λωρίδα ±5 εκ. Φέτα με μέλος αλλά
+    χωρίς εμπόδιο μετρά ως κενό ≥ 0,60 (π.χ. χαμηλό σενάζ που δεν κλείνει το πάνω μέρος).
+    """
+    zoni_melon = _topiko(akri, exo, 1.0, _AKRI_ZONI_M, _AKRI_MELI_M)
+    lorida = _topiko(akri, exo, _AKRI_PISO_M, _AKRI_ZONI_M, _AKRI_LORIDA_M)
+    x0, y0, x1, y1 = lorida.bounds
+    topiki = aktines.perioxi(x0, y0, x1, y1, z[0], z[1])
+    trigona = [tr for tr in topiki.tri if MultiPoint([tuple(q) for q in tr[:, :2]]).convex_hull.intersects(lorida)]
+    empodia: list[tuple[float, float, list[float]]] = []  # άλλα κάγκελα: (zmin, zmax, προβολές μέσα στη λωρίδα)
+    for k in alla:
+        if k.kalyma.intersects(lorida):
+            empodia.append((k.zmin, k.zmax, _probolies(k.kalyma.intersection(lorida), akri, exo)))
+    meli_g = [(m.zmin, m.zmax, _probolies(m.kalyma.intersection(zoni_melon), akri, exo)) for m in meli]
+    megisto: tuple[float, float] | None = None
+    vrethike = False
+    n = max(1, math.ceil((z[1] - z[0]) / _AKRI_FETA_M - 1e-9))
+    for i in range(n):
+        za, zb = z[0] + i * _AKRI_FETA_M, min(z[1], z[0] + (i + 1) * _AKRI_FETA_M)
+        akro = [max(pr) for a, b, pr in meli_g if a < zb and b > za and pr]
+        if not akro:
+            continue  # χωρίς μέλος στη φέτα (π.χ. κάτω από την κάτω ράβδο): άλλος έλεγχος
+        e = max(akro)
+        # κάθε εμπόδιο ως διάστημα προβολών [min, max]· όσα τελειώνουν πίσω από το ακραίο μέλος δεν μετρούν
+        # κάθε τρίγωνο κομμένο στη φέτα (κεκλιμένη σφήνα / σκάλα / ράμπα μετρά μόνο όπου υπάρχει στη φέτα)
+        fetes = [
+            (za, zb, _probolies(MultiPoint(q).convex_hull.intersection(lorida), akri, exo))
+            for q in (_kopi_z(tr, za, zb) for tr in trigona)
+            if q
+        ]
+        mprosta = [max(min(pr), e) - e for a, b, pr in [*empodia, *fetes] if a < zb and b > za and pr and max(pr) >= e]
+        if mprosta:
+            vrethike = True
+            keno = min(mprosta)
+        else:
+            keno = math.inf
+        if megisto is None or keno > megisto[0]:
+            megisto = (keno, za)
+    if not vrethike:
+        return None
+    return megisto
+
+
 # ---------------------------------------------------------------- IFC
 
 
@@ -344,8 +477,69 @@ def _domika(f: Any, kagkela_ids: set[int]) -> list[Any]:
     return [e for e in ola if e.id() not in kagkela_ids and not e.is_a("IfcRailing")]
 
 
+def _kouti_xoris_trigonismo(e: Any, kl_m: float) -> NDArray[np.float64] | None:
+    """(xmin, ymin, zmin, xmax, ymax, zmax) κόσμου σε μ. από τις κορυφές `IfcTessellatedFaceSet`, χωρίς OCC.
+
+    None (⇒ το στοιχείο τριγωνίζεται πάντα) για άλλη γεωμετρία, για τοποθέτηση που δεν είναι αλυσίδα
+    `IfcLocalPlacement` (π.χ. Grid / Linear) ή για οποιοδήποτε σφάλμα ανάγνωσης.
+    """
+    import ifcopenshell.util.placement as upl
+
+    try:
+        thesi = e.ObjectPlacement
+        while thesi is not None:
+            if not thesi.is_a("IfcLocalPlacement"):
+                return None
+            thesi = thesi.PlacementRelTo
+        simeia: list[NDArray[np.float64]] = []
+        for r in e.Representation.Representations:
+            if r.RepresentationIdentifier not in (None, "Body", "Facetation"):
+                continue
+            for item in r.Items:
+                if not item.is_a("IfcTessellatedFaceSet"):
+                    return None
+                simeia.append(np.asarray(item.Coordinates.CoordList, dtype=np.float64).reshape(-1, 3))
+        if not simeia:
+            return None
+        p = np.concatenate(simeia)
+        m = np.eye(4) if e.ObjectPlacement is None else np.asarray(upl.get_local_placement(e.ObjectPlacement), float)
+        w = (p @ m[:3, :3].T + m[:3, 3]) * kl_m
+    except Exception:  # οτιδήποτε απρόβλεπτο: απλώς χωρίς προφίλτρο
+        return None
+    if not np.all(np.isfinite(w)):
+        return None
+    return np.concatenate([w.min(axis=0), w.max(axis=0)])
+
+
+def _domika_konta(domika: list[Any], koutia_kagkelon: list[NDArray[np.float64]], kl_m: float) -> list[Any]:
+    """Μόνο τα δομικά που πλησιάζουν (≤ 0,60 μ.) το κουτί κάποιου κάγκελου (#118, σημ. 2).
+
+    Το κουτί κάθε δομικού βγαίνει από τις κορυφές του, χωρίς τριγωνισμό· όσα δεν δίνουν κουτί κρατιούνται
+    πάντα. Οι ακτίνες (κάτω έως 0,50, πλάι 0,10) μένουν μέσα στο περιθώριο.
+    """
+    if not koutia_kagkelon:
+        return []
+    k = np.asarray(koutia_kagkelon)
+    kato, panw = k[:, :3] - _PERIOXI_M, k[:, 3:] + _PERIOXI_M
+    ap: list[Any] = []
+    for e in domika:
+        b = _kouti_xoris_trigonismo(e, kl_m) if getattr(e, "Representation", None) is not None else None
+        if b is None or bool(np.any(np.all((b[:3] <= panw) & (b[3:] >= kato), axis=1))):
+            ap.append(e)
+    return ap
+
+
 def _evrima(evrimata: list[dict[str, str]], kodikos: str, varytita: str, keimeno: str) -> None:
     evrimata.append({"kodikos": kodikos, "varytita": varytita, "keimeno": keimeno})
+
+
+def _kommatia_kagkelou(r: Any, plegmata: dict[int, tuple[NDArray[np.float64], NDArray[np.int64]]]) -> list[_Kommati]:
+    kommatia: list[_Kommati] = []
+    for el in (r, *_meri(r)):
+        if el.id() in plegmata:
+            v, t = plegmata[el.id()]
+            kommatia.extend(_katataxi(p) for p in _kommatia(v, t))
+    return kommatia
 
 
 def _elegxos_kagkelou(
@@ -354,15 +548,13 @@ def _elegxos_kagkelou(
     aktines: _Aktines,
     ffl: dict[int, float],
     kl_m: float,
+    alla: list[_Kommati] | None = None,
 ) -> dict[str, Any]:
+    """`alla`: κομμάτια των άλλων κάγκελων (για το κενό στις άκρες)."""
     evrimata: list[dict[str, str]] = []
     orofos = orofos_tou(r)
     domi = _domi(r)
-    kommatia: list[_Kommati] = []
-    for el in (r, *_meri(r)):
-        if el.id() in plegmata:
-            v, t = plegmata[el.id()]
-            kommatia.extend(_katataxi(p) for p in _kommatia(v, t))
+    kommatia = _kommatia_kagkelou(r, plegmata)
     g: dict[str, Any] = {
         "global_id": r.GlobalId,
         "onoma": r.Name,
@@ -423,19 +615,29 @@ def _elegxos_kagkelou(
             _evrima(evrimata, "KAG-YPSOS", "sfalma", f"ύψος {ypsos:.3f} < {YPSOS_MIN_M:.2f} (Κ-060)")
         if asfaleia and kmin <= AKOUMPA_M:
             _evrima(evrimata, "KAG-KATO-AKOUMPA", "sfalma", f"η κάτω ράβδος ακουμπά (κενό {kmin * 1000:.0f} χιλ.)")
-        if asfaleia and kmax > KENO_MAX_M + 1e-6:
-            _evrima(evrimata, "KAG-KATO-MEGALO", "sfalma", f"κενό κάτω {kmax * 100:.1f} εκ. > 10 εκ. (σφαίρα 10 εκ.)")
-        if (
-            asfaleia
-            and kmin > AKOUMPA_M
-            and kmax <= KENO_MAX_M + 1e-6
-            and not (KATO_SYSTASI_M[0] - 1e-6 <= kmin and kmax <= KATO_SYSTASI_M[1] + 1e-6)
-        ):
+        if asfaleia and kmax >= KATO_KANONISMOS_M - 1e-6:
+            _evrima(
+                evrimata,
+                "KAG-KATO-MEGALO",
+                "sfalma",
+                f"κενό κάτω {kmax * 100:.1f} εκ. ≥ {KATO_KANONISMOS_M * 100:.0f} εκ. "
+                "(Κτιριοδομικός 2023, άρθρο 13 παρ. 3β)",
+            )
+        elif asfaleia and kmax > KATO_SYSTASI_M[1] + 1e-6:
+            _evrima(
+                evrimata,
+                "KAG-KATO-DIETHNES",
+                "proeidopoiisi",
+                f"κενό κάτω {kmax * 100:.1f} εκ.: εντός ελληνικού κανονισμού (< 25 εκ.), "
+                "εκτός ορίου σφαίρας ~10 εκ. (UK / ΗΠΑ)",
+            )
+        elif asfaleia and kmin > AKOUMPA_M and kmin < KATO_SYSTASI_M[0] - 1e-6:
             _evrima(
                 evrimata,
                 "KAG-KATO-SYSTASI",
                 "proeidopoiisi",
-                f"κενό κάτω {kmin * 100:.1f}–{kmax * 100:.1f} εκ. εκτός σύστασης 3–5 εκ.",
+                f"κενό κάτω {kmin * 100:.1f} εκ. < {KATO_SYSTASI_M[0] * 100:.0f} εκ.: "
+                "δύσκολη απορροή νερών / καθαρισμός",
             )
         for k in oriz:
             panw = k.zmax - z_epif
@@ -463,6 +665,30 @@ def _elegxos_kagkelou(
         )
     if asfaleia and plithos == 0 and oriz:
         _evrima(evrimata, "KAG-XORIS-PLIROSI", "proeidopoiisi", "χωρίς ράβδους ή γυαλί: δεν ελέγχεται κενό πλήρωσης")
+    if asfaleia and koupasti is not None:
+        z_vasi = max(epif) if epif else min(k.zmin for k in kommatia)
+        koupastes = [k for k in oriz if abs(k.zmax - koupasti.zmax) <= 0.02]
+        for akri, exo in _akres(koupastes):
+            thesi = f"({akri[0]:.2f}, {akri[1]:.2f})"
+            keno_akris = _keno_akris(akri, exo, (z_vasi + _AKRI_PANW_APO_EPIF_M, zmax), kommatia, aktines, alla or [])
+            if keno_akris is None:
+                _evrima(
+                    evrimata,
+                    "KAG-AKRI-ELEFTHERI",
+                    "proeidopoiisi",
+                    f"ελεύθερη άκρη {thesi}: κανένα εμπόδιο ως {_AKRI_ZONI_M:.2f} μ. μπροστά της· "
+                    "έλεγξε αν χρειάζεται κλείσιμο (Κτιριοδομικός άρθρο 13 / Κ-060)",
+                )
+            elif keno_akris[0] > KENO_MAX_M + 1e-6:
+                keno, z_feta = keno_akris
+                megethos = f"> {_AKRI_ZONI_M * 100:.0f} εκ." if math.isinf(keno) else f"{keno * 100:.1f} εκ. > 10 εκ."
+                _evrima(
+                    evrimata,
+                    "KAG-AKRI-KENO",
+                    "sfalma",
+                    f"κενό {megethos} στην άκρη {thesi}, στο +{z_feta - z_vasi:.2f} πάνω από την επιφάνεια, "
+                    "προς τοίχο / κολόνα / άλλο κάγκελο (Κτιριοδομικός άρθρο 13 / Κ-060· BS 6180, σφαίρα 10 εκ.)",
+                )
     for keimeno in _gonies(oriz):
         _evrima(evrimata, "KAG-GONIA", "sfalma", keimeno + " (Κ-056)")
     if not domi["meri"]:
@@ -484,8 +710,12 @@ def _elegxos_kagkelou(
     return g
 
 
-def elegxos(ifc: Path, anatheorisi: str | None = None) -> Apotelesma:
-    """Διαβάζει το IFC και ελέγχει κάθε IfcRailing. Τίποτα δεν γράφεται εδώ."""
+def elegxos(ifc: Path, anatheorisi: str | None = None, *, ola_ta_domika: bool = False) -> Apotelesma:
+    """Διαβάζει το IFC και ελέγχει κάθε IfcRailing. Τίποτα δεν γράφεται εδώ.
+
+    Τριγωνίζονται μόνο τα δομικά έως 0,60 μ. από το κουτί κάποιου κάγκελου (#118)·
+    `ola_ta_domika=True` τριγωνίζει όλο το μοντέλο (για σύγκριση).
+    """
     import ifcopenshell.util.unit as uun
 
     ifc = Path(ifc)
@@ -498,12 +728,22 @@ def elegxos(ifc: Path, anatheorisi: str | None = None) -> Apotelesma:
     meri = [m for r in kagkela for m in _meri(r)]
     kagkela_ids = {int(e.id()) for e in [*kagkela, *meri]}
     domika = _domika(f, kagkela_ids)
-    plegmata = _plegmata(f, [*kagkela, *meri, *domika])
+    plegmata = plegmata_ifc(f, [*kagkela, *meri])
+    if not ola_ta_domika:
+        koutia = [np.concatenate([v.min(axis=0), v.max(axis=0)]) for v, _t in plegmata.values()]
+        domika = _domika_konta(domika, koutia, kl_m)
+    plegmata.update(plegmata_ifc(f, domika))
     aktines = _Aktines([plegmata[e.id()] for e in domika if e.id() in plegmata])
     ffl = {o.id(): z for o, z in orofoi_kosmou(f)}
     if not kagkela:
         anafores.append("KAG-XORIS: το IFC δεν έχει IfcRailing")
-    lista = [_elegxos_kagkelou(r, plegmata, aktines, ffl, kl_m) for r in kagkela]
+    kommatia_ana = {int(r.id()): _kommatia_kagkelou(r, plegmata) for r in kagkela}
+    lista = [
+        _elegxos_kagkelou(
+            r, plegmata, aktines, ffl, kl_m, [k for i, ks in kommatia_ana.items() if i != int(r.id()) for k in ks]
+        )
+        for r in kagkela
+    ]
     lista.sort(key=lambda g: (str(g["orofos"]), str(g["onoma"]), g["global_id"]))
     synopsi = {
         "kagkela": len(lista),

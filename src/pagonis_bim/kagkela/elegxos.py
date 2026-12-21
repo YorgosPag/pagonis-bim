@@ -76,6 +76,7 @@ _EPIKALYPSI_M2 = 1e-4  # 1 cm²
 _SKALOPATI_M = 0.002
 _VATHOS_AKTINAS = 0.50  # επιφάνεια πιο βαθιά από 0,50 κάτω από την κάτω ράβδο ⇒ όχι «πατά»
 _PLAGIA_M = 0.10  # αν δεν βρεθεί κάτω, δοκιμή ±10 εκ. κάθετα στη ράβδο (κάγκελο στο πλάι της πλάκας)
+_PERIOXI_M = 0.60  # τριγωνίζονται μόνο δομικά έως 0,60 από το κουτί κάποιου κάγκελου (#118)
 
 
 @dataclass(frozen=True)
@@ -218,6 +219,8 @@ class _Aktines:
         self.xmax = self.tri[:, :, 0].max(axis=1) if len(self.tri) else np.zeros(0)
         self.ymin = self.tri[:, :, 1].min(axis=1) if len(self.tri) else np.zeros(0)
         self.ymax = self.tri[:, :, 1].max(axis=1) if len(self.tri) else np.zeros(0)
+        self.zmin = self.tri[:, :, 2].min(axis=1) if len(self.tri) else np.zeros(0)
+        self.zmax = self.tri[:, :, 2].max(axis=1) if len(self.tri) else np.zeros(0)
 
     def perioxi(self, simeia: list[tuple[float, float]], z: float) -> _Aktines:
         """Μόνο τα τρίγωνα που μπορούν να απαντήσουν για αυτά τα σημεία στη στάθμη z (#118, σημ. 2).
@@ -226,26 +229,24 @@ class _Aktines:
         για κάποιο σημείο και έχει z μέσα στη ζώνη [z − βάθος ακτίνας, z + 2 χιλ.].
         """
         topiki = _Aktines.__new__(_Aktines)
-        if not len(self.tri) or not simeia:
-            topiki.tri = self.tri[:0]
-            topiki.xmin, topiki.xmax = self.xmin[:0], self.xmax[:0]
-            topiki.ymin, topiki.ymax = self.ymin[:0], self.ymax[:0]
-            return topiki
-        e = 1e-6
-        xs = [p[0] for p in simeia]
-        ys = [p[1] for p in simeia]
-        zt = self.tri[:, :, 2]
-        m = (
-            (self.xmin <= max(xs) + e)
-            & (self.xmax >= min(xs) - e)
-            & (self.ymin <= max(ys) + e)
-            & (self.ymax >= min(ys) - e)
-            & (zt.min(axis=1) <= z + 0.002 + e)
-            & (zt.max(axis=1) >= z - _VATHOS_AKTINAS - e)
-        )
+        if simeia:
+            e = 1e-6
+            xs = [p[0] for p in simeia]
+            ys = [p[1] for p in simeia]
+            m = (
+                (self.xmin <= max(xs) + e)
+                & (self.xmax >= min(xs) - e)
+                & (self.ymin <= max(ys) + e)
+                & (self.ymax >= min(ys) - e)
+                & (self.zmin <= z + 0.002 + e)
+                & (self.zmax >= z - _VATHOS_AKTINAS - e)
+            )
+        else:
+            m = np.zeros(len(self.tri), dtype=bool)
         topiki.tri = self.tri[m]
         topiki.xmin, topiki.xmax = self.xmin[m], self.xmax[m]
         topiki.ymin, topiki.ymax = self.ymin[m], self.ymax[m]
+        topiki.zmin, topiki.zmax = self.zmin[m], self.zmax[m]
         return topiki
 
     def epifaneia(self, x: float, y: float, z: float) -> float | None:
@@ -382,27 +383,43 @@ def _domika(f: Any, kagkela_ids: set[int]) -> list[Any]:
     return [e for e in ola if e.id() not in kagkela_ids and not e.is_a("IfcRailing")]
 
 
-def _domika_konta(domika: list[Any], kagkela: list[Any], orofoi: list[Any]) -> list[Any]:
-    """Μόνο τα δομικά του ορόφου κάθε κάγκελου και του αμέσως κάτω ορόφου (#118, σημ. 2).
+def _kouti_xoris_trigonismo(e: Any, kl_m: float) -> NDArray[np.float64] | None:
+    """(xmin, ymin, zmin, xmax, ymax, zmax) κόσμου σε μ. από τις κορυφές `IfcTessellatedFaceSet`, χωρίς OCC.
 
-    Η πλάκα / το μάρμαρο που πατά ένα κάγκελο ανήκει στον όροφό του ή (πλάκα οροφής) στον από κάτω.
-    Στοιχεία χωρίς όροφο κρατιούνται πάντα. Αν κάποιο κάγκελο δεν έχει όροφο, δεν περιορίζεται τίποτα.
-    `orofoi`: οι όροφοι κατά στάθμη (από κάτω προς τα πάνω).
+    None όταν η γεωμετρία είναι άλλου είδους (τότε το στοιχείο τριγωνίζεται πάντα).
     """
-    thesi = {int(o.id()): i for i, o in enumerate(orofoi)}
-    krata: set[int] = set()
-    for r in kagkela:
-        o = orofos_tou(r)
-        if o is None or int(o.id()) not in thesi:
-            return domika
-        i = thesi[int(o.id())]
-        krata.add(int(o.id()))
-        if i > 0:
-            krata.add(int(orofoi[i - 1].id()))
+    import ifcopenshell.util.placement as upl
+
+    simeia: list[NDArray[np.float64]] = []
+    for r in e.Representation.Representations:
+        if r.RepresentationIdentifier not in (None, "Body", "Facetation"):
+            continue
+        for item in r.Items:
+            if not item.is_a("IfcTessellatedFaceSet"):
+                return None
+            simeia.append(np.asarray(item.Coordinates.CoordList, dtype=np.float64).reshape(-1, 3))
+    if not simeia:
+        return None
+    p = np.concatenate(simeia)
+    m = np.eye(4) if e.ObjectPlacement is None else np.asarray(upl.get_local_placement(e.ObjectPlacement), float)
+    w = (p @ m[:3, :3].T + m[:3, 3]) * kl_m
+    return np.concatenate([w.min(axis=0), w.max(axis=0)])
+
+
+def _domika_konta(domika: list[Any], koutia_kagkelon: list[NDArray[np.float64]], kl_m: float) -> list[Any]:
+    """Μόνο τα δομικά που πλησιάζουν (≤ 0,60 μ.) το κουτί κάποιου κάγκελου (#118, σημ. 2).
+
+    Το κουτί κάθε δομικού βγαίνει από τις κορυφές του, χωρίς τριγωνισμό· όσα δεν είναι
+    `IfcTessellatedFaceSet` κρατιούνται πάντα. Οι ακτίνες (κάτω έως 0,50, πλάι 0,10) μένουν μέσα στο περιθώριο.
+    """
+    if not koutia_kagkelon:
+        return []
+    k = np.asarray(koutia_kagkelon)
+    kato, panw = k[:, :3] - _PERIOXI_M, k[:, 3:] + _PERIOXI_M
     ap: list[Any] = []
     for e in domika:
-        o = orofos_tou(e)
-        if o is None or int(o.id()) in krata:
+        b = _kouti_xoris_trigonismo(e, kl_m) if getattr(e, "Representation", None) is not None else None
+        if b is None or bool(np.any(np.all((b[:3] <= panw) & (b[3:] >= kato), axis=1))):
             ap.append(e)
     return ap
 
@@ -560,7 +577,7 @@ def _elegxos_kagkelou(
 def elegxos(ifc: Path, anatheorisi: str | None = None, *, ola_ta_domika: bool = False) -> Apotelesma:
     """Διαβάζει το IFC και ελέγχει κάθε IfcRailing. Τίποτα δεν γράφεται εδώ.
 
-    Τριγωνίζονται μόνο τα δομικά του ορόφου κάθε κάγκελου και του από κάτω (#118)·
+    Τριγωνίζονται μόνο τα δομικά έως 0,60 μ. από το κουτί κάποιου κάγκελου (#118)·
     `ola_ta_domika=True` τριγωνίζει όλο το μοντέλο (για σύγκριση).
     """
     import ifcopenshell.util.unit as uun
@@ -574,13 +591,14 @@ def elegxos(ifc: Path, anatheorisi: str | None = None, *, ola_ta_domika: bool = 
     kagkela: list[Any] = sorted(f.by_type("IfcRailing"), key=lambda e: str(e.GlobalId))
     meri = [m for r in kagkela for m in _meri(r)]
     kagkela_ids = {int(e.id()) for e in [*kagkela, *meri]}
-    orofoi = orofoi_kosmou(f)
     domika = _domika(f, kagkela_ids)
+    plegmata = _plegmata(f, [*kagkela, *meri])
     if not ola_ta_domika:
-        domika = _domika_konta(domika, kagkela, [o for o, _z in orofoi])
-    plegmata = _plegmata(f, [*kagkela, *meri, *domika])
+        koutia = [np.concatenate([v.min(axis=0), v.max(axis=0)]) for v, _t in plegmata.values()]
+        domika = _domika_konta(domika, koutia, kl_m)
+    plegmata.update(_plegmata(f, domika))
     aktines = _Aktines([plegmata[e.id()] for e in domika if e.id() in plegmata])
-    ffl = {o.id(): z for o, z in orofoi}
+    ffl = {o.id(): z for o, z in orofoi_kosmou(f)}
     if not kagkela:
         anafores.append("KAG-XORIS: το IFC δεν έχει IfcRailing")
     lista = [_elegxos_kagkelou(r, plegmata, aktines, ffl, kl_m) for r in kagkela]

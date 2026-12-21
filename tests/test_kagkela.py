@@ -380,9 +380,12 @@ def test_eidos_apo_ton_typo(tmp_path: Path) -> None:
     assert "KAG-YPSOS" not in _evr(g)
 
 
-def _polyorofo(diadromi: Path, *, kagkelo_se_orofo: bool = True) -> Path:
-    """Όροφοι 00 (−3,00), 01 (±0,00), 02 (+3,00): το κάγκελο του 01 πατά σε πλάκα του 00 (πλάκα οροφής),
-    μάρμαρο στο 01, πλάκα στο 02 (μακριά) και ένα δομικό χωρίς όροφο (στο κτίριο)."""
+def _polyorofo(diadromi: Path) -> Path:
+    """Όροφοι 00 (−3,00) και 01 (±0,00): το κάγκελο του 01 πατά σε πλάκα του 00 (πλάκα οροφής) και σε μάρμαρο.
+    Μακριά από το κάγκελο: πλάκα από πάνω, τοίχος 0,80 στο πλάι, τοίχος με εξώθηση (όχι πλέγμα).
+    Η «Metatopismeni» έχει κορυφές στο x + 20, αλλά η τοποθέτησή της τη φέρνει κάτω από το κάγκελο."""
+    import numpy as np
+
     f = ifcopenshell.api.project.create_file(version="IFC4X3")
     ergo = ifcopenshell.api.root.create_entity(f, ifc_class="IfcProject", name="KAG")
     ifcopenshell.api.unit.assign_unit(f, length={"is_metric": True, "raw": "METERS"})
@@ -393,53 +396,60 @@ def _polyorofo(diadromi: Path, *, kagkelo_se_orofo: bool = True) -> Path:
     ktirio = ifcopenshell.api.root.create_entity(f, ifc_class="IfcBuilding", name="K")
     ifcopenshell.api.aggregate.assign_object(f, products=[ktirio], relating_object=ergo)
     orofoi: dict[str, Any] = {}
-    for onoma, z in (("02", 3.0), ("00", -3.0), ("01", 0.0)):  # όχι με τη σειρά: η ταξινόμηση από τη στάθμη
+    for onoma, z in (("00", -3.0), ("01", 0.0)):
         o = ifcopenshell.api.root.create_entity(f, ifc_class="IfcBuildingStorey", name=onoma)
         o.Elevation = z
         ifcopenshell.api.aggregate.assign_object(f, products=[o], relating_object=ktirio)
         orofoi[onoma] = o
 
-    def stoixeio(klasi: str, onoma: str, koutia: list[Kouti], xoros: Any, **kw: Any) -> None:
+    def stoixeio(klasi: str, onoma: str, koutia: list[Kouti], xoros: Any, dx: float = 0.0, **kw: Any) -> Any:
         e = ifcopenshell.api.root.create_entity(f, ifc_class=klasi, name=onoma, **kw)
         ifcopenshell.api.spatial.assign_container(f, products=[e], relating_structure=xoros)
-        ifcopenshell.api.geometry.edit_object_placement(f, product=e)
+        pinakas = np.eye(4)
+        pinakas[0, 3] = dx
+        ifcopenshell.api.geometry.edit_object_placement(f, product=e, matrix=pinakas)
         v, fa = _mesh(koutia)
         rep = ifcopenshell.api.geometry.add_mesh_representation(f, context=soma, vertices=v, faces=fa)
         ifcopenshell.api.geometry.assign_representation(f, product=e, representation=rep)
+        return e
 
     stoixeio("IfcSlab", "Plaka00", [(-1.0, -1.0, -0.2, 5.0, 2.0, 0.0)], orofoi["00"], predefined_type="FLOOR")
     stoixeio("IfcCovering", "Marmaro01", [(-1.0, 1.85, 0.0, 5.0, 2.0, 0.03)], orofoi["01"], predefined_type="COPING")
-    stoixeio("IfcSlab", "Plaka02", [(-1.0, -1.0, 2.8, 5.0, 2.0, 3.0)], orofoi["02"], predefined_type="FLOOR")
-    stoixeio("IfcWall", "XorisOrofo", [(-1.0, -1.0, 0.0, -0.8, 2.0, 1.0)], ktirio)
-    stoixeio("IfcRailing", "K1", kagkelo(), orofoi["01"] if kagkelo_se_orofo else ktirio, predefined_type="GUARDRAIL")
+    stoixeio("IfcSlab", "PlakaPanw", [(-1.0, -1.0, 2.8, 5.0, 2.0, 3.0)], orofoi["01"], predefined_type="FLOOR")
+    stoixeio("IfcWall", "ToixosMakria", [(-1.0, -1.0, 0.0, -0.8, 2.0, 1.0)], orofoi["01"])
+    stoixeio("IfcSlab", "Metatopismeni", [(19.0, 1.0, -0.1, 24.0, 2.5, 0.0)], orofoi["01"], dx=-20.0)
+    exothisi = ifcopenshell.api.root.create_entity(f, ifc_class="IfcWall", name="Exothisi")
+    ifcopenshell.api.spatial.assign_container(f, products=[exothisi], relating_structure=orofoi["01"])
+    ifcopenshell.api.geometry.edit_object_placement(f, product=exothisi)
+    toixos = ifcopenshell.api.geometry.add_wall_representation(f, context=soma, length=1.0, height=1.0, thickness=0.2)
+    ifcopenshell.api.geometry.assign_representation(f, product=exothisi, representation=toixos)
+    stoixeio("IfcRailing", "K1", kagkelo(), orofoi["01"], predefined_type="GUARDRAIL")
     p = diadromi / "polyorofo.ifc"
     f.write(str(p))
     return p
 
 
-def test_domika_mono_orofos_kai_apo_kato(tmp_path: Path) -> None:
-    """#118 σημ. 2: τριγωνίζονται μόνο τα δομικά του ορόφου του κάγκελου, του από κάτω και όσα δεν έχουν όροφο."""
-    from pagonis_bim.dedomena3d.stathmes import orofoi_kosmou
-    from pagonis_bim.kagkela.elegxos import _domika, _domika_konta
+def test_domika_mono_konta_sta_kagkela(tmp_path: Path) -> None:
+    """#118 σημ. 2: τριγωνίζονται μόνο δομικά έως 0,60 από το κουτί κάγκελου (και όσα δεν είναι πλέγμα)."""
+    import numpy as np
+
+    from pagonis_bim.kagkela.elegxos import _domika, _domika_konta, _kouti_xoris_trigonismo
 
     f = ifcopenshell.open(str(_polyorofo(tmp_path)))
     kagkela: list[Any] = list(f.by_type("IfcRailing"))
     domika = _domika(f, {int(r.id()) for r in kagkela})
-    orofoi = [o for o, _z in orofoi_kosmou(f)]
-    assert [o.Name for o in orofoi] == ["00", "01", "02"]
-    assert sorted(e.Name for e in domika) == ["Marmaro01", "Plaka00", "Plaka02", "XorisOrofo"]
-    assert sorted(e.Name for e in _domika_konta(domika, kagkela, orofoi)) == ["Marmaro01", "Plaka00", "XorisOrofo"]
-    assert [e.Name for e in _domika_konta(domika, [], orofoi)] == ["XorisOrofo"]  # κανένα κάγκελο: μόνο χωρίς όροφο
-
-
-def test_domika_kagkelo_xoris_orofo_ola(tmp_path: Path) -> None:
-    from pagonis_bim.dedomena3d.stathmes import orofoi_kosmou
-    from pagonis_bim.kagkela.elegxos import _domika, _domika_konta
-
-    f = ifcopenshell.open(str(_polyorofo(tmp_path, kagkelo_se_orofo=False)))
-    kagkela: list[Any] = list(f.by_type("IfcRailing"))
-    domika = _domika(f, {int(r.id()) for r in kagkela})
-    assert _domika_konta(domika, kagkela, [o for o, _z in orofoi_kosmou(f)]) == domika
+    assert len(domika) == 6
+    kouti = _kouti_xoris_trigonismo(kagkela[0], 1.0)
+    assert kouti is not None
+    konta = _domika_konta(domika, [kouti], 1.0)
+    assert sorted(e.Name for e in konta) == ["Exothisi", "Marmaro01", "Metatopismeni", "Plaka00"]
+    assert _domika_konta(domika, [], 1.0) == []  # κανένα κάγκελο ⇒ κανένα δομικό
+    metatopismeni = next(e for e in domika if e.Name == "Metatopismeni")
+    se_metra = _kouti_xoris_trigonismo(metatopismeni, 1.0)
+    se_xiliosta = _kouti_xoris_trigonismo(metatopismeni, 0.001)
+    assert se_metra is not None and se_xiliosta is not None
+    assert np.allclose(se_metra, [-1.0, 1.0, -0.1, 4.0, 2.5, 0.0])
+    assert np.allclose(se_xiliosta, se_metra * 0.001)
 
 
 def test_periorismos_idio_apotelesma(tmp_path: Path) -> None:

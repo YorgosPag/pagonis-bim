@@ -750,7 +750,7 @@ def kataskevi_parser() -> argparse.ArgumentParser:
     kg.add_argument(
         "--ola-ta-domika",
         action="store_true",
-        help="τριγωνισμός όλων των δομικών (προεπιλογή: μόνο όροφος κάγκελου + ο από κάτω, #118)",
+        help="τριγωνισμός όλων των δομικών (προεπιλογή: μόνο έως 0,60 μ. από τα κάγκελα, #118)",
     )
     kg.set_defaults(synartisi=_kagkela)
     kp = sub.add_parser("kagkela-pinakas", help="πίνακας κάγκελων για το συνεργείο → JSON / CSV / MD (ΚΑΓ-01)")

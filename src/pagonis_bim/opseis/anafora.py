@@ -24,8 +24,8 @@ import numpy as np
 import shapely
 
 from ..dedomena3d.stathmes import orofos_tou
-from ..kagkela.elegxos import _plegmata
 from ..keluphos.elegxos import _kathetoi, deigmata
+from ..plegma import plegmata as plegmata_ifc
 from .geometria import _IDIA_FORA, ANOXI_EPIPEDOU_M, ELAXISTO_EMVADO_M2, ELAXISTO_PAXOS_M, VIMA_M, paxos
 
 ARXEIO = "opseis.json"
@@ -208,7 +208,7 @@ def anafora(
         raise FileNotFoundError(f"δεν υπάρχει το IFC: {ifc}")
     f = ifcopenshell.open(str(ifc))
     stoixeia = [e for e in _stoixeia(f) if orofos is None or _orofos(e) == orofos]
-    plegmata = _plegmata(f, stoixeia)
+    plegmata = plegmata_ifc(f, stoixeia)
     ana_orofo: dict[str, dict[str, Any]] = {}
     for e in stoixeia:
         if e.id() not in plegmata:

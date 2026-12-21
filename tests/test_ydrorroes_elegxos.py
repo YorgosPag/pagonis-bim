@@ -154,13 +154,32 @@ def test_parakampsi_kai_lathos(tmp_path: Path) -> None:
 
 def test_cli(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     eis = _klasiko(tmp_path)
-    assert main(["ydrorroes-elegxos", str(eis), str(tmp_path / "ek"), "--klisi", "0.03", "--anatheorisi", "P04"]) == 0
+    assert main(["ydrorroes-elegxos", str(eis), str(tmp_path / "ek"), "--klisi", "0.03", "--anatheorisi", "P04"]) == 1
     out = capsys.readouterr().out
     assert "αποτέλεσμα OXI" in out and "σφάλματα 3" in out
     d = json.loads((tmp_path / "ek" / ARXEIO).read_text(encoding="utf-8"))
     assert d["parametroi"]["elaxisti_klisi"] == 0.03 and d["pigi_ifc"]["anatheorisi"] == "P04"
     assert main(["ydrorroes-elegxos", str(tmp_path / "den_yparxei.ifc"), str(tmp_path / "ek2")]) == 2
     assert "ydrorroes-elegxos" in capsys.readouterr().err
+
+
+def test_cli_kodikoi_exodou(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """#234: 1 όταν υπάρχουν σφάλματα· 2 για μη-IFC είσοδο, public και υπάρχουσα έξοδο (--force την αντικαθιστά)."""
+    eis = _klasiko(tmp_path)
+    ek = tmp_path / "ek"
+    assert main(["ydrorroes-elegxos", str(eis), str(ek)]) == 1
+    capsys.readouterr()
+    assert main(["ydrorroes-elegxos", str(eis), str(ek)]) == 2  # υπάρχει ήδη
+    assert "--force" in capsys.readouterr().err
+    assert main(["ydrorroes-elegxos", str(eis), str(ek), "--force"]) == 1
+    mi_ifc = tmp_path / "keno.ifc"
+    mi_ifc.write_text("δεν είναι IFC\n", encoding="utf-8")
+    assert main(["ydrorroes-elegxos", str(mi_ifc), str(tmp_path / "ek3")]) == 2
+    capsys.readouterr()
+    public = tmp_path / "public" / "ek"
+    assert main(["ydrorroes-elegxos", str(tmp_path / "den_yparxei.ifc"), str(public)]) == 2
+    assert "public" in capsys.readouterr().err  # ο έλεγχος γίνεται πριν από την ανάλυση
+    assert not public.exists()
 
 
 def test_stili_keno_kai_akro(tmp_path: Path) -> None:

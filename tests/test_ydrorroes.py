@@ -48,6 +48,8 @@ def ftiaxe(
     sxares: dict[str, Kouti] | None = None,
     monoseis: dict[str, Kouti | list[Kouti]] | None = None,
     exartimata: dict[str, Kouti] | None = None,
+    koufomata: dict[str, tuple[str, Kouti | list[Kouti]]] | None = None,
+    syntheta: dict[str, tuple[str, list[Kouti]]] | None = None,
     mm: bool = False,
     onoma: str = "ydr.ifc",
 ) -> Path:
@@ -101,6 +103,14 @@ def ftiaxe(
         stoixeio("IfcCovering", onoma_, k if isinstance(k, list) else [k], predefined_type="INSULATION")
     for onoma_, k in (exartimata or {}).items():
         stoixeio("IfcPipeFitting", onoma_, [k], predefined_type="JUNCTION")
+    for onoma_, (klasi, k) in (koufomata or {}).items():
+        stoixeio(klasi, onoma_, k if isinstance(k, list) else [k])
+    for onoma_, (klasi, koutia) in (syntheta or {}).items():  # κούφωμα χωρίς γεωμετρία, μέρη IfcMember
+        goneas = ifcopenshell.api.root.create_entity(f, ifc_class=klasi, name=onoma_)
+        goneas.GlobalId = ifcopenshell.guid.compress(hashlib.md5(onoma_.encode()).hexdigest())
+        ifcopenshell.api.spatial.assign_container(f, products=[goneas], relating_structure=orofos)
+        meri = [stoixeio("IfcMember", f"{onoma_}_{i}", [k]) for i, k in enumerate(koutia)]
+        ifcopenshell.api.aggregate.assign_object(f, products=meri, relating_object=goneas)
     for onoma_, koutia in sola.items():
         stoixeio("IfcPipeSegment", onoma_, koutia, predefined_type="RIGIDSEGMENT")
     f.header.file_name.time_stamp = "2026-12-20T00:00:00"

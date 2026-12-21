@@ -12,6 +12,7 @@
 * ``DIK-KLISI`` (σφάλμα): οριζόντιο κομμάτι με κλίση κάτω από το ελάχιστο ή με κλίση μακριά από την κατακόρυφη.
 * ``DIK-PLAKA`` (σφάλμα): κατακόρυφο κομμάτι που περνά μέσα από πλάκα χωρίς άνοιγμα στο περίγραμμά του.
 * ``DIK-DIASTOLI`` (προειδοποίηση): όροφος με κατακόρυφη υδρορροή PVC χωρίς μούφα διαστολής (Εγχειρίδιο κτιρίου).
+* ``DIK-ANOIGMA`` (προειδοποίηση, ΥΔΡ-02 #186): κατακόρυφη υδρορροή που περνά μπροστά από ``IfcDoor`` / ``IfcWindow``.
 
 Τα όρια (κλίση, ανοχές) είναι τα ίδια με τη διόρθωση (``diorthosi``) και γράφονται στην αναφορά με την πηγή τους.
 Η είσοδος δεν αλλάζει· η αναφορά είναι ντετερμινιστική (ταξινόμηση κατά GlobalId).
@@ -29,6 +30,7 @@ from typing import Any
 
 import ifcopenshell
 import ifcopenshell.util.element
+import ifcopenshell.util.placement
 import ifcopenshell.util.system
 import ifcopenshell.util.unit as uun
 import jsonschema
@@ -389,6 +391,107 @@ def _etics(
     return ev
 
 
+# Επιλογή του γραφείου, όχι όριο προτύπου: ως «μπροστά από το άνοιγμα» μετρά σωλήνας έως 0,50 μ. από το επίπεδο του
+# κουφώματος (κάλυψη τοίχου + ETICS + απόσταση στήριξης)· πιο μακριά δεν είναι πάνω στην όψη.
+BATHOS_MPROSTA_M = 0.50
+# Κούφωμα με βάθος σε κάτοψη πάνω από 1 μ. δεν είναι ένα άνοιγμα (π.χ. όλες οι πόρτες ενός ορόφου σε ένα πλέγμα):
+# παρακάμπτεται με αιτία ``KOUFOMA-POLLAPLO`` αντί να δώσει ψεύτικο «μπροστά».
+MEGISTO_BATHOS_KOUFOMATOS_M = 1.0
+
+
+# Τα μέρη ενός σύνθετου κουφώματος (κάσα, φύλλο, ρολό, εξαρτήματα) έχουν πλέγμα έως ~1,6 μ. από την αρχή της
+# τοποθέτησής τους (μετρημένο στο P04). Σύνθετο κούφωμα που κανένα μέρος του δεν έχει αρχή τόσο κοντά σε κατακόρυφη
+# υδρορροή δεν πλεγματοποιείται.
+EMVELEIA_MEROUS_M = 2.0
+# Από τα μέρη πλεγματοποιούνται κατά σειρά: υαλοπίνακες, αλλιώς πλαίσια, αλλιώς όλα. Στο P04 τα μέρη είναι ~1.900
+# (1.020 IfcShadingDevice — φύλλα ρολού) με 1,75 εκ. τρίγωνα (5 λεπτά)· οι υαλοπίνακες ~10 δευτ.
+PROTEREOTITA_MERON = ("IfcPlate", "IfcMember")
+# Όταν μετρά ο υαλοπίνακας, το πλάτος του μεγαλώνει ανά πλευρά κατά την κάσα (επιλογή γραφείου· P04: 8,4 εκ.).
+PLATOS_KASAS_M = 0.10
+
+
+def _meli_koufomatos(e: Any, kentra: NDArray[np.float64], klimaka: float) -> list[Any] | None:
+    """Τι πλεγματοποιείται για το κούφωμα: το ίδιο αν έχει γεωμετρία, αλλιώς τα μέρη του (``IfcRelAggregates``,
+    αναδρομικά) κατά ``PROTEREOTITA_MERON``, εφόσον έστω ένα μέρος έχει αρχή τοποθέτησης κοντά σε κατακόρυφη
+    υδρορροή (κάτοψη)· ``None`` όταν όλα είναι μακριά."""
+    if e.Representation is not None:
+        return [e]
+    meri = sorted(
+        (m for m in ifcopenshell.util.element.get_decomposition(e) if getattr(m, "Representation", None) is not None),
+        key=lambda m: str(m.GlobalId),
+    )
+    if not meri:
+        return []
+    if not len(kentra):
+        return None
+    orio = BATHOS_MPROSTA_M + EMVELEIA_MEROUS_M
+    for m in meri:
+        if m.ObjectPlacement is not None:
+            arxi = ifcopenshell.util.placement.get_local_placement(m.ObjectPlacement)[:2, 3] * klimaka
+            if float(np.min(np.linalg.norm(kentra - arxi, axis=1))) > orio:
+                continue
+        for klasi in PROTEREOTITA_MERON:
+            epilogi = [x for x in meri if x.is_a(klasi)]
+            if epilogi:
+                return epilogi
+        return meri
+    return None
+
+
+def _plaisio_anoigmatos(
+    v: NDArray[np.float64],
+) -> tuple[NDArray[np.float64], NDArray[np.float64], float, float, float, float]:
+    """Το κούφωμα σε κάτοψη: (κέντρο, άξονας πλάτους, μισό πλάτος, μισό βάθος, z κάτω, z πάνω).
+
+    Ο άξονας πλάτους είναι η κύρια διεύθυνση των κορυφών σε κάτοψη (το κούφωμα είναι πολύ πιο φαρδύ από όσο βαθύ),
+    άρα μετρά και σε λοξό τοίχο."""
+    p = v[:, :2]
+    lo, hi = p.min(axis=0), p.max(axis=0)
+    kentro = (lo + hi) / 2
+    _, idiodianysmata = np.linalg.eigh(np.cov((p - kentro).T) if len(p) > 2 else np.eye(2))
+    u = idiodianysmata[:, -1]
+    n = np.array([-u[1], u[0]])
+    s, q = (p - kentro) @ u, (p - kentro) @ n
+    kentro = kentro + u * (s.max() + s.min()) / 2 + n * (q.max() + q.min()) / 2
+    w, d = float(s.max() - s.min()) / 2, float(q.max() - q.min()) / 2
+    return kentro, u, w, d, float(v[:, 2].min()), float(v[:, 2].max())
+
+
+def _mprosta_se_anoigma(
+    katakoryfa: list[Tmima],
+    korifes: dict[int, NDArray[np.float64]],
+    koufomata: list[tuple[Any, NDArray[np.float64], float]],
+) -> list[dict[str, Any]]:
+    """ΥΔΡ-02 (#186): κατακόρυφο κομμάτι μπροστά από πόρτα / παράθυρο.
+
+    Μπροστά = σε κάτοψη η διατομή του σωλήνα επικαλύπτει το πλάτος του κουφώματος, απέχει έως ``BATHOS_MPROSTA_M`` από
+    το επίπεδό του (από όποια πλευρά) και σε ύψος επικαλύπτεται με το κούφωμα. Μόνο αναφορά."""
+    plaisia = []
+    for e, v, kasa in koufomata:
+        c, u, w, d, z0, z1 = _plaisio_anoigmatos(v)
+        plaisia.append((e, (c, u, w + kasa, d, z0, z1)))
+    ev: list[dict[str, Any]] = []
+    for t in katakoryfa:
+        w_s = korifes[t.stoixeio.id()]
+        for e, (c, u, w, d, z0, z1) in plaisia:
+            n = np.array([-u[1], u[0]])
+            s, q = (w_s[:, :2] - c) @ u, (w_s[:, :2] - c) @ n
+            epikalyptei = min(float(s.max()), w) - max(float(s.min()), -w) > ANOXI_EPAFIS
+            apostasi = max(float(q.min()) - d, -d - float(q.max()), 0.0)
+            ypsos = min(float(w_s[:, 2].max()), z1) - max(float(w_s[:, 2].min()), z0)
+            if epikalyptei and apostasi <= BATHOS_MPROSTA_M and ypsos > ANOXI_EPAFIS:
+                ev.append(
+                    _eurima(
+                        "DIK-ANOIGMA",
+                        "proeidopoiisi",
+                        [t.stoixeio, e],
+                        f"η υδρορροή περνά μπροστά από {'πόρτα' if e.is_a('IfcDoor') else 'παράθυρο'}",
+                        apostasi_m=_r(apostasi, 3),
+                    )
+                )
+    return ev
+
+
 def _z_edafous(f: Any) -> float:
     """Στάθμη εδάφους (μέτρα): ο όροφος με Elevation πιο κοντά στο 0 (το υπόγειο δεν μετράει ως έδαφος)."""
     ypsometra = [float(o.Elevation or 0.0) for o in f.by_type("IfcBuildingStorey")]
@@ -404,6 +507,7 @@ def elegxos(ifc: Path, klisi: float = ELAXISTI_KLISI, anatheorisi: str | None = 
     exartimata_ifc: list[Any] = sorted(f.by_type("IfcPipeFitting"), key=lambda e: str(e.GlobalId))
     sxares_ifc: list[Any] = sorted(f.by_type("IfcWasteTerminal"), key=lambda e: str(e.GlobalId))
     plakes_ifc: list[Any] = sorted(f.by_type("IfcSlab"), key=lambda e: str(e.GlobalId))
+    koufomata_ifc: list[Any] = sorted([*f.by_type("IfcDoor"), *f.by_type("IfcWindow")], key=lambda e: str(e.GlobalId))
     monoseis_ifc: list[Any] = sorted(
         (
             e
@@ -413,7 +517,17 @@ def elegxos(ifc: Path, klisi: float = ELAXISTI_KLISI, anatheorisi: str | None = 
         ),
         key=lambda e: str(e.GlobalId),
     )
-    pl = plegmata_ifc(f, [*sola, *exartimata_ifc, *sxares_ifc, *plakes_ifc, *monoseis_ifc])
+    pl = plegmata_ifc(
+        f,
+        [
+            *sola,
+            *exartimata_ifc,
+            *sxares_ifc,
+            *plakes_ifc,
+            *monoseis_ifc,
+            *(k for k in koufomata_ifc if k.Representation),
+        ],
+    )
 
     euremata: list[dict[str, Any]] = []
     parakampsi: list[dict[str, Any]] = []
@@ -485,6 +599,27 @@ def elegxos(ifc: Path, klisi: float = ELAXISTI_KLISI, anatheorisi: str | None = 
     )
 
     euremata.extend(_etics(katakoryfa, korifes, monoseis_ifc, pl))
+    kentra = np.asarray(
+        [(korifes[t.stoixeio.id()].min(axis=0)[:2] + korifes[t.stoixeio.id()].max(axis=0)[:2]) / 2 for t in katakoryfa],
+        dtype=np.float64,
+    ).reshape(-1, 2)
+    klimaka = float(uun.calculate_unit_scale(f))
+    meli = {e.id(): _meli_koufomatos(e, kentra, klimaka) for e in koufomata_ifc}
+    pl.update(plegmata_ifc(f, [m for e in koufomata_ifc if e.Representation is None for m in meli[e.id()] or []]))
+    koufomata = []
+    for e in koufomata_ifc:
+        ms = meli[e.id()]
+        if ms is None:
+            continue  # σύνθετο κούφωμα μακριά από κάθε κατακόρυφη (EMVELEIA_MEROUS_M)
+        v = [pl[m.id()][0] for m in ms if m.id() in pl]
+        if not v:
+            parakampsi.append({"global_id": str(e.GlobalId), "onoma": e.Name, "aitia": "KOUFOMA-XORIS-GEOMETRIA"})
+        elif 2 * _plaisio_anoigmatos(np.concatenate(v))[3] > MEGISTO_BATHOS_KOUFOMATOS_M:
+            parakampsi.append({"global_id": str(e.GlobalId), "onoma": e.Name, "aitia": "KOUFOMA-POLLAPLO"})
+        else:
+            tzami = e.Representation is None and all(m.is_a("IfcPlate") for m in ms)
+            koufomata.append((e, np.concatenate(v), PLATOS_KASAS_M if tzami else 0.0))
+    euremata.extend(_mprosta_se_anoigma(katakoryfa, korifes, koufomata))
 
     # διέλευση πλακών
     plakes = [(p, *pl[p.id()]) for p in plakes_ifc if p.id() in pl]
@@ -543,6 +678,11 @@ def elegxos(ifc: Path, klisi: float = ELAXISTI_KLISI, anatheorisi: str | None = 
             "anoxi_epafis_m": ANOXI_EPAFIS,
             "esoxi_gonias_m": ESOXI_GONIAS,
             "pigi_diastolis": PIGI_DIASTOLIS,
+            "bathos_mprosta_anoigmatos_m": BATHOS_MPROSTA_M,
+            "megisto_bathos_koufomatos_m": MEGISTO_BATHOS_KOUFOMATOS_M,
+            "emveleia_merous_m": EMVELEIA_MEROUS_M,
+            "protereotita_meron": list(PROTEREOTITA_MERON),
+            "platos_kasas_m": PLATOS_KASAS_M,
         },
         "sxares": sxares,
         "orizontia": orizontia,

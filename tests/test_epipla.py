@@ -198,6 +198,9 @@ def test_epipla_se_ifc(eisodoi: tuple[Path, Path], tmp_path: Path) -> None:
         assert orofoi == ["01", "02"]
         assert all(f.by_guid(g).ObjectType == "Φρεάτιο" for g in fr["xoroi"])
     assert len(plaka2.HasOpenings) == 2
+    for ex in plaka2.HasOpenings:
+        ps = ifcopenshell.util.element.get_psets(ex.RelatedOpeningElement)["PGN_Meleti"]
+        assert ps["Katastasi"] == "PROTASI"
     v = ifcopenshell.geom.create_shape(s, plaka2.HasOpenings[0].RelatedOpeningElement).geometry.verts
     assert round(min(v[2::3]), 2) == 2.79 and round(max(v[2::3]), 2) == 3.01
 
@@ -243,3 +246,17 @@ def test_cli(eisodoi: tuple[Path, Path], tmp_path: Path, capsys: pytest.CaptureF
     assert "χώρος Λουτρό: IfcSanitaryTerminal 1" in out and "ΓΛΑΣΤΡΑ ×1" in out
     assert main(["epipla", str(dxf), str(ifc), str(exodos)]) == 2
     assert "--orofos" in capsys.readouterr().err
+
+
+def test_arnisi_exodou_kato_apo_public(eisodoi: tuple[Path, Path], tmp_path: Path) -> None:
+    dxf, ifc = eisodoi
+    with pytest.raises(ValueError, match="public"):
+        epipla(dxf, ifc, tmp_path / "public" / "x", orofos="01")
+
+
+def test_vres_oloklires_lexeis() -> None:
+    from pagonis_bim.epipla.pinakas import vres
+
+    assert vres("BEDSIDE") is None and vres("ARMCHAIR") is None
+    assert vres("BED_01") is not None and vres("BED_01").kodikos == "krevati"  # type: ignore[union-attr]
+    assert vres("armchair-chair") is not None and vres("Krevati1") is not None

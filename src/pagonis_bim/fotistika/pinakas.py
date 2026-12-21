@@ -1,4 +1,4 @@
-"""ΦΩΤ-02 φάση 1: πίνακας φωτιστικών από ``IfcLightFixture`` / ``IfcLightFixtureType`` (JSON + CSV + Markdown).
+"""ΦΩΤ-02 φάση 1: πίνακας φωτιστικών από ``IfcLightFixture`` / ``IfcLightFixtureType`` (JSON + CSV + MD + HTML).
 
 Μία γραμμή ανά φωτιστικό και μία σύνοψη ανά όροφο και τύπο (πλήθος, συνολική ισχύς). Πηγές τιμών (IFC 4.3):
 
@@ -7,14 +7,17 @@
 * φωτεινή ροή (lm) και θερμοκρασία χρώματος (K): ``IfcLightSourceGoniometric`` στη γεωμετρία του στοιχείου ή του
   τύπου (``LuminousFlux``, ``ColourTemperature``), όπως τη γράφουν DIALux / Relux / Revit.
 
-Οι ιδιότητες του στοιχείου υπερισχύουν του τύπου. Ό,τι λείπει μένει κενό και γράφεται στις αναφορές (``FOT-LEIPEI``),
-και το IDS του έργου (D08) το δείχνει· ποτέ εικασία ή χειροποίητο αρχείο (Κ-099). Ίδιο IFC ⇒ ίδια bytes.
+Οι ιδιότητες του στοιχείου υπερισχύουν του τύπου. Ό,τι λείπει μένει κενό και γράφεται στις αναφορές (``FOT-LEIPEI``)·
+ποτέ εικασία ή χειροποίητο αρχείο (Κ-099). Ισχύ και IP τα ελέγχει και το IDS του έργου (D08). Τη φωτεινή ροή μόνο το
+``FOT-LEIPEI``, γιατί το IDS 1.0 δεν έχει όψη (facet) για αντικείμενα γεωμετρίας (``IfcLightSourceGoniometric``).
+Ίδιο IFC ⇒ ίδια bytes.
 """
 
 from __future__ import annotations
 
 import csv
 import hashlib
+import html
 import io
 import json
 from dataclasses import dataclass
@@ -49,6 +52,19 @@ STILES: tuple[str, ...] = (
     "ip",
     "ik",
     "global_id",
+)
+_KEFALIDES_HTML = (  # ίδια σειρά με τις STILES, με μονάδες για την εκτύπωση
+    "Κωδικός",
+    "Τύπος",
+    "Όροφος",
+    "Χώρος",
+    "Ισχύς (W)",
+    "Λαμπτήρες",
+    "Ροή (lm)",
+    "Θερμ. χρώματος (K)",
+    "IP",
+    "IK",
+    "GlobalId",
 )
 _YPOXREOTIKA = ("isxys_w", "roi_lm", "ip")  # ΦΩΤ-02: ισχύς, ροή, IP
 
@@ -259,7 +275,7 @@ def _md_keli(x: Any) -> str:
 
 
 def md_bytes(a: Apotelesma) -> bytes:
-    """Σύνοψη ανά όροφο και τύπο + πλήρης πίνακας, για το PR και την εκτύπωση (PDF από τη σελίδα)."""
+    """Σύνοψη ανά όροφο και τύπο + πλήρης πίνακας, για το PR (το PDF βγαίνει από το ``html_bytes``)."""
     d = a.dedomena
     out = [
         "# Πίνακας φωτιστικών από το IFC (ΦΩΤ-02)",
@@ -284,14 +300,87 @@ def md_bytes(a: Apotelesma) -> bytes:
     return ("\n".join(out) + "\n").encode("utf-8")
 
 
+_HTML_STYL = """@page { size: A4 landscape; margin: 12mm; }
+body { font-family: Arial, "DejaVu Sans", sans-serif; font-size: 8pt; color: #000; }
+h1 { font-size: 12pt; margin: 0 0 2mm; } h2 { font-size: 10pt; margin: 4mm 0 2mm; }
+p { margin: 0 0 2mm; } table { border-collapse: collapse; width: 100%; }
+th, td { border: 0.2mm solid #000; padding: 0.6mm 1mm; text-align: left; vertical-align: top; }
+th { background: #e6e6e6; } td.n { text-align: right; }
+thead { display: table-header-group; } tr { break-inside: avoid; }
+section.orofos { break-before: page; }"""
+
+
+def _html_keli(x: Any) -> str:
+    keli = html.escape(_keli(x) or "—")
+    return (
+        f'<td class="n">{keli}</td>' if isinstance(x, int | float) and not isinstance(x, bool) else f"<td>{keli}</td>"
+    )
+
+
+def _html_pinakas(kefalides: list[str], grammes: list[list[Any]]) -> list[str]:
+    out = ["<table>", "<thead><tr>" + "".join(f"<th>{html.escape(k)}</th>" for k in kefalides) + "</tr></thead>"]
+    out += ["<tbody>", *("<tr>" + "".join(_html_keli(x) for x in g) + "</tr>" for g in grammes), "</tbody></table>"]
+    return out
+
+
+def html_bytes(a: Apotelesma) -> bytes:
+    """Σελίδα εκτύπωσης A4 οριζόντια για PDF (#109 «CSV + PDF ανά όροφο»), μόνο με τη βιβλιοθήκη της Python.
+
+    Σύνοψη ανά όροφο και τύπο, μετά ένας πίνακας ανά όροφο σε νέα σελίδα, με επανάληψη κεφαλίδας. Το PDF βγαίνει
+    χωρίς οθόνη με τον Edge των Windows (εντολή στο README)· καμία νέα εξάρτηση. Ίδιο IFC ⇒ ίδια bytes.
+    """
+    d = a.dedomena
+    pigi = d["pigi_ifc"]
+    ypotitlos = f"Πηγή: {pigi['arxeio']} · sha256 {pigi['sha256']}" + (
+        f" · αναθεώρηση {pigi['anatheorisi']}" if pigi["anatheorisi"] else ""
+    )
+    titlos = "Πίνακας φωτιστικών από το IFC (ΦΩΤ-02)"
+    out = [
+        "<!DOCTYPE html>",
+        '<html lang="el">',
+        '<head><meta charset="utf-8">',
+        f"<title>{html.escape(titlos)}</title>",
+        f"<style>\n{_HTML_STYL}\n</style></head>",
+        "<body>",
+        f"<h1>{html.escape(titlos)}</h1>",
+        f"<p>{html.escape(ypotitlos)}</p>",
+        "<h2>Ανά όροφο και τύπο</h2>",
+        *_html_pinakas(
+            ["Όροφος", "Τύπος", "Πλήθος", "Ισχύς (W)", "Χωρίς ισχύ"],
+            [[o["orofos"], o["typos"], o["plithos"], o["isxys_w"], o["xoris_isxy"]] for o in d["synopsi"]],
+        ),
+    ]
+    if d["anafores"]:
+        out += ["<h2>Αναφορές</h2>", "<ul>", *(f"<li>{html.escape(x)}</li>" for x in d["anafores"]), "</ul>"]
+    orofoi: dict[str, list[dict[str, Any]]] = {}
+    for g in d["fotistika"]:
+        orofoi.setdefault(str(g["orofos"] or "—"), []).append(g)
+    for orofos in sorted(orofoi):
+        out += [
+            '<section class="orofos">',
+            f"<h1>{html.escape(titlos)}</h1>",
+            f"<p>{html.escape(ypotitlos)}</p>",
+            f"<h2>Όροφος {html.escape(orofos)}</h2>",
+            *_html_pinakas(list(_KEFALIDES_HTML), [[g[k] for k in STILES] for g in orofoi[orofos]]),
+            "</section>",
+        ]
+    out += ["</body>", "</html>"]
+    return ("\n".join(out) + "\n").encode("utf-8")
+
+
 def grapse(a: Apotelesma, fakelos: Path) -> list[Path]:
-    """Γράφει JSON, CSV, Markdown και το .sha256 του JSON (τελευταίο). Αρνείται φάκελο «public»."""
+    """Γράφει JSON, CSV, Markdown, HTML (για PDF) και το .sha256 του JSON (τελευταίο). Αρνείται φάκελο «public»."""
     fakelos = Path(fakelos).resolve()
     if any(meros.lower() == _APAGOREYMENOS_FAKELOS for meros in fakelos.parts):
         raise ValueError(f"η έξοδος δεν γράφεται κάτω από «{_APAGOREYMENOS_FAKELOS}»: {fakelos}")
     fakelos.mkdir(parents=True, exist_ok=True)
     grammena = []
-    for onoma, periexomeno in ((ARXEIO, a.periexomeno), ("fotistika.csv", csv_bytes(a)), ("fotistika.md", md_bytes(a))):
+    for onoma, periexomeno in (
+        (ARXEIO, a.periexomeno),
+        ("fotistika.csv", csv_bytes(a)),
+        ("fotistika.md", md_bytes(a)),
+        ("fotistika.html", html_bytes(a)),
+    ):
         p = fakelos / onoma
         p.write_bytes(periexomeno)
         grammena.append(p)

@@ -208,6 +208,8 @@ def epipla(
     for p in (dxf, eisodos):
         if not p.is_file():
             raise FileNotFoundError(f"δεν υπάρχει το αρχείο: {p}")
+    if any(meros.lower() == "public" for meros in fakelos.resolve().parts):
+        raise ValueError(f"η έξοδος δεν γράφεται κάτω από «public»: {fakelos}")
     exodos = fakelos / f"{eisodos.stem}_epipla.ifc"
     if exodos.resolve() == eisodos.resolve():
         raise ValueError("η έξοδος πρέπει να είναι νέο αρχείο: το IFC εισόδου μόνο διαβάζεται")
@@ -368,7 +370,8 @@ def _freatio(
     anoigmata = []
     for plaka in sorted(f.by_type("IfcSlab"), key=lambda e: str(e.GlobalId)):
         oria = _oria_z(plaka)
-        if oria is None or not oria[0].intersects(kat) or oria[0].intersection(kat).area < 1e-6:
+        kato_pl = _kato(plaka)
+        if oria is None or kato_pl is None or kato_pl.intersection(kat).area < 1e-6:
             continue
         if oria[2] <= z0 + 0.01 or oria[1] >= z1 - 0.01:
             continue
@@ -379,6 +382,7 @@ def _freatio(
         an.ObjectPlacement = _topothetisi(f, 0.0, 0.0, 0.0)
         an.Representation = _stereo(f, ctx, kato, topika, (oria[1] - 0.01) / kl_m, (oria[2] - oria[1] + 0.02) / kl_m)
         f.createIfcRelVoidsElement(_guid("voids", an.GlobalId), None, None, None, plaka, an)
+        _pset(f, an, pigi, onoma)
         anoigmata.append(plaka.GlobalId)
     return {
         "onoma": onoma,

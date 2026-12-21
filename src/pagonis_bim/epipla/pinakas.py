@@ -7,6 +7,7 @@
 
 from __future__ import annotations
 
+import re
 import unicodedata
 from dataclasses import dataclass
 
@@ -47,11 +48,30 @@ def kanoniko(onoma: str) -> str:
     return "".join(c for c in xoris.upper() if c.isalnum())
 
 
+# ολόκληρες αγγλικές λέξεις: ταιριάζουν μόνο ως ξεχωριστή λέξη του ονόματος (BED ≠ BEDSIDE, CHAIR ≠ ARMCHAIR)·
+# τα ελληνικά / λατινογραφημένα θέματα (ΝΕΡΟΧΥΤ, KREVAT…) ταιριάζουν ως υποσυμβολοσειρά
+ANGLIKES_LEXEIS: frozenset[str] = frozenset(
+    {
+        "SINK", "WASHBASIN", "LAVABO", "TOILET", "WC", "BIDET", "SHOWER", "BATHTUB", "KITCHEN",
+        "BED", "WARDROBE", "SOFA", "TABLE", "CHAIR", "DESK", "SHAFT",
+    }
+)  # fmt: skip
+
+
+def _lexeis(onoma: str) -> set[str]:
+    xoris = "".join(c for c in unicodedata.normalize("NFD", onoma) if not unicodedata.combining(c))
+    return {w.upper() for w in re.findall(r"[^\W\d_]+", xoris)}
+
+
+def _tairiazei(kleidi: str, kanoniki: str, lexeis: set[str]) -> bool:
+    return kleidi in lexeis if kleidi in ANGLIKES_LEXEIS else kleidi in kanoniki
+
+
 def vres(onoma: str) -> Grammi | None:
-    k = kanoniko(onoma)
-    return next((g for g in PINAKAS if any(kl in k for kl in g.kleidia)), None)
+    k, lx = kanoniko(onoma), _lexeis(onoma)
+    return next((g for g in PINAKAS if any(_tairiazei(kl, k, lx) for kl in g.kleidia)), None)
 
 
 def einai_freatio(onoma: str) -> bool:
-    k = kanoniko(onoma)
-    return any(kl in k for kl in FREATIO)
+    k, lx = kanoniko(onoma), _lexeis(onoma)
+    return any(_tairiazei(kl, k, lx) for kl in FREATIO)

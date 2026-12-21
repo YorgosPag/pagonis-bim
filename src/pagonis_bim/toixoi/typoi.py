@@ -1,9 +1,10 @@
 """ΤΟΙΧ-ΣΠΑΣΙΜΟ: τύπος (IfcWallType) σε κάθε τοίχο-μέρος που βγήκε από το χωρισμό των ενιαίων ζωνών.
 
-Δουλεύει σε ΑΝΤΙΓΡΑΦΟ του IFC εξόδου της εντολής ``toixoi``: για κάθε ομάδα (``IfcRelAggregates`` «ΤΟΙΧ-01») που το
-όνομά της ταιριάζει σε γνωστό πρότυπο, δημιουργεί (μία φορά) ``IfcWallType`` με ντετερμινιστικό GlobalId και δένει τα
-μέρη με ``IfcRelDefinesByType``. Γεωμετρία, υλικά, ιδιότητες, όροφος δεν αλλάζουν. Ομάδα που δεν ταιριάζει σε
-πρότυπο δεν αγγίζεται· γράφεται στην αναφορά (ποτέ εικασία).
+Δουλεύει σε ΑΝΤΙΓΡΑΦΟ του IFC εξόδου των εντολών ``toixoi`` / ``toixoi-spasimo``: για κάθε ομάδα τοίχου
+(``IfcRelAggregates`` «ΤΟΙΧ-01» ή «ΤΟΙΧ-02») που το όνομά της ταιριάζει σε γνωστό πρότυπο, δημιουργεί (μία φορά)
+``IfcWallType`` με ντετερμινιστικό GlobalId και δένει με ``IfcRelDefinesByType`` τα μέρη που δεν έχουν ήδη τύπο (τα
+μέρη του ΤΟΙΧ-02 κρατούν τον τύπο του τοίχου-γονέα). Γεωμετρία, υλικά, ιδιότητες, όροφος δεν αλλάζουν. Ομάδα που δεν
+ταιριάζει σε πρότυπο δεν αγγίζεται· γράφεται στην αναφορά (ποτέ εικασία).
 """
 
 from __future__ import annotations
@@ -26,7 +27,10 @@ PROTYPA: tuple[tuple[str, str], ...] = (
     (r"^ΣΤΗΘΑΙΟ(_|$)", "Στηθαίο"),
     (r"^ΤΟΙΧΟΠΟΙΙΑ_ΕΡΚΕΡ(_|$)", "Έρκερ"),
     (r"^ΤΟΙΧΟΠΟΙΙΑ_ΣΥΜΠΛΗΡΩΣΗ(_|$)", "Συμπλήρωση"),
+    (r"^ΤΟΙΧΟΣ(_|$)", "Τοίχος"),
+    (r"^ΤΟΙΧΕΙΟ(_|$)", "Τοιχείο"),
 )
+OMADES = ("ΤΟΙΧ-01", "ΤΟΙΧ-02")
 
 
 def onoma_typou(onoma: str) -> str | None:
@@ -40,6 +44,13 @@ def _guid(kleidi: str) -> str:
     return str(ifcopenshell.guid.compress(uuid.uuid5(_NS, kleidi).hex))
 
 
+def _yparxon(f: Any, gid: str) -> Any:
+    try:
+        return f.by_guid(gid)
+    except RuntimeError:
+        return None
+
+
 def orise_typous(eisodos: Path, exodos: Path) -> dict[str, Any]:
     """Γράφει ΝΕΟ IFC με IfcWallType στα μέρη των ομάδων· επιστρέφει την αναφορά."""
     eisodos, exodos = Path(eisodos), Path(exodos)
@@ -48,23 +59,29 @@ def orise_typous(eisodos: Path, exodos: Path) -> dict[str, Any]:
     if exodos.resolve() == eisodos.resolve():
         raise ValueError("η έξοδος πρέπει να είναι νέο αρχείο: το IFC εισόδου μόνο διαβάζεται")
     f = ifcopenshell.open(str(eisodos))
-    omades = [r for r in f.by_type("IfcRelAggregates") if r.Name == "ΤΟΙΧ-01" and r.RelatingObject.is_a("IfcWall")]
+    omades = [r for r in f.by_type("IfcRelAggregates") if r.Name in OMADES and r.RelatingObject.is_a("IfcWall")]
     typoi: dict[str, Any] = {}
     meri: dict[str, list[Any]] = defaultdict(list)
     adiagnosta: list[dict[str, Any]] = []
     for r in sorted(omades, key=lambda x: str(x.RelatingObject.GlobalId)):
         omada = r.RelatingObject
+        xoris = [m for m in r.RelatedObjects if m.is_a("IfcWall") and not m.IsTypedBy]
+        if not xoris:
+            continue
         t = onoma_typou(str(omada.Name or ""))
         if t is None:
             adiagnosta.append({"global_id": omada.GlobalId, "onoma": omada.Name, "meri": len(r.RelatedObjects)})
             continue
         if t not in typoi:
-            typoi[t] = f.create_entity(
+            typoi[t] = _yparxon(f, _guid(t)) or f.create_entity(
                 "IfcWallType", GlobalId=_guid(t), Name=t, PredefinedType="NOTDEFINED", ElementType=t
             )
-        meri[t].extend(m for m in r.RelatedObjects if m.is_a("IfcWall") and not m.IsTypedBy)
+        meri[t].extend(xoris)
     for t, ms in meri.items():
-        if ms:
+        sxesi = _yparxon(f, _guid(f"rel/{t}"))
+        if ms and sxesi is not None:  # δεύτερο πέρασμα (π.χ. μετά το ΤΟΙΧ-02): ίδιος τύπος, ίδια σχέση
+            sxesi.RelatedObjects = [*sxesi.RelatedObjects, *ms]
+        elif ms:
             f.create_entity(
                 "IfcRelDefinesByType",
                 GlobalId=_guid(f"rel/{t}"),

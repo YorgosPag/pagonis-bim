@@ -112,6 +112,8 @@ def exagage(
             "sha256": _sha256(p),
             "plithos": dict(sorted(k.plithos.items())),
         }
+        if k.xoris_symvolo:
+            eggrafi["xoris_symvolo"] = sorted(k.xoris_symvolo)
         if png:
             q = fakelos / (Path(onoma).stem + ".png")
             eikona_dxf(p, q)

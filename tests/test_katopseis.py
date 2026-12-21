@@ -186,6 +186,11 @@ def test_porta_toxo_kai_fora() -> None:
     k3 = sx.Katopsi(Orofos("00", 0.0), [1.1037])
     sx._porta(k3, _stoixeio("IfcDoor", (0, 0, 0, 1.0, 0.1, 2.2), "SLIDING_TO_LEFT"), _box(0, 0, 0, 0))
     assert not k3.toxa and len(k3.grammes) == 3
+    # «πόρτα» με όλες τις πόρτες του ορόφου σε ένα στοιχείο: μόνο αποτύπωμα, χωρίς σύμβολο, στην αναφορά
+    k4 = sx.Katopsi(Orofos("00", 0.0), [1.1037])
+    sx._porta(k4, _stoixeio("IfcDoor", (0, 0, 0, 1.0, 0.1, 2.2), extra=[(9, 5, 0, 10, 5.1, 2.2)]), _box(0, 0, 0, 0))
+    assert not k4.toxa and k4.xoris_symvolo == ["X"] and k4.plithos == {"portes_xoris_symvolo": 1}
+    assert {g.stroma for g in k4.grammes} == {sx.S_PORTA} and len(k4.grammes) == 2
 
 
 def _box(x0: float, y0: float, x1: float, y1: float) -> Any:
@@ -194,10 +199,12 @@ def _box(x0: float, y0: float, x1: float, y1: float) -> Any:
     return box(x0, y0, x1, y1) if x1 > x0 else Polygon()
 
 
-def _stoixeio(klasi: str, k: tuple[float, ...], op: str | None = None) -> Any:
+def _stoixeio(
+    klasi: str, k: tuple[float, ...], op: str | None = None, extra: list[tuple[float, ...]] | None = None
+) -> Any:
     from pagonis_bim.katopseis.ifc import Stoixeio
 
-    pl = _plegma([k])  # type: ignore[list-item]
+    pl = _plegma([k, *(extra or [])])  # type: ignore[list-item]
     return Stoixeio("X", klasi, None, "x", op, np.eye(4), [(klasi, pl)], pl)
 
 

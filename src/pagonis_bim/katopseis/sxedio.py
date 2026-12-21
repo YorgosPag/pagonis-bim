@@ -31,6 +31,10 @@ METATOPISI_TOMIS = 0.0037  # λίγο πάνω από στρογγυλά ύψη,
 
 KLASEIS_TOIXON = ("IfcWall", "IfcColumn")
 KLASEIS_SKALAS = ("IfcStair", "IfcStairFlight", "IfcRamp", "IfcRampFlight")
+# πόρτα πιο φαρδιά / πιο βαθιά από αυτά δεν είναι μία πόρτα (π.χ. όλες οι πόρτες ενός ορόφου σε ένα στοιχείο):
+# σχεδιάζεται μόνο το αποτύπωμά της, χωρίς φύλλο και τόξο, και γράφεται στην αναφορά
+MEGISTO_MIKOS_PORTAS = 4.0
+MEGISTO_PACHOS_PORTAS = 1.0
 MERI_KOUFOMATOS = ("IfcWindow", "IfcDoor", "IfcMember", "IfcPlate")  # κάσα / φύλλα / τζάμια (όχι σκίαστρα)
 
 # Στρώσεις: ίδια ονόματα με τις προκαταρκτικές κατόψεις του γραφείου (ISO 13567 / AIA)
@@ -114,6 +118,7 @@ class Katopsi:
     toxa: list[Toxo] = field(default_factory=list)
     keimena: list[Keimeno] = field(default_factory=list)
     plithos: dict[str, int] = field(default_factory=dict)  # τι σχεδιάστηκε (για την αναφορά)
+    xoris_symvolo: list[str] = field(default_factory=list)  # GlobalId κουφωμάτων με απίθανες διαστάσεις
 
     def metra(self, eidos: str, n: int = 1) -> None:
         self.plithos[eidos] = self.plithos.get(eidos, 0) + n
@@ -244,6 +249,11 @@ def _porta(k: Katopsi, st: Stoixeio, xoroi: Any) -> None:
     pl = [p for kl, p in st.plegmata if kl in MERI_KOUFOMATOS] or [p for _, p in st.plegmata]
     c, u, n, mikos, pachos = _orthogonio(pl)
     if mikos < 0.2:
+        return
+    if mikos > MEGISTO_MIKOS_PORTAS or pachos > MEGISTO_PACHOS_PORTAS:
+        k.perigramma(S_PORTA, _provoli(pl))
+        k.xoris_symvolo.append(st.gid)
+        k.metra("portes_xoris_symvolo")
         return
     k.grammes.append(
         Grammi(

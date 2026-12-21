@@ -19,7 +19,7 @@
 **Πηγή (το ΕΝΑ κείμενο):** `C:\pagonis-elegxoi\AGENTS.md` (σύνοψη) και `C:\pagonis-elegxoi\docs\lorides.md` (πλήρες: ΡΟΗ-02, ΡΟΗ-03, ΕΡΩΤ-01· [GitHub](https://github.com/YorgosPag/pagonis-elegxoi/blob/main/docs/lorides.md)). Εδώ δεν αντιγράφεται. Η σύνοψη του μητρώου (`mitroo/K-103.json`) παραπέμπει επίσης εκεί· σε διαφορά, ισχύει η πηγή.
 
 - Αυτό το repository = **λωρίδα Α** (`C:\pagonis-bim`). Το `.claude/settings.json` ορίζει Sonnet, σύμπτυξη στα 200K (απόφαση 20/12, #76) και τα hooks της λωρίδας (`synexeia_loridas.mjs` στην αρχή, `lorides.mjs` για να μη μένει ποτέ σταματημένη). Ο κοινός κώδικας ζει σε **ένα** μέρος, στο pagonis-elegxoi.
-- **Καμία αναμονή άπρακτη (ΡΟΗ-03):** όταν περιμένει έλεγχο, merge, προδιαγραφή ή απόφαση, πιάνει την επόμενη εφικτή δουλειά (γραμμή «ΕΓΚΡΙΘΗΚΕ» ή εισιτήριο με `lorida-a` + `egkekrimeni-doulia`) και γυρίζει μετά. `node C:\pagonis-elegxoi\scripts\lorides.mjs pr Α` · τίποτα εφικτό: `… lorides.mjs anamoni Α`.
+- **Καμία αναμονή άπρακτη (ΡΟΗ-03):** όταν περιμένει έλεγχο, merge, προδιαγραφή ή απόφαση, πιάνει την επόμενη εφικτή δουλειά (γραμμή «ΕΓΚΡΙΘΗΚΕ», εισιτήριο με `lorida-a` + `egkekrimeni-doulia`, ή ανοιχτό θέμα `thema-3d` του pagonis-elegxoi: PR εκεί με `lorida-a` και `Closes #n`, όρια στο `C:\pagonis-elegxoi\docs\lorides.md`) και γυρίζει μετά. `node C:\pagonis-elegxoi\scripts\lorides.mjs pr Α` · τίποτα εφικτό: `… lorides.mjs anamoni Α`.
 - **Ερωτήσεις (ΕΡΩΤ-01):** κάθε απορία πάει **πρώτα** στον Claude-συντονιστή: `node C:\pagonis-elegxoi\scripts\erotiseis_loridon.mjs neo Α <αρχείο.md>`. Στον Γιώργο πάνε μόνο κόστος, στόχος, τρίτοι, ασαφή.
 
 ## Ποιος γράφει πού — ΠΟΤΕ τα ίδια αρχεία ταυτόχρονα

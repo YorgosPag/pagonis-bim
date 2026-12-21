@@ -353,3 +353,27 @@ def test_cli_toixoi_elegxos(tmp_path: Path, capsys: pytest.CaptureFixture[str]) 
     keimeno.write_text("δεν είναι IFC\n", encoding="utf-8")
     assert main(["toixoi-elegxos", str(keimeno)]) == 2  # όχι 1 («βρέθηκαν»), όχι traceback
     assert "toixoi-elegxos" in capsys.readouterr().err
+
+
+def test_typoi_sta_meri(tmp_path: Path) -> None:
+    from pagonis_bim.toixoi.typoi import onoma_typou, orise_typous
+
+    assert onoma_typou("ΕΣΩΤ_ΤΟΙΧΟΠΟΙΙΕΣ_10_3") == "Εσωτερικός 10"
+    assert onoma_typou("ΤΟΙΧΟΠΟΙΙΑ_ΕΡΚΕΡ_2") == "Έρκερ"
+    assert onoma_typou("ΑΛΛΟ_1") is None
+    src = ftiaxe(tmp_path / "a.ifc")
+    f0 = ifcopenshell.open(str(src))
+    for w in f0.by_type("IfcWall"):
+        w.Name = "ΕΣΩΤ_ΤΟΙΧΟΠΟΙΙΕΣ_10_1"
+    f0.write(str(src))
+    xor = tmp_path / "x.ifc"
+    xorismos(src, xor)
+    ex = tmp_path / "t.ifc"
+    d = orise_typous(xor, ex)
+    f = ifcopenshell.open(str(ex))
+    assert [t.Name for t in f.by_type("IfcWallType")] == ["Εσωτερικός 10"]
+    meri = [w for w in f.by_type("IfcWall") if w.Decomposes]
+    assert meri and all(w.IsTypedBy[0].RelatingType.Name == "Εσωτερικός 10" for w in meri)
+    assert d["typoi"]["Εσωτερικός 10"] == len(meri)
+    with pytest.raises(ValueError):
+        orise_typous(xor, xor)

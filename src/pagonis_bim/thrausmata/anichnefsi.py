@@ -1,10 +1,16 @@
 """Εντοπισμός θραυσμάτων και μικρών κομματιών στο IFC (ΘΡΑΥ-01, #189).
 
-Ανά προϊόν με γεωμετρία (συντεταγμένες κόσμου, μέτρα):
+Ελέγχονται τα δομικά στοιχεία (``IfcElement``) με γεωμετρία, όχι τα ``IfcFeatureElement`` (ανοίγματα,
+διελεύσεις, προεξοχές) ούτε τα ``IfcVirtualElement``· χώροι, οικόπεδο και σχόλια δεν είναι ``IfcElement``.
+Συντεταγμένες κόσμου, μέτρα:
 
 * **θραύσμα**: όγκος < 0,005 m³ **ή** μεγαλύτερη διάσταση του περιβάλλοντος κουτιού < 0,15 m·
-* **μικρό κομμάτι**: συνολικό εμβαδόν επιφάνειας < 0,05 m² (δεν είναι ήδη θραύσμα με την έννοια του όγκου, αλλά
-  πρακτικά άχρηστο φύλλο ή λωρίδα).
+* **μικρό κομμάτι**: δεν είναι θραύσμα, αλλά η **διατομή** του < 0,05 m². Διατομή είναι το γινόμενο των δύο
+  μικρότερων διαστάσεων του κουτιού: για όρθιο στοιχείο είναι η κάτοψή του, για οριζόντιο η τομή του. Παράδειγμα:
+  τοιχάκι 0,2×0,2×3 m (όγκος 0,12 m³, διατομή 0,04 m²).
+
+Κάθε γραμμή γράφει και τον γονέα του στοιχείου (``IfcRelAggregates``), ώστε να ξεχωρίζουν τα νόμιμα μικρά μέρη
+συναρμολογήσεων (π.χ. το χερούλι ενός κουφώματος).
 
 Μόνο ανάγνωση: το IFC δεν αλλάζει. Η πρόταση («έλεγχος και διαγραφή / συγχώνευση») είναι για τον άνθρωπο· ό,τι
 διορθωθεί γράφεται από άλλη εντολή σε νέο IFC. Η έξοδος έχει sha256 της πηγής (Κ-099) και αρνείται φάκελο «public».
@@ -27,6 +33,7 @@ OGKOS_M3 = 0.005
 STOIXEIO_M = 0.15
 EMBADO_M2 = 0.05
 ARXEIO = "thrausmata.json"
+EXAIROUNTAI = ("IfcFeatureElement", "IfcVirtualElement")
 
 
 @dataclass(frozen=True)
@@ -38,13 +45,25 @@ class Apotelesma:
         return (json.dumps(self.anafora, ensure_ascii=False, sort_keys=True, indent=1) + "\n").encode("utf-8")
 
 
-def _metra(simeia: np.ndarray[Any, Any], tri: np.ndarray[Any, Any]) -> tuple[float, float, float]:
-    """(όγκος m³, εμβαδόν m², μεγαλύτερη διάσταση κουτιού m) ενός πλέγματος σε μέτρα."""
+def _metra(simeia: np.ndarray[Any, Any], tri: np.ndarray[Any, Any]) -> tuple[float, float, float, float]:
+    """(όγκος m³, εμβαδόν m², μεγαλύτερη διάσταση κουτιού m, διατομή m²) ενός πλέγματος σε μέτρα."""
     a, b, c = simeia[tri[:, 0]], simeia[tri[:, 1]], simeia[tri[:, 2]]
     ogkos = abs(float(np.einsum("ij,ij->i", a, np.cross(b, c)).sum()) / 6.0)
     embado = float(np.linalg.norm(np.cross(b - a, c - a), axis=1).sum()) / 2.0
-    megisti = float((simeia.max(axis=0) - simeia.min(axis=0)).max())
-    return ogkos, embado, megisti
+    d = np.sort(simeia.max(axis=0) - simeia.min(axis=0))
+    return ogkos, embado, float(d[2]), float(d[0] * d[1])
+
+
+def _elegxetai(p: Any) -> bool:
+    return bool(p.is_a("IfcElement")) and not any(p.is_a(k) for k in EXAIROUNTAI)
+
+
+def _goneas(p: Any) -> dict[str, Any] | None:
+    for rel in getattr(p, "Decomposes", None) or ():
+        if rel.is_a("IfcRelAggregates"):
+            g = rel.RelatingObject
+            return {"global_id": g.GlobalId, "onoma": g.Name, "klasi": str(g.is_a())}
+    return None
 
 
 def anichnefse(ifc: Path) -> Apotelesma:
@@ -57,11 +76,11 @@ def anichnefse(ifc: Path) -> Apotelesma:
     f = ifcopenshell.open(str(ifc))
     ry = g.settings()
     ry.set("use-world-coords", True)
-    proionta = [p for p in f.by_type("IfcProduct") if getattr(p, "Representation", None) is not None]
+    ypopsifia = [p for p in f.by_type("IfcElement") if _elegxetai(p) and getattr(p, "Representation", None) is not None]
     stoixeia: list[dict[str, Any]] = []
     xoris_geometria = 0
     elegxthikan = 0
-    for p in sorted(proionta, key=lambda x: x.GlobalId):
+    for p in sorted(ypopsifia, key=lambda x: x.GlobalId):
         try:
             sh = g.create_shape(ry, p)
         except Exception:  # αδύνατη τριγωνοποίηση: μετριέται, δεν σταματά τον έλεγχο
@@ -73,9 +92,9 @@ def anichnefse(ifc: Path) -> Apotelesma:
             xoris_geometria += 1
             continue
         elegxthikan += 1
-        ogkos, embado, megisti = _metra(simeia, tri)
+        ogkos, embado, megisti, diatomi = _metra(simeia, tri)
         thrausma = ogkos < OGKOS_M3 or megisti < STOIXEIO_M
-        mikro = embado < EMBADO_M2
+        mikro = not thrausma and diatomi < EMBADO_M2
         if not (thrausma or mikro):
             continue
         o = orofos_tou(p)
@@ -88,16 +107,19 @@ def anichnefse(ifc: Path) -> Apotelesma:
                 "ogkos_m3": round(ogkos, 6),
                 "embado_m2": round(embado, 6),
                 "megisti_diastasi_m": round(megisti, 4),
-                "eidos": "mikro_kommati" if mikro else "thrausma",
+                "diatomi_m2": round(diatomi, 6),
+                "goneas": _goneas(p),
+                "eidos": "thrausma" if thrausma else "mikro_kommati",
                 "protasi": "έλεγχος από τον μελετητή: διαγραφή ή συγχώνευση με το γειτονικό στοιχείο",
             }
         )
     anafora = {
         "ergaleio": "pagonis_bim.thrausmata 1.0",
         "pigi": {"arxeio": ifc.name, "sha256": hashlib.sha256(ifc.read_bytes()).hexdigest()},
-        "oria": {"ogkos_m3": OGKOS_M3, "diastasi_m": STOIXEIO_M, "embado_m2": EMBADO_M2},
+        "oria": {"ogkos_m3": OGKOS_M3, "diastasi_m": STOIXEIO_M, "diatomi_m2": EMBADO_M2},
+        "klaseis": {"elegxontai": "IfcElement", "exairountai": list(EXAIROUNTAI)},
         "synopsi": {
-            "proionta": len(proionta),
+            "stoixeia_ifc": len(ypopsifia),
             "elegxthikan": elegxthikan,
             "xoris_geometria": xoris_geometria,
             "thrausmata": sum(e["eidos"] == "thrausma" for e in stoixeia),
@@ -108,12 +130,19 @@ def anichnefse(ifc: Path) -> Apotelesma:
     return Apotelesma(anafora)
 
 
-def grapse(apotelesma: Apotelesma, fakelos: Path) -> Path:
-    """Γράφει ``thrausmata.json`` και ``.sha256``· αρνείται φάκελο «public»."""
+def grapse(apotelesma: Apotelesma, fakelos: Path, *, antikatastasi: bool = False) -> Path:
+    """Γράφει ``thrausmata.json`` και ``.sha256``.
+
+    Αρνείται φάκελο «public» και, χωρίς ``antikatastasi``, αναφορά που υπάρχει ήδη.
+    """
     if "public" in {p.lower() for p in fakelos.resolve().parts}:
         raise ValueError("ο φάκελος εξόδου δεν μπορεί να είναι μέσα σε «public»")
-    fakelos.mkdir(parents=True, exist_ok=True)
     p = fakelos / ARXEIO
+    if not antikatastasi:
+        yparxoun = [x for x in (p, fakelos / f"{ARXEIO}.sha256") if x.exists()]
+        if yparxoun:
+            raise FileExistsError(f"υπάρχει ήδη {yparxoun[0]} (--force για αντικατάσταση)")
+    fakelos.mkdir(parents=True, exist_ok=True)
     p.write_bytes(apotelesma.periexomeno)
     (fakelos / f"{ARXEIO}.sha256").write_text(f"{hashlib.sha256(p.read_bytes()).hexdigest()}  {ARXEIO}\n", "utf-8")
     return p

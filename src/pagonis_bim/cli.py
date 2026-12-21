@@ -7,6 +7,7 @@ dedomena3d <μοντέλο.ifc> <φάκελος εξόδου> [--anatheorisi P03
 ids      <μοντέλο.ifc> <κανόνες.ids> <φάκελος εξόδου> [--anatheorisi P03]           (ΣΥΓ-09)
 emvada   <μοντέλο.ifc> <φάκελος εξόδου> [--anatheorisi P03]                          (ΕΜΒ-01)
 koufomata <μοντέλο.ifc> <φάκελος εξόδου> [--anatheorisi P03]                         (ΣΧΕ-02)
+koufomata-onomata <μοντέλο.ifc> <φάκελος εξόδου> | --diorthosi <νέο.ifc> [--force]     (ΚΟΥΦ-01)
 fotistika <μοντέλο.ifc> <φάκελος εξόδου> [--anatheorisi P03]                         (ΦΩΤ-02)
 fotismos <μοντέλο.ifc> <φάκελος εξόδου> [--fotometria φάκελος] [--katigoria 5.1.1] [--mf 0.8]  (ΦΩΤ-02 φ.2)
 keluphos <μοντέλο.ifc> <φάκελος εξόδου> [--anatheorisi P04]                          (ΘΚΕ-01)
@@ -79,6 +80,7 @@ from .keluphos import exagogi as keluphos_exagogi
 from .keluphos import grapse as keluphos_grapse
 from .koufomata import exagogi as koufomata_exagogi
 from .koufomata import grapse as koufomata_grapse
+from .koufomata import onomata as koufomata_onomata
 from .limnasmata import ELAXISTI_KLISI_PCT as LIM_ELAXISTI_KLISI
 from .limnasmata import exagogi as limnasmata_exagogi
 from .limnasmata import grapse as limnasmata_grapse
@@ -224,6 +226,28 @@ def _koufomata(a: argparse.Namespace) -> int:
     print(
         f"{grammena[0].name}: κουφώματα {len(d['koufomata'])} · αναφορές {len(d['anafores'])} · "
         f"sha256 {apotelesma.sha256} → {grammena[0].parent}"
+    )
+    return 0
+
+
+def _koufomata_onomata(a: argparse.Namespace) -> int:
+    try:
+        if a.diorthosi:
+            ap = koufomata_onomata.diorthosi(Path(a.ifc), Path(a.exodos), a.force)
+            koufomata_onomata.arxeio_anaforas_diorthosis(Path(a.exodos)).write_bytes(ap.periexomeno)
+            print(
+                f"{Path(a.exodos).name}: μετονομασίες μερών {ap.anafora['synopsi']['metonomasies']} · "
+                f"αναφορά {koufomata_onomata.arxeio_anaforas_diorthosis(Path(a.exodos)).name}"
+            )
+            return 0
+        ap, grammena = koufomata_onomata.anafora(Path(a.ifc), Path(a.exodos), a.force)
+    except (OSError, ValueError) as e:
+        print(f"✗ koufomata-onomata: {e}", file=sys.stderr)
+        return 2
+    s = ap.anafora["synopsi"]
+    print(
+        f"{grammena[0].name}: κουφώματα {s['koufomata']} · μέρη {s['meri']} · προτάσεις {s['protaseis']} · "
+        f"σφάλματα {s['sfalmata']} · προειδοποιήσεις {s['proeidopoiiseis']} → {grammena[0].parent}"
     )
     return 0
 
@@ -726,6 +750,14 @@ def kataskevi_parser() -> argparse.ArgumentParser:
     ke.add_argument("exodos", help="φάκελος εξόδου (ποτέ κάτω από public)")
     ke.add_argument("--anatheorisi", help="π.χ. P04 (γράφεται στο pigi_ifc)")
     ke.set_defaults(synartisi=_keluphos)
+    ko_on = sub.add_parser(
+        "koufomata-onomata", help="ονοματοδοσία μερών κουφώματος: αναφορά + πρόταση· διόρθωση σε νέο IFC (ΚΟΥΦ-01)"
+    )
+    ko_on.add_argument("ifc", help="το μοντέλο (.ifc, μόνο ανάγνωση)")
+    ko_on.add_argument("exodos", help="φάκελος αναφοράς (ποτέ κάτω από public)· με --diorthosi: το ΝΕΟ .ifc")
+    ko_on.add_argument("--diorthosi", action="store_true", help="γράψε νέο IFC με τα ονόματα της πρότασης (έγκριση!)")
+    ko_on.add_argument("--force", action="store_true", help="αντικατάσταση υπαρχόντων αρχείων εξόδου")
+    ko_on.set_defaults(synartisi=_koufomata_onomata)
     ex = sub.add_parser("exostes", help="εξώστες: φύλλα χωρίς πάχος, ανοιχτά σόκορα / στηθαία· διόρθωση (ΕΞΩ-ΓΕΩ-01)")
     ex.add_argument("ifc", help="το μοντέλο (.ifc, μόνο ανάγνωση)")
     ex.add_argument("exodos", help="φάκελος αναφοράς (ποτέ κάτω από public)")

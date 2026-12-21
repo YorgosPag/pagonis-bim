@@ -1,0 +1,443 @@
+# mypy: disallow-untyped-calls=False
+"""ΔΙΚ-01: έλεγχος υδρορροών και σχαρών εξώστη στο IFC — μόνο ανάγνωση και αναφορά (#85, σχόλιο 20/12/2026).
+
+Για κάθε ``IfcWasteTerminal`` (σχάρα / σιφώνι): όροφος, πλησιέστερη κατακόρυφη υδρορροή (``IfcPipeSegment``), απόσταση
+σε κάτοψη, αν ακουμπά σωλήνας και αν είναι **συνδεδεμένη** με θύρες (``IfcRelConnectsPorts``) ως κατακόρυφη υδρορροή,
+και σε ποιο ``IfcDistributionSystem`` STORMWATER ανήκει. Ευρήματα:
+
+* ``DIK-ASYNDETO`` (σφάλμα): σχάρα χωρίς αλυσίδα θυρών ως κατακόρυφη υδρορροή.
+* ``DIK-SYSTIMA`` (προειδοποίηση): συνδεδεμένη σχάρα εκτός συστήματος ομβρίων.
+* ``DIK-GONIA`` (σφάλμα): δύο κομμάτια σωλήνα που ακουμπούν σε αλλαγή διεύθυνσης χωρίς ``IfcPipeFitting`` ανάμεσα.
+* ``DIK-ENOSI`` (προειδοποίηση): συνεχόμενα κομμάτια ίδιας διεύθυνσης που ακουμπούν χωρίς εξάρτημα (μούφα).
+* ``DIK-KLISI`` (σφάλμα): οριζόντιο κομμάτι με κλίση κάτω από το ελάχιστο ή με κλίση μακριά από την κατακόρυφη.
+* ``DIK-PLAKA`` (σφάλμα): κατακόρυφο κομμάτι που περνά μέσα από πλάκα χωρίς άνοιγμα στο περίγραμμά του.
+* ``DIK-DIASTOLI`` (προειδοποίηση): όροφος με κατακόρυφη υδρορροή PVC χωρίς μούφα διαστολής (Εγχειρίδιο κτιρίου).
+
+Τα όρια (κλίση, ανοχές) είναι τα ίδια με τη διόρθωση (``diorthosi``) και γράφονται στην αναφορά με την πηγή τους.
+Η είσοδος δεν αλλάζει· η αναφορά είναι ντετερμινιστική (ταξινόμηση κατά GlobalId).
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from collections import deque
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+import ifcopenshell
+import ifcopenshell.util.element
+import ifcopenshell.util.system
+import jsonschema
+import numpy as np
+from numpy.typing import NDArray
+
+from ..kagkela.elegxos import _plegmata
+from .diorthosi import (
+    _PARALLHLA,
+    ANOXI_EPAFIS,
+    ELAXISTI_KLISI,
+    PIGI_KLISIS,
+    Tmima,
+    _aggizoun,
+    _analysi,
+    _diatrisi,
+    _komvos,
+)
+
+PROSARMOGEAS = "pagonis_bim.ydrorroes.elegxos 1.0"
+ARXEIO = "ydrorroes_elegxos.json"
+SXHMA = "ydrorroes_elegxos.schema.json"
+ESOXI_GONIAS = 0.001  # οι γωνίες της διατομής δοκιμάζονται 1 χιλ. προς τα μέσα (ανοχή ανοίγματος)
+LEXEIS_DIASTOLIS = ("διαστολ", "expansion")
+PIGI_DIASTOLIS = "Εγχειρίδιο κτιρίου: υδρορροή PVC, μούφα διαστολής ανά όροφο (#85, σχόλιο 20/12/2026)"
+_APAGOREYMENOS_FAKELOS = "public"
+
+SFALMATA = ("DIK-ASYNDETO", "DIK-GONIA", "DIK-KLISI", "DIK-PLAKA")
+
+
+@dataclass(frozen=True)
+class Apotelesma:
+    dedomena: dict[str, Any]
+
+    @property
+    def json_bytes(self) -> bytes:
+        return (json.dumps(self.dedomena, ensure_ascii=False, sort_keys=True, indent=1) + "\n").encode("utf-8")
+
+
+def _r(x: float, psifia: int = 4) -> float:
+    return round(float(x), psifia) + 0.0
+
+
+def _md(p: Path, alg: str) -> str:
+    h = hashlib.new(alg)
+    h.update(p.read_bytes())
+    return h.hexdigest()
+
+
+def _orofos(e: Any) -> str:
+    c = ifcopenshell.util.element.get_container(e)
+    return str(c.Name) if c is not None and c.Name else "—"
+
+
+def _ylika(e: Any) -> list[str]:
+    ylika = ifcopenshell.util.element.get_materials(e, should_inherit=True)
+    return sorted({str(m.Name) for m in ylika if getattr(m, "Name", None)})
+
+
+def _geitones(e: Any) -> list[Any]:
+    """Στοιχεία συνδεδεμένα με θύρες (``IfcRelConnectsPorts``), προς οποιαδήποτε κατεύθυνση."""
+    ap = []
+    for t in ifcopenshell.util.system.get_ports(e):
+        for rel in (*t.ConnectedTo, *t.ConnectedFrom):
+            for allo in (rel.RelatingPort, rel.RelatedPort):
+                if allo != t:
+                    o = ifcopenshell.util.system.get_port_element(allo)
+                    if o is not None:
+                        ap.append(o)
+    return ap
+
+
+def _systimata(e: Any) -> list[Any]:
+    return [
+        r.RelatingGroup
+        for r in getattr(e, "HasAssignments", None) or []
+        if r.is_a("IfcRelAssignsToGroup") and r.RelatingGroup.is_a("IfcDistributionSystem")
+    ]
+
+
+def _sxara(
+    s: Any,
+    v: NDArray[np.float64] | None,
+    katakoryfa: list[Tmima],
+    korifes: dict[int, NDArray[np.float64]],
+) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+    euremata: list[dict[str, Any]] = []
+    grammi: dict[str, Any] = {
+        "global_id": str(s.GlobalId),
+        "onoma": s.Name,
+        "orofos": _orofos(s),
+        "ydrorroi": None,
+        "apostasi_katopsi_m": None,
+        "epafi_me_solina": False,
+        "syndedemeni": False,
+        "diadromi": [],
+        "systima": None,
+    }
+    if v is not None and katakoryfa:
+        kentro = (v.min(axis=0) + v.max(axis=0)) / 2
+        plisiesteri = min(
+            katakoryfa,
+            key=lambda t: (_r(float(np.linalg.norm(kentro[:2] - t.arxi[:2]))), str(t.stoixeio.GlobalId)),
+        )
+        grammi["ydrorroi"] = str(plisiesteri.stoixeio.GlobalId)
+        grammi["apostasi_katopsi_m"] = _r(float(np.linalg.norm(kentro[:2] - plisiesteri.arxi[:2])), 3)
+    if v is not None:
+        grammi["epafi_me_solina"] = any(_aggizoun(v, k) for k in korifes.values())
+
+    # διάσχιση θυρών ως κατακόρυφο σωλήνα (BFS, σταθερή σειρά)
+    katakoryfa_id = {t.stoixeio.id() for t in katakoryfa}
+    goneas: dict[int, Any] = {s.id(): None}
+    oura: deque[Any] = deque([s])
+    stoxos = None
+    while oura:
+        e = oura.popleft()
+        if e.id() in katakoryfa_id:
+            stoxos = e
+            break
+        for o in sorted(_geitones(e), key=lambda x: str(x.GlobalId)):
+            if o.id() not in goneas:
+                goneas[o.id()] = e
+                oura.append(o)
+    if stoxos is not None:
+        diadromi: list[Any] = []
+        e = stoxos
+        while e is not None:
+            diadromi.append(e)
+            e = goneas[e.id()]
+        grammi["diadromi"] = [str(x.GlobalId) for x in reversed(diadromi)]
+        grammi["syndedemeni"] = True
+        systimata = sorted(
+            {
+                str(x.Name or x.GlobalId)
+                for stoixeio in diadromi
+                for x in _systimata(stoixeio)
+                if x.PredefinedType == "STORMWATER"
+            }
+        )
+        grammi["systima"] = systimata[0] if systimata else None
+        if not systimata:
+            euremata.append(
+                _eurima("DIK-SYSTIMA", "proeidopoiisi", [s], "συνδεδεμένη σχάρα εκτός IfcDistributionSystem STORMWATER")
+            )
+    else:
+        aitia = "χωρίς θύρες ως κατακόρυφη υδρορροή"
+        if not grammi["epafi_me_solina"]:
+            aitia += "· κανένας σωλήνας δεν ακουμπά τη σχάρα"
+        euremata.append(_eurima("DIK-ASYNDETO", "sfalma", [s], aitia))
+    return grammi, euremata
+
+
+def _eurima(kodikos: str, varytita: str, stoixeia: list[Any], perigrafi: str, **timi: Any) -> dict[str, Any]:
+    return {
+        "kodikos": kodikos,
+        "varytita": varytita,
+        "stoixeia": [str(e.GlobalId) for e in stoixeia],
+        "onomata": [str(e.Name or "") for e in stoixeia],
+        "perigrafi": perigrafi,
+        **timi,
+    }
+
+
+def _exartima_anamesa(a: Any, b: Any, exartimata: list[tuple[Any, NDArray[np.float64]]], va: Any, vb: Any) -> bool:
+    """Υπάρχει ``IfcPipeFitting`` ανάμεσα: συνδεδεμένο με θύρες και στα δύο ή ακουμπά γεωμετρικά και τα δύο."""
+    ga = {o.id() for o in _geitones(a) if o.is_a("IfcPipeFitting")}
+    gb = {o.id() for o in _geitones(b) if o.is_a("IfcPipeFitting")}
+    if ga & gb:
+        return True
+    return any(_aggizoun(v, va) and _aggizoun(v, vb) for _, v in exartimata)
+
+
+def _klisi(t: Tmima, katakoryfa: list[Tmima], korifes: dict[int, NDArray[np.float64]], orio: float) -> dict[str, Any]:
+    """Κλίση οριζοντίου: |Δz| / οριζόντιο μήκος, και αν πέφτει προς την κατακόρυφη που ακουμπά."""
+    d = t.telos - t.arxi
+    L = float(np.linalg.norm(d[:2]))
+    klisi = abs(float(d[2])) / L if L > 0 else 0.0
+    kato = t.arxi if t.arxi[2] < t.telos[2] else t.telos
+    pros = None
+    for k in katakoryfa:
+        if _aggizoun(korifes[t.stoixeio.id()], korifes[k.stoixeio.id()]):
+            j = _komvos(t, k)
+            kontino = t.arxi if np.linalg.norm(t.arxi[:2] - j[:2]) < np.linalg.norm(t.telos[:2] - j[:2]) else t.telos
+            pros = bool(klisi >= 1e-6 and np.allclose(kontino, kato))
+            break
+    entos = klisi >= orio - 1e-9
+    return {"klisi_pct": _r(100 * klisi, 3), "pros_katakoryfi": pros, "mikos_m": _r(L, 3), "entos": entos}
+
+
+def _plaka(t: Tmima, plakes: list[tuple[Any, NDArray[np.float64], NDArray[np.int64]]]) -> list[tuple[Any, list[float]]]:
+    """Πλάκες που κόβει η διατομή του κατακόρυφου (γωνίες 1 χιλ. προς τα μέσα), μέσα στο ύψος του κομματιού."""
+    zmin, zmax = sorted((float(t.arxi[2]), float(t.telos[2])))
+    n = np.cross(np.array([0.0, 0.0, 1.0]), t.w)
+    mb, mh = t.b / 2 - ESOXI_GONIAS, t.h / 2 - ESOXI_GONIAS
+    gonies = [t.arxi[:2] + sw * mb * t.w[:2] + sn * mh * n[:2] for sw in (-1, 1) for sn in (-1, 1)]
+    ap = []
+    for p, v, tri in plakes:
+        z = sorted(
+            {
+                q
+                for x, y in [t.arxi[:2], *gonies]
+                for q in _diatrisi(float(x), float(y), v, tri)
+                if zmin + ANOXI_EPAFIS < q < zmax - ANOXI_EPAFIS
+            }
+        )
+        if z:
+            ap.append((p, z))
+    return ap
+
+
+def elegxos(ifc: Path, klisi: float = ELAXISTI_KLISI, anatheorisi: str | None = None) -> Apotelesma:
+    """Έλεγχος υδρορροών / σχαρών του IFC· η είσοδος μόνο διαβάζεται."""
+    if not 0 < klisi < 0.2:
+        raise ValueError(f"κλίση εκτός ορίων (0–20 %): {klisi}")
+    f = ifcopenshell.open(str(ifc))
+    sola: list[Any] = sorted(f.by_type("IfcPipeSegment"), key=lambda e: str(e.GlobalId))
+    exartimata_ifc: list[Any] = sorted(f.by_type("IfcPipeFitting"), key=lambda e: str(e.GlobalId))
+    sxares_ifc: list[Any] = sorted(f.by_type("IfcWasteTerminal"), key=lambda e: str(e.GlobalId))
+    plakes_ifc: list[Any] = sorted(f.by_type("IfcSlab"), key=lambda e: str(e.GlobalId))
+    pl = _plegmata(f, [*sola, *exartimata_ifc, *sxares_ifc, *plakes_ifc])
+
+    euremata: list[dict[str, Any]] = []
+    parakampsi: list[dict[str, Any]] = []
+    tmimata: list[Tmima] = []
+    for e in sola:
+        if e.id() not in pl:
+            parakampsi.append({"global_id": str(e.GlobalId), "onoma": e.Name, "aitia": "XORIS-GEOMETRIA"})
+            continue
+        a = _analysi(e, *pl[e.id()])
+        if isinstance(a, str):
+            parakampsi.append({"global_id": str(e.GlobalId), "onoma": e.Name, "aitia": a})
+            continue
+        tmimata.append(a)
+    korifes = {t.stoixeio.id(): pl[t.stoixeio.id()][0] for t in tmimata}
+    katakoryfa = [t for t in tmimata if t.katakoryfo]
+    exartimata = [(x, pl[x.id()][0]) for x in exartimata_ifc if x.id() in pl]
+
+    # σχάρες
+    sxares = []
+    for s in sxares_ifc:
+        grammi, ev = _sxara(s, pl[s.id()][0] if s.id() in pl else None, katakoryfa, korifes)
+        sxares.append(grammi)
+        euremata.extend(ev)
+
+    # ενώσεις κομματιών
+    for i, a in enumerate(tmimata):
+        for b in tmimata[i + 1 :]:
+            va, vb = korifes[a.stoixeio.id()], korifes[b.stoixeio.id()]
+            if not _aggizoun(va, vb) or _exartima_anamesa(a.stoixeio, b.stoixeio, exartimata, va, vb):
+                continue
+            syn = abs(float(a.u @ b.u))
+            if syn >= _PARALLHLA:
+                euremata.append(
+                    _eurima("DIK-ENOSI", "proeidopoiisi", [a.stoixeio, b.stoixeio], "συνεχόμενα κομμάτια χωρίς μούφα")
+                )
+            else:
+                moires = _r(float(np.degrees(np.arccos(min(1.0, syn)))), 1)
+                euremata.append(
+                    _eurima(
+                        "DIK-GONIA",
+                        "sfalma",
+                        [a.stoixeio, b.stoixeio],
+                        "αλλαγή διεύθυνσης χωρίς IfcPipeFitting (γωνία με μούφες)",
+                        gonia_moires=moires,
+                    )
+                )
+
+    # κλίσεις οριζοντίων
+    orizontia = []
+    for t in tmimata:
+        if t.katakoryfo:
+            continue
+        k = _klisi(t, katakoryfa, korifes, klisi)
+        orizontia.append({"global_id": str(t.stoixeio.GlobalId), "onoma": t.stoixeio.Name, **k})
+        if not k["entos"] or k["pros_katakoryfi"] is False:
+            aitia = (
+                f"κλίση {k['klisi_pct']} % < {_r(100 * klisi, 3)} %"
+                if not k["entos"]
+                else "η κλίση πέφτει μακριά από την κατακόρυφη"
+            )
+            euremata.append(_eurima("DIK-KLISI", "sfalma", [t.stoixeio], aitia, klisi_pct=k["klisi_pct"]))
+
+    # διέλευση πλακών
+    plakes = [(p, *pl[p.id()]) for p in plakes_ifc if p.id() in pl]
+    for t in katakoryfa:
+        for p, z in _plaka(t, plakes):
+            euremata.append(
+                _eurima(
+                    "DIK-PLAKA",
+                    "sfalma",
+                    [t.stoixeio, p],
+                    "η υδρορροή περνά μέσα από την πλάκα χωρίς άνοιγμα στο περίγραμμά της",
+                    z_m=[_r(q, 3) for q in z],
+                )
+            )
+
+    # μούφα διαστολής ανά όροφο (PVC)
+    orofoi_pvc = sorted(
+        {_orofos(t.stoixeio) for t in katakoryfa if any("pvc" in y.casefold() for y in _ylika(t.stoixeio))}
+    )
+    for orofos in orofoi_pvc:
+        if not any(
+            _orofos(x) == orofos
+            and any(
+                lexi in " ".join(str(getattr(x, a, "") or "") for a in ("Name", "ObjectType", "Description")).casefold()
+                for lexi in LEXEIS_DIASTOLIS
+            )
+            for x in exartimata_ifc
+        ):
+            euremata.append(
+                {
+                    "kodikos": "DIK-DIASTOLI",
+                    "varytita": "proeidopoiisi",
+                    "stoixeia": [],
+                    "onomata": [],
+                    "perigrafi": f"όροφος {orofos}: κατακόρυφη υδρορροή PVC χωρίς μούφα διαστολής",
+                    "orofos": orofos,
+                }
+            )
+
+    euremata.sort(key=lambda x: (x["kodikos"], x["stoixeia"], x.get("orofos", "")))
+    kodikoi = sorted({x["kodikos"] for x in euremata})
+    dedomena: dict[str, Any] = {
+        "ekdosi_sxhmatos": 1,
+        "prosarmogeas": PROSARMOGEAS,
+        "pigi_ifc": {
+            "arxeio": ifc.name,
+            "bytes": ifc.stat().st_size,
+            "md5": _md(ifc, "md5"),
+            "sha256": _md(ifc, "sha256"),
+            "sxhma": str(f.schema),
+            "anatheorisi": anatheorisi,
+        },
+        "parametroi": {
+            "elaxisti_klisi": klisi,
+            "pigi_klisis": PIGI_KLISIS,
+            "anoxi_epafis_m": ANOXI_EPAFIS,
+            "esoxi_gonias_m": ESOXI_GONIAS,
+            "pigi_diastolis": PIGI_DIASTOLIS,
+        },
+        "sxares": sxares,
+        "orizontia": orizontia,
+        "euremata": euremata,
+        "parakampsi": parakampsi,
+        "synolo": {
+            "sxares": len(sxares),
+            "syndedemenes": sum(1 for s in sxares if s["syndedemeni"]),
+            "tmimata": len(tmimata),
+            "exartimata": len(exartimata_ifc),
+            "sfalmata": sum(1 for x in euremata if x["varytita"] == "sfalma"),
+            "proeidopoiiseis": sum(1 for x in euremata if x["varytita"] == "proeidopoiisi"),
+            "ana_kodiko": {k: sum(1 for x in euremata if x["kodikos"] == k) for k in kodikoi},
+            "apotelesma": "OXI" if any(x["varytita"] == "sfalma" for x in euremata) else "NAI",
+        },
+    }
+    epikyrosi(dedomena)
+    return Apotelesma(dedomena)
+
+
+def epikyrosi(dedomena: dict[str, Any]) -> None:
+    sxhma = json.loads((Path(__file__).parent / "sxhmata" / SXHMA).read_text(encoding="utf-8"))
+    jsonschema.Draft202012Validator(sxhma).validate(dedomena)
+
+
+def md_bytes(a: Apotelesma) -> bytes:
+    d = a.dedomena
+    s = d["synolo"]
+    p = d["pigi_ifc"]
+    gr = [
+        "# Υδρορροές και σχάρες εξώστη: έλεγχος (ΔΙΚ-01)",
+        "",
+        f"Πηγή: `{p['arxeio']}` · sha256 `{p['sha256']}` · αναθεώρηση {p['anatheorisi'] or '—'}",
+        "",
+        f"**Αποτέλεσμα: {'ΝΑΙ' if s['apotelesma'] == 'NAI' else 'ΟΧΙ'}** · σφάλματα {s['sfalmata']} · "
+        f"προειδοποιήσεις {s['proeidopoiiseis']} · σχάρες {s['syndedemenes']}/{s['sxares']} συνδεδεμένες",
+        "",
+        "## Σχάρες",
+        "",
+        "| Σχάρα | Όροφος | Πλησιέστερη υδρορροή | Απόσταση (μ) | Ακουμπά σωλήνας | Συνδεδεμένη | Σύστημα |",
+        "|---|---|---|---:|---|---|---|",
+    ]
+    for x in d["sxares"]:
+        apo = "—" if x["apostasi_katopsi_m"] is None else f"{x['apostasi_katopsi_m']:.3f}"
+        gr.append(
+            f"| {x['onoma'] or x['global_id']} | {x['orofos']} | {x['ydrorroi'] or '—'} | {apo} | "
+            f"{'ναι' if x['epafi_me_solina'] else 'όχι'} | {'ναι' if x['syndedemeni'] else 'όχι'} | "
+            f"{x['systima'] or '—'} |"
+        )
+    gr += ["", "## Ευρήματα", ""]
+    if not d["euremata"]:
+        gr.append("Κανένα.")
+    for x in d["euremata"]:
+        stoixeia = ", ".join(f"`{g}` {o}".rstrip() for g, o in zip(x["stoixeia"], x["onomata"], strict=True))
+        gr.append(f"- **{x['kodikos']}** ({x['varytita']}): {x['perigrafi']}" + (f" — {stoixeia}" if stoixeia else ""))
+    if d["parakampsi"]:
+        gr += ["", "## Δεν ελέγχθηκαν", ""]
+        gr += [f"- `{x['global_id']}` {x['onoma'] or ''}: {x['aitia']}" for x in d["parakampsi"]]
+    return ("\n".join(gr) + "\n").encode("utf-8")
+
+
+def grapse(a: Apotelesma, fakelos: Path) -> list[Path]:
+    """Γράφει JSON, Markdown και το .sha256 του JSON (τελευταίο). Αρνείται φάκελο «public»."""
+    if _APAGOREYMENOS_FAKELOS in {x.casefold() for x in fakelos.resolve().parts}:
+        raise ValueError("η αναφορά δεν γράφεται σε φάκελο «public»")
+    fakelos.mkdir(parents=True, exist_ok=True)
+    ap = []
+    for onoma, periexomeno in ((ARXEIO, a.json_bytes), ("ydrorroes_elegxos.md", md_bytes(a))):
+        p = fakelos / onoma
+        p.write_bytes(periexomeno)
+        ap.append(p)
+    athroisma = fakelos / f"{ARXEIO}.sha256"
+    athroisma.write_text(f"{hashlib.sha256(a.json_bytes).hexdigest()}  {ARXEIO}\n", encoding="utf-8")
+    ap.append(athroisma)
+    return ap

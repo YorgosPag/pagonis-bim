@@ -401,5 +401,6 @@ def test_synopsi_protaseon_se_md() -> None:
     }
     md = se_md(d)
     assert "## Σύνοψη και προτάσεις διόρθωσης" in md
-    assert "| THKE-KENO | 2 | 2.00 | 0 |" in md
+    assert "| THKE-KENO | 2 | 2.00 | — |" in md
+    assert "| 2.00 | 0 |" not in md
     assert "THKE-FETA" not in md.split("## Σύνοψη")[1]

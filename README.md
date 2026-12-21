@@ -90,7 +90,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tests\powershell\trexe_peste
 ## Κλάση IFC, τύπος και γονέας στα GLB (ΚΛΑΣΗ-01, #130)
 Η εντολή `glb-klasi` παίρνει τον φάκελο με τα `montelo_3d_*.glb` και το IFC από το οποίο βγήκαν, και γράφει **νέο**
 φάκελο όπου κάθε feature με `gid` έχει και:
-- `ifc` — κλάση IFC (`IfcWall`, `IfcColumn`, …)·
+- `ifc` — `Κλάση.PredefinedType`, όπως ο παραγωγός των GLB (`IfcWall.STANDARD`, `IfcSlab.NOTDEFINED`, …· σκέτη κλάση μόνο χωρίς PredefinedType)·
 - `typos` — όνομα του IfcTypeObject (IfcRelDefinesByType), αλλιώς `ObjectType`, αλλιώς `""`·
 - `goneas` — GlobalId του «όλου» στο IfcRelAggregates (π.χ. κάγκελο → κουπαστή), μόνο όταν ο γονέας **δεν** είναι
   όροφος / κτίριο / οικόπεδο· αλλιώς `null`. Για τη σελίδα: κλικ = το όλο (`goneas`), Tab = το μέρος (`gid`).

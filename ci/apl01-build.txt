@@ -1,0 +1,3 @@
+# ΑΠΛ-01 (#214): build backend για το meshoptimizer (sdist), μόνο για το .github/workflows/apl01.yml.
+setuptools==84.2.1 \
+    --hash=sha256:ca140b45d5325a9478f880e351484f62fef15f336462e449ca0c03c873d589c2

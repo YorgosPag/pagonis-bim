@@ -1,0 +1,52 @@
+# ΑΠΛ-01 (#214): μέτρηση της απλοποίησης του GLB (meshoptimizer) σε καμπύλη επιφάνεια. Χωριστή από τους «Έλεγχοι PR»:
+# το meshoptimizer δεν είναι εξάρτηση του πακέτου και τοπικά δεν εγκαθίσταται (Python 3.13 στα Windows: χωρίς wheel).
+# Εδώ χτίζεται από το sdist του PyPI με το gcc του ubuntu-latest. Έκδοση καρφωμένη και hash στο ci/apl01-*.txt.
+# Μόνο ανάγνωση, κανένα μυστικό, κανένα pull_request_target. Τρέχει μόνο τα τεστ του #214.
+name: ΑΠΛ-01 απλοποίηση
+
+on:
+  pull_request:
+    paths:
+      - "vendor/claude_bim/montelo_3d_glb.py"
+      - "src/pagonis_bim/apoklisi/**"
+      - "tests/test_apl01_*.py"
+      - "ci/apl01-*.txt"
+      - ".github/workflows/apl01.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  apl01:
+    name: apl01
+    runs-on: ubuntu-latest   # όχι self-hosted: θέλει compiler C++ (στο γραφείο δεν υπάρχει)
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.13.17"
+      - name: Πακέτα από το lock (μόνο με hashes) + το πακέτο
+        shell: bash
+        run: |
+          python -m pip install --require-hashes --no-deps -r requirements.lock
+          python -m pip install --no-deps --no-build-isolation -e .
+      - name: meshoptimizer από το sdist (καρφωμένο, με hash), χτίσιμο με gcc
+        shell: bash
+        run: |
+          gcc --version | head -1
+          python -m pip install --require-hashes --no-deps -r ci/apl01-build.txt
+          arxi=$(date +%s)
+          python -m pip install --require-hashes --no-deps --no-build-isolation -r ci/apl01-requirements.txt
+          diarkeia=$(( $(date +%s) - arxi ))
+          python -c "import meshoptimizer as mo; print('meshoptimizer', mo.__version__ if hasattr(mo, '__version__') else '?')"
+          echo "meshoptimizer 0.2.30a0: χτίσιμο + εγκατάσταση σε ${diarkeia} δλ." | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Τεστ ΑΠΛ-01 (πρέπει να τρέξουν, όχι να παραλειφθούν)
+        shell: bash
+        run: |
+          python -m pytest tests/test_apl01_aplopoiisi.py -v -s -rs 2>&1 | tee apl01.log
+          grep -q "2 passed" apl01.log
+          { echo '```'; grep "ΑΠΛ-01" apl01.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

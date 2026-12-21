@@ -169,3 +169,18 @@ def test_stili_keno_kai_akro(tmp_path: Path) -> None:
     assert len(keno) == 1 and keno[0]["kenos_m"] == pytest.approx(0.4) and keno[0]["varytita"] == "sfalma"
     akro = [x for x in a.dedomena["euremata"] if x["kodikos"] == "DIK-STILI-AKRO"]
     assert akro == []  # καταλήγει κάτω από τον όροφο (έδαφος): όχι προειδοποίηση
+
+
+def test_etics_mesa_kai_apostasi(tmp_path: Path) -> None:
+    """ΥΔΡ-02 (#186): σωλήνας μέσα στη μόνωση = σφάλμα· 1 εκ. από αυτή = προειδοποίηση· 10 εκ. = εντάξει."""
+    kato = (1.44, -0.03, -3.0, 1.56, 0.03, -1.6)
+    for onoma, mon, kodikos in (
+        ("a", (1.40, -0.20, -3.0, 1.60, 0.20, -1.6), "DIK-ETICS-MESA"),
+        ("b", (1.57, -0.20, -3.0, 1.77, 0.20, -1.6), "DIK-ETICS-APOSTASI"),
+        ("c", (1.66, -0.20, -3.0, 1.86, 0.20, -1.6), None),
+    ):
+        d = tmp_path / onoma
+        d.mkdir()
+        a = elegxos(ftiaxe(d, {"Ydr_V1": [kato]}, monoseis={"MONOSI_ETICS": mon}))
+        kk = {x["kodikos"] for x in a.dedomena["euremata"] if x["kodikos"].startswith("DIK-ETICS")}
+        assert kk == ({kodikos} if kodikos else set()), onoma

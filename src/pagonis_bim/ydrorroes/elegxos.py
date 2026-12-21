@@ -36,6 +36,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from ..kagkela.elegxos import _plegmata
+from ..keluphos.elegxos import einai_monosi
 from .diorthosi import (
     _PARALLHLA,
     ANOXI_EPAFIS,
@@ -302,6 +303,51 @@ def _stiles(
     return ev
 
 
+ELAXISTI_APOSTASI_ETICS = 0.03  # EN 12056-3 / πρακτική ETICS: ≥ 3 εκ. ανάμεσα στο σωλήνα και τη μόνωση
+_PAXOS_MONOSIS_MAX = 0.30  # λεπτή πλάκα μόνωσης: το μικρότερο μέγεθος κάτοψης ≤ 30 εκ.
+
+
+def _etics(
+    katakoryfa: list[Tmima], korifes: dict[int, NDArray[np.float64]], monoseis: list[Any], pl: dict[int, Any]
+) -> list[dict[str, Any]]:
+    """ΥΔΡ-02 (#186): κατακόρυφο κομμάτι μέσα στη μόνωση (σφάλμα) ή πιο κοντά από 3 εκ. (προειδοποίηση)."""
+    ev: list[dict[str, Any]] = []
+    kouti = []
+    for m in monoseis:
+        if m.id() not in pl:
+            continue
+        v = pl[m.id()][0]
+        lo, hi = v.min(axis=0), v.max(axis=0)
+        if float(min(hi[0] - lo[0], hi[1] - lo[1])) <= _PAXOS_MONOSIS_MAX:
+            kouti.append((lo, hi))
+    for t in katakoryfa:
+        w = korifes[t.stoixeio.id()]
+        lo, hi = w.min(axis=0), w.max(axis=0)
+        kentro = (lo[:2] + hi[:2]) / 2
+        r = max(t.b, t.h) / 2
+        xamilo = None
+        for mlo, mhi in kouti:
+            if mhi[2] < lo[2] or mlo[2] > hi[2]:
+                continue
+            d = np.maximum(np.maximum(mlo[:2] - kentro, kentro - mhi[:2]), 0.0)
+            apostasi = float(np.hypot(d[0], d[1])) - r
+            if xamilo is None or apostasi < xamilo:
+                xamilo = apostasi
+        if xamilo is None or xamilo >= ELAXISTI_APOSTASI_ETICS:
+            continue
+        mesa = xamilo < 0
+        ev.append(
+            _eurima(
+                "DIK-ETICS-MESA" if mesa else "DIK-ETICS-APOSTASI",
+                "sfalma" if mesa else "proeidopoiisi",
+                [t.stoixeio],
+                "η υδρορροή μπαίνει μέσα στη μόνωση" if mesa else "η υδρορροή απέχει λιγότερο από 3 εκ. από τη μόνωση",
+                apostasi_m=_r(xamilo, 3),
+            )
+        )
+    return ev
+
+
 def elegxos(ifc: Path, klisi: float = ELAXISTI_KLISI, anatheorisi: str | None = None) -> Apotelesma:
     """Έλεγχος υδρορροών / σχαρών του IFC· η είσοδος μόνο διαβάζεται."""
     if not 0 < klisi < 0.2:
@@ -311,7 +357,16 @@ def elegxos(ifc: Path, klisi: float = ELAXISTI_KLISI, anatheorisi: str | None = 
     exartimata_ifc: list[Any] = sorted(f.by_type("IfcPipeFitting"), key=lambda e: str(e.GlobalId))
     sxares_ifc: list[Any] = sorted(f.by_type("IfcWasteTerminal"), key=lambda e: str(e.GlobalId))
     plakes_ifc: list[Any] = sorted(f.by_type("IfcSlab"), key=lambda e: str(e.GlobalId))
-    pl = _plegmata(f, [*sola, *exartimata_ifc, *sxares_ifc, *plakes_ifc])
+    monoseis_ifc: list[Any] = sorted(
+        (
+            e
+            for k in ("IfcCovering", "IfcBuildingElementProxy", "IfcPlate", "IfcWall", "IfcMember")
+            for e in f.by_type(k)
+            if einai_monosi(e)
+        ),
+        key=lambda e: str(e.GlobalId),
+    )
+    pl = _plegmata(f, [*sola, *exartimata_ifc, *sxares_ifc, *plakes_ifc, *monoseis_ifc])
 
     euremata: list[dict[str, Any]] = []
     parakampsi: list[dict[str, Any]] = []
@@ -383,6 +438,8 @@ def elegxos(ifc: Path, klisi: float = ELAXISTI_KLISI, anatheorisi: str | None = 
             katakoryfa, tmimata, korifes, exartimata, [pl[x.id()][0] for x in sxares_ifc if x.id() in pl], z_edafous
         )
     )
+
+    euremata.extend(_etics(katakoryfa, korifes, monoseis_ifc, pl))
 
     # διέλευση πλακών
     plakes = [(p, *pl[p.id()]) for p in plakes_ifc if p.id() in pl]

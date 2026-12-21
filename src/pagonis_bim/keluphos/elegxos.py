@@ -567,6 +567,39 @@ def _keli(x: object) -> str:
     return str(x if x is not None else "—").replace("|", "\\|").replace("\n", " ")
 
 
+PROTASEIS = {
+    "THKE-KENO": "κάλυψη της γυμνής επιφάνειας με μόνωση, συνεχή με την όμορη μόνωση της ίδιας στάθμης",
+    "THKE-EPIKALYPSI": "αφαίρεση ή μείωση του ενός από τα επικαλυπτόμενα στερεά, ώστε να μένει ένα στρώμα",
+    "THKE-SYGKROUSI": "απομάκρυνση της μόνωσης από το στοιχείο που δεν είναι μόνωση, ή διόρθωση πάχους",
+    "THKE-FETA": "αύξηση πάχους ή ένωση με όμορο τεμάχιο μόνωσης (λεπτό «φύλλο» κάτω από το ελάχιστο)",
+    "THKE-SYMPIPTOUSA": "αν οι δύο όψεις στο ίδιο επίπεδο είναι ένα στρώμα, ένωση σε ένα στοιχείο",
+}
+
+
+def _synopsi_protaseon(d: dict[str, Any]) -> list[str]:
+    """Ανά κωδικό: πλήθος, συνολικό εμβαδό και όγκος, και πρόταση διόρθωσης (μόνο προτάσεις· δεν αλλάζει το IFC)."""
+    ana: dict[str, list[dict[str, Any]]] = {}
+    for e in d["evrimata"]:
+        ana.setdefault(e["kodikos"], []).append(e)
+    if not ana:
+        return []
+    grammes = [
+        "",
+        "## Σύνοψη και προτάσεις διόρθωσης",
+        "",
+        "| Κωδικός | Πλήθος | Εμβαδό m² | Όγκος cm³ | Πρόταση |",
+        "|---|---|---|---|---|",
+    ]
+    for k in KODIKOI:
+        if k not in ana:
+            continue
+        ev = ana[k]
+        emv = sum(e["emvado_m2"] or 0.0 for e in ev)
+        ogk = sum((e["ogkos_m3"] or 0.0) * 1e6 for e in ev)
+        grammes.append(f"| {k} | {len(ev)} | {emv:.2f} | {ogk:.0f} | {PROTASEIS[k]} |")
+    return grammes
+
+
 def se_md(d: dict[str, Any]) -> str:
     """Πίνακας ευρημάτων σε Markdown (ίδια δεδομένα με το JSON)."""
     pigi = d["pigi_ifc"]
@@ -594,6 +627,7 @@ def se_md(d: dict[str, Any]) -> str:
                 f"{', '.join(e['global_ids'])} | {', '.join(f'{x:.3f}' for x in e['thesi_m'])} | "
                 f"{_keli(e['emvado_m2'])} | {_keli(ogkos)} | {_keli(e['keimeno'])} |"
             )
+    grammes += _synopsi_protaseon(d)
     if d["anafores"]:
         grammes += ["", "## Αναφορές", ""] + [f"- {_keli(a)}" for a in d["anafores"]]
     return "\n".join(grammes) + "\n"

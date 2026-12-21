@@ -359,3 +359,47 @@ def test_g4_mi_sterea_stoixeia_den_dinoun_sygkrousi(tmp_path: Path) -> None:
     porta: Orismos = ("IfcDoor", "ΠΟΡΤΑ", [(1000, 20, 0, 1900, 60, 2100)], None, None, None, None)
     ev = exagogi(ftiaxe(tmp_path, [monosi, porta])).dedomena["evrimata"]
     assert [e["kodikos"] for e in ev if e["kodikos"] == "THKE-SYGKROUSI"] == []
+
+
+def test_synopsi_protaseon_se_md() -> None:
+    from pagonis_bim.keluphos.elegxos import se_md
+
+    d: dict[str, Any] = {
+        "pigi_ifc": {"arxeio": "x.ifc", "anatheorisi": None, "sha256": "0" * 64},
+        "synopsi": {
+            "stoixeia": 1,
+            "stoixeia_monosis": 1,
+            "plakes_keluphous": 0,
+            "sfalmata": 2,
+            "proeidopoiiseis": 0,
+        },
+        "evrimata": [
+            {
+                "kodikos": "THKE-KENO",
+                "varytita": "sfalma",
+                "orofos": None,
+                "onoma": None,
+                "global_ids": ["a"],
+                "thesi_m": [0.0, 0.0, 0.0],
+                "emvado_m2": 1.5,
+                "ogkos_m3": None,
+                "keimeno": "k",
+            },
+            {
+                "kodikos": "THKE-KENO",
+                "varytita": "sfalma",
+                "orofos": None,
+                "onoma": None,
+                "global_ids": ["b"],
+                "thesi_m": [1.0, 0.0, 0.0],
+                "emvado_m2": 0.5,
+                "ogkos_m3": None,
+                "keimeno": "k",
+            },
+        ],
+        "anafores": [],
+    }
+    md = se_md(d)
+    assert "## Σύνοψη και προτάσεις διόρθωσης" in md
+    assert "| THKE-KENO | 2 | 2.00 | 0 |" in md
+    assert "THKE-FETA" not in md.split("## Σύνοψη")[1]

@@ -351,3 +351,11 @@ def test_g3_diakosmitiko_stin_teliki_epifaneia(tmp_path: Path) -> None:
     epafi: Orismos = ("IfcMember", "ΔΙΑΚΟΣΜΗΤΙΚΗ_2", [(2000, 100, 0, 2300, 300, 3000)], None, None, None, None)
     ev = exagogi(ftiaxe(tmp_path, [monosi, diak, epafi])).dedomena["evrimata"]
     assert [e["kodikos"] for e in ev if e["kodikos"] == "THKE-SYGKROUSI"] == []
+
+
+def test_g4_mi_sterea_stoixeia_den_dinoun_sygkrousi(tmp_path: Path) -> None:
+    """Πόρτα (όχι κλειστό στερεό) μέσα στη μόνωση: καμία σκληρή σύγκρουση (ψευδές σφάλμα)."""
+    monosi: Orismos = ("IfcCovering", "ΘΕΡΜΟΠΡΟΣΟΨΗ", [(0, 0, 0, 4000, 100, 3000)], "CLADDING", None, None, None)
+    porta: Orismos = ("IfcDoor", "ΠΟΡΤΑ", [(1000, 20, 0, 1900, 60, 2100)], None, None, None, None)
+    ev = exagogi(ftiaxe(tmp_path, [monosi, porta])).dedomena["evrimata"]
+    assert [e["kodikos"] for e in ev if e["kodikos"] == "THKE-SYGKROUSI"] == []

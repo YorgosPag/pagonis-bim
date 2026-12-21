@@ -400,10 +400,17 @@ def _epikalypsi(monoseis: list[Stoixeio]) -> list[dict[str, Any]]:
 def _sygkrousi(st: list[Stoixeio], monoseis: list[Stoixeio]) -> list[dict[str, Any]]:
     """Μόνωση ∩ στοιχείο που δεν είναι μόνωση, με κοινό όγκο > ANOXI_OGKOU_M3 (σκληρή σύγκρουση)."""
     ap: list[dict[str, Any]] = []
+    # μόνο κλειστά στερεά (ο έλεγχος «μέσα» με ισοτιμία δεν ισχύει σε πόρτες, σωλήνες, ανοιχτά πλέγματα)
+    ypopsifia = [x for x in st if x.stereo and not x.monosi]
+    if not ypopsifia or not monoseis:
+        return ap
+    kato = np.stack([x.kato for x in ypopsifia])
+    pano = np.stack([x.pano for x in ypopsifia])
     for mon in monoseis:
-        for allo in st:
-            if allo.monosi:
-                continue
+        # διανυσματικό φίλτρο AABB: μόνο όσα τα κουτιά τους επικαλύπτονται πέρα από την ανοχή
+        epikalyptei = np.all(np.minimum(pano, mon.pano) - np.maximum(kato, mon.kato) > ANOXI_EPIPEDOU_M, axis=1)
+        for k in np.flatnonzero(epikalyptei):
+            allo = ypopsifia[int(k)]
             e = _ogkos_evrima(
                 "THKE-SYGKROUSI",
                 mon,

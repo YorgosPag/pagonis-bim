@@ -338,8 +338,9 @@ python -m pagonis_bim epipla <κάτοψη.dxf> <μοντέλο.ifc> <φάκελ
 
 ## Αναπτύγματα τοίχων χώρου (ΣΧΕ-01)
 
-Βιβλιοθήκη `pagonis_bim.anaptygmata` (`exagogi(ifc, xoros, klimaka=50, vathos=0.05, anatheorisi="P01")` → `grapse(..., φάκελος)`)· η
-εντολή στο `cli.py` είναι πρόταση στο PR.
+Βιβλιοθήκη `pagonis_bim.anaptygmata` (`exagogi(ifc, xoros, klimaka=50, vathos=0.05, anatheorisi="P01")` → `grapse(..., φάκελος)`)
+και εντολή `python -m pagonis_bim anaptygmata <μοντέλο.ifc> --xoros <όνομα | GlobalId> <φάκελος> [--klimaka 50|100]
+[--vathos 0.05] [--anatheorisi P01] [--force]` (`docs/entoles/anaptygmata.md`).
 
 - **Είσοδος:** IFC και IfcSpace (GlobalId ή όνομα· διπλό όνομα ⇒ σφάλμα, δώσε GlobalId).
 - **Όψεις Α/Β/Γ/Δ:** πλευρές του ελάχιστου περιστραμμένου ορθογωνίου της κάτοψης του χώρου, αριστερόστροφα, Α = η

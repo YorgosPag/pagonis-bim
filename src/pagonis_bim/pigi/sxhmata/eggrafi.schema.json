@@ -7,7 +7,7 @@
   "additionalProperties": false,
   "required": ["kwdikos", "titlos", "foreas", "ekdosi", "egkrisi_lipsis", "keimeno", "praxi_isxyos", "elegxoi"],
   "properties": {
-    "kwdikos": {"type": "string", "pattern": "^[A-Z0-9Α-Ω][A-Z0-9Α-Ω._-]*$", "description": "π.χ. ΤΟΤΕΕ-2412-86· και όνομα του αρχείου"},
+    "kwdikos": {"type": "string", "pattern": "^[A-Z0-9][A-Z0-9._-]*$", "description": "π.χ. TOTEE-2412-86· και όνομα του αρχείου"},
     "titlos": {"$ref": "#/$defs/keimeno"},
     "foreas": {"$ref": "#/$defs/keimeno"},
     "ekdosi": {"type": ["string", "null"], "minLength": 1, "description": "έκδοση / αριθμός, null αν δεν έχει"},
@@ -64,7 +64,9 @@
           "url": {"$ref": "#/$defs/url"},
           "apotelesma": {"enum": ["idio", "allaxe", "xathike"]},
           "sha256": {"$ref": "#/$defs/sha256"}
-        }
+        },
+        "if": {"properties": {"apotelesma": {"enum": ["idio", "allaxe"]}}},
+        "then": {"required": ["sha256"]}
       }
     }
   },

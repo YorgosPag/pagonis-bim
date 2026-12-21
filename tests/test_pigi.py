@@ -19,7 +19,7 @@ FEK = b"%PDF-1.4 FEK"
 
 def _eggrafi() -> dict[str, Any]:
     return {
-        "kwdikos": "ΤΟΤΕΕ-2412-86",
+        "kwdikos": "TOTEE-2412-86",
         "titlos": "ΤΟΤΕΕ 2412/86 (δοκιμή)",
         "foreas": "ΤΕΕ",
         "ekdosi": "1986",
@@ -27,7 +27,7 @@ def _eggrafi() -> dict[str, Any]:
         "keimeno": pigi.arxeio(
             "https://web.tee.gr/totee-2412.pdf",
             KEIMENO,
-            "piges/ΤΟΤΕΕ-2412-86/keimeno.pdf",
+            "piges/TOTEE-2412-86/keimeno.pdf",
             POTE,
             wayback="https://web.archive.org/web/20261219003700/https://web.tee.gr/totee-2412.pdf",
         ),
@@ -36,7 +36,7 @@ def _eggrafi() -> dict[str, Any]:
             "arxeio": pigi.arxeio(
                 "https://search.et.gr/fek/123.pdf",
                 FEK,
-                "piges/ΤΟΤΕΕ-2412-86/fek.pdf",
+                "piges/TOTEE-2412-86/fek.pdf",
                 POTE,
                 wayback_sfalma="Save Page Now: HTTP 429",
             ),
@@ -146,7 +146,7 @@ def test_elegxos_akeraiotitas() -> None:
 def test_grapse_ntetermnistiko_xoris_antikatastasi(tmp_path: Path) -> None:
     e = _eggrafi()
     p = pigi.grapse(e, tmp_path / "piges")
-    assert p.name == "ΤΟΤΕΕ-2412-86.json"
+    assert p.name == "TOTEE-2412-86.json"
     assert p.read_bytes() == pigi.json_bytes(copy.deepcopy(e))
     assert json.loads(p.read_text(encoding="utf-8")) == e
     with pytest.raises(FileExistsError):
@@ -163,3 +163,13 @@ def test_grapse_mi_egkyri(tmp_path: Path) -> None:
 
 def test_sxhma_fortonetai() -> None:
     assert pigi.sxhma()["$id"].endswith("eggrafi.schema.json")
+
+
+def test_antigrafo_kai_thyra_kai_sha256() -> None:
+    for kakos in ("/etc/x.pdf", "C:/x.pdf", "../x.pdf", "piges\\x.pdf"):
+        assert pigi.elegxos_antigrafou(kakos) is not None
+    assert pigi.elegxos_antigrafou("piges/TOTEE-2412-86/keimeno.pdf") is None
+    assert pigi.elegxos_url("https://www.tee.gr:abc/x") is not None  # όχι ValueError
+    e = _eggrafi()
+    e["elegxoi"] = [{"pote_utc": "2026-12-19T00:37:00Z", "url": "https://www.tee.gr/x", "apotelesma": "idio"}]
+    assert any("sha256" in x for x in pigi.epikyrosi(e))

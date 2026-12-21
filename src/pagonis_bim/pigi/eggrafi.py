@@ -16,7 +16,7 @@ import json
 from datetime import UTC, datetime
 from functools import cache
 from importlib import resources
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -49,7 +49,11 @@ def elegxos_url(url: str, epitreptoi: frozenset[str] = EGKEKRIMENES_PIGES) -> st
     meri = urlsplit(url)
     if meri.scheme != "https":
         return f"{url}: μόνο https"
-    if meri.username or meri.password or meri.port not in (None, 443):
+    try:
+        thyra = meri.port
+    except ValueError:
+        return f"{url}: μη έγκυρη θύρα"
+    if meri.username or meri.password or thyra not in (None, 443):
         return f"{url}: χωρίς στοιχεία χρήστη ή άλλη θύρα"
     if host(url) not in epitreptoi:
         return f"{url}: το {host(url) or '—'} δεν είναι στις εγκεκριμένες πηγές"
@@ -91,11 +95,22 @@ def arxeio(
     }
 
 
+def elegxos_antigrafou(antigrafo: str) -> str | None:
+    """None αν η διαδρομή είναι σχετική, χωρίς «..», «:» και «\\» (το αντίγραφο μένει εκτός repo)."""
+    p = PurePosixPath(antigrafo)
+    if p.is_absolute() or "\\" in antigrafo or ":" in antigrafo or ".." in p.parts:
+        return f"antigrafo {antigrafo}: μόνο σχετική διαδρομή, χωρίς «..», «:» ή «\\»"
+    return None
+
+
 def epikyrosi(eggrafi: dict[str, Any]) -> list[str]:
     """Σχήμα + διασταύρωση: το κείμενο από εγκεκριμένο φορέα, η πράξη ισχύος από το Εθνικό Τυπογραφείο."""
     sfalmata = sorted(f"{e.json_path[2:] or '/'}: {e.message}" for e in _elegktis().iter_errors(eggrafi))
     if sfalmata:
         return sfalmata
+    praxi_arxeio = [eggrafi["praxi_isxyos"]["arxeio"]] if "arxeio" in eggrafi["praxi_isxyos"] else []
+    if antigrafa := [a for x in [eggrafi["keimeno"], *praxi_arxeio] if (a := elegxos_antigrafou(x["antigrafo"]))]:
+        return antigrafa
     url = eggrafi["keimeno"]["url"]
     if (aitia := elegxos_url(url, EGKEKRIMENOI_FOREIS)) is not None:
         sfalmata.append(f"keimeno: {aitia}")

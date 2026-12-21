@@ -45,6 +45,8 @@ from collections.abc import Callable, Sequence
 from datetime import datetime
 from pathlib import Path
 
+import ifcopenshell
+
 from .dedomena3d import INDEX, exagogi, grapse
 from .emvada import exagogi as emvada_exagogi
 from .emvada import grapse as emvada_grapse
@@ -97,6 +99,7 @@ from .tomi import apo_parametrous as tomi_apo_parametrous
 from .tomi import grapse as tomi_grapse
 from .tomi import tome as tomi_tome
 from .ydrorroes import diorthosi as ydrorroes_diorthosi
+from .ydrorroes.elegxos import ARXEIO as YDR_ARXEIO
 from .ydrorroes.elegxos import elegxos as ydrorroes_elegxos
 from .ydrorroes.elegxos import grapse as ydrorroes_grapse
 
@@ -264,9 +267,20 @@ def _katalogos(a: argparse.Namespace) -> int:
 
 def _ydrorroes_elegxos(a: argparse.Namespace) -> int:
     try:
-        apotelesma = ydrorroes_elegxos(Path(a.ifc), klisi=a.klisi, anatheorisi=a.anatheorisi)
-        grammena = ydrorroes_grapse(apotelesma, Path(a.exodos))
-    except (OSError, ValueError) as e:
+        fakelos = Path(a.exodos)
+        # Έλεγχοι εξόδου ΠΡΙΝ από την ανάλυση (public, υπάρχουσα έξοδος, έξοδος πάνω στο IFC εισόδου).
+        if "public" in {x.casefold() for x in fakelos.resolve().parts}:
+            raise ValueError("η αναφορά δεν γράφεται σε φάκελο «public»")
+        exodoi = [fakelos / n for n in (YDR_ARXEIO, "ydrorroes_elegxos.md", f"{YDR_ARXEIO}.sha256")]
+        ifc = Path(a.ifc)
+        if ifc.is_file() and any(e.exists() and e.samefile(ifc) for e in exodoi):
+            raise ValueError(f"η έξοδος θα έγραφε πάνω στο IFC εισόδου: {ifc} (ούτε με --force)")
+        yparxoun = [e for e in exodoi if e.exists()]
+        if yparxoun and not a.force:
+            raise ValueError(f"υπάρχει ήδη {yparxoun[0]} (--force για αντικατάσταση)")
+        apotelesma = ydrorroes_elegxos(ifc, klisi=a.klisi, anatheorisi=a.anatheorisi)
+        grammena = ydrorroes_grapse(apotelesma, fakelos)
+    except (OSError, ValueError, RuntimeError, ifcopenshell.Error) as e:  # όχι IFC ⇒ 2, όχι traceback
         print(f"✗ ydrorroes-elegxos: {e}", file=sys.stderr)
         return 2
     s = apotelesma.dedomena["synolo"]
@@ -275,7 +289,7 @@ def _ydrorroes_elegxos(a: argparse.Namespace) -> int:
         f"προειδοποιήσεις {s['proeidopoiiseis']} · σχάρες {s['syndedemenes']}/{s['sxares']} συνδεδεμένες · "
         f"sha256 {hashlib.sha256(apotelesma.json_bytes).hexdigest()} → {grammena[0].parent}"
     )
-    return 0
+    return 1 if s["sfalmata"] else 0
 
 
 def _ydrorroes(a: argparse.Namespace) -> int:
@@ -750,6 +764,7 @@ def kataskevi_parser() -> argparse.ArgumentParser:
         "--klisi", type=float, default=0.02, help="ελάχιστη κλίση οριζοντίων (προεπιλογή 0.02 = 2 %%, Κ-105)"
     )
     ye.add_argument("--anatheorisi", help="π.χ. P04 (γράφεται στο pigi_ifc)")
+    ye.add_argument("--force", action="store_true", help="αντικατάσταση αρχείων που υπάρχουν ήδη στον φάκελο")
     ye.set_defaults(synartisi=_ydrorroes_elegxos)
     kk = sub.add_parser("kagkela-keno", help="κάτω ράβδος κάγκελου με κενό 2–3 εκ. από την ποδιά, σε νέο IFC (ΚΑΓ-01)")
     kk.add_argument("ifc", help="το μοντέλο (.ifc, μόνο ανάγνωση)")

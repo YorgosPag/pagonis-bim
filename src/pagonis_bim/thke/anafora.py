@@ -7,7 +7,8 @@
 Ανά δοκάρι: ποια κομμάτια το ντύνουν (GlobalId, πάχος), επικαλύψεις όγκου μεταξύ τους (διπλή στρώση), πιθανή αιτία
 (διπλό δοκάρι στην ίδια θέση, ίδιο κομμάτι δύο φορές, πολλαπλές αναπαραστάσεις) και ασυνέχειες κατά μήκος του
 (διάστημα χωρίς κομμάτι, μήκος). Ανά κολόνα και φέρον τοιχίο: «γυμνό» όταν κανένα κομμάτι δεν ντύνει
-κατακόρυφη παρειά του από την κορυφή ως ZONI_M προς τα κάτω (ΤΟΤΕΕ 20701-2), με πρόταση περιμετρικής μόνωσης.
+κατακόρυφη παρειά του σε ZONI_M κάτω από την κάτω παρειά του δοκαριού / της πλάκας που το συναντά (αλλιώς
+κάτω από την κορυφή του) (ΤΟΤΕΕ 20701-2), με πρόταση περιμετρικής μόνωσης.
 Λίστα όλων των κομματιών, και των ορφανών. Το IFC δεν αλλάζει (Κ-099)· η έξοδος έχει sha256 της πηγής και αρνείται
 φάκελο «public».
 """
@@ -35,6 +36,7 @@ PROTASI_MIKOS_M = 0.60  # προτεινόμενο ύψος περιμετρικ
 # ΤΟΤΕΕ 20701-2 (θερμογέφυρες / flanking): κολόνα ή φέρον τοιχίο λογίζεται μονωμένο μόνο αν κομμάτι μόνωσης ντύνει
 # ΚΑΤΑΚΟΡΥΦΗ παρειά του σε ύψος τουλάχιστον ZONI_M κάτω από την πλάκα / το δοκάρι (από την κορυφή του προς τα κάτω).
 ZONI_M = 0.50
+KONTA_KORYFI_M = 1.0  # δοκάρι / πλάκα με κάτω παρειά τόσο κοντά στην κορυφή της κολόνας «την ακουμπά»
 Kouti = tuple[np.ndarray[Any, Any], np.ndarray[Any, Any]]
 
 
@@ -101,16 +103,47 @@ def _thesi_os_pros_doukari(kd: Kouti, k: Kouti, axonas: int) -> str:
     return "allo"
 
 
-def _dynei_pareia(ke: Kouti, k: Kouti) -> bool:
-    """Το κομμάτι ``k`` ντύνει κατακόρυφη παρειά του ``ke`` (κολόνα / τοιχίο) από την κορυφή του ως ZONI_M προς τα κάτω.
+def _anotato_orio(ke: Kouti, orizontia: list[Kouti]) -> float:
+    """Από πού «κρέμεται» η ζώνη ZONI_M: την κορυφή της κολόνας ή, αν νωρίτερα, την κάτω παρειά δοκαριού / πλάκας.
 
-    Μετρά μόνο κομμάτι που ακουμπά απ' έξω παρειά κάθετη στο x ή στο y, καλύπτει το πλάτος της (επικάλυψη στον άλλο
-    οριζόντιο άξονα) και καλύπτει κατακόρυφα όλη τη ζώνη [κορυφή − ZONI_M, κορυφή]. Μόνωση κάτω από δοκάρι ή πλάκα που
-    απλώς αγγίζει την κορυφή της κολόνας ΔΕΝ μετρά.
+    Μετρούν δοκάρια και πλάκες που τέμνουν την κολόνα σε κάτοψη και έχουν την κάτω παρειά τους μέσα στο ανώτερο
+    KONTA_KORYFI_M της κολόνας (π.χ. κολόνα που διαπερνά το δοκάρι ως την πάνω πλευρά του).
     """
     korifi = float(ke[1][2])
-    zoni = k[0][2] <= korifi - ZONI_M + ANOCHI_M and k[1][2] >= korifi - ANOCHI_M
-    return bool(zoni) and any(_efaptetai(ke, k, a) and _epikalyptei(ke, k, 1 - a) for a in (0, 1))
+    kato = [
+        float(o[0][2])
+        for o in orizontia
+        if _epikalyptei(ke, o, 0)
+        and _epikalyptei(ke, o, 1)
+        and korifi - KONTA_KORYFI_M <= o[0][2] <= korifi + ANOCHI_M
+        and o[1][2] > o[0][2]
+    ]
+    return min([korifi, *kato])
+
+
+def _dynei_pareia(ke: Kouti, kommatia: list[Kouti], anotato: float) -> bool:
+    """Κάποια παρειά του ``ke`` (κολόνα / τοιχίο) είναι ντυμένη στη ζώνη [anotato − ZONI_M, anotato].
+
+    Μετρούν μόνο κομμάτια που ακουμπούν απ' έξω παρειά κάθετη στο x ή στο y και καλύπτουν το πλάτος της (επικάλυψη
+    στον άλλο οριζόντιο άξονα). Τα ύψη των κομματιών της ίδιας παρειάς ενώνονται (στοιβαγμένα κομμάτια). Μόνωση κάτω
+    από δοκάρι ή πλάκα που απλώς αγγίζει την κορυφή της κολόνας ΔΕΝ μετρά.
+    """
+    for a in (0, 1):
+        for plevra in (0, 1):  # 0 = παρειά στο min, 1 = στο max του άξονα a
+            ypsi = sorted(
+                (float(k[0][2]), float(k[1][2]))
+                for k in kommatia
+                if _epikalyptei(ke, k, 1 - a)
+                and abs((k[1][a] - ke[0][a]) if plevra == 0 else (k[0][a] - ke[1][a])) <= ANOCHI_M
+            )
+            thesi = anotato - ZONI_M + ANOCHI_M  # η ζώνη καλύπτεται από κάτω προς τα πάνω χωρίς κενό
+            for z0, z1 in ypsi:
+                if z0 > thesi:
+                    break
+                thesi = max(thesi, z1)
+            if ypsi and thesi >= anotato - ANOCHI_M:
+                return True
+    return False
 
 
 def _somata(p: Any) -> int:
@@ -214,10 +247,13 @@ def anichnefse(ifc: Path, lexi: str = LEXI_MONOSIS) -> Apotelesma:
     stoixeia += [
         (w, _kouti(w)) for w in sorted(f.by_type("IfcWall"), key=lambda x: str(x.GlobalId)) if _fereon_toixio(w)
     ]
+    plakes = [k for p in sorted(f.by_type("IfcSlab"), key=lambda x: str(x.GlobalId)) if (k := _kouti(p))]
+    orizontia = [k for _, k in doukaria] + plakes
+    kouta_monosis = [k for _, k in kommatia]
     gymna = []
     for el, k in stoixeia:
         el = cast(Any, el)
-        if k is None or any(_dynei_pareia(k, kk) for _, kk in kommatia):
+        if k is None or _dynei_pareia(k, kouta_monosis, _anotato_orio(k, orizontia)):
             continue
         gymna.append(
             {

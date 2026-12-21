@@ -140,3 +140,22 @@ def test_lista_kommation_me_orfana(tmp_path: Path) -> None:
     b1 = d["doukaria"][0]["global_id"]
     assert ana["ΠΕΤΡΟΒΑΜΒΑΚΑΣ_1"]["doukaria"] == [b1] and ana["ΠΕΤΡΟΒΑΜΒΑΚΑΣ_1"]["paxos_m"] == 0.05
     assert ana["ΠΕΤΡΟΒΑΜΒΑΚΑΣ_Κ1"]["fereonta"] and not ana["ΠΕΤΡΟΒΑΜΒΑΚΑΣ_Κ1"]["orfano"]
+
+
+def test_k_diaperna_dokari(tmp_path: Path) -> None:
+    """Κολόνα 0–3,5 που διαπερνά δοκάρι 3,0–3,5, μόνωση 2,4–3,0 κάτω από το δοκάρι: ΔΕΝ είναι γυμνή."""
+    f = ifcopenshell.open(str(ftiaxe(tmp_path / "b.ifc")))
+    _kouti(f, "IfcColumn", "K_DIAPERNA", (0.4, 0.4, 3.5), (0.0, 0.0, 0.0))
+    _kouti(f, "IfcBeam", "Δ", (6.0, 0.4, 0.5), (-1.0, 0.0, 3.0))
+    _kouti(f, "IfcCovering", "ΠΕΤΡΟΒΑΜΒΑΚΑΣ_K", (0.4, 0.05, 0.6), (0.0, 0.4, 2.4))
+    # ίδια κολόνα, ίδια μόνωση, χωρίς δοκάρι: η ζώνη κρέμεται από την κορυφή (3,5) → γυμνή
+    _kouti(f, "IfcColumn", "K_XORIS_DOKARI", (0.4, 0.4, 3.5), (20.0, 0.0, 0.0))
+    _kouti(f, "IfcCovering", "ΠΕΤΡΟΒΑΜΒΑΚΑΣ_K2", (0.4, 0.05, 0.6), (20.0, 0.4, 2.4))
+    # κάτω από πλάκα, με δύο στοιβαγμένα κομμάτια 2,5–2,75 και 2,75–3,0 στην ίδια παρειά: μονωμένη
+    _kouti(f, "IfcColumn", "K_PLAKA", (0.4, 0.4, 3.0), (40.0, 0.0, 0.0))
+    _kouti(f, "IfcSlab", "Π", (2.0, 2.0, 0.2), (39.0, -1.0, 3.0))
+    _kouti(f, "IfcCovering", "ΠΕΤΡΟΒΑΜΒΑΚΑΣ_Π1", (0.4, 0.05, 0.25), (40.0, 0.4, 2.5))
+    _kouti(f, "IfcCovering", "ΠΕΤΡΟΒΑΜΒΑΚΑΣ_Π2", (0.4, 0.05, 0.25), (40.0, 0.4, 2.75))
+    f.write(str(tmp_path / "t.ifc"))
+    gymna = [g["onoma"] for g in anichnefse(tmp_path / "t.ifc").anafora["gymna_fereonta"]]
+    assert gymna == ["K_XORIS_DOKARI"]

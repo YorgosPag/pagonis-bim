@@ -159,3 +159,25 @@ def test_k_diaperna_dokari(tmp_path: Path) -> None:
     f.write(str(tmp_path / "t.ifc"))
     gymna = [g["onoma"] for g in anichnefse(tmp_path / "t.ifc").anafora["gymna_fereonta"]]
     assert gymna == ["K_XORIS_DOKARI"]
+
+
+def test_dokari_sti_pareia_tis_kolonas(tmp_path: Path) -> None:
+    """Δοκάρια που ακουμπούν την παρειά της κολόνας (δεν την τέμνουν σε κάτοψη) ορίζουν κι αυτά πού κρέμεται η ζώνη."""
+    f = ifcopenshell.open(str(ftiaxe(tmp_path / "b.ifc")))
+    # δοκάρι 3,0–3,5 που ακουμπά την παρειά x = 0,4· μόνωση 2,4–3,0 στην παρειά y = 0,4 → μονωμένη
+    _kouti(f, "IfcColumn", "K_ABUT", (0.4, 0.4, 3.5), (0.0, 0.0, 0.0))
+    _kouti(f, "IfcBeam", "Δ_ABUT", (3.0, 0.4, 0.5), (0.4, 0.0, 3.0))
+    _kouti(f, "IfcCovering", "ΠΕΤΡΟΒΑΜΒΑΚΑΣ_A", (0.4, 0.05, 0.6), (0.0, 0.4, 2.4))
+    # όπως το Revit: κολόνα ως την πάνω πλευρά της πλάκας, δοκάρια 3,0–3,3 κομμένα στις δύο παρειές, πλάκα 3,3–3,5
+    _kouti(f, "IfcColumn", "K_REVIT", (0.4, 0.4, 3.5), (20.0, 0.0, 0.0))
+    _kouti(f, "IfcBeam", "Δ_R1", (3.0, 0.4, 0.3), (20.4, 0.0, 3.0))
+    _kouti(f, "IfcBeam", "Δ_R2", (3.0, 0.4, 0.3), (17.0, 0.0, 3.0))
+    _kouti(f, "IfcSlab", "Π_R", (8.0, 8.0, 0.2), (16.0, -4.0, 3.3))
+    _kouti(f, "IfcCovering", "ΠΕΤΡΟΒΑΜΒΑΚΑΣ_R", (0.4, 0.05, 0.6), (20.0, 0.4, 2.4))
+    # δοκάρι στην παρειά, αλλά χαμηλά (κάτω παρειά 2,0: πάνω από 1 m κάτω από την κορυφή): η ζώνη μένει στην κορυφή
+    _kouti(f, "IfcColumn", "K_XAMILO", (0.4, 0.4, 3.5), (40.0, 0.0, 0.0))
+    _kouti(f, "IfcBeam", "Δ_X", (3.0, 0.4, 0.5), (40.4, 0.0, 2.0))
+    _kouti(f, "IfcCovering", "ΠΕΤΡΟΒΑΜΒΑΚΑΣ_X", (0.4, 0.05, 0.6), (40.0, 0.4, 2.4))
+    f.write(str(tmp_path / "t.ifc"))
+    gymna = [g["onoma"] for g in anichnefse(tmp_path / "t.ifc").anafora["gymna_fereonta"]]
+    assert gymna == ["K_XAMILO"]

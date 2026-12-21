@@ -106,17 +106,22 @@ def _thesi_os_pros_doukari(kd: Kouti, k: Kouti, axonas: int) -> str:
 def _anotato_orio(ke: Kouti, orizontia: list[Kouti]) -> float:
     """Από πού «κρέμεται» η ζώνη ZONI_M: την κορυφή της κολόνας ή, αν νωρίτερα, την κάτω παρειά δοκαριού / πλάκας.
 
-    Μετρούν δοκάρια και πλάκες που τέμνουν την κολόνα σε κάτοψη και έχουν την κάτω παρειά τους μέσα στο ανώτερο
-    KONTA_KORYFI_M της κολόνας (π.χ. κολόνα που διαπερνά το δοκάρι ως την πάνω πλευρά του).
+    Μετρούν δοκάρια και πλάκες με την κάτω παρειά τους μέσα στο ανώτερο KONTA_KORYFI_M της κολόνας που
+    * τέμνουν την κολόνα σε κάτοψη (π.χ. κολόνα που διαπερνά το δοκάρι ως την πάνω πλευρά του, πλάκα από πάνω), ή
+    * ακουμπούν απ' έξω μια κατακόρυφη παρειά της και επικαλύπτουν το πλάτος της και το ύψος της (δοκάρι κομμένο
+      στην παρειά της κολόνας, όπως το βγάζει το Revit).
     """
     korifi = float(ke[1][2])
+
+    def akoumpa(o: Kouti) -> bool:
+        if _epikalyptei(ke, o, 0) and _epikalyptei(ke, o, 1):
+            return True
+        return any(_efaptetai(ke, o, a) and _epikalyptei(ke, o, 1 - a) and _epikalyptei(ke, o, 2) for a in (0, 1))
+
     kato = [
         float(o[0][2])
         for o in orizontia
-        if _epikalyptei(ke, o, 0)
-        and _epikalyptei(ke, o, 1)
-        and korifi - KONTA_KORYFI_M <= o[0][2] <= korifi + ANOCHI_M
-        and o[1][2] > o[0][2]
+        if korifi - KONTA_KORYFI_M <= o[0][2] <= korifi + ANOCHI_M and o[1][2] > o[0][2] and akoumpa(o)
     ]
     return min([korifi, *kato])
 

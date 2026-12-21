@@ -30,3 +30,17 @@ def test_xoris_ifc_kai_public(tmp_path: Path) -> None:
 
     with pytest.raises(ValueError, match="public"):
         grapse(Apotelesma({}, b"{}"), tmp_path / "public" / "x")
+
+
+def test_cli(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    from pagonis_bim.cli import main
+    from pagonis_bim.dokimes_ergaleion.mikro_ifc import ftiaxe
+
+    ifc = ftiaxe(tmp_path / "m.ifc")
+    assert main(["thrausmata", str(ifc), str(tmp_path / "o")]) == 0
+    assert "thrausmata.json" in capsys.readouterr().out
+    keimeno = tmp_path / "k.ifc"
+    keimeno.write_text("όχι IFC", encoding="utf-8")
+    assert main(["thrausmata", str(keimeno), str(tmp_path / "o2")]) == 2
+    assert main(["thrausmata", str(ifc), str(tmp_path / "public" / "x")]) == 2
+    assert "✗ thrausmata" in capsys.readouterr().err

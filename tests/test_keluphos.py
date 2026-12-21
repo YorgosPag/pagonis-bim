@@ -277,7 +277,7 @@ def test_ntermin_ismos_md_public_cli(tmp_path: Path, capsys: pytest.CaptureFixtu
     assert (ex / ARXEIO_MD).read_bytes() == a1.md
     assert (ex / f"{ARXEIO}.sha256").read_text(encoding="ascii") == f"{a1.sha256}  {ARXEIO}\n"
     assert epikyrosi(json.loads((ex / ARXEIO).read_text(encoding="utf-8"))) == []
-    assert epikyrosi({"ekdosi_sxhmatos": 3}) != []
+    assert epikyrosi({"ekdosi_sxhmatos": 4}) != []
     assert main(["keluphos", str(tmp_path / "den.ifc"), str(ex)]) == 2
     assert "δεν υπάρχει" in capsys.readouterr().err
 
@@ -428,7 +428,7 @@ def test_h_fterygio_toixiou_akalypto(tmp_path: Path) -> None:
     assert [e["onoma"] for e in k] == ["ΤΟΙΧΟΣ_ΕΞ"] and k[0]["varytita"] == "sfalma" and k[0]["klasi"] == "IfcWall"
     assert k[0]["emvado_m2"] == pytest.approx(1.0 * 3.0, abs=0.5)  # η ζώνη 1,00 m δίπλα στη μόνωση
     assert k[0]["pterygio"] is False and k[0]["kampylo"] is False and k[0]["prosanatolismos"] == "N"
-    assert a.dedomena["provoloi_ektos"] == [] and a.dedomena["ekdosi_sxhmatos"] == 2
+    assert a.dedomena["provoloi_ektos"] == [] and a.dedomena["ekdosi_sxhmatos"] == 3
     assert any("THKE-XORIS-TRUENORTH" in x for x in a.dedomena["anafores"])
     assert epikyrosi(a.dedomena) == []
 
@@ -468,3 +468,70 @@ def test_sxhma_v2_kai_ntetermenismos_k1(tmp_path: Path) -> None:
     a1, a2 = exagogi(ifc), exagogi(ifc)
     assert a1.periexomeno == a2.periexomeno and a1.dedomena["synopsi"]["ana_kodiko"]["THKE-AKALYPTO-FERON"] >= 1
     assert "THKE-AKALYPTO-FERON" in a1.md.decode("utf-8")
+
+
+# ------------------------------------------------ ΘΚΕ-02 / Κ2 (#188): γεωμετρική αναγνώριση πλάκας κελύφους
+
+_MONOSI_MAKRIA = _mon([(20000, 0, 0, 20100, 1000, 1000)], "ΘΕΡΜΟΠΡΟΣΟΨΗ_ΜΑΚΡΙΑ")
+_PLAKA_PYLOTIS: Orismos = ("IfcSlab", "ΠΛΑΚΑ_ΠΥΛΩΤΗΣ", [(0, 0, 3000, 6000, 6000, 3200)], "FLOOR", False, None, "C25/30")
+_ORIA_PANO: list[Orismos] = [
+    ("IfcWall", f"ΤΟΙΧΟΣ_ΠΑΝΩ_{i}", [k], None, None, None, None)
+    for i, k in enumerate(
+        [
+            (0, 0, 3200, 6000, 200, 6000),
+            (0, 5800, 3200, 6000, 6000, 6000),
+            (0, 200, 3200, 200, 5800, 6000),
+            (5800, 200, 3200, 6000, 5800, 6000),
+        ]
+    )
+]
+_STYLOI: list[Orismos] = [
+    ("IfcColumn", f"ΚΟΛΩΝΑ_{i}", [k], None, None, None, "C25/30")
+    for i, k in enumerate(
+        [
+            (0, 0, 0, 300, 300, 3000),
+            (5700, 0, 0, 6000, 300, 3000),
+            (0, 5700, 0, 300, 6000, 3000),
+            (5700, 5700, 0, 6000, 6000, 3000),
+        ]
+    )
+]
+
+
+def test_i_pyloti_gymni_plaka_anagnorizetai(tmp_path: Path) -> None:
+    a = exagogi(ftiaxe(tmp_path, [_PLAKA_PYLOTIS, *_STYLOI, *_ORIA_PANO, _MONOSI_MAKRIA]))
+    assert a.dedomena["plakes_keluphous"] == [
+        {"global_id": a.dedomena["plakes_keluphous"][0]["global_id"], "anagnorisi": "geometria"}
+    ]
+    assert a.dedomena["synopsi"]["plakes_keluphous"] == 1
+    assert any(e["kodikos"] == "THKE-KENO" for e in a.dedomena["evrimata"])
+    assert epikyrosi(a.dedomena) == []
+
+
+def test_i2_kleisto_garaz_den_einai_keluphos(tmp_path: Path) -> None:
+    toixoi = [
+        ("IfcWall", f"ΤΟΙΧΟΣ_ΚΑΤΩ_{i}", [k], None, None, None, None)
+        for i, k in enumerate(
+            [
+                (0, 0, 0, 6000, 200, 3000),
+                (0, 5800, 0, 6000, 6000, 3000),
+                (0, 200, 0, 200, 5800, 3000),
+                (5800, 200, 0, 6000, 5800, 3000),
+            ]
+        )
+    ]
+    a = exagogi(ftiaxe(tmp_path, [_PLAKA_PYLOTIS, *toixoi, *_ORIA_PANO, _MONOSI_MAKRIA]))
+    assert a.dedomena["plakes_keluphous"] == [] and _kodikoi(a) == []
+
+
+def test_i3_aveveo_merika_anoixto(tmp_path: Path) -> None:
+    toixoi = [
+        ("IfcWall", f"ΤΟΙΧΟΣ_ΚΑΤΩ_{i}", [k], None, None, None, None)
+        for i, k in enumerate(
+            [(0, 0, 0, 6000, 200, 3000), (0, 5800, 0, 6000, 6000, 3000), (0, 200, 0, 200, 5800, 3000)]
+        )
+    ]
+    a = exagogi(ftiaxe(tmp_path, [_PLAKA_PYLOTIS, *toixoi, *_ORIA_PANO, _MONOSI_MAKRIA]))
+    assert a.dedomena["plakes_keluphous"] == []
+    assert [e["kodikos"] for e in a.dedomena["evrimata"] if e["kodikos"] == "THKE-AVEVAIO"] == ["THKE-AVEVAIO"]
+    assert [e["varytita"] for e in a.dedomena["evrimata"] if e["kodikos"] == "THKE-AVEVAIO"] == ["proeidopoiisi"]

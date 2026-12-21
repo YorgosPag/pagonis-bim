@@ -15,7 +15,17 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from .eggrafi import EGKEKRIMENES_PIGES, elegxos_akeraiotitas, elegxos_url, epikyrosi, json_bytes, sha256, utc
+from .eggrafi import (
+    EGKEKRIMENES_PIGES,
+    PLIROFORIAKO,
+    eidos,
+    elegxos_akeraiotitas,
+    elegxos_url,
+    epikyrosi,
+    json_bytes,
+    sha256,
+    utc,
+)
 
 Lipsi = Callable[[str], bytes | None]
 ORIO_BYTES = 256 * 1024 * 1024
@@ -25,17 +35,25 @@ XRONOLIMIO_S = 60
 class _MonoEgkekrimenes(urllib.request.HTTPRedirectHandler):
     """Μια ανακατεύθυνση σε host εκτός λίστας (ή όχι https) απορρίπτεται."""
 
+    def __init__(self, epitreptoi: frozenset[str] = EGKEKRIMENES_PIGES) -> None:
+        super().__init__()
+        self.epitreptoi = epitreptoi
+
     def redirect_request(self, req: Any, fp: Any, code: int, msg: str, headers: Any, newurl: str) -> Any:
-        if (aitia := elegxos_url(newurl, EGKEKRIMENES_PIGES)) is not None:
+        if (aitia := elegxos_url(newurl, self.epitreptoi)) is not None:
             raise urllib.error.URLError(f"ανακατεύθυνση απορρίφθηκε: {aitia}")
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
-def lipsi_diktyou(url: str) -> bytes | None:
-    """Κατεβάζει μόνο από εγκεκριμένη πηγή· None σε οποιοδήποτε σφάλμα ή αν ξεπερνά το όριο μεγέθους."""
-    if elegxos_url(url) is not None:
+def lipsi_diktyou(url: str, epitreptoi: frozenset[str] = EGKEKRIMENES_PIGES) -> bytes | None:
+    """Κατεβάζει μόνο από εγκεκριμένη πηγή· None σε οποιοδήποτε σφάλμα ή αν ξεπερνά το όριο μεγέθους.
+
+    `epitreptoi`: τα host που επιτρέπονται (και για ανακατεύθυνση)· προεπιλογή οι κανονιστικές πηγές. Για εγγραφή
+    `pliroforiako` δίνεται η λίστα `PLIROFORIAKOI_EKDOTES`.
+    """
+    if elegxos_url(url, epitreptoi) is not None:
         return None
-    anoigma = urllib.request.build_opener(_MonoEgkekrimenes).open
+    anoigma = urllib.request.build_opener(_MonoEgkekrimenes(epitreptoi)).open
     try:
         with anoigma(url, timeout=XRONOLIMIO_S) as apantisi:
             dedomena: bytes = apantisi.read(ORIO_BYTES + 1)
@@ -70,10 +88,13 @@ def elegxe(eggrafi: dict[str, Any], lipsi: Lipsi, pote: datetime | None = None) 
     return apotelesmata
 
 
-def elegxe_fakelo(fakelos: Path, lipsi: Lipsi, pote: datetime | None = None) -> tuple[int, list[str]]:
+def elegxe_fakelo(
+    fakelos: Path, lipsi: Lipsi, pote: datetime | None = None, lipsi_pliroforiakon: Lipsi | None = None
+) -> tuple[int, list[str]]:
     """Ελέγχει κάθε `*.json` του φακέλου· προσθέτει τις γραμμές στο `elegxoi` και επιστρέφει (κωδικός, μηνύματα).
 
     Κωδικός 0 = όλα ίδια · 1 = άλλαξε ή χάθηκε κάτι (ειδοποίηση). Άκυρη εγγραφή ⇒ ValueError (δεν αγγίζεται).
+    Οι εγγραφές `pliroforiako` κατεβαίνουν με `lipsi_pliroforiakon` (αν δοθεί), αφού επικυρωθούν.
     """
     kodikos = 0
     minymata: list[str] = []
@@ -81,7 +102,8 @@ def elegxe_fakelo(fakelos: Path, lipsi: Lipsi, pote: datetime | None = None) -> 
         eggrafi = json.loads(arxeio.read_text(encoding="utf-8"))
         if sfalmata := epikyrosi(eggrafi):
             raise ValueError(f"{arxeio.name}: μη έγκυρη εγγραφή: {sfalmata[0]}")
-        nees = elegxe(eggrafi, lipsi, pote)
+        diki_tis = lipsi_pliroforiakon if eidos(eggrafi) == PLIROFORIAKO and lipsi_pliroforiakon else lipsi
+        nees = elegxe(eggrafi, diki_tis, pote)
         eggrafi["elegxoi"] = [*eggrafi["elegxoi"], *nees]
         proswrino = arxeio.with_suffix(".json.tmp")
         proswrino.write_bytes(json_bytes(eggrafi))

@@ -28,6 +28,15 @@ EGKEKRIMENOI_FOREIS = frozenset({"tee.gr", "www.tee.gr", "web.tee.gr"})
 ETHNIKO_TYPOGRAFEIO = frozenset({"et.gr", "www.et.gr", "search.et.gr"})
 EGKEKRIMENES_PIGES = EGKEKRIMENOI_FOREIS | ETHNIKO_TYPOGRAFEIO
 
+# Είδος εγγραφής, όπως οι «normative references» και η «bibliography» των προτύπων ISO / CEN (ISO/IEC Directives
+# Part 2). `kanonistiko` (προεπιλογή): νόμος, ΦΕΚ, ΤΟΤΕΕ, εγκύκλιος — βάση κανόνα ελέγχου.
+# `pliroforiako`: οδηγός του κλάδου, μόνο για ανάγνωση και τεκμηρίωση· ΠΟΤΕ βάση κανόνα ελέγχου (Κ-092 σημ. 9).
+KANONISTIKO = "kanonistiko"
+PLIROFORIAKO = "pliroforiako"
+# Εκδότες πληροφοριακών οδηγών, μόνο ο επίσημος ιστότοπος του εκδότη (έγκριση Γιώργου 21/12/2026: European
+# Application Guideline for ETICS της EAE). Ισχύουν ΜΟΝΟ για εγγραφή `pliroforiako`· κάθε νέος εκδότης με PR.
+PLIROFORIAKOI_EKDOTES = frozenset({"www.ea-etics.com", "ea-etics.com"})
+
 
 @cache
 def _elegktis() -> Draft202012Validator:
@@ -38,6 +47,16 @@ def _elegktis() -> Draft202012Validator:
 def sxhma() -> dict[str, Any]:
     schema: dict[str, Any] = _elegktis().schema  # type: ignore[assignment]
     return schema
+
+
+def eidos(eggrafi: dict[str, Any]) -> str:
+    """Το είδος της εγγραφής· χωρίς πεδίο `eidos` = `kanonistiko` (όπως όλες οι εγγραφές πριν από το πεδίο)."""
+    return str(eggrafi.get("eidos", KANONISTIKO))
+
+
+def epitreptoi_keimenou(eidos_eggrafis: str) -> frozenset[str]:
+    """Από πού επιτρέπεται το κείμενο: κανονιστικό μόνο από εγκεκριμένο φορέα, πληροφοριακό μόνο από εκδότη οδηγών."""
+    return PLIROFORIAKOI_EKDOTES if eidos_eggrafis == PLIROFORIAKO else EGKEKRIMENOI_FOREIS
 
 
 def host(url: str) -> str:
@@ -112,12 +131,40 @@ def epikyrosi(eggrafi: dict[str, Any]) -> list[str]:
     if antigrafa := [a for x in [eggrafi["keimeno"], *praxi_arxeio] if (a := elegxos_antigrafou(x["antigrafo"]))]:
         return antigrafa
     url = eggrafi["keimeno"]["url"]
-    if (aitia := elegxos_url(url, EGKEKRIMENOI_FOREIS)) is not None:
-        sfalmata.append(f"keimeno: {aitia}")
+    if (aitia := elegxos_url(url, epitreptoi_keimenou(eidos(eggrafi)))) is not None:
+        sfalmata.append(f"keimeno: {aitia} ({eidos(eggrafi)})")
     praxi = eggrafi["praxi_isxyos"]
+    if eidos(eggrafi) == PLIROFORIAKO and "arxeio" in praxi:
+        sfalmata.append("praxi_isxyos: πληροφοριακός οδηγός δεν έχει ΦΕΚ — δώσε «δεν δημοσιεύθηκε σε ΦΕΚ»")
     if "arxeio" in praxi and (aitia := elegxos_url(praxi["arxeio"]["url"], ETHNIKO_TYPOGRAFEIO)) is not None:
         sfalmata.append(f"praxi_isxyos: {aitia}")
     return sfalmata
+
+
+def pliroforiakoi_kwdikoi(fakelos: Path) -> set[str]:
+    """Οι κωδικοί των εγγραφών `pliroforiako` του φακέλου εγγραφών (π.χ. mitroo/piges)."""
+    kwdikoi: set[str] = set()
+    for arxeio_eggrafis in sorted(fakelos.glob("*.json")) if fakelos.is_dir() else []:
+        eggrafi = json.loads(arxeio_eggrafis.read_text(encoding="utf-8"))
+        if isinstance(eggrafi, dict) and eidos(eggrafi) == PLIROFORIAKO:
+            kwdikoi.add(str(eggrafi.get("kwdikos", "")))
+    return kwdikoi - {""}
+
+
+def elegxos_vasis_kanonon(kanones: list[dict[str, Any]], pliroforiakoi: set[str]) -> list[str]:
+    """Κανένας κανόνας δεν στηρίζεται σε πληροφοριακή πηγή (Κ-092 σημ. 9): τα πεδία βάσης (`vasi`, `nomothesia`)
+    δεν αναφέρουν κωδικό εγγραφής `pliroforiako` ούτε ιστότοπο εκδότη πληροφοριακών οδηγών. Επιστρέφει ευρήματα."""
+    apagoreymena = sorted(pliroforiakoi | PLIROFORIAKOI_EKDOTES)
+    eyrimata: list[str] = []
+    for kanonas in kanones:
+        for pedio in ("vasi", "nomothesia"):
+            timi = json.dumps(kanonas.get(pedio, ""), ensure_ascii=False).lower()
+            eyrimata += [
+                f"{kanonas.get('kwdikos', '?')}: το «{pedio}» αναφέρει πληροφοριακή πηγή «{x}» (ποτέ βάση κανόνα)"
+                for x in apagoreymena
+                if x.lower() in timi
+            ]
+    return eyrimata
 
 
 def elegxos_akeraiotitas(a: dict[str, Any], dedomena: bytes | None) -> str:

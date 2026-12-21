@@ -11,6 +11,8 @@
     "titlos": {"$ref": "#/$defs/keimeno"},
     "foreas": {"$ref": "#/$defs/keimeno"},
     "ekdosi": {"type": ["string", "null"], "minLength": 1, "description": "έκδοση / αριθμός, null αν δεν έχει"},
+    "eidos": {"enum": ["kanonistiko", "pliroforiako"], "default": "kanonistiko", "description": "kanonistiko (προεπιλογή): νόμος, ΦΕΚ, ΤΟΤΕΕ, εγκύκλιος — βάση κανόνα. pliroforiako: οδηγός του κλάδου μόνο από τον επίσημο ιστότοπο του εκδότη, χωρίς ΦΕΚ, ΠΟΤΕ βάση κανόνα ελέγχου (normative / informative references, ISO/IEC Directives Part 2· Κ-092 σημ. 9)"},
+    "simeiosi": {"$ref": "#/$defs/keimeno", "description": "ελεύθερη σημείωση (π.χ. γιατί η πηγή είναι πληροφοριακή και ποια είναι τα δεσμευτικά)"},
     "egkrisi_lipsis": {
       "type": "object",
       "additionalProperties": false,

@@ -1,41 +1,38 @@
-"""Εντολή `thrausmata`: θραύσματα και μικρά κομμάτια στο IFC (ΘΡΑΥ-01, #189, μόνο ανάγνωση).
-
-Λογική στο ``pagonis_bim.thrausmata``. Γράφει ``thrausmata.json`` και το ``.sha256`` του. Το IFC δεν αλλάζει.
-"""
+"""Εντολή `thrausmata`: θραύσματα και μικρά κομμάτια στο IFC, μόνο αναφορά και πρόταση (ΘΡΑΥ-01)."""
 
 from __future__ import annotations
 
 import argparse
-import importlib
 import sys
 from pathlib import Path
 from typing import Any
 
 import ifcopenshell
 
+from ..thrausmata import anichnefse, grapse
+
 ONOMA = "thrausmata"
-PERIGRAFI = "θραύσματα και μικρά κομμάτια στο IFC → JSON (ΘΡΑΥ-01, #189, μόνο ανάγνωση)"
+PERIGRAFI = "θραύσματα και μικρά κομμάτια στο IFC: μόνο αναφορά και πρόταση (ΘΡΑΥ-01)"
 
 
 def parser(sub: Any) -> argparse.ArgumentParser:
     p: argparse.ArgumentParser = sub.add_parser(ONOMA, help=PERIGRAFI)
     p.add_argument("ifc", help="το μοντέλο (.ifc, μόνο ανάγνωση)")
-    p.add_argument("exodos", help="φάκελος αναφοράς (ποτέ κάτω από public)")
-    p.add_argument("--anatheorisi", help="π.χ. P04")
+    p.add_argument("exodos", help="φάκελος εξόδου (thrausmata.json + .sha256)")
+    p.add_argument("--force", action="store_true", help="αντικατάσταση αναφοράς που υπάρχει ήδη")
     return p
 
 
 def trexe(a: argparse.Namespace) -> int:
-    x = importlib.import_module("pagonis_bim.thrausmata.anaphora")
     try:
-        ap = x.exagogi(Path(a.ifc), a.anatheorisi)
-        p = x.grapse(ap, Path(a.exodos))
-    except (OSError, ValueError, RuntimeError, ifcopenshell.Error) as e:  # όχι IFC ⇒ 2, όχι traceback
-        print(f"✗ {ONOMA}: {e}", file=sys.stderr)
+        apotelesma = anichnefse(Path(a.ifc))
+        arxeio = grapse(apotelesma, Path(a.exodos), antikatastasi=a.force)
+    except (OSError, ValueError, ifcopenshell.Error) as e:
+        print(f"✗ thrausmata: {e}", file=sys.stderr)
         return 2
-    k = ap.dedomena["synopsi"]["ana_kodiko"]
+    s = apotelesma.anafora["synopsi"]
     print(
-        f"{p.name}: θραύσματα {k['THRAY-THRAVSMA']} · μικρά κομμάτια {k['THRAY-MIKRO-KOMMATI']} · "
-        f"sha256 {ap.sha256} → {p.parent}"
+        f"{arxeio.name}: στοιχεία {s['stoixeia_ifc']} · θραύσματα {s['thrausmata']} · "
+        f"μικρά κομμάτια {s['mikra_kommatia']} · χωρίς γεωμετρία {s['xoris_geometria']} · {arxeio}"
     )
-    return 0
+    return 1 if s["thrausmata"] or s["mikra_kommatia"] else 0  # 1 = υπάρχουν ευρήματα για τον μελετητή

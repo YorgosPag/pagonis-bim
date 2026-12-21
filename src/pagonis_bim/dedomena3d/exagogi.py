@@ -214,7 +214,7 @@ def _kanavos(f: Any, klimaka: float, kleidia: dict[int, str]) -> list[dict[str, 
     return kanavoi
 
 
-def _geoanafora(f: Any) -> dict[str, Any] | None:
+def geoanafora_ifc(f: Any) -> dict[str, Any] | None:
     """IfcMapConversion (IFC4 και μετά): θέση και στροφή του μοντέλου στο σύστημα του χάρτη."""
     metatropes = f.by_type("IfcMapConversion") if f.schema != "IFC2X3" else []
     if not metatropes:
@@ -246,7 +246,7 @@ def _true_north(f: Any) -> list[float] | None:
     return [float(x), float(y)]
 
 
-def _voras(f: Any, geoanafora: dict[str, Any] | None) -> dict[str, Any]:
+def voras(f: Any, geoanafora: dict[str, Any] | None) -> dict[str, Any]:
     """Ο βορράς στο επίπεδο της κάτοψης. Πηγή, με σειρά: TrueNorth · IfcMapConversion (βορράς ΚΑΝΑΒΟΥ του χάρτη, χωρίς
     τη σύγκλιση των μεσημβρινών) · άξονας +Y του IFC (η προεπιλογή του προτύπου όταν δεν δίνεται τίποτα)."""
     true_north = _true_north(f)
@@ -401,7 +401,7 @@ def exagogi(ifc: Path, anatheorisi: str | None = None) -> Apotelesma:
     )
     arxeia[SYNOLO] = synolo_keimeno
 
-    geoanafora = _geoanafora(f)
+    geoanafora = geoanafora_ifc(f)
     index: dict[str, Any] = {
         "ekdosi_sxhmatos": EKDOSI_SXHMATOS,
         "pigi_ifc": {
@@ -420,7 +420,7 @@ def exagogi(ifc: Path, anatheorisi: str | None = None) -> Apotelesma:
             "emvado": _monada(f, "AREAUNIT"),
             "ogkos": _monada(f, "VOLUMEUNIT"),
         },
-        "voras": _voras(f, geoanafora),
+        "voras": voras(f, geoanafora),
         "geoanafora": geoanafora,
         "oikopedo": _oikopedo(f, klimaka),
         "kanavos": _kanavos(f, klimaka, kleidia),

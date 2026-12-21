@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 from typing import Any
 
@@ -31,6 +32,7 @@ from pagonis_bim.exostes import (
     kodikoi_plegmatos,
     metrisi,
 )
+from pagonis_bim.exostes.elegxos import idio_arxeio
 
 _TRI_KOUTI = [
     (0, 2, 1), (0, 3, 2), (4, 5, 6), (4, 6, 7), (0, 1, 5), (0, 5, 4),
@@ -287,11 +289,13 @@ def test_ntetermenismos_md_public(tmp_path: Path) -> None:
 
 def test_cli(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     ifc = ftiaxe(tmp_path, OLA)
-    assert main(["exostes", str(ifc), str(tmp_path / "r1")]) == 0
+    assert main(["exostes", str(ifc), str(tmp_path / "r1")]) == 1  # σφάλματα (EXO-FYLLO, EXO-ANOIXTO) ⇒ 1
     assert "exostes.json" in capsys.readouterr().out
+    kathari = ftiaxe(tmp_path, [EXOSTIS_KLEISTOS], "kathari.ifc")
+    assert main(["exostes", str(kathari), str(tmp_path / "r0")]) == 0  # κανένα σφάλμα ⇒ 0
     neo = tmp_path / "neo.ifc"
     args = ["exostes", str(ifc), str(tmp_path / "r2"), "--diorthosi-paxos", "0.18", "--pigi-paxous", "Σ-03"]
-    assert main([*args, "--exodos-ifc", str(neo), "--elaxisto-paxos", "IfcSlab=0,12"]) == 0
+    assert main([*args, "--exodos-ifc", str(neo), "--elaxisto-paxos", "IfcSlab=0,12"]) == 1  # μένουν ανοιχτά
     out = capsys.readouterr().out
     assert "neo.ifc: διορθώθηκαν 2" in out and neo.is_file()
     d = json.loads((tmp_path / "r2" / ARXEIO).read_text(encoding="utf-8"))
@@ -299,11 +303,113 @@ def test_cli(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
         "IfcSlab": 0.12
     }
     assert "## Διόρθωση" in (tmp_path / "r2" / ARXEIO_MD).read_text(encoding="utf-8")
-    assert main(args) == 2
+    assert main([*args[:2], str(tmp_path / "r2b"), *args[3:]]) == 2
     assert "--exodos-ifc" in capsys.readouterr().err
     assert main(["exostes", str(ifc), str(tmp_path / "r3"), "--exodos-ifc", str(neo)]) == 2
     assert main(["exostes", str(ifc), str(tmp_path / "r3"), "--elaxisto-paxos", "IfcSlab"]) == 2
     assert "ΚΛΑΣΗ=μέτρα" in capsys.readouterr().err
+
+
+def test_cli_lathi_eisodou_kai_force(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    keimeno = tmp_path / "keimeno.ifc"
+    keimeno.write_text("όχι IFC", encoding="utf-8")
+    assert main(["exostes", str(keimeno), str(tmp_path / "k")]) == 2  # ifcopenshell.Error ⇒ 2, όχι traceback
+    assert "✗ exostes" in capsys.readouterr().err
+    ifc = ftiaxe(tmp_path, OLA)
+    r = tmp_path / "r"
+    assert main(["exostes", str(ifc), str(r)]) == 1
+    proto = (r / ARXEIO).read_bytes()
+    assert main(["exostes", str(ifc), str(r)]) == 2  # η αναφορά υπάρχει ⇒ χρειάζεται --force
+    assert "--force" in capsys.readouterr().err
+    assert main(["exostes", str(ifc), str(r), "--force"]) == 1 and (r / ARXEIO).read_bytes() == proto
+    # το --exodos-ifc δεν αντικαθίσταται χωρίς --force· η αναφορά δεν γράφεται όταν η διόρθωση σταματά
+    neo = tmp_path / "neo.ifc"
+    neo.write_bytes(b"palio")
+    diorth = ["--diorthosi-paxos", "0.18", "--pigi-paxous", "Σ-03", "--exodos-ifc", str(neo)]
+    assert main(["exostes", str(ifc), str(tmp_path / "r4"), *diorth]) == 2
+    assert neo.read_bytes() == b"palio" and not (tmp_path / "r4").exists()
+    assert main(["exostes", str(ifc), str(tmp_path / "r4"), *diorth, "--force"]) == 1
+    assert neo.read_bytes().startswith(b"ISO-10303-21")
+    # αναφορά πάνω στο IFC εισόδου (ίδιο όνομα στον φάκελο εξόδου) ⇒ 2 ακόμα και με --force
+    (tmp_path / "r5").mkdir()
+    ifc_os_json = ftiaxe(tmp_path / "r5", OLA, ARXEIO)
+    assert main(["exostes", str(ifc_os_json), str(tmp_path / "r5"), "--force"]) == 2
+    assert "IFC εισόδου" in capsys.readouterr().err
+    assert ifc_os_json.read_bytes().startswith(b"ISO-10303-21")
+
+
+def test_diorthosi_hardlink_eisodou(tmp_path: Path) -> None:
+    ifc = ftiaxe(tmp_path, OLA)
+    desmos = tmp_path / "desmos.ifc"
+    try:
+        os.link(ifc, desmos)
+    except OSError:  # pragma: no cover - σύστημα αρχείων χωρίς hardlinks
+        pytest.skip("χωρίς hardlinks")
+    with pytest.raises(ValueError, match="νέο αρχείο"):
+        diorthosi(ifc, desmos, 0.18, "Σ-03", force=True)
+    assert idio_arxeio(ifc, desmos) and not idio_arxeio(ifc, tmp_path / "allo.ifc")
+
+
+# πλάκα 2 × 1.2 × 0.15 μ. στο (20, 0, 3)· μάρμαρο 3 εκ. «βυθισμένο» 1 εκ. μέσα της· κρέμαση που ακουμπά μόνο
+SYG_PLAKA: Orismos = ("IfcSlab", "ΕΞΩΣΤΗΣ_Ζ_ΠΛΑΚΑ", kouti(0, 0, 0, 2000, 1200, 150), (20000, 0, 3000, 0), None, None)
+SYG_MARMARO: Orismos = (
+    "IfcCovering", "ΕΞΩΣΤΗΣ_Ζ_ΜΑΡΜΑΡΟ", kouti(0, 0, 140, 2000, 1200, 170), (20000, 0, 3000, 0), None, None
+)  # fmt: skip
+SYG_KREMASI: Orismos = (
+    "IfcBeam", "ΕΞΩΣΤΗΣ_Ζ_ΚΡΕΜΑΣΗ", kouti(0, 1200, -200, 2000, 1300, 150), (20000, 0, 3000, 0), None, None
+)  # fmt: skip
+SYG_ANOIXTO: Orismos = (
+    "IfcWall", "ΕΞΩΣΤΗΣ_Ζ_ΣΤΗΘΑΙΟ", kouti(0, 0, 0, 2000, 100, 1000, xoris_pano=True), (20000, 0, 3000, 0), None, None
+)  # fmt: skip
+
+
+def test_sygkrousi_stereon(tmp_path: Path) -> None:
+    a = exagogi(ftiaxe(tmp_path, [SYG_PLAKA, SYG_MARMARO, SYG_KREMASI, SYG_ANOIXTO]), "P04")
+    assert epikyrosi(a.dedomena) == []
+    syg = [e for e in a.dedomena["evrimata"] if e["kodikos"] == "EXO-SYGKROUSI"]
+    assert len(syg) == 1  # η κρέμαση ακουμπά μόνο· το ανοιχτό στηθαίο δεν είναι στερεό (μόνο EXO-ANOIXTO)
+    e = syg[0]
+    onomata = {x["global_id"]: x["onoma"] for x in a.dedomena["evrimata"]}
+    ifc = ifcopenshell.open(str(tmp_path / "exostes.ifc"))
+    gid = {str(x.Name): str(x.GlobalId) for x in ifc.by_type("IfcProduct") if x.Name}
+    assert {e["global_id"], e["allo_global_id"]} == {gid["ΕΞΩΣΤΗΣ_Ζ_ΠΛΑΚΑ"], gid["ΕΞΩΣΤΗΣ_Ζ_ΜΑΡΜΑΡΟ"]}
+    assert e["global_id"] < e["allo_global_id"] and e["varytita"] == "sfalma"
+    assert e["koinos_ogkos_m3"] == pytest.approx(2.0 * 1.2 * 0.01, rel=0.05)  # 24 000 cm³
+    assert e["thesi_m"] == pytest.approx([21.0, 0.6, 3.145], abs=0.01)
+    assert "cm³" in e["keimeno"] and e["orofos"] == "Α ΟΡΟΦΟΣ"
+    assert onomata.get(gid["ΕΞΩΣΤΗΣ_Ζ_ΣΤΗΘΑΙΟ"]) == "ΕΞΩΣΤΗΣ_Ζ_ΣΤΗΘΑΙΟ"
+    assert a.dedomena["synopsi"]["ana_kodiko"]["EXO-SYGKROUSI"] == 1
+    assert a.dedomena["parametroi"]["anoxi_ogkou_m3"] > 0
+    assert all(x["allo_global_id"] is None for x in a.dedomena["evrimata"] if x["kodikos"] != "EXO-SYGKROUSI")
+    assert "EXO-SYGKROUSI" in a.md.decode("utf-8")
+    assert any(
+        x.startswith("EXO-SYGKROUSI-MERIKO: ο κοινός όγκος ελέγχθηκε μόνο σε 3/4") for x in a.dedomena["anafores"]
+    )
+    # χωρίς το μάρμαρο: καμία σύγκρουση
+    b = exagogi(ftiaxe(tmp_path, [SYG_PLAKA, SYG_KREMASI], "b.ifc"))
+    assert not [x for x in b.dedomena["evrimata"] if x["kodikos"] == "EXO-SYGKROUSI"]
+
+
+def test_ntetermenismos_me_sygkrousi(tmp_path: Path) -> None:
+    ifc = ftiaxe(tmp_path, [SYG_PLAKA, SYG_MARMARO, SYG_KREMASI, SYG_ANOIXTO])
+    a, b = exagogi(ifc, "P04"), exagogi(ifc, "P04")
+    assert a.dedomena["synopsi"]["ana_kodiko"]["EXO-SYGKROUSI"] == 1
+    assert a.periexomeno == b.periexomeno and a.md == b.md
+
+
+def test_cli_elegxoi_prin_ti_diorthosi(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    ifc = ftiaxe(tmp_path, OLA)
+    neo = tmp_path / "neo.ifc"
+    diorth = ["--diorthosi-paxos", "0.18", "--pigi-paxous", "Σ-03", "--exodos-ifc"]
+    # φάκελος αναφοράς κάτω από public ⇒ 2 και ΚΑΝΕΝΑ νέο IFC
+    assert main(["exostes", str(ifc), str(tmp_path / "public" / "r"), *diorth, str(neo)]) == 2
+    assert "public" in capsys.readouterr().err and not neo.exists()
+    # το --exodos-ifc είναι ένα από τα αρχεία της αναφοράς ⇒ 2 ακόμα και με --force, τίποτα δεν γράφεται
+    r = tmp_path / "r"
+    for onoma in (ARXEIO, ARXEIO_MD, f"{ARXEIO}.sha256"):
+        assert main(["exostes", str(ifc), str(r), *diorth, str(r / onoma), "--force"]) == 2
+        assert "συμπίπτει" in capsys.readouterr().err
+    assert not r.exists()
 
 
 class _Plaka:
@@ -364,3 +470,10 @@ def test_dipli_plaka_idios_exostis_sto_ifc(tmp_path: Path) -> None:
     assert "σπασμένος" in dp[0]["keimeno"] and "κοινή ακμή" in dp[0]["keimeno"]
     assert dp[0]["mikos_oriou_m"] == pytest.approx(1.2, abs=0.05)
     assert dp[0]["thesi_m"] == pytest.approx([32.0, 0.6, 3.15], abs=0.02)
+
+
+def test_dipli_plaka_pedia_v2(tmp_path: Path) -> None:
+    a = exagogi(ftiaxe(tmp_path, [SPASMENOS_A, SPASMENOS_B]), "P04")
+    dp = next(e for e in a.dedomena["evrimata"] if e["kodikos"] == "EXO-DIPLI-PLAKA")
+    assert dp["idios_exostis"] is True and dp["koinos_ogkos_m3"] is None and len(dp["allo_global_id"]) == 22
+    assert a.dedomena["ekdosi_sxhmatos"] == 2 and a.dedomena["synopsi"]["ana_kodiko"]["EXO-DIPLI-PLAKA"] == 1

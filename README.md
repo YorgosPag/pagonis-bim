@@ -493,4 +493,4 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\antigrafo_bim.ps1
 
 ## Μούφες, οπές διέλευσης και κλίσεις: μόνο έλεγχος (ΜΟΥΦ-01)
 
-`python -m pagonis_bim moufes-elegxos <μοντέλο.ifc> <φάκελος εξόδου> [--anatheorisi P05]` → `moufes_elegxos.json` (σχήμα v1, sha256) και `.md`: διελεύσεις χωρίς οπή / μούφα, οπές σε δοκάρια, ασύνδετη όδευση, γωνίες χωρίς εξάρτημα, κλίσεις και φορά ροής. Περιγραφή: `docs/entoles/moufes_elegxos.md`.
+`python -m pagonis_bim moufes-elegxos <μοντέλο.ifc> <φάκελος εξόδου> [--anatheorisi P05]` → `moufes_elegxos.json` (σχήμα v1, sha256) και `.md`: διελεύσεις χωρίς οπή / μούφα, οπές σε δοκάρια, ασύνδετη όδευση, γωνίες χωρίς εξάρτημα, κλίσεις και φορά ροής. Περιγραφή: `docs/entoles/moufes-elegxos.md`.

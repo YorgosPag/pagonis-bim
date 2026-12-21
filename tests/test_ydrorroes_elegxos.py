@@ -1,0 +1,160 @@
+"""ΔΙΚ-01 έλεγχος: υδρορροές και σχάρες εξώστη, μόνο ανάγνωση και αναφορά (συνθετικό μοντέλο)."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from pathlib import Path
+from typing import Any
+
+import ifcopenshell
+import ifcopenshell.api.material
+import ifcopenshell.api.root
+import ifcopenshell.api.spatial
+import pytest
+
+from pagonis_bim.cli import main
+from pagonis_bim.ydrorroes import diorthosi, elegxos
+from pagonis_bim.ydrorroes.elegxos import ARXEIO, epikyrosi, grapse, md_bytes
+from test_ydrorroes import KATAKORYFO, ORIZONTIO, _klasiko, ftiaxe
+
+
+def _kodikoi(a: Any) -> dict[str, int]:
+    return dict(a.dedomena["synolo"]["ana_kodiko"])
+
+
+def _pvc(p: Path, *, moufa: str | None = None) -> None:
+    """Υλικό PVC στις κατακόρυφες υδρορροές (και, προαιρετικά, εξάρτημα με το όνομα ``moufa`` στον ίδιο όροφο)."""
+    f = ifcopenshell.open(str(p))
+    yliko = ifcopenshell.api.material.add_material(f, name="PVC-U")
+    for e in f.by_type("IfcPipeSegment"):
+        ifcopenshell.api.material.assign_material(f, products=[e], material=yliko)
+    if moufa is not None:
+        x = ifcopenshell.api.root.create_entity(f, ifc_class="IfcPipeFitting", name=moufa, predefined_type="JUNCTION")
+        x.GlobalId = ifcopenshell.guid.compress(hashlib.md5(moufa.encode()).hexdigest())
+        ifcopenshell.api.spatial.assign_container(f, products=[x], relating_structure=f.by_type("IfcBuildingStorey")[0])
+    f.write(str(p))
+
+
+def test_arxiko_montelo(tmp_path: Path) -> None:
+    eis = _klasiko(tmp_path)
+    sha_prin = hashlib.sha256(eis.read_bytes()).hexdigest()
+    a = elegxos(eis, anatheorisi="P04")
+    assert hashlib.sha256(eis.read_bytes()).hexdigest() == sha_prin  # η είσοδος δεν αλλάζει
+    d = a.dedomena
+    assert _kodikoi(a) == {"DIK-ASYNDETO": 1, "DIK-GONIA": 1, "DIK-KLISI": 1}
+    assert d["synolo"]["apotelesma"] == "OXI" and d["synolo"]["sfalmata"] == 3
+    (sxara,) = d["sxares"]
+    assert sxara["orofos"] == "06" and not sxara["syndedemeni"] and not sxara["epafi_me_solina"]
+    assert sxara["apostasi_katopsi_m"] == pytest.approx(1.2)
+    gonia = next(x for x in d["euremata"] if x["kodikos"] == "DIK-GONIA")
+    assert gonia["onomata"] == ["Ydr_H", "Ydr_V"] and gonia["gonia_moires"] == pytest.approx(90.0)
+    klisi = next(x for x in d["euremata"] if x["kodikos"] == "DIK-KLISI")
+    assert klisi["klisi_pct"] == 0.0
+    assert d["pigi_ifc"]["sha256"] == sha_prin and d["pigi_ifc"]["anatheorisi"] == "P04"
+    assert "κανένας σωλήνας" in next(x for x in d["euremata"] if x["kodikos"] == "DIK-ASYNDETO")["perigrafi"]
+
+
+def test_meta_ti_diorthosi(tmp_path: Path) -> None:
+    neo = diorthosi(_klasiko(tmp_path), tmp_path / "neo.ifc").arxeio
+    a = elegxos(neo)
+    d = a.dedomena
+    assert d["euremata"] == [] and d["synolo"]["apotelesma"] == "NAI"
+    (sxara,) = d["sxares"]
+    assert sxara["syndedemeni"] and sxara["epafi_me_solina"] and sxara["systima"] == "Όμβρια"
+    assert len(sxara["diadromi"]) >= 2
+    (h,) = d["orizontia"]
+    assert h["entos"] and h["klisi_pct"] == pytest.approx(2.0, abs=0.01)
+    assert b"\xce\x9d\xce\x91\xce\x99" in md_bytes(a)  # «ΝΑΙ»
+
+
+def test_xoris_systima(tmp_path: Path) -> None:
+    neo = diorthosi(_klasiko(tmp_path), tmp_path / "neo.ifc").arxeio
+    f = ifcopenshell.open(str(neo))
+    for r in f.by_type("IfcRelAssignsToGroup"):
+        f.remove(r)
+    f.write(str(neo))
+    a = elegxos(neo)
+    assert _kodikoi(a) == {"DIK-SYSTIMA": 1}
+    assert a.dedomena["synolo"]["apotelesma"] == "NAI"  # μόνο προειδοποίηση
+
+
+def test_plaka_xoris_anoigma(tmp_path: Path) -> None:
+    eis = ftiaxe(tmp_path, {"Ydr_V": [(0.24, -0.03, -3.0, 0.36, 0.03, 0.5)]}, sxares={})
+    a = elegxos(eis)
+    (pl,) = [x for x in a.dedomena["euremata"] if x["kodikos"] == "DIK-PLAKA"]
+    assert pl["onomata"] == ["Ydr_V", "Plaka"] and pl["z_m"] == [-0.2, 0.0]
+
+
+def test_enosi_xoris_moufa(tmp_path: Path) -> None:
+    eis = ftiaxe(
+        tmp_path,
+        {"V1": [(1.44, -0.03, -3.0, 1.56, 0.03, -1.5)], "V2": [(1.44, -0.03, -1.5, 1.56, 0.03, -0.2)]},
+        sxares={},
+    )
+    assert _kodikoi(elegxos(eis)) == {"DIK-ENOSI": 1}
+
+
+def test_klisi_anapoda(tmp_path: Path) -> None:
+    eis = _klasiko(tmp_path)
+    f = ifcopenshell.open(str(eis))
+    oriz = next(e for e in f.by_type("IfcPipeSegment") if e.Name == "Ydr_H")
+    fs = oriz.Representation.Representations[0].Items[0]
+    # το άκρο προς την κατακόρυφη (x = 1,5) σηκώνεται 3 εκ.: η κλίση πέφτει μακριά της
+    fs.Coordinates.CoordList = [(x, y, z + 0.03 if x == ORIZONTIO[3] else z) for x, y, z in fs.Coordinates.CoordList]
+    f.write(str(eis))
+    a = elegxos(eis)
+    (h,) = a.dedomena["orizontia"]
+    assert h["entos"] and h["pros_katakoryfi"] is False
+    (k,) = [x for x in a.dedomena["euremata"] if x["kodikos"] == "DIK-KLISI"]
+    assert "μακριά" in k["perigrafi"]
+
+
+def test_diastoli_pvc(tmp_path: Path) -> None:
+    eis = ftiaxe(tmp_path, {"Ydr_V": [KATAKORYFO]}, sxares={})
+    _pvc(eis)
+    a = elegxos(eis)
+    (x,) = a.dedomena["euremata"]
+    assert x["kodikos"] == "DIK-DIASTOLI" and x["orofos"] == "06"
+    _pvc(eis, moufa="Μούφα διαστολής DN110")
+    assert elegxos(eis).dedomena["euremata"] == []
+
+
+def test_xiliosta(tmp_path: Path) -> None:
+    a = elegxos(_klasiko(tmp_path, onoma="m.ifc"))
+    b = elegxos(_klasiko(tmp_path, mm=True, onoma="mm.ifc"))
+    assert _kodikoi(a) == _kodikoi(b)
+    assert a.dedomena["sxares"][0]["apostasi_katopsi_m"] == b.dedomena["sxares"][0]["apostasi_katopsi_m"]
+
+
+def test_ntetermenistiko_kai_grapse(tmp_path: Path) -> None:
+    eis = _klasiko(tmp_path)
+    a, b = elegxos(eis), elegxos(eis)
+    assert a.json_bytes == b.json_bytes
+    grammena = grapse(a, tmp_path / "ek")
+    assert [p.name for p in grammena] == [ARXEIO, "ydrorroes_elegxos.md", f"{ARXEIO}.sha256"]
+    assert grammena[2].read_text(encoding="utf-8").split()[0] == hashlib.sha256(a.json_bytes).hexdigest()
+    epikyrosi(json.loads(grammena[0].read_bytes()))
+    with pytest.raises(ValueError, match="public"):
+        grapse(a, tmp_path / "Public" / "ek")
+
+
+def test_parakampsi_kai_lathos(tmp_path: Path) -> None:
+    eis = ftiaxe(tmp_path, {"Gamma": [(5.0, 0.0, -0.3, 6.5, 0.1, -0.2), (5.0, 0.1, -0.3, 5.1, 0.6, -0.2)]})
+    a = elegxos(eis)
+    assert [p["aitia"] for p in a.dedomena["parakampsi"]] == ["OXI-KOUTI"]
+    assert a.dedomena["sxares"][0]["ydrorroi"] is None
+    assert b"\xce\x94\xce\xb5\xce\xbd" in md_bytes(a)  # «Δεν ελέγχθηκαν»
+    with pytest.raises(ValueError, match="κλίση"):
+        elegxos(eis, klisi=0.0)
+
+
+def test_cli(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    eis = _klasiko(tmp_path)
+    assert main(["ydrorroes-elegxos", str(eis), str(tmp_path / "ek"), "--klisi", "0.03", "--anatheorisi", "P04"]) == 0
+    out = capsys.readouterr().out
+    assert "αποτέλεσμα OXI" in out and "σφάλματα 3" in out
+    d = json.loads((tmp_path / "ek" / ARXEIO).read_text(encoding="utf-8"))
+    assert d["parametroi"]["elaxisti_klisi"] == 0.03 and d["pigi_ifc"]["anatheorisi"] == "P04"
+    assert main(["ydrorroes-elegxos", str(tmp_path / "den_yparxei.ifc"), str(tmp_path / "ek2")]) == 2
+    assert "ydrorroes-elegxos" in capsys.readouterr().err

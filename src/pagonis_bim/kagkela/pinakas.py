@@ -38,7 +38,8 @@ from jsonschema import Draft202012Validator
 from numpy.typing import NDArray
 
 from ..dedomena3d.stathmes import orofos_tou
-from .elegxos import _ORTHOSTATIS_MIN, _SYGKOLLISI, _katataxi, _Kommati, _kommatia, _md, _meri, _plegmata
+from ..plegma import plegmata as plegmata_ifc
+from .elegxos import _ORTHOSTATIS_MIN, _SYGKOLLISI, _katataxi, _Kommati, _kommatia, _md, _meri
 
 EKDOSI_SXHMATOS = 1
 PROSARMOGEAS = "pagonis_bim.kagkela.pinakas 1.0"
@@ -335,7 +336,7 @@ def pinakas(ifc: Path, anatheorisi: str | None = None) -> Apotelesma:
     if not kagkela:
         anafores.append("KAG-XORIS: το IFC δεν έχει IfcRailing")
     stoixeia = {e.id(): e for r in kagkela for e in (r, *_dentro(r))}
-    plegmata = _plegmata(f, sorted(stoixeia.values(), key=lambda e: str(e.GlobalId)))
+    plegmata = plegmata_ifc(f, sorted(stoixeia.values(), key=lambda e: str(e.GlobalId)))
     grammes = [_grammi(r, plegmata, anafores) for r in kagkela]
     grammes.sort(key=lambda g: (g["typos"], g["orofos"], str(g["onoma"]), g["global_id"]))
     kleidia = sorted({(g["typos"], g["orofos"]) for g in grammes})

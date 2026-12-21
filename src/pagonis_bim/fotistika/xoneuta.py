@@ -342,6 +342,7 @@ def exagogi(ifc: Path, anatheorisi: str | None = None, epikalypsi_m: float = EPI
             "me_forea": sum(1 for g in lista if g["foreas"] is not None),
             "me_esoxi": sum(1 for g in lista if g["esoxi"] is not None),
             "me_thiki": sum(1 for g in lista if g["thiki"] is not None),
+            "den_elegxthikan": sum(1 for g in lista if g["katastasi"] == "xoris_typo"),
             "ana_kodiko": {k: sum(1 for e in evrimata if e["kodikos"] == k) for k in KODIKOI},
         },
         "fotistika": lista,
@@ -361,11 +362,21 @@ def _keli(x: object) -> str:
     return ("—" if x is None or x == "" else str(x)).replace("|", "\\|").replace("\n", " ")
 
 
+def den_elegxthikan(d: dict[str, Any]) -> str:
+    """Η προειδοποίηση για όσα δεν ελέγχθηκαν (κοινή για MD και stdout)."""
+    s = d["synopsi"]
+    return (
+        f"⚠ δεν ελέγχθηκε: {s['den_elegxthikan']}/{s['fotistika']} φωτιστικά κάτω από πλάκα χωρίς τύπο στήριξης "
+        "(LightFixtureMountingType): δεν είναι γνωστό αν είναι χωνευτά· 0 σφάλματα δεν σημαίνει «εντάξει»"
+    )
+
+
 def se_md(d: dict[str, Any]) -> str:
     s = d["synopsi"]
     out = [
         "# Χωνευτά φωτιστικά: διάγνωση από το IFC (ΦΩΤ-ΧΩΝ-01)",
         "",
+        *([den_elegxthikan(d), ""] if s["den_elegxthikan"] else []),
         f"Πηγή: `{d['pigi_ifc']['arxeio']}` · sha256 `{d['pigi_ifc']['sha256']}`"
         + (f" · αναθεώρηση {d['pigi_ifc']['anatheorisi']}" if d["pigi_ifc"]["anatheorisi"] else ""),
         "",

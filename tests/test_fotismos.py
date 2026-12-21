@@ -264,6 +264,9 @@ def test_cli_kai_idia_bytes(tmp_path: Path, capsys: pytest.CaptureFixture[str]) 
     md = (tmp_path / "o1" / "fotismos.md").read_text(encoding="utf-8")
     assert "Εξώστης Α1" in md and "✓" in md
     assert (tmp_path / "o1" / f"{ARXEIO}.sha256").is_file()
+    selida = (tmp_path / "o1" / "fotismos.html").read_text(encoding="utf-8")
+    assert "@page" in selida and "Εξώστης Α1" in selida and json.loads(a)["pigi_ifc"]["sha256"] in selida
+    assert (tmp_path / "o1" / "fotismos.html").read_bytes() == (tmp_path / "o2" / "fotismos.html").read_bytes()
     assert main(["fotismos", str(tmp_path / "den.ifc"), str(tmp_path / "o3")]) == 2
 
 

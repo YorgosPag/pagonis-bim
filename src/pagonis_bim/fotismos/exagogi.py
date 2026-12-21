@@ -18,6 +18,7 @@
 from __future__ import annotations
 
 import hashlib
+import html
 import json
 import math
 from dataclasses import dataclass
@@ -328,8 +329,60 @@ def md_bytes(d: dict[str, Any]) -> bytes:
     return ("\n".join(grammes) + "\n").encode("utf-8")
 
 
+_HTML_STYL = """@page { size: A4 landscape; margin: 12mm; }
+body { font-family: Arial, "DejaVu Sans", sans-serif; font-size: 9pt; color: #000; }
+h1 { font-size: 12pt; margin: 0 0 2mm; } h2 { font-size: 10pt; margin: 4mm 0 2mm; }
+p { margin: 0 0 2mm; } table { border-collapse: collapse; width: 100%; }
+th, td { border: 0.2mm solid #000; padding: 0.6mm 1mm; text-align: left; vertical-align: top; }
+th { background: #e6e6e6; } td.n { text-align: right; }
+thead { display: table-header-group; } tr { break-inside: avoid; }"""
+
+
+def html_bytes(a: Apotelesma) -> bytes:
+    """Σελίδα εκτύπωσης A4 οριζόντια για PDF (#109 «αναφορά lux + Uo»), μόνο με τη βιβλιοθήκη της Python.
+
+    Ίδιο IFC και ίδια φωτομετρία ⇒ ίδια bytes. Το PDF βγαίνει χωρίς οθόνη με τον Edge (εντολή στο README).
+    """
+    d = a.dedomena
+    p = d["parametroi"]
+    ap = p["apaitisi"]
+    titlos = "Φωτισμός εξωτερικών επιφανειών (ΦΩΤ-02, EN 12464-2)"
+    kefalides = ["Επιφάνεια", "Όροφος", "Σημεία", "Ēm (lx)", "Emin (lx)", "Emax (lx)", "Uo", "Αποτέλεσμα"]
+    out = [
+        "<!DOCTYPE html>",
+        '<html lang="el">',
+        '<head><meta charset="utf-8">',
+        f"<title>{html.escape(titlos)}</title>",
+        f"<style>\n{_HTML_STYL}\n</style></head>",
+        "<body>",
+        f"<h1>{html.escape(titlos)}</h1>",
+        f"<p>IFC {html.escape(str(d['pigi_ifc']['arxeio']))} · sha256 {d['pigi_ifc']['sha256']} · "
+        f"φωτιστικά {d['fotistika']} · MF {p['syntelestis_syntirisis']:g}</p>",
+        f"<p>Απαίτηση {html.escape(str(p['katigoria']))} ({html.escape(str(ap['perigrafi']))}): "
+        f"Ēm ≥ {ap['em_lx']:g} lx, Uo ≥ {ap['uo']:g}. {html.escape(str(p['methodos']))}.</p>",
+        "<table>",
+        "<thead><tr>" + "".join(f"<th>{k}</th>" for k in kefalides) + "</tr></thead>",
+        "<tbody>",
+    ]
+    for e in d["epifaneies"]:
+        ar = [e["simeia"], e["em_lx"], e["emin_lx"], e["emax_lx"], e["uo"]]
+        out.append(
+            f"<tr><td>{html.escape(str(e['onoma'] or e['global_id']))}</td>"
+            f"<td>{html.escape(str(e['orofos'] or '—'))}</td>"
+            + "".join(f'<td class="n">{x:g}</td>' for x in ar)
+            + f"<td>{'✓' if e['pernaei'] else '✗'}</td></tr>"
+        )
+    if not d["epifaneies"]:
+        out.append(f'<tr><td colspan="{len(kefalides)}">καμία φωτισμένη επιφάνεια</td></tr>')
+    out += ["</tbody></table>"]
+    if d["anafores"]:
+        out += ["<h2>Αναφορές</h2>", "<ul>", *(f"<li>{html.escape(x)}</li>" for x in d["anafores"]), "</ul>"]
+    out += ["</body>", "</html>"]
+    return ("\n".join(out) + "\n").encode("utf-8")
+
+
 def grapse(a: Apotelesma, fakelos: Path) -> list[Path]:
-    """Γράφει JSON, Markdown και το .sha256 του JSON (τελευταίο). Αρνείται φάκελο «public»."""
+    """Γράφει JSON, Markdown, HTML (για PDF) και το .sha256 του JSON (τελευταίο). Αρνείται φάκελο «public»."""
     fakelos = Path(fakelos).resolve()
     if any(meros.lower() == _APAGOREYMENOS_FAKELOS for meros in fakelos.parts):
         raise ValueError(f"η έξοδος δεν γράφεται κάτω από «{_APAGOREYMENOS_FAKELOS}»: {fakelos}")
@@ -338,6 +391,8 @@ def grapse(a: Apotelesma, fakelos: Path) -> list[Path]:
     p.write_bytes(a.periexomeno)
     md = fakelos / "fotismos.md"
     md.write_bytes(a.md)
+    selida = fakelos / "fotismos.html"
+    selida.write_bytes(html_bytes(a))
     athroisma = fakelos / f"{ARXEIO}.sha256"
     athroisma.write_bytes(f"{a.sha256}  {ARXEIO}\n".encode("ascii"))
-    return [p, md, athroisma]
+    return [p, md, selida, athroisma]

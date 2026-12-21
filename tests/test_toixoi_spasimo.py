@@ -40,8 +40,11 @@ _TRI_ALLO = [
 ]  # fmt: skip
 
 
-def _mesh(koutia: list[Kouti], *, allo: bool = False) -> tuple[list[tuple[float, float, float]], list[tuple[int, ...]]]:
-    """Κουτιά σε ένα τριγωνικό στερεό (κοινές κορυφές)· ``allo``: κάθε δεύτερο κουτί με την άλλη διαγώνιο."""
+def _mesh(
+    koutia: list[Kouti], *, allo: bool = False, kena: tuple[int, ...] = ()
+) -> tuple[list[tuple[float, float, float]], list[tuple[int, ...]]]:
+    """Κουτιά σε ένα τριγωνικό στερεό (κοινές κορυφές)· ``allo``: κάθε δεύτερο κουτί με την άλλη διαγώνιο·
+    ``kena``: κουτιά με ανάποδα τρίγωνα (κενό μέσα σε άλλο κουτί)."""
     simeia: list[tuple[float, float, float]] = []
     thesi: dict[tuple[float, float, float], int] = {}
     tri: list[tuple[int, ...]] = []
@@ -52,7 +55,8 @@ def _mesh(koutia: list[Kouti], *, allo: bool = False) -> tuple[list[tuple[float,
                 thesi[p] = len(simeia)
                 simeia.append(p)
             idx.append(thesi[p])
-        tri.extend(tuple(idx[i] for i in t) for t in (_TRI_ALLO if allo and n % 2 else _TRI))
+        for t in _TRI_ALLO if allo and n % 2 else _TRI:
+            tri.append(tuple(idx[i] for i in (t[::-1] if n in kena else t)))
     return simeia, tri
 
 
@@ -152,6 +156,7 @@ class _Montelo:
         *,
         metatopisi: tuple[float, float, float] = (0.0, 0.0, 0.0),
         allo: bool = False,
+        kena: tuple[int, ...] = (),
         **idiotites: Any,
     ) -> Any:
         f = self.f
@@ -165,7 +170,7 @@ class _Montelo:
         ifcopenshell.api.geometry.edit_object_placement(f, product=el, matrix=m, is_si=False)
         dx, dy, dz = metatopisi
         topika = [(x0 - dx, y0 - dy, z0 - dz, x1 - dx, y1 - dy, z1 - dz) for x0, y0, z0, x1, y1, z1 in koutia]
-        simeia, tri = _mesh(topika, allo=allo)
+        simeia, tri = _mesh(topika, allo=allo, kena=kena)
         cl = f.create_entity("IfcCartesianPointList3D", CoordList=simeia)
         fs = f.create_entity(
             "IfcTriangulatedFaceSet", Coordinates=cl, Closed=True, CoordIndex=[tuple(i + 1 for i in t) for t in tri]
@@ -185,7 +190,7 @@ class _Montelo:
         return el
 
 
-def ftiaxe(diadromi: Path) -> Path:
+def ftiaxe(diadromi: Path, *, me_keno: bool = False) -> Path:
     """Φορέας 4 m στο y 0…250 με Τ τοίχο (x 1000…1250), υποστύλωμα (x 3000…3300), χώρο ως x = 2000, πόρτα.
 
     Πάνω του: τοίχος _ΑΝΩ και σενάζ· έξω: ETICS από δύο κουτιά με κοινή όψη τριγωνισμένη αλλιώς.
@@ -206,6 +211,14 @@ def ftiaxe(diadromi: Path) -> Path:
         allo=True,
         predefined_type="CLADDING",
     )
+    if me_keno:  # δεύτερο ETICS με εσωτερικό κενό (ανάποδο κουτί): δεν μαντεύουμε, μένει ακέραιο
+        m.stoixeio(
+            "IfcCovering",
+            "ETICS_2",
+            [(0, -300, 0, 4000, -100, YSENAZ), (500, -250, 500, 1500, -150, 1500)],
+            kena=(1,),
+            predefined_type="CLADDING",
+        )
     f = m.f
     op = ifcopenshell.api.root.create_entity(f, ifc_class="IfcOpeningElement", name="Ο1")
     ifcopenshell.api.geometry.edit_object_placement(f, product=op)
@@ -347,3 +360,12 @@ def test_cli(tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: py
     assert main(["toixoi-spasimo", str(eisodos), str(tmp_path / "repo" / "neo.ifc")]) == 2
     err = capsys.readouterr().err
     assert "ούτε με --force" in err and "git" in err
+
+
+def test_keno_menei_akeraio(tmp_path: Path) -> None:
+    a = spasimo(ftiaxe(tmp_path, me_keno=True), tmp_path / "a.ifc")
+    f = ifcopenshell.open(str(a.arxeio))
+    assert _meri(f, "ETICS_2") == [] and len(_meri(f, "ETICS_1")) == 4
+    (p,) = [x for x in a.anafora["parakampsi"] if x["onoma"] == "ETICS_2"]
+    assert "αρνητικό όγκο" in p["aitia"]
+    assert a.anafora["synopsi"]["ogkoi_isoi"] and a.anafora["synopsi"]["parakampsi"] == 1

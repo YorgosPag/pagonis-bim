@@ -549,6 +549,12 @@ def spasimo(eisodos: Path, exodos: Path) -> Apotelesma:
         if not any(sp.koms[i].tomes for i in idx) or _meros_toix02(el):
             continue
         onoma = {"global_id": el.GlobalId, "onoma": el.Name, "klasi": el.is_a()}
+        arnitika = [sp.koms[i].k for i in idx if ogkos_pros(sp.koms[i].p, sp.koms[i].t) < 0]
+        if arnitika:  # κενό ή ανεστραμμένο στερεό: δεν μαντεύουμε ποιο, το στοιχείο μένει ακέραιο
+            anafora["parakampsi"].append(
+                {**onoma, "kommatia": sorted(arnitika), "aitia": "συνιστώσα με αρνητικό όγκο (κενό ή ανεστραμμένο)"}
+            )
+            continue
         m = np.asarray(upl.get_local_placement(el.ObjectPlacement), dtype=np.float64)
         anti = np.linalg.inv(m)
         kommatia_: list[Stereo] = []

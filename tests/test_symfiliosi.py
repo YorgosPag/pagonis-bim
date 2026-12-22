@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import dataclasses
 import hashlib
 import json
 import struct
 import zlib
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
@@ -33,6 +35,7 @@ from pagonis_bim.symfiliosi import (
     geometria,
     mitroo,
     nok,
+    nok_grafeiou,
     symfiliose,
     vres_dxf,
 )
@@ -127,11 +130,22 @@ def _perimetros(x0: float, y0: float, x1: float, y1: float, t: float = 0.2) -> l
 ESOTERIKOS: Orth = (4.9, 0.2, 5.1, 7.8)
 
 
+Simeia = list[tuple[float, float]]
+
+
 def _dxf(
-    p: Path, toixoi: list[Orth], grammes: tuple[tuple[str, tuple[float, float], tuple[float, float]], ...] = ()
+    p: Path,
+    toixoi: list[Orth],
+    grammes: tuple[tuple[str, tuple[float, float], tuple[float, float]], ...] = (),
+    perigramma: Simeia | None = None,
+    exostis: Simeia | None = None,
 ) -> Path:
     d = neo_dxf("R2018")
     msp = d.modelspace()
+    if perigramma:  # γραμμές περιγράμματος (A-WALL) και εξώστη (A-FLOR-BALC): είσοδοι του ΝΟΚ του γραφείου
+        msp.add_lwpolyline(perigramma, close=True, dxfattribs={"layer": "A-WALL"})
+    if exostis:
+        msp.add_lwpolyline(exostis, dxfattribs={"layer": "A-FLOR-BALC"})
     for x0, y0, x1, y1 in toixoi:
         h = msp.add_hatch(dxfattribs={"layer": "A-WALL-PATT"})
         h.paths.add_polyline_path([(x0, y0), (x1, y0), (x1, y1), (x0, y1)], is_closed=True)
@@ -149,7 +163,9 @@ def _dxf(
 
 def _senario(tmp: Path, diorthomeno: bool = False) -> tuple[Path, Path]:
     """Δύο όροφοι (00, 01) κουτί 10 × 8 μ. Στο 01 το μοντέλο δεν έχει τον ανατολικό τοίχο και το DWG έχει έναν
-    εσωτερικό που λείπει από το μοντέλο. `diorthomeno`: το μοντέλο τα έχει όλα."""
+    εσωτερικό που λείπει από το μοντέλο· επίσης το DWG έχει στη ΒΔ γωνία εσοχή 4 × 2 μ. με γραμμή εξώστη
+    (ημιυπαίθριος στον ΝΟΚ) που το μοντέλο δεν έχει. `diorthomeno`: το μοντέλο έχει όλους τους τοίχους και η κάτοψη
+    δεν έχει την εσοχή."""
     tmp.mkdir(parents=True, exist_ok=True)
     m = Mont([("00", 0.0), ("01", 3.0)])
     for o, z in (("00", 0.0), ("01", 3.0)):
@@ -162,8 +178,14 @@ def _senario(tmp: Path, diorthomeno: bool = False) -> tuple[Path, Path]:
     ifc = m.grapse(tmp / "m.ifc")
     dx = tmp / "dxf"
     dx.mkdir(exist_ok=True)
-    _dxf(dx / "A-FP00_X.dxf", _perimetros(0, 0, 10, 8))
-    _dxf(dx / "A-FP01_X.dxf", [*_perimetros(0, 0, 10, 8), ESOTERIKOS])
+    kouti: Simeia = [(0, 0), (10, 0), (10, 8), (0, 8)]
+    esoxi: Simeia = [(0, 0), (10, 0), (10, 8), (4, 8), (4, 6), (0, 6)]
+    _dxf(dx / "A-FP00_X.dxf", _perimetros(0, 0, 10, 8), perigramma=kouti)
+    if diorthomeno:
+        _dxf(dx / "A-FP01_X.dxf", [*_perimetros(0, 0, 10, 8), ESOTERIKOS], perigramma=kouti)
+    else:
+        exostis: Simeia = [(0, 6), (0, 8), (4, 8)]
+        _dxf(dx / "A-FP01_X.dxf", [*_perimetros(0, 0, 10, 8), ESOTERIKOS], perigramma=esoxi, exostis=exostis)
     (dx / "B-FP01_X.dxf").write_text("δεν διαβάζεται", encoding="utf-8")  # άλλο πρότυπο ονόματος
     return dx, ifc
 
@@ -172,6 +194,21 @@ def _mitroo(p: Path, diafores: list[dict[str, Any]] | None = None, **kw: Any) ->
     p.parent.mkdir(parents=True, exist_ok=True)
     p.write_text(json.dumps({"diafores": diafores or [], **kw}, ensure_ascii=False), encoding="utf-8")
     return p
+
+
+@pytest.fixture(scope="module", autouse=True)
+def _montelo_xoris_exostes() -> Iterator[None]:
+    """Η συνθετική IFC δεν δίνει κάτοψη μοντέλου στη μορφή του vendor, άρα η εκδοχή «μοντέλο» του ΝΟΚ του γραφείου
+    παίρνει το DXF (όπως στο γραφείο) και οι δύο πλευρές βγαίνουν ίδιες. Για να υπάρχει διαφορά ΝΟΚ, εδώ η πλευρά
+    του μοντέλου χάνει τους εξώστες: η εσοχή 4 × 2 του 1ου ορόφου (μη διορθωμένο σενάριο) γίνεται εύρημα «Εξώστης»."""
+    pragmatiko = nok_grafeiou.nok_orofon
+
+    def xoris_exostes(*a: Any, **k: Any) -> dict[int, tuple[nok.Nok, nok.Nok]]:
+        return {f: (d, dataclasses.replace(m, exostes=Polygon())) for f, (d, m) in pragmatiko(*a, **k).items()}
+
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(nok_grafeiou, "nok_orofon", xoris_exostes)
+        yield
 
 
 @pytest.fixture(scope="module")
@@ -195,7 +232,6 @@ def test_proto_trexsimo_evrimata(proto: tuple[Path, Path, Path, Any]) -> None:
     assert kat["Τοίχος — εσωτερικός"]["montelo"] == "λείπει"
     assert kat["Τοίχος — εσωτερικός"]["orofoi"] == ["1ος"]
     assert "Τοίχος — εξωτερικός (όψη Α)" in kat
-    assert any(k.startswith("Ημιυπαίθριος") for k in kat)  # ο ανοιχτός όροφος του μοντέλου
     s = a.anafora["tre3imo"]["synola"]
     assert s["nea"] == s["evrimata"] == len(a.mitroo["diafores"])
     assert [th["id"] for th in a.mitroo["diafores"]] == [f"ΔΙΑΦ-{i:03d}" for i in range(1, s["nea"] + 1)]
@@ -206,11 +242,15 @@ def test_proto_trexsimo_evrimata(proto: tuple[Path, Path, Path, Any]) -> None:
     elegxe_mitroo(json.loads((ex / ARXEIO_MITROOU).read_text(encoding="utf-8")))
     md = (ex / ARXEIO_MD).read_text(encoding="utf-8")
     assert "Τρέξιμο **Τ1**" in md and "Πριν / μετά" in md
-    assert mitroo.PEIRAMATIKO in md
-    nok_ev = [e for e in a.anafora["evrimata"] if mitroo.oikogeneia(e["katigoria"]) in mitroo.OIKOGENEIES_NOK]
-    assert nok_ev and all(e["peiramatiko"] == mitroo.PEIRAMATIKO for e in nok_ev)
-    assert all("peiramatiko" not in e for e in a.anafora["evrimata"] if e not in nok_ev)
-    assert {th["id"] for th in a.mitroo["diafores"] if th.get("peiramatiko")} == {e["id"] for e in nok_ev}
+    assert "Κατηγορίες ΝΟΚ: **συγκρίθηκαν**" in md and "πειραματικ" not in md
+    assert all("peiramatiko" not in e for e in a.anafora["evrimata"])
+    assert all("peiramatiko" not in th for th in a.mitroo["diafores"])
+    assert a.anafora["tre3imo"]["nok"] is True
+    # η εσοχή 4 × 2 του 1ου (τελευταίος όροφος, χωρίς στέγαση) = εξώστης στον ΝΟΚ του γραφείου
+    n1 = next(o for o in a.anafora["orofoi"] if o["orofos"] == "1ος")
+    assert (n1["nok_dwg"]["exostes"], n1["nok_montelo"]["exostes"]) == (8.0, 0.0)
+    exo = [e for k, e in kat.items() if k.startswith("Εξώστης")]
+    assert len(exo) == 1 and exo[0]["orofoi"] == ["1ος"]
     assert a.mitroo["tre3imata"][0]["piges"]["dwg"]["1ος"]["arxeio"] == "A-FP01_X.dxf"
 
 
@@ -220,7 +260,7 @@ def test_metavaseis_katastaseon(tmp_path: Path, proto: tuple[Path, Path, Path, A
     by = {th["katigoria"]: th for th in themata}
     eso = by["Τοίχος — εσωτερικός"]
     exo = by["Τοίχος — εξωτερικός (όψη Α)"]
-    imi = next(th for th in themata if th["katigoria"].startswith("Ημιυπαίθριος"))
+    imi = next(th for th in themata if th["katigoria"].startswith("Εξώστης"))
     eso["katastasi"] = mitroo.DIORTHOTHIKE
     eso["simeioseis"] = ["μπήκε ο τοίχος"]
     exo["katastasi"] = mitroo.APOFASISTIKE
@@ -260,7 +300,7 @@ def test_metavaseis_katastaseon(tmp_path: Path, proto: tuple[Path, Path, Path, A
 
 
 def test_xoris_nok_ta_themata_nok_menoun_os_exoun(tmp_path: Path, proto: tuple[Path, Path, Path, Any]) -> None:
-    """Προεπιλογή (χωρίς `--nok`): καμία σύγκριση ΝΟΚ· τα θέματά τους περνούν αυτούσια, χωρίς σημαία ή νέο κωδικό."""
+    """`--xoris-nok`: καμία σύγκριση ΝΟΚ· τα θέματά τους περνούν αυτούσια, χωρίς σημαία ή νέο κωδικό."""
     ex = proto[2]
     themata = json.loads((ex / ARXEIO_MITROOU).read_text(encoding="utf-8"))["diafores"]
     nok_ids = [th["id"] for th in themata if mitroo.oikogeneia(th["katigoria"]) in mitroo.OIKOGENEIES_NOK]
@@ -273,9 +313,9 @@ def test_xoris_nok_ta_themata_nok_menoun_os_exoun(tmp_path: Path, proto: tuple[P
     eisodos = _mitroo(tmp_path / "m.json", themata)
     prin = {th["id"]: th for th in themata}
 
-    # διορθωμένο μοντέλο: με --nok τα θέματα ΝΟΚ θα «εξαφανίζονταν»· χωρίς αυτό μένουν ίδια
+    # διορθωμένο: με ΝΟΚ τα θέματά του θα «εξαφανίζονταν»· χωρίς αυτόν μένουν ίδια
     dx2, ifc2 = _senario(tmp_path / "d", diorthomeno=True)
-    b = symfiliose(dx2, ifc2, eisodos, tmp_path / "ex", tre3imo_id="Τ4", imerominia="2026-12-22")
+    b = symfiliose(dx2, ifc2, eisodos, tmp_path / "ex", tre3imo_id="Τ4", imerominia="2026-12-22", nok=False)
     meta = {th["id"]: th for th in b.mitroo["diafores"]}
     for i in nok_ids:
         assert meta[i] == prin[i]
@@ -300,10 +340,19 @@ def test_entoli(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     assert "νέα" in capsys.readouterr().out
     assert main(args) == 2  # υπάρχει ήδη
     assert "--force" in capsys.readouterr().err
-    assert main([*args, "--force"]) == 0
+    assert main([*args, "--force", "--xoris-nok"]) == 0
     assert "ΝΟΚ αμετάβλητα" in capsys.readouterr().out
-    assert main([*args, "--force", "--nok"]) == 0
-    assert "ΝΟΚ πειραματικά" in capsys.readouterr().out
+    params = tmp_path / "m" / "nok_params.json"
+    params.write_text(json.dumps({"KTIRIA": ["Α"], "MODEL_BLD": "Α"}), encoding="utf-8")
+    assert main([*args, "--force", "--nok", "--nok-parametroi", str(params)]) == 0
+    assert "ΝΟΚ συγκρίθηκαν" in capsys.readouterr().out
+    pg = json.loads((ex / ARXEIO_ANAFORAS).read_text(encoding="utf-8"))["tre3imo"]["piges"]["nok_parametroi"]
+    assert pg == {"arxeio": "nok_params.json", "sha256": hashlib.sha256(params.read_bytes()).hexdigest()}
+    params.write_text("[1, 2]", encoding="utf-8")
+    assert main([*args, "--force", "--nok-parametroi", str(params)]) == 2
+    assert "αντικείμενο JSON" in capsys.readouterr().err
+    with pytest.raises(SystemExit):
+        main([*args, "--force", "--nok", "--xoris-nok"])
     # άρνηση: φάκελος public, φάκελος του μητρώου / των DXF, μητρώο που λείπει
     assert main(["symfiliosi", str(dx), str(ifc), str(mit), str(tmp_path / "public" / "x")]) == 2
     assert main(["symfiliosi", str(dx), str(ifc), str(mit), str(mit.parent)]) == 2

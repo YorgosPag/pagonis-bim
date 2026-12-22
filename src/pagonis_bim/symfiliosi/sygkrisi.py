@@ -4,8 +4,8 @@
    μοντέλου, δηλαδή ό,τι κόβεται ΚΑΙ στο +1,10 ΚΑΙ στο +1,70 (κενό σε ένα από τα δύο = άνοιγμα). Λωρίδες κάτω από
    ~2 εκ. σβήνονται (ανοχή), κομμάτια κάτω από 40 τ.εκ. αγνοούνται· τα κομμάτια ομαδοποιούνται (γειτονικά, ή
    παράλληλες λωρίδες DWG/μοντέλου = μετατοπισμένος τοίχος) και χαρακτηρίζονται φέρων / άνοιγμα / τοίχος.
-2. Εμβαδά ΝΟΚ (`nok.py`) και στις δύο πλευρές: ημιυπαίθριοι (35 %), έρκερ, εξώστες / περίγραμμα πλάκας,
-   κλιμακοστάσιο.
+2. Εμβαδά ΝΟΚ και στις δύο πλευρές: ημιυπαίθριοι (35 %), έρκερ, εξώστες / περίγραμμα πλάκας, κλιμακοστάσιο.
+   Με τον αλγόριθμο του γραφείου (`nok_grafeiou.py`, ΣΥΜΦ-02) όταν δίνεται· αλλιώς ο απλός υπολογισμός του `nok.py`.
 """
 
 from __future__ import annotations
@@ -467,9 +467,18 @@ class ApotelesmaSygkrisis:
     lepta_exoterika: list[dict[str, Any]]
 
 
-def sygkrine(m: ModeloIfc, orofoi: list[Orofos], orio: Any, nok_energos: bool = False) -> ApotelesmaSygkrisis:
+def sygkrine(
+    m: ModeloIfc,
+    orofoi: list[Orofos],
+    orio: Any,
+    nok_energos: bool = False,
+    nok_grafeiou: dict[int, tuple[nok.Nok, nok.Nok]] | None = None,
+) -> ApotelesmaSygkrisis:
     """Όλες οι διαφορές DWG ↔ μοντέλου, ταξινομημένες ντετερμινιστικά. Χωρίς `nok_energos` μόνο οι τομές
-    (τοίχοι, ανοίγματα, φέροντα)· οι ΝΟΚ υπολογίζονται πάντα (χρειάζεται το μικτό), αλλά δεν δίνουν ευρήματα."""
+    (τοίχοι, ανοίγματα, φέροντα)· οι ΝΟΚ υπολογίζονται πάντα (χρειάζεται το μικτό), αλλά δεν δίνουν ευρήματα.
+
+    `nok_grafeiou`: {όροφος: (ΝΟΚ DWG, ΝΟΚ μοντέλου)} από τον αλγόριθμο του γραφείου· όταν δίνεται, αυτά συγκρίνονται
+    (το μικτό του `nok.py` μένει μόνο για τον φάκελο των τομών)."""
     omades: list[_Omada] = []
     diafores: list[Diafora] = []
     endiamesa: list[OrofosSygkrisis] = []
@@ -489,6 +498,8 @@ def sygkrine(m: ModeloIfc, orofoi: list[Orofos], orio: Any, nok_energos: bool = 
         )
         fakelos = enosi(g.buffer(2.0, join_style=MITRE).buffer(-2.0, join_style=MITRE) for g in nd.mikto)
         omades.extend(_tomi_orofou(o.n, d, mm, fakelos))
+        if nok_grafeiou is not None:
+            nd, nm = nok_grafeiou.get(o.n, (nok.Nok(), nok.Nok()))
         endiamesa.append(OrofosSygkrisis(o.n, d["DW"], mm["MW"], d["OPN"], d["grammes"], mm["plaka"], nd, nm))
         if nok_energos and me_ypaithria:
             diafores += _imiypaithrioi(o.n, nd, nm)

@@ -18,9 +18,10 @@ import jsonschema
 
 from . import dxf as dxfmod
 from . import ifc as ifcmod
+from . import nok_grafeiou
 from .eikona import epikalypsi
 from .geometria import enosi, plaisio, stroggylo
-from .mitroo import OIKOGENEIES_NOK, OIKOGENEIES_OLES, PEIRAMATIKO, diavase_arxiki, enimerose, metra, oikogeneia
+from .mitroo import OIKOGENEIES_NOK, OIKOGENEIES_OLES, diavase_arxiki, enimerose, metra
 from .sygkrisi import Orofos, onoma_orofou, sygkrine
 
 ARXEIO_MITROOU = "mitroo_diaforon.json"
@@ -83,11 +84,14 @@ def symfiliose(
     tre3imo_id: str | None = None,
     imerominia: str | None = None,
     nimata: int | None = None,
-    nok: bool = False,
+    nok: bool = True,
+    nok_parametroi: Path | None = None,
 ) -> Apotelesma:
     """Τρέχει τη σύγκριση και γράφει νέο μητρώο, αναφορά και εικόνες στο `exodos`.
 
-    `nok`: συγκρίνει και τις κατηγορίες του ΝΟΚ (πειραματικά· χωρίς αυτό, τα θέματά τους μένουν ως έχουν)."""
+    `nok`: συγκρίνει και τις κατηγορίες του ΝΟΚ με τον αλγόριθμο του γραφείου (`nok_grafeiou.py`, ΣΥΜΦ-02)·
+    χωρίς αυτό, τα θέματά τους μένουν ως έχουν. `nok_parametroi`: JSON με τις παραμέτρους του έργου (κτίρια, αρμός,
+    στηθαία, μετατόπιση του μοντέλου)· χωρίς αυτό οι ουδέτερες προεπιλογές (ένα κτίριο)."""
     # ένα διάβασμα: το sha256 της αναφοράς είναι των ίδιων bytes που συγκρίθηκαν, ακόμη κι αν το αρχείο αλλάξει μετά
     mitroo_bytes = Path(mitroo_arxeio).read_bytes()
     mitroo = json.loads(mitroo_bytes.decode("utf-8"))
@@ -105,11 +109,13 @@ def symfiliose(
         z = model.orofoi[onoma]
         epomeno = next((x for x in z_ola if x > z + 0.5), z + 3.0)
         orofoi.append(Orofos(n, onoma, z, epomeno, dxfmod.diavase(p)))
-    apot = sygkrine(model, orofoi, plaisio(orio), nok_energos=nok)
+    params_bytes = Path(nok_parametroi).read_bytes() if nok_parametroi else None
+    params = json.loads(params_bytes.decode("utf-8")) if params_bytes is not None else None
+    if params is not None and not isinstance(params, dict):
+        raise ValueError(f"οι παράμετροι ΝΟΚ πρέπει να είναι αντικείμενο JSON: {nok_parametroi}")
+    nok_g = nok_grafeiou.nok_orofon(arxeia, Path(ifc), params, plaisio(orio)) if nok else None
+    apot = sygkrine(model, orofoi, plaisio(orio), nok_energos=nok, nok_grafeiou=nok_g)
     evrimata = [d.dict() for d in apot.diafores]
-    for e in evrimata:
-        if oikogeneia(e["katigoria"]) in OIKOGENEIES_NOK:
-            e["peiramatiko"] = PEIRAMATIKO
     oikogeneies = OIKOGENEIES_OLES if nok else OIKOGENEIES_OLES - OIKOGENEIES_NOK
 
     piges = {
@@ -117,6 +123,11 @@ def symfiliose(
         "dwg": {onoma_orofou(o.n): {"arxeio": o.katopsi.arxeio.name, "sha256": o.katopsi.sha256} for o in orofoi},
         "mitroo": {"arxeio": Path(mitroo_arxeio).name, "sha256": hashlib.sha256(mitroo_bytes).hexdigest()},
     }
+    if params_bytes is not None and nok_parametroi is not None:
+        piges["nok_parametroi"] = {
+            "arxeio": Path(nok_parametroi).name,
+            "sha256": hashlib.sha256(params_bytes).hexdigest(),
+        }
     synola: dict[str, int] = {"evrimata": len(evrimata)}
     tre3imo: dict[str, Any] = {
         "id": tre3imo_id,
@@ -204,8 +215,8 @@ def _pinakas(prin: dict[str, int], meta: dict[str, int], titlos: str) -> list[st
 
 def _grammi_nok(nok: bool, amethikta: int) -> str:
     if nok:
-        return f"- Κατηγορίες ΝΟΚ: **συγκρίθηκαν — {PEIRAMATIKO}**"
-    return f"- Κατηγορίες ΝΟΚ: δεν συγκρίθηκαν (χωρίς `--nok`)· τα θέματά τους μένουν ως έχουν: **{amethikta}**"
+        return "- Κατηγορίες ΝΟΚ: **συγκρίθηκαν** (αλγόριθμος ΝΟΚ του γραφείου)"
+    return f"- Κατηγορίες ΝΟΚ: δεν συγκρίθηκαν (`--xoris-nok`)· τα θέματά τους μένουν ως έχουν: **{amethikta}**"
 
 
 def markdown(a: dict[str, Any]) -> str:

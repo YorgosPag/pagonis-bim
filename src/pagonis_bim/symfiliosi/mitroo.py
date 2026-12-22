@@ -24,9 +24,9 @@ KATASTASEIS = (EKKREMEI, APOFASISTIKE, DIORTHOTHIKE, EPALITHEFTIKE)
 SIMAIA_EXAFANISTIKE = "εξαφανίστηκε χωρίς απόφαση"
 SIMAIA_DIORTHOSI_VRETHIKE = "δηλώθηκε διορθωμένο αλλά βρέθηκε ξανά"
 SIMAIA_EPANEMFANISTIKE = "επανεμφανίστηκε μετά την επαλήθευση"
-PEIRAMATIKO = "πειραματικό (χωρίς ισοτιμία με τον έλεγχο ΝΟΚ)"
 
-# οικογένειες του ΝΟΚ: συγκρίνονται μόνο με `--nok` (ΣΥΜΦ-02: ισοτιμία με τον έλεγχο ΝΟΚ του γραφείου)
+# οικογένειες του ΝΟΚ: συγκρίνονται εκτός αν δοθεί `--xoris-nok` (ΣΥΜΦ-02: ίδιος αλγόριθμος με τον έλεγχο ΝΟΚ
+# του γραφείου, `nok_grafeiou.py`). Το παλιό πεδίο `peiramatiko` (τρεξίματα πριν από το ΣΥΜΦ-02) μένει όπως ήταν.
 OIKOGENEIES_NOK = frozenset({"imiypaithrios", "erker", "exostis", "klimakostasio"})
 OIKOGENEIES_OLES = frozenset({"tomi", *OIKOGENEIES_NOK})
 

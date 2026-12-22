@@ -22,7 +22,7 @@ import pytest
 
 from pagonis_bim.cli import main
 from pagonis_bim.katalogos import csv_bytes, exagogi, grapse, html_bytes
-from pagonis_bim.katalogos.kopi import _diastaseis
+from pagonis_bim.katalogos.kopi import _diastaseis, _sxima_akron, gonia_kopis_deg
 
 XY = list[tuple[float, float]]
 
@@ -223,6 +223,28 @@ def test_diastaseis_ekfylismena() -> None:
     # γραμμή στην κάτοψη (δύο σημεία)
     v = np.array([[0.0, 0.0, 0.0], [0.0, 2.0, 0.0], [0.0, 2.0, 0.01]])
     assert _diastaseis(v)[:3] == (2000, 10, 0)
+
+
+def _ravdos(x0_a: float, x1_a: float, x0_b: float, x1_b: float) -> Any:
+    """Ράβδος 3 μ. × 2 εκ. στην κάτοψη: κάτω ακμή y=0 από x0_a ως x1_a, άνω ακμή y=0,02 από x0_b ως x1_b."""
+    import numpy as np
+
+    return np.array([[x, y, z] for z in (0.0, 0.03) for x, y in ((x0_a, 0.0), (x1_a, 0.0), (x1_b, 0.02), (x0_b, 0.02))])
+
+
+def test_trapezio_kai_parallilogrammo_xorista() -> None:
+    assert _sxima_akron(_ravdos(0.0, 3.0, 0.0, 3.0)) == "isio"
+    assert _sxima_akron(_ravdos(0.0, 3.0, 0.0, 2.98)) == "ena_falto"
+    assert _sxima_akron(_ravdos(0.0, 3.0, 0.02, 3.02)) == "parallilogrammo"  # ίδια κλίση και στα δύο άκρα
+    assert _sxima_akron(_ravdos(0.0, 3.0, 0.02, 2.98)) == "trapezio"  # αντίθετη κλίση
+    # ίδιες γωνίες στη στήλη «Άκρα», διαφορετικό σχήμα → ξεχωριστές γραμμές (το σχήμα είναι στο κλειδί ομάδας)
+    assert _diastaseis(_ravdos(0.0, 3.0, 0.02, 3.02))[3] == _diastaseis(_ravdos(0.0, 3.0, 0.02, 2.98))[3]
+
+
+def test_gonia_kopis_120_dinei_30() -> None:
+    assert gonia_kopis_deg(120.0) == 30.0
+    assert gonia_kopis_deg(90.0) == 45.0
+    assert gonia_kopis_deg(60.0) == 60.0
 
 
 def test_cli(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:

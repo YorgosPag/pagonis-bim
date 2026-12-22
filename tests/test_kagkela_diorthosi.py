@@ -526,3 +526,24 @@ def test_kampti_den_vgainei_grammi_ston_katalogo(tmp_path: Path) -> None:
     assert any(a.startswith("KOPI-RAVDOS-KAMPTI") for a in d["anafores"])
     grammes = [g for o in d["orofoi"] for g in o["grammes"]]
     assert all(g["platos_mm"] <= 100 for g in grammes if g["katigoria"] == "kagkelo")
+
+
+def test_qto_diafora_anafora(tmp_path: Path) -> None:
+    import ifcopenshell
+
+    from pagonis_bim.katalogos import exagogi
+
+    neo = diorthosi(ftiaxe(tmp_path, {"K1": kagkelo()}), tmp_path / "neo.ifc", ola_se_meri=True).arxeio
+    d0 = exagogi(neo).dedomena
+    assert not any(a.startswith("KOPI-QTO-DIAFORA") for a in d0["anafores"])
+    f = ifcopenshell.open(str(neo))
+    q = next(q for q in f.by_type("IfcElementQuantity") if q.Name == "Qto_MemberBaseQuantities" for _ in [0])
+    nxt = next(x for x in q.Quantities if x.Name == "Length")
+    nxt.LengthValue = float(nxt.LengthValue) + 0.05  # 5 εκ. διαφορά
+    allo = tmp_path / "allo.ifc"
+    f.write(str(allo))
+    d1 = exagogi(allo).dedomena
+    assert sum(a.startswith("KOPI-QTO-DIAFORA") for a in d1["anafores"]) == 1
+    # η γραμμή χρησιμοποιεί τη γεωμετρία: ίδιοι κατάλογοι
+    assert d1["orofoi"] == d0["orofoi"]
+    assert exagogi(allo).periexomeno == exagogi(allo).periexomeno

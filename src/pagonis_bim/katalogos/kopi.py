@@ -33,6 +33,7 @@ from typing import Any
 import ifcopenshell
 import ifcopenshell.geom
 import ifcopenshell.util.element as uel
+import ifcopenshell.util.unit
 import numpy as np
 
 from ..dedomena3d.stathmes import orofoi_kosmou, orofos_tou
@@ -52,6 +53,7 @@ STILES: tuple[str, ...] = (
     "platos_mm",
     "paxos_mm",
     "akra",
+    "sxima_akron",
     "posotita",
     "global_ids",
 )
@@ -65,6 +67,7 @@ EPIKEFALIDES: dict[str, str] = {
     "platos_mm": "Πλάτος (χιλ.)",
     "paxos_mm": "Πάχος (χιλ.)",
     "akra": "Άκρα",
+    "sxima_akron": "Σχήμα άκρων",
     "posotita": "Ποσότητα",
     "global_ids": "GlobalId",
 }
@@ -164,6 +167,39 @@ def _akra(h: np.ndarray, u: np.ndarray) -> tuple[float, float]:
     return g[0], g[1]
 
 
+def _sxima(h: np.ndarray, u: np.ndarray) -> str:
+    """ΚΑΤ-01 Κ4: σχήμα άκρων στην κάτοψη: isio (ορθή κοπή) · ena_falto · parallilogrammo · trapezio."""
+    t = h @ u
+    meso = (t.min() + t.max()) / 2
+    v = np.array([-u[1], u[0]])
+    akra: dict[bool, tuple[float, float, float]] = {}  # άκρο → (μήκος ακμής, γωνία, φορά κλίσης)
+    for i in range(len(h)):
+        d = h[(i + 1) % len(h)] - h[i]
+        n = float(np.hypot(*d))
+        if n < _ELAXISTI_AKMI_M:
+            continue
+        pros_axona = math.degrees(math.acos(min(1.0, abs(float(d @ u)) / n)))
+        if pros_axona <= _PARALLILO_DEG:
+            continue
+        akro = float((h[i] + h[(i + 1) % len(h)]) @ u) / 2 > meso
+        if akro not in akra or n > akra[akro][0]:
+            akra[akro] = (n, round((90.0 - pros_axona) * 2) / 2, 1.0 if float(d @ u) * float(d @ v) > 0 else -1.0)
+    kl = [akra.get(k, (0.0, 0.0, 0.0)) for k in (False, True)]
+    for_gonies = [x for x in kl if x[1] > 0]
+    if not for_gonies:
+        return "isio"
+    if len(for_gonies) == 1:
+        return "ena_falto"
+    (_, ga, sa), (_, gb, sb) = kl
+    return "parallilogrammo" if sa == sb and ga == gb else "trapezio"
+
+
+def _sxima_akron(v: np.ndarray) -> str:
+    h = _kyrto(v[:, :2])
+    a, _, u = _orthogonio(h)
+    return _sxima(h, u) if a >= float(np.ptp(v[:, 2])) and len(h) >= 3 else "isio"
+
+
 def _diastaseis(v: np.ndarray) -> tuple[int, int, int, tuple[float, float]]:
     """(μήκος, πλάτος, πάχος) σε χιλιοστά και γωνίες άκρων, από τις κορυφές στον κόσμο (μέτρα)."""
     h = _kyrto(v[:, :2])
@@ -178,6 +214,18 @@ def _kampti(v: np.ndarray) -> bool:
     """ΚΑΤ-01 Κ2α: οριζόντια ράβδος (μέλος) με πλάτος κάτοψης > 10 εκ. = καμπτή (Γ, Π, τόξο)."""
     a, b, _ = _orthogonio(_kyrto(v[:, :2]))
     return b > _KAMPTI_PLATOS_M and a >= float(np.ptp(v[:, 2]))
+
+
+def _qto_mikos(el: Any, kl_m: float) -> float | None:
+    """`Qto_MemberBaseQuantities.Length` σε μέτρα (αν υπάρχει), με κλίμακα μονάδας μήκους του έργου."""
+    q = uel.get_pset(el, "Qto_MemberBaseQuantities", qtos_only=True)
+    x = q.get("Length") if q else None
+    return None if x is None else float(x) * kl_m
+
+
+def gonia_kopis_deg(gonia_gonias_deg: float) -> float:
+    """Γωνία κοπής (ως προς την κάθετη τομή) για ράβδους που συναντιούνται σε γωνία θ: (180° − θ) / 2."""
+    return (180.0 - gonia_gonias_deg) / 2.0
 
 
 def _yliko(el: Any) -> str:
@@ -233,6 +281,7 @@ def exagogi(ifc: Path, anatheorisi: str | None = None) -> Apotelesma:
         raise FileNotFoundError(f"δεν υπάρχει το IFC: {ifc}")
     f = ifcopenshell.open(str(ifc))
     anafores: list[str] = []
+    kl_m = float(ifcopenshell.util.unit.calculate_unit_scale(f))
     epilogi = _epilogi(f, anafores)
     korifes = _korifes(f, [e for _, e in epilogi])
     seira_orofon = {o.GlobalId: i for i, (o, _) in enumerate(orofoi_kosmou(f))}
@@ -248,12 +297,22 @@ def exagogi(ifc: Path, anatheorisi: str | None = None) -> Apotelesma:
             anafores.append(f"KOPI-RAVDOS-KAMPTI: {el.GlobalId} ({el.Name}) καμπτή ράβδος, χωρίς γραμμή κοπής")
             continue
         mikos, platos, paxos, akra = _diastaseis(v)
-        kleidi = (thesi, katigoria, _typos(el), _yliko(el), mikos, platos, paxos, akra)
+        sxima = _sxima_akron(v)
+        kleidi = (thesi, katigoria, _typos(el), _yliko(el), mikos, platos, paxos, akra, sxima)
+        if katigoria == "kagkelo" and el.is_a("IfcMember"):
+            l_qto = _qto_mikos(el, kl_m)
+            if l_qto is not None and abs(l_qto * 1000 - mikos) > 1.0:
+                anafores.append(
+                    f"KOPI-QTO-DIAFORA: {el.GlobalId} ({el.Name}) Qto Length {l_qto * 1000:.0f} χιλ. "
+                    f"≠ γεωμετρία {mikos} χιλ. (η γραμμή χρησιμοποιεί τη γεωμετρία)"
+                )
         omades[kleidi].append(str(el.GlobalId))
     ana_orofo: dict[tuple[int, str], list[dict[str, Any]]] = defaultdict(list)
     seira_kat = list(_KATIGORIES)  # μάρμαρα πρώτα
-    for kleidi in sorted(omades, key=lambda k: (k[0], seira_kat.index(k[1]), k[2], k[3], -k[4], -k[5], -k[6], k[7])):
-        thesi, katigoria, typos, yliko, mikos, platos, paxos, akra = kleidi
+    for kleidi in sorted(
+        omades, key=lambda k: (k[0], seira_kat.index(k[1]), k[2], k[3], -k[4], -k[5], -k[6], k[7], k[8])
+    ):
+        thesi, katigoria, typos, yliko, mikos, platos, paxos, akra, sxima = kleidi
         grammes = ana_orofo[thesi]
         arithmos = 1 + sum(1 for g in grammes if g["katigoria"] == katigoria)
         grammes.append(
@@ -268,6 +327,7 @@ def exagogi(ifc: Path, anatheorisi: str | None = None) -> Apotelesma:
                 "paxos_mm": paxos,
                 "akra": _akra_keimeno(akra),
                 "akra_deg": list(akra),
+                "sxima_akron": sxima,
                 "posotita": len(omades[kleidi]),
                 "global_ids": sorted(omades[kleidi]),
             }

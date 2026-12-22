@@ -1,0 +1,66 @@
+"""Κατηγορία χρήσης δωματίου από το όνομά του (ΧΩΡ-01 φάση α, #241).
+
+Καθαρή συνάρτηση, χωρίς IFC: `katigoria(onoma)` → (κατηγορία, υγρός χώρος). Η κατηγορία πάει στο
+`Pset_SpaceCommon.Category` (φάση β). Κλειστή λίστα· ό,τι δεν αναγνωρίζεται γίνεται `ΛΟΙΠΑ` και το
+επιστρέφει η `agnosta()` για την αναφορά, χωρίς εικασίες. Η σημαία «υγρός χώρος» έρχεται από τη σταθερά
+`YGRA` του `onomata.py` (μία πηγή, όχι αντίγραφο).
+"""
+
+from __future__ import annotations
+
+import unicodedata
+from collections.abc import Iterable
+
+from .onomata import YGRA
+
+DIAMONI = "ΔΙΑΜΟΝΗ"
+YPNODOMATIO = "ΥΠΝΟΔΩΜΑΤΙΟ"
+LOUTRO = "ΛΟΥΤΡΟ/WC"
+KOUZINA = "ΚΟΥΖΙΝΑ"
+KYKLOFORIA = "ΚΥΚΛΟΦΟΡΙΑ"
+APOTHIKI = "ΑΠΟΘΗΚΗ"
+LOIPA = "ΛΟΙΠΑ"
+
+KATIGORIES = (DIAMONI, YPNODOMATIO, LOUTRO, KOUZINA, KYKLOFORIA, APOTHIKI, LOIPA)
+
+# Σειρά σημαντική: το πρώτο που ταιριάζει κερδίζει («ΥΠΝΟΔΩΜΑΤΙΟ» πριν από «ΔΩΜΑΤΙΟ»,
+# «ΚΟΥΖΙΝΑ – ΣΑΛΟΝΙ» = κουζίνα με ανοιχτή κάτοψη).
+_OROI: tuple[tuple[str, tuple[str, ...]], ...] = (
+    (YPNODOMATIO, ("ΥΠΝΟ",)),
+    (LOUTRO, ("ΛΟΥΤΡΟ", "WC", "ΤΟΥΑΛΕΤΑ", "ΜΠΑΝΙΟ")),
+    (KOUZINA, ("ΚΟΥΖΙΝΑ",)),
+    (DIAMONI, ("ΣΑΛΟΝΙ", "ΤΡΑΠΕΖΑΡΙΑ", "ΣΑΛΟΤΡΑΠΕΖΑΡΙΑ", "ΔΙΑΜΟΝΗ", "ΓΡΑΦΕΙΟ")),
+    (KYKLOFORIA, ("ΔΙΑΔΡΟΜΟΣ", "ΧΩΛ", "ΕΙΣΟΔΟΣ", "ΥΠΟΔΟΧΗ")),
+    (APOTHIKI, ("ΑΠΟΘΗΚΗ", "ΑΠΟΘΗΚΕΥΣΗ", "ΛΕΒΗΤΟΣΤΕΓΗ")),
+)
+
+
+def _kanonika(onoma: str) -> str:
+    """Κεφαλαία χωρίς τόνους (και χωρίς τελικό ς → σ δεν χρειάζεται: τα κλειδιά είναι ρίζες)."""
+    d = unicodedata.normalize("NFD", onoma.strip().upper())
+    return "".join(c for c in d if not unicodedata.combining(c))
+
+
+def _eidos(onoma: str) -> str:
+    k = _kanonika(onoma)
+    for kat, lexeis in _OROI:
+        if any(_kanonika(x) in k for x in lexeis):
+            return kat
+    return LOIPA
+
+
+def einai_ygro(onoma: str) -> bool:
+    k = _kanonika(onoma)
+    return any(_kanonika(y) in k for y in YGRA)
+
+
+def katigoria(onoma: str | None) -> tuple[str, bool]:
+    """(κατηγορία από τη `KATIGORIES`, υγρός χώρος). Κενό ή άγνωστο όνομα → («ΛΟΙΠΑ», ψευδές)."""
+    if not onoma or not onoma.strip():
+        return LOIPA, False
+    return _eidos(onoma), einai_ygro(onoma)
+
+
+def agnosta(onomata: Iterable[str | None]) -> list[str]:
+    """Τα ονόματα που έπεσαν στα `ΛΟΙΠΑ` (μοναδικά, ταξινομημένα), για την αναφορά."""
+    return sorted({o.strip() for o in onomata if o and o.strip() and katigoria(o)[0] == LOIPA})

@@ -319,6 +319,18 @@ def _mst_megisto(kalymata: list[Any]) -> tuple[float | None, int, float | None]:
     return megisto, n, anamesa
 
 
+def _katakoryfo_keno(oriz: list[_Kommati]) -> float:
+    """Μεγαλύτερο κατακόρυφο διάκενο ανάμεσα σε διαδοχικά οριζόντια μέρη (κουπαστή, ενδιάμεσα, κάτω ράβδος)."""
+    if len(oriz) < 2:
+        return math.inf
+    megisto, panw = 0.0, -math.inf
+    for k in sorted(oriz, key=lambda q: q.zmin):
+        if panw != -math.inf:
+            megisto = max(megisto, k.zmin - panw)
+        panw = max(panw, k.zmax)
+    return megisto
+
+
 def _gonies(oriz: list[_Kommati]) -> list[str]:
     """Κ-056: οριζόντια με διαφορετική διεύθυνση που επικαλύπτονται σε κάτοψη και σε ύψος."""
     ap: list[str] = []
@@ -665,8 +677,40 @@ def _elegxos_kagkelou(
     plirosi = [k.kalyma for k in kommatia if k.eidos in ("katakoryfo", "plirosi")]
     keno, plithos, keno_tmimaton = _mst_megisto(plirosi)
     g["keno_plirosis_max_m"] = _m(keno)
-    if asfaleia and keno is not None and keno > KENO_MAX_M + 1e-6:
-        _evrima(evrimata, "KAG-KENO-RAVDON", "sfalma", f"καθαρό κενό πλήρωσης {keno * 100:.1f} εκ. > 10 εκ.")
+    kat_keno = _katakoryfo_keno(oriz)
+    if (
+        asfaleia
+        and keno is not None
+        and keno > KENO_ORIZONTIO_MAX_M + 1e-6
+        and kat_keno >= KENO_KATAKORYFO_MAX_M - 1e-6
+    ):
+        _evrima(
+            evrimata,
+            "KAG-KENO-RAVDON",
+            "sfalma",
+            f"καθαρό κενό πλήρωσης {keno * 100:.1f} εκ. > {KENO_ORIZONTIO_MAX_M * 100:.0f} εκ. με κατακόρυφο διάκενο "
+            f"{kat_keno * 100:.0f} εκ. ≥ {KENO_KATAKORYFO_MAX_M * 100:.0f} εκ. ({PIGI_KTIRIODOMIKOS} §3)",
+        )
+    elif asfaleia and keno is not None and keno > KENO_MAX_M + 1e-6:
+        _evrima(
+            evrimata,
+            "KAG-KENO-SFAIRA",
+            "proeidopoiisi",
+            f"καθαρό κενό πλήρωσης {keno * 100:.1f} εκ. > 10 εκ. (σφαίρα BS 6180, επιλογή γραφείου)· "
+            f"εντός Κτιριοδομικού ({PIGI_KTIRIODOMIKOS} §3)",
+        )
+    if asfaleia and epif:
+        for k in kommatia:
+            xoris_panw = not any(o.zmax > k.zmax - 1e-6 and o.kalyma.distance(k.kalyma) <= 0.05 for o in oriz)
+            if k.eidos == "plirosi" and k.zmax - max(epif) > SYMPAGES_MAX_M + 1e-6 and xoris_panw:
+                _evrima(
+                    evrimata,
+                    "KAG-SYMPAGES",
+                    "sfalma",
+                    f"πλήρωση ύψους {k.zmax - max(epif):.2f} > {SYMPAGES_MAX_M:.2f} μ. χωρίς κιγκλίδωμα / κουπαστή "
+                    f"από πάνω ({PIGI_KTIRIODOMIKOS} §3-4)",
+                )
+                break
     if asfaleia and keno_tmimaton is not None:
         _evrima(
             evrimata,

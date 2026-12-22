@@ -147,12 +147,12 @@ def test_koupasti_skalas_xoris_orio_asfaleias(tmp_path: Path) -> None:
     koutia = kagkelo(z_panw=0.95, z_kato=0.18, vima=0.15)
     g = elegxos(ftiaxe(tmp_path, {"K1": koutia}, eidos="HANDRAIL")).dedomena["kagkela"][0]
     assert "KAG-KOUPASTI" in _evr(g)
-    assert not {"KAG-YPSOS", "KAG-KATO-DIETHNES", "KAG-KENO-RAVDON", "KAG-SKALI"} & _evr(g)
+    assert not {"KAG-YPSOS", "KAG-KATO-DIETHNES", "KAG-KENO-RAVDON", "KAG-KENO-SFAIRA", "KAG-SKALI"} & _evr(g)
     assert not {e["kodikos"] for e in g["evrimata"] if e["varytita"] == "sfalma"}
     # ίδια γεωμετρία ως GUARDRAIL: τα σφάλματα παραμένουν
     (tmp_path / "g").mkdir()
     d = _ena(tmp_path / "g", koutia)
-    assert {"KAG-YPSOS", "KAG-KATO-DIETHNES", "KAG-KENO-RAVDON"} <= _evr(d)
+    assert {"KAG-YPSOS", "KAG-KATO-DIETHNES", "KAG-KENO-SFAIRA"} <= _evr(d)
     assert "KAG-KOUPASTI" not in _evr(d)
 
 
@@ -209,7 +209,30 @@ def test_kato_keno_ektos_systasis(tmp_path: Path) -> None:
 def test_keno_rabdon_megalo(tmp_path: Path) -> None:
     g = _ena(tmp_path, kagkelo(vima=0.15))
     assert g["keno_plirosis_max_m"] == pytest.approx(0.138)
+    # 13,8 εκ.: πάνω από τη σφαίρα 10 εκ. (προειδοποίηση), εντός του νόμου (< 15 εκ.): όχι σφάλμα
+    assert "KAG-KENO-SFAIRA" in _evr(g)
+    assert "KAG-KENO-RAVDON" not in _evr(g)
+
+
+def test_keno_ravdon_nomos_oriako(tmp_path: Path) -> None:
+    """Οριζόντιο κενό 15,0+ εκ. με ψηλό κατακόρυφο άνοιγμα ⇒ σφάλμα του νόμου· 14,x εκ. ⇒ μόνο σφαίρα."""
+    g = _ena(tmp_path, kagkelo(vima=0.17))  # καθαρό 0,158
     assert "KAG-KENO-RAVDON" in _evr(g)
+    assert "§3" in next(e["keimeno"] for e in g["evrimata"] if e["kodikos"] == "KAG-KENO-RAVDON")
+    (tmp_path / "b").mkdir()
+    g2 = _ena(tmp_path / "b", kagkelo(vima=0.16))  # καθαρό 0,148
+    assert "KAG-KENO-RAVDON" not in _evr(g2)
+    assert "KAG-KENO-SFAIRA" in _evr(g2)
+
+
+def test_keno_ravdon_me_endiamesi_den_einai_sfalma(tmp_path: Path) -> None:
+    """Οριζόντιο 15,8 εκ. αλλά ενδιάμεσο οριζόντιο ⇒ κατακόρυφα ανοίγματα < 25 εκ.: ο νόμος (§3) δεν το απαγορεύει."""
+    koutia = kagkelo(vima=0.17)
+    for z in (0.28, 0.49, 0.70, 0.91):  # ενδιάμεσα οριζόντια ανά ~18 εκ. (κατακόρυφα ανοίγματα < 25 εκ.)
+        koutia.append((0.0, 1.94, z, 3.0, 1.96, z + 0.03))
+    g = _ena(tmp_path, koutia)
+    assert "KAG-KENO-RAVDON" not in _evr(g)
+    assert "KAG-KENO-SFAIRA" in _evr(g)
 
 
 def test_mia_ravdos_leipei(tmp_path: Path) -> None:
@@ -627,6 +650,22 @@ def test_akri_kagkelo_kata_y(tmp_path: Path) -> None:
     d = elegxos(p).dedomena
     keimena = [x["keimeno"] for g in d["kagkela"] for x in g["evrimata"] if x["kodikos"] == "KAG-AKRI-KENO"]
     assert len(keimena) == 1 and "κενό 25.0 εκ." in keimena[0]
+
+
+def test_sympages_psilo_xoris_koupasti(tmp_path: Path) -> None:
+    """Συμπαγής πλήρωση 1,30 μ. χωρίς κουπαστή από πάνω ⇒ σφάλμα· με κουπαστή από πάνω ⇒ όχι."""
+    plirosi = (0.0, 1.93, 0.07, 3.0, 1.97, 1.37)
+    g = _ena(tmp_path, [plirosi])
+    assert "KAG-SYMPAGES" in _evr(g)
+    assert "§3-4" in next(e["keimeno"] for e in g["evrimata"] if e["kodikos"] == "KAG-SYMPAGES")
+    (tmp_path / "b").mkdir()
+    kouapasti = (0.0, 1.91, 1.37, 3.0, 1.99, 1.42)
+    assert "KAG-SYMPAGES" not in _evr(_ena(tmp_path / "b", [plirosi, kouapasti]))
+
+
+def test_sympages_ypsilo_1_20_den_einai_sfalma(tmp_path: Path) -> None:
+    plirosi = (0.0, 1.93, 0.07, 3.0, 1.97, 1.22)  # 1,19 μ. πάνω από το μάρμαρο (z = 0,03)
+    assert "KAG-SYMPAGES" not in _evr(_ena(tmp_path, [plirosi]))
 
 
 def test_xamilo_kagkelo_anaferei_ktiriodomiko(tmp_path: Path) -> None:

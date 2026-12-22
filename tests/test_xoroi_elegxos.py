@@ -40,3 +40,45 @@ def test_entoli_kodikos_exodou(tmp_path: Path) -> None:
     assert out.is_file()
     assert xoroi_elegxos.trexe(argparse.Namespace(ifc=str(p), json_arxeio=str(out))) == 2  # δεν αντικαθιστά
     assert xoroi_elegxos.trexe(argparse.Namespace(ifc=str(tmp_path / "x.ifc"), json_arxeio=None)) == 2
+
+
+def _athroisma_ifc(net: float, gross: float | None) -> ifcopenshell.file:
+    api = ifcopenshell.api
+    f = ifcopenshell.api.run("project.create_file", version="IFC4")
+    api.run("root.create_entity", f, ifc_class="IfcProject", name="p")
+    d = api.run("root.create_entity", f, ifc_class="IfcSpace", name="Α1-01")
+    d.ObjectType = "ΔΩΜΑΤΙΟ"
+    q = api.run("pset.add_qto", f, product=d, name="Qto_SpaceBaseQuantities")
+    api.run("pset.edit_qto", f, qto=q, properties={"NetFloorArea": net})
+    z = api.run("root.create_entity", f, ifc_class="IfcZone", name="ΔΩΜΑΤΙΑ Α1")
+    z.ObjectType = "ΔΩΜΑΤΙΑ_ΑΚΙΝΗΤΟΥ"
+    api.run("group.assign_group", f, products=[d], group=z)
+    if gross is not None:
+        s = api.run("root.create_entity", f, ifc_class="IfcSpace", name="Α1")
+        qn = api.run("pset.add_qto", f, product=s, name="Qto_SpaceBaseQuantities")
+        api.run("pset.edit_qto", f, qto=qn, properties={"GrossFloorArea": gross})
+    return f
+
+
+def _athroisma(f: ifcopenshell.file, **kw: float) -> list[dict[str, str]]:
+    return [e for e in elegxe(f, **kw) if e["kodikos"] == "XOR-ATHROISMA"]
+
+
+def test_athroisma_entos_orion() -> None:
+    assert _athroisma(_athroisma_ifc(80.0, 100.0)) == []
+
+
+def test_athroisma_ektos_orion() -> None:
+    ev = _athroisma(_athroisma_ifc(50.0, 100.0))
+    assert len(ev) == 1 and "50.0%" in ev[0]["keimeno"] and "50.00" in ev[0]["keimeno"]
+    assert len(_athroisma(_athroisma_ifc(99.0, 100.0))) == 1
+
+
+def test_athroisma_orio_apo_rythmisi() -> None:
+    f = _athroisma_ifc(50.0, 100.0)
+    assert _athroisma(f, athroisma_elaxisto=0.4) == []
+
+
+def test_athroisma_xoris_xoro_nok() -> None:
+    ev = _athroisma(_athroisma_ifc(50.0, None))
+    assert len(ev) == 1 and "δεν βρέθηκε" in ev[0]["keimeno"]

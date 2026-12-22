@@ -180,7 +180,7 @@ def test_fek_apo_foreas_kai_keimeno_apo_et_prin_apo_to_diktyo(tmp_path: Path) ->
     with pytest.raises(ValueError, match="praxi_isxyos"):
         _kalese(tmp_path, praxi={**PRAXI, "url": URL_K}, lipsi=_xoris_diktyo, wayback=_xoris_diktyo)
     with pytest.raises(ValueError, match="keimeno"):
-        _kalese(tmp_path, url=URL_F, lipsi=_xoris_diktyo, wayback=_xoris_diktyo)
+        _kalese(tmp_path, url="https://example.com/a.pdf", lipsi=_xoris_diktyo, wayback=_xoris_diktyo)
     with pytest.raises(ValueError, match="fek"):
         _kalese(tmp_path, praxi={**PRAXI, "fek": {"arithmos": "1"}}, lipsi=_xoris_diktyo, wayback=_xoris_diktyo)
 

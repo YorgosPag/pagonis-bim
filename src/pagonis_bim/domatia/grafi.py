@@ -1,0 +1,304 @@
+# mypy: disallow-untyped-calls=False
+"""Τα δωμάτια ως IfcSpace σε ανοιχτό IFC και το αποτύπωμα του ΝΟΚ (ΔΩΜ-01, #262).
+
+Μοτίβο IFC 4.3 (όπως Revit / ArchiCAD «Room» → IfcSpace):
+
+- κάθε δωμάτιο: `IfcSpace`, `PredefinedType` INTERNAL, `CompositionType` ELEMENT, `ObjectType` «ΔΩΜΑΤΙΟ»,
+  `Name` = αριθμός, `LongName` = όνομα· σώμα `SweptSolid` (`IfcExtrudedAreaSolid` από το δάπεδο ως την οροφή)·
+  `Qto_SpaceBaseQuantities` (NetFloorArea, GrossFloorArea, Height)· `PGH_Δωμάτιο` (ακίνητο, ετικέτα DWG, πηγή,
+  κατάσταση ΥΠΟΨΗΦΙΟ)· σε κρυφή στρώση `ΧΩΡΟΙ_ΔΩΜΑΤΙΩΝ`.
+- χωρική δομή: **νέο** `IfcRelAggregates` ανά όροφο (όροφος → δωμάτια). Τα υπάρχοντα relations δεν αγγίζονται.
+- ομαδοποίηση ανά ακίνητο: **νέα** `IfcZone` (ObjectType «ΔΩΜΑΤΙΑ_ΑΚΙΝΗΤΟΥ») με νέο `IfcRelAssignsToGroup`.
+  Όχι aggregation κάτω από τον χώρο του ακινήτου: θα ήθελε `CompositionType` COMPLEX στους χώρους του ΝΟΚ (αλλαγή
+  τους) και ELEMENT κάτω από ELEMENT δεν είναι σωστή ιεραρχία· η IfcZone είναι η ομάδα χώρων του IFC 4.3, και ένα
+  IfcSpace μπορεί να ανήκει σε πολλές ζώνες.
+
+Τα GlobalId όλων των νέων οντοτήτων βγαίνουν ντετερμινιστικά από (sha256 πηγής, όροφος, αριθμός).
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from collections.abc import Iterable
+from typing import Any
+
+import ifcopenshell
+import ifcopenshell.guid
+import ifcopenshell.util.element as uel
+import ifcopenshell.util.placement as upl
+import numpy as np
+
+from ..symfiliosi.geometria import kommatia
+from .perioxes import Domatio
+
+OBJECTTYPE_DOMATIOU = "ΔΩΜΑΤΙΟ"
+OBJECTTYPE_ZONIS = "ΔΩΜΑΤΙΑ_ΑΚΙΝΗΤΟΥ"
+STROSI = "ΧΩΡΟΙ_ΔΩΜΑΤΙΩΝ"
+PSET = "PGH_Δωμάτιο"
+QTO = "Qto_SpaceBaseQuantities"
+KATASTASI = "ΥΠΟΨΗΦΙΟ"
+
+
+def guid(*kleidia: object) -> str:
+    """GlobalId από σταθερά κλειδιά (ίδια είσοδος → ίδιο αρχείο)."""
+    return str(ifcopenshell.guid.compress(hashlib.md5("|".join(map(str, kleidia)).encode("utf-8")).hexdigest()))
+
+
+def einai_domatio(e: Any) -> bool:
+    return bool(e.is_a("IfcSpace") and e.ObjectType == OBJECTTYPE_DOMATIOU)
+
+
+def einai_zoni_domation(e: Any) -> bool:
+    return bool(e.is_a("IfcZone") and e.ObjectType == OBJECTTYPE_ZONIS)
+
+
+# ------------------------------------------------------------------ αποτύπωμα ΝΟΚ (για την απόδειξη «ΝΟΚ αμετάβλητο»)
+
+
+def _seira(x: Any, vathos: int = 0) -> Any:
+    """Πλήρης σειριοποίηση οντότητας (θετικά γνωρίσματα, αναδρομικά), χωρίς τα #id του αρχείου."""
+    if isinstance(x, ifcopenshell.entity_instance):
+        if vathos > 40:
+            return x.is_a()
+        return [x.is_a(), [_seira(x[i], vathos + 1) for i in range(len(x))]]
+    if isinstance(x, (list, tuple)):
+        return [_seira(a, vathos + 1) for a in x]
+    if isinstance(x, float):
+        return round(x, 9)
+    return x
+
+
+def _stroseis(e: Any) -> list[str]:
+    ap: list[str] = []
+    if e.Representation is not None:
+        for r in e.Representation.Representations:
+            ap += [str(s.Name) for s in getattr(r, "LayerAssignments", ()) or ()]
+            for it in r.Items:
+                ap += [str(s.Name) for s in getattr(it, "LayerAssignments", ()) or ()]
+    return sorted(ap)
+
+
+def _psets(e: Any) -> dict[str, Any]:
+    """Οι ιδιότητες / ποσότητες χωρίς τα #id του αρχείου."""
+    return {n: {k: v for k, v in d.items() if k != "id"} for n, d in uel.get_psets(e).items()}
+
+
+def apotyposma_nok(f: Any) -> tuple[str, int, int]:
+    """(sha256, πλήθος χώρων, πλήθος ζωνών) όλων των IfcSpace / IfcZone **εκτός** από τα δωμάτια και τις ζώνες τους:
+    γνωρίσματα, ιδιότητες / ποσότητες, τοποθέτηση, σώμα (πλήρως), ιεραρχία, ζώνες, στρώσεις."""
+    xoroi = []
+    for s in f.by_type("IfcSpace"):
+        if einai_domatio(s):
+            continue
+        xoroi.append(
+            {
+                "gid": s.GlobalId,
+                "attr": _seira(s)[1][2:],  # χωρίς GlobalId / OwnerHistory (το GlobalId είναι κλειδί)
+                "psets": _psets(s),
+                "topos": np.round(upl.get_local_placement(s.ObjectPlacement), 6).tolist()
+                if s.ObjectPlacement
+                else None,
+                "mesa_se": getattr(uel.get_aggregate(s) or uel.get_container(s), "GlobalId", None),
+                "zones": sorted(
+                    r.RelatingGroup.GlobalId
+                    for r in s.HasAssignments or ()
+                    if r.is_a("IfcRelAssignsToGroup") and not einai_zoni_domation(r.RelatingGroup)
+                ),
+                "stroseis": _stroseis(s),
+            }
+        )
+    zones = []
+    for z in f.by_type("IfcZone"):
+        if einai_zoni_domation(z):
+            continue
+        meli = sorted(o.GlobalId for r in z.IsGroupedBy or () for o in r.RelatedObjects if not einai_domatio(o))
+        zones.append({"gid": z.GlobalId, "attr": _seira(z)[1][2:], "psets": _psets(z), "meli": meli})
+    xoroi.sort(key=lambda d: d["gid"])
+    zones.sort(key=lambda d: d["gid"])
+    keimeno = json.dumps({"xoroi": xoroi, "zones": zones}, ensure_ascii=False, sort_keys=True, default=str)
+    return hashlib.sha256(keimeno.encode("utf-8")).hexdigest(), len(xoroi), len(zones)
+
+
+# ------------------------------------------------------------------ εγγραφή
+
+
+def _context_body(f: Any) -> Any:
+    for c in f.by_type("IfcGeometricRepresentationSubContext"):
+        if c.ContextIdentifier == "Body":
+            return c
+    for c in f.by_type("IfcGeometricRepresentationContext"):
+        if c.ContextType == "Model":
+            return c
+    raise ValueError("το IFC δεν έχει πλαίσιο αναπαράστασης Model / Body")
+
+
+def _polyline(f: Any, coords: Iterable[tuple[float, float]]) -> Any:
+    c = [tuple(map(float, p)) for p in coords]
+    if c[0] != c[-1]:
+        c.append(c[0])
+    return f.create_entity("IfcPolyline", Points=[f.create_entity("IfcCartesianPoint", Coordinates=p) for p in c])
+
+
+def _profil(f: Any, poly: Any, metatropi: Any) -> Any:
+    ext = _polyline(f, [metatropi(x, y) for x, y in poly.exterior.coords])
+    if not poly.interiors:
+        return f.create_entity("IfcArbitraryClosedProfileDef", ProfileType="AREA", OuterCurve=ext)
+    inner = [_polyline(f, [metatropi(x, y) for x, y in i.coords]) for i in poly.interiors]
+    return f.create_entity("IfcArbitraryProfileDefWithVoids", ProfileType="AREA", OuterCurve=ext, InnerCurves=inner)
+
+
+def _metatropi_orofou(storey: Any, k: float) -> tuple[Any, float]:
+    """(κόσμος m → τοπικά του ορόφου σε μονάδες αρχείου, στάθμη ορόφου σε m). Μόνο στροφή γύρω από z."""
+    M = upl.get_local_placement(storey.ObjectPlacement) if storey.ObjectPlacement else np.eye(4)
+    if not np.allclose(M[2, :3], [0, 0, 1]) or not np.allclose(M[:2, 2], 0):
+        raise ValueError(f"ο όροφος {storey.Name} έχει κεκλιμένη τοποθέτηση· δεν υποστηρίζεται")
+    Mi = np.linalg.inv(M)
+
+    def metatropi(x: float, y: float) -> tuple[float, float]:
+        v = Mi @ np.array([x / k, y / k, 0.0, 1.0])
+        return round(float(v[0]), 3), round(float(v[1]), 3)
+
+    return metatropi, float(M[2, 3]) * k
+
+
+def _timi(f: Any, tipos: str, v: Any) -> Any:
+    return f.create_entity(tipos, v)
+
+
+def _pset(f: Any, gid: str, onoma: str, idiotites: dict[str, tuple[str, Any]], antikeimena: list[Any]) -> None:
+    props = [
+        f.create_entity("IfcPropertySingleValue", Name=n, NominalValue=_timi(f, t, v))
+        for n, (t, v) in idiotites.items()
+        if v is not None
+    ]
+    ps = f.create_entity("IfcPropertySet", GlobalId=guid(gid, onoma), Name=onoma, HasProperties=props)
+    f.create_entity(
+        "IfcRelDefinesByProperties",
+        GlobalId=guid(gid, onoma, "rel"),
+        RelatedObjects=antikeimena,
+        RelatingPropertyDefinition=ps,
+    )
+
+
+def _qto(f: Any, gid: str, sp: Any, emvado: float, ypsos_arxeiou: float) -> None:
+    q = [
+        f.create_entity("IfcQuantityArea", Name="NetFloorArea", AreaValue=round(emvado, 4)),
+        f.create_entity("IfcQuantityArea", Name="GrossFloorArea", AreaValue=round(emvado, 4)),
+        f.create_entity("IfcQuantityLength", Name="Height", LengthValue=round(ypsos_arxeiou, 1)),
+    ]
+    eq = f.create_entity("IfcElementQuantity", GlobalId=guid(gid, QTO), Name=QTO, Quantities=q)
+    f.create_entity(
+        "IfcRelDefinesByProperties", GlobalId=guid(gid, QTO, "rel"), RelatedObjects=[sp], RelatingPropertyDefinition=eq
+    )
+
+
+def grapse(f: Any, domatia: list[Domatio], *, sha_pigis: str, pigi: str, klimaka: float) -> dict[str, list[Any]]:
+    """Προσθέτει τα δωμάτια στο ανοιχτό IFC `f` (νέες οντότητες μόνο). Επιστρέφει όροφο → IfcSpace.
+
+    `klimaka`: μονάδα μήκους του αρχείου σε m. Εμβαδά σε m² (μονάδα εμβαδού του αρχείου), ύψος σε μονάδες μήκους."""
+    if any(einai_domatio(s) for s in f.by_type("IfcSpace")):
+        raise ValueError("το IFC έχει ήδη δωμάτια (IfcSpace «ΔΩΜΑΤΙΟ»)· τρέξε την εντολή στο αρχικό IFC")
+    k = klimaka
+    body = _context_body(f)
+    orofoi = {str(s.Name): s for s in f.by_type("IfcBuildingStorey")}
+    aposyrsi = f.create_entity("IfcDirection", DirectionRatios=(0.0, 0.0, 1.0))
+    arxi = f.create_entity(
+        "IfcAxis2Placement3D", Location=f.create_entity("IfcCartesianPoint", Coordinates=(0.0, 0.0, 0.0))
+    )
+    ana_orofo: dict[str, list[Any]] = {}
+    ana_akinito: dict[str, list[Any]] = {}
+    reps: list[Any] = []
+    for d in domatia:
+        st = orofoi[d.orofos]
+        metatropi, z_orofou = _metatropi_orofou(st, k)
+        gid = guid(sha_pigis, d.orofos, d.arithmos)
+        topos = f.create_entity(
+            "IfcLocalPlacement",
+            PlacementRelTo=st.ObjectPlacement,
+            RelativePlacement=f.create_entity(
+                "IfcAxis2Placement3D",
+                Location=f.create_entity(
+                    "IfcCartesianPoint", Coordinates=(0.0, 0.0, round((d.dapedo - z_orofou) / k, 1))
+                ),
+            ),
+        )
+        ypsos = round(d.ypsos / k, 1)
+        stera = [
+            f.create_entity(
+                "IfcExtrudedAreaSolid",
+                SweptArea=_profil(f, p, metatropi),
+                Position=arxi,
+                ExtrudedDirection=aposyrsi,
+                Depth=ypsos,
+            )
+            for p in kommatia(d.poly)
+        ]
+        rep = f.create_entity(
+            "IfcShapeRepresentation",
+            ContextOfItems=body,
+            RepresentationIdentifier="Body",
+            RepresentationType="SweptSolid",
+            Items=stera,
+        )
+        reps.append(rep)
+        sp = f.create_entity(
+            "IfcSpace",
+            GlobalId=gid,
+            Name=d.arithmos,
+            ObjectType=OBJECTTYPE_DOMATIOU,
+            ObjectPlacement=topos,
+            Representation=f.create_entity("IfcProductDefinitionShape", Representations=[rep]),
+            LongName=d.onoma,
+            CompositionType="ELEMENT",
+            PredefinedType="INTERNAL",
+        )
+        _qto(f, gid, sp, d.emvado, ypsos)
+        _pset(
+            f,
+            gid,
+            PSET,
+            {
+                "Κωδικός_ακινήτου": ("IfcIdentifier", d.akinito),
+                "Ετικέτα_DWG": ("IfcLabel", " / ".join(d.etiketes) if d.etiketes else "χωρίς ετικέτα"),
+                "Πηγή_ύψους": ("IfcLabel", d.pigi_ypsous or None),
+                "Πηγή": ("IfcText", pigi),
+                "Κατάσταση": ("IfcLabel", KATASTASI),
+            },
+            [sp],
+        )
+        ana_orofo.setdefault(d.orofos, []).append(sp)
+        if d.akinito:
+            ana_akinito.setdefault(d.akinito, []).append(sp)
+
+    for on, xoroi in ana_orofo.items():
+        f.create_entity(
+            "IfcRelAggregates",
+            GlobalId=guid(sha_pigis, on, "aggregates"),
+            Name="ΔΩΜΑΤΙΑ",
+            RelatingObject=orofoi[on],
+            RelatedObjects=xoroi,
+        )
+    for kod, xoroi in sorted(ana_akinito.items()):
+        z = f.create_entity(
+            "IfcZone",
+            GlobalId=guid(sha_pigis, kod, "zone"),
+            Name=f"ΔΩΜΑΤΙΑ {kod}",
+            ObjectType=OBJECTTYPE_ZONIS,
+            LongName=f"Δωμάτια του ακινήτου {kod}",
+        )
+        f.create_entity(
+            "IfcRelAssignsToGroup", GlobalId=guid(sha_pigis, kod, "group"), RelatedObjects=xoroi, RelatingGroup=z
+        )
+    if reps:
+        f.create_entity(
+            "IfcPresentationLayerWithStyle",
+            Name=STROSI,
+            Description="Δωμάτια (ΔΩΜ-01): κρυφή στρώση, για να μην κρύβουν την κάτοψη",
+            AssignedItems=reps,
+            LayerOn=False,
+            LayerFrozen=False,
+            LayerBlocked=False,
+            LayerStyles=[],
+        )
+    return ana_orofo

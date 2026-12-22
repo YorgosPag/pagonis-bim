@@ -14,6 +14,7 @@
 
 from __future__ import annotations
 
+import unicodedata
 from typing import Any
 
 from shapely.geometry import Point
@@ -24,6 +25,18 @@ PIGI_ETIKETA = "ετικέτα DWG"
 PIGI_PROTASI = "πρόταση"
 PIGI_XORISTIKE = "διπλό→χωρίστηκε"
 PIGI_ENIAIO = "διπλό→ενιαίο"
+PIGI_ENIAIO_APOFASI = "διπλό→ενιαίο (απόφαση Γιώργου)"
+
+# Αποφάσεις του μελετητή για δωμάτια με δύο ετικέτες χωρίς γραμμή στο DWG (ΔΩΜ-03).
+# Κλειδί: το σύνολο των ετικετών (casefold) → (όνομα, «Έγκριση», αιτιολόγηση).
+# 22/12/2026, «Ένα ενιαίο»: ΚΟΥΖΙΝΑ / ΣΑΛΟΝΙ = ένας χώρος ανοιχτής κάτοψης (όπως στη Revit / ArchiCAD), καμία γραμμή.
+APOFASEIS_ENIAIA: dict[frozenset[str], tuple[str, str, str]] = {
+    frozenset({"κουζινα", "σαλονι"}): (
+        "ΚΟΥΖΙΝΑ – ΣΑΛΟΝΙ",
+        "ΝΑΙ (22/12, ενιαίο)",
+        "ανοιχτή κάτοψη, ένα δωμάτιο χωρίς γραμμή διαχωρισμού (απόφαση Γιώργου 22/12/2026)",
+    ),
+}
 
 FREATIO_MEGISTO = 2.0  # m²
 DIADROMOS_PLATOS = 1.6  # m
@@ -100,6 +113,11 @@ def protasi(d: Domatio, ola: list[Domatio]) -> tuple[str, str]:
     return "Βοηθητικός χώρος", f"{e:.2f} m²"
 
 
+def _kleidi(etiketa: str) -> str:
+    """Κείμενο ετικέτας για σύγκριση: χωρίς τόνους, κενά στις άκρες, πεζά."""
+    return "".join(c for c in unicodedata.normalize("NFD", etiketa.strip()) if not unicodedata.combining(c)).casefold()
+
+
 def onomase(domatia: list[Domatio], diplo_prin: dict[str, list[Any]]) -> None:
     """Συμπληρώνει πηγή και (για όσα δεν έχουν ετικέτα) πρόταση ονόματος σε όλα τα δωμάτια."""
     for d in domatia:
@@ -107,6 +125,11 @@ def onomase(domatia: list[Domatio], diplo_prin: dict[str, list[Any]]) -> None:
         if d.pigi == PIGI_PROTASI:
             d.protasi, d.aitiologia = protasi(d, domatia)
         elif d.pigi == PIGI_ENIAIO:
-            d.aitiologia = "δύο ή περισσότερες ετικέτες χωρίς γραμμή στο DWG ανάμεσα· να επιβεβαιωθεί"
+            apofasi = APOFASEIS_ENIAIA.get(frozenset(_kleidi(e) for e in d.etiketes))
+            if apofasi is not None and len(d.etiketes) == 2:
+                d.pigi = PIGI_ENIAIO_APOFASI
+                d.onoma_apofasis, d.egkrisi, d.aitiologia = apofasi
+            else:
+                d.aitiologia = "δύο ή περισσότερες ετικέτες χωρίς γραμμή στο DWG ανάμεσα· να επιβεβαιωθεί"
         elif d.pigi == PIGI_XORISTIKE:
             d.aitiologia = "χωρίστηκε με γραμμή διαχωρισμού από το DWG"

@@ -67,7 +67,7 @@ for _l, _e in zip("ABEHIKMNOPTXYZ", "ΑΒΕΗΙΚΜΝΟΡΤΧΥΖ", strict=True)
 def kanoniko(s: str) -> str:
     """Κεφαλαία χωρίς τόνους / διαλυτικά (ό,τι μπορεί να σχεδιαστεί)."""
     d = unicodedata.normalize("NFD", s.upper())
-    return "".join(c for c in d if not unicodedata.combining(c)).replace("Ϊ", "Ι").replace("Ϋ", "Υ")
+    return "".join(c for c in d if not unicodedata.combining(c)).replace("Ϊ", "Ι").replace("Ϋ", "Υ").replace("–", "-")
 
 
 def platos_keimenou(s: str, klimaka: int) -> int:

@@ -25,6 +25,7 @@ from pagonis_bim.domatia.grammatoseira import grapse as grapse_keimeno
 from pagonis_bim.domatia.grammatoseira import kanoniko, platos_keimenou
 from pagonis_bim.domatia.onomata import (
     PIGI_ENIAIO,
+    PIGI_ENIAIO_APOFASI,
     PIGI_ETIKETA,
     PIGI_PROTASI,
     PIGI_XORISTIKE,
@@ -150,11 +151,27 @@ def test_protaseis() -> None:
     assert [d.pigi for d in dipla] == [PIGI_ENIAIO, PIGI_XORISTIKE] and all(d.aitiologia for d in dipla)
 
 
+def test_apofasi_kouzina_saloni_eniaio() -> None:
+    """ΔΩΜ-03: ΚΟΥΖΙΝΑ / ΣΑΛΟΝΙ χωρίς γραμμή = ένα δωμάτιο «ΚΟΥΖΙΝΑ – ΣΑΛΟΝΙ», εγκεκριμένο· τα άλλα διπλά μένουν."""
+    ks = _d("01", box(0, 0, 6, 5), ["ΣΑΛΟΝΙ", "Κουζίνα "])
+    ld = _d("05", box(0, 0, 3, 3), ["ΛΟΥΤΡΟ", "ΔΩΜΑΤΙΟ"])
+    tria = _d("01", box(10, 0, 16, 5), ["ΚΟΥΖΙΝΑ", "ΣΑΛΟΝΙ", "ΔΩΜΑΤΙΟ"])
+    onomase([ks, ld, tria], {})
+    assert ks.pigi == PIGI_ENIAIO_APOFASI and ks.onoma == "ΚΟΥΖΙΝΑ – ΣΑΛΟΝΙ"
+    assert ks.egkrisi == "ΝΑΙ (22/12, ενιαίο)" and "22/12/2026" in ks.aitiologia
+    for d in (ld, tria):
+        assert d.pigi == PIGI_ENIAIO and d.egkrisi == "" and d.onoma == " / ".join(d.etiketes)
+    rows = list(csv.reader(io.StringIO(pinakas_csv([ks, ld]))))
+    assert [r[-1] for r in rows[1:]] == ["ΝΑΙ (22/12, ενιαίο)", ""]
+    assert rows[1][STILES.index("όνομα")] == "ΚΟΥΖΙΝΑ – ΣΑΛΟΝΙ"
+
+
 # ------------------------------------------------------------------ γραμματοσειρά και εικόνα
 
 
 def test_grammatoseira() -> None:
     assert kanoniko("Σαλόνι 12,5 m²") == "ΣΑΛΟΝΙ 12,5 M²"
+    assert kanoniko("Κουζίνα – σαλόνι") == "ΚΟΥΖΙΝΑ - ΣΑΛΟΝΙ"
     assert platos_keimenou("ΑΒ", 1) > platos_keimenou("Α", 1) > 0
     k = Kamvas((0, 0, 10, 10), megisto=200)
     prin = k.img.copy()

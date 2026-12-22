@@ -50,9 +50,13 @@ class Domatio:
     pigi: str = ""  # πηγή ονόματος (ΔΩΜ-02): ετικέτα DWG / πρόταση / διπλό→χωρίστηκε / διπλό→ενιαίο
     protasi: str = ""  # προτεινόμενο όνομα για δωμάτιο χωρίς ετικέτα (ΔΩΜ-02)
     aitiologia: str = ""
+    onoma_apofasis: str = ""  # όνομα από απόφαση του μελετητή (ΔΩΜ-03), π.χ. «ΚΟΥΖΙΝΑ – ΣΑΛΟΝΙ»
+    egkrisi: str = ""  # στήλη «Έγκριση» του πίνακα (ΔΩΜ-03): συμπληρώνεται μόνο από καταγεγραμμένη απόφαση
 
     @property
     def onoma(self) -> str:
+        if self.onoma_apofasis:
+            return self.onoma_apofasis
         if self.etiketes:
             return " / ".join(self.etiketes)
         return self.protasi or XORIS_ETIKETA

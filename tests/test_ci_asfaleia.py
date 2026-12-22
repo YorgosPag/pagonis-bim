@@ -129,7 +129,7 @@ def test_oi_elegxoi_tou_pr():
     assert {"gitleaks", "montela", "ruff", "pytest", "syntaxi", "typoi", "pester"} <= ergasies
     assert keimeno.count("--require-hashes") >= 3
     assert "--no-build-isolation -e ." in keimeno, "το πακέτο εγκαθίσταται κανονικά, χωρίς λήψη build backend"
-    assert "python -m pytest --cov" in keimeno and "python -m mypy" in keimeno
+    assert "python -m pytest -n auto --cov" in keimeno and "python -m mypy" in keimeno
     assert 'python-version: "3.13.17"' in keimeno and '3.13"' not in keimeno
 
 

@@ -13,6 +13,12 @@
   τους) και ELEMENT κάτω από ELEMENT δεν είναι σωστή ιεραρχία· η IfcZone είναι η ομάδα χώρων του IFC 4.3, και ένα
   IfcSpace μπορεί να ανήκει σε πολλές ζώνες.
 
+Γραμμές διαχωρισμού (ΔΩΜ-02, #264, όπως οι «Room Separation Lines» του Revit): κάθε γραμμή είναι
+`IfcVirtualElement` με `PredefinedType` BOUNDARY (IFC 4.3), αναπαράσταση «Axis» / «Curve2D» στο επίπεδο του ορόφου,
+μέσα στον όροφο (νέο `IfcRelContainedInSpatialStructure`) και σε κρυφή στρώση `ΔΙΑΧΩΡΙΣΜΟΙ_ΔΩΜΑΤΙΩΝ`. Για κάθε
+δωμάτιο που χωρίζει: `IfcRelSpaceBoundary` (VIRTUAL, INTERNAL) με τη γραμμή ως `IfcConnectionCurveGeometry`.
+Κανένας ψεύτικος τοίχος.
+
 Τα GlobalId όλων των νέων οντοτήτων βγαίνουν ντετερμινιστικά από (sha256 πηγής, όροφος, αριθμός).
 """
 
@@ -30,11 +36,18 @@ import ifcopenshell.util.placement as upl
 import numpy as np
 
 from ..symfiliosi.geometria import kommatia
+from ..xoroi_domation import (
+    OBJECTTYPE_DOMATIOU,
+    OBJECTTYPE_GRAMMIS,
+    OBJECTTYPE_ZONIS,
+    einai_domatio,
+    einai_zoni_domation,
+)
+from .diaxorismos import GrammiDiaxorismou
 from .perioxes import Domatio
 
-OBJECTTYPE_DOMATIOU = "ΔΩΜΑΤΙΟ"
-OBJECTTYPE_ZONIS = "ΔΩΜΑΤΙΑ_ΑΚΙΝΗΤΟΥ"
 STROSI = "ΧΩΡΟΙ_ΔΩΜΑΤΙΩΝ"
+STROSI_GRAMMON = "ΔΙΑΧΩΡΙΣΜΟΙ_ΔΩΜΑΤΙΩΝ"
 PSET = "PGH_Δωμάτιο"
 QTO = "Qto_SpaceBaseQuantities"
 KATASTASI = "ΥΠΟΨΗΦΙΟ"
@@ -43,14 +56,6 @@ KATASTASI = "ΥΠΟΨΗΦΙΟ"
 def guid(*kleidia: object) -> str:
     """GlobalId από σταθερά κλειδιά (ίδια είσοδος → ίδιο αρχείο)."""
     return str(ifcopenshell.guid.compress(hashlib.md5("|".join(map(str, kleidia)).encode("utf-8")).hexdigest()))
-
-
-def einai_domatio(e: Any) -> bool:
-    return bool(e.is_a("IfcSpace") and e.ObjectType == OBJECTTYPE_DOMATIOU)
-
-
-def einai_zoni_domation(e: Any) -> bool:
-    return bool(e.is_a("IfcZone") and e.ObjectType == OBJECTTYPE_ZONIS)
 
 
 # ------------------------------------------------------------------ αποτύπωμα ΝΟΚ (για την απόδειξη «ΝΟΚ αμετάβλητο»)
@@ -193,8 +198,109 @@ def _qto(f: Any, gid: str, sp: Any, emvado: float, ypsos_arxeiou: float) -> None
     )
 
 
-def grapse(f: Any, domatia: list[Domatio], *, sha_pigis: str, pigi: str, klimaka: float) -> dict[str, list[Any]]:
-    """Προσθέτει τα δωμάτια στο ανοιχτό IFC `f` (νέες οντότητες μόνο). Επιστρέφει όροφο → IfcSpace.
+def _context(f: Any, identifier: str) -> Any:
+    for c in f.by_type("IfcGeometricRepresentationSubContext"):
+        if c.ContextIdentifier == identifier:
+            return c
+    return _context_body(f)
+
+
+def _eikoniko(f: Any, **kw: Any) -> Any:
+    """`IfcVirtualElement` με `PredefinedType` BOUNDARY όπου το σχήμα το έχει (IFC 4.3), αλλιώς χωρίς."""
+    try:
+        return f.create_entity("IfcVirtualElement", PredefinedType="BOUNDARY", **kw)
+    except AttributeError:
+        return f.create_entity("IfcVirtualElement", **kw)
+
+
+def _grapse_grammes(
+    f: Any, grammes: list[GrammiDiaxorismou], xoroi: dict[int, Any], orofoi: dict[str, Any], sha_pigis: str, k: float
+) -> None:
+    """Οι γραμμές διαχωρισμού ως `IfcVirtualElement` + `IfcRelSpaceBoundary` προς τα δωμάτια που χωρίζουν."""
+    axis = _context(f, "Axis")
+    reps: list[Any] = []
+    ana_orofo: dict[str, list[Any]] = {}
+    metritis: dict[str, int] = {}
+    for g in grammes:
+        st = orofoi[g.orofos]
+        metatropi, _ = _metatropi_orofou(st, k)
+        metritis[g.orofos] = metritis.get(g.orofos, 0) + 1
+        aa = metritis[g.orofos]
+        gid = guid(sha_pigis, g.orofos, "diaxorismos", aa)
+        coords = [metatropi(x, y) for x, y in g.geom.coords]
+        kampyli = f.create_entity(
+            "IfcPolyline", Points=[f.create_entity("IfcCartesianPoint", Coordinates=c) for c in coords]
+        )
+        rep = f.create_entity(
+            "IfcShapeRepresentation",
+            ContextOfItems=axis,
+            RepresentationIdentifier="Axis",
+            RepresentationType="Curve2D",
+            Items=[kampyli],
+        )
+        reps.append(rep)
+        ve = _eikoniko(
+            f,
+            GlobalId=gid,
+            Name=f"ΔΙΑΧΩΡΙΣΜΟΣ {g.orofos}-{aa:02d}",
+            Description=f"Γραμμή διαχωρισμού δωματίων ({g.eidos}) από την κάτοψη DWG· όχι τοίχος",
+            ObjectType=OBJECTTYPE_GRAMMIS,
+            ObjectPlacement=f.create_entity(
+                "IfcLocalPlacement",
+                PlacementRelTo=st.ObjectPlacement,
+                RelativePlacement=f.create_entity(
+                    "IfcAxis2Placement3D",
+                    Location=f.create_entity("IfcCartesianPoint", Coordinates=(0.0, 0.0, 0.0)),
+                ),
+            ),
+            Representation=f.create_entity("IfcProductDefinitionShape", Representations=[rep]),
+        )
+        ana_orofo.setdefault(g.orofos, []).append(ve)
+        for d in g.domatia:
+            sp = xoroi.get(id(d))
+            if sp is None:
+                continue
+            f.create_entity(
+                "IfcRelSpaceBoundary",
+                GlobalId=guid(gid, d.arithmos, "boundary"),
+                RelatingSpace=sp,
+                RelatedBuildingElement=ve,
+                ConnectionGeometry=f.create_entity("IfcConnectionCurveGeometry", CurveOnRelatingElement=kampyli),
+                PhysicalOrVirtualBoundary="VIRTUAL",
+                InternalOrExternalBoundary="INTERNAL",
+            )
+    for on, stoixeia in ana_orofo.items():
+        f.create_entity(
+            "IfcRelContainedInSpatialStructure",
+            GlobalId=guid(sha_pigis, on, "diaxorismoi"),
+            Name="ΓΡΑΜΜΕΣ ΔΙΑΧΩΡΙΣΜΟΥ",
+            RelatedElements=stoixeia,
+            RelatingStructure=orofoi[on],
+        )
+    if reps:
+        f.create_entity(
+            "IfcPresentationLayerWithStyle",
+            Name=STROSI_GRAMMON,
+            Description="Γραμμές διαχωρισμού δωματίων (ΔΩΜ-02): κρυφή στρώση, μόνο όρια χώρων",
+            AssignedItems=reps,
+            LayerOn=False,
+            LayerFrozen=False,
+            LayerBlocked=False,
+            LayerStyles=[],
+        )
+
+
+def grapse(
+    f: Any,
+    domatia: list[Domatio],
+    *,
+    sha_pigis: str,
+    pigi: str,
+    klimaka: float,
+    grammes: list[GrammiDiaxorismou] | None = None,
+) -> dict[str, list[Any]]:
+    """Προσθέτει τα δωμάτια (και τις γραμμές διαχωρισμού) στο ανοιχτό IFC `f` (νέες οντότητες μόνο).
+    Επιστρέφει όροφο → IfcSpace.
 
     `klimaka`: μονάδα μήκους του αρχείου σε m. Εμβαδά σε m² (μονάδα εμβαδού του αρχείου), ύψος σε μονάδες μήκους."""
     if any(einai_domatio(s) for s in f.by_type("IfcSpace")):
@@ -209,6 +315,7 @@ def grapse(f: Any, domatia: list[Domatio], *, sha_pigis: str, pigi: str, klimaka
     ana_orofo: dict[str, list[Any]] = {}
     ana_akinito: dict[str, list[Any]] = {}
     reps: list[Any] = []
+    ana_id: dict[int, Any] = {}
     for d in domatia:
         st = orofoi[d.orofos]
         metatropi, z_orofou = _metatropi_orofou(st, k)
@@ -262,12 +369,17 @@ def grapse(f: Any, domatia: list[Domatio], *, sha_pigis: str, pigi: str, klimaka
                 "Κωδικός_ακινήτου": ("IfcIdentifier", d.akinito),
                 "Ετικέτα_DWG": ("IfcLabel", " / ".join(d.etiketes) if d.etiketes else "χωρίς ετικέτα"),
                 "Πηγή_ύψους": ("IfcLabel", d.pigi_ypsous or None),
+                "Πηγή_ονόματος": ("IfcLabel", d.pigi or None),
+                "Πρόταση_ονόματος": ("IfcLabel", d.protasi or None),
+                "Αιτιολόγηση": ("IfcText", d.aitiologia or None),
+                "Έγκριση": ("IfcLabel", d.egkrisi or None),
                 "Πηγή": ("IfcText", pigi),
                 "Κατάσταση": ("IfcLabel", KATASTASI),
             },
             [sp],
         )
         ana_orofo.setdefault(d.orofos, []).append(sp)
+        ana_id[id(d)] = sp
         if d.akinito:
             ana_akinito.setdefault(d.akinito, []).append(sp)
 
@@ -301,4 +413,6 @@ def grapse(f: Any, domatia: list[Domatio], *, sha_pigis: str, pigi: str, klimaka
             LayerBlocked=False,
             LayerStyles=[],
         )
+    if grammes:
+        _grapse_grammes(f, grammes, ana_id, orofoi, sha_pigis, k)
     return ana_orofo

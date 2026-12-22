@@ -48,7 +48,7 @@ from numpy.typing import NDArray
 from ..dedomena3d.stathmes import orofos_tou
 from ..plegma import plegmata as plegmata_ifc
 
-EKDOSI_SXHMATOS = 3
+EKDOSI_SXHMATOS = 4
 PROSARMOGEAS = "pagonis_bim.keluphos 1.0"
 ARXEIO = "keluphos.json"
 ARXEIO_MD = "keluphos.md"
@@ -77,6 +77,8 @@ KODIKOI = (
     "THKE-FETA",
     "THKE-SYMPIPTOUSA",
     "THKE-AKALYPTO-FERON",
+    "THKE-GONIA",
+    "THKE-LAMELA-ARMOS",
     "THKE-AVEVAIO",
 )
 _APAGOREYMENOS_FAKELOS = "public"
@@ -549,12 +551,17 @@ def elegxos(
     voras: tuple[float, float] = (0.0, 1.0),
     oria_xorou: frozenset[str] = frozenset(),
     plakes_exodos: list[dict[str, Any]] | None = None,
+    kampyles_exodos: list[dict[str, Any]] | None = None,
+    lameles_exodos: list[dict[str, Any]] | None = None,
 ) -> tuple[list[dict[str, Any]], dict[str, int]]:
     """Καθαρός έλεγχος πάνω σε τρίγωνα: (ευρήματα χωρίς όνομα / όροφο, μετρητές). ``voras``: TrueNorth (x, y).
 
-    ``oria_xorou``: κλειδιά πλακών με IfcRelSpaceBoundary EXTERNAL· ``plakes_exodos``: γεμίζει με τις πλάκες κελύφους.
+    ``oria_xorou``: κλειδιά πλακών με IfcRelSpaceBoundary EXTERNAL· ``plakes_exodos``: γεμίζει με τις πλάκες κελύφους·
+    ``kampyles_exodos`` / ``lameles_exodos``: γεμίζουν με τις καμπύλες και τις λαμέλες τους (Κ4).
     """
     from .akalypto import akalypto_feron
+    from .gonia import gonies
+    from .kampyli import kampyles
     from .plakes_geometria import plaka_geometria
 
     st = sorted(st, key=lambda s: s.kleidi)
@@ -590,6 +597,13 @@ def elegxos(
     evrimata += [_aveveo(x) for x in aveveoi]
     tri_kel = np.concatenate([x.tri[_kathetoi(x.tri)[0][:, 2] < -0.5] for x in keluphos]) if keluphos else None
     evrimata += akalypto_feron(st, monoseis, voras, tri_kel)
+    evrimata += gonies(st, monoseis, voras)
+    kamp, lam, armoi = kampyles(st, monoseis)
+    evrimata += armoi
+    if kampyles_exodos is not None:
+        kampyles_exodos += kamp
+    if lameles_exodos is not None:
+        lameles_exodos += lam
     evrimata.sort(key=lambda e: (KODIKOI.index(e["kodikos"]), e["global_ids"], e["thesi_m"]))
     metrites = {
         "stoixeia": len(st),
@@ -671,9 +685,22 @@ PROTASEIS = {
     "THKE-SYGKROUSI": "απομάκρυνση της μόνωσης από το στοιχείο που δεν είναι μόνωση, ή διόρθωση πάχους",
     "THKE-FETA": "αύξηση πάχους ή ένωση με όμορο τεμάχιο μόνωσης (λεπτό «φύλλο» κάτω από το ελάχιστο)",
     "THKE-AKALYPTO-FERON": "μόνωση ή πτερύγιο στις ακάλυπτες όψεις φέροντος που βλέπουν έξω (EAE ETICS §10.2.1)",
+    "THKE-GONIA": "συνέχεια μόνωσης στη γωνία: interlocked ολόκληρα και μισά φύλλα, χωρίς κομμάτια (EAE §10.2.1)",
+    "THKE-LAMELA-ARMOS": "γέμισμα με ίδιο υλικό σε όλο το πάχος (αρμός λαμελών σε καμπύλη· EAE §10.2.1: χωρίς αρμό)",
     "THKE-AVEVAIO": "έλεγχος με το χέρι: αν είναι κέλυφος, μόνωση από κάτω ή όρια χώρου (IfcRelSpaceBoundary)",
     "THKE-SYMPIPTOUSA": "αν οι δύο όψεις στο ίδιο επίπεδο είναι ένα στρώμα, ένωση σε ένα στοιχείο",
 }
+
+
+def _gonia_ana_tomea(evrimata: list[dict[str, Any]]) -> dict[str, float]:
+    """Μέτρα ακάλυπτης γωνίας (THKE-GONIA) ανά τομέα προσανατολισμού· όλοι οι τομείς, στρογγυλεμένα στο 1 χιλ."""
+    from .akalypto import TOMEIS
+
+    ap = dict.fromkeys(TOMEIS, 0.0)
+    for e in evrimata:
+        if e["kodikos"] == "THKE-GONIA":
+            ap[e["prosanatolismos"]] += float(e["mikos_m"])
+    return {k: round(v, 3) + 0.0 for k, v in ap.items()}
 
 
 def _synopsi_protaseon(d: dict[str, Any]) -> list[str]:
@@ -701,6 +728,45 @@ def _synopsi_protaseon(d: dict[str, Any]) -> list[str]:
         ogk = f"{sum(ogkoi) * 1e6:.0f}" if ogkoi else "—"
         grammes.append(f"| {k} | {len(ev)} | {emv} | {ogk} | {PROTASEIS[k]} |")
     return grammes
+
+
+def _synopsi_gonias(d: dict[str, Any]) -> list[str]:
+    ana = d["synopsi"].get("gonia_m_ana_tomea", {})
+    if not any(ana.values()):
+        return []
+    return [
+        "",
+        "## Ακάλυπτη γωνία ανά προσανατολισμό (μέτρα)",
+        "",
+        "| " + " | ".join(ana) + " |",
+        "|" + "---|" * len(ana),
+        "| " + " | ".join(f"{v:.2f}" for v in ana.values()) + " |",
+    ]
+
+
+def _kampyles_md(d: dict[str, Any]) -> list[str]:
+    if not d.get("kampyles"):
+        return []
+    g = [
+        "",
+        "## Καμπύλα τμήματα (Κ4)",
+        "",
+        "| # | Υπόστρωμα | R m | Άνοιγμα ° | Πάχος μόνωσης m | Λαμέλες | Βέλος χιλ. (μέγ.) |",
+        "|---|---|---|---|---|---|---|",
+    ]
+    for i, k in enumerate(d["kampyles"]):
+        lm = [x for x in d.get("lameles", []) if x["kampyli"] == i]
+        g.append(
+            f"| {i} | {', '.join(k['global_ids'])} | {k['R_m']:.2f} | {k['anoigma_moires']:.1f} | "
+            f"{k['paxos_monosis_m']:.3f} | "
+            f"{len(lm)} | {max((x['velos_mm'] for x in lm), default=0):.2f} |"
+        )
+    g += [
+        "",
+        "Ανοχή αρμού 2 χιλ.: ανοχή του μοντέλου, όχι τιμή προτύπου· το EAE §10.2.1 ζητά «χωρίς αρμό» και "
+        "αφήνει τον αριθμό του αφρού στον εθνικό κανόνα.",
+    ]
+    return g
 
 
 def se_md(d: dict[str, Any]) -> str:
@@ -731,6 +797,8 @@ def se_md(d: dict[str, Any]) -> str:
                 f"{_keli(e['emvado_m2'])} | {_keli(ogkos)} | {_keli(e['keimeno'])} |"
             )
     grammes += _synopsi_protaseon(d)
+    grammes += _synopsi_gonias(d)
+    grammes += _kampyles_md(d)
     if d["anafores"]:
         grammes += ["", "## Αναφορές", ""] + [f"- {_keli(a)}" for a in d["anafores"]]
     return "\n".join(grammes) + "\n"
@@ -784,7 +852,9 @@ def exagogi(ifc: Path, anatheorisi: str | None = None) -> Apotelesma:
         and r.RelatedBuildingElement.is_a("IfcSlab")
     )
     plakes: list[dict[str, Any]] = []
-    raw, metrites = elegxos(st, voras, oria, plakes)
+    kampyles: list[dict[str, Any]] = []
+    lameles: list[dict[str, Any]] = []
+    raw, metrites = elegxos(st, voras, oria, plakes, kampyles, lameles)
     if not metrites["stoixeia_monosis"]:
         anafores.append("THKE-XORIS-MONOSI: δεν βρέθηκε στοιχείο μόνωσης· ο έλεγχος κενών δεν έγινε")
     evrimata = []
@@ -825,11 +895,14 @@ def exagogi(ifc: Path, anatheorisi: str | None = None) -> Apotelesma:
         "synopsi": {
             **metrites,
             "ana_kodiko": {k: sum(1 for e in evrimata if e["kodikos"] == k) for k in KODIKOI},
+            "gonia_m_ana_tomea": _gonia_ana_tomea(evrimata),
             "sfalmata": sum(1 for e in evrimata if e["varytita"] == "sfalma"),
             "proeidopoiiseis": sum(1 for e in evrimata if e["varytita"] == "proeidopoiisi"),
         },
         "evrimata": evrimata,
         "plakes_keluphous": plakes,
+        "kampyles": kampyles,
+        "lameles": lameles,
         "provoloi_ektos": [
             {
                 "global_id": str(e.GlobalId),

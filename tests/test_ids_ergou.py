@@ -13,6 +13,7 @@ import ifcopenshell.api.project
 import ifcopenshell.api.pset
 import ifcopenshell.api.root
 import ifcopenshell.api.spatial
+import ifcopenshell.api.system
 import ifcopenshell.api.type
 import ifcopenshell.api.unit
 import pytest
@@ -88,6 +89,12 @@ def _ifc(diadromi: Path, *, xoris: frozenset[str] = frozenset()) -> Path:
     if "fotistiko-ip" not in xoris:
         pset(fo, "Pset_ElectricalDeviceCommon", {"IP_Code": "IP65"})
 
+    sif = api.root.create_entity(f, ifc_class="IfcWasteTerminal", name="Σιφώνι", predefined_type="ROOFDRAIN")
+    if "sifonio-systima" not in xoris:
+        syst = api.system.add_system(f, ifc_class="IfcDistributionSystem")
+        syst.PredefinedType = "STORMWATER"
+        api.system.assign_system(f, products=[sif], system=syst)
+
     o = api.root.create_entity(f, ifc_class="IfcBuildingStorey", name="Ισόγειο")
     if "orofos-stathmi" not in xoris:
         o.Elevation = 0.0
@@ -100,9 +107,9 @@ def _apotyxies(tmp_path: Path, **kw: Any) -> dict[str, int]:
     return {p["onoma"][:3]: p["apotyxies"] for p in r.dedomena["prodiagrafes"] if p["apotyxies"]}
 
 
-def test_to_ids_anoigei_kai_exei_endeka_prodiagrafes(tmp_path: Path) -> None:
+def test_to_ids_anoigei_kai_exei_dodeka_prodiagrafes(tmp_path: Path) -> None:
     r = elegxos(_ifc(tmp_path / "m.ifc"), IDS)
-    assert r.dedomena["synopsi"]["prodiagrafes"] == 11
+    assert r.dedomena["synopsi"]["prodiagrafes"] == 12
     assert r.dedomena["pigi_ids"]["ekdosi"] == "1.0"
 
 
@@ -126,6 +133,7 @@ def test_plires_montelo_perna(tmp_path: Path) -> None:
         ("ygieinis-xoros", "D10"),
         ("ygieinis-katastasi", "D10"),
         ("freatio-katastasi", "D11"),
+        ("sifonio-systima", "D12"),
     ],
 )
 def test_elleipsi_kokkinizei_ton_kanona(tmp_path: Path, xoris: str, kodikos: str) -> None:

@@ -1,5 +1,5 @@
 # mypy: disallow-untyped-calls=False
-"""Δωμάτια ως IfcSpace από τοίχους και ετικέτες κάτοψης (ΔΩΜ-01, #262).
+"""Δωμάτια ως IfcSpace από τοίχους και ετικέτες κάτοψης (ΔΩΜ-01, #262· γραμμές διαχωρισμού και ονόματα ΔΩΜ-02, #264).
 
 Ροή: IFC (μόνο ανάγνωση) → τομή τοίχων / κολονών / κουφωμάτων ανά όροφο → κλειστές περιοχές (με γέφυρες στα
 ανοίγματα χωρίς κούφωμα) → ετικέτες της κάτοψης DXF (`A-AREA-IDEN`) → ακίνητο, αρίθμηση ΒΔ→ΝΑ, ύψη από τις πλάκες →
@@ -20,8 +20,18 @@ import ifcopenshell
 from ..symfiliosi import vres_dxf
 from ..symfiliosi.geometria import enosi
 from .anagnosi import diavase_etiketes, diavase_ifc
+from .diaxorismos import (
+    STROSEIS_DIAXORISMOU,
+    STROSEIS_XORISMATOS,
+    GrammiDiaxorismou,
+    Tmima,
+    diavase_tmimata,
+    diaxorise,
+    xorise_dipla,
+)
 from .exodoi import eikona, pinakas_csv, pinakas_md
 from .grafi import apotyposma_nok, grapse
+from .onomata import onomase
 from .perioxes import Domatio, akinito, antistoixise, arithmise, kleistes, ypsi
 
 ARXEIO_ANAFORAS = "domatia.json"
@@ -49,45 +59,81 @@ def _arithmos_orofou(onoma: str) -> int | None:
     return int(onoma) if onoma.isdigit() else None
 
 
+@dataclass
+class Evresi:
+    """Το αποτέλεσμα της εύρεσης δωματίων όλων των ορόφων."""
+
+    domatia: list[Domatio]
+    ana_orofo: list[dict[str, Any]]
+    xoris_katopsi: list[str]
+    geometria: dict[str, tuple[Any, list[Any]]]  # όροφος → (στερεά, γέφυρες)
+    grammes: list[GrammiDiaxorismou] = field(default_factory=list)
+
+
 def vres_domatia(
-    dedomena: Any, kat: dict[int, list[tuple[str, float, float]]]
-) -> tuple[list[Domatio], list[dict[str, Any]], list[str], dict[str, tuple[Any, list[Any]]]]:
+    dedomena: Any,
+    kat: dict[int, list[tuple[str, float, float]]],
+    tmimata: dict[int, list[tuple[str, Tmima]]] | None = None,
+) -> Evresi:
     """Τα δωμάτια όλων των ορόφων που έχουν κάτοψη στο `kat` (αριθμός ορόφου → ετικέτες).
 
-    Επιστρέφει (δωμάτια, αναφορά ανά όροφο, όροφοι χωρίς κάτοψη, όροφος → (στερεά, γέφυρες))."""
+    `tmimata` (αριθμός ορόφου → (στρώση, τμήμα) της κάτοψης): πηγή των γραμμών διαχωρισμού (ΔΩΜ-02). Χωρίς αυτά,
+    τα δωμάτια βγαίνουν μόνο από τα στερεά (όπως στο ΔΩΜ-01)."""
+    tmimata = tmimata or {}
+    diax_s = {s.casefold() for s in STROSEIS_DIAXORISMOU}
+    xor_s = {s.casefold() for s in STROSEIS_XORISMATOS}
     orofoi = sorted(dedomena.orofoi, key=lambda o: o.z)
     plakes = [(p.zmin, p.zmax, p.kato) for p in dedomena.plakes]
-    ola: list[Domatio] = []
-    ana_orofo: list[dict[str, Any]] = []
-    xoris: list[str] = []
-    geometria: dict[str, tuple[Any, list[Any]]] = {}
+    ev = Evresi([], [], [], {})
+    diplo_prin: dict[str, list[Any]] = {}
     for i, o in enumerate(orofoi):
         n = _arithmos_orofou(o.onoma)
         if n is None or n not in kat:
-            xoris.append(o.onoma)
+            ev.xoris_katopsi.append(o.onoma)
             continue
         sterea = dedomena.sterea.get(o.onoma)
         if sterea is None or sterea.is_empty:
-            xoris.append(o.onoma)
+            ev.xoris_katopsi.append(o.onoma)
             continue
-        pr = kleistes(o.onoma, sterea, toixoi=dedomena.toixoi.get(o.onoma))
+        toixoi = dedomena.toixoi.get(o.onoma)
         akin = [(a.kodikos, a.kato) for a in dedomena.akinita if a.orofos == o.onoma]
-        an = antistoixise(pr, kat[n], ktirio=enosi([g for _, g in akin]) if akin else None)
+        ktirio = enosi([g for _, g in akin]) if akin else None
+        tm = tmimata.get(n, [])
+        # χωρίς γραμμές διαχωρισμού (ΔΩΜ-01): για να φανεί ποια δωμάτια με δύο ετικέτες χωρίστηκαν
+        an0 = antistoixise(kleistes(o.onoma, sterea, toixoi=toixoi), kat[n], ktirio=ktirio)
+        diplo_prin[o.onoma] = [d.poly for d in an0.syxonevmena]
+        dx = diaxorise(
+            o.onoma,
+            sterea,
+            toixoi=toixoi,
+            tmimata=[t for s, t in tm if s.casefold() in diax_s],
+            ktirio=ktirio,
+        )
+        an = antistoixise(dx.perigrammata, kat[n], ktirio=ktirio)
+        if an.syxonevmena:
+            dx2 = xorise_dipla(dx, toixoi=toixoi, tmimata=[t for s, t in tm if s.casefold() in xor_s], etiketes=kat[n])
+            if dx2 is not dx:
+                dx = dx2
+                an = antistoixise(dx.perigrammata, kat[n], ktirio=ktirio)
+        pr = dx.perigrammata
         z_ep = orofoi[i + 1].z if i + 1 < len(orofoi) else None
         for d in pr.domatia:
             d.akinito = akinito(d, akin)
             ypsi(d, o.z, z_ep, plakes)
         arithmise(pr.domatia)
         pr.domatia.sort(key=lambda d: d.arithmos)
-        ola.extend(pr.domatia)
-        geometria[o.onoma] = (sterea, pr.gefyres)
-        ana_orofo.append(
+        ev.domatia.extend(pr.domatia)
+        ev.grammes.extend(dx.grammes)
+        ev.geometria[o.onoma] = (sterea, pr.gefyres)
+        ev.ana_orofo.append(
             {
                 "orofos": o.onoma,
                 "stathmi": round(o.z, 3),
                 "domatia": len(pr.domatia),
                 "xoris_etiketa": sum(1 for d in pr.domatia if not d.etiketes),
                 "gefyres": len(pr.gefyres),
+                "grammes_diaxorismou": len(dx.grammes),
+                "mikos_grammon_m": round(sum(g.geom.length for g in dx.grammes), 2),
                 "mikres_perioxes": len(pr.mikra),
                 "xoris_kleisimo": [{"keimeno": k, "x": x, "y": y} for k, x, y in an.xoris_kleisimo],
                 "se_mikres": [{"keimeno": k, "x": x, "y": y} for k, x, y in an.se_mikra],
@@ -95,7 +141,8 @@ def vres_domatia(
                 "etiketes_ektos_ktiriou": an.ektos,
             }
         )
-    return ola, ana_orofo, xoris, geometria
+    onomase(ev.domatia, diplo_prin)
+    return ev
 
 
 def _grapse_arxeio(p: Path, periexomeno: bytes | str, force: bool) -> Path:
@@ -122,9 +169,12 @@ def ektelese(
     nok_prin = apotyposma_nok(f)
     dedomena = diavase_ifc(f, nimata=nimata)
     kat = {n: [(e.keimeno, e.x, e.y) for e in diavase_etiketes(p)] for n, p in dxf.items()}
-    domatia, ana_orofo, xoris, geometria = vres_domatia(dedomena, kat)
-    pigi = f"ΔΩΜ-01: {ifc.name} (sha256 {sha_prin}) + κατόψεις DXF {', '.join(p.name for p in dxf.values())}"
-    grapse(f, domatia, sha_pigis=sha_prin, pigi=pigi, klimaka=dedomena.klimaka)
+    stroseis = (*STROSEIS_DIAXORISMOU, *STROSEIS_XORISMATOS)
+    tmimata = {n: diavase_tmimata(p, stroseis) for n, p in dxf.items()}
+    ev = vres_domatia(dedomena, kat, tmimata)
+    domatia = ev.domatia
+    pigi = f"ΔΩΜ-02: {ifc.name} (sha256 {sha_prin}) + κατόψεις DXF {', '.join(p.name for p in dxf.values())}"
+    grapse(f, domatia, sha_pigis=sha_prin, pigi=pigi, klimaka=dedomena.klimaka, grammes=ev.grammes)
     nok_meta = apotyposma_nok(f)
 
     exodos.mkdir(parents=True, exist_ok=True)
@@ -137,7 +187,7 @@ def ektelese(
         raise RuntimeError("το αρχικό IFC άλλαξε κατά την εκτέλεση· το υποψήφιο δεν είναι αξιόπιστο")
 
     anafora: dict[str, Any] = {
-        "ergasia": "ΔΩΜ-01 (#262)",
+        "ergasia": "ΔΩΜ-02 (#264), πάνω στο ΔΩΜ-01 (#262)",
         "katastasi": "ΥΠΟΨΗΦΙΟ — όχι αναθεώρηση",
         "ifc": ifc.name,
         "sha256_ifc": sha_prin,
@@ -155,18 +205,22 @@ def ektelese(
         },
         "domatia": len(domatia),
         "xoris_etiketa": sum(1 for d in domatia if not d.etiketes),
-        "orofoi": ana_orofo,
-        "paraleiftikan": xoris,
+        "ana_pigi": {k: sum(1 for d in domatia if d.pigi == k) for k in sorted({d.pigi for d in domatia})},
+        "grammes_diaxorismou": len(ev.grammes),
+        "orofoi": ev.ana_orofo,
+        "paraleiftikan": ev.xoris_katopsi,
         "anafores_anagnosis": dedomena.anafores,
     }
     arxeia = [ypopsifio]
     arxeia.append(_grapse_arxeio(exodos / ARXEIO_CSV, pinakas_csv(domatia), force))
     arxeia.append(_grapse_arxeio(exodos / ARXEIO_MD, pinakas_md(domatia, anafora), force))
-    for on, (sterea, gf) in geometria.items():
+    for on, (sterea, gf) in ev.geometria.items():
         n = _arithmos_orofou(on)
         ets = kat[n] if n is not None else []
         dom = [d for d in domatia if d.orofos == on]
-        arxeia.append(_grapse_arxeio(exodos / f"domatia_orofos_{on}.png", eikona(sterea, gf, dom, ets), force))
+        gr = [g.geom for g in ev.grammes if g.orofos == on]
+        png = eikona(sterea, gf, dom, ets, grammes=gr)
+        arxeia.append(_grapse_arxeio(exodos / f"domatia_orofos_{on}.png", png, force))
     anafora["arxeia"] = [p.name for p in arxeia]
     arxeia.append(
         _grapse_arxeio(exodos / ARXEIO_ANAFORAS, json.dumps(anafora, ensure_ascii=False, indent=2) + "\n", force)

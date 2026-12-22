@@ -125,8 +125,12 @@ def ftiaxe(diadromi: Path, stoixeia: list[Orismos]) -> Path:
 
 
 def _kodikoi(a: Any) -> list[tuple[str, str | None]]:
-    # το THKE-AKALYPTO-FERON (#188) ελέγχεται στα δικά του τεστ· τα μικρά μοντέλα εδώ είναι ανοιχτά στον αέρα
-    return [(e["kodikos"], e["onoma"]) for e in a.dedomena["evrimata"] if e["kodikos"] != "THKE-AKALYPTO-FERON"]
+    # τα THKE-AKALYPTO-FERON και THKE-GONIA (#188) ελέγχονται στα δικά τους τεστ· τα μικρά μοντέλα εδώ είναι ανοιχτά
+    return [
+        (e["kodikos"], e["onoma"])
+        for e in a.dedomena["evrimata"]
+        if e["kodikos"] not in ("THKE-AKALYPTO-FERON", "THKE-GONIA")
+    ]
 
 
 def test_tairiazei_monosi() -> None:
@@ -225,7 +229,7 @@ def test_e_sympiptousa_opsi(tmp_path: Path) -> None:
         None,
     )
     a = exagogi(ftiaxe(tmp_path, [plaka, metopo]))
-    ev = [e for e in a.dedomena["evrimata"] if e["kodikos"] != "THKE-AKALYPTO-FERON"]
+    ev = [e for e in a.dedomena["evrimata"] if e["kodikos"] not in ("THKE-AKALYPTO-FERON", "THKE-GONIA")]
     # η θερμοπρόσοψη είναι μέσα στην πλάκα: σύγκρουση (0,05 × 1 × 0,2 m³) και z-fighting
     assert [(e["kodikos"], e["varytita"]) for e in ev] == [
         ("THKE-SYGKROUSI", "sfalma"),
@@ -428,7 +432,7 @@ def test_h_fterygio_toixiou_akalypto(tmp_path: Path) -> None:
     assert [e["onoma"] for e in k] == ["ΤΟΙΧΟΣ_ΕΞ"] and k[0]["varytita"] == "sfalma" and k[0]["klasi"] == "IfcWall"
     assert k[0]["emvado_m2"] == pytest.approx(1.0 * 3.0, abs=0.5)  # η ζώνη 1,00 m δίπλα στη μόνωση
     assert k[0]["pterygio"] is False and k[0]["kampylo"] is False and k[0]["prosanatolismos"] == "N"
-    assert a.dedomena["provoloi_ektos"] == [] and a.dedomena["ekdosi_sxhmatos"] == 3
+    assert a.dedomena["provoloi_ektos"] == [] and a.dedomena["ekdosi_sxhmatos"] == 4
     assert any("THKE-XORIS-TRUENORTH" in x for x in a.dedomena["anafores"])
     assert epikyrosi(a.dedomena) == []
 

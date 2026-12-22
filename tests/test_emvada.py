@@ -184,3 +184,16 @@ def test_zoni_idioktisias_elliniko_akinito() -> None:
     for t in ("ΑΚΙΝΗΤΟ", "Ακίνητο", " ακινητο ", "AKINITO", "akinito"):
         assert zoni_idioktisias(SimpleNamespace(ObjectType=t, LongName=None))
     assert not zoni_idioktisias(SimpleNamespace(ObjectType="ΑΚΙΝΗΤΑ", LongName="Χώρος"))
+
+
+def test_domatia_den_metroun(tmp_path: Path) -> None:
+    """ΔΩΜ-02: τα δωμάτια (IfcSpace «ΔΩΜΑΤΙΟ») δεν είναι ακίνητα· τα εμβαδά τα αγνοούν."""
+    a = ftiaxe(tmp_path / "a.ifc")
+    f = ifcopenshell.open(str(a))
+    d = ifcopenshell.api.root.create_entity(f, ifc_class="IfcSpace", name="Α1-01")
+    d.ObjectType = "ΔΩΜΑΤΙΟ"
+    q = ifcopenshell.api.pset.add_qto(f, product=d, name="Qto_SpaceBaseQuantities")
+    ifcopenshell.api.pset.edit_qto(f, qto=q, properties={"NetFloorArea": 99.0})
+    b = tmp_path / "b.ifc"
+    f.write(str(b))
+    assert sorted(x["onoma"] for x in exagogi(b).dedomena["xoroi"]) == ["Χ1", "Χ2", "Χ3"]

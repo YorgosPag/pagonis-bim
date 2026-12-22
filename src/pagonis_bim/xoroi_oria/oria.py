@@ -211,7 +211,24 @@ def _eikonika(
             anoikto = koino if xt is None else koino.difference(xt)
             if float(anoikto.length) < ELAXISTO_ANOIKTO_M:
                 continue
+            ve = _eikoniko_stoixeio(f, a.ifxos, b.ifxos)
             for p, q in ((a, b), (b, a)):
-                _rel(f, p.ifxos, None, "VIRTUAL", "INTERNAL", str(q.ifxos.GlobalId))
-                ap.append(_eggrafi(p.ifxos, None, "VIRTUAL", "INTERNAL") | {"geitonikos_xoros": str(q.ifxos.GlobalId)})
+                _rel(f, p.ifxos, ve, "VIRTUAL", "INTERNAL", str(q.ifxos.GlobalId))
+                ap.append(_eggrafi(p.ifxos, ve, "VIRTUAL", "INTERNAL") | {"geitonikos_xoros": str(q.ifxos.GlobalId)})
     return ap
+
+
+def _eikoniko_stoixeio(f: Any, a: Any, b: Any) -> Any:
+    """Ένα IfcVirtualElement ανά ζεύγος χώρων (IFC4: υποχρεωτικό στο RelatedBuildingElement των VIRTUAL ορίων),
+    σταθερό GlobalId από τα δύο GlobalId ταξινομημένα, περιεχόμενο στον όροφο του χώρου."""
+    g1, g2 = sorted((str(a.GlobalId), str(b.GlobalId)))
+    ve = f.create_entity("IfcVirtualElement", GlobalId=guid(g1, g2, "virtual"), Name="Εικονικό όριο χώρων")
+    orofos = uel.get_aggregate(a) or uel.get_aggregate(b) or uel.get_container(a) or uel.get_container(b)
+    if orofos is not None:
+        f.create_entity(
+            "IfcRelContainedInSpatialStructure",
+            GlobalId=guid(g1, g2, "virtual/rel"),
+            RelatedElements=[ve],
+            RelatingStructure=orofos,
+        )
+    return ve

@@ -9,6 +9,7 @@ from typing import Any
 
 import ifcopenshell
 import ifcopenshell.api
+import ifcopenshell.validate
 import numpy as np
 import pytest
 
@@ -42,6 +43,7 @@ def _ifc(tmp: Path) -> Path:
     ctx = api.run("context.add_context", f, context_type="Model")
     body = api.run("context.add_context", f, context_type="Model", context_identifier="Body",
                    target_view="MODEL_VIEW", parent=ctx)  # fmt: skip
+    orofos = api.run("root.create_entity", f, ifc_class="IfcBuildingStorey", name="Ο1")
     k = lambda *a, **kw: _kouti(api, f, body, *a, **kw)  # noqa: E731
     k("IfcSpace", "Α", 0, 4, 0, 3, 0, 2.8)
     k("IfcSpace", "Β", 4.3, 7, 0, 3, 0, 2.8)
@@ -54,6 +56,7 @@ def _ifc(tmp: Path) -> Path:
     k("IfcSlab", "Δάπεδο", -0.3, 4.3, -0.3, 3.3, -0.2, 0)
     k("IfcSlab", "Οροφή", -0.3, 4.3, -0.3, 3.3, 2.8, 3.0)
     k("IfcWall", "Μακρινός", 20, 21, 20, 21, 0, 2.8, ektos=True)
+    api.run("aggregate.assign_object", f, products=f.by_type("IfcSpace"), relating_object=orofos)
     p = tmp / "m.ifc"
     f.write(str(p))
     return p
@@ -88,12 +91,20 @@ def test_oria_xoron(tmp_path: Path) -> None:
         ]
     )
     assert ("Τ-εσωτ", "PHYSICAL", "INTERNAL") in _oria(f, "Β")
-    assert ("-", "VIRTUAL", "INTERNAL") in _oria(f, "Β")
-    assert ("-", "VIRTUAL", "INTERNAL") in _oria(f, "Γ")
+    assert ("Εικονικό όριο χώρων", "VIRTUAL", "INTERNAL") in _oria(f, "Β")
+    assert ("Εικονικό όριο χώρων", "VIRTUAL", "INTERNAL") in _oria(f, "Γ")
     assert not any(o[1] == "VIRTUAL" for o in _oria(f, "Α"))  # Α–Β χωρίζονται με τοίχο
     assert all(o[0] != "Μακρινός" for x in "ΑΒΓ" for o in _oria(f, x))
     assert any("XOR-ORIO-ADIORISTO" in e for e in ap.eurimata)
     assert (tmp_path / "a.json").is_file()
+    # IFC4: RelatedBuildingElement υποχρεωτικό· VIRTUAL ⇒ IfcVirtualElement, ένα ανά ζεύγος, μέσα στον όροφο
+    ve = f.by_type("IfcVirtualElement")
+    assert len(ve) == 1
+    assert ve[0].ContainedInStructure[0].RelatingStructure.Name == "Ο1"
+    assert all(r.RelatedBuildingElement is not None for r in f.by_type("IfcRelSpaceBoundary1stLevel"))
+    log = ifcopenshell.validate.json_logger()
+    ifcopenshell.validate.validate(f, log)
+    assert not [x["message"] for x in log.statements if x.get("level") == "ERROR"]
 
 
 def test_ntetermin_kai_eisodos_ametavliti(tmp_path: Path) -> None:

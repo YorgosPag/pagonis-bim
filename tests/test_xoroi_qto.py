@@ -9,6 +9,7 @@ from pathlib import Path
 import ifcopenshell
 import ifcopenshell.api
 import ifcopenshell.util.element as uel
+import ifcopenshell.validate
 import numpy as np
 import pytest
 
@@ -91,6 +92,9 @@ def test_grapse_timis(tmp_path: Path) -> None:
     ap = grapse(p, tmp_path / "o.ifc", tmp_path / "a.json")
     assert [x["katastasi"] for x in ap.xoroi] == ["ΓΡΑΦΗΚΕ", "ΓΡΑΦΗΚΕ"]
     f = ifcopenshell.open(str(tmp_path / "o.ifc"))
+    log = ifcopenshell.validate.json_logger()
+    ifcopenshell.validate.validate(f, log)
+    assert not [x["message"] for x in log.statements if x.get("level") == "ERROR"]
     q = {s.Name: uel.get_psets(s, qtos_only=True)[QTO] for s in f.by_type("IfcSpace")}
     assert q["Α"]["NetFloorArea"] == pytest.approx(12.0, abs=1e-4)
     assert q["Α"]["GrossFloorArea"] == pytest.approx(12.0, abs=1e-4)

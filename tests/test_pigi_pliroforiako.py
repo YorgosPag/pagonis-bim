@@ -72,7 +72,7 @@ def test_kanonikes_listes_xoris_ea_etics() -> None:
     assert frozenset({"tee.gr", "www.tee.gr", "web.tee.gr"}) == pigi.EGKEKRIMENOI_FOREIS
     assert frozenset({"www.ea-etics.com", "ea-etics.com"}) == pigi.PLIROFORIAKOI_EKDOTES
     assert not pigi.PLIROFORIAKOI_EKDOTES & pigi.EGKEKRIMENES_PIGES
-    assert pigi.epitreptoi_keimenou("kanonistiko") == pigi.EGKEKRIMENOI_FOREIS
+    assert pigi.epitreptoi_keimenou("kanonistiko") == pigi.EGKEKRIMENES_PIGES
     assert elegxos.lipsi_diktyou.__defaults__ == (pigi.EGKEKRIMENES_PIGES,)
 
 

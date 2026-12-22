@@ -43,3 +43,14 @@ def qr_l_s(psi_timi: float, f_m2: float, r_l_s_ha: float | None = None) -> float
 def elaxisti_klisi_pct(dn_mm: int) -> float:
     """Ελάχιστη κλίση όμβριου μέσα σε κτίριο (πίνακας 6)· ``KeyError`` για DN έξω από 100/125/150."""
     return float(totee()["elaxisti_klisi_ombrion_mesa_kt"]["timi"][str(dn_mm)])
+
+
+def elaxisti_ed_mm(qr: float, klisi: str) -> int:
+    """Η μικρότερη ΕΔ του πίνακα 19 που αντέχει την Qr (l/s) για κλίση ``"1:50"``, ``"1:66.7"`` ή ``"1:100"``.
+
+    ``ValueError`` όταν η Qr ξεπερνά τη μεγαλύτερη ΕΔ του πίνακα (300).
+    """
+    for ed, epitrepti in totee()["pinakas_19"]["timi"][klisi].items():
+        if qr <= float(epitrepti) + 1e-9:
+            return int(ed)
+    raise ValueError(f"Qr = {qr} l/s ξεπερνά τον πίνακα 19 (ΤΟΤΕΕ 2412/86, σελ. 97)")

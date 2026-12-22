@@ -1,0 +1,73 @@
+"""ΣΚΑΛ-01: κανονισμός σκαλιών και λύτης ευθέος σκέλους."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pytest
+
+from pagonis_bim.cli import main
+from pagonis_bim.skalia import KANONES, Skalopati, elegxos, lyse
+
+
+def test_elegxos_entaxei() -> None:
+    assert elegxos([Skalopati(0.17, 0.29, 0.08)]) == []
+
+
+def test_elegxos_parabaseis() -> None:
+    ev = elegxos([Skalopati(0.20, 0.20, 0.05, 2.0)])
+    assert {e.kanonas for e in ev} == {"ypsos", "patima", "esoteriko", "eleftheros_ypsos"}
+
+
+def test_elegxos_dipli_synolo() -> None:
+    assert [e.kanonas for e in elegxos([Skalopati(0.14, 0.25)])] == ["2Y+P"]
+
+
+def test_lysi_xoraei() -> None:
+    ly = lyse(ypsos_orofou=2.97, mikos=5.0, platos=0.9)
+    d = ly.diataxi
+    assert d is not None
+    assert d.rixtia * d.ypsos == pytest.approx(2.97)
+    assert elegxos(list(d.skalia)) == []
+    assert d.mikos_skalas <= 5.0
+    assert ly.eidopoiisi is None
+
+
+def test_lysi_oxi_se_mikro_perigramma() -> None:
+    ly = lyse(ypsos_orofou=2.97, mikos=2.0, platos=0.9)
+    assert ly.diataxi is None
+    assert ly.ypologismeno_mikos_elaxisto is not None
+    assert ly.ypologismeno_mikos_elaxisto > 2.0
+    assert ly.eidopoiisi is not None
+    assert "δεν χωράει" in ly.eidopoiisi
+
+
+def test_lysi_stenos_platos() -> None:
+    ly = lyse(ypsos_orofou=2.97, mikos=5.0, platos=0.5)
+    assert ly.diataxi is None
+    assert ly.eidopoiisi is not None
+    assert str(KANONES.platos_min) in ly.eidopoiisi
+
+
+def test_lysi_adynato_ypsos() -> None:
+    assert lyse(ypsos_orofou=0.05, mikos=5.0, platos=0.9).diataxi is None
+
+
+def test_lysi_arnitika() -> None:
+    with pytest.raises(ValueError, match="θετικά"):
+        lyse(ypsos_orofou=0, mikos=5.0, platos=0.9)
+
+
+def test_entoli(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    anafora = tmp_path / "a.json"
+    assert (
+        main(["skalia-diataxi", "--ypsos", "2.97", "--mikos", "5", "--platos", "0.9", "--anafora", str(anafora)]) == 0
+    )
+    assert "ρίχτια" in capsys.readouterr().out
+    assert json.loads(anafora.read_text(encoding="utf-8"))["lysi"]["rixtia"] > 0
+    assert (
+        main(["skalia-diataxi", "--ypsos", "2.97", "--mikos", "5", "--platos", "0.9", "--anafora", str(anafora)]) == 2
+    )
+    assert main(["skalia-diataxi", "--ypsos", "2.97", "--mikos", "2", "--platos", "0.9"]) == 1
+    assert main(["skalia-diataxi", "--ypsos", "-1", "--mikos", "2", "--platos", "0.9"]) == 2

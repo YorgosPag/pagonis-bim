@@ -233,14 +233,17 @@ def arithmise(domatia: list[Domatio]) -> None:
 
 def ypsi(d: Domatio, z_orofou: float, z_epomenou: float | None, plakes: list[tuple[float, float, Any]]) -> None:
     """Δάπεδο = πάνω παρειά της πλάκας κάτω από το δωμάτιο (±ANOXI_DAPEDOU από τη στάθμη), αλλιώς η στάθμη.
-    Οροφή = κάτω παρειά της πρώτης πλάκας από πάνω που καλύπτει το δωμάτιο, αλλιώς η στάθμη του επόμενου ορόφου.
+    Οροφή = κάτω παρειά της πρώτης πλάκας από πάνω που καλύπτει το δωμάτιο, μόνο ως τη στάθμη του επόμενου ορόφου
+    (±ANOXI_DAPEDOU)· αλλιώς η στάθμη του επόμενου ορόφου, ώστε φρεάτια (ασανσέρ, κλιμακοστάσιο) χωρίς πλάκα
+    να μη διασχίζουν τους πάνω ορόφους.
 
     `plakes`: (zmin, zmax, αποτύπωμα)."""
     s = d.poly.representative_point()
     pano = [(zmin, zmax) for zmin, zmax, g in plakes if g.covers(s)]
     dapeda = [zmax for _, zmax in pano if abs(zmax - z_orofou) <= ANOXI_DAPEDOU]
     d.dapedo = max(dapeda) if dapeda else z_orofou
-    orofes = [zmin for zmin, _ in pano if zmin > d.dapedo + ELAX_YPSOS]
+    orio = None if z_epomenou is None else z_epomenou + ANOXI_DAPEDOU
+    orofes = [zmin for zmin, _ in pano if zmin > d.dapedo + ELAX_YPSOS and (orio is None or zmin <= orio)]
     if orofes:
         d.orofi, d.pigi_ypsous = min(orofes), "πλάκα"
     elif z_epomenou is not None:

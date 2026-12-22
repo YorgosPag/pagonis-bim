@@ -209,6 +209,10 @@ def test_akinito_arithmisi_ypsi() -> None:
     d = pe.Domatio("01", box(20, 20, 21, 21))
     pe.ypsi(d, 3.0, 6.0, plakes)
     assert (d.dapedo, d.orofi, d.pigi_ypsous) == (3.0, 6.0, "στάθμη επόμενου ορόφου")
+    # φρεάτιο: η μόνη πλάκα από πάνω είναι πολλούς ορόφους ψηλότερα → μένει στον όροφό του
+    d = pe.Domatio("01", box(1, 1, 2, 2))
+    pe.ypsi(d, 3.0, 6.0, [(2.8, 3.0, box(0, 0, 3, 3)), (20.8, 21.0, box(0, 0, 3, 3))])
+    assert (d.orofi, d.pigi_ypsous) == (6.0, "στάθμη επόμενου ορόφου")
     pe.ypsi(d, 3.0, None, [])
     assert d.orofi == 6.0 and d.pigi_ypsous.startswith("χωρίς πλάκα")
 

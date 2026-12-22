@@ -273,6 +273,14 @@ def test_grapse_xoris_allagi_nok() -> None:
     assert abs(q["Qto_SpaceBaseQuantities"]["NetFloorArea"] - 4.7 * 7.6) < 1e-6
     assert abs(q["Qto_SpaceBaseQuantities"]["Height"] - 2.8) < 1e-6
     assert q["PGH_Δωμάτιο"]["Κωδικός_ακινήτου"] == "Α1"
+    assert {k: v for k, v in q["Pset_SpaceCommon"].items() if k != "id"} == {
+        "Reference": "Α1-01",
+        "Category": "ΔΙΑΜΟΝΗ",
+        "IsExternal": False,
+    }
+    assert abs(q["Qto_SpaceBaseQuantities"]["NetPerimeter"] - 2 * (4.7 + 7.6)) < 1e-3
+    assert abs(q["Qto_SpaceBaseQuantities"]["NetVolume"] - 4.7 * 7.6 * 2.8) < 1e-3
+    assert uel.get_psets(ana["01"][1])["Pset_SpaceCommon"]["Category"] == "ΛΟΙΠΑ"
     rep = sp.Representation.Representations[0]
     assert rep.RepresentationType == "SweptSolid" and abs(rep.Items[0].Depth - 2.8) < 1e-6
     zones = [z for z in f.by_type("IfcZone") if z.ObjectType == OBJECTTYPE_ZONIS]

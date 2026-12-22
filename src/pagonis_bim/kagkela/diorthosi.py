@@ -59,6 +59,7 @@ from .elegxos import (
     _meri,
 )
 from .elegxos import elegxos as kagkela_elegxos
+from .kampti import kopse_kampti
 
 PROSARMOGEAS = "pagonis_bim.kagkela.diorthosi 1.1"
 KENO_STOXOS_M = KENO_KATO_STOXOS_M  # ΚΑΓ-01: ενιαία τιμή στόχος 4 εκ. (απόφαση συντονιστή 21/12/2026)
@@ -82,6 +83,7 @@ class _Meros:
     eidos: str = "MEMBER"
     object_type: str | None = None
     allagi: str | None = None
+    omada: int | None = None  # ΚΑΤ-01 Κ2β: τμήματα της ίδιας καμπτής ράβδου μετακινούνται μαζί
 
 
 @dataclass
@@ -159,30 +161,33 @@ def _onomasia(meri: list[_Meros], kato: _Meros, koupasti: _Meros) -> None:
 
 def _metakinisi(meri: list[_Meros], kato: _Meros, dz_m: float, kl_m: float) -> str | None:
     """Μετακινεί την κάτω ράβδο κατά dz και τις άκρες όσων την ακουμπούν· αλλιώς η αιτία (χωρίς αλλαγή)."""
-    kz = kato.k
+    omada = [me for me in meri if kato.omada is not None and me.omada == kato.omada] or [kato]
     allages: list[tuple[_Meros, str]] = []
-    for me in meri:
-        if me is kato:
-            continue
-        q = me.k
-        if q.kalyma.distance(kz.kalyma) > _EPAFI_M:
-            continue
-        if abs(q.zmin - kz.zmax) <= _EPAFI_M:  # πατά πάνω της (κάγκελο): η κάτω άκρη ακολουθεί
-            if q.zmax - (q.zmin + dz_m) < _ELAXISTO_M:
-                return "SYGKROUSI"
-            allages.append((me, "kato_akri"))
-        elif abs(q.zmax - kz.zmin) <= _EPAFI_M:  # τη στηρίζει από κάτω: η πάνω άκρη ακολουθεί
-            if (q.zmax + dz_m) - q.zmin < _ELAXISTO_M:
-                return "SYGKROUSI"
-            allages.append((me, "pano_akri"))
-        else:
-            apo_pano = q.zmin >= kz.zmax and kz.zmax + dz_m > q.zmin - _EPAFI_M  # χτυπά το επόμενο μέρος από πάνω
-            apo_kato = q.zmax <= kz.zmin and kz.zmin + dz_m < q.zmax + _EPAFI_M  # ή από κάτω
-            if apo_pano or apo_kato:
-                return "SYGKROUSI"
+    for kt in omada:  # καμπτή ράβδος: όλα τα τμήματά της μετακινούνται μαζί
+        kz = kt.k
+        for me in meri:
+            if any(me is x for x in omada) or any(me is x[0] for x in allages):
+                continue
+            q = me.k
+            if q.kalyma.distance(kz.kalyma) > _EPAFI_M:
+                continue
+            if abs(q.zmin - kz.zmax) <= _EPAFI_M:  # πατά πάνω της (κάγκελο): η κάτω άκρη ακολουθεί
+                if q.zmax - (q.zmin + dz_m) < _ELAXISTO_M:
+                    return "SYGKROUSI"
+                allages.append((me, "kato_akri"))
+            elif abs(q.zmax - kz.zmin) <= _EPAFI_M:  # τη στηρίζει από κάτω: η πάνω άκρη ακολουθεί
+                if (q.zmax + dz_m) - q.zmin < _ELAXISTO_M:
+                    return "SYGKROUSI"
+                allages.append((me, "pano_akri"))
+            else:
+                apo_pano = q.zmin >= kz.zmax and kz.zmax + dz_m > q.zmin - _EPAFI_M  # χτυπά το επόμενο από πάνω
+                apo_kato = q.zmax <= kz.zmin and kz.zmin + dz_m < q.zmax + _EPAFI_M  # ή από κάτω
+                if apo_pano or apo_kato:
+                    return "SYGKROUSI"
     dz = dz_m / kl_m
-    kato.simeia[:, 2] += dz
-    kato.allagi = "metakinisi"
+    for kt in omada:
+        kt.simeia[:, 2] += dz
+        kt.allagi = "metakinisi"
     for me, allagi in allages:
         # οι κορυφές της άκρης που ακουμπά (τοπικό z = κόσμου z, βλ. _pinakas)
         z = me.simeia[:, 2]
@@ -360,16 +365,13 @@ def _kagkelo(r: Any, aktines: _Aktines, kl_m: float, keno: float) -> tuple[dict[
     if m is None:
         g["aitia"] = "OXI-KATAKORYFO"
         return g, None
-    meri = _xorise(fs, m, kl_m)
+    meri, anafores = _kopse_kampti(_xorise(fs, m, kl_m), m, kl_m)
     oriz = [me for me in meri if me.k.eidos == "orizontio"]
     if len(meri) < 2 or len(oriz) < 2:
         g["aitia"] = "ENIAIO"
         return g, None
-    kampti = [me for me in oriz if me.k.platos > _KAMPTI_PLATOS_M]
-    if kampti:  # ΚΑΤ-01 Κ2α: μόνο αναφορά, η κοπή τους δεν γίνεται εδώ (ποτέ εικασία)
-        g["anafores"] = sorted(
-            f"KAG-RAVDOS-KAMPTI: z={me.k.zmin:.3f} μήκος {me.k.mikos:.3f} πλάτος {me.k.platos:.3f} μ." for me in kampti
-        )
+    if anafores:
+        g["anafores"] = sorted(anafores)
     kato = min(oriz, key=lambda me: (me.k.zmin, -me.k.mikos))
     koupasti = max(oriz, key=lambda me: (me.k.zmax, me.k.mikos))
     epif = _epifaneies(aktines, kato.k)
@@ -394,6 +396,27 @@ def _kagkelo(r: Any, aktines: _Aktines, kl_m: float, keno: float) -> tuple[dict[
     g["dz_m"] = round(dz, 3) + 0.0
     g["kato_ravdos_z_meta_m"] = round(kato.k.zmin + dz, 3) + 0.0
     return g, _Sxedio(r, g, sr, fs, m, meri, entos=False)
+
+
+def _kopse_kampti(meri: list[_Meros], m: NDArray[np.float64], kl_m: float) -> tuple[list[_Meros], list[str]]:
+    """ΚΑΤ-01 Κ2β: οι καμπτές οριζόντιες ράβδοι (πλάτος > 10 εκ.) κόβονται φάλτσα στις γωνίες τους σε τμήματα."""
+    nea: list[_Meros] = []
+    anafores: list[str] = []
+    for me in meri:
+        if me.k.eidos != "orizontio" or me.k.platos <= _KAMPTI_PLATOS_M:
+            nea.append(me)
+            continue
+        res = kopse_kampti(_kosmos(me.simeia, m, kl_m), me.tri)
+        perigrafi = f"z={me.k.zmin:.3f} μήκος {me.k.mikos:.3f} πλάτος {me.k.platos:.3f} μ."
+        if isinstance(res, str):  # τόξο ή κάτι που δεν αναγνωρίζεται: μόνο αναφορά, ποτέ εικασία
+            anafores.append(f"KAG-RAVDOS-{res}: {perigrafi}")
+            nea.append(me)
+            continue
+        omada = len(nea)  # ο δείκτης του πρώτου τμήματος ονομάζει την ομάδα
+        for pts, tri in res:
+            nea.append(_Meros(simeia=_apo_kosmo(pts, m, kl_m), tri=tri, k=_katataxi(pts), omada=omada))
+        anafores.append(f"KAG-RAVDOS-KOPIKE: {perigrafi} σε {len(res)} τμήματα")
+    return nea, anafores
 
 
 def _apo_kosmo(w: NDArray[np.float64], m: NDArray[np.float64], kl_m: float) -> NDArray[np.float64]:

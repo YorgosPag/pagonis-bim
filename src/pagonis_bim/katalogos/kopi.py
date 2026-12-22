@@ -41,6 +41,7 @@ from ..plegma import plegmata as plegmata_ifc
 PROSARMOGEAS = "pagonis_bim.katalogos.kopi 1.0"
 ARXEIO = "katalogos_kopis.json"
 _APAGOREYMENOS_FAKELOS = "public"
+_KAMPTI_PLATOS_M = 0.10
 STILES: tuple[str, ...] = (
     "orofos",
     "kommati",
@@ -173,6 +174,12 @@ def _diastaseis(v: np.ndarray) -> tuple[int, int, int, tuple[float, float]]:
     return round(mikos * 1000), round(platos * 1000), round(paxos * 1000), akra
 
 
+def _kampti(v: np.ndarray) -> bool:
+    """ΚΑΤ-01 Κ2α: οριζόντια ράβδος (μέλος) με πλάτος κάτοψης > 10 εκ. = καμπτή (Γ, Π, τόξο)."""
+    a, b, _ = _orthogonio(_kyrto(v[:, :2]))
+    return b > _KAMPTI_PLATOS_M and a >= float(np.ptp(v[:, 2]))
+
+
 def _yliko(el: Any) -> str:
     m = uel.get_material(el, should_skip_usage=True)
     if m is None:
@@ -237,6 +244,9 @@ def exagogi(ifc: Path, anatheorisi: str | None = None) -> Apotelesma:
             continue
         o = orofos_tou(el)
         thesi = (seira_orofon.get(o.GlobalId, len(seira_orofon)), str(o.Name or o.GlobalId)) if o else (1 << 30, "")
+        if katigoria == "kagkelo" and el.is_a("IfcMember") and _kampti(v):
+            anafores.append(f"KOPI-RAVDOS-KAMPTI: {el.GlobalId} ({el.Name}) καμπτή ράβδος, χωρίς γραμμή κοπής")
+            continue
         mikos, platos, paxos, akra = _diastaseis(v)
         kleidi = (thesi, katigoria, _typos(el), _yliko(el), mikos, platos, paxos, akra)
         omades[kleidi].append(str(el.GlobalId))

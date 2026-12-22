@@ -8,7 +8,18 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from ..skalia import KANONES, PIGI, Perigramma, diavase_perigramma, grapse_dxf, lyse, lyse_gamma, topothetise
+from ..skalia import (
+    KANONES,
+    PIGI,
+    Perigramma,
+    diavase_perigramma,
+    grapse_dxf,
+    kagkelo,
+    lyse,
+    lyse_gamma,
+    prosthes_dxf,
+    topothetise,
+)
 
 ONOMA = "skalia-diataxi"
 PERIGRAFI = "διάταξη σκαλιών μέσα σε δοσμένο περίγραμμα σκάλας κατά Κτιριοδομικό 2023 (ΣΚΑΛ-01)"
@@ -27,6 +38,11 @@ def parser(sub: Any) -> argparse.ArgumentParser:
         choices=("euthy", "gamma"),
         default="euthy",
         help="euthy = ένα ευθύ σκέλος (προεπιλογή)· gamma = σκάλα Γ με πλατύσκαλο μέσα σε πολύγωνο Γ (θέλει --dxf)",
+    )
+    p.add_argument(
+        "--kagkelo",
+        choices=("aristera", "dexia", "kai-oi-dyo"),
+        help="ορθοστάτες κάγκελου (Κ-107) στη σκάλα Γ: πλευρά ως προς τη φορά ανόδου (θέλει --dxf-protasi)",
     )
     p.add_argument("--dxf-protasi", help="γράφει ΝΕΟ DXF πρότασης με τα πατήματα (θέλει --dxf· το αρχικό δεν αλλάζει)")
     p.add_argument("--anafora", help="γράφει την αναφορά JSON σε αυτό το αρχείο")
@@ -52,6 +68,7 @@ def trexe(a: argparse.Namespace) -> int:
             )
         if a.dxf_protasi and Path(a.dxf_protasi).exists() and not a.force:
             raise ValueError(f"το DXF πρότασης υπάρχει ήδη: {a.dxf_protasi} (--force για αντικατάσταση)")
+        _elegxos_kagkelo(a)
         if a.schima == "gamma":
             if perigramma is None:
                 raise ValueError("το --schima gamma θέλει --dxf και --stroma")
@@ -118,6 +135,11 @@ def trexe(a: argparse.Namespace) -> int:
     return 0
 
 
+def _elegxos_kagkelo(a: argparse.Namespace) -> None:
+    if a.kagkelo and (a.schima != "gamma" or not a.dxf_protasi):
+        raise ValueError("το --kagkelo θέλει --schima gamma και --dxf-protasi")
+
+
 def _trexe_gamma(a: argparse.Namespace, perigramma: Perigramma) -> int:
     """Σκάλα Γ με πλατύσκαλο (φάση 5): ίδια αναφορά και DXF πρότασης με το ευθύ σκέλος, και για τα δύο σκέλη."""
     lysi = lyse_gamma(perigramma, a.ypsos)
@@ -163,6 +185,17 @@ def _trexe_gamma(a: argparse.Namespace, perigramma: Perigramma) -> int:
         return 1
     if a.dxf_protasi:
         grapse_dxf(Path(a.dxf_protasi), perigramma, list(d.patimata), a.monada)
+    if a.kagkelo:
+        pleures = ("aristera", "dexia") if a.kagkelo == "kai-oi-dyo" else (a.kagkelo,)
+        stuloi = kagkelo(list(d.patimata), plateia={d.k1}, pleures=pleures)
+        anafora["kagkelo"] = [
+            {"patima": s.patima, "pleura": s.pleura, "thesi": [round(c, 4) for c in s.thesi], "stirixi": s.stirixi}
+            for s in stuloi
+        ]
+        if a.dxf_protasi:
+            prosthes_dxf(Path(a.dxf_protasi), stuloi, 0.05, a.monada)
+        if a.anafora:
+            Path(a.anafora).write_text(json.dumps(anafora, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(
         f"{d.rixtia} ρίχτια ({d.k1} + πλατύσκαλο + {d.k2}) × {d.ypsos * 100:.2f} cm · πάτημα {d.patima * 100:.2f} cm · "
         f"2Υ+Π {(2 * d.ypsos + d.patima) * 100:.1f} cm · "

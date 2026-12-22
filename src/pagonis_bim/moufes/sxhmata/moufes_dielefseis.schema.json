@@ -1,0 +1,167 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "moufes-dielefseis: διελεύσεις σωληνώσεων ανά κομμάτι (ΜΟΥΦ-01, #249, #85)",
+ "type": "object",
+ "additionalProperties": false,
+ "required": ["ekdosi_sxhmatos", "prosarmogeas", "pigi_ifc", "parametroi", "orofoi", "kommatia", "dielefseis", "anoigmata", "sxares", "euremata", "parakampsi", "synolo"],
+ "$defs": {
+  "thesi": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3},
+  "gid": {"type": ["string", "null"]},
+  "eurima": {
+   "type": "object",
+   "required": ["ar", "kodikos", "varytita", "stoixeia", "onomata", "orofos", "thesi", "perigrafi"],
+   "properties": {
+    "ar": {"type": "integer", "minimum": 1},
+    "kodikos": {"type": "string", "pattern": "^ΜΟΥΦ-Ε"},
+    "varytita": {"enum": ["sfalma", "proeidopoiisi"]},
+    "stoixeia": {"type": "array", "items": {"type": "string"}, "minItems": 1},
+    "onomata": {"type": "array", "items": {"type": "string"}},
+    "orofos": {"type": "string"},
+    "thesi": {"$ref": "#/$defs/thesi"},
+    "perigrafi": {"type": "string", "minLength": 1}
+   }
+  }
+ },
+ "properties": {
+  "ekdosi_sxhmatos": {"const": 1},
+  "prosarmogeas": {"type": "string"},
+  "pigi_ifc": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": ["arxeio", "bytes", "md5", "sha256", "sxhma", "anatheorisi"],
+   "properties": {
+    "arxeio": {"type": "string"},
+    "bytes": {"type": "integer"},
+    "md5": {"type": "string", "pattern": "^[0-9a-f]{32}$"},
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "sxhma": {"type": "string"},
+    "anatheorisi": {"type": ["string", "null"]}
+   }
+  },
+  "parametroi": {
+   "type": "object",
+   "additionalProperties": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["timi", "pigi"],
+    "properties": {"timi": {}, "pigi": {"type": "string", "minLength": 1}}
+   }
+  },
+  "orofoi": {
+   "type": "array",
+   "items": {"type": "object", "additionalProperties": false, "required": ["onoma", "stathmi_m"], "properties": {"onoma": {"type": "string"}, "stathmi_m": {"type": "number"}}}
+  },
+  "kommatia": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["kommati", "onoma", "global_id", "orofos", "systima", "diatomi_m", "mikos_m", "ano_m", "kato_m", "katakoryfo", "klisi_pct", "fora", "apotelesma", "kodikoi"],
+    "properties": {
+     "kommati": {"type": "string"},
+     "onoma": {"type": "string"},
+     "global_id": {"type": "string"},
+     "orofos": {"type": "string"},
+     "systima": {"type": ["string", "null"]},
+     "diatomi_m": {"type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2},
+     "mikos_m": {"type": "number"},
+     "ano_m": {"$ref": "#/$defs/thesi"},
+     "kato_m": {"$ref": "#/$defs/thesi"},
+     "katakoryfo": {"type": "boolean"},
+     "klisi_pct": {"type": ["number", "null"]},
+     "fora": {"enum": [null, "PROS_YDRORROI", "ANTITHETI", "AGNOSTI", "XORIS_KLISI"]},
+     "apotelesma": {"enum": ["NAI", "OXI", "KATAKORYFO"]},
+     "kodikoi": {"type": "array", "items": {"type": "string"}}
+    }
+   }
+  },
+  "dielefseis": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["kommati", "solinas_onoma", "foreas", "foreas_onoma", "klasi_forea", "eidos", "orofos", "thesi", "anoigma", "perithorio_m", "moufa", "pyrasfaleia", "kontinoteri_ferousa", "apostasi_akmis_m"],
+    "properties": {
+     "kommati": {"type": "string"},
+     "solinas_onoma": {"type": "string"},
+     "foreas": {"type": "string"},
+     "foreas_onoma": {"type": ["string", "null"]},
+     "klasi_forea": {"type": "string"},
+     "eidos": {"enum": ["OPI_IFC", "OPI_GEOMETRIA", "XORIS_OPI", "FEROUSA"]},
+     "orofos": {"type": "string"},
+     "thesi": {"$ref": "#/$defs/thesi"},
+     "anoigma": {"$ref": "#/$defs/gid"},
+     "perithorio_m": {"type": ["number", "null"]},
+     "moufa": {"$ref": "#/$defs/gid"},
+     "pyrasfaleia": {"type": ["string", "null"]},
+     "kontinoteri_ferousa": {"$ref": "#/$defs/gid"},
+     "apostasi_akmis_m": {"type": ["number", "null"]}
+    }
+   }
+  },
+  "anoigmata": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["global_id", "onoma", "goneas", "kommatia"],
+    "properties": {
+     "global_id": {"type": "string"},
+     "onoma": {"type": ["string", "null"]},
+     "goneas": {"$ref": "#/$defs/gid"},
+     "kommatia": {"type": "array", "items": {"type": "string"}}
+    }
+   }
+  },
+  "sxares": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["sxara", "onoma", "orofos", "thesi", "thyres", "syndedemeni", "systima", "kontinoteri_ydrorroi", "kontinoteri_ydrorroi_onoma", "apostasi_katopsi_m"],
+    "properties": {
+     "sxara": {"type": "string"},
+     "onoma": {"type": "string"},
+     "orofos": {"type": "string"},
+     "thesi": {"$ref": "#/$defs/thesi"},
+     "thyres": {"type": "integer", "minimum": 0},
+     "syndedemeni": {"type": "boolean"},
+     "systima": {"type": ["string", "null"]},
+     "kontinoteri_ydrorroi": {"$ref": "#/$defs/gid"},
+     "kontinoteri_ydrorroi_onoma": {"$ref": "#/$defs/gid"},
+     "apostasi_katopsi_m": {"type": ["number", "null"]}
+    }
+   }
+  },
+  "euremata": {"type": "array", "items": {"$ref": "#/$defs/eurima"}},
+  "parakampsi": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["global_id", "onoma", "aitia"],
+    "properties": {"global_id": {"type": "string"}, "onoma": {"type": ["string", "null"]}, "aitia": {"type": "string"}}
+   }
+  },
+  "synolo": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": ["stoixeia_solinon", "kommatia", "dielefseis", "ana_eidos", "anoigmata_ifc", "moufes", "exartimata", "sxares", "sxares_syndedemenes", "sfalmata", "proeidopoiiseis", "ana_kodiko", "apotelesma"],
+   "properties": {
+    "stoixeia_solinon": {"type": "integer"},
+    "kommatia": {"type": "integer"},
+    "dielefseis": {"type": "integer"},
+    "ana_eidos": {"type": "object", "additionalProperties": {"type": "integer"}},
+    "anoigmata_ifc": {"type": "integer"},
+    "moufes": {"type": "integer"},
+    "exartimata": {"type": "integer"},
+    "sxares": {"type": "integer"},
+    "sxares_syndedemenes": {"type": "integer"},
+    "sfalmata": {"type": "integer"},
+    "proeidopoiiseis": {"type": "integer"},
+    "ana_kodiko": {"type": "object", "additionalProperties": {"type": "integer"}},
+    "apotelesma": {"enum": ["NAI", "OXI"]}
+   }
+  }
+ }
+}

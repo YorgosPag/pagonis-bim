@@ -222,6 +222,17 @@ def test_diavasi_montelou(exodos: tuple[Path, Path, Any]) -> None:
     assert {s.klasi for s in m.stoixeia} >= {"IfcWall", "IfcColumn", "IfcDoor", "IfcWindow", "IfcSlab", "IfcStair"}
 
 
+def test_domatia_den_mpainoun_stin_katopsi(tmp_path: Path) -> None:
+    """ΔΩΜ-02: τα δωμάτια (IfcSpace «ΔΩΜΑΤΙΟ») δεν γράφονται ως χώροι ακινήτων στην κάτοψη."""
+    m = Mont(OROFOI)
+    m.stoixeio("IfcWall", "W", "00", [(0, 0, 0, 10, 0.2, 2.8)])
+    _xoros(m, "Σαλόνι", "00", (0.2, 0.2, 0, 4.9, 7.8, 2.8))
+    _xoros(m, "Α1-01", "00", (0.2, 0.2, 0, 4.9, 7.8, 2.8))
+    next(s for s in m.f.by_type("IfcSpace") if s.Name == "Α1-01").ObjectType = "ΔΩΜΑΤΙΟ"
+    ifc = m.grapse(tmp_path / "d.ifc")
+    assert [x.onoma for x in diavase(ifc, nimata=1).xoroi] == ["Σαλόνι"]
+
+
 def test_kanones_exodou(tmp_path: Path, exodos: tuple[Path, Path, Any]) -> None:
     ifc = exodos[0]
     ex = tmp_path / "ex"

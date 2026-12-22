@@ -32,6 +32,7 @@ import ifcopenshell.util.unit as uun
 import numpy as np
 from jsonschema import Draft202012Validator
 
+from ..xoroi_domation import xoroi_akiniton
 from .emporiko import ana_orofo
 
 EKDOSI_SXHMATOS = 2
@@ -210,7 +211,8 @@ def exagogi(ifc: Path, anatheorisi: str | None = None) -> Apotelesma:
         raise FileNotFoundError(f"δεν υπάρχει το IFC: {ifc}")
     f = ifcopenshell.open(str(ifc))
     kl_emvadou = float(uun.calculate_unit_scale(f, "AREAUNIT"))
-    xoroi_ifc: list[Any] = sorted(f.by_type("IfcSpace"), key=lambda x: str(x.GlobalId))
+    # τα δωμάτια (ΔΩΜ-01 / ΔΩΜ-02) δεν είναι ακίνητα: μένουν έξω, αλλιώς το εμβαδό μετρά δύο φορές
+    xoroi_ifc: list[Any] = sorted(xoroi_akiniton(f), key=lambda x: str(x.GlobalId))
     geometries = _geometries(f, [x for x in xoroi_ifc if _qto_timi(x, "NetFloorArea") is None])
     anafores: list[str] = []
     if not xoroi_ifc:

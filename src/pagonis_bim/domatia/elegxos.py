@@ -14,6 +14,7 @@ from .katigoria import KATIGORIES
 
 PSET_COMMON = "Pset_SpaceCommon"
 QTO = "Qto_SpaceBaseQuantities"
+KLASEIS_ORIOU_DAPEDOU = ("IfcSlab", "IfcCovering")  # όριο δαπέδου (χωρίς πηγή· επιλογή γραφείου, ΠΑΡ-01)
 ATHROISMA_ELAXISTO = 0.70  # ρύθμιση (προεπιλογή): Σ NetFloorArea δωματίων / GrossFloorArea χώρου ΝΟΚ
 ATHROISMA_MEGISTO = 0.95
 QTO_APAITOUMENES = ("NetFloorArea", "GrossFloorArea", "Height", "NetPerimeter", "GrossPerimeter", "NetVolume")
@@ -73,6 +74,13 @@ def elegxe(
     def vale(kod: str, s: Any, keimeno: str) -> None:
         ev.append({"kodikos": kod, "globalid": str(s.GlobalId), "onoma": str(s.Name), "keimeno": keimeno})
 
+    me_dapedo = {
+        r.RelatingSpace.id()
+        for r in f.by_type("IfcRelSpaceBoundary")
+        if r.RelatingSpace is not None
+        and r.RelatedBuildingElement is not None
+        and r.RelatedBuildingElement.is_a() in KLASEIS_ORIOU_DAPEDOU
+    }
     ana_onoma: dict[tuple[str, str], int] = {}
     domatia = [s for s in f.by_type("IfcSpace") if einai_domatio(s)]
     for s in domatia:
@@ -93,6 +101,8 @@ def elegxe(
             r.is_a("IfcRelAssignsToGroup") and einai_zoni_domation(r.RelatingGroup) for r in s.HasAssignments or ()
         ):
             vale("XOR-ZONI", s, "δεν ανήκει σε ζώνη «ΔΩΜΑΤΙΑ_ΑΚΙΝΗΤΟΥ»")
+        if s.id() not in me_dapedo:
+            vale("XOR-ORIO", s, "κανένα IfcRelSpaceBoundary προς πλάκα ή επίστρωση (όριο δαπέδου)")
         k = (_orofos(s), str(s.Name))
         ana_onoma[k] = ana_onoma.get(k, 0) + 1
     for (orofos, onoma), n in sorted(ana_onoma.items()):

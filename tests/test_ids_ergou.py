@@ -109,7 +109,7 @@ def _apotyxies(tmp_path: Path, **kw: Any) -> dict[str, int]:
 
 def test_to_ids_anoigei_kai_exei_dodeka_prodiagrafes(tmp_path: Path) -> None:
     r = elegxos(_ifc(tmp_path / "m.ifc"), IDS)
-    assert r.dedomena["synopsi"]["prodiagrafes"] == 12
+    assert r.dedomena["synopsi"]["prodiagrafes"] == 13
     assert r.dedomena["pigi_ids"]["ekdosi"] == "1.0"
 
 

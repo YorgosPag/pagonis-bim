@@ -383,5 +383,32 @@
                 </partOf>
             </requirements>
         </specification>
+        <specification name="D13 Ποσότητες χώρων" ifcVersion="IFC4X3_ADD2" description="Κάθε IfcSpace έχει Qto_SpaceBaseQuantities με NetFloorArea και GrossFloorArea (ΧΩΡ-01 φ.3, #241): ο ορισμός εμβαδού είναι του ΕΜΒ-01 (#63)">
+            <applicability minOccurs="0" maxOccurs="unbounded">
+                <entity>
+                    <name>
+                        <simpleValue>IFCSPACE</simpleValue>
+                    </name>
+                </entity>
+            </applicability>
+            <requirements>
+                <property dataType="IFCAREAMEASURE" cardinality="required" instructions="καθαρό εμβαδό δαπέδου του χώρου· γράφεται από την εντολή xoroi-qto">
+                    <propertySet>
+                        <simpleValue>Qto_SpaceBaseQuantities</simpleValue>
+                    </propertySet>
+                    <baseName>
+                        <simpleValue>NetFloorArea</simpleValue>
+                    </baseName>
+                </property>
+                <property dataType="IFCAREAMEASURE" cardinality="required" instructions="μεικτό εμβαδό δαπέδου του χώρου· γράφεται από την εντολή xoroi-qto">
+                    <propertySet>
+                        <simpleValue>Qto_SpaceBaseQuantities</simpleValue>
+                    </propertySet>
+                    <baseName>
+                        <simpleValue>GrossFloorArea</simpleValue>
+                    </baseName>
+                </property>
+            </requirements>
+        </specification>
     </specifications>
 </ids>

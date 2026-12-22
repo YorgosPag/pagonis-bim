@@ -13,6 +13,7 @@ python -m pagonis_bim xoroi-elegxos <μοντέλο.ifc> [--json αναφορά.
 | `XOR-KATIGORIA` | η `Category` λείπει ή δεν ανήκει στην κλειστή λίστα της `katigoria()` |
 | `XOR-QTO` | λείπει το `Qto_SpaceBaseQuantities` ή κάποια από NetFloorArea, GrossFloorArea, Height, NetPerimeter, GrossPerimeter, NetVolume |
 | `XOR-ZONI` | δεν ανήκει σε `IfcZone` «ΔΩΜΑΤΙΑ_ΑΚΙΝΗΤΟΥ» |
+| `XOR-ORIO` | κανένα `IfcRelSpaceBoundary` προς `IfcSlab` ή `IfcCovering` (όριο δαπέδου, φάση 3· κλάσεις: `KLASEIS_ORIOU_DAPEDOU`, χωρίς πηγή — επιλογή γραφείου, ΠΑΡ-01) |
 | `XOR-DIPLO` | δύο δωμάτια με το ίδιο `Name` στον ίδιο όροφο |
 | `XOR-ATHROISMA` | Σ `NetFloorArea` των δωματίων της ζώνης ακινήτου / `GrossFloorArea` του χώρου ΝΟΚ (`IfcSpace` με `Name` = κωδικός ακινήτου, π.χ. A-DI / A-ME) εκτός ορίων (προεπιλογή 70–95 %)· λείπει ο χώρος ΝΟΚ ή η ποσότητα → εύρημα επίσης. Το μήνυμα έχει τις τιμές και τα GUID |
 

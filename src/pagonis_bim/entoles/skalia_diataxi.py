@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from ..skalia import KANONES, PIGI, diavase_perigramma, grapse_dxf, lyse, topothetise
+from ..skalia import KANONES, PIGI, Perigramma, diavase_perigramma, grapse_dxf, lyse, lyse_gamma, topothetise
 
 ONOMA = "skalia-diataxi"
 PERIGRAFI = "διάταξη σκαλιών μέσα σε δοσμένο περίγραμμα σκάλας κατά Κτιριοδομικό 2023 (ΣΚΑΛ-01)"
@@ -22,6 +22,12 @@ def parser(sub: Any) -> argparse.ArgumentParser:
     p.add_argument("--dxf", help="αντί για --mikos/--platos: DXF με το περίγραμμα (μία κλειστή πολυγραμμή)")
     p.add_argument("--stroma", help="στρώμα του DXF με το περίγραμμα (μαζί με --dxf)")
     p.add_argument("--monada", choices=("m", "cm", "mm"), default="m", help="μονάδα του DXF (προεπιλογή m)")
+    p.add_argument(
+        "--schima",
+        choices=("euthy", "gamma"),
+        default="euthy",
+        help="euthy = ένα ευθύ σκέλος (προεπιλογή)· gamma = σκάλα Γ με πλατύσκαλο μέσα σε πολύγωνο Γ (θέλει --dxf)",
+    )
     p.add_argument("--dxf-protasi", help="γράφει ΝΕΟ DXF πρότασης με τα πατήματα (θέλει --dxf· το αρχικό δεν αλλάζει)")
     p.add_argument("--anafora", help="γράφει την αναφορά JSON σε αυτό το αρχείο")
     p.add_argument("--force", action="store_true", help="αντικατάσταση αναφοράς που υπάρχει ήδη")
@@ -46,6 +52,10 @@ def trexe(a: argparse.Namespace) -> int:
             )
         if a.dxf_protasi and Path(a.dxf_protasi).exists() and not a.force:
             raise ValueError(f"το DXF πρότασης υπάρχει ήδη: {a.dxf_protasi} (--force για αντικατάσταση)")
+        if a.schima == "gamma":
+            if perigramma is None:
+                raise ValueError("το --schima gamma θέλει --dxf και --stroma")
+            return _trexe_gamma(a, perigramma)
         lysi = lyse(ypsos_orofou=a.ypsos, mikos=mikos, platos=platos)
     except ValueError as e:
         print(f"✗ skalia-diataxi: {e}", file=sys.stderr)
@@ -104,5 +114,58 @@ def trexe(a: argparse.Namespace) -> int:
     print(
         f"{d.rixtia} ρίχτια × {d.ypsos * 100:.2f} cm · πάτημα {d.patima * 100:.2f} cm · "
         f"2Υ+Π {(2 * d.ypsos + d.patima) * 100:.1f} cm · μήκος σκάλας {d.mikos_skalas:.3f} m ({PIGI})"
+    )
+    return 0
+
+
+def _trexe_gamma(a: argparse.Namespace, perigramma: Perigramma) -> int:
+    """Σκάλα Γ με πλατύσκαλο (φάση 5): ίδια αναφορά και DXF πρότασης με το ευθύ σκέλος, και για τα δύο σκέλη."""
+    lysi = lyse_gamma(perigramma, a.ypsos)
+    d = lysi.diataxi
+    anafora: dict[str, Any] = {
+        "pigi": PIGI,
+        "schima": "gamma",
+        "eisodos": {"ypsos": a.ypsos, "dxf": a.dxf, "stroma": a.stroma, "monada": a.monada},
+        "kanones": {k: v for k, v in vars(KANONES).items()},
+        "lysi": None
+        if d is None
+        else {
+            "rixtia": d.rixtia,
+            "rixtia_skelos_1": d.k1,
+            "rixtia_skelos_2": d.k2,
+            "ypsos": round(d.ypsos, 5),
+            "patima": round(d.patima, 5),
+            "dipli_synolo": round(2 * d.ypsos + d.patima, 5),
+            "platoskalo_m": [round(x, 4) for x in d.platoskalo],
+        },
+        "patimata": []
+        if d is None
+        else [
+            {
+                "arithmos": p.arithmos,
+                "platoskalo": p.arithmos == d.k1,
+                "gonies": [[round(x, 4), round(y, 4)] for x, y in p.gonies],
+                "ektos_m2": round(p.ektos, 5),
+            }
+            for p in d.patimata
+        ],
+        "eidopoiisi": lysi.eidopoiisi,
+    }
+    if a.anafora:
+        out = Path(a.anafora)
+        if out.exists() and not a.force:
+            print(f"✗ skalia-diataxi: η αναφορά υπάρχει ήδη: {out} (--force για αντικατάσταση)", file=sys.stderr)
+            return 2
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(json.dumps(anafora, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    if d is None:
+        print(f"✗ {lysi.eidopoiisi}")
+        return 1
+    if a.dxf_protasi:
+        grapse_dxf(Path(a.dxf_protasi), perigramma, list(d.patimata), a.monada)
+    print(
+        f"{d.rixtia} ρίχτια ({d.k1} + πλατύσκαλο + {d.k2}) × {d.ypsos * 100:.2f} cm · πάτημα {d.patima * 100:.2f} cm · "
+        f"2Υ+Π {(2 * d.ypsos + d.patima) * 100:.1f} cm · "
+        f"πλατύσκαλο {d.platoskalo[0]:.3f} × {d.platoskalo[1]:.3f} m ({PIGI})"
     )
     return 0

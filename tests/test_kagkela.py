@@ -627,3 +627,22 @@ def test_akri_kagkelo_kata_y(tmp_path: Path) -> None:
     d = elegxos(p).dedomena
     keimena = [x["keimeno"] for g in d["kagkela"] for x in g["evrimata"] if x["kodikos"] == "KAG-AKRI-KENO"]
     assert len(keimena) == 1 and "κενό 25.0 εκ." in keimena[0]
+
+
+def test_xamilo_kagkelo_anaferei_ktiriodomiko(tmp_path: Path) -> None:
+    """Το σφάλμα ύψους παραπέμπει στο ΦΕΚ Β΄ 3985/2023 άρθ. 13 §2 (όριο 1,00 m)."""
+    import importlib
+
+    ek = importlib.import_module("pagonis_bim.kagkela.elegxos")
+
+    assert ek.PIGI_KTIRIODOMIKOS == "ΦΕΚ Β΄ 3985/2023 άρθ. 13"
+    assert len(ek.PIGI_KTIRIODOMIKOS_SHA256) == 64
+    assert (ek.YPSOS_MIN_M, ek.SYMPAGES_MAX_M, ek.KENO_KATAKORYFO_MAX_M, ek.KENO_ORIZONTIO_MAX_M) == (
+        1.00,
+        1.20,
+        0.25,
+        0.15,
+    )
+    g = _ena(tmp_path, kagkelo(z_panw=0.95))
+    minima = [e["keimeno"] for e in g["evrimata"] if e["kodikos"] == "KAG-YPSOS"]
+    assert minima and "ΦΕΚ Β΄ 3985/2023 άρθ. 13 §2" in minima[0]

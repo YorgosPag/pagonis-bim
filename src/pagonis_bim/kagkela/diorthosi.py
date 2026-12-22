@@ -70,6 +70,8 @@ _GONIA_ANOXI_M = 0.10  # η άκρη της ράβδου έως 10 εκ. από 
 _GONIA_SIN_MIN = 0.5  # γωνία μεταξύ των ράβδων 30°–150°
 _KOINO_EMBADO_M2 = 1e-6  # ορθοστάτες που επικαλύπτονται σε κάτοψη
 _APAGOREYMENOS_FAKELOS = "public"
+_KAMPTI_PLATOS_M = 0.10  # ΚΑΤ-01 Κ2α: οριζόντια ράβδος με πλάτος κάτοψης > 10 εκ. είναι καμπτή (Γ, Π, τόξο)
+_PEDIO = {"IfcQuantityLength": "LengthValue", "IfcQuantityArea": "AreaValue", "IfcQuantityVolume": "VolumeValue"}
 
 
 @dataclass
@@ -190,6 +192,60 @@ def _metakinisi(meri: list[_Meros], kato: _Meros, dz_m: float, kl_m: float) -> s
     return None
 
 
+def _ogkos_m3(simeia_m: NDArray[np.float64], tri: NDArray[np.int64]) -> float | None:
+    """Όγκος κλειστού πλέγματος (μ³)· ``None`` αν κάποια ακμή δεν μοιράζεται από ακριβώς δύο τρίγωνα."""
+    akmes: dict[tuple[int, int], int] = defaultdict(int)
+    for a, b, c in tri:
+        for u, v in ((a, b), (b, c), (c, a)):
+            akmes[(min(int(u), int(v)), max(int(u), int(v)))] += 1
+    if len(tri) == 0 or any(n != 2 for n in akmes.values()):
+        return None
+    p = simeia_m[tri]
+    return abs(float(np.einsum("ij,ij->i", p[:, 0], np.cross(p[:, 1], p[:, 2])).sum()) / 6.0)
+
+
+def _posotites(me: _Meros, kl_m: float) -> dict[str, float]:
+    """Ποσότητες IFC του μέρους, από το πλέγμα ΜΕΤΑ τις αλλαγές (ΚΑΤ-01 Κ3): 1 χιλ. / 1 εκ.² / 1 εκ.³."""
+    p = me.simeia * kl_m
+    k = _katataxi(p)
+    ogkos = _ogkos_m3(p, me.tri)
+    q: dict[str, float] = {}
+    if me.object_type == "INFILL":
+        q["Width"] = round(k.platos, 3)
+        # εμβαδό όψης: όγκος / πάχος (ακριβές και για φαλτσωμένη άκρη)· χωρίς κλειστό πλέγμα, περίβλημα × ύψος
+        q["GrossArea"] = round(ogkos / k.platos if ogkos and k.platos > 0 else k.mikos * (k.zmax - k.zmin), 4)
+    else:
+        q["Length"] = round(k.mikos if k.eidos != "katakoryfo" else k.zmax - k.zmin, 3)
+    if ogkos is not None:
+        q["GrossVolume"] = round(ogkos, 6)
+    return {n: v + 0.0 for n, v in q.items()}
+
+
+def _grapse_posotites(f: Any, r: Any, meros: Any, me: _Meros, kl_m: float) -> dict[str, float]:
+    q = _posotites(me, kl_m)
+    onoma = "Qto_PlateBaseQuantities" if meros.is_a("IfcPlate") else "Qto_MemberBaseQuantities"
+    typoi = {"Length": "IfcQuantityLength", "Width": "IfcQuantityLength", "GrossArea": "IfcQuantityArea"}
+    pos = [
+        f.create_entity(typoi.get(n, "IfcQuantityVolume"), Name=n, **{_PEDIO[typoi.get(n, "IfcQuantityVolume")]: v})
+        for n, v in q.items()
+    ]
+    eq = f.create_entity(
+        "IfcElementQuantity",
+        GlobalId=_guid(meros.GlobalId, "kag/qto"),
+        OwnerHistory=r.OwnerHistory,
+        Name=onoma,
+        Quantities=pos,
+    )
+    f.create_entity(
+        "IfcRelDefinesByProperties",
+        GlobalId=_guid(meros.GlobalId, "kag/qto/rel"),
+        OwnerHistory=r.OwnerHistory,
+        RelatedObjects=[meros],
+        RelatingPropertyDefinition=eq,
+    )
+    return q
+
+
 def _ftiakse_meri(f: Any, r: Any, sr: Any, fs: Any, meri: list[_Meros], kl_m: float) -> list[dict[str, Any]]:
     styl = [s for s in f.get_inverse(fs) if s.is_a("IfcStyledItem")]
     layers = [ly for ly in f.get_inverse(sr) if ly.is_a("IfcPresentationLayerAssignment")]
@@ -244,6 +300,7 @@ def _ftiakse_meri(f: Any, r: Any, sr: Any, fs: Any, meri: list[_Meros], kl_m: fl
             PredefinedType=me.eidos,
         )
         nea.append(meros)
+        posotites = _grapse_posotites(f, r, meros, me, kl_m)
         z = me.simeia[:, 2] * kl_m
         lista.append(
             {
@@ -253,6 +310,7 @@ def _ftiakse_meri(f: Any, r: Any, sr: Any, fs: Any, meri: list[_Meros], kl_m: fl
                 "allagi": me.allagi,
                 "zmin_prin_m": round(me.k.zmin, 3) + 0.0,
                 "ypsos_meta_m": round(float(z.max() - z.min()), 3) + 0.0,
+                "posotites": posotites,
             }
         )
     # υλικό και ομάδες ακολουθούν τα μέρη· τύπος και ιδιότητες κάγκελου μένουν μόνο στο IfcRailing
@@ -307,6 +365,11 @@ def _kagkelo(r: Any, aktines: _Aktines, kl_m: float, keno: float) -> tuple[dict[
     if len(meri) < 2 or len(oriz) < 2:
         g["aitia"] = "ENIAIO"
         return g, None
+    kampti = [me for me in oriz if me.k.platos > _KAMPTI_PLATOS_M]
+    if kampti:  # ΚΑΤ-01 Κ2α: μόνο αναφορά, η κοπή τους δεν γίνεται εδώ (ποτέ εικασία)
+        g["anafores"] = sorted(
+            f"KAG-RAVDOS-KAMPTI: z={me.k.zmin:.3f} μήκος {me.k.mikos:.3f} πλάτος {me.k.platos:.3f} μ." for me in kampti
+        )
     kato = min(oriz, key=lambda me: (me.k.zmin, -me.k.mikos))
     koupasti = max(oriz, key=lambda me: (me.k.zmax, me.k.mikos))
     epif = _epifaneies(aktines, kato.k)
@@ -477,8 +540,17 @@ def _elegxos_exodou(eisodos: Path, exodos: Path, antikatastasi: bool) -> None:
                 raise ValueError(f"υπάρχει ήδη: {p} (για αντικατάσταση: --force)")
 
 
-def diorthosi(eisodos: Path, exodos: Path, keno: float = KENO_STOXOS_M, antikatastasi: bool = False) -> Apotelesma:
-    """Διαβάζει το IFC (μόνο ανάγνωση), διορθώνει το κάτω κενό των κάγκελων και γράφει ΝΕΟ αρχείο."""
+def diorthosi(
+    eisodos: Path,
+    exodos: Path,
+    keno: float = KENO_STOXOS_M,
+    antikatastasi: bool = False,
+    ola_se_meri: bool = False,
+) -> Apotelesma:
+    """Διαβάζει το IFC (μόνο ανάγνωση), διορθώνει το κάτω κενό των κάγκελων και γράφει ΝΕΟ αρχείο.
+
+    ``ola_se_meri=True`` (ΚΑΤ-01 Κ1): και το κάγκελο με σωστό κενό χωρίς γωνία γίνεται μέρη, χωρίς μετακίνηση
+    (``energeia = "meri"``, ``dz_m = 0``). Οι παρακάμψεις (κουπαστή, μέρη ήδη, ενιαίο …) μένουν ίδιες."""
     eisodos, exodos = Path(eisodos), Path(exodos)
     if not eisodos.is_file():
         raise FileNotFoundError(f"δεν υπάρχει το IFC: {eisodos}")
@@ -501,10 +573,10 @@ def diorthosi(eisodos: Path, exodos: Path, keno: float = KENO_STOXOS_M, antikata
             sxedia.append(sx)
     gonies = _gonies(sxedia, kl_m)
     for sx in sxedia:
-        if sx.entos and not sx.gonies:
+        if sx.entos and not sx.gonies and not ola_se_meri:
             continue
         if sx.entos:
-            sx.g["energeia"], sx.g["aitia"], sx.g["dz_m"] = "gonia", None, 0.0
+            sx.g["energeia"], sx.g["aitia"], sx.g["dz_m"] = ("gonia" if sx.gonies else "meri"), None, 0.0
             sx.g["kato_ravdos_z_meta_m"] = sx.g["kato_ravdos_z_prin_m"]
         sx.g["meri"] = _ftiakse_meri(f, sx.r, sx.sr, sx.fs, sx.meri, kl_m)
     exodos.parent.mkdir(parents=True, exist_ok=True)
@@ -512,7 +584,7 @@ def diorthosi(eisodos: Path, exodos: Path, keno: float = KENO_STOXOS_M, antikata
     # επαλήθευση: το νέο αρχείο μετριέται ξανά με τον έλεγχο ΚΑΓ-01
     meta = {g["global_id"]: g for g in kagkela_elegxos(exodos).dedomena["kagkela"]}
     for g in lista:
-        if g["energeia"] in ("diorthothike", "gonia"):
+        if g["energeia"] in ("diorthothike", "gonia", "meri"):
             g["keno_meta_m"] = meta[g["global_id"]]["kato_keno_min_m"]
     lista.sort(key=lambda g: (str(g["orofos"]), str(g["onoma"]), g["global_id"]))
     aities: dict[str, int] = defaultdict(int)
@@ -535,4 +607,7 @@ def diorthosi(eisodos: Path, exodos: Path, keno: float = KENO_STOXOS_M, antikata
         "kagkela": lista,
         "gonies": gonies,
     }
+    if ola_se_meri:
+        anafora["oria"]["ola_se_meri"] = True
+        anafora["synopsi"]["mono_meri"] = sum(1 for g in lista if g["energeia"] == "meri")
     return Apotelesma(arxeio=exodos, anafora=anafora)

@@ -410,3 +410,140 @@ def test_meta_ti_diorthosi_kai_sti_gonia_kanena_kato_evrima(tmp_path: Path) -> N
     assert ap.anafora["synopsi"]["diorthothikan"] >= 1
     for g in elegxos(ap.arxeio).dedomena["kagkela"]:
         assert not [e for e in g["evrimata"] if e["kodikos"].startswith("KAG-KATO")], g["global_id"]
+
+
+def test_ola_se_meri_xoris_gonia_kai_entos_orion(tmp_path: Path) -> None:
+    eis = ftiaxe(tmp_path, {"K1": kagkelo(z_kato=0.055)})
+    ap = diorthosi(eis, tmp_path / "neo.ifc", ola_se_meri=True)
+    g = ap.anafora["kagkela"][0]
+    assert (g["energeia"], g["dz_m"]) == ("meri", 0.0)
+    assert g["keno_meta_m"] == pytest.approx(0.025, abs=1e-3)
+    assert ap.anafora["synopsi"]["mono_meri"] == 1
+    f = ifcopenshell.open(str(ap.arxeio))
+    r = f.by_type("IfcRailing")[0]
+    assert r.Representation is None
+    assert len(f.by_type("IfcMember")) >= 2
+    rel = [x for x in f.by_type("IfcRelAggregates") if x.RelatingObject == r]
+    assert len(rel) == 1
+    assert len(rel[0].RelatedObjects) == len(f.by_type("IfcMember")) + len(f.by_type("IfcPlate"))
+
+
+def test_kagkela_keno_xoris_simaia_den_allazei(tmp_path: Path) -> None:
+    eis = ftiaxe(tmp_path, {"K1": kagkelo(z_kato=0.055)})
+    ap = diorthosi(eis, tmp_path / "a.ifc")
+    assert ap.anafora["kagkela"][0]["energeia"] == "entos"
+    assert "mono_meri" not in ap.anafora["synopsi"]
+    assert ifcopenshell.open(str(ap.arxeio)).by_type("IfcMember") == ()
+    b = diorthosi(eis, tmp_path / "b.ifc", ola_se_meri=False)
+    assert b.anafora["kagkela"] == ap.anafora["kagkela"]
+
+
+def test_ola_se_meri_diorthonei_kai_to_lathos_keno(tmp_path: Path) -> None:
+    eis = ftiaxe(tmp_path, {"K1": kagkelo()})
+    g = diorthosi(eis, tmp_path / "neo.ifc", ola_se_meri=True).anafora["kagkela"][0]
+    assert g["energeia"] == "diorthothike"
+
+
+def test_ola_se_meri_ntetermistiko_kai_deftero_perasma(tmp_path: Path) -> None:
+    eis = ftiaxe(tmp_path, {"K1": kagkelo(z_kato=0.055)})
+    a = diorthosi(eis, tmp_path / "a.ifc", ola_se_meri=True)
+    b = diorthosi(eis, tmp_path / "b.ifc", ola_se_meri=True)
+    ga = ifcopenshell.open(str(a.arxeio))
+    gb = ifcopenshell.open(str(b.arxeio))
+    assert sorted(m.GlobalId for m in ga.by_type("IfcMember")) == sorted(m.GlobalId for m in gb.by_type("IfcMember"))
+    c = diorthosi(a.arxeio, tmp_path / "c.ifc", ola_se_meri=True)
+    assert c.anafora["kagkela"][0]["energeia"] == "paraleipsi"
+    assert c.anafora["kagkela"][0]["aitia"] == "MERI"
+
+
+def test_cli_kagkela_meri(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    eis = ftiaxe(tmp_path, {"K1": kagkelo(z_kato=0.055)})
+    assert main(["kagkela-meri", str(eis), str(tmp_path / "neo.ifc")]) == 0
+    assert "σε μέρη χωρίς μετακίνηση 1" in capsys.readouterr().out
+    anafora = json.loads((tmp_path / "neo.ifc.kagkela_keno.json").read_text(encoding="utf-8"))
+    assert anafora["oria"]["ola_se_meri"] is True
+    assert main(["kagkela-meri", str(eis), str(tmp_path / "neo.ifc")]) == 2
+    assert main(["kagkela-meri", str(eis), str(eis)]) == 2
+    assert main(["kagkela-meri", str(eis), str(tmp_path / "public" / "x.ifc")]) == 2
+
+
+def kagkelo_gamma() -> list[Kouti]:
+    """Κάγκελο με κάτω ράβδο σε σχήμα Γ (δύο σκέλη που ακουμπούν, μία κορυφή κοινή)."""
+    k = kagkelo(z_kato=0.055)
+    k[1] = (0.0, 1.94, 0.055, 2.0, 1.96, 0.085)
+    k.append((2.0, 1.0, 0.055, 2.02, 1.96, 0.085))
+    return k
+
+
+def test_kampti_ravdos_G_anixnevetai(tmp_path: Path) -> None:
+    eis = ftiaxe(tmp_path, {"K1": kagkelo_gamma()})
+    ap = diorthosi(eis, tmp_path / "neo.ifc", ola_se_meri=True)
+    g = ap.anafora["kagkela"][0]
+    assert [a.split(":")[0] for a in g["anafores"]] == ["KAG-RAVDOS-KAMPTI"]
+    # ευθύ κάγκελο: κανένα κλειδί anafores
+    eu = ftiaxe(tmp_path, {"K1": kagkelo(z_kato=0.055)}, onoma="eu.ifc")
+    assert "anafores" not in diorthosi(eu, tmp_path / "eu_neo.ifc").anafora["kagkela"][0]
+
+
+def test_qto_meri(tmp_path: Path) -> None:
+    eis = ftiaxe(tmp_path, {"K1": kagkelo(z_kato=0.055)})
+    ap = diorthosi(eis, tmp_path / "neo.ifc", ola_se_meri=True)
+    f = ifcopenshell.open(str(ap.arxeio))
+    kato = next(m for m in f.by_type("IfcMember") if m.ObjectType == "BOTTOMRAIL")
+    q = {
+        x.Name: x
+        for rel in kato.IsDefinedBy
+        for x in rel.RelatingPropertyDefinition.Quantities
+        if rel.RelatingPropertyDefinition.Name == "Qto_MemberBaseQuantities"
+    }
+    assert q["Length"].LengthValue == pytest.approx(3.0, abs=1e-3)
+    assert q["GrossVolume"].VolumeValue == pytest.approx(3.0 * 0.02 * 0.03, abs=1e-6)
+    # το ίδιο στην αναφορά, και ντετερμινιστικά
+    b = diorthosi(eis, tmp_path / "b.ifc", ola_se_meri=True)
+    assert b.anafora["kagkela"][0]["meri"] == ap.anafora["kagkela"][0]["meri"]
+    assert all(m["posotites"] for m in ap.anafora["kagkela"][0]["meri"])
+
+
+def test_qto_plirosi_ifcplate(tmp_path: Path) -> None:
+    k = [*kagkelo(z_kato=0.055)[:2], (0.5, 1.946, 0.085, 2.5, 1.954, 1.03)]  # πλάκα 8 χιλ.
+    eis = ftiaxe(tmp_path, {"K1": k})
+    ap = diorthosi(eis, tmp_path / "neo.ifc", ola_se_meri=True)
+    f = ifcopenshell.open(str(ap.arxeio))
+    pl = f.by_type("IfcPlate")
+    assert len(pl) == 1
+    eq = pl[0].IsDefinedBy[0].RelatingPropertyDefinition
+    assert eq.Name == "Qto_PlateBaseQuantities"
+    q = {x.Name: x for x in eq.Quantities}
+    assert q["Width"].LengthValue == pytest.approx(0.008, abs=1e-3)
+    assert q["GrossArea"].AreaValue == pytest.approx(2.0 * 0.945, abs=1e-3)
+
+
+def test_kampti_den_vgainei_grammi_ston_katalogo(tmp_path: Path) -> None:
+    from pagonis_bim.katalogos import exagogi
+
+    neo = diorthosi(ftiaxe(tmp_path, {"K1": kagkelo_gamma()}), tmp_path / "neo.ifc", ola_se_meri=True).arxeio
+    d = exagogi(neo).dedomena
+    assert any(a.startswith("KOPI-RAVDOS-KAMPTI") for a in d["anafores"])
+    grammes = [g for o in d["orofoi"] for g in o["grammes"]]
+    assert all(g["platos_mm"] <= 100 for g in grammes if g["katigoria"] == "kagkelo")
+
+
+def test_qto_diafora_anafora(tmp_path: Path) -> None:
+    import ifcopenshell
+
+    from pagonis_bim.katalogos import exagogi
+
+    neo = diorthosi(ftiaxe(tmp_path, {"K1": kagkelo()}), tmp_path / "neo.ifc", ola_se_meri=True).arxeio
+    d0 = exagogi(neo).dedomena
+    assert not any(a.startswith("KOPI-QTO-DIAFORA") for a in d0["anafores"])
+    f = ifcopenshell.open(str(neo))
+    q = next(q for q in f.by_type("IfcElementQuantity") if q.Name == "Qto_MemberBaseQuantities" for _ in [0])
+    nxt = next(x for x in q.Quantities if x.Name == "Length")
+    nxt.LengthValue = float(nxt.LengthValue) + 0.05  # 5 εκ. διαφορά
+    allo = tmp_path / "allo.ifc"
+    f.write(str(allo))
+    d1 = exagogi(allo).dedomena
+    assert sum(a.startswith("KOPI-QTO-DIAFORA") for a in d1["anafores"]) == 1
+    # η γραμμή χρησιμοποιεί τη γεωμετρία: ίδιοι κατάλογοι
+    assert d1["orofoi"] == d0["orofoi"]
+    assert exagogi(allo).periexomeno == exagogi(allo).periexomeno

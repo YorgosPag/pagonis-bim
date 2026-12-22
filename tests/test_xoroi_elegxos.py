@@ -30,7 +30,7 @@ def _ifc(tmp: Path, *, pset: bool, diplo: bool) -> Path:
 def test_ευρηματα(tmp_path: Path) -> None:
     f = ifcopenshell.open(str(_ifc(tmp_path, pset=False, diplo=True)))
     kod = {e["kodikos"] for e in elegxe(f)}
-    assert {"XOR-PSET", "XOR-QTO", "XOR-ZONI", "XOR-DIPLO"} <= kod
+    assert {"XOR-PSET", "XOR-QTO", "XOR-ZONI", "XOR-DIPLO", "XOR-ORIO"} <= kod
 
 
 def test_entoli_kodikos_exodou(tmp_path: Path) -> None:
@@ -94,3 +94,15 @@ def test_koinoxrista_xoris_athroisma_kai_xoris_xor_zoni() -> None:
     api.run("group.assign_group", f, products=[d], group=z)
     ev = [e for e in elegxe(f) if e["onoma"] in ("06-Κ-03", "ΚΟΙΝΟΧΡΗΣΤΑ")]
     assert not [e for e in ev if e["kodikos"] in ("XOR-ZONI", "XOR-ATHROISMA")]
+
+
+def test_orio_dapedou(tmp_path: Path) -> None:
+    f = ifcopenshell.open(str(_ifc(tmp_path, pset=True, diplo=False)))
+    assert "XOR-ORIO" in {e["kodikos"] for e in elegxe(f)}
+    sp = f.by_type("IfcSpace")[0]
+    pl = ifcopenshell.api.run("root.create_entity", f, ifc_class="IfcSlab", name="Π")
+    f.create_entity(
+        "IfcRelSpaceBoundary", GlobalId=ifcopenshell.guid.new(), RelatingSpace=sp, RelatedBuildingElement=pl,
+        PhysicalOrVirtualBoundary="PHYSICAL", InternalOrExternalBoundary="INTERNAL",
+    )  # fmt: skip
+    assert "XOR-ORIO" not in {e["kodikos"] for e in elegxe(f)}

@@ -43,7 +43,10 @@ DIADROMOS_PLATOS = 1.6  # m
 WC_MEGISTO = 4.5  # m²
 GEITONIA = 0.35  # m· δύο δωμάτια είναι γειτονικά αν απέχουν λιγότερο από ένα πάχος τοίχου
 ANOXI_EMVADOU = 0.35  # ±35 %: «ίδιο» δωμάτιο σε άλλο όροφο
-YGRA = ("ΥΠΝΟ", "ΔΩΜΑΤΙΟ", "ΛΟΥΤΡΟ", "WC")
+# Υγροί χώροι (στεγάνωση): μόνο λουτρό / WC. Το σκέτο «ΔΩΜΑΤΙΟ» και το «ΥΠΝΟΔΩΜΑΤΙΟ» ΔΕΝ είναι υγροί χώροι.
+YGRA = ("ΛΟΥΤΡΟ", "WC")
+# Γειτονικά δωμάτια που κάνουν ένα μικρό δωμάτιο πρόταση «WC» (ευρετικό ονοματοδοσίας, όχι υγρός χώρος).
+GEITONES_WC = ("ΥΠΝΟ", "ΔΩΜΑΤΙΟ", *YGRA)
 
 
 MERIDIO_DIPLOU = 0.5  # τουλάχιστον τόσο από το εμβαδό του δωματίου μέσα σε παλιό διπλό → «χωρίστηκε»
@@ -102,7 +105,7 @@ def protasi(d: Domatio, ola: list[Domatio]) -> tuple[str, str]:
         return "Φρεάτιο", f"{e:.2f} m² (μικρό)"
     geit = _geitones(d, orofou)
     if e <= WC_MEGISTO:
-        ygra = [g for g in geit if any(y in g.onoma.upper() for y in YGRA) and g.etiketes]
+        ygra = [g for g in geit if any(y in g.onoma.upper() for y in GEITONES_WC) and g.etiketes]
         if ygra:
             return "WC", f"{e:.2f} m², δίπλα σε {ygra[0].onoma}"
         return "Αποθήκη", f"{e:.2f} m²"

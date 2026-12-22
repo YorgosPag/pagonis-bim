@@ -11,6 +11,10 @@
 * ``ΜΟΥΦ-Ε05`` (σφάλμα): σωλήνας περνά από οπή χωρίς μούφα διέλευσης.
 * ``ΜΟΥΦ-Ε06`` (σφάλμα): σωλήνας χωρίς θύρες ή με ασύνδετη θύρα (κενό στην όδευση).
 * ``ΜΟΥΦ-Ε07`` (σφάλμα): αλλαγή διεύθυνσης δύο σωλήνων χωρίς ``IfcPipeFitting``.
+* ``ΜΟΥΦ-Ε08`` (σφάλμα): τεμάχιο σωλήνα μακρύτερο από το μήκος εμπορίου (``mikos_temaxiou_m``).
+* ``ΜΟΥΦ-Ε09`` (σφάλμα): ένωση δύο σωλήνων της ίδιας διεύθυνσης χωρίς μούφα ``IfcPipeFitting`` CONNECTOR / TRANSITION.
+* ``ΜΟΥΦ-Ε10`` (προειδοποίηση): όδευση χωρίς μούφα διαστολής στην απόσταση που ορίζει η ``apostasi_moufon_diastolis_m``
+  (ελέγχεται μόνο όταν η παράμετρος έχει τιμή με πηγή).
 * ``ΜΟΥΦ-Ε-ΚΛΙΣΗ`` (σφάλμα): κλίση κάτω από το ελάχιστο (ή πάνω από το μέγιστο, αν υπάρχει πηγή).
 * ``ΜΟΥΦ-Ε-ΑΝΤΙΡΡΟΗ`` (σφάλμα): η φορά από τις θύρες ανεβαίνει προς τον αποδέκτη.
 * ``ΜΟΥΦ-Ε-ΜΗΔΕΝ`` (σφάλμα): μη κατακόρυφος σωλήνας με μηδενική κλίση.
@@ -235,6 +239,51 @@ def _pyrasfaleia(host: Any) -> str | None:
     return None
 
 
+def _xoris_diastoli(solines: list[Solinas], enoseis: list[Any], apostasi: float) -> list[dict[str, Any]]:
+    """Συνεχής όδευση (σωλήνες + μούφες σύνδεσης) με μήκος > απόσταση × (1 + μούφες διαστολής)."""
+    kombos: dict[int, Any] = {s.e.id(): s.e for s in solines}
+    kombos.update({m.id(): m for m in enoseis})
+    mikos = {s.e.id(): s.mikos for s in solines}
+    goneas = {i: i for i in kombos}
+
+    def riza(i: int) -> int:
+        while goneas[i] != i:
+            goneas[i] = goneas[goneas[i]]
+            i = goneas[i]
+        return i
+
+    for i, e in kombos.items():
+        for p in ifcopenshell.util.system.get_ports(e):
+            for q in [r.RelatedPort for r in p.ConnectedTo or []] + [r.RelatingPort for r in p.ConnectedFrom or []]:
+                o = ifcopenshell.util.system.get_port_element(q)
+                if o is not None and o.id() in kombos:
+                    goneas[riza(i)] = riza(o.id())
+    omades: dict[int, list[int]] = {}
+    for i in kombos:
+        omades.setdefault(riza(i), []).append(i)
+    euremata: list[dict[str, Any]] = []
+    for mel in omades.values():
+        synoliko = sum(mikos.get(i, 0.0) for i in mel)
+        diastoles = sum(
+            1
+            for i in mel
+            if kombos[i].is_a("IfcPipeFitting")
+            and "Pagonis_MoufaDiastolis" in ifcopenshell.util.element.get_psets(kombos[i])
+        )
+        if synoliko > apostasi * (1 + diastoles) + 1e-6:
+            es = sorted((kombos[i] for i in mel if i in mikos), key=lambda e: str(e.GlobalId))
+            euremata.append(
+                _eurima(
+                    "ΜΟΥΦ-Ε10",
+                    "proeidopoiisi",
+                    es,
+                    f"όδευση {_r(synoliko, 3)} μ με {diastoles} μούφες διαστολής (ανά {apostasi} μ)",
+                    mikos_m=_r(synoliko, 3),
+                )
+            )
+    return euremata
+
+
 def elegxos(ifc: Path, anatheorisi: str | None = None) -> Apotelesma:
     """Έλεγχος μουφών / οπών / κλίσεων του IFC· η είσοδος μόνο διαβάζεται."""
     par = parametroi_arxeiou()
@@ -378,7 +427,20 @@ def elegxos(ifc: Path, anatheorisi: str | None = None) -> Apotelesma:
             )
 
     # αλλαγή διεύθυνσης χωρίς εξάρτημα
-    exart_koutia = [(e, v) for e in exartimata if e.id() in pl for v in [pl[e.id()][0]]]
+    enoseis_moufes = [e for e in exartimata_oloi if e.PredefinedType in ("CONNECTOR", "TRANSITION")]
+    exart_koutia = [(e, v) for e in exartimata_oloi if e.id() in pl and e not in moufes for v in [pl[e.id()][0]]]
+    mikos_temaxiou = float(par["mikos_temaxiou_m"]["timi"])
+    for s in solines:
+        if s.mikos > mikos_temaxiou + 1e-6:
+            euremata.append(
+                _eurima(
+                    "ΜΟΥΦ-Ε08",
+                    "sfalma",
+                    [s.e],
+                    f"τεμάχιο μήκους {_r(s.mikos, 3)} μ > μήκος εμπορίου {mikos_temaxiou} μ",
+                    mikos_m=_r(s.mikos, 3),
+                )
+            )
     for i, a in enumerate(solines):
         for b in solines[i + 1 :]:
             if not _aggizoun(a.korifes, b.korifes):
@@ -387,12 +449,21 @@ def elegxos(ifc: Path, anatheorisi: str | None = None) -> Apotelesma:
             if apo > max(a.d, b.d):
                 continue
             syn = abs(float(a.u @ b.u))
-            if syn >= _PARALLHLA or _exartima_anamesa(a.e, b.e, exart_koutia, a.korifes, b.korifes):
+            if syn >= _PARALLHLA:
+                if apo <= anoxi and not _exartima_anamesa(a.e, b.e, exart_koutia, a.korifes, b.korifes):
+                    euremata.append(_eurima("ΜΟΥΦ-Ε09", "sfalma", [a.e, b.e], "ένωση σωλήνων χωρίς μούφα"))
+                continue
+            if _exartima_anamesa(a.e, b.e, exart_koutia, a.korifes, b.korifes):
                 continue
             moires = _r(float(np.degrees(np.arccos(min(1.0, syn)))), 1)
             euremata.append(
                 _eurima("ΜΟΥΦ-Ε07", "sfalma", [a.e, b.e], "αλλαγή διεύθυνσης χωρίς IfcPipeFitting", gonia_moires=moires)
             )
+
+    # όδευση χωρίς μούφα διαστολής (μόνο όταν η απόσταση έχει τιμή με πηγή)
+    diastoli = par["apostasi_moufon_diastolis_m"]["timi"]
+    if diastoli is not None:
+        euremata.extend(_xoris_diastoli(solines, enoseis_moufes, float(diastoli)))
 
     # κλίσεις
     tmimata: list[dict[str, Any]] = []

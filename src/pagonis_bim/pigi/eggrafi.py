@@ -58,7 +58,9 @@ def eidos(eggrafi: dict[str, Any]) -> str:
 
 def epitreptoi_keimenou(eidos_eggrafis: str) -> frozenset[str]:
     """Από πού επιτρέπεται το κείμενο: κανονιστικό μόνο από εγκεκριμένο φορέα, πληροφοριακό μόνο από εκδότη οδηγών."""
-    return PLIROFORIAKOI_EKDOTES if eidos_eggrafis == PLIROFORIAKO else EGKEKRIMENOI_FOREIS
+    return (
+        PLIROFORIAKOI_EKDOTES if eidos_eggrafis == PLIROFORIAKO else EGKEKRIMENES_PIGES
+    )  # ΦΕΚ ως κείμενο: πηγή το Εθνικό Τυπογραφείο
 
 
 def host(url: str) -> str:

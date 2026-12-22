@@ -233,6 +233,8 @@ Draft 2020-12 (`sxhmata/`), έκδοση **`ekdosi_ylikon`** κατά Semantic V
 
 `python -m pagonis_bim kagkela-orthostates <μοντέλο.ifc> <νέο.ifc> [--global-id GID …] [--akri 0.10] [--xoris-metakinisi] [--os-tin-plaka] [--force]` → νέο IFC + `<νέο.ifc>.orthostates.json` + `<νέο.ifc>.orthostates.svg`. Ο ορθοστάτης που μπαίνει στην πλάκα κόβεται στο ύψος της κουπαστής· ελεύθερο σκέλος μακραίνει ως το πρώτο στοιχείο· βάση στο χείλος της πλάκας μετακινείται προς τα μέσα, εκτός αν έτσι ξεκολλά από άλλο μέλος του κάγκελου. Λεπτομέρειες: [`docs/entoles/kagkela-orthostates.md`](docs/entoles/kagkela-orthostates.md).
 
+`python -m pagonis_bim kagkela-meri <μοντέλο.ifc> <νέο.ifc> [--keno 0.04] [--force]` → νέο IFC + `<νέο.ifc>.kagkela_keno.json`. ΚΑΤ-01 (#151): ΟΛΑ τα κάγκελα γίνονται σύνολο + μέρη (`IfcRailing` → `IfcMember` / `IfcPlate` με `IfcRelAggregates`), και όσα έχουν ήδη σωστό κενό (χωρίς μετακίνηση). Λεπτομέρειες: [`docs/entoles/kagkela-meri.md`](docs/entoles/kagkela-meri.md).
+
 ## Ονοματοδοσία κουφωμάτων (ΚΟΥΦ-01, #193)
 
 `python -m pagonis_bim koufomata-onomata <μοντέλο.ifc> <φάκελος αναφοράς>` (μόνο ανάγνωση) → `koufomata_onomata.json` + `.md`: ποια μέρη κουφώματος (`ΤΕΛΑΡΟ`, `ΦΥΛΛΑΡΑΚΙΑ.1` …) δεν έχουν τον κωδικό του γονικού τους (π.χ. `F3-03`), με πρόταση `<κωδικός>_<ρόλος>` (`_01`, `_02` όταν υπάρχουν πολλά ίδιου ρόλου). Ευρήματα: `KOUF-ONOMA-MEROS`, `-ASYMFONO`, `-XORIS-KODIKO`, `-ORFANO`, και προειδοποίηση `-IDIOS-KODIKOS`.

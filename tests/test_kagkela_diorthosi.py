@@ -410,3 +410,58 @@ def test_meta_ti_diorthosi_kai_sti_gonia_kanena_kato_evrima(tmp_path: Path) -> N
     assert ap.anafora["synopsi"]["diorthothikan"] >= 1
     for g in elegxos(ap.arxeio).dedomena["kagkela"]:
         assert not [e for e in g["evrimata"] if e["kodikos"].startswith("KAG-KATO")], g["global_id"]
+
+
+def test_ola_se_meri_xoris_gonia_kai_entos_orion(tmp_path: Path) -> None:
+    eis = ftiaxe(tmp_path, {"K1": kagkelo(z_kato=0.055)})
+    ap = diorthosi(eis, tmp_path / "neo.ifc", ola_se_meri=True)
+    g = ap.anafora["kagkela"][0]
+    assert (g["energeia"], g["dz_m"]) == ("meri", 0.0)
+    assert g["keno_meta_m"] == pytest.approx(0.025, abs=1e-3)
+    assert ap.anafora["synopsi"]["mono_meri"] == 1
+    f = ifcopenshell.open(str(ap.arxeio))
+    r = f.by_type("IfcRailing")[0]
+    assert r.Representation is None
+    assert len(f.by_type("IfcMember")) >= 2
+    rel = [x for x in f.by_type("IfcRelAggregates") if x.RelatingObject == r]
+    assert len(rel) == 1
+    assert len(rel[0].RelatedObjects) == len(f.by_type("IfcMember")) + len(f.by_type("IfcPlate"))
+
+
+def test_kagkela_keno_xoris_simaia_den_allazei(tmp_path: Path) -> None:
+    eis = ftiaxe(tmp_path, {"K1": kagkelo(z_kato=0.055)})
+    ap = diorthosi(eis, tmp_path / "a.ifc")
+    assert ap.anafora["kagkela"][0]["energeia"] == "entos"
+    assert "mono_meri" not in ap.anafora["synopsi"]
+    assert ifcopenshell.open(str(ap.arxeio)).by_type("IfcMember") == ()
+    b = diorthosi(eis, tmp_path / "b.ifc", ola_se_meri=False)
+    assert b.anafora["kagkela"] == ap.anafora["kagkela"]
+
+
+def test_ola_se_meri_diorthonei_kai_to_lathos_keno(tmp_path: Path) -> None:
+    eis = ftiaxe(tmp_path, {"K1": kagkelo()})
+    g = diorthosi(eis, tmp_path / "neo.ifc", ola_se_meri=True).anafora["kagkela"][0]
+    assert g["energeia"] == "diorthothike"
+
+
+def test_ola_se_meri_ntetermistiko_kai_deftero_perasma(tmp_path: Path) -> None:
+    eis = ftiaxe(tmp_path, {"K1": kagkelo(z_kato=0.055)})
+    a = diorthosi(eis, tmp_path / "a.ifc", ola_se_meri=True)
+    b = diorthosi(eis, tmp_path / "b.ifc", ola_se_meri=True)
+    ga = ifcopenshell.open(str(a.arxeio))
+    gb = ifcopenshell.open(str(b.arxeio))
+    assert sorted(m.GlobalId for m in ga.by_type("IfcMember")) == sorted(m.GlobalId for m in gb.by_type("IfcMember"))
+    c = diorthosi(a.arxeio, tmp_path / "c.ifc", ola_se_meri=True)
+    assert c.anafora["kagkela"][0]["energeia"] == "paraleipsi"
+    assert c.anafora["kagkela"][0]["aitia"] == "MERI"
+
+
+def test_cli_kagkela_meri(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    eis = ftiaxe(tmp_path, {"K1": kagkelo(z_kato=0.055)})
+    assert main(["kagkela-meri", str(eis), str(tmp_path / "neo.ifc")]) == 0
+    assert "σε μέρη χωρίς μετακίνηση 1" in capsys.readouterr().out
+    anafora = json.loads((tmp_path / "neo.ifc.kagkela_keno.json").read_text(encoding="utf-8"))
+    assert anafora["oria"]["ola_se_meri"] is True
+    assert main(["kagkela-meri", str(eis), str(tmp_path / "neo.ifc")]) == 2
+    assert main(["kagkela-meri", str(eis), str(eis)]) == 2
+    assert main(["kagkela-meri", str(eis), str(tmp_path / "public" / "x.ifc")]) == 2

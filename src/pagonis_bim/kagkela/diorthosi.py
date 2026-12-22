@@ -477,8 +477,17 @@ def _elegxos_exodou(eisodos: Path, exodos: Path, antikatastasi: bool) -> None:
                 raise ValueError(f"υπάρχει ήδη: {p} (για αντικατάσταση: --force)")
 
 
-def diorthosi(eisodos: Path, exodos: Path, keno: float = KENO_STOXOS_M, antikatastasi: bool = False) -> Apotelesma:
-    """Διαβάζει το IFC (μόνο ανάγνωση), διορθώνει το κάτω κενό των κάγκελων και γράφει ΝΕΟ αρχείο."""
+def diorthosi(
+    eisodos: Path,
+    exodos: Path,
+    keno: float = KENO_STOXOS_M,
+    antikatastasi: bool = False,
+    ola_se_meri: bool = False,
+) -> Apotelesma:
+    """Διαβάζει το IFC (μόνο ανάγνωση), διορθώνει το κάτω κενό των κάγκελων και γράφει ΝΕΟ αρχείο.
+
+    ``ola_se_meri=True`` (ΚΑΤ-01 Κ1): και το κάγκελο με σωστό κενό χωρίς γωνία γίνεται μέρη, χωρίς μετακίνηση
+    (``energeia = "meri"``, ``dz_m = 0``). Οι παρακάμψεις (κουπαστή, μέρη ήδη, ενιαίο …) μένουν ίδιες."""
     eisodos, exodos = Path(eisodos), Path(exodos)
     if not eisodos.is_file():
         raise FileNotFoundError(f"δεν υπάρχει το IFC: {eisodos}")
@@ -501,10 +510,10 @@ def diorthosi(eisodos: Path, exodos: Path, keno: float = KENO_STOXOS_M, antikata
             sxedia.append(sx)
     gonies = _gonies(sxedia, kl_m)
     for sx in sxedia:
-        if sx.entos and not sx.gonies:
+        if sx.entos and not sx.gonies and not ola_se_meri:
             continue
         if sx.entos:
-            sx.g["energeia"], sx.g["aitia"], sx.g["dz_m"] = "gonia", None, 0.0
+            sx.g["energeia"], sx.g["aitia"], sx.g["dz_m"] = ("gonia" if sx.gonies else "meri"), None, 0.0
             sx.g["kato_ravdos_z_meta_m"] = sx.g["kato_ravdos_z_prin_m"]
         sx.g["meri"] = _ftiakse_meri(f, sx.r, sx.sr, sx.fs, sx.meri, kl_m)
     exodos.parent.mkdir(parents=True, exist_ok=True)
@@ -512,7 +521,7 @@ def diorthosi(eisodos: Path, exodos: Path, keno: float = KENO_STOXOS_M, antikata
     # επαλήθευση: το νέο αρχείο μετριέται ξανά με τον έλεγχο ΚΑΓ-01
     meta = {g["global_id"]: g for g in kagkela_elegxos(exodos).dedomena["kagkela"]}
     for g in lista:
-        if g["energeia"] in ("diorthothike", "gonia"):
+        if g["energeia"] in ("diorthothike", "gonia", "meri"):
             g["keno_meta_m"] = meta[g["global_id"]]["kato_keno_min_m"]
     lista.sort(key=lambda g: (str(g["orofos"]), str(g["onoma"]), g["global_id"]))
     aities: dict[str, int] = defaultdict(int)
@@ -535,4 +544,7 @@ def diorthosi(eisodos: Path, exodos: Path, keno: float = KENO_STOXOS_M, antikata
         "kagkela": lista,
         "gonies": gonies,
     }
+    if ola_se_meri:
+        anafora["oria"]["ola_se_meri"] = True
+        anafora["synopsi"]["mono_meri"] = sum(1 for g in lista if g["energeia"] == "meri")
     return Apotelesma(arxeio=exodos, anafora=anafora)

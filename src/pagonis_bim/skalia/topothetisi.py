@@ -61,8 +61,8 @@ def grapse_dxf(arxeio: Path, perigramma: Perigramma, patimata: list[Patima], mon
     )
     for p in patimata:
         msp.add_lwpolyline([(x / k, y / k) for x, y in p.gonies], close=True, dxfattribs={"layer": STROMA_PROTASI})
-        kx = sum(x for x, _ in p.gonies) / 4 / k
-        ky = sum(y for _, y in p.gonies) / 4 / k
+        kx = sum(x for x, _ in p.gonies) / len(p.gonies) / k
+        ky = sum(y for _, y in p.gonies) / len(p.gonies) / k
         msp.add_text(str(p.arithmos), height=0.08 / k, dxfattribs={"layer": STROMA_PROTASI, "insert": (kx, ky)})
     arxeio.parent.mkdir(parents=True, exist_ok=True)
     doc.saveas(str(arxeio))

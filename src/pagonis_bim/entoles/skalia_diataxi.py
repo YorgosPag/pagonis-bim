@@ -17,6 +17,7 @@ from ..skalia import (
     kagkelo,
     lyse,
     lyse_gamma,
+    lyse_gamma_lopa,
     prosthes_dxf,
     topothetise,
 )
@@ -35,9 +36,13 @@ def parser(sub: Any) -> argparse.ArgumentParser:
     p.add_argument("--monada", choices=("m", "cm", "mm"), default="m", help="μονάδα του DXF (προεπιλογή m)")
     p.add_argument(
         "--schima",
-        choices=("euthy", "gamma"),
+        choices=("euthy", "gamma", "gamma-lopa"),
         default="euthy",
-        help="euthy = ένα ευθύ σκέλος (προεπιλογή)· gamma = σκάλα Γ με πλατύσκαλο μέσα σε πολύγωνο Γ (θέλει --dxf)",
+        help="euthy = ένα ευθύ σκέλος (προεπιλογή)· gamma = σκάλα Γ με πλατύσκαλο μέσα σε πολύγωνο Γ (θέλει --dxf)· "
+        "gamma-lopa = σκάλα Γ με λοξά σκαλιά στη στροφή (θέλει --dxf)",
+    )
+    p.add_argument(
+        "--lopa", type=int, help="πλήθος λοξών σκαλιών της στροφής (gamma-lopa)· αλλιώς δοκιμάζονται 3, 4, 2"
     )
     p.add_argument(
         "--kagkelo",
@@ -73,6 +78,10 @@ def trexe(a: argparse.Namespace) -> int:
             if perigramma is None:
                 raise ValueError("το --schima gamma θέλει --dxf και --stroma")
             return _trexe_gamma(a, perigramma)
+        if a.schima == "gamma-lopa":
+            if perigramma is None:
+                raise ValueError("το --schima gamma-lopa θέλει --dxf και --stroma")
+            return _trexe_gamma_lopa(a, perigramma)
         lysi = lyse(ypsos_orofou=a.ypsos, mikos=mikos, platos=platos)
     except ValueError as e:
         print(f"✗ skalia-diataxi: {e}", file=sys.stderr)
@@ -200,5 +209,61 @@ def _trexe_gamma(a: argparse.Namespace, perigramma: Perigramma) -> int:
         f"{d.rixtia} ρίχτια ({d.k1} + πλατύσκαλο + {d.k2}) × {d.ypsos * 100:.2f} cm · πάτημα {d.patima * 100:.2f} cm · "
         f"2Υ+Π {(2 * d.ypsos + d.patima) * 100:.1f} cm · "
         f"πλατύσκαλο {d.platoskalo[0]:.3f} × {d.platoskalo[1]:.3f} m ({PIGI})"
+    )
+    return 0
+
+
+def _trexe_gamma_lopa(a: argparse.Namespace, perigramma: Perigramma) -> int:
+    """Σκάλα Γ με λοξά σκαλιά στη στροφή (φάση 7): ίδια αναφορά και DXF πρότασης με τη σκάλα Γ."""
+    lysi = lyse_gamma_lopa(perigramma, a.ypsos, a.lopa)
+    d = lysi.diataxi
+    anafora: dict[str, Any] = {
+        "pigi": PIGI,
+        "schima": "gamma-lopa",
+        "eisodos": {"ypsos": a.ypsos, "dxf": a.dxf, "stroma": a.stroma, "monada": a.monada},
+        "kanones": {k: v for k, v in vars(KANONES).items()},
+        "lysi": None
+        if d is None
+        else {
+            "rixtia": d.rixtia,
+            "eutha_skelos_1": d.a,
+            "lopa": d.n_lopa,
+            "eutha_skelos_2": d.b,
+            "ypsos": round(d.ypsos, 5),
+            "patima": round(d.patima, 5),
+            "patima_lopon": round(d.patima_lopon, 5),
+            "r_esoteriko": round(d.r_esoteriko, 5),
+            "esoteriko_patima": round(d.skalia[d.a].esoteriko or 0.0, 5),
+            "dipli_synolo": round(2 * d.ypsos + d.patima, 5),
+        },
+        "patimata": []
+        if d is None
+        else [
+            {
+                "arithmos": p.arithmos,
+                "lopo": d.a < p.arithmos <= d.a + d.n_lopa,
+                "gonies": [[round(x, 4), round(y, 4)] for x, y in p.gonies],
+                "ektos_m2": round(p.ektos, 5),
+            }
+            for p in d.patimata
+        ],
+        "eidopoiisi": lysi.eidopoiisi,
+    }
+    if a.anafora:
+        out = Path(a.anafora)
+        if out.exists() and not a.force:
+            print(f"✗ skalia-diataxi: η αναφορά υπάρχει ήδη: {out} (--force για αντικατάσταση)", file=sys.stderr)
+            return 2
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(json.dumps(anafora, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    if d is None:
+        print(f"✗ {lysi.eidopoiisi}")
+        return 1
+    if a.dxf_protasi:
+        grapse_dxf(Path(a.dxf_protasi), perigramma, list(d.patimata), a.monada)
+    print(
+        f"{d.rixtia} ρίχτια ({d.a} + {d.n_lopa} λοξά + {d.b}) × {d.ypsos * 100:.2f} cm · "
+        f"πάτημα {d.patima * 100:.2f} cm · λοξά {d.patima_lopon * 100:.2f} cm στα 0,60 · "
+        f"2Υ+Π {(2 * d.ypsos + d.patima) * 100:.1f} cm ({PIGI})"
     )
     return 0

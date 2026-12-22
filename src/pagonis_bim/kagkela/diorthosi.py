@@ -39,6 +39,7 @@ from typing import Any
 
 import ifcopenshell
 import ifcopenshell.api.geometry
+import ifcopenshell.api.pset
 import ifcopenshell.util.placement as upl
 import ifcopenshell.util.unit as uun
 import numpy as np
@@ -60,6 +61,7 @@ from .elegxos import (
 )
 from .elegxos import elegxos as kagkela_elegxos
 from .kampti import Skelos, kopse
+from .parametroi import IDIOTITA_KENO, PSET
 
 PROSARMOGEAS = "pagonis_bim.kagkela.diorthosi 1.2"
 KENO_STOXOS_M = KENO_KATO_STOXOS_M  # ΚΑΓ-01: ενιαία τιμή στόχος 4 εκ. (απόφαση συντονιστή 21/12/2026)
@@ -600,6 +602,12 @@ def diorthosi(
             sx.g["energeia"], sx.g["aitia"], sx.g["dz_m"] = ("gonia" if sx.gonies else "meri"), None, 0.0
             sx.g["kato_ravdos_z_meta_m"] = sx.g["kato_ravdos_z_prin_m"]
         sx.g["meri"] = _ftiakse_meri(f, sx.r, sx.sr, sx.fs, sx.meri, kl_m)
+    for r in kagkela:  # η τιμή του έργου γράφεται στο Pset κάθε IfcRailing (#151)
+        ps = ifcopenshell.api.pset.add_pset(f, product=r, name=PSET)
+        ifcopenshell.api.pset.edit_pset(f, pset=ps, properties={IDIOTITA_KENO: float(keno)})
+        ps.GlobalId = _guid(r.GlobalId, "kag/parametroi")  # ντετερμινιστικό αρχείο εξόδου
+        for rel in ps.DefinesOccurrence:
+            rel.GlobalId = _guid(r.GlobalId, "kag/parametroi/rel")
     exodos.parent.mkdir(parents=True, exist_ok=True)
     f.write(str(exodos))
     # επαλήθευση: το νέο αρχείο μετριέται ξανά με τον έλεγχο ΚΑΓ-01

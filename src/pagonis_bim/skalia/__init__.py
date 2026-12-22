@@ -3,6 +3,7 @@
 from .kagkelo import Stylos, kagkelo, prosthes_dxf
 from .kanonismos import KANONES, PIGI, Evrima, Kanones, Skalopati, elegxos
 from .lopa import DiapasonAktinas, diapason_aktinas, skalopatia_lopon
+from .lopa_gamma import DiataxiGammaLopa, LysiGammaLopa, lyse_gamma_lopa
 from .lysi import Diataxi, Lysi, lyse
 from .perigramma import Perigramma, apo_simeia, diavase_perigramma
 from .platoskalo import DiataxiGamma, LysiGamma, lyse_gamma
@@ -14,10 +15,12 @@ __all__ = [
     "DiapasonAktinas",
     "Diataxi",
     "DiataxiGamma",
+    "DiataxiGammaLopa",
     "Evrima",
     "Kanones",
     "Lysi",
     "LysiGamma",
+    "LysiGammaLopa",
     "Patima",
     "Perigramma",
     "Skalopati",
@@ -30,6 +33,7 @@ __all__ = [
     "kagkelo",
     "lyse",
     "lyse_gamma",
+    "lyse_gamma_lopa",
     "prosthes_dxf",
     "skalopatia_lopon",
     "topothetise",

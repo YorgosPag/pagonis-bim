@@ -113,10 +113,13 @@ def _d(orofos: str, g: Any, etiketes: list[str] | None = None, akinito: str | No
 
 
 def test_pigi_onomatos() -> None:
-    assert pigi(_d("01", box(0, 0, 1, 1)), set()) == PIGI_PROTASI
-    assert pigi(_d("01", box(0, 0, 1, 1), ["Α", "Β"]), set()) == PIGI_ENIAIO
-    assert pigi(_d("01", box(0, 0, 1, 1), ["Α"]), set()) == PIGI_ETIKETA
-    assert pigi(_d("01", box(0, 0, 1, 1), ["Α"]), {("01", "Α")}) == PIGI_XORISTIKE
+    assert pigi(_d("01", box(0, 0, 1, 1)), {}) == PIGI_PROTASI
+    assert pigi(_d("01", box(0, 0, 1, 1), ["Α", "Β"]), {}) == PIGI_ENIAIO
+    assert pigi(_d("01", box(0, 0, 1, 1), ["Α"]), {}) == PIGI_ETIKETA
+    assert pigi(_d("01", box(0, 0, 1, 1), ["Α"]), {"01": [box(0, 0, 2, 1)]}) == PIGI_XORISTIKE
+    # ίδιο κείμενο ετικέτας αλλού στον όροφο: δεν μετρά ως «χωρίστηκε»
+    assert pigi(_d("01", box(5, 5, 6, 6), ["Α"]), {"01": [box(0, 0, 2, 1)]}) == PIGI_ETIKETA
+    assert pigi(_d("02", box(0, 0, 1, 1), ["Α"]), {"01": [box(0, 0, 2, 1)]}) == PIGI_ETIKETA
 
 
 def test_protaseis() -> None:
@@ -139,11 +142,11 @@ def test_protaseis() -> None:
     assert protasi(xol, ola)[0] == "Χωλ"
     assert protasi(koino, ola)[0] == "Κοινόχρηστος χώρος"
     assert protasi(allo, ola)[0] == "Βοηθητικός χώρος"
-    onomase(ola, set())
+    onomase(ola, {})
     assert wc.pigi == PIGI_PROTASI and wc.onoma == "WC" and wc.aitiologia
     assert loutro.pigi == PIGI_ETIKETA and loutro.onoma == "ΛΟΥΤΡΟ"
     dipla = [_d("01", box(0, 0, 1, 1), ["Α", "Β"]), _d("01", box(0, 0, 1, 1), ["Γ"])]
-    onomase(dipla, {("01", "Γ")})
+    onomase(dipla, {"01": [box(0, 0, 2, 2)]})
     assert [d.pigi for d in dipla] == [PIGI_ENIAIO, PIGI_XORISTIKE] and all(d.aitiologia for d in dipla)
 
 
@@ -176,7 +179,7 @@ def test_exodoi_dom02() -> None:
     a = _d("01", box(0.2, 0.2, 4.9, 7.8), ["ΣΑΛΟΝΙ"])
     b = _d("01", box(5.1, 0.2, 9.8, 7.8))
     a.arithmos, b.arithmos = "Α1-01", "Α1-02"
-    onomase([a, b], {("01", "ΣΑΛΟΝΙ")})
+    onomase([a, b], {"01": [box(0, 0, 5, 8)]})
     rows = list(csv.reader(io.StringIO(pinakas_csv([a, b]))))
     assert rows[0][-1] == "Έγκριση" and tuple(rows[0]) == STILES
     i = STILES.index("πηγή")
@@ -203,7 +206,7 @@ def _grammes_senariou(dom: list[pe.Domatio]) -> list[GrammiDiaxorismou]:
 def _dom_senariou() -> list[pe.Domatio]:
     a = pe.Domatio("01", box(0.2, 0.2, 5.0, 7.8), ["ΣΑΛΟΝΙ"], "Α1", "Α1-01", 3.0, 5.8, "πλάκα")
     b = pe.Domatio("01", box(5.0, 0.2, 9.8, 7.8), [], "Α1", "Α1-02", 3.0, 5.8, "πλάκα")
-    onomase([a, b], set())
+    onomase([a, b], {})
     return [a, b]
 
 

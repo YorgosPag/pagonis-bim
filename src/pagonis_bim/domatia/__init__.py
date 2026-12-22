@@ -85,7 +85,7 @@ def vres_domatia(
     orofoi = sorted(dedomena.orofoi, key=lambda o: o.z)
     plakes = [(p.zmin, p.zmax, p.kato) for p in dedomena.plakes]
     ev = Evresi([], [], [], {})
-    diplo_prin: set[tuple[str, str]] = set()
+    diplo_prin: dict[str, list[Any]] = {}
     for i, o in enumerate(orofoi):
         n = _arithmos_orofou(o.onoma)
         if n is None or n not in kat:
@@ -101,7 +101,7 @@ def vres_domatia(
         tm = tmimata.get(n, [])
         # χωρίς γραμμές διαχωρισμού (ΔΩΜ-01): για να φανεί ποια δωμάτια με δύο ετικέτες χωρίστηκαν
         an0 = antistoixise(kleistes(o.onoma, sterea, toixoi=toixoi), kat[n], ktirio=ktirio)
-        diplo_prin |= {(o.onoma, e) for d in an0.syxonevmena for e in d.etiketes}
+        diplo_prin[o.onoma] = [d.poly for d in an0.syxonevmena]
         dx = diaxorise(
             o.onoma,
             sterea,

@@ -14,6 +14,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 from shapely.geometry import Point
 
 from .perioxes import Domatio
@@ -31,15 +33,23 @@ ANOXI_EMVADOU = 0.35  # ±35 %: «ίδιο» δωμάτιο σε άλλο όρο
 YGRA = ("ΥΠΝΟ", "ΔΩΜΑΤΙΟ", "ΛΟΥΤΡΟ", "WC")
 
 
-def pigi(d: Domatio, diplo_prin: set[tuple[str, str]]) -> str:
+MERIDIO_DIPLOU = 0.5  # τουλάχιστον τόσο από το εμβαδό του δωματίου μέσα σε παλιό διπλό → «χωρίστηκε»
+
+
+def pigi(d: Domatio, diplo_prin: dict[str, list[Any]]) -> str:
     """Η πηγή του ονόματος: ετικέτα, πρόταση, ή δωμάτιο με δύο ετικέτες που χωρίστηκε / έμεινε ενιαίο.
 
-    `diplo_prin`: (όροφος, ετικέτα) που χωρίς γραμμές διαχωρισμού έπεφταν σε δωμάτιο με δύο ή περισσότερες."""
+    `diplo_prin`: όροφος → περιγράμματα των δωματίων που χωρίς γραμμές διαχωρισμού είχαν δύο ή περισσότερες
+    ετικέτες. Γεωμετρικά (όχι με το κείμενο της ετικέτας): ένα «ΣΑΛΟΝΙ» αλλού στον όροφο μένει «ετικέτα DWG»."""
     if not d.etiketes:
         return PIGI_PROTASI
     if len(d.etiketes) > 1:
         return PIGI_ENIAIO
-    return PIGI_XORISTIKE if (d.orofos, d.etiketes[0]) in diplo_prin else PIGI_ETIKETA
+    e = d.poly.area
+    for p in diplo_prin.get(d.orofos, []):
+        if e > 0 and d.poly.intersection(p).area >= MERIDIO_DIPLOU * e:
+            return PIGI_XORISTIKE
+    return PIGI_ETIKETA
 
 
 def _geitones(d: Domatio, orofou: list[Domatio]) -> list[Domatio]:
@@ -90,7 +100,7 @@ def protasi(d: Domatio, ola: list[Domatio]) -> tuple[str, str]:
     return "Βοηθητικός χώρος", f"{e:.2f} m²"
 
 
-def onomase(domatia: list[Domatio], diplo_prin: set[tuple[str, str]]) -> None:
+def onomase(domatia: list[Domatio], diplo_prin: dict[str, list[Any]]) -> None:
     """Συμπληρώνει πηγή και (για όσα δεν έχουν ετικέτα) πρόταση ονόματος σε όλα τα δωμάτια."""
     for d in domatia:
         d.pigi = pigi(d, diplo_prin)

@@ -27,6 +27,16 @@ _TMIMATA_TOXOU = 12
 
 
 @dataclass(frozen=True)
+class AktinaLopou:
+    """Μέση ακτίνα λοξού σκαλιού στον κόσμο: φορά προς τα έξω, φορά ανόδου και μήκος ως το περίγραμμα."""
+
+    arithmos: int
+    exo: tuple[float, float]  # από το κέντρο στροφής προς το εξωτερικό
+    anodos: tuple[float, float]  # φορά ανόδου πάνω στο λοξό
+    mikos: float  # από το κέντρο στροφής ως το περίγραμμα, m
+
+
+@dataclass(frozen=True)
 class DiataxiGammaLopa:
     rixtia: int  # συνολικά
     a: int  # ευθέα πατήματα πρώτου σκέλους
@@ -38,6 +48,8 @@ class DiataxiGammaLopa:
     patima_lopon: float  # πάτημα λοξών στα 0,60 από την εσωτερική πλευρά, m
     patimata: tuple[Patima, ...]  # 1 … N−1
     skalia: tuple[Skalopati, ...]
+    kentro: tuple[float, float] = (0.0, 0.0)  # κέντρο στροφής (εσωτερική γωνία του Γ) στον κόσμο
+    aktines: tuple[AktinaLopou, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -144,16 +156,37 @@ def lyse_gamma_lopa(
     _v, _k, foros, n, (_b, n_rix, a, b, h, gp, r) = min(epiloges, key=lambda e: (e[0], e[1], e[2]))
     w1, w2 = (g.wx, g.wy) if foros == 0 else (g.wy, g.wx)
     (ox, oy), ex, ey = g.pros_kosmo
-    patimata: list[Patima] = []
-    for arithmos, gonies in _patimata(w1, w2, a, n, b, gp, r):
+
+    def se_kosmo(x: float, y: float) -> tuple[float, float]:
         if foros == 1:  # αντιστροφή x↔y
-            gonies = tuple((y, x) for x, y in gonies)
-        kosmos = tuple((ox + x * ex[0] + y * ey[0], oy + x * ex[1] + y * ey[1]) for x, y in gonies)
-        patimata.append(Patima(arithmos, kosmos, 0.0))
+            x, y = y, x
+        return (ox + x * ex[0] + y * ey[0], oy + x * ex[1] + y * ey[1])
+
+    patimata = [
+        Patima(arithmos, tuple(se_kosmo(x, y) for x, y in gonies), 0.0)
+        for arithmos, gonies in _patimata(w1, w2, a, n, b, gp, r)
+    ]
     theta = math.pi / 2 / n
+    kentro = se_kosmo(w2, w1)
+    aktines = []
+    for j in range(n):
+        f = -math.pi / 2 - (j + 0.5) * theta
+        c, sn = math.cos(f), math.sin(f)
+        exo = se_kosmo(w2 + c, w1 + sn)
+        anodos = se_kosmo(w2 + sn, w1 - c)  # η γωνία μειώνεται: εφαπτομένη (sin φ, −cos φ)
+        aktines.append(
+            AktinaLopou(
+                a + 1 + j,
+                (exo[0] - kentro[0], exo[1] - kentro[1]),
+                (anodos[0] - kentro[0], anodos[1] - kentro[1]),
+                min(w2 / abs(c) if c else math.inf, w1 / abs(sn) if sn else math.inf),
+            )
+        )
     pl = (r + kanones.patima_apo_esoterikh) * theta
     skalia = tuple(
         [Skalopati(h, gp)] * a + [Skalopati(h, pl, r * theta)] * n + [Skalopati(h, gp)] * b,
     )
     assert not elegxos(list(skalia), kanones)
-    return LysiGammaLopa(DiataxiGammaLopa(n_rix, a, n, b, h, gp, r, pl, tuple(patimata), skalia), None)
+    return LysiGammaLopa(
+        DiataxiGammaLopa(n_rix, a, n, b, h, gp, r, pl, tuple(patimata), skalia, kentro, tuple(aktines)), None
+    )

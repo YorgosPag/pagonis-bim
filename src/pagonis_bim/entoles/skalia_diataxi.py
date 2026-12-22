@@ -15,6 +15,7 @@ from ..skalia import (
     diavase_perigramma,
     grapse_dxf,
     kagkelo,
+    kagkelo_lopa,
     lyse,
     lyse_gamma,
     lyse_gamma_lopa,
@@ -145,8 +146,8 @@ def trexe(a: argparse.Namespace) -> int:
 
 
 def _elegxos_kagkelo(a: argparse.Namespace) -> None:
-    if a.kagkelo and (a.schima != "gamma" or not a.dxf_protasi):
-        raise ValueError("το --kagkelo θέλει --schima gamma και --dxf-protasi")
+    if a.kagkelo and (a.schima not in ("gamma", "gamma-lopa") or not a.dxf_protasi):
+        raise ValueError("το --kagkelo θέλει --schima gamma ή gamma-lopa και --dxf-protasi")
 
 
 def _trexe_gamma(a: argparse.Namespace, perigramma: Perigramma) -> int:
@@ -261,6 +262,16 @@ def _trexe_gamma_lopa(a: argparse.Namespace, perigramma: Perigramma) -> int:
         return 1
     if a.dxf_protasi:
         grapse_dxf(Path(a.dxf_protasi), perigramma, list(d.patimata), a.monada)
+    if a.kagkelo:
+        pleures = ("aristera", "dexia") if a.kagkelo == "kai-oi-dyo" else (a.kagkelo,)
+        stuloi = kagkelo_lopa(d, pleures=pleures)
+        anafora["kagkelo"] = [
+            {"patima": s.patima, "pleura": s.pleura, "thesi": [round(c, 4) for c in s.thesi], "stirixi": s.stirixi}
+            for s in stuloi
+        ]
+        prosthes_dxf(Path(a.dxf_protasi), stuloi, 0.05, a.monada)
+        if a.anafora:
+            Path(a.anafora).write_text(json.dumps(anafora, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(
         f"{d.rixtia} ρίχτια ({d.a} + {d.n_lopa} λοξά + {d.b}) × {d.ypsos * 100:.2f} cm · "
         f"πάτημα {d.patima * 100:.2f} cm · λοξά {d.patima_lopon * 100:.2f} cm στα 0,60 · "

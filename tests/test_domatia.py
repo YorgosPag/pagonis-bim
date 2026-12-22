@@ -385,3 +385,10 @@ def test_elegxos_exodou(tmp_path: Path) -> None:
     (repo / ".git").mkdir(parents=True)
     with pytest.raises(ValueError, match="git"):
         elegxos_exodou(ifc, repo / "out")
+
+
+def test_exoterikoi_xoroi() -> None:
+    from pagonis_bim.domatia.katigoria import einai_exoterikos
+
+    assert all(einai_exoterikos(x) for x in ("ΗΜΙΥΠΑΙΘΡΙΟΣ", "Εξώστης", "ΜΠΑΛΚΟΝΙ", "ΔΩΜΑ", "Δώμα ΣΤ"))
+    assert not any(einai_exoterikos(x) for x in (None, "", "ΔΩΜΑΤΙΟ", "ΣΑΛΟΝΙ", "ΥΠΝΟΔΩΜΑΤΙΟ"))

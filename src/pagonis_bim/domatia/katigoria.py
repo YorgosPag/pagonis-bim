@@ -8,6 +8,7 @@
 
 from __future__ import annotations
 
+import re
 import unicodedata
 from collections.abc import Iterable
 
@@ -52,6 +53,21 @@ def _eidos(onoma: str) -> str:
 def einai_ygro(onoma: str) -> bool:
     k = _kanonika(onoma)
     return any(_kanonika(y) in k for y in YGRA)
+
+
+# Εξωτερικοί χώροι (IsExternal = True): ρίζες χωρίς τόνους· το «ΔΩΜΑ» (δώμα) μόνο ως ολόκληρη λέξη, γιατί
+# αλλιώς ταιριάζει στο «ΔΩΜΑΤΙΟ».
+_EXOTERIKA = ("ΕΞΩΣΤ", "ΜΠΑΛΚΟΝ", "ΗΜΙΥΠΑΙΘΡ", "ΤΕΡΑΣΑ", "ΒΕΡΑΝΤΑ")
+_EXOTERIKES_LEXEIS = ("ΔΩΜΑ",)
+
+
+def einai_exoterikos(onoma: str | None) -> bool:
+    """Ημιυπαίθριος, εξώστης, δώμα (κατά το όνομα) → αληθές· κάθε άλλο ή κενό όνομα → ψευδές."""
+    if not onoma or not onoma.strip():
+        return False
+    k = _kanonika(onoma)
+    lexeis = [x for x in re.split(r"[^A-ZΑ-Ω0-9]+", k) if x]
+    return any(r in k for r in _EXOTERIKA) or any(w in lexeis for w in _EXOTERIKES_LEXEIS)
 
 
 def katigoria(onoma: str | None) -> tuple[str, bool]:

@@ -9,11 +9,13 @@ from typing import Any
 import ifcopenshell
 import ifcopenshell.util.element as uel
 
-from ..xoroi_domation import einai_domatio, einai_zoni_domation
+from ..xoroi_domation import einai_domatio, einai_zoni_domation, xoroi_akiniton
 from .katigoria import KATIGORIES
 
 PSET_COMMON = "Pset_SpaceCommon"
 QTO = "Qto_SpaceBaseQuantities"
+ATHROISMA_ELAXISTO = 0.70  # ρύθμιση (προεπιλογή): Σ NetFloorArea δωματίων / GrossFloorArea χώρου ΝΟΚ
+ATHROISMA_MEGISTO = 0.95
 QTO_APAITOUMENES = ("NetFloorArea", "GrossFloorArea", "Height", "NetPerimeter", "GrossPerimeter", "NetVolume")
 
 
@@ -30,7 +32,38 @@ def _orofos(s: Any) -> str:
     return str(getattr(p, "Name", None) or "?")
 
 
-def elegxe(f: Any) -> list[dict[str, str]]:
+def _posotita(s: Any, onoma: str) -> float | None:
+    v = uel.get_psets(s).get(QTO, {}).get(onoma)
+    return float(v) if isinstance(v, (int, float)) else None
+
+
+def _athroisma(f: Any, vale: Any, elaxisto: float, megisto: float, domatia: list[Any]) -> None:
+    """Ανά ζώνη ακινήτου: Σ NetFloorArea των δωματίων / GrossFloorArea του χώρου ΝΟΚ με το ίδιο όνομα (κωδικός)."""
+    for z in f.by_type("IfcZone"):
+        if not einai_zoni_domation(z):
+            continue
+        kod = str(z.Name).removeprefix("ΔΩΜΑΤΙΑ ").strip()
+        meli = {m.id() for r in z.IsGroupedBy or () for m in r.RelatedObjects if einai_domatio(m)}
+        net = sum(_posotita(m, "NetFloorArea") or 0.0 for m in domatia if m.id() in meli)
+        xoroi = [s for s in xoroi_akiniton(f) if str(s.Name) == kod]
+        gross = sum(_posotita(s, "GrossFloorArea") or 0.0 for s in xoroi)
+        if not xoroi or gross <= 0:
+            vale("XOR-ATHROISMA", z, f"δεν βρέθηκε χώρος ΝΟΚ «{kod}» με GrossFloorArea για σύγκριση")
+            continue
+        pos = net / gross
+        if not elaxisto <= pos <= megisto:
+            gids = ", ".join(str(s.GlobalId) for s in xoroi)
+            vale(
+                "XOR-ATHROISMA",
+                z,
+                f"Σ NetFloorArea δωματίων {net:.2f} m² / GrossFloorArea χώρου ΝΟΚ {gross:.2f} m² = {pos:.1%}"
+                f" (όρια {elaxisto:.0%}–{megisto:.0%}, χώρος ΝΟΚ {gids})",
+            )
+
+
+def elegxe(
+    f: Any, athroisma_elaxisto: float = ATHROISMA_ELAXISTO, athroisma_megisto: float = ATHROISMA_MEGISTO
+) -> list[dict[str, str]]:
     """Ευρήματα για κάθε δωμάτιο (`IfcSpace` «ΔΩΜΑΤΙΟ»): λείπει Pset_SpaceCommon / Category / Qto / ζώνη ακινήτου,
     ή διπλό όνομα (`Name`) στον ίδιο όροφο. Κάθε εύρημα: κωδικός, GlobalId, Name, κείμενο."""
     ev: list[dict[str, str]] = []
@@ -39,9 +72,8 @@ def elegxe(f: Any) -> list[dict[str, str]]:
         ev.append({"kodikos": kod, "globalid": str(s.GlobalId), "onoma": str(s.Name), "keimeno": keimeno})
 
     ana_onoma: dict[tuple[str, str], int] = {}
-    for s in f.by_type("IfcSpace"):
-        if not einai_domatio(s):
-            continue
+    domatia = [s for s in f.by_type("IfcSpace") if einai_domatio(s)]
+    for s in domatia:
         ps = uel.get_psets(s)
         koino = ps.get(PSET_COMMON)
         if koino is None:
@@ -71,11 +103,20 @@ def elegxe(f: Any) -> list[dict[str, str]]:
                     "keimeno": f"{n} δωμάτια με το ίδιο Name στον όροφο {orofos}",
                 }
             )
+    _athroisma(f, vale, athroisma_elaxisto, athroisma_megisto, domatia)
     return ev
 
 
-def anafora(ifc: Path) -> dict[str, Any]:
+def anafora(
+    ifc: Path, athroisma_elaxisto: float = ATHROISMA_ELAXISTO, athroisma_megisto: float = ATHROISMA_MEGISTO
+) -> dict[str, Any]:
     sha = sha256(ifc)
     f = ifcopenshell.open(str(ifc))
     domatia = [s for s in f.by_type("IfcSpace") if einai_domatio(s)]
-    return {"ifc": ifc.name, "sha256": sha, "domatia": len(domatia), "euremata": elegxe(f)}
+    return {
+        "ifc": ifc.name,
+        "sha256": sha,
+        "domatia": len(domatia),
+        "euremata": elegxe(f, athroisma_elaxisto, athroisma_megisto),
+        "orio_athroismatos": [athroisma_elaxisto, athroisma_megisto],
+    }

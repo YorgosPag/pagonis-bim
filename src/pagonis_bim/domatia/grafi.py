@@ -45,7 +45,7 @@ from ..xoroi_domation import (
     einai_zoni_domation,
 )
 from .diaxorismos import GrammiDiaxorismou
-from .katigoria import katigoria
+from .katigoria import einai_exoterikos, katigoria
 from .perioxes import Domatio
 
 STROSI = "ΧΩΡΟΙ_ΔΩΜΑΤΙΩΝ"
@@ -375,7 +375,7 @@ def grapse(
             {
                 "Reference": ("IfcIdentifier", d.arithmos),
                 "Category": ("IfcLabel", katigoria(d.onoma)[0]),
-                "IsExternal": ("IfcBoolean", False),
+                "IsExternal": ("IfcBoolean", einai_exoterikos(d.onoma)),
             },
             [sp],
         )

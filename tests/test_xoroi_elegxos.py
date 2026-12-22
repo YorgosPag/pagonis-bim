@@ -82,3 +82,15 @@ def test_athroisma_orio_apo_rythmisi() -> None:
 def test_athroisma_xoris_xoro_nok() -> None:
     ev = _athroisma(_athroisma_ifc(50.0, None))
     assert len(ev) == 1 and "δεν βρέθηκε" in ev[0]["keimeno"]
+
+
+def test_koinoxrista_xoris_athroisma_kai_xoris_xor_zoni() -> None:
+    f = _athroisma_ifc(80.0, 100.0)
+    api = ifcopenshell.api
+    d = api.run("root.create_entity", f, ifc_class="IfcSpace", name="06-Κ-03")
+    d.ObjectType = "ΔΩΜΑΤΙΟ"
+    z = api.run("root.create_entity", f, ifc_class="IfcZone", name="ΚΟΙΝΟΧΡΗΣΤΑ")
+    z.ObjectType = "ΔΩΜΑΤΙΑ_ΑΚΙΝΗΤΟΥ"
+    api.run("group.assign_group", f, products=[d], group=z)
+    ev = [e for e in elegxe(f) if e["onoma"] in ("06-Κ-03", "ΚΟΙΝΟΧΡΗΣΤΑ")]
+    assert not [e for e in ev if e["kodikos"] in ("XOR-ZONI", "XOR-ATHROISMA")]

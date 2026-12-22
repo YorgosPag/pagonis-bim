@@ -10,8 +10,8 @@ from pagonis_bim.domatia.katigoria import KATIGORIES, agnosta, katigoria
 @pytest.mark.parametrize(
     ("onoma", "kat", "ygro"),
     [
-        ("ΥΠΝΟΔΩΜΑΤΙΟ", "ΥΠΝΟΔΩΜΑΤΙΟ", True),
-        ("Υπνοδωμάτιο 2", "ΥΠΝΟΔΩΜΑΤΙΟ", True),
+        ("ΥΠΝΟΔΩΜΑΤΙΟ", "ΥΠΝΟΔΩΜΑΤΙΟ", False),
+        ("Υπνοδωμάτιο 2", "ΥΠΝΟΔΩΜΑΤΙΟ", False),
         ("ΛΟΥΤΡΟ", "ΛΟΥΤΡΟ/WC", True),
         ("wc", "ΛΟΥΤΡΟ/WC", True),
         ("ΚΟΥΖΙΝΑ – ΣΑΛΟΝΙ", "ΚΟΥΖΙΝΑ", False),
@@ -19,6 +19,13 @@ from pagonis_bim.domatia.katigoria import KATIGORIES, agnosta, katigoria
         ("ΔΙΑΔΡΟΜΟΣ", "ΚΥΚΛΟΦΟΡΙΑ", False),
         ("ΑΠΟΘΗΚΗ", "ΑΠΟΘΗΚΗ", False),
         ("ΛΕΒΗΤΟΣΤΕΓΗ", "ΑΠΟΘΗΚΗ", False),
+        ("ΜΠΑΝΙΟ", "ΛΟΥΤΡΟ/WC", True),
+        ("Τουαλέτα", "ΛΟΥΤΡΟ/WC", True),
+        ("ΝΤΟΥΣ", "ΛΟΙΠΑ", True),  # υγρός χώρος· δεν έχει δική του κατηγορία
+        ("ΚΟΥΖΙΝΑ", "ΚΟΥΖΙΝΑ", False),
+        ("ΔΩΜΑΤΙΟ", "ΥΠΝΟΔΩΜΑΤΙΟ", False),  # σκέτο «ΔΩΜΑΤΙΟ» → ύπνου/διαμονής, όχι ΛΟΙΠΑ
+        ("Δωμάτιο 3", "ΥΠΝΟΔΩΜΑΤΙΟ", False),
+        ("ΛΟΥΤΡΟ ΔΩΜΑΤΙΟΥ", "ΛΟΥΤΡΟ/WC", True),  # τα πιο ειδικά κερδίζουν
     ],
 )
 def test_katigoria(onoma: str, kat: str, ygro: bool) -> None:

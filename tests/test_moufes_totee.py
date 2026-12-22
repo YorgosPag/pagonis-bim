@@ -42,7 +42,7 @@ def test_pinakas_19():
     with pytest.raises(ValueError):
         elaxisti_ed_mm(120.0, "1:50")
     # στήλες 1–5: m² = Qr·10000/r· δείγμα: 7867 m² στα 150 l/s·ha
-    assert 7867.0 * 150.0 / 10000.0 == pytest.approx(118.0, abs=0.05)
+    assert pytest.approx(118.0, abs=0.05) == 7867.0 * 150.0 / 10000.0
 
 
 def test_pinakas_19_synepeia_me_pinaka_22():

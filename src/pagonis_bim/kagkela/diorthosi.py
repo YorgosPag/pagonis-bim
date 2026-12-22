@@ -59,8 +59,9 @@ from .elegxos import (
     _meri,
 )
 from .elegxos import elegxos as kagkela_elegxos
+from .kampti import Skelos, kopse
 
-PROSARMOGEAS = "pagonis_bim.kagkela.diorthosi 1.1"
+PROSARMOGEAS = "pagonis_bim.kagkela.diorthosi 1.2"
 KENO_STOXOS_M = KENO_KATO_STOXOS_M  # ΚΑΓ-01: ενιαία τιμή στόχος 4 εκ. (απόφαση συντονιστή 21/12/2026)
 KENO_ORIA_M = KATO_SYSTASI_M
 _EPAFI_M = 0.002  # κομμάτια σε απόσταση έως 2 χιλ. ακουμπούν
@@ -366,10 +367,24 @@ def _kagkelo(r: Any, aktines: _Aktines, kl_m: float, keno: float) -> tuple[dict[
         g["aitia"] = "ENIAIO"
         return g, None
     kampti = [me for me in oriz if me.k.platos > _KAMPTI_PLATOS_M]
-    if kampti:  # ΚΑΤ-01 Κ2α: μόνο αναφορά, η κοπή τους δεν γίνεται εδώ (ποτέ εικασία)
-        g["anafores"] = sorted(
-            f"KAG-RAVDOS-KAMPTI: z={me.k.zmin:.3f} μήκος {me.k.mikos:.3f} πλάτος {me.k.platos:.3f} μ." for me in kampti
-        )
+    kopes = 0
+    if kampti:  # ΚΑΤ-01 Κ2β: κοπή στη διχοτόμο όταν αναλύεται σε σκέλη· αλλιώς μόνο αναφορά (ποτέ εικασία)
+        anafores: list[str] = []
+        for me in kampti:
+            perigrafi = f"z={me.k.zmin:.3f} μήκος {me.k.mikos:.3f} πλάτος {me.k.platos:.3f} μ."
+            skele = kopse(_kosmos(me.simeia, m, kl_m), me.tri)
+            nea = None if isinstance(skele, str) else _skele_se_meri(skele, m, kl_m)
+            if nea is None:
+                anafores.append(
+                    f"KAG-RAVDOS-KAMPTI: {perigrafi} ({skele if isinstance(skele, str) else 'ΜΗ-ΟΡΙΖΟΝΤΙΟ-ΣΚΕΛΟΣ'})"
+                )
+                continue
+            i = next(j for j, x in enumerate(meri) if x is me)
+            meri[i : i + 1] = nea
+            kopes += 1
+            anafores.append(f"KAG-RAVDOS-KOPIKE: {perigrafi} σε {len(nea)} σκέλη")
+        g["anafores"] = sorted(anafores)
+        oriz = [me for me in meri if me.k.eidos == "orizontio"]
     kato = min(oriz, key=lambda me: (me.k.zmin, -me.k.mikos))
     koupasti = max(oriz, key=lambda me: (me.k.zmax, me.k.mikos))
     epif = _epifaneies(aktines, kato.k)
@@ -383,7 +398,7 @@ def _kagkelo(r: Any, aktines: _Aktines, kl_m: float, keno: float) -> tuple[dict[
         # σωστό κενό: γίνεται μέρη μόνο αν βρεθεί σε γωνία (βλ. _gonies)
         g["energeia"], g["aitia"] = "entos", "ENTOS"
         _onomasia(meri, kato, koupasti)
-        return g, _Sxedio(r, g, sr, fs, m, meri, entos=True)
+        return g, _Sxedio(r, g, sr, fs, m, meri, entos=True, gonies=kopes)
     dz = keno - keno_prin
     aitia = _metakinisi(meri, kato, dz, kl_m)
     if aitia is not None:
@@ -394,6 +409,12 @@ def _kagkelo(r: Any, aktines: _Aktines, kl_m: float, keno: float) -> tuple[dict[
     g["dz_m"] = round(dz, 3) + 0.0
     g["kato_ravdos_z_meta_m"] = round(kato.k.zmin + dz, 3) + 0.0
     return g, _Sxedio(r, g, sr, fs, m, meri, entos=False)
+
+
+def _skele_se_meri(skele: list[Skelos], m: NDArray[np.float64], kl_m: float) -> list[_Meros] | None:
+    """Τα σκέλη της κοπής ως μέρη (τοπικές συντεταγμένες)· None αν κάποιο δεν είναι οριζόντιο."""
+    nea = [_Meros(simeia=_apo_kosmo(sk.simeia, m, kl_m), tri=sk.tri, k=_katataxi(sk.simeia)) for sk in skele]
+    return nea if all(me.k.eidos == "orizontio" for me in nea) else None
 
 
 def _apo_kosmo(w: NDArray[np.float64], m: NDArray[np.float64], kl_m: float) -> NDArray[np.float64]:

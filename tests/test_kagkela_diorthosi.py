@@ -475,11 +475,11 @@ def kagkelo_gamma() -> list[Kouti]:
     return k
 
 
-def test_kampti_ravdos_G_anixnevetai(tmp_path: Path) -> None:
+def test_kampti_ravdos_G_kovetai_se_skele(tmp_path: Path) -> None:
     eis = ftiaxe(tmp_path, {"K1": kagkelo_gamma()})
     ap = diorthosi(eis, tmp_path / "neo.ifc", ola_se_meri=True)
     g = ap.anafora["kagkela"][0]
-    assert [a.split(":")[0] for a in g["anafores"]] == ["KAG-RAVDOS-KAMPTI"]
+    assert [a.split(":")[0] for a in g["anafores"]] == ["KAG-RAVDOS-KOPIKE"]  # ΚΑΤ-01 Κ2β
     # ευθύ κάγκελο: κανένα κλειδί anafores
     eu = ftiaxe(tmp_path, {"K1": kagkelo(z_kato=0.055)}, onoma="eu.ifc")
     assert "anafores" not in diorthosi(eu, tmp_path / "eu_neo.ifc").anafora["kagkela"][0]
@@ -518,14 +518,15 @@ def test_qto_plirosi_ifcplate(tmp_path: Path) -> None:
     assert q["GrossArea"].AreaValue == pytest.approx(2.0 * 0.945, abs=1e-3)
 
 
-def test_kampti_den_vgainei_grammi_ston_katalogo(tmp_path: Path) -> None:
+def test_kommeni_kampti_vgainei_me_sxima_akron_ston_katalogo(tmp_path: Path) -> None:
     from pagonis_bim.katalogos import exagogi
 
     neo = diorthosi(ftiaxe(tmp_path, {"K1": kagkelo_gamma()}), tmp_path / "neo.ifc", ola_se_meri=True).arxeio
     d = exagogi(neo).dedomena
-    assert any(a.startswith("KOPI-RAVDOS-KAMPTI") for a in d["anafores"])
-    grammes = [g for o in d["orofoi"] for g in o["grammes"]]
-    assert all(g["platos_mm"] <= 100 for g in grammes if g["katigoria"] == "kagkelo")
+    assert not any(a.startswith("KOPI-RAVDOS-KAMPTI") for a in d["anafores"])  # κόπηκε: δεν μένει πλατιά γραμμή
+    grammes = [g for o in d["orofoi"] for g in o["grammes"] if g["katigoria"] == "kagkelo"]
+    assert all(g["platos_mm"] <= 100 for g in grammes)
+    assert sum(1 for g in grammes if g["sxima_akron"] == "ena_falto") == 2  # τα δύο σκέλη του Γ
 
 
 def test_qto_diafora_anafora(tmp_path: Path) -> None:

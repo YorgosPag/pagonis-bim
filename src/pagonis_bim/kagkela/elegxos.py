@@ -45,6 +45,7 @@ from shapely import MultiPoint, Point, Polygon
 
 from ..dedomena3d.stathmes import orofoi_kosmou, orofos_tou
 from ..plegma import plegmata as plegmata_ifc
+from .parametroi import keno_kato_oria_m, keno_kato_stoxos_m
 
 EKDOSI_SXHMATOS = 1
 PROSARMOGEAS = "pagonis_bim.kagkela 1.0"
@@ -70,8 +71,8 @@ KENO_MAX_M = 0.10  # σφαίρα 10 εκ. δεν περνά πουθενά (κ�
 # Κάτω κενό (απόφαση συντονιστή 21/12/2026): στόχος 4 εκ. (πρακτική 2–5 εκ.), εντάξει 2–10 εκ.,
 # 10–25 εκ. προειδοποίηση (εντός ΦΕΚ Β΄ 3985/2023 άρθ. 13 §3, εκτός ορίου σφαίρας ~10 εκ. UK/ΗΠΑ),
 # ≥ 25 εκ. σφάλμα (άρθ. 13 §3). Ενιαίες σταθερές για έλεγχο και διόρθωση.
-KENO_KATO_STOXOS_M = 0.04
-KATO_SYSTASI_M = (0.02, 0.10)
+KENO_KATO_STOXOS_M = keno_kato_stoxos_m()  # παράμετρος έργου (#151): kagkela/parametroi.json, προεπιλογή 0,04
+KATO_SYSTASI_M = keno_kato_oria_m()  # όρια 2–10 εκ. από την ίδια πηγή
 KATO_KANONISMOS_M = 0.25
 TMIMA_M = 0.50  # ακμή MST πάνω από 0,50 μ. = άλλο τμήμα κάγκελου, όχι κενό πλήρωσης
 AKOUMPA_M = 0.005  # κενό έως 5 χιλ. = ακουμπά

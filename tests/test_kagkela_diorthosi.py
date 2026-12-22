@@ -548,3 +548,22 @@ def test_qto_diafora_anafora(tmp_path: Path) -> None:
     # η γραμμή χρησιμοποιεί τη γεωμετρία: ίδιοι κατάλογοι
     assert d1["orofoi"] == d0["orofoi"]
     assert exagogi(allo).periexomeno == exagogi(allo).periexomeno
+
+
+def test_keno_parametros_mia_piyi_kai_pset(tmp_path: Path) -> None:
+    """#151: προεπιλογή 4 εκ. από το parametroi.json, όρια 2–10 εκ.· η τιμή γράφεται στο Pset του IfcRailing."""
+    import ifcopenshell.util.element as uel
+
+    from pagonis_bim.kagkela import parametroi
+    from pagonis_bim.kagkela.diorthosi import KENO_ORIA_M, KENO_STOXOS_M
+    from pagonis_bim.kagkela.elegxos import KATO_SYSTASI_M, KENO_KATO_STOXOS_M
+
+    assert parametroi.keno_kato_stoxos_m() == KENO_STOXOS_M == KENO_KATO_STOXOS_M == 0.04
+    assert parametroi.keno_kato_oria_m() == KENO_ORIA_M == KATO_SYSTASI_M == (0.02, 0.1)
+    eis = ftiaxe(tmp_path, {"K1": kagkelo()})
+    ap = diorthosi(eis, tmp_path / "neo.ifc", keno=0.05)
+    f = ifcopenshell.open(str(ap.arxeio))  # να ζει όσο χρησιμοποιείται το στοιχείο
+    r = f.by_type("IfcRailing")[0]
+    assert uel.get_psets(r)[parametroi.PSET][parametroi.IDIOTITA_KENO] == pytest.approx(0.05)
+    with pytest.raises(ValueError, match="κενό"):
+        diorthosi(eis, tmp_path / "neo2.ifc", keno=0.15)

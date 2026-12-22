@@ -173,3 +173,10 @@ def test_antigrafo_kai_thyra_kai_sha256() -> None:
     e = _eggrafi()
     e["elegxoi"] = [{"pote_utc": "2026-12-19T00:37:00Z", "url": "https://www.tee.gr/x", "apotelesma": "idio"}]
     assert any("sha256" in x for x in pigi.epikyrosi(e))
+
+
+def test_apothetirio_pdf_ethnikou_typografeiou_egkekrimeno() -> None:
+    """Το αποθετήριο PDF των ΦΕΚ (όπου παραπέμπει το search.et.gr) είναι μέρος του Εθνικού Τυπογραφείου."""
+    from pagonis_bim.pigi.eggrafi import ETHNIKO_TYPOGRAFEIO
+
+    assert "ia37rg02wpsa01.blob.core.windows.net" in ETHNIKO_TYPOGRAFEIO

@@ -1,0 +1,26 @@
+{
+ "etiketa_diagrafis": {
+  "timi": "Διαγραφή",
+  "pigi": "απόφαση Γιώργου (#302)· TopicType ή Label του θέματος που ζητά διαγραφή"
+ },
+ "epitrepomenes_klaseis": {
+  "timi": ["IfcColumn", "IfcWall"],
+  "pigi": "προδιαγραφή #302 (εγκρίθηκε από τον Γιώργο)· μόνο με LoadBearing = false"
+ },
+ "aporriptomenes_klaseis": {
+  "timi": ["IfcBeam", "IfcFooting", "IfcPile", "IfcSlab", "IfcMember", "IfcStair", "IfcStairFlight", "IfcRamp"],
+  "pigi": "IfcBeam / IfcFooting: προδιαγραφή #302· οι υπόλοιπες: επιλογή γραφείου (χωρίς πηγή), αποκλείονται πάντα"
+ },
+ "lexeis_feronta": {
+  "timi": ["ΦΕΡΩΝ", "ΦΕΡΟΝ", "LOAD", "BEARING", "ΣΤΑΤΙΚ"],
+  "pigi": "επιλογή γραφείου (χωρίς πηγή)· λέξη στο όνομα ή στην ομάδα ⇒ αμφίβολο, δεν διαγράφεται"
+ },
+ "katastasi_meta": {
+  "timi": "Προς έλεγχο",
+  "pigi": "απόφαση Γιώργου (#302)· το θέμα δεν κλείνει αυτόματα"
+ },
+ "syggrafeas_sxoliou": {
+  "timi": "pagonis-bim",
+  "pigi": "επιλογή γραφείου (χωρίς πηγή)· χωρίς προσωπικά στοιχεία"
+ }
+}

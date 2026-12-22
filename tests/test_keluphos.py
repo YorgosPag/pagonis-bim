@@ -432,7 +432,7 @@ def test_h_fterygio_toixiou_akalypto(tmp_path: Path) -> None:
     assert [e["onoma"] for e in k] == ["ΤΟΙΧΟΣ_ΕΞ"] and k[0]["varytita"] == "sfalma" and k[0]["klasi"] == "IfcWall"
     assert k[0]["emvado_m2"] == pytest.approx(1.0 * 3.0, abs=0.5)  # η ζώνη 1,00 m δίπλα στη μόνωση
     assert k[0]["pterygio"] is False and k[0]["kampylo"] is False and k[0]["prosanatolismos"] == "N"
-    assert a.dedomena["provoloi_ektos"] == [] and a.dedomena["ekdosi_sxhmatos"] == 3
+    assert a.dedomena["provoloi_ektos"] == [] and a.dedomena["ekdosi_sxhmatos"] == 4
     assert any("THKE-XORIS-TRUENORTH" in x for x in a.dedomena["anafores"])
     assert epikyrosi(a.dedomena) == []
 

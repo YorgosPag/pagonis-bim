@@ -25,7 +25,9 @@ from jsonschema import Draft202012Validator
 # Επίσημες πηγές για έγγραφα κανονισμών, μόνο δωρεάν (έγκριση Γιώργου 19/12/2026 02:37, #87). Ακριβή ονόματα host:
 # κάθε νέος φορέας μπαίνει εδώ με PR. Πρότυπα επί πληρωμή (EN / ΕΛΟΤ) δεν μπαίνουν ποτέ: πάνε στον Γιώργο.
 EGKEKRIMENOI_FOREIS = frozenset({"tee.gr", "www.tee.gr", "web.tee.gr"})
-ETHNIKO_TYPOGRAFEIO = frozenset({"et.gr", "www.et.gr", "search.et.gr"})
+# Εθνικό Τυπογραφείο: ο ιστότοπος και το αποθετήριο PDF των ΦΕΚ στο οποίο παραπέμπει το search.et.gr
+# (έγκριση Γιώργου 22/12/2026: «τα αρχεία θα πρέπει να κατεβαίνουν από το Εθνικό Τυπογραφείο και από επίσημους φορείς»).
+ETHNIKO_TYPOGRAFEIO = frozenset({"et.gr", "www.et.gr", "search.et.gr", "ia37rg02wpsa01.blob.core.windows.net"})
 EGKEKRIMENES_PIGES = EGKEKRIMENOI_FOREIS | ETHNIKO_TYPOGRAFEIO
 
 # Είδος εγγραφής, όπως οι «normative references» και η «bibliography» των προτύπων ISO / CEN (ISO/IEC Directives

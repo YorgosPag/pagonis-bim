@@ -365,5 +365,23 @@
                 </property>
             </requirements>
         </specification>
+        <specification name="D12 Σιφώνια και στόμια ομβρίων" ifcVersion="IFC4X3_ADD2" description="Σιφώνια και στόμια (IfcWasteTerminal) του εξώστη: ανήκουν σε σύστημα ομβρίων· ό,τι μένει ασύνδετο αναφέρεται ανά GlobalId (ΔΙΚ-01, #85)">
+            <applicability minOccurs="0" maxOccurs="unbounded">
+                <entity>
+                    <name>
+                        <simpleValue>IFCWASTETERMINAL</simpleValue>
+                    </name>
+                </entity>
+            </applicability>
+            <requirements>
+                <partOf relation="IFCRELASSIGNSTOGROUP" cardinality="required" instructions="σύστημα (IfcDistributionSystem) του σιφωνιού: συνεχής όδευση σχάρα → σωλήνας → υδρορροή και έλεγχος ασύνδετων (ΔΙΚ-01, #85)">
+                    <entity>
+                        <name>
+                            <simpleValue>IFCDISTRIBUTIONSYSTEM</simpleValue>
+                        </name>
+                    </entity>
+                </partOf>
+            </requirements>
+        </specification>
     </specifications>
 </ids>

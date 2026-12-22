@@ -71,3 +71,24 @@ def test_entoli(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     )
     assert main(["skalia-diataxi", "--ypsos", "2.97", "--mikos", "2", "--platos", "0.9"]) == 1
     assert main(["skalia-diataxi", "--ypsos", "-1", "--mikos", "2", "--platos", "0.9"]) == 2
+
+
+def test_lopa_diapason_kai_elegxos() -> None:
+    from pagonis_bim.skalia import diapason_aktinas, skalopatia_lopon
+
+    d = diapason_aktinas(ypsos=0.17, n=4, gonia_moires=90)
+    assert d is not None
+    for r in (d.elaxisti, (d.elaxisti + d.megisti) / 2, d.megisti):
+        assert elegxos(skalopatia_lopon(ypsos=0.17, n=4, gonia_moires=90, r_esoteriko=r)) == []
+    assert elegxos(skalopatia_lopon(ypsos=0.17, n=4, gonia_moires=90, r_esoteriko=d.elaxisti - 0.02))
+    assert elegxos(skalopatia_lopon(ypsos=0.17, n=4, gonia_moires=90, r_esoteriko=d.megisti + 0.02))
+
+
+def test_lopa_adynato_kai_arnitika() -> None:
+    from pagonis_bim.skalia import diapason_aktinas, skalopatia_lopon
+
+    assert diapason_aktinas(ypsos=0.17, n=1, gonia_moires=90) is None  # ένα σκαλί στις 90°: πάτημα > ανώτατο
+    with pytest.raises(ValueError, match="gonia"):
+        skalopatia_lopon(ypsos=0.17, n=0, gonia_moires=90, r_esoteriko=0.1)
+    with pytest.raises(ValueError, match="gonia"):
+        diapason_aktinas(ypsos=0.17, n=4, gonia_moires=0)

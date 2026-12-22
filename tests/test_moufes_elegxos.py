@@ -266,7 +266,9 @@ def test_parametroi_xoris_pigi() -> None:
     from pagonis_bim.moufes.elegxos import parametroi_arxeiou
 
     p = parametroi_arxeiou()
-    assert p["megisti_klisi_pct"]["timi"] is None and "χωρίς πηγή" in p["megisti_klisi_pct"]["pigi"]
+    assert p["megisti_klisi_pct"]["timi"] == 5.0
+    assert "ΤΟΤΕΕ 2412/86" in p["megisti_klisi_pct"]["pigi"] and "TOTEE-2412-86" in p["megisti_klisi_pct"]["pigi"]
+    assert "χωρίς πηγή" in p["mideniki_klisi_pct"]["pigi"]
     assert all(v["pigi"] for v in p.values())
 
 

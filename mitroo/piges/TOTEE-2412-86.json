@@ -1,0 +1,38 @@
+{
+  "kwdikos": "TOTEE-2412-86",
+  "titlos": "ΤΟΤΕΕ 2412/86 Εγκαταστάσεις σε κτίρια και οικόπεδα. Αποχετεύσεις",
+  "foreas": "ΤΕΕ",
+  "ekdosi": "1986",
+  "egkrisi_lipsis": {
+    "apo": "Γιώργος",
+    "anafora": "#87, 19/12/2026 02:37· συντονιστής pagonis-elegxoi#401, 22/12/2026"
+  },
+  "keimeno": {
+    "url": "https://web.tee.gr/wp-content/uploads/totee_2412_86.pdf",
+    "lifthike_utc": "2026-12-22T18:12:35Z",
+    "megethos": 1866262,
+    "sha256": "2cd6bba5cff08040c3c22c97b295d4ac379f21790d665256acb303e0616397a3",
+    "antigrafo": "piges/TOTEE-2412-86/keimeno.pdf",
+    "wayback": {
+      "url": "https://web.archive.org/web/20261222181218/https://web.tee.gr/wp-content/uploads/totee_2412_86.pdf"
+    }
+  },
+  "praxi_isxyos": {
+    "fek": {
+      "arithmos": "177",
+      "teuxos": "B",
+      "imerominia": "1988-03-31"
+    },
+    "arxeio": {
+      "url": "https://search.et.gr/fek/?fekId=719285",
+      "lifthike_utc": "2026-12-22T18:13:15Z",
+      "megethos": 120396,
+      "sha256": "df42ef56da585c95215f849a1af1cb04e5bc1485cdd2fe6ff50b7518a3863944",
+      "antigrafo": "piges/TOTEE-2412-86/fek.bin",
+      "wayback": {
+        "url": "https://web.archive.org/web/20261222181245/https://search.et.gr/el/fek/?fekId=719285"
+      }
+    }
+  },
+  "elegxoi": []
+}

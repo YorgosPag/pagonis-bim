@@ -92,3 +92,54 @@ def test_lopa_adynato_kai_arnitika() -> None:
         skalopatia_lopon(ypsos=0.17, n=0, gonia_moires=90, r_esoteriko=0.1)
     with pytest.raises(ValueError, match="gonia"):
         diapason_aktinas(ypsos=0.17, n=4, gonia_moires=0)
+
+
+def _dxf(tmp_path: Path, simeia: list[tuple[float, float]], stroma: str = "SKALA", kleisti: bool = True) -> Path:
+    import ezdxf
+
+    doc = ezdxf.new()
+    doc.layers.add(stroma)
+    doc.modelspace().add_lwpolyline(simeia, close=kleisti, dxfattribs={"layer": stroma})
+    p = tmp_path / "s.dxf"
+    doc.saveas(str(p))
+    return p
+
+
+def test_perigramma_orthogonio_kai_klisi(tmp_path: Path) -> None:
+    from pagonis_bim.skalia import diavase_perigramma
+
+    p = diavase_perigramma(_dxf(tmp_path, [(0, 0), (400, 0), (400, 90), (0, 90)]), "SKALA", "cm")
+    assert (round(p.mikos, 3), round(p.platos, 3), p.orthogonio) == (4.0, 0.9, True)
+    # στραμμένο 45°: το ελάχιστο ορθογώνιο το βρίσκει ίδιο
+    q = diavase_perigramma(_dxf(tmp_path, [(0, 0), (2.828, 2.828), (2.192, 3.464), (-0.636, 0.636)]), "SKALA")
+    assert round(q.mikos, 2) == 4.0 and round(q.platos, 2) == 0.9
+    # Γ-πολύγωνο: το ορθογώνιο είναι ανώτατο όριο, όχι ταύτιση
+    g = diavase_perigramma(_dxf(tmp_path, [(0, 0), (4, 0), (4, 1), (1, 1), (1, 3), (0, 3)]), "SKALA")
+    assert g.orthogonio is False
+
+
+def test_perigramma_sfalmata(tmp_path: Path) -> None:
+    from pagonis_bim.skalia import apo_simeia, diavase_perigramma
+
+    with pytest.raises(ValueError, match="0 κλειστές"):
+        diavase_perigramma(_dxf(tmp_path, [(0, 0), (4, 0), (4, 1)], kleisti=False), "SKALA")
+    with pytest.raises(ValueError, match="άγνωστη"):
+        apo_simeia([(0, 0), (1, 0), (1, 1)], "km")
+    with pytest.raises(ValueError, match="3 σημεία"):
+        apo_simeia([(0, 0), (1, 0)])
+    with pytest.raises(ValueError, match="έγκυρο"):
+        apo_simeia([(0, 0), (1, 1), (1, 0), (0, 1)])
+
+
+def test_entoli_dxf(tmp_path: Path) -> None:
+    import argparse
+
+    from pagonis_bim.entoles import skalia_diataxi as e
+
+    p = _dxf(tmp_path, [(0, 0), (4, 0), (4, 1), (0, 1)])
+    ap = e.parser(argparse.ArgumentParser().add_subparsers())
+    ns = ap.parse_args(["--ypsos", "2.8", "--dxf", str(p), "--stroma", "SKALA", "--anafora", str(tmp_path / "a.json")])
+    assert e.trexe(ns) in (0, 1)
+    assert '"perigramma"' in (tmp_path / "a.json").read_text(encoding="utf-8")
+    assert e.trexe(ap.parse_args(["--ypsos", "2.8", "--dxf", str(p)])) == 2
+    assert e.trexe(ap.parse_args(["--ypsos", "2.8"])) == 2

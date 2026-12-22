@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from ..skalia import KANONES, PIGI, lyse
+from ..skalia import KANONES, PIGI, diavase_perigramma, lyse
 
 ONOMA = "skalia-diataxi"
 PERIGRAFI = "διάταξη σκαλιών μέσα σε δοσμένο περίγραμμα σκάλας κατά Κτιριοδομικό 2023 (ΣΚΑΛ-01)"
@@ -17,23 +17,43 @@ PERIGRAFI = "διάταξη σκαλιών μέσα σε δοσμένο περί
 def parser(sub: Any) -> argparse.ArgumentParser:
     p: argparse.ArgumentParser = sub.add_parser(ONOMA, help=PERIGRAFI)
     p.add_argument("--ypsos", type=float, required=True, help="ύψος δαπέδου σε δάπεδο, m")
-    p.add_argument("--mikos", type=float, required=True, help="μήκος περιγράμματος σκάλας, m")
-    p.add_argument("--platos", type=float, required=True, help="πλάτος περιγράμματος σκάλας, m")
+    p.add_argument("--mikos", type=float, help="μήκος περιγράμματος σκάλας, m")
+    p.add_argument("--platos", type=float, help="πλάτος περιγράμματος σκάλας, m")
+    p.add_argument("--dxf", help="αντί για --mikos/--platos: DXF με το περίγραμμα (μία κλειστή πολυγραμμή)")
+    p.add_argument("--stroma", help="στρώμα του DXF με το περίγραμμα (μαζί με --dxf)")
+    p.add_argument("--monada", choices=("m", "cm", "mm"), default="m", help="μονάδα του DXF (προεπιλογή m)")
     p.add_argument("--anafora", help="γράφει την αναφορά JSON σε αυτό το αρχείο")
     p.add_argument("--force", action="store_true", help="αντικατάσταση αναφοράς που υπάρχει ήδη")
     return p
 
 
 def trexe(a: argparse.Namespace) -> int:
+    mikos, platos, perigramma = a.mikos, a.platos, None
     try:
-        lysi = lyse(ypsos_orofou=a.ypsos, mikos=a.mikos, platos=a.platos)
+        if a.dxf:
+            if not a.stroma or mikos is not None or platos is not None:
+                raise ValueError("το --dxf θέλει --stroma και δεν συνδυάζεται με --mikos/--platos")
+            perigramma = diavase_perigramma(Path(a.dxf), a.stroma, a.monada)
+            mikos, platos = perigramma.mikos, perigramma.platos
+        elif mikos is None or platos is None:
+            raise ValueError("δώσε είτε --mikos και --platos είτε --dxf με --stroma")
+        lysi = lyse(ypsos_orofou=a.ypsos, mikos=mikos, platos=platos)
     except ValueError as e:
         print(f"✗ skalia-diataxi: {e}", file=sys.stderr)
         return 2
     d = lysi.diataxi
     anafora: dict[str, Any] = {
         "pigi": PIGI,
-        "eisodos": {"ypsos": a.ypsos, "mikos": a.mikos, "platos": a.platos},
+        "eisodos": {"ypsos": a.ypsos, "mikos": mikos, "platos": platos},
+        "perigramma": None
+        if perigramma is None
+        else {
+            "dxf": a.dxf,
+            "stroma": a.stroma,
+            "monada": a.monada,
+            "emvado": round(perigramma.emvado, 4),
+            "orthogonio": perigramma.orthogonio,
+        },
         "kanones": {k: v for k, v in vars(KANONES).items()},
         "lysi": None
         if d is None

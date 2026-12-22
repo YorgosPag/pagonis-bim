@@ -3,6 +3,7 @@
 from .kanonismos import KANONES, PIGI, Evrima, Kanones, Skalopati, elegxos
 from .lopa import DiapasonAktinas, diapason_aktinas, skalopatia_lopon
 from .lysi import Diataxi, Lysi, lyse
+from .perigramma import Perigramma, apo_simeia, diavase_perigramma
 
 __all__ = [
     "KANONES",
@@ -12,8 +13,11 @@ __all__ = [
     "Evrima",
     "Kanones",
     "Lysi",
+    "Perigramma",
     "Skalopati",
+    "apo_simeia",
     "diapason_aktinas",
+    "diavase_perigramma",
     "elegxos",
     "lyse",
     "skalopatia_lopon",

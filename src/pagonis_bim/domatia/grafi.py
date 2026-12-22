@@ -5,7 +5,8 @@
 
 - κάθε δωμάτιο: `IfcSpace`, `PredefinedType` INTERNAL, `CompositionType` ELEMENT, `ObjectType` «ΔΩΜΑΤΙΟ»,
   `Name` = αριθμός, `LongName` = όνομα· σώμα `SweptSolid` (`IfcExtrudedAreaSolid` από το δάπεδο ως την οροφή)·
-  `Qto_SpaceBaseQuantities` (NetFloorArea, GrossFloorArea, Height)· `PGH_Δωμάτιο` (ακίνητο, ετικέτα DWG, πηγή,
+  `Qto_SpaceBaseQuantities` (NetFloorArea, GrossFloorArea, Height, NetPerimeter, GrossPerimeter, NetVolume)·
+  `Pset_SpaceCommon` (Reference, Category από την `katigoria()`, IsExternal)· `PGH_Δωμάτιο` (ακίνητο, ετικέτα DWG, πηγή,
   κατάσταση ΥΠΟΨΗΦΙΟ)· σε κρυφή στρώση `ΧΩΡΟΙ_ΔΩΜΑΤΙΩΝ`.
 - χωρική δομή: **νέο** `IfcRelAggregates` ανά όροφο (όροφος → δωμάτια). Τα υπάρχοντα relations δεν αγγίζονται.
 - ομαδοποίηση ανά ακίνητο: **νέα** `IfcZone` (ObjectType «ΔΩΜΑΤΙΑ_ΑΚΙΝΗΤΟΥ») με νέο `IfcRelAssignsToGroup`.
@@ -44,11 +45,13 @@ from ..xoroi_domation import (
     einai_zoni_domation,
 )
 from .diaxorismos import GrammiDiaxorismou
+from .katigoria import katigoria
 from .perioxes import Domatio
 
 STROSI = "ΧΩΡΟΙ_ΔΩΜΑΤΙΩΝ"
 STROSI_GRAMMON = "ΔΙΑΧΩΡΙΣΜΟΙ_ΔΩΜΑΤΙΩΝ"
 PSET = "PGH_Δωμάτιο"
+PSET_COMMON = "Pset_SpaceCommon"
 QTO = "Qto_SpaceBaseQuantities"
 KATASTASI = "ΥΠΟΨΗΦΙΟ"
 
@@ -186,11 +189,15 @@ def _pset(f: Any, gid: str, onoma: str, idiotites: dict[str, tuple[str, Any]], a
     )
 
 
-def _qto(f: Any, gid: str, sp: Any, emvado: float, ypsos_arxeiou: float) -> None:
+def _qto(f: Any, gid: str, sp: Any, emvado: float, ypsos_arxeiou: float, perimetros: float, ogkos: float) -> None:
+    """`Qto_SpaceBaseQuantities`: εμβαδά, ύψος, περίμετρος (μονάδα μήκους αρχείου) και καθαρός όγκος (εμβαδό × ύψος)."""
     q = [
         f.create_entity("IfcQuantityArea", Name="NetFloorArea", AreaValue=round(emvado, 4)),
         f.create_entity("IfcQuantityArea", Name="GrossFloorArea", AreaValue=round(emvado, 4)),
         f.create_entity("IfcQuantityLength", Name="Height", LengthValue=round(ypsos_arxeiou, 1)),
+        f.create_entity("IfcQuantityLength", Name="NetPerimeter", LengthValue=round(perimetros, 3)),
+        f.create_entity("IfcQuantityLength", Name="GrossPerimeter", LengthValue=round(perimetros, 3)),
+        f.create_entity("IfcQuantityVolume", Name="NetVolume", VolumeValue=round(ogkos, 4)),
     ]
     eq = f.create_entity("IfcElementQuantity", GlobalId=guid(gid, QTO), Name=QTO, Quantities=q)
     f.create_entity(
@@ -360,7 +367,18 @@ def grapse(
             CompositionType="ELEMENT",
             PredefinedType="INTERNAL",
         )
-        _qto(f, gid, sp, d.emvado, ypsos)
+        _qto(f, gid, sp, d.emvado, ypsos, float(d.poly.length) / k, d.emvado * d.ypsos)
+        _pset(
+            f,
+            gid,
+            PSET_COMMON,
+            {
+                "Reference": ("IfcIdentifier", d.arithmos),
+                "Category": ("IfcLabel", katigoria(d.onoma)[0]),
+                "IsExternal": ("IfcBoolean", False),
+            },
+            [sp],
+        )
         _pset(
             f,
             gid,

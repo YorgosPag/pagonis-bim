@@ -95,10 +95,10 @@ def test_xoris_fek_rita() -> None:
 
 def test_pigi_ektos_listas() -> None:
     e = _eggrafi()
-    e["keimeno"]["url"] = "https://search.et.gr/totee.pdf"
+    e["keimeno"]["url"] = "https://example.com/totee.pdf"
     e["praxi_isxyos"]["arxeio"]["url"] = "https://web.tee.gr/fek.pdf"
     sf = pigi.epikyrosi(e)
-    assert any(s.startswith("keimeno:") and "search.et.gr" in s for s in sf)
+    assert any(s.startswith("keimeno:") and "example.com" in s for s in sf)
     assert any(s.startswith("praxi_isxyos:") and "web.tee.gr" in s for s in sf)
 
 
@@ -113,6 +113,9 @@ def test_pigi_ektos_listas() -> None:
         ("https://user@web.tee.gr/a.pdf", False),
         ("https://web.tee.gr:8443/a.pdf", False),
         ("ftp://et.gr/a.pdf", False),
+        ("https://ia37rg02wpsa01.blob.core.windows.net/fek/02/2023/20230203985.pdf", True),
+        ("https://blob.core.windows.net/fek/a.pdf", False),
+        ("https://x.ia37rg02wpsa01.blob.core.windows.net/fek/a.pdf", False),
     ],
 )
 def test_elegxos_url(url: str, kalo: bool) -> None:

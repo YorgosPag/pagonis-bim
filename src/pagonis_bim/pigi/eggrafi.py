@@ -25,7 +25,8 @@ from jsonschema import Draft202012Validator
 # Επίσημες πηγές για έγγραφα κανονισμών, μόνο δωρεάν (έγκριση Γιώργου 19/12/2026 02:37, #87). Ακριβή ονόματα host:
 # κάθε νέος φορέας μπαίνει εδώ με PR. Πρότυπα επί πληρωμή (EN / ΕΛΟΤ) δεν μπαίνουν ποτέ: πάνε στον Γιώργο.
 EGKEKRIMENOI_FOREIS = frozenset({"tee.gr", "www.tee.gr", "web.tee.gr"})
-ETHNIKO_TYPOGRAFEIO = frozenset({"et.gr", "www.et.gr", "search.et.gr"})
+# + το αποθετήριο PDF του Εθνικού Τυπογραφείου (έγκριση Γιώργου 22/12/2026: ΦΕΚ μόνο από το Εθνικό Τυπογραφείο)
+ETHNIKO_TYPOGRAFEIO = frozenset({"et.gr", "www.et.gr", "search.et.gr", "ia37rg02wpsa01.blob.core.windows.net"})
 EGKEKRIMENES_PIGES = EGKEKRIMENOI_FOREIS | ETHNIKO_TYPOGRAFEIO
 
 # Είδος εγγραφής, όπως οι «normative references» και η «bibliography» των προτύπων ISO / CEN (ISO/IEC Directives
@@ -56,7 +57,9 @@ def eidos(eggrafi: dict[str, Any]) -> str:
 
 def epitreptoi_keimenou(eidos_eggrafis: str) -> frozenset[str]:
     """Από πού επιτρέπεται το κείμενο: κανονιστικό μόνο από εγκεκριμένο φορέα, πληροφοριακό μόνο από εκδότη οδηγών."""
-    return PLIROFORIAKOI_EKDOTES if eidos_eggrafis == PLIROFORIAKO else EGKEKRIMENOI_FOREIS
+    return (
+        PLIROFORIAKOI_EKDOTES if eidos_eggrafis == PLIROFORIAKO else EGKEKRIMENES_PIGES
+    )  # ΦΕΚ ως κείμενο: το ίδιο το ΦΕΚ είναι η πηγή (Εθνικό Τυπογραφείο)
 
 
 def host(url: str) -> str:

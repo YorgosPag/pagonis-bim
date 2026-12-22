@@ -54,6 +54,20 @@ def einai_ygro(onoma: str) -> bool:
     return any(_kanonika(y) in k for y in YGRA)
 
 
+# Εξωτερικοί χώροι (`Pset_SpaceCommon.IsExternal` = True): ρίζες λέξεων· το «ΔΩΜΑ» μόνο ως ολόκληρη λέξη
+# (αλλιώς θα ταίριαζε με το «ΔΩΜΑΤΙΟ»).
+_EXOTERIKA = ("ΗΜΙΥΠΑΙΘΡ", "ΕΞΩΣΤ", "ΜΠΑΛΚΟΝΙ", "ΤΕΡΑΣΑ")
+_EXOTERIKES_LEXEIS = ("ΔΩΜΑ",)
+
+
+def einai_exoterikos(onoma: str | None) -> bool:
+    """Ημιυπαίθριος, εξώστης (μπαλκόνι, τεράσα) ή δώμα → αληθές· ό,τι άλλο, και το κενό όνομα, ψευδές."""
+    if not onoma or not onoma.strip():
+        return False
+    k = _kanonika(onoma)
+    return any(x in k for x in _EXOTERIKA) or any(w in _EXOTERIKES_LEXEIS for w in k.replace("-", " ").split())
+
+
 def katigoria(onoma: str | None) -> tuple[str, bool]:
     """(κατηγορία από τη `KATIGORIES`, υγρός χώρος). Κενό ή άγνωστο όνομα → («ΛΟΙΠΑ», ψευδές)."""
     if not onoma or not onoma.strip():

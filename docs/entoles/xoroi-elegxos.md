@@ -13,6 +13,9 @@ python -m pagonis_bim xoroi-elegxos <μοντέλο.ifc> [--json αναφορά.
 | `XOR-QTO` | λείπει το `Qto_SpaceBaseQuantities` ή κάποια από NetFloorArea, GrossFloorArea, Height, NetPerimeter, GrossPerimeter, NetVolume |
 | `XOR-ZONI` | δεν ανήκει σε `IfcZone` «ΔΩΜΑΤΙΑ_ΑΚΙΝΗΤΟΥ» |
 | `XOR-DIPLO` | δύο δωμάτια με το ίδιο `Name` στον ίδιο όροφο |
+| `XOR-ATHROISMA` | το άθροισμα NetFloorArea των δωματίων της ζώνης ακινήτου, προς το GrossFloorArea του χώρου ΝΟΚ (A-DI / A-ME· στις μεζονέτες αθροίζονται οι όροφοι), βγαίνει εκτός 70–95 % (`ATHROISMA_ORIO` στο `domatia/elegxos.py`)· το εύρημα έχει τις τιμές και το GUID της ζώνης |
+
+`Pset_SpaceCommon.IsExternal` γράφεται από την `einai_exoterikos()` (ημιυπαίθριος, εξώστης/μπαλκόνι, δώμα → αληθές· οι υπόλοιποι ψευδές).
 
 Έξοδος: ευρήματα στην οθόνη, sha256 της πηγής, προαιρετικά JSON (νέο αρχείο, ποτέ πάνω σε υπάρχον).
 Κωδικός εξόδου 0 = κανένα εύρημα, 1 = υπάρχουν ευρήματα, 2 = σφάλμα.

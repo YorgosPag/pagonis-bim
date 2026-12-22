@@ -43,6 +43,8 @@ import ifcopenshell.util.placement as upl
 import ifcopenshell.util.unit as uun
 import numpy as np
 from numpy.typing import NDArray
+from shapely import Polygon, constrained_delaunay_triangles, unary_union
+from shapely.geometry.polygon import orient
 
 from ..dedomena3d.stathmes import orofos_tou
 from ..plegma import plegmata as plegmata_ifc
@@ -60,7 +62,7 @@ from .elegxos import (
 )
 from .elegxos import elegxos as kagkela_elegxos
 
-PROSARMOGEAS = "pagonis_bim.kagkela.diorthosi 1.1"
+PROSARMOGEAS = "pagonis_bim.kagkela.diorthosi 1.2"
 KENO_STOXOS_M = KENO_KATO_STOXOS_M  # ΚΑΓ-01: ενιαία τιμή στόχος 4 εκ. (απόφαση συντονιστή 21/12/2026)
 KENO_ORIA_M = KATO_SYSTASI_M
 _EPAFI_M = 0.002  # κομμάτια σε απόσταση έως 2 χιλ. ακουμπούν
@@ -71,6 +73,15 @@ _GONIA_SIN_MIN = 0.5  # γωνία μεταξύ των ράβδων 30°–150°
 _KOINO_EMBADO_M2 = 1e-6  # ορθοστάτες που επικαλύπτονται σε κάτοψη
 _APAGOREYMENOS_FAKELOS = "public"
 _KAMPTI_PLATOS_M = 0.10  # ΚΑΤ-01 Κ2α: οριζόντια ράβδος με πλάτος κάτοψης > 10 εκ. είναι καμπτή (Γ, Π, τόξο)
+_PRISMA_M = 1e-5  # ΚΑΤ-01 Κ2β: οι κορυφές της ράβδου μόνο στο κάτω ή το πάνω επίπεδο (πρίσμα)
+_ZEYGOS_M = 0.002  # τα δύο σκέλη της ίδιας διατομής: απόσταση = πλάτος ±2 χιλ.
+_PARALLILES_COS = 0.99985  # cos 1°: παράλληλες πλευρές ±1°
+_KODIKOI_KAMPTI = {
+    "KAMPTI": "KAG-RAVDOS-KAMPTI",
+    "KAMPYLI": "KAG-RAVDOS-KAMPYLI",
+    "GONIA-EKTOS": "KAG-GONIA-EKTOS",
+    "GONIA-SYGKROUSI": "GONIA-SYGKROUSI",
+}
 _PEDIO = {"IfcQuantityLength": "LengthValue", "IfcQuantityArea": "AreaValue", "IfcQuantityVolume": "VolumeValue"}
 
 
@@ -82,6 +93,7 @@ class _Meros:
     eidos: str = "MEMBER"
     object_type: str | None = None
     allagi: str | None = None
+    omada: int | None = None  # σκέλη της ίδιας καμπτής ράβδου (ΚΑΤ-01 Κ2β): ίδιος αριθμός
 
 
 @dataclass
@@ -140,11 +152,191 @@ def _xorise(fs: Any, m: NDArray[np.float64], kl_m: float) -> list[_Meros]:
     return meri
 
 
+def _imiepipedo(v: NDArray[np.float64], n: NDArray[np.float64], pros: float, megethos: float) -> Polygon:
+    """Μεγάλο ημιεπίπεδο {x : n·(x−v) · pros ≥ 0} ως πολύγωνο (για κοπή στη διχοτόμο)."""
+    t = np.array([-n[1], n[0]])
+    a, b = v + t * megethos, v - t * megethos
+    return Polygon([a, a + pros * n * megethos, b + pros * n * megethos, b])
+
+
+def _trigona_kapakiou(poly: Polygon) -> list[tuple[tuple[float, float], ...]] | None:
+    try:
+        return [
+            tuple(map(tuple, np.asarray(t.exterior.coords)[:3])) for t in constrained_delaunay_triangles(poly).geoms
+        ]
+    except Exception:  # pragma: no cover - εκφυλισμένο πολύγωνο
+        return None
+
+
+def _stereo(poly: Polygon, zmin: float, zmax: float) -> tuple[NDArray[np.float64], NDArray[np.int64]] | None:
+    """Κλειστό πρίσμα από πολύγωνο κάτοψης (CCW): κάτω / πάνω βάση με constrained Delaunay και πλευρικά τρίγωνα."""
+    p = np.asarray(poly.exterior.coords)[:-1]
+    m = len(p)
+    fk = {(round(float(x), 9), round(float(y), 9)): i for i, (x, y) in enumerate(p)}
+    kap = _trigona_kapakiou(poly)
+    if kap is None or len(fk) != m:  # pragma: no cover
+        return None
+    tri: list[tuple[int, int, int]] = []
+    for t in kap:
+        try:
+            a, b, c = (fk[(round(x, 9), round(y, 9))] for x, y in t)
+        except KeyError:  # pragma: no cover - κορυφή που δεν ανήκει στο περίγραμμα
+            return None
+        ar = (t[1][0] - t[0][0]) * (t[2][1] - t[0][1]) - (t[1][1] - t[0][1]) * (t[2][0] - t[0][0])
+        if ar < 0:  # pragma: no cover - CCW
+            b, c = c, b
+        tri.append((m + a, m + b, m + c))  # πάνω, κάθετο προς τα πάνω
+        tri.append((a, c, b))  # κάτω
+    for i in range(m):
+        j = (i + 1) % m
+        tri.append((i, j, m + j))
+        tri.append((i, m + j, m + i))
+    simeia = np.vstack([np.column_stack([p, np.full(m, zmin)]), np.column_stack([p, np.full(m, zmax)])])
+    return simeia, np.asarray(tri, dtype=np.int64)
+
+
+def _skeli(me: _Meros, m: NDArray[np.float64], kl_m: float, omada: int) -> list[_Meros] | str:
+    """ΚΑΤ-01 Κ2β: καμπτή ράβδος → σκέλη, κομμένα φάλτσα στη διχοτόμο κάθε κορυφής. Αλλιώς ο κωδικός της αιτίας.
+
+    Κάτοψη = ένωση των προβολών των τριγώνων· σκέλος = ζεύγος παράλληλων πλευρών (±1°) σε απόσταση = πλάτος
+    (±2 χιλ.), άξονας = μεσοπαράλληλη· κορυφές = τομές διαδοχικών αξόνων· κοπή με κατακόρυφο επίπεδο στο
+    ``n = (a−b)/|a−b|`` όπως στο ``_gonia``. Τα μέρη ξαναχτίζονται ως κλειστά πρίσματα (άθροισμα όγκων = αρχικός)."""
+    w = _kosmos(me.simeia, m, kl_m)
+    zmin, zmax = me.k.zmin, me.k.zmax
+    if float(np.minimum(np.abs(w[:, 2] - zmin), np.abs(w[:, 2] - zmax)).max()) > _PRISMA_M:
+        return "KAMPYLI"  # όχι πρίσμα (π.χ. κεκλιμένη)
+    kapakia = [Polygon(np.round(w[t, :2], 6)) for t in me.tri]
+    ypsilo = unary_union([k for k in kapakia if k.area > 1e-12])
+    if not isinstance(ypsilo, Polygon) or ypsilo.interiors:
+        return "KAMPYLI"
+    ypsilo = orient(ypsilo.simplify(1e-5), 1.0)
+    if not isinstance(ypsilo, Polygon):  # pragma: no cover
+        return "KAMPYLI"
+    p = np.asarray(ypsilo.exterior.coords)[:-1]
+    ne = len(p)
+    d = np.roll(p, -1, axis=0) - p
+    mikoi = np.hypot(d[:, 0], d[:, 1])
+    if ne < 4 or float(mikoi.min()) <= 1e-9:
+        return "KAMPYLI"
+    u = d / mikoi[:, None]
+    zeugaria: list[tuple[float, int, int]] = []
+    for i in range(ne):
+        for j in range(i + 1, ne):
+            if float(u[i] @ u[j]) > -_PARALLILES_COS:
+                continue
+            t0 = float((p[j] - p[i]) @ u[i])
+            t1 = t0 - float(mikoi[j])
+            if min(float(mikoi[i]), max(t0, t1)) - max(0.0, min(t0, t1)) <= 1e-3:
+                continue
+            zeugaria.append((abs(float(u[i, 0] * (p[j, 1] - p[i, 1]) - u[i, 1] * (p[j, 0] - p[i, 0]))), i, j))
+    if not zeugaria:
+        return "KAMPYLI"
+    platos = min(z[0] for z in zeugaria)
+    skeli = [z for z in zeugaria if z[0] - platos <= _ZEYGOS_M]
+    akmes = [e for z in skeli for e in z[1:]]
+    ekto = [e for e in range(ne) if e not in akmes]
+    if len(set(akmes)) != len(akmes) or len(ekto) != 2:
+        return "KAMPYLI"  # καμπύλη / τόξο ή περίγραμμα που δεν είναι αλυσίδα σκελών
+    if len(skeli) == 1:
+        return "KAMPTI"  # πλατιά ευθεία ράβδος: δεν υπάρχει γωνία να κοπεί
+    c0, c1 = ekto
+    seira = [(c0 + 1 + k) % ne for k in range(ne - 1)]  # από την άκρη c0 ως την c0 (χωρίς αυτήν)
+    q = seira.index(c1)
+    proti, defteri = seira[:q], seira[q + 1 :]
+    skeli_apo_akmi = {e: k for k, z in enumerate(skeli) for e in z[1:]}
+    n = len(skeli)
+    if len(proti) != n or len(defteri) != n:
+        return "KAMPYLI"
+    taxi = [skeli_apo_akmi[e] for e in proti]
+    if len(set(taxi)) != n or [skeli_apo_akmi[e] for e in reversed(defteri)] != taxi:
+        return "KAMPYLI"
+    # άξονες (μεσοπαράλληλες): σημείο = μέσο των δύο πλευρών, διεύθυνση της πρώτης
+    simeia_a = [(p[ei] + p[ej]) / 2 for ei, ej in zip(proti, reversed(defteri), strict=True)]
+    dieuthynsi = [u[ei].copy() for ei in proti]
+    m0 = (p[c0] + p[(c0 + 1) % ne]) / 2
+    m1 = (p[c1] + p[(c1 + 1) % ne]) / 2
+    korifes: list[NDArray[np.float64]] = []
+    # τόξο = πολλές διαδοχικές μικρές στροφές (σχεδόν ευθείες): δεν αναλύεται σε σκέλη
+    leptes = sum(
+        1
+        for k in range(n - 1)
+        if abs(float(dieuthynsi[k][0] * dieuthynsi[k + 1][1] - dieuthynsi[k][1] * dieuthynsi[k + 1][0]))
+        < _GONIA_SIN_MIN
+        and float(dieuthynsi[k] @ dieuthynsi[k + 1]) > 0
+    )
+    if leptes >= 2:
+        return "KAMPYLI"
+    for k in range(n - 1):
+        a, b = dieuthynsi[k], dieuthynsi[k + 1]
+        det = float(a[0] * b[1] - a[1] * b[0])
+        if abs(det) < _GONIA_SIN_MIN:
+            return "GONIA-EKTOS"  # παράλληλες ή γωνία εκτός 30°–150°: δεν κόβεται φάλτσα
+        t, _ = np.linalg.solve(np.column_stack([a, -b]), simeia_a[k + 1] - simeia_a[k])
+        korifes.append(simeia_a[k] + t * a)
+    arxi = [m0, *korifes]
+    telos = [*korifes, m1]
+    for k in range(n):  # φορά κατά την αλυσίδα
+        if float((telos[k] - arxi[k]) @ dieuthynsi[k]) < 0:
+            dieuthynsi[k] = -dieuthynsi[k]
+    if any(abs(float((telos[k] - arxi[k]) @ dieuthynsi[k])) <= platos for k in range(n)):
+        return "GONIA-SYGKROUSI"  # ράβδος κοντύτερη από το πλάτος της
+    kath = [
+        (dieuthynsi[k] + dieuthynsi[k + 1]) / np.linalg.norm(dieuthynsi[k] + dieuthynsi[k + 1]) for k in range(n - 1)
+    ]
+    megethos = 10.0 * (float(np.ptp(p[:, 0])) + float(np.ptp(p[:, 1])) + 1.0)
+    skelh: list[_Meros] = []
+    for k in range(n):
+        kommati: Any = ypsilo
+        if k > 0:
+            kommati = kommati.intersection(_imiepipedo(korifes[k - 1], kath[k - 1], 1.0, megethos))
+        if k < n - 1:
+            kommati = kommati.intersection(_imiepipedo(korifes[k], kath[k], -1.0, megethos))
+        if not isinstance(kommati, Polygon) or kommati.is_empty or kommati.interiors:
+            return "GONIA-SYGKROUSI"
+        kommati = orient(kommati.simplify(1e-9), 1.0)
+        pts = np.asarray(kommati.exterior.coords)[:-1]
+        mikos = float(((pts - arxi[k]) @ dieuthynsi[k]).max() - ((pts - arxi[k]) @ dieuthynsi[k]).min())
+        if mikos <= platos + 1e-6:
+            return "GONIA-SYGKROUSI"
+        stereo = _stereo(kommati, zmin, zmax)
+        if stereo is None:  # pragma: no cover
+            return "KAMPYLI"
+        kork, tri = stereo
+        nk = _katataxi(kork)
+        if nk.eidos != "orizontio":
+            return "GONIA-SYGKROUSI"
+        skelh.append(_Meros(simeia=_apo_kosmo(kork, m, kl_m), tri=tri, k=nk, omada=omada))
+    return skelh
+
+
+def _kopse_kampti(meri: list[_Meros], m: NDArray[np.float64], kl_m: float) -> tuple[list[_Meros], list[str]]:
+    """Οι καμπτές οριζόντιες ράβδοι γίνονται σκέλη· όσες δεν κόβονται μένουν ίδιες και γράφονται στην αναφορά."""
+    neo: list[_Meros] = []
+    anafores: list[str] = []
+    for i, me in enumerate(meri):
+        if me.k.eidos != "orizontio" or me.k.platos <= _KAMPTI_PLATOS_M:
+            neo.append(me)
+            continue
+        apot = _skeli(me, m, kl_m, i)
+        if isinstance(apot, list):
+            neo.extend(apot)
+            continue
+        neo.append(me)
+        kodikos = _KODIKOI_KAMPTI[apot]
+        anafores.append(f"{kodikos}: z={me.k.zmin:.3f} μήκος {me.k.mikos:.3f} πλάτος {me.k.platos:.3f} μ.")
+    return neo, sorted(anafores)
+
+
+def _idia_ravdos(me: _Meros, x: _Meros) -> bool:
+    """Το ίδιο κομμάτι ή σκέλος της ίδιας καμπτής ράβδου."""
+    return me is x or (x.omada is not None and me.omada == x.omada)
+
+
 def _onomasia(meri: list[_Meros], kato: _Meros, koupasti: _Meros) -> None:
     for me in meri:
-        if me is koupasti:
+        if _idia_ravdos(me, koupasti):
             me.eidos, me.object_type = "USERDEFINED", "HANDRAIL"
-        elif me is kato:
+        elif _idia_ravdos(me, kato):
             me.eidos, me.object_type = "USERDEFINED", "BOTTOMRAIL"
         elif me.k.eidos == "orizontio":
             me.eidos, me.object_type = "USERDEFINED", "RAIL"
@@ -158,15 +350,17 @@ def _onomasia(meri: list[_Meros], kato: _Meros, koupasti: _Meros) -> None:
 
 
 def _metakinisi(meri: list[_Meros], kato: _Meros, dz_m: float, kl_m: float) -> str | None:
-    """Μετακινεί την κάτω ράβδο κατά dz και τις άκρες όσων την ακουμπούν· αλλιώς η αιτία (χωρίς αλλαγή)."""
-    kz = kato.k
+    """Μετακινεί την κάτω ράβδο (και όλα τα σκέλη της) κατά dz και τις άκρες όσων την ακουμπούν· αλλιώς η αιτία."""
+    ravdos = [me for me in meri if _idia_ravdos(me, kato)]
     allages: list[tuple[_Meros, str]] = []
     for me in meri:
-        if me is kato:
+        if any(me is rv for rv in ravdos):
             continue
         q = me.k
-        if q.kalyma.distance(kz.kalyma) > _EPAFI_M:
+        kontina = [rv for rv in ravdos if q.kalyma.distance(rv.k.kalyma) <= _EPAFI_M]
+        if not kontina:
             continue
+        kz = kontina[0].k
         if abs(q.zmin - kz.zmax) <= _EPAFI_M:  # πατά πάνω της (κάγκελο): η κάτω άκρη ακολουθεί
             if q.zmax - (q.zmin + dz_m) < _ELAXISTO_M:
                 return "SYGKROUSI"
@@ -181,8 +375,9 @@ def _metakinisi(meri: list[_Meros], kato: _Meros, dz_m: float, kl_m: float) -> s
             if apo_pano or apo_kato:
                 return "SYGKROUSI"
     dz = dz_m / kl_m
-    kato.simeia[:, 2] += dz
-    kato.allagi = "metakinisi"
+    for rv in ravdos:
+        rv.simeia[:, 2] += dz
+        rv.allagi = "metakinisi"
     for me, allagi in allages:
         # οι κορυφές της άκρης που ακουμπά (τοπικό z = κόσμου z, βλ. _pinakas)
         z = me.simeia[:, 2]
@@ -365,11 +560,10 @@ def _kagkelo(r: Any, aktines: _Aktines, kl_m: float, keno: float) -> tuple[dict[
     if len(meri) < 2 or len(oriz) < 2:
         g["aitia"] = "ENIAIO"
         return g, None
-    kampti = [me for me in oriz if me.k.platos > _KAMPTI_PLATOS_M]
-    if kampti:  # ΚΑΤ-01 Κ2α: μόνο αναφορά, η κοπή τους δεν γίνεται εδώ (ποτέ εικασία)
-        g["anafores"] = sorted(
-            f"KAG-RAVDOS-KAMPTI: z={me.k.zmin:.3f} μήκος {me.k.mikos:.3f} πλάτος {me.k.platos:.3f} μ." for me in kampti
-        )
+    meri, anafores = _kopse_kampti(meri, m, kl_m)  # ΚΑΤ-01 Κ2β: οι καμπτές ράβδοι γίνονται σκέλη
+    if anafores:
+        g["anafores"] = anafores
+    oriz = [me for me in meri if me.k.eidos == "orizontio"]
     kato = min(oriz, key=lambda me: (me.k.zmin, -me.k.mikos))
     koupasti = max(oriz, key=lambda me: (me.k.zmax, me.k.mikos))
     epif = _epifaneies(aktines, kato.k)

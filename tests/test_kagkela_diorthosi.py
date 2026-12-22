@@ -475,14 +475,132 @@ def kagkelo_gamma() -> list[Kouti]:
     return k
 
 
-def test_kampti_ravdos_G_anixnevetai(tmp_path: Path) -> None:
+def test_kampti_ravdos_G_kovetai_se_dyo_skeli(tmp_path: Path) -> None:
     eis = ftiaxe(tmp_path, {"K1": kagkelo_gamma()})
     ap = diorthosi(eis, tmp_path / "neo.ifc", ola_se_meri=True)
     g = ap.anafora["kagkela"][0]
-    assert [a.split(":")[0] for a in g["anafores"]] == ["KAG-RAVDOS-KAMPTI"]
+    assert "anafores" not in g  # κόπηκε: δεν μένει καμπτή ράβδος
+    f = ifcopenshell.open(str(ap.arxeio))
+    kato = [m for m in f.by_type("IfcMember") if m.ObjectType == "BOTTOMRAIL"]
+    assert len(kato) == 2  # και τα δύο σκέλη είναι η κάτω ράβδος
     # ευθύ κάγκελο: κανένα κλειδί anafores
     eu = ftiaxe(tmp_path, {"K1": kagkelo(z_kato=0.055)}, onoma="eu.ifc")
     assert "anafores" not in diorthosi(eu, tmp_path / "eu_neo.ifc").anafora["kagkela"][0]
+
+
+def _prisma(poly: Any, z0: float, z1: float) -> list[Kouti]:  # pragma: no cover - βοηθητικό
+    raise NotImplementedError
+
+
+def _kagkelo_polygramm(kor: list[tuple[float, float]], platos: float = 0.02, z: float = 0.055) -> Any:
+    """Κάγκελο με κάτω ράβδο = πρίσμα από την κάτοψη της πολυγραμμής `kor` (μίτρα στις γωνίες)."""
+    from shapely import LineString
+    from shapely.geometry.polygon import orient
+
+    return orient(LineString(kor).buffer(platos / 2, cap_style="flat", join_style="mitre", mitre_limit=10.0), 1.0), z
+
+
+def _ftiaxe_prisma(tmp_path: Path, poly: Any, z: float, *, onoma: str = "prisma.ifc", eis_mm: bool = False) -> Path:
+    """Όπως `ftiaxe`, αλλά η κάτω ράβδος είναι ένα κλειστό πρίσμα με τυχαία κάτοψη (όχι κουτί)."""
+    p = ftiaxe(tmp_path, {"K1": kagkelo(z_kato=z)[:1] + kagkelo(z_kato=z)[2:]}, onoma=onoma)
+    f = ifcopenshell.open(str(p))
+    r = f.by_type("IfcRailing")[0]
+    fs = r.Representation.Representations[0].Items[0]
+    v = [tuple(c) for c in fs.Coordinates.CoordList]
+    tri = [tuple(t) for t in fs.CoordIndex]
+    pts = list(poly.exterior.coords)[:-1]
+    m = len(pts)
+    b = len(v)
+    v += [(x, y, z) for x, y in pts] + [(x, y, z + 0.03) for x, y in pts]
+    from shapely import constrained_delaunay_triangles
+
+    idx = {(round(x, 9), round(y, 9)): i for i, (x, y) in enumerate(pts)}
+    for t in constrained_delaunay_triangles(poly).geoms:
+        a_, b_, c_ = (idx[(round(x, 9), round(y, 9))] for x, y in list(t.exterior.coords)[:3])
+        tri.append((b + m + a_ + 1, b + m + b_ + 1, b + m + c_ + 1))
+        tri.append((b + a_ + 1, b + c_ + 1, b + b_ + 1))
+    for i in range(m):
+        j = (i + 1) % m
+        tri.append((b + i + 1, b + j + 1, b + m + j + 1))
+        tri.append((b + i + 1, b + m + j + 1, b + m + i + 1))
+    fs.Coordinates.CoordList = v
+    fs.CoordIndex = tri
+    q = tmp_path / ("_" + onoma)
+    f.write(str(q))
+    return q
+
+
+@pytest.mark.parametrize("gonia_deg", [90, 120, 60])
+def test_kampti_ravdos_G_kovetai_sti_dixotomo(tmp_path: Path, gonia_deg: int) -> None:
+    # εσωτερική γωνία gonia_deg ανάμεσα στα σκέλη
+    th = np.radians(180 - gonia_deg)
+    kor = [(0.0, 1.95), (1.0, 1.95), (1.0 + 0.8 * np.cos(th), 1.95 - 0.8 * np.sin(th))]
+    poly, z = _kagkelo_polygramm(kor)
+    eis = _ftiaxe_prisma(tmp_path, poly, z)
+    ap = diorthosi(eis, tmp_path / "neo.ifc", ola_se_meri=True)
+    g = ap.anafora["kagkela"][0]
+    assert "anafores" not in g, g
+    f = ifcopenshell.open(str(ap.arxeio))
+    kato = [m for m in f.by_type("IfcMember") if m.ObjectType == "BOTTOMRAIL"]
+    assert len(kato) == 2
+    ogkoi = []
+    for mm in kato:
+        fs = mm.Representation.Representations[0].Items[0]
+        assert fs.Closed
+        v = np.asarray(fs.Coordinates.CoordList)
+        t = np.asarray(fs.CoordIndex) - 1
+        pp = v[t]
+        ogkoi.append(abs(float(np.einsum("ij,ij->i", pp[:, 0], np.cross(pp[:, 1], pp[:, 2])).sum()) / 6.0))
+    assert sum(ogkoi) == pytest.approx(poly.area * 0.03, abs=1e-6)
+    # κανένας από τους δύο δεν μπαίνει μέσα στον άλλον (κοινή πλευρά μόνο)
+    from shapely import Polygon
+
+    ka = [
+        Polygon(np.asarray(m.Representation.Representations[0].Items[0].Coordinates.CoordList)[:, :2]).convex_hull
+        for m in kato
+    ]
+    assert ka[0].intersection(ka[1]).area < 1e-6
+
+
+def test_kampti_ravdos_P_dyo_gonies(tmp_path: Path) -> None:
+    poly, z = _kagkelo_polygramm([(0.0, 1.5), (0.0, 1.95), (1.0, 1.95), (1.0, 1.5)])
+    eis = _ftiaxe_prisma(tmp_path, poly, z)
+    ap = diorthosi(eis, tmp_path / "neo.ifc", ola_se_meri=True)
+    f = ifcopenshell.open(str(ap.arxeio))
+    kato = [m for m in f.by_type("IfcMember") if m.ObjectType == "BOTTOMRAIL"]
+    assert len(kato) == 3
+    assert "anafores" not in ap.anafora["kagkela"][0]
+
+
+def test_kampyli_ravdos_den_kovetai(tmp_path: Path) -> None:
+    from shapely import Point
+
+    arc = Point(0, 0).buffer(1.0, quad_segs=16).difference(Point(0, 0).buffer(0.98, quad_segs=16))
+    poly = arc.intersection(__import__("shapely").box(0, 0, 2, 2))
+    poly = __import__("shapely.affinity", fromlist=["x"]).translate(poly, 0.0, 1.0)
+    eis = _ftiaxe_prisma(tmp_path, poly, 0.055)
+    ap = diorthosi(eis, tmp_path / "neo.ifc", ola_se_meri=True)
+    g = ap.anafora["kagkela"][0]
+    assert [a.split(":")[0] for a in g["anafores"]] == ["KAG-RAVDOS-KAMPYLI"]
+    f = ifcopenshell.open(str(ap.arxeio))
+    assert len([m for m in f.by_type("IfcMember") if m.ObjectType == "BOTTOMRAIL"]) == 1  # άκοπη
+
+
+def test_gonia_ektos_oriwn_den_kovetai(tmp_path: Path) -> None:
+    th = np.radians(10)  # σχεδόν ευθεία (εσωτερική γωνία 170°): εκτός 30°–150°
+    poly, z = _kagkelo_polygramm([(0.0, 1.95), (1.0, 1.95), (1.0 + 2.0 * np.cos(th), 1.95 - 2.0 * np.sin(th))])
+    eis = _ftiaxe_prisma(tmp_path, poly, z)
+    g = diorthosi(eis, tmp_path / "neo.ifc", ola_se_meri=True).anafora["kagkela"][0]
+    assert [a.split(":")[0] for a in g["anafores"]] == ["KAG-GONIA-EKTOS"]
+
+
+def test_kampti_ravdos_idempotent_deftero_perasma(tmp_path: Path) -> None:
+    ap = diorthosi(ftiaxe(tmp_path, {"K1": kagkelo_gamma()}), tmp_path / "neo.ifc", ola_se_meri=True)
+    ap2 = diorthosi(ap.arxeio, tmp_path / "neo2.ifc", ola_se_meri=True)
+    assert ap2.anafora["kagkela"][0]["aitia"] == "MERI"
+    b = diorthosi(ftiaxe(tmp_path, {"K1": kagkelo_gamma()}, onoma="b.ifc"), tmp_path / "b.ifc.neo", ola_se_meri=True)
+    ga = [m["global_id"] for m in ap.anafora["kagkela"][0]["meri"]]
+    assert ga == [m["global_id"] for m in b.anafora["kagkela"][0]["meri"]]
 
 
 def test_qto_meri(tmp_path: Path) -> None:
@@ -518,14 +636,15 @@ def test_qto_plirosi_ifcplate(tmp_path: Path) -> None:
     assert q["GrossArea"].AreaValue == pytest.approx(2.0 * 0.945, abs=1e-3)
 
 
-def test_kampti_den_vgainei_grammi_ston_katalogo(tmp_path: Path) -> None:
+def test_skeli_kampti_vgainoun_grammes_ston_katalogo(tmp_path: Path) -> None:
     from pagonis_bim.katalogos import exagogi
 
     neo = diorthosi(ftiaxe(tmp_path, {"K1": kagkelo_gamma()}), tmp_path / "neo.ifc", ola_se_meri=True).arxeio
     d = exagogi(neo).dedomena
-    assert any(a.startswith("KOPI-RAVDOS-KAMPTI") for a in d["anafores"])
+    assert not any(a.startswith("KOPI-RAVDOS-KAMPTI") for a in d["anafores"])
     grammes = [g for o in d["orofoi"] for g in o["grammes"]]
     assert all(g["platos_mm"] <= 100 for g in grammes if g["katigoria"] == "kagkelo")
+    assert sum(1 for g in grammes if g["katigoria"] == "kagkelo") >= 2
 
 
 def test_qto_diafora_anafora(tmp_path: Path) -> None:

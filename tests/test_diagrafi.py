@@ -9,6 +9,7 @@ from pathlib import Path
 
 import ifcopenshell
 import ifcopenshell.api
+import ifcopenshell.validate
 
 from pagonis_bim.diagrafi import bcf, efarmose, parametroi
 from pagonis_bim.entoles import diagrafi_apo_themata as entoli
@@ -65,6 +66,9 @@ def test_diagrafontai_mono_epitrepta(tmp_path: Path) -> None:
     assert not ap.thelei_apofasi
     f2 = ifcopenshell.open(str(tmp_path / "v2.ifc"))
     assert {e.Name for e in f2.by_type("IfcWall")} == {"feron"}
+    log = ifcopenshell.validate.json_logger()
+    ifcopenshell.validate.validate(f2, log)
+    assert not [x for x in log.statements if x.get("level") == "ERROR"]
     assert len(ifcopenshell.open(str(ifc)).by_type("IfcWall")) == 2  # το προηγούμενο δεν αλλάζει
     th = bcf.diavase(tmp_path / "v2.bcfzip")[0]
     assert th.katastasi == "Προς έλεγχο"

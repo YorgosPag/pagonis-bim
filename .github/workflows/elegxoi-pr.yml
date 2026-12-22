@@ -126,7 +126,7 @@ jobs:
           python -m pip check
       - name: pytest με κάλυψη (όριο στο pyproject.toml· όσα θέλουν το πραγματικό Blender παραλείπονται εδώ)
         shell: bash   # ΥΠΟΔ-01: ίδιο shell σε Linux και Windows
-        run: python -m pytest --cov --cov-report=term
+        run: python -m pytest -n auto --cov --cov-report=term
 
   typoi:
     name: typoi

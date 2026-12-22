@@ -372,6 +372,7 @@ def grapse(
                 "Πηγή_ονόματος": ("IfcLabel", d.pigi or None),
                 "Πρόταση_ονόματος": ("IfcLabel", d.protasi or None),
                 "Αιτιολόγηση": ("IfcText", d.aitiologia or None),
+                "Έγκριση": ("IfcLabel", d.egkrisi or None),
                 "Πηγή": ("IfcText", pigi),
                 "Κατάσταση": ("IfcLabel", KATASTASI),
             },

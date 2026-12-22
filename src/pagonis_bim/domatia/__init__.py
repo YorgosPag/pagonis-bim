@@ -85,6 +85,7 @@ def vres_domatia(
     orofoi = sorted(dedomena.orofoi, key=lambda o: o.z)
     plakes = [(p.zmin, p.zmax, p.kato) for p in dedomena.plakes]
     ev = Evresi([], [], [], {})
+    syxonevmena: list[list[Any]] = []
     diplo_prin: dict[str, list[Any]] = {}
     for i, o in enumerate(orofoi):
         n = _arithmos_orofou(o.onoma)
@@ -120,9 +121,8 @@ def vres_domatia(
         for d in pr.domatia:
             d.akinito = akinito(d, akin)
             ypsi(d, o.z, z_ep, plakes)
-        arithmise(pr.domatia)
-        pr.domatia.sort(key=lambda d: d.arithmos)
         ev.domatia.extend(pr.domatia)
+        syxonevmena.append(an.syxonevmena)
         ev.grammes.extend(dx.grammes)
         ev.geometria[o.onoma] = (sterea, pr.gefyres)
         ev.ana_orofo.append(
@@ -137,10 +137,15 @@ def vres_domatia(
                 "mikres_perioxes": len(pr.mikra),
                 "xoris_kleisimo": [{"keimeno": k, "x": x, "y": y} for k, x, y in an.xoris_kleisimo],
                 "se_mikres": [{"keimeno": k, "x": x, "y": y} for k, x, y in an.se_mikra],
-                "syxonevmena": [{"arithmos": d.arithmos, "etiketes": d.etiketes} for d in an.syxonevmena],
+                "syxonevmena": [],
                 "etiketes_ektos_ktiriou": an.ektos,
             }
         )
+    arithmise(ev.domatia)  # μία φορά για όλο το κτίριο: το «<ακίνητο>-NN» συνεχίζει από όροφο σε όροφο
+    seira = {o.onoma: i for i, o in enumerate(orofoi)}
+    ev.domatia.sort(key=lambda d: (seira[d.orofos], d.arithmos))
+    for stoixeio, lista in zip(ev.ana_orofo, syxonevmena, strict=True):
+        stoixeio["syxonevmena"] = [{"arithmos": d.arithmos, "etiketes": d.etiketes} for d in lista]
     onomase(ev.domatia, diplo_prin)
     return ev
 

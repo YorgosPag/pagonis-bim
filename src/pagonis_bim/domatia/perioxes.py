@@ -225,16 +225,21 @@ def akinito(d: Domatio, akinita: list[tuple[str, Any]], elax: float = ELAX_KOINO
 def arithmise(domatia: list[Domatio]) -> None:
     """Αρίθμηση ανά ακίνητο (ή ανά όροφο για όσα δεν ανήκουν σε ακίνητο) από τα ΒΔ προς τα ΝΑ.
 
-    Σειρά: η προβολή του αντιπροσωπευτικού σημείου στη διεύθυνση ΒΔ→ΝΑ (x − y), και μετά y φθίνον, x αύξον.
-    Αριθμός: `<ακίνητο>-NN` ή `<όροφος>-Κ-NN`."""
+    Καλείται **μία φορά για όλο το κτίριο** (η λίστα έρχεται κατά όροφο, από κάτω προς τα πάνω): το `<ακίνητο>-NN`
+    συνεχίζει από όροφο σε όροφο (μεζονέτες), το `<όροφος>-Κ-NN` μένει ανά όροφο.
+    Σειρά: όροφος (όπως στη λίστα), η προβολή του αντιπροσωπευτικού σημείου στη διεύθυνση ΒΔ→ΝΑ (x − y),
+    και μετά y φθίνον, x αύξον. Αριθμός: `<ακίνητο>-NN` ή `<όροφος>-Κ-NN`."""
+    seira: dict[str, int] = {}
+    for d in domatia:
+        seira.setdefault(d.orofos, len(seira))
     omades: dict[str, list[Domatio]] = {}
     for d in domatia:
         omades.setdefault(d.akinito or f"{d.orofos}-Κ", []).append(d)
     for prothema, lista in omades.items():
 
-        def kleidi(d: Domatio) -> tuple[float, float, float]:
+        def kleidi(d: Domatio) -> tuple[int, float, float, float]:
             q = d.poly.representative_point()
-            return (round(q.x - q.y, 3), round(-q.y, 3), round(q.x, 3))
+            return (seira[d.orofos], round(q.x - q.y, 3), round(-q.y, 3), round(q.x, 3))
 
         for i, d in enumerate(sorted(lista, key=kleidi), 1):
             d.arithmos = f"{prothema}-{i:02d}"

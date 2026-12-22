@@ -392,3 +392,18 @@ def test_exoterikoi_xoroi() -> None:
 
     assert all(einai_exoterikos(x) for x in ("ΗΜΙΥΠΑΙΘΡΙΟΣ", "Εξώστης", "ΜΠΑΛΚΟΝΙ", "ΔΩΜΑ", "Δώμα ΣΤ"))
     assert not any(einai_exoterikos(x) for x in (None, "", "ΔΩΜΑΤΙΟ", "ΣΑΛΟΝΙ", "ΥΠΝΟΔΩΜΑΤΙΟ"))
+
+
+def test_arithmisi_mezonetas_synexizei_apo_orofo_se_orofo() -> None:
+    """ΔΩΜ-03: το «<ακίνητο>-NN» συνεχίζει από όροφο σε όροφο· κανένα όνομα δεν επαναλαμβάνεται στο κτίριο."""
+    dom = [
+        pe.Domatio("01", box(0, 0, 2, 2), akinito="Α1"),
+        pe.Domatio("01", box(10, 0, 12, 2), akinito="Α1"),
+        pe.Domatio("01", box(5, 5, 7, 7)),
+        pe.Domatio("02", box(10, 0, 12, 2), akinito="Α1"),
+        pe.Domatio("02", box(0, 0, 2, 2), akinito="Α1"),
+        pe.Domatio("02", box(5, 5, 7, 7)),
+    ]
+    pe.arithmise(dom)
+    assert [d.arithmos for d in dom] == ["Α1-01", "Α1-02", "01-Κ-01", "Α1-04", "Α1-03", "02-Κ-01"]
+    assert len({d.arithmos for d in dom}) == len(dom)

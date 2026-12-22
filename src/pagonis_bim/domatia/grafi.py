@@ -41,6 +41,7 @@ from ..xoroi_domation import (
     OBJECTTYPE_DOMATIOU,
     OBJECTTYPE_GRAMMIS,
     OBJECTTYPE_ZONIS,
+    ONOMA_ZONIS_KOINOXRISTON,
     einai_domatio,
     einai_zoni_domation,
 )
@@ -398,8 +399,7 @@ def grapse(
         )
         ana_orofo.setdefault(d.orofos, []).append(sp)
         ana_id[id(d)] = sp
-        if d.akinito:
-            ana_akinito.setdefault(d.akinito, []).append(sp)
+        ana_akinito.setdefault(d.akinito or ONOMA_ZONIS_KOINOXRISTON, []).append(sp)
 
     for on, xoroi in ana_orofo.items():
         f.create_entity(
@@ -410,12 +410,13 @@ def grapse(
             RelatedObjects=xoroi,
         )
     for kod, xoroi in sorted(ana_akinito.items()):
+        koino = kod == ONOMA_ZONIS_KOINOXRISTON
         z = f.create_entity(
             "IfcZone",
             GlobalId=guid(sha_pigis, kod, "zone"),
-            Name=f"ΔΩΜΑΤΙΑ {kod}",
+            Name=kod if koino else f"ΔΩΜΑΤΙΑ {kod}",
             ObjectType=OBJECTTYPE_ZONIS,
-            LongName=f"Δωμάτια του ακινήτου {kod}",
+            LongName="Κοινόχρηστα δωμάτια (χωρίς ακίνητο)" if koino else f"Δωμάτια του ακινήτου {kod}",
         )
         f.create_entity(
             "IfcRelAssignsToGroup", GlobalId=guid(sha_pigis, kod, "group"), RelatedObjects=xoroi, RelatingGroup=z

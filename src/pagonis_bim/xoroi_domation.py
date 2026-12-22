@@ -18,6 +18,7 @@ import ifcopenshell
 
 OBJECTTYPE_DOMATIOU = "ΔΩΜΑΤΙΟ"
 OBJECTTYPE_ZONIS = "ΔΩΜΑΤΙΑ_ΑΚΙΝΗΤΟΥ"
+ONOMA_ZONIS_KOINOXRISTON = "ΚΟΙΝΟΧΡΗΣΤΑ"  # μία ζώνη για τα δωμάτια χωρίς ακίνητο (όπως η «Common» σε Revit/ArchiCAD)
 OBJECTTYPE_GRAMMIS = "ΓΡΑΜΜΗ_ΔΙΑΧΩΡΙΣΜΟΥ"
 
 

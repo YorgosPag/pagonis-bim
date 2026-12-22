@@ -19,6 +19,9 @@ from pagonis_bim.domatia.katigoria import KATIGORIES, agnosta, katigoria
         ("ΔΙΑΔΡΟΜΟΣ", "ΚΥΚΛΟΦΟΡΙΑ", False),
         ("ΑΠΟΘΗΚΗ", "ΑΠΟΘΗΚΗ", False),
         ("ΛΕΒΗΤΟΣΤΕΓΗ", "ΑΠΟΘΗΚΗ", False),
+        ("ΔΩΜΑΤΙΟ", "ΥΠΝΟΔΩΜΑΤΙΟ", True),  # σκέτο «ΔΩΜΑΤΙΟ» → ύπνου/διαμονής, όχι ΛΟΙΠΑ
+        ("Δωμάτιο 3", "ΥΠΝΟΔΩΜΑΤΙΟ", True),
+        ("ΛΟΥΤΡΟ ΔΩΜΑΤΙΟΥ", "ΛΟΥΤΡΟ/WC", True),  # τα πιο ειδικά κερδίζουν
     ],
 )
 def test_katigoria(onoma: str, kat: str, ygro: bool) -> None:

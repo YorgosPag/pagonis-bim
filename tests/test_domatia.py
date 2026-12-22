@@ -285,7 +285,8 @@ def test_grapse_xoris_allagi_nok() -> None:
     assert rep.RepresentationType == "SweptSolid" and abs(rep.Items[0].Depth - 2.8) < 1e-6
     zones = [z for z in f.by_type("IfcZone") if z.ObjectType == OBJECTTYPE_ZONIS]
     assert [(z.Name, [o.Name for r in z.IsGroupedBy for o in r.RelatedObjects]) for z in zones] == [
-        ("ΔΩΜΑΤΙΑ Α1", ["Α1-01"])
+        ("ΔΩΜΑΤΙΑ Α1", ["Α1-01"]),
+        ("ΚΟΙΝΟΧΡΗΣΤΑ", ["01-Κ-01"]),  # δωμάτιο χωρίς ακίνητο → κοινή ζώνη
     ]
     assert sum(1 for s in f.by_type("IfcSpace") if einai_domatio(s)) == 2
     with pytest.raises(ValueError, match="ήδη δωμάτια"):

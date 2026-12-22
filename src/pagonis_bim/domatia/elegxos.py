@@ -9,7 +9,7 @@ from typing import Any
 import ifcopenshell
 import ifcopenshell.util.element as uel
 
-from ..xoroi_domation import einai_domatio, einai_zoni_domation, xoroi_akiniton
+from ..xoroi_domation import ONOMA_ZONIS_KOINOXRISTON, einai_domatio, einai_zoni_domation, xoroi_akiniton
 from .katigoria import KATIGORIES
 
 PSET_COMMON = "Pset_SpaceCommon"
@@ -42,6 +42,8 @@ def _athroisma(f: Any, vale: Any, elaxisto: float, megisto: float, domatia: list
     for z in f.by_type("IfcZone"):
         if not einai_zoni_domation(z):
             continue
+        if z.Name == ONOMA_ZONIS_KOINOXRISTON:
+            continue  # δεν έχει χώρο ΝΟΚ για σύγκριση
         kod = str(z.Name).removeprefix("ΔΩΜΑΤΙΑ ").strip()
         meli = {m.id() for r in z.IsGroupedBy or () for m in r.RelatedObjects if einai_domatio(m)}
         net = sum(_posotita(m, "NetFloorArea") or 0.0 for m in domatia if m.id() in meli)

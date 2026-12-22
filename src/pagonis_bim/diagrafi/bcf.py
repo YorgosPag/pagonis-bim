@@ -1,9 +1,9 @@
 """Ανάγνωση και ενημέρωση αρχείων BCF (2.1 και 3.0) με τον τυπικό τρόπο: zip + XML.
 
 Επιβεβαιωμένο μόνο ό,τι χρειάζεται: φάκελος ανά GUID θέματος, `markup.bcf` (Topic: Guid, TopicType, TopicStatus,
-Labels), αρχεία `*.bcfv` με `Components/Selection/Component@IfcGuid`. Η θέση του σχολίου στο `markup.bcf` (2.1: παιδί του
-Markup μετά το Topic· 3.0: μέσα σε `Comments`) ΔΕΝ έχει επιβεβαιωθεί από το επίσημο σχήμα (xsd)· ελέγξτε το άνοιγμα στο
-BIMcollab / Bonsai πριν από την παραγωγική χρήση.
+Labels), αρχεία `*.bcfv` με `Components/Selection/Component@IfcGuid`. Η θέση του σχολίου στο
+`markup.bcf` (2.1: παιδί του Markup μετά το Topic· 3.0: μέσα σε `Comments`) ΔΕΝ έχει επιβεβαιωθεί από το
+επίσημο σχήμα (xsd)· ελέγξτε το άνοιγμα στο BIMcollab / Bonsai πριν από την παραγωγική χρήση.
 """
 
 from __future__ import annotations

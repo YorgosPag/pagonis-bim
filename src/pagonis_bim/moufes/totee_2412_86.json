@@ -1,0 +1,50 @@
+{
+ "pigi_eggrafi": "TOTEE-2412-86",
+ "simeiosi": "Τιμές από το ΤΟΤΕΕ 2412/86 (εγγραφή mitroo/piges/TOTEE-2412-86.json). Σελίδα = σελίδα του PDF (έντυπη σελίδα + 17). Ο πίνακας 19 δεν περιλαμβάνεται (αμφίβολη ανάγνωση σάρωσης)· δεν περιλαμβάνονται οι γραμμές DN ≥ 200 του πίνακα 6 (μέτρια ανάγνωση).",
+ "elaxisti_klisi_ombrion_mesa_kt": {
+  "timi": {"100": 1.0, "125": 1.0, "150": 1.0},
+  "monada": "% (1:100)",
+  "pigi": "ΤΟΤΕΕ 2412/86 §5.1.1.3, πίνακας 6, σελ. 58: όμβρια ΜΕΣΑ σε κτίρια, DN έως 150 → 1:100"
+ },
+ "plirotita_ombrion": {
+  "timi": 0.7,
+  "pigi": "ΤΟΤΕΕ 2412/86 §5.1.1.3, πίνακας 6, σελ. 58: πληρότητα 0,7 για όμβρια μέσα σε κτίρια"
+ },
+ "elaxisti_taxytita_m_s": {
+  "timi": 0.7,
+  "pigi": "ΤΟΤΕΕ 2412/86 §5.1.1.4, σελ. 59: ταχύτητα όχι μικρότερη από 0,7 m/s"
+ },
+ "elaxisti_vrochoptosi_l_s_ha": {
+  "timi": 300.0,
+  "pigi": "ΤΟΤΕΕ 2412/86 §6.2.8.1, σελ. 95: βροχόπτωση τουλάχιστον 300 l/s·ha"
+ },
+ "typos_qr": {
+  "timi": "Qr = ψ·F·r/10000",
+  "monada": "Qr σε l/s, F σε m², r σε l/s·ha",
+  "pigi": "ΤΟΤΕΕ 2412/86 §6.2.8.4, σελ. 95"
+ },
+ "psi": {
+  "timi": {
+   "orofi_klisi_pano_apo_15_moires": 1.0,
+   "orofi_klisi_kato_apo_15_moires": 0.8,
+   "orofi_skyrostroti": 0.5,
+   "taratsokipos": 0.3,
+   "rampes_ypaithria_parking": 1.0,
+   "avles_lithostrotes_gemismenos_armos_skyrodema": 0.9,
+   "plakostroti_pezodromoi": 0.6,
+   "mi_stromenoi_dromoi_akalypta_peripatoi": 0.5,
+   "gipeda": 0.25,
+   "prokipia": 0.15,
+   "kipoi_megaloi": 0.1
+  },
+  "pigi": "ΤΟΤΕΕ 2412/86 §6.2.8.4, πίνακας 20, σελ. 98"
+ },
+ "elaxistes_aporroes_epipedis_orofis": {
+  "timi": 2,
+  "pigi": "ΤΟΤΕΕ 2412/86 §5.1.3.3.4, σελ. 65–66: τουλάχιστον 2 απορροές (ή 1 απορροή + 1 εκροή ασφαλείας) ανά επίπεδη οροφή"
+ },
+ "elaxisti_dn_ypogeion_mm": {
+  "timi": 100,
+  "pigi": "ΤΟΤΕΕ 2412/86 §6.2.8.6, σελ. 96: υπόγειοι αγωγοί όχι μικρότεροι από DN100"
+ }
+}

@@ -1,0 +1,51 @@
+{
+  "kwdikos": "FEK-B-3985-2023",
+  "titlos": "ΥΑ ΥΠΕΝ/ΔΑΟΚΑ/66006/2360 Κτιριοδομικός Κανονισμός",
+  "foreas": "Εθνικό Τυπογραφείο",
+  "ekdosi": "2023",
+  "egkrisi_lipsis": {
+    "apo": "Γιώργος",
+    "anafora": "ΦΕΚ μόνο από Εθνικό Τυπογραφείο (μόνιμος κανόνας 21/12/2026)· ρητή έγκριση στη συνεδρία λωρίδας Α 22/12/2026"
+  },
+  "keimeno": {
+    "url": "https://ia37rg02wpsa01.blob.core.windows.net/fek/02/2023/20230203985.pdf",
+    "lifthike_utc": "2026-12-22T21:07:31Z",
+    "megethos": 369238,
+    "sha256": "e95381f7c66ef01f5569e74cf54754245f3bb0423840c4832720b792dac6f731",
+    "antigrafo": "piges/FEK-B-3985-2023/keimeno.pdf",
+    "wayback": {
+      "url": "https://web.archive.org/web/20251109132157/https://ia37rg02wpsa01.blob.core.windows.net/fek/02/2023/20230203985.pdf"
+    }
+  },
+  "praxi_isxyos": {
+    "fek": {
+      "arithmos": "3985",
+      "teuxos": "B",
+      "imerominia": "2023-06-22"
+    },
+    "arxeio": {
+      "url": "https://ia37rg02wpsa01.blob.core.windows.net/fek/02/2023/20230203985.pdf",
+      "lifthike_utc": "2026-12-22T21:07:51Z",
+      "megethos": 369238,
+      "sha256": "e95381f7c66ef01f5569e74cf54754245f3bb0423840c4832720b792dac6f731",
+      "antigrafo": "piges/FEK-B-3985-2023/fek.pdf",
+      "wayback": {
+        "url": "https://web.archive.org/web/20251109132157/https://ia37rg02wpsa01.blob.core.windows.net/fek/02/2023/20230203985.pdf"
+      }
+    }
+  },
+  "elegxoi": [
+    {
+      "pote_utc": "2026-12-22T21:08:47Z",
+      "url": "https://ia37rg02wpsa01.blob.core.windows.net/fek/02/2023/20230203985.pdf",
+      "apotelesma": "idio",
+      "sha256": "e95381f7c66ef01f5569e74cf54754245f3bb0423840c4832720b792dac6f731"
+    },
+    {
+      "pote_utc": "2026-12-22T21:08:47Z",
+      "url": "https://ia37rg02wpsa01.blob.core.windows.net/fek/02/2023/20230203985.pdf",
+      "apotelesma": "idio",
+      "sha256": "e95381f7c66ef01f5569e74cf54754245f3bb0423840c4832720b792dac6f731"
+    }
+  ]
+}

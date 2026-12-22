@@ -47,10 +47,15 @@ class Domatio:
     dapedo: float = 0.0  # m κόσμου
     orofi: float = 0.0  # m κόσμου
     pigi_ypsous: str = ""
+    pigi: str = ""  # πηγή ονόματος (ΔΩΜ-02): ετικέτα DWG / πρόταση / διπλό→χωρίστηκε / διπλό→ενιαίο
+    protasi: str = ""  # προτεινόμενο όνομα για δωμάτιο χωρίς ετικέτα (ΔΩΜ-02)
+    aitiologia: str = ""
 
     @property
     def onoma(self) -> str:
-        return " / ".join(self.etiketes) if self.etiketes else XORIS_ETIKETA
+        if self.etiketes:
+            return " / ".join(self.etiketes)
+        return self.protasi or XORIS_ETIKETA
 
     @property
     def emvado(self) -> float:

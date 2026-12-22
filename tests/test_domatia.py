@@ -299,7 +299,7 @@ def test_exodoi() -> None:
     dom = _domatia_senariou()
     rows = list(csv.reader(io.StringIO(pinakas_csv(dom))))
     assert tuple(rows[0]) == STILES and len(rows) == 3
-    assert rows[1][2:4] == ["Α1-01", "ΣΑΛΟΝΙ"] and rows[2][7] == pe.XORIS_ETIKETA
+    assert rows[1][2:4] == ["Α1-01", "ΣΑΛΟΝΙ"] and rows[2][STILES.index("ετικέτα_DWG")] == pe.XORIS_ETIKETA
     anafora = {
         "ifc": "m.ifc",
         "sha256_ifc": "0" * 64,

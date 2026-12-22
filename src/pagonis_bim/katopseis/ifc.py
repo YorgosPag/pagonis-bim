@@ -20,6 +20,7 @@ from numpy.typing import NDArray
 
 from ..plegma import plegmata
 from ..symfiliosi.geometria import Plegma
+from ..xoroi_domation import xoroi_akiniton
 
 # κλάσεις που δεν σχεδιάζονται ποτέ (χωρίς υλικό σώμα στην κάτοψη)
 XORIS_SXEDIO = ("IfcFeatureElement", "IfcVirtualElement")
@@ -130,7 +131,7 @@ def diavase(arxeio: Path, nimata: int | None = None) -> Montelo:
     for e in koryfaia:
         apogonoi: Any = uel.get_decomposition(e)
         meri[e.id()] = [x for x in apogonoi if x.is_a("IfcElement")]
-    xoroi_e: list[Any] = list(f.by_type("IfcSpace"))
+    xoroi_e: list[Any] = xoroi_akiniton(f)  # χωρίς τα δωμάτια (ΔΩΜ-02): μόνο οι χώροι των ακινήτων
     oles = {e.id(): e for e in koryfaia + xoroi_e}
     oles.update({x.id(): x for lista in meri.values() for x in lista})
     pl = plegmata(f, sorted(oles.values(), key=lambda e: e.id()), nimata=nimata)

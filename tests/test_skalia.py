@@ -143,3 +143,46 @@ def test_entoli_dxf(tmp_path: Path) -> None:
     assert '"perigramma"' in (tmp_path / "a.json").read_text(encoding="utf-8")
     assert e.trexe(ap.parse_args(["--ypsos", "2.8", "--dxf", str(p)])) == 2
     assert e.trexe(ap.parse_args(["--ypsos", "2.8"])) == 2
+
+
+def test_topothetisi_orthogonio_kai_dxf_protasi(tmp_path: Path) -> None:
+    from ezdxf.filemanagement import readfile
+
+    from pagonis_bim.skalia import apo_simeia, grapse_dxf, topothetise
+
+    per = apo_simeia([(0, 0), (500, 0), (500, 90), (0, 90)], "cm")
+    d = lyse(ypsos_orofou=2.97, mikos=per.mikos, platos=per.platos).diataxi
+    assert d is not None
+    ps = topothetise(per, d)
+    assert len(ps) == d.rixtia - 1
+    assert all(p.ektos == 0 for p in ps)
+    assert max(x for p in ps for x, _ in p.gonies) == pytest.approx(d.mikos_skalas)
+    out = tmp_path / "protasi.dxf"
+    grapse_dxf(out, per, ps, "cm")
+    doc = readfile(str(out))
+    assert len(doc.modelspace().query('LWPOLYLINE[layer=="SKALA_PROTASI"]')) == len(ps)
+
+
+def test_topothetisi_mi_orthogonio_ektos() -> None:
+    from pagonis_bim.skalia import apo_simeia, topothetise
+
+    per = apo_simeia([(0, 0), (5, 0), (5, 0.9), (2, 0.9), (2, 0.7), (0, 0.7)])  # σκαλοπάτι στη γωνία
+    d = lyse(ypsos_orofou=2.97, mikos=per.mikos, platos=per.platos).diataxi
+    assert d is not None
+    assert any(p.ektos > 0 for p in topothetise(per, d))
+    with pytest.raises(ValueError, match="γωνίες"):
+        from pagonis_bim.skalia import Perigramma
+
+        topothetise(Perigramma(5, 1, 5, True), d)
+
+
+def test_entoli_dxf_protasi(tmp_path: Path) -> None:
+    src = _dxf(tmp_path, [(0, 0), (500, 0), (500, 90), (0, 90)])
+    out = tmp_path / "p.dxf"
+    base = ["skalia-diataxi", "--ypsos", "2.97", "--dxf", str(src), "--stroma", "SKALA", "--monada", "cm"]
+    assert main([*base, "--dxf-protasi", str(out), "--anafora", str(tmp_path / "a.json")]) == 0
+    assert out.exists()
+    assert json.loads((tmp_path / "a.json").read_text(encoding="utf-8"))["patimata"]
+    assert main([*base, "--dxf-protasi", str(out)]) == 2  # υπάρχει ήδη
+    assert main([*base, "--dxf-protasi", str(src), "--force"]) == 2  # ποτέ το αρχικό
+    assert main(["skalia-diataxi", "--ypsos", "2.97", "--mikos", "5", "--platos", "1", "--dxf-protasi", "x.dxf"]) == 2

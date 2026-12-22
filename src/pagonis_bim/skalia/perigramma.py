@@ -21,6 +21,8 @@ class Perigramma:
     orthogonio: (
         bool  # το πολύγωνο ταυτίζεται (≤ 1 %) με το ορθογώνιο· αλλιώς το ορθογώνιο είναι συντηρητικό ανώτατο όριο
     )
+    polygono: tuple[tuple[float, float], ...] = ()  # κορυφές του περιγράμματος, m
+    gonies: tuple[tuple[float, float], ...] = ()  # 4 γωνίες του ορθογωνίου, m· η πρώτη πλευρά είναι η μεγάλη
 
 
 def apo_simeia(simeia: list[tuple[float, float]], monada: str = "m") -> Perigramma:
@@ -37,7 +39,17 @@ def apo_simeia(simeia: list[tuple[float, float]], monada: str = "m") -> Perigram
     c = list(rect.exterior.coords)
     a = ((c[1][0] - c[0][0]) ** 2 + (c[1][1] - c[0][1]) ** 2) ** 0.5
     b = ((c[2][0] - c[1][0]) ** 2 + (c[2][1] - c[1][1]) ** 2) ** 0.5
-    return Perigramma(max(a, b), min(a, b), poly.area, poly.area >= 0.99 * rect.area)
+    gonies = [(c[i][0], c[i][1]) for i in range(4)]
+    if b > a:  # η πρώτη πλευρά να είναι η μεγάλη
+        gonies = gonies[1:] + gonies[:1]
+    return Perigramma(
+        max(a, b),
+        min(a, b),
+        poly.area,
+        poly.area >= 0.99 * rect.area,
+        tuple(map(tuple, [(p[0], p[1]) for p in poly.exterior.coords][:-1])),
+        tuple(gonies),
+    )
 
 
 def diavase_perigramma(arxeio: Path, stroma: str, monada: str = "m") -> Perigramma:

@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import os
 import shutil
 import subprocess
 from pathlib import Path
@@ -18,7 +19,7 @@ EXE = shutil.which("pwsh") or shutil.which("powershell")
 
 SCRIPT = (
     "$err = $null; $tok = $null;"
-    "[void][System.Management.Automation.Language.Parser]::ParseFile($args[0], [ref]$tok, [ref]$err);"
+    "[void][System.Management.Automation.Language.Parser]::ParseFile($env:PS1_ARXEIO, [ref]$tok, [ref]$err);"
     "if ($err) { $err | ForEach-Object { '{0}:{1} {2}' -f $_.Extent.StartLineNumber, $_.ErrorId, $_.Message }; exit 1 }"
 )
 
@@ -32,7 +33,8 @@ def test_yparxoun_arxeia_ps1() -> None:
 def test_syntaxi_ps1(arxeio: Path) -> None:
     assert EXE is not None
     r = subprocess.run(
-        [EXE, "-NoProfile", "-NonInteractive", "-Command", SCRIPT, str(arxeio)],
+        [EXE, "-NoProfile", "-NonInteractive", "-Command", SCRIPT],
+        env={**os.environ, "PS1_ARXEIO": str(arxeio)},
         capture_output=True,
         text=True,
         timeout=60,

@@ -9,14 +9,15 @@ Describe 'entoles_afto.ps1' {
 
     function Prepei([bool]$sinthiki, [string]$minima) { if (-not $sinthiki) { throw $minima } }
 
-    function NeaDokimi([string]$onoma, [int]$kodikos = 0) {
+    function NeaDokimi([string]$onoma, [int]$kodikos = 0, [int]$kodikosTrofodoti = 0) {
       $riza = Join-Path $TestDrive $onoma
       $d = [pscustomobject]@{
         Riza = $riza; Oura = Join-Path $riza 'exerxomena\telegram'; Eidopoiisi = Join-Path $TestDrive "$onoma.txt"
         Python = Join-Path $TestDrive "$onoma.cmd"; Kliseis = Join-Path $TestDrive "$onoma.kliseis.txt"
       }
       New-Item -ItemType Directory -Force -Path $d.Oura | Out-Null
-      $grammes = @('@echo off', "echo %*>>`"$($d.Kliseis)`"", 'echo d1: anamoni', "exit /b $kodikos")
+      $grammes = @('@echo off', "echo %*>>`"$($d.Kliseis)`"",
+        "if `"%3`"==`"entoles-trofodotis`" (echo t1: eisagogi& exit /b $kodikosTrofodoti)", 'echo d1: anamoni', "exit /b $kodikos")
       [IO.File]::WriteAllLines($d.Python, $grammes, (New-Object System.Text.ASCIIEncoding))
       return $d
     }
@@ -29,10 +30,11 @@ Describe 'entoles_afto.ps1' {
       [IO.File]::WriteAllText((Join-Path $d.Oura $onoma), ($m | ConvertTo-Json -Depth 8), $script:Utf8)
     }
 
-    function Trexe($d) {
+    function Trexe($d, [switch]$XorisTrofodoti) {
       $ErrorActionPreference = 'Continue'
+      $extra = @(); if ($XorisTrofodoti) { $extra = @('-XorisTrofodoti') }
       & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $script:Script -Riza $d.Riza -Python $d.Python `
-        -EidopoiisiDokimis $d.Eidopoiisi *> $null
+        -EidopoiisiDokimis $d.Eidopoiisi @extra *> $null
       return $LASTEXITCODE
     }
 
@@ -65,6 +67,39 @@ Describe 'entoles_afto.ps1' {
     Prepei ($k -eq 1) "κωδικός $k"
     $s = @(Stalthikan $d)
     Prepei ($s.Count -eq 1 -and $s[0].text -match 'κωδικός 3') "μηνύματα: $($s | ConvertTo-Json -Compress)"
+  }
+
+  It 'ο τροφοδότης (ΕΝΤ-ΑΥΤΟ-02) τρέχει πριν από τον γύρο, με την ίδια ρίζα' {
+    $d = NeaDokimi 'trofodotis'
+    $k = Trexe $d
+    Prepei ($k -eq 0) "κωδικός $k"
+    $kl = @([IO.File]::ReadAllLines($d.Kliseis))
+    Prepei ($kl.Count -eq 2) "κλήσεις: $($kl -join ' | ')"
+    Prepei ($kl[0] -match '^-m pagonis_bim entoles-trofodotis --riza ') "1η κλήση: $($kl[0])"
+    Prepei ($kl[1] -match '^-m pagonis_bim entoles-afto gyros --riza ') "2η κλήση: $($kl[1])"
+    Prepei ($kl[0].Contains($d.Riza)) 'άλλη ρίζα'
+  }
+
+  It 'σφάλμα του τροφοδότη ⇒ ο worker συνεχίζει, κωδικός 0, ειδοποίηση ΜΙΑ φορά ως την επόμενη επιτυχία' {
+    $d = NeaDokimi 'trofodotis_sfalma' 0 2
+    $simadi = Join-Path $d.Riza '.trofodotis_sfalma'
+    Prepei ((Trexe $d) -eq 0) 'κωδικός'
+    Prepei (([IO.File]::ReadAllText($d.Kliseis)) -match 'entoles-afto gyros') 'δεν έτρεξε ο worker'
+    $s = @(Stalthikan $d)
+    Prepei ($s.Count -eq 1 -and $s[0].text -match 'Τροφοδότης' -and $s[0].text -match 'κωδικός 2') "μηνύματα: $($s | ConvertTo-Json -Compress)"
+    Prepei (Test-Path -LiteralPath $simadi) 'λείπει το σημάδι'
+    Prepei ((Trexe $d) -eq 0) 'κωδικός (2ος γύρος)'
+    Prepei (@(Stalthikan $d).Count -eq 1) 'ξαναστάλθηκε η ειδοποίηση'
+    $d2 = NeaDokimi 'trofodotis_sfalma'  # ίδια ρίζα, τώρα πετυχαίνει
+    Prepei ((Trexe $d2) -eq 0) 'κωδικός (επιτυχία)'
+    Prepei (-not (Test-Path -LiteralPath $simadi)) 'έμεινε το σημάδι μετά την επιτυχία'
+  }
+
+  It '-XorisTrofodoti ⇒ μόνο ο worker' {
+    $d = NeaDokimi 'xoris_trofodoti'
+    Prepei ((Trexe $d -XorisTrofodoti) -eq 0) 'κωδικός'
+    $kl = @([IO.File]::ReadAllLines($d.Kliseis))
+    Prepei ($kl.Count -eq 1 -and $kl[0] -match 'entoles-afto gyros') "κλήσεις: $($kl -join ' | ')"
   }
 
   It 'κλειδωμένη ρίζα (τρέχει άλλη εκτέλεση) ⇒ τίποτα, κωδικός 0' {

@@ -141,6 +141,24 @@ def _viewpoint(vp_guid: str, guids_stoixeion: list[str]) -> bytes:
     return out
 
 
+def neo_arxeio(exodos: Path, themata: list[NeoThema], syggrafeas: str, ekdosi_bcf: str = "3.0") -> Path:
+    """Νέο αρχείο BCF μόνο με τα δοσμένα θέματα (ένα viewpoint ανά θέμα, Selection = τα στοιχεία του).
+
+    Γράφεται πρώτα σε προσωρινό και μετά μετονομάζεται: ο αναγνώστης (worker) δεν βλέπει ποτέ μισό zip.
+    """
+    exodos = Path(exodos)
+    exodos.parent.mkdir(parents=True, exist_ok=True)
+    tmp = exodos.with_name(exodos.name + ".tmp")
+    with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("bcf.version", f'<?xml version="1.0" encoding="utf-8"?><Version VersionId="{ekdosi_bcf}"/>')
+        for th in themata:
+            vp = str(uuid.uuid4())
+            z.writestr(f"{th.guid}/markup.bcf", _neo_markup(ekdosi_bcf, th, syggrafeas, vp))
+            z.writestr(f"{th.guid}/viewpoint.bcfv", _viewpoint(vp, th.guids_stoixeion))
+    tmp.replace(exodos)
+    return exodos
+
+
 _SEIRA_EPEKTASEON = ("TopicTypes", "TopicStatuses", "Priorities", "TopicLabels", "Users", "SnippetTypes", "Stages")
 
 

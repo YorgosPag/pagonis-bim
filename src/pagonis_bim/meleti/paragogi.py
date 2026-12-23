@@ -499,6 +499,7 @@ def meleti_akinitou(
                     "line": pl.simeio(x0, y0) + pl.simeio(x1, y1),
                     "code": kod,
                     "hl": ypsos,
+                    "platos": platos,
                     "global_id": str(e.GlobalId),
                 }
             )
@@ -716,7 +717,7 @@ def ektelese(
     pigi = {"arxeio": ifc.name, "sha256": sha}
     meletes = [meleti_akinitou(m, k, par, protypo=protypo, pigi=pigi, hmeromhnia=hmeromhnia) for k in kodikoi]
     if kanones is not None:
-        from . import elegxoi, metopa, symvola
+        from . import anaptygmata, elegxoi, metopa, symvola
         from .topothetisi import efarmose
 
         xoris = par["keimena"]["xoris_epiplosi"]
@@ -728,6 +729,7 @@ def ektelese(
             symvola.efarmose(d, kanones, float(par["plaisio"]["ana_metro"]))
             elegxoi.efarmose(d, kanones, float(par["plaisio"]["ana_metro"]))
             metopa.efarmose(d, kanones, float(par["plaisio"]["ana_metro"]))
+            anaptygmata.efarmose(d, kanones, float(par["plaisio"]["ana_metro"]))
     fakelos.mkdir(parents=True, exist_ok=True)
     arxeia = []
     for ml in meletes:

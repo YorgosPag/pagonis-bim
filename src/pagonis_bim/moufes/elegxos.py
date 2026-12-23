@@ -26,6 +26,7 @@
 from __future__ import annotations
 
 import hashlib
+import itertools
 import json
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -53,6 +54,8 @@ _ESOXI_PERIFEREIAS = 0.001  # οι γραμμές περιφέρειας μπα�
 _ESOXI_AKRON = 0.001  # ο έλεγχος τομής αφήνει 1 χιλ. από κάθε άκρο
 _KLASEIS_PLAKAS_TOIXOU = ("IfcSlab", "IfcWall")
 _KLASEIS_FEROUSAS = ("IfcBeam", "IfcColumn")
+_SYGKOLLISI = 1e-5  # κορυφές πιο κοντά από 0,01 χιλ. = ίδια κορυφή (μ)
+_PARALLHLES = 0.9998  # |cos| από εδώ και πάνω ⇒ παράλληλες ακμές / συνεπίπεδα τρίγωνα (≈ 1,1°)
 
 
 def parametroi_arxeiou() -> dict[str, dict[str, Any]]:
@@ -120,8 +123,185 @@ def _eurima(kodikos: str, varytita: str, stoixeia: list[Any], perigrafi: str, **
     }
 
 
-def _axonas(e: Any, v: NDArray[np.float64]) -> Solinas | None:
-    """Άξονας και διάμετρος από το πλέγμα (κύρια διεύθυνση)· άνω άκρο πρώτο."""
+@dataclass(frozen=True)
+class Skelos:
+    """Ευθύγραμμο σκέλος πολυγωνικού σωλήνα: άξονας a→b, άξονες διατομής w, n και διάμετρος (πλευρά) d."""
+
+    a: NDArray[np.float64]
+    b: NDArray[np.float64]
+    w: NDArray[np.float64]
+    n: NDArray[np.float64]
+    d: float
+
+
+def _kanoniki(t: NDArray[np.float64]) -> NDArray[np.float64]:
+    """Ίδιο πρόσημο για παράλληλες ακμές: η μεγαλύτερη συνιστώσα θετική."""
+    return t if t[int(np.argmax(np.abs(t)))] > 0 else -t
+
+
+def _akmes_xaraktiristikes(
+    v: NDArray[np.float64], tri: NDArray[np.int64]
+) -> tuple[NDArray[np.float64], list[tuple[int, int]]]:
+    """Κορυφές μετά τη συγκόλληση (0,01 χιλ.) και ακμές ανάμεσα σε μη συνεπίπεδα τρίγωνα (όχι οι διαγώνιοι έδρας)."""
+    _, inv = np.unique(np.round(v / _SYGKOLLISI).astype(np.int64), axis=0, return_inverse=True)
+    inv = inv.reshape(-1)
+    vv = np.zeros((int(inv.max()) + 1, 3))
+    np.add.at(vv, inv, v)
+    vv /= np.bincount(inv)[:, None]
+    t = inv[tri]
+    t = t[(t[:, 0] != t[:, 1]) & (t[:, 1] != t[:, 2]) & (t[:, 0] != t[:, 2])]
+    kath = np.cross(vv[t[:, 1]] - vv[t[:, 0]], vv[t[:, 2]] - vv[t[:, 0]])
+    mk = np.linalg.norm(kath, axis=1)
+    ok = mk > 1e-12
+    kath = kath[ok] / mk[ok, None]
+    t = t[ok]
+    akmes: dict[tuple[int, int], list[int]] = {}
+    for i, (x, y, z) in enumerate(t.tolist()):
+        for p, q in ((x, y), (y, z), (z, x)):
+            akmes.setdefault((min(p, q), max(p, q)), []).append(i)
+    xar = [
+        k for k, tr in akmes.items() if len(tr) == 1 or any(float(kath[tr[0]] @ kath[j]) < _PARALLHLES for j in tr[1:])
+    ]
+    return vv, sorted(xar)
+
+
+def _skelh(v: NDArray[np.float64], tri: NDArray[np.int64]) -> list[Skelos] | None:
+    """Ευθύγραμμα σκέλη σωλήνα από τις χαρακτηριστικές ακμές του πλέγματος, με τη σειρά της πορείας (άνω άκρο
+    πρώτο). Κάθε σκέλος = δέσμη ≥ 3 παράλληλων ακμών (οι ακμές του πρίσματος)· η διάμετρός του = το πλάτος της
+    δέσμης κάθετα στη διεύθυνση (η πραγματική διατομή, όχι το περίγραμμα όλου του σωλήνα). ``None`` όταν το
+    πλέγμα δεν δίνει αλυσίδα ≥ 2 σκελών (ευθύς σωλήνας ή σχήμα που δεν αναγνωρίζεται)."""
+    if len(v) < 4 or len(tri) < 4:
+        return None
+    vv, xar = _akmes_xaraktiristikes(v, tri)
+    # 1. δέσμες ίδιας διεύθυνσης· σε κάθε δέσμη, ευθείες (ίδιο ίχνος κάθετα) με ενωμένα διαστήματα
+    dieyth: list[NDArray[np.float64]] = []
+    eytheies: list[tuple[int, NDArray[np.float64], float, float]] = []  # (δέσμη, ίχνος, s0, s1)
+    for p, q in xar:
+        dv = vv[q] - vv[p]
+        mk = float(np.linalg.norm(dv))
+        if mk <= _SYGKOLLISI:
+            continue
+        t = _kanoniki(dv / mk)
+        k = next((i for i, x in enumerate(dieyth) if float(abs(x @ t)) >= _PARALLHLES), None)
+        if k is None:
+            dieyth.append(t)
+            k = len(dieyth) - 1
+        tk = dieyth[k]
+        s0, s1 = sorted((float(vv[p] @ tk), float(vv[q] @ tk)))
+        eytheies.append((k, vv[p] - (vv[p] @ tk) * tk, s0, s1))
+    tmimata: list[tuple[int, NDArray[np.float64], float, float]] = []
+    for k, ix, s0, s1 in sorted(eytheies, key=lambda x: (x[0], x[2])):
+        for j, (k2, ix2, a2, b2) in enumerate(tmimata):
+            if k2 == k and float(np.linalg.norm(ix2 - ix)) <= 1e-4 and s0 <= b2 + 1e-4:
+                tmimata[j] = (k, ix2, a2, max(b2, s1))
+                break
+        else:
+            tmimata.append((k, ix, s0, s1))
+    if not tmimata:
+        return None
+
+    def epikalypsi(i: int, j: int) -> float:
+        return min(tmimata[i][3], tmimata[j][3]) - max(tmimata[i][2], tmimata[j][2])
+
+    def mikos(i: int) -> float:
+        return tmimata[i][3] - tmimata[i][2]
+
+    def omades(orio: float) -> list[list[int]]:
+        gon = list(range(len(tmimata)))
+
+        def riza(i: int) -> int:
+            while gon[i] != i:
+                gon[i] = gon[gon[i]]
+                i = gon[i]
+            return i
+
+        for i in range(len(tmimata)):
+            for j in range(i + 1, len(tmimata)):
+                if tmimata[i][0] != tmimata[j][0]:
+                    continue
+                m = min(mikos(i), mikos(j))
+                apo = float(np.linalg.norm(tmimata[i][1] - tmimata[j][1]))
+                if epikalypsi(i, j) >= 0.5 * m and apo <= (orio if orio > 0 else 0.25 * m):
+                    gon[riza(i)] = riza(j)
+        om: dict[int, list[int]] = {}
+        for i in range(len(tmimata)):
+            om.setdefault(riza(i), []).append(i)
+        return list(om.values())
+
+    def skelos(om: list[int]) -> tuple[Skelos, float] | None:
+        """(σκέλος, εύρος διατομής) ή ``None`` όταν η δέσμη δεν είναι πρίσμα (< 3 ακμές ή επίπεδη)."""
+        if len(om) < 3:
+            return None
+        tk = dieyth[tmimata[om[0]][0]]
+        ix = np.array([tmimata[i][1] for i in om])
+        c = ix.mean(axis=0)
+        _, sv, vt = np.linalg.svd(ix - c, full_matrices=False)
+        w = vt[0] - (vt[0] @ tk) * tk
+        if float(np.linalg.norm(w)) <= 1e-9 or sv[1] <= 1e-6:
+            return None
+        w = w / np.linalg.norm(w)
+        n = np.cross(tk, w)
+        pw, pn = (ix - c) @ w, (ix - c) @ n
+        d = max(float(np.ptp(pw)), float(np.ptp(pn)))
+        c = c + w * (pw.max() + pw.min()) / 2 + n * (pn.max() + pn.min()) / 2
+        s0 = min(tmimata[i][2] for i in om)
+        s1 = max(tmimata[i][3] for i in om)
+        if d <= 1e-4 or s1 - s0 < d:
+            return None
+        return Skelos(c + s0 * tk, c + s1 * tk, w, n, d), float(np.hypot(np.ptp(pw), np.ptp(pn)))
+
+    # 2. το μακρύτερο σκέλος δίνει το μέγεθος της διατομής· με αυτό ομαδοποιούνται και τα κοντά σκέλη
+    proto = [x for x in (skelos(om) for om in omades(0.0)) if x is not None]
+    if not proto:
+        return None
+    _, evros = max(proto, key=lambda x: float(np.linalg.norm(x[0].b - x[0].a)))
+    sk = [x[0] for x in (skelos(om) for om in omades(1.5 * evros)) if x is not None]
+    if len(sk) < 2:
+        return None
+    # 3. αλυσίδα: διαδοχικά σκέλη με άκρα σε απόσταση ≤ 2 διαμέτρους
+    geit: dict[int, list[int]] = {i: [] for i in range(len(sk))}
+    for i in range(len(sk)):
+        for j in range(i + 1, len(sk)):
+            orio = 2 * max(sk[i].d, sk[j].d)
+            if min(float(np.linalg.norm(p - q)) for p in (sk[i].a, sk[i].b) for q in (sk[j].a, sk[j].b)) <= orio:
+                geit[i].append(j)
+                geit[j].append(i)
+    akra = [i for i, g in geit.items() if len(g) == 1]
+    if len(akra) != 2 or any(len(g) > 2 for g in geit.values()):
+        return None
+    seira = [akra[0]]
+    while len(seira) < len(sk):
+        epomeno = [j for j in geit[seira[-1]] if j not in seira]
+        if not epomeno:
+            return None
+        seira.append(epomeno[0])
+    # 4. γωνίες = πλησιέστερα σημεία των αξόνων διαδοχικών σκελών· άκρα = τα ελεύθερα άκρα του πρώτου / τελευταίου
+    gonies: list[NDArray[np.float64]] = []
+    for i, j in itertools.pairwise(seira):
+        pa, ua = sk[i].a, sk[i].b - sk[i].a
+        pb, ub = sk[j].a, sk[j].b - sk[j].a
+        aa, bb, cc, dd, ee = ua @ ua, ua @ ub, ub @ ub, ua @ (pa - pb), ub @ (pa - pb)
+        den = float(aa * cc - bb * bb)
+        if abs(den) <= 1e-12:
+            return None
+        ta = (bb * ee - cc * dd) / den
+        tb = (aa * ee - bb * dd) / den
+        gonies.append(((pa + ta * ua) + (pb + tb * ub)) / 2)
+    proto_sk, teleyt = sk[seira[0]], sk[seira[-1]]
+    arxi = max((proto_sk.a, proto_sk.b), key=lambda x: float(np.linalg.norm(x - gonies[0])))
+    telos = max((teleyt.a, teleyt.b), key=lambda x: float(np.linalg.norm(x - gonies[-1])))
+    simeia = [arxi, *gonies, telos]
+    seira_sk = [sk[i] for i in seira]
+    if simeia[0][2] < simeia[-1][2]:
+        simeia, seira_sk = simeia[::-1], seira_sk[::-1]
+    return [Skelos(p, q, s.w, s.n, s.d) for p, q, s in zip(simeia[:-1], simeia[1:], seira_sk, strict=True)]
+
+
+def _axonas(e: Any, v: NDArray[np.float64], tri: NDArray[np.int64] | None = None) -> Solinas | None:
+    """Άξονας και διάμετρος από το πλέγμα (κύρια διεύθυνση)· άνω άκρο πρώτο.
+
+    Με τα τρίγωνα (``tri``) αναγνωρίζεται και ο πολυγωνικός σωλήνας (λαιμός, μετατόπιση): τότε η διάμετρος είναι η
+    μεγαλύτερη διατομή των σκελών του (όχι το πλάτος όλου του σχήματος) και τα σκέλη μπαίνουν στο ``extra["skelh"]``."""
     if len(v) < 4:
         return None
     c = v.mean(axis=0)
@@ -136,6 +316,9 @@ def _axonas(e: Any, v: NDArray[np.float64]) -> Solinas | None:
     d = max(float(np.ptp(pw)), float(np.ptp(pn)))
     if d <= 1e-4 or float(np.linalg.norm(b - a)) <= 1e-4:
         return None
+    sk = _skelh(v, tri) if tri is not None else None
+    if sk:
+        return Solinas(e, a, b, w, n, max(x.d for x in sk), v, {"skelh": sk})
     return Solinas(e, a, b, w, n, d, v)
 
 
@@ -316,7 +499,7 @@ def elegxos(ifc: Path, anatheorisi: str | None = None) -> Apotelesma:
         if e.id() not in pl:
             parakampsi.append({"global_id": str(e.GlobalId), "onoma": e.Name, "aitia": "XORIS-GEOMETRIA"})
             continue
-        s = _axonas(e, pl[e.id()][0])
+        s = _axonas(e, *pl[e.id()])
         if s is None:
             parakampsi.append({"global_id": str(e.GlobalId), "onoma": e.Name, "aitia": "ARKETA-MIKRO"})
             continue

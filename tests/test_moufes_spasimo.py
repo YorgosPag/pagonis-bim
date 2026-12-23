@@ -4,11 +4,13 @@ from __future__ import annotations
 
 import hashlib
 import importlib
+import itertools
 from pathlib import Path
 from typing import Any
 
 import ifcopenshell
 import ifcopenshell.util.element
+import numpy as np
 import pytest
 
 from pagonis_bim.cli import main
@@ -132,3 +134,91 @@ def test_cli(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     assert (exo.parent / "moufes_spasimo.json").is_file()
     assert main(["moufes-spasimo", str(eis), str(exo)]) == 2
     assert main(["moufes-spasimo", str(eis), str(eis), "--force"]) == 2
+
+
+# --- πολυγωνικοί σωλήνες (λαιμός, μετατόπιση): διάμετρος από τη διατομή του σκέλους, όχι από όλο το σχήμα ---
+DIATOMI = (0.12, 0.06)  # ορθογώνια υδρορροή 12 × 6 εκ. (όπως στο έργο)
+
+
+def _lokso(p0: tuple[float, float, float], p1: tuple[float, float, float]) -> list[tuple[float, float, float]]:
+    """Κουτί με άξονα p0 → p1 (στο επίπεδο xz) και ΚΑΘΕΤΗ διατομή 12 × 6 εκ.: πλάτος 12 στο επίπεδο, 6 στο y."""
+    a, b = np.array(p0, dtype=float), np.array(p1, dtype=float)
+    u = (b - a) / np.linalg.norm(b - a)
+    k = np.array([-u[2], 0.0, u[0]])  # κάθετη στον άξονα, μέσα στο επίπεδο xz
+    y = np.array([0.0, 1.0, 0.0])
+    ring = [(-1, -1), (1, -1), (1, 1), (-1, 1)]
+    return [
+        tuple(float(t) for t in c + k * sk * DIATOMI[0] / 2 + y * sy * DIATOMI[1] / 2)
+        for c in (a, b)
+        for sk, sy in ring
+    ]
+
+
+def _axonas_tou(m: Mont, onoma: str, koutia: list[Any]) -> Any:
+    from pagonis_bim.moufes.elegxos import _axonas
+    from pagonis_bim.plegma import plegmata
+
+    e = m.stoixeio("IfcPipeSegment", onoma, koutia, predefined_type="RIGIDSEGMENT")
+    v, tri = plegmata(m.f, [e])[e.id()]
+    return _axonas(e, v), _axonas(e, v, tri)
+
+
+Z_SOLINAS = [  # κάτω κατακόρυφο, οριζόντια μετατόπιση 3,91 μ, άνω κατακόρυφο (όπως η Ε2 του P11)
+    (0.0, 0.0, 0.0, 0.12, 0.06, 2.75),
+    (0.0, 0.0, 2.63, 3.91, 0.06, 2.75),
+    (3.79, 0.0, 2.63, 3.91, 0.06, 17.9),
+]
+
+
+def test_diametros_z_solina_apo_ti_diatomi() -> None:
+    palios, neos = _axonas_tou(Mont(), "Z", Z_SOLINAS)
+    assert palios.d > 3.5  # το πλάτος όλου του σχήματος: το λάθος που διορθώνεται
+    assert neos.d == pytest.approx(0.12, abs=1e-6)
+    sk = neos.extra["skelh"]
+    assert len(sk) == 3 and all(x.d == pytest.approx(0.12, abs=1e-6) for x in sk)
+    assert sk[0].a[2] == pytest.approx(17.9, abs=1e-6) and sk[-1].b[2] == pytest.approx(0.0, abs=1e-6)  # άνω άκρο πρώτο
+    for x, y in itertools.pairwise(sk):  # συνεχής πορεία: κάθε σκέλος ξεκινά στη γωνία του προηγούμενου
+        assert np.allclose(x.b, y.a, atol=1e-6)
+
+
+def test_diametros_solina_me_lokso_skelos() -> None:
+    """Κατακόρυφο → λοξό (κλίση ≈ 34°) → κατακόρυφο, με κάθετη διατομή 12 × 6 εκ. στο λοξό σκέλος."""
+    koutia = [
+        _lokso((0.0, 0.0, 8.0), (0.0, 0.0, 2.0)),
+        _lokso((0.0, 0.0, 2.0), (1.2, 0.0, 1.2)),
+        _lokso((1.2, 0.0, 1.2), (1.2, 0.0, 0.0)),
+    ]
+    palios, neos = _axonas_tou(Mont(), "Lokso", koutia)
+    assert palios.d > 0.5
+    assert neos.d == pytest.approx(0.12, abs=0.01)
+    assert len(neos.extra["skelh"]) == 3
+    assert all(x.d == pytest.approx(0.12, abs=0.01) for x in neos.extra["skelh"])
+
+
+def test_eythys_solinas_me_klisi_idia_diametros() -> None:
+    """Ευθύς σωλήνας με κλίση: ένα σκέλος, η διάμετρος = η διατομή και τίποτα δεν αλλάζει από πριν."""
+    palios, neos = _axonas_tou(Mont(), "Klisi", [_lokso((0.0, 0.0, 4.0), (2.5, 0.0, 0.0))])
+    assert palios.d == pytest.approx(0.12, abs=1e-6)
+    assert neos.d == pytest.approx(0.12, abs=1e-6) and "skelh" not in neos.extra
+    assert np.allclose(neos.a, palios.a) and np.allclose(neos.b, palios.b)
+
+
+def test_spasimo_z_solina_ana_skelos(tmp_path: Path) -> None:
+    m = Mont()
+    s = m.stoixeio("IfcPipeSegment", "Ydrorroi", Z_SOLINAS, predefined_type="RIGIDSEGMENT")
+    _thyres(m, s, (3.85, 0.03, 17.9), (0.06, 0.03, 0.0))
+    eis = m.grapse(tmp_path, "z.ifc")
+    an = spasimo(eis, tmp_path / "o" / "z.ifc")
+    (g,) = an["solines"]
+    assert g["diametros_m"] == pytest.approx(0.12, abs=1e-3)
+    assert [x["diametros_m"] for x in g["skelh"]] == pytest.approx([0.12] * 3, abs=1e-3)
+    assert sum(x["temaxia"] for x in g["skelh"]) == g["temaxia"] == an["synolo"]["temaxia"]
+    f = ifcopenshell.open(str(tmp_path / "o" / "z.ifc"))
+    sola = f.by_type("IfcPipeSegment")
+    assert len(sola) == g["temaxia"] and all(_mikos(e, f) <= 3.0 + 1e-6 for e in sola)
+    for x in f.by_type("IfcPipeFitting"):
+        d = ifcopenshell.util.element.get_psets(x)["Pagonis_MoufaSyndesis"]["Diametros_m"]
+        assert d == pytest.approx(0.12 * 1.25, abs=1e-3)  # διάμετρος σωλήνα × συντελεστής μούφας
+    # δεύτερο πέρασμα: τα τεμάχια είναι ευθύγραμμα και ≤ 3 μ, τίποτα να σπάσει
+    an2 = spasimo(tmp_path / "o" / "z.ifc", tmp_path / "o" / "z2.ifc")
+    assert an2["synolo"]["temaxia"] == 0

@@ -143,10 +143,15 @@ def spasimo(ifc_eisodos: Path, ifc_exodos: Path) -> dict[str, Any]:
     nea: list[Any] = []
     enoseis_synolo = 0
     for e in sola:
-        s = _axonas(e, pl[e.id()][0]) if e.id() in pl else None
-        if s is None or s.mikos <= mikos_t + 1e-9:
+        s = _axonas(e, *pl[e.id()]) if e.id() in pl else None
+        if s is None:
             continue
-        thesis, mesa = _enoseis(s, mikos_t, mikos_m, kouta_gonon)
+        # πολυγωνικός σωλήνας (λαιμός, μετατόπιση): κάθε ευθύγραμμο σκέλος σπάει χωριστά, με τη δική του διατομή
+        skelh = [Solinas(e, x.a, x.b, x.w, x.n, x.d, s.korifes) for x in s.extra.get("skelh", [])] or [s]
+        if len(skelh) == 1 and s.mikos <= mikos_t + 1e-9:
+            continue
+        thesis_skelon = [_enoseis(x, mikos_t, mikos_m, kouta_gonon) for x in skelh]
+        mesa = sum(m for _, m in thesis_skelon)
         if mesa:
             parakampsi.append(
                 {"global_id": gid(e), "onoma": e.Name, "aitia": "ENOSI-MESA-SE-PLAKA-TOIXO", "plithos": mesa}
@@ -161,81 +166,103 @@ def spasimo(ifc_eisodos: Path, ifc_exodos: Path) -> dict[str, Any]:
         keimena = (e.Name or "Υδρορροή", e.ObjectType, e.Description, e.Tag, e.PredefinedType or "RIGIDSEGMENT")
         # ό,τι ήταν συνδεδεμένο στα άκρα του αρχικού σωλήνα περνά στο πρώτο / τελευταίο τεμάχιο
         geitones = {}
-        for akro, thesi in (("a", s.a), ("b", s.b)):
+        for akro, thesi in (("a", skelh[0].a), ("b", skelh[-1].b)):
             th = k.yparxousa_thyra(e, thesi, 0.005)
             geitones[akro] = _geitones(th) if th is not None else []
         ifcopenshell.api.root.remove_product(f, product=e)
 
-        n = len(thesis) + 1
-        orioi = [0.0]
-        for x in thesis:
-            orioi += [x, x + mikos_m]
-        orioi.append(s.mikos)
-        zeugi = [(orioi[2 * i], orioi[2 * i + 1]) for i in range(n)]  # (αρχή, τέλος) κάθε τεμαχίου
-        tm = [_tmima(k, f, s, gid0, orofos, keimena, psets, i, x0, x1, n) for i, (x0, x1) in enumerate(zeugi)]
-        nea.extend(tm)
-        thyres: list[tuple[Any, Any]] = []
-        for i, (x0, x1) in enumerate(zeugi):
-            ta = k.thyra(tm[i], s.a + s.u * x0, "SINK", "SINK", _gid("thyra", gid(tm[i]), "a"))
-            tb = k.thyra(tm[i], s.a + s.u * x1, "SOURCE", "SOURCE", _gid("thyra", gid(tm[i]), "b"))
-            thyres.append((ta, tb))
-        for akro, thyra in (("a", thyres[0][0]), ("b", thyres[-1][1])):
-            for g in geitones[akro]:
-                ifcopenshell.api.system.connect_port(f, port1=thyra, port2=g, direction="NOTDEFINED")
+        zeugi_skelon: list[list[tuple[float, float]]] = []  # (αρχή, τέλος) κάθε τεμαχίου, ανά σκέλος
+        for x, (thesis, _) in zip(skelh, thesis_skelon, strict=True):
+            orioi = [0.0]
+            for y in thesis:
+                orioi += [y, y + mikos_m]
+            orioi.append(x.mikos)
+            zeugi_skelon.append([(orioi[2 * i], orioi[2 * i + 1]) for i in range(len(thesis) + 1)])
+        n = sum(len(z) for z in zeugi_skelon)
+        enoseis = sum(len(t) for t, _ in thesis_skelon)
+        arithmos = 0  # αύξων τεμαχίου σε όλο τον σωλήνα
+        j = 0  # αύξων ένωσης σε όλο τον σωλήνα
         apo_diastoli = 0.0
-        for i, x in enumerate(thesis):
-            apo_diastoli += zeugi[i][1] - zeugi[i][0] + mikos_m
-            diast = diastoli is not None and apo_diastoli >= float(diastoli) - 1e-9
-            onoma = f"{'Μούφα διαστολής' if diast else 'Μούφα σύνδεσης'} {keimena[0]} {i + 1}"
-            p0, p1 = s.a + s.u * x, s.a + s.u * (x + mikos_m)
-            m = k.stoixeio(
-                "IfcPipeFitting",
-                onoma,
-                _gid("moufa-syndesis", gid0, str(i)),
-                [_kouti_apo_axona(p0, p1, s.w, s.n, s.d * syntel / 2)],
-                orofos,
-                predefined_type="CONNECTOR",
-            )
-            ps = ifcopenshell.api.pset.add_pset(f, product=m, name="Pagonis_MoufaSyndesis")
-            ifcopenshell.api.pset.edit_pset(
-                f,
-                pset=ps,
-                properties={
-                    "Diametros_m": _r(s.d * syntel),
-                    "Mikos_m": _r(mikos_m),
-                    "PigiMikous": str(par["mikos_moufas_syndesis_m"]["pigi"])[:120],
-                },
-            )
-            if diast:
-                apo_diastoli = 0.0
-                pd = ifcopenshell.api.pset.add_pset(f, product=m, name="Pagonis_MoufaDiastolis")
+        proti_thyra: Any = None
+        teleftaia_thyra: Any = None
+        for x, (thesis, _), zeugi in zip(skelh, thesis_skelon, zeugi_skelon, strict=True):
+            tm = [
+                _tmima(k, f, x, gid0, orofos, keimena, psets, arithmos + i, x0, x1, n)
+                for i, (x0, x1) in enumerate(zeugi)
+            ]
+            arithmos += len(tm)
+            nea.extend(tm)
+            thyres: list[tuple[Any, Any]] = []
+            for i, (x0, x1) in enumerate(zeugi):
+                ta = k.thyra(tm[i], x.a + x.u * x0, "SINK", "SINK", _gid("thyra", gid(tm[i]), "a"))
+                tb = k.thyra(tm[i], x.a + x.u * x1, "SOURCE", "SOURCE", _gid("thyra", gid(tm[i]), "b"))
+                thyres.append((ta, tb))
+            if proti_thyra is None:
+                proti_thyra = thyres[0][0]
+            teleftaia_thyra = thyres[-1][1]
+            # τα σκέλη μένουν ασύνδετα μεταξύ τους: τη γωνία (BEND) τη βάζει η ``moufes-kataskevi``
+            for i, y in enumerate(thesis):
+                apo_diastoli += zeugi[i][1] - zeugi[i][0] + mikos_m
+                diast = diastoli is not None and apo_diastoli >= float(diastoli) - 1e-9
+                onoma = f"{'Μούφα διαστολής' if diast else 'Μούφα σύνδεσης'} {keimena[0]} {j + 1}"
+                p0, p1 = x.a + x.u * y, x.a + x.u * (y + mikos_m)
+                m = k.stoixeio(
+                    "IfcPipeFitting",
+                    onoma,
+                    _gid("moufa-syndesis", gid0, str(j)),
+                    [_kouti_apo_axona(p0, p1, x.w, x.n, x.d * syntel / 2)],
+                    orofos,
+                    predefined_type="CONNECTOR",
+                )
+                ps = ifcopenshell.api.pset.add_pset(f, product=m, name="Pagonis_MoufaSyndesis")
                 ifcopenshell.api.pset.edit_pset(
                     f,
-                    pset=pd,
+                    pset=ps,
                     properties={
-                        "StatheroStirigma": "απαιτείται σταθερό στήριγμα στη μούφα διαστολής",
-                        "ApostasiMetaxySthateron_m": float(diastoli),
+                        "Diametros_m": _r(x.d * syntel),
+                        "Mikos_m": _r(mikos_m),
+                        "PigiMikous": str(par["mikos_moufas_syndesis_m"]["pigi"])[:120],
                     },
                 )
-            nea.append(m)
-            m1 = k.thyra(m, p0, "SINK", "SINK", _gid("thyra", gid(m), "1"))
-            m2 = k.thyra(m, p1, "SOURCE", "SOURCE", _gid("thyra", gid(m), "2"))
-            ifcopenshell.api.system.connect_port(f, port1=thyres[i][1], port2=m1, direction="NOTDEFINED")
-            ifcopenshell.api.system.connect_port(f, port1=m2, port2=thyres[i + 1][0], direction="NOTDEFINED")
-            enoseis_synolo += 1
+                if diast:
+                    apo_diastoli = 0.0
+                    pd = ifcopenshell.api.pset.add_pset(f, product=m, name="Pagonis_MoufaDiastolis")
+                    ifcopenshell.api.pset.edit_pset(
+                        f,
+                        pset=pd,
+                        properties={
+                            "StatheroStirigma": "απαιτείται σταθερό στήριγμα στη μούφα διαστολής",
+                            "ApostasiMetaxySthateron_m": float(diastoli),
+                        },
+                    )
+                nea.append(m)
+                m1 = k.thyra(m, p0, "SINK", "SINK", _gid("thyra", gid(m), "1"))
+                m2 = k.thyra(m, p1, "SOURCE", "SOURCE", _gid("thyra", gid(m), "2"))
+                ifcopenshell.api.system.connect_port(f, port1=thyres[i][1], port2=m1, direction="NOTDEFINED")
+                ifcopenshell.api.system.connect_port(f, port1=m2, port2=thyres[i + 1][0], direction="NOTDEFINED")
+                enoseis_synolo += 1
+                j += 1
+            apo_diastoli += zeugi[-1][1] - zeugi[-1][0]
+        for akro, thyra in (("a", proti_thyra), ("b", teleftaia_thyra)):
+            for g in geitones[akro]:
+                ifcopenshell.api.system.connect_port(f, port1=thyra, port2=g, direction="NOTDEFINED")
         if omada is not None:
             ifcopenshell.api.system.assign_system(f, products=[x for x in nea if _systima(x) is None], system=omada)
-        temaxia.append(
-            {
-                "arxikos_solinas": gid0,
-                "onoma": keimena[0],
-                "mikos_m": _r(s.mikos),
-                "diametros_m": _r(s.d),
-                "temaxia": n,
-                "enoseis": len(thesis),
-                "ypoloipo_teleftaiou_m": _r(zeugi[-1][1] - zeugi[-1][0]),
-            }
-        )
+        grammi: dict[str, Any] = {
+            "arxikos_solinas": gid0,
+            "onoma": keimena[0],
+            "mikos_m": _r(sum(x.mikos for x in skelh)),
+            "diametros_m": _r(s.d),
+            "temaxia": n,
+            "enoseis": enoseis,
+            "ypoloipo_teleftaiou_m": _r(zeugi_skelon[-1][-1][1] - zeugi_skelon[-1][-1][0]),
+        }
+        if len(skelh) > 1:
+            grammi["skelh"] = [
+                {"mikos_m": _r(x.mikos), "diametros_m": _r(x.d), "temaxia": len(z)}
+                for x, z in zip(skelh, zeugi_skelon, strict=True)
+            ]
+        temaxia.append(grammi)
     if nea:
         k.vale_se_systima([x for x in nea if _systima(x) is None], "Όμβρια")
     for ent in f:  # ντετερμινιστικά GlobalId: ίδια bytes σε κάθε τρέξιμο

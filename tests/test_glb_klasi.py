@@ -125,7 +125,6 @@ def test_klasi_typos_goneas(periptosi: tuple[Path, Path, dict[str, str]], tmp_pa
     assert f[3]["goneas"] == [g["kagkelo"], None, None]
     assert "ifc" not in f[4]
     assert f[5]["ifc"] is None and f[5]["typos"] is None and f[5]["goneas"] is None
-    assert [x.get("leitourgia") for x in f] == [None, None, None, [None, None, None], None, None]
     r = a.anafora["glb"][0]
     assert r["features"] == 6 and r["me_gid"] == 5 and r["xoris_gid"] == 1
     assert r["agnosta_gid"] == ["0000000000000000000000", "1111111111111111111111"]
@@ -142,7 +141,7 @@ def test_mono_to_json_allazei(periptosi: tuple[Path, Path, dict[str, str]], tmp_
         assert prin[1:] == meta[1:] and meta[1][1] == BIN
         # χωρίς τα νέα πεδία, το JSON είναι ίδιο (όπως το sygkrisi_glb --epitrepetai ifc,typos,goneas)
         for ft in meta_js["meshes"][0]["extras"]["features"]:
-            for k in ("ifc", "typos", "goneas", "leitourgia"):
+            for k in ("ifc", "typos", "goneas"):
                 ft.pop(k, None)
         assert meta_js == prin_js
         assert len(meta[0][1]) % 4 == 0
@@ -259,7 +258,7 @@ def test_sygkrisi_glb_tou_claude(periptosi: tuple[Path, Path, dict[str, str]], t
     emploutise(eis, ifc, tmp_path / "exo")
     script = Path(__file__).resolve().parents[1] / "vendor" / "claude_bim" / "sygkrisi_glb.py"
     r = subprocess.run(
-        [sys.executable, str(script), str(eis), str(tmp_path / "exo"), "--epitrepetai", "ifc,typos,goneas,leitourgia"],
+        [sys.executable, str(script), str(eis), str(tmp_path / "exo"), "--epitrepetai", "ifc,typos,goneas"],
         capture_output=True,
         text=True,
         encoding="utf-8",
@@ -330,7 +329,7 @@ def _ifc_koufomata(p: Path) -> dict[str, str]:
 
 
 def test_goneis_kai_leitourgia_koufomaton(tmp_path: Path) -> None:
-    """ΚΟΥΦ-GLB-01 (#355): ο γονέας-παράθυρο ως μονάδα στο index / αναφορά· λειτουργία από στοιχείο ή τύπο."""
+    """ΚΟΥΦ-GLB-01 (#355): ο γονέας-παράθυρο ως μονάδα στο index / αναφορά, με operationType από στοιχείο ή τύπο."""
     ifc = tmp_path / "k.ifc"
     g = _ifc_koufomata(ifc)
     d = tmp_path / "glb"
@@ -342,21 +341,34 @@ def test_goneis_kai_leitourgia_koufomaton(tmp_path: Path) -> None:
     a = emploutise(d, ifc, tmp_path / "exo")
     f = _features(tmp_path / "exo" / "montelo_3d_01.glb")
     assert [x["goneas"] for x in f[:3]] == [g["par"], g["par"], None]
-    assert [x["leitourgia"] for x in f[:3]] == [None, None, "SINGLE_SWING_RIGHT"]
-    assert f[3]["leitourgia"] == [None, None] and f[3]["goneas"] == [None, g["par"]]
+    assert f[3]["goneas"] == [None, g["par"]]
+    assert all("operationType" not in x for x in f)  # τα features τα γράφει το glb-arthroseis (ΚΙΝ-01-Α)
     gon = {
         "gid": g["par"],
         "ifc": "IfcWindow",
         "onoma": "ΚΟΥΦΩΜΑ_1",
         "tag": "Π1.01",
-        "leitourgia": "DOUBLE_PANEL_VERTICAL",
+        "operationType": "DOUBLE_PANEL_VERTICAL",
         "meri": sorted([g["fyllo"], g["tzami"]]),
         "glb": ["montelo_3d_01.glb"],
     }
     assert a.anafora["goneis"] == [gon]
     assert a.anafora["synolo"]["goneis"] == 1
-    # η πόρτα με τύπο έχει λειτουργία· μετρά μόνο η πόρτα-ενιαίο σώμα χωρίς τίποτα
-    assert a.anafora["synolo"]["koufomata_xoris_leitourgia"] == {"IfcDoor": 1}
     index = json.loads((tmp_path / "exo" / "montelo_3d_index.json").read_text(encoding="utf-8"))
     assert index["goneis"] == [gon]
     assert '"goneis": [{' in (tmp_path / "exo" / "montelo_3d_index.js").read_text(encoding="utf-8")
+
+
+def test_leitourgia_apo_stoixeio_i_typo() -> None:
+    from pagonis_bim.glb_klasi.emploutismos import leitourgia
+
+    f = ifcopenshell.api.project.create_file(version="IFC4")
+    p1 = ifcopenshell.api.run("root.create_entity", f, ifc_class="IfcDoor", name="Π1")
+    p1.OperationType = "SINGLE_SWING_LEFT"
+    p2 = ifcopenshell.api.run("root.create_entity", f, ifc_class="IfcDoor", name="Π2")
+    pt = ifcopenshell.api.run("root.create_entity", f, ifc_class="IfcDoorType", name="Τ")
+    pt.OperationType = "SLIDING_TO_LEFT"
+    ifcopenshell.api.run("type.assign_type", f, related_objects=[p2], relating_type=pt)
+    p3 = ifcopenshell.api.run("root.create_entity", f, ifc_class="IfcDoor", name="Π3")
+    t = ifcopenshell.api.run("root.create_entity", f, ifc_class="IfcWall", name="Τ")
+    assert [leitourgia(x) for x in (p1, p2, p3, t)] == ["SINGLE_SWING_LEFT", "SLIDING_TO_LEFT", None, None]

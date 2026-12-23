@@ -69,6 +69,8 @@ def test_aftomati_protasi_xwris_sygkrouseis() -> None:
     prin = d["summary"]["PROSOXH"]
     ap = elegxoi.efarmose(d)
     assert [e.t for e in ap.evrimata if e.k == S] == []
+    # ο τοποθετητής κρατά την απόσταση από τα πλαίσια των πορτών (έλεγχος 5)
+    assert [e.t for e in ap.evrimata if e.elegxos == "5"] == []
     assert any(r[0] == "OK" and r[1].startswith("διαδρομές") for r in d["res"])
     assert any(r[0] == "INFO" and "τρίγωνο κουζίνας" in r[1] for r in d["res"])
     assert d["diadromh"] and all(len(p) >= 3 for p in d["diadromh"])

@@ -45,6 +45,7 @@ class Xoros:
     portes: list[Polygon]
     parathyra: list[Polygon]
     ypsos: float
+    plaisia: list[tuple[LineString, float]] = field(default_factory=list)  # πόρτα, ελάχιστη απόσταση (έλεγχος 5)
     kouti: list[Polygon] = field(default_factory=list)
     zwnes: list[Polygon] = field(default_factory=list)
 
@@ -82,6 +83,7 @@ def _toixoi(q: Polygon, elaxisto: float) -> list[Toixos]:
 
 
 def _ypsos(r: Mapping[str, Any], proepilogi: float) -> float:
+    """Ύψος του χώρου σε εκ. (``hk`` σε μ.)· όχι σε μονάδες της σελίδας."""
     try:
         return float(str(r.get("hk") or "").replace(",", ".")) * 100.0 or proepilogi
     except ValueError:
@@ -111,7 +113,9 @@ class Topothetis:
     def xoros(self, r: Mapping[str, Any], anoigmata: list[Mapping[str, Any]]) -> Xoros:
         q = Polygon([tuple(p) for p in r["p"]]).buffer(0)
         toixoi = _toixoi(q, self.cm(self.t("topothetisi", "elaxisto_mhkos_toixou_cm")))
-        portes, parathyra = [], []
+        portes, parathyra, plaisia = [], [], []
+        lim = self.cm(self.t("genika", "apostasi_apo_plaisio_portas_cm"))
+        lim_syr = self.cm(self.t("genika", "apostasi_apo_syromenh_mpalkonoporta_cm"))
         zp = self.cm(self.t("topothetisi", "zwnh_parathyrou_cm"))
         diavasi = self.cm(self.t("genika", "elaxisto_platos_diadromhs_cm"))
         for a in anoigmata:
@@ -127,8 +131,18 @@ class Topothetis:
                 # φύλλο άγνωστης φοράς: τετράγωνο πλευράς = πλάτος (τόξο) και τουλάχιστον η διάβαση
                 b = max(g.length, diavasi)
                 portes.append(g.buffer(b, cap_style="flat").intersection(q))
-        ypsos = _ypsos(r, self.cm(self.t("topothetisi", "ypsos_xwris_tavani_cm")))
-        return Xoros(str(r["name"]), str(r["id"]), str(r.get("katigoria") or ""), q, toixoi, portes, parathyra, ypsos)
+                # ίδιο κριτήριο με τον έλεγχο 5 (meleti.elegxoi): συρόμενη μπαλκονόπορτα με δικό της όριο
+                onoma = str(a.get("n") or a.get("code") or "").upper()
+                syr = "ΣΥΡΟΜ" in str(a.get("typos", "")).upper() and "ΜΠΑΛΚΟΝΟ" in onoma
+                plaisia.append((g, lim_syr if syr else lim))
+        # το ύψος του χώρου σε μονάδες της σελίδας, όπως τα κουτιά (ana_metro ≠ 100 κλιμακώνεται)
+        ypsos = self.cm(_ypsos(r, float(self.t("topothetisi", "ypsos_xwris_tavani_cm"))))
+        kat = str(r.get("katigoria") or "")
+        return Xoros(str(r["name"]), str(r["id"]), kat, q, toixoi, portes, parathyra, ypsos, plaisia)
+
+    def _makria_apo_portes(self, x: Xoros, kouti: list[Polygon]) -> bool:
+        """Έλεγχος 5: κάθε κουτί σε απόσταση τουλάχιστον ``apostasi_apo_plaisio_portas_cm`` από τις πόρτες."""
+        return all(g.distance(line) >= orio - self.cm(0.01) for g in kouti for line, orio in x.plaisia)
 
     def _mesa(self, x: Xoros, g: Polygon) -> bool:
         return bool(g.difference(x.q).area <= self.tol)
@@ -138,6 +152,8 @@ class Topothetis:
         for g in kouti + zwnes:
             if not self._mesa(x, g):
                 return False
+        if not self._makria_apo_portes(x, kouti):
+            return False
         empodia_k = x.kouti + x.zwnes + x.portes + (x.parathyra if psilo else [])
         for g in kouti:
             if any(g.intersection(e).area > self.tol for e in empodia_k):
@@ -322,18 +338,20 @@ class Topothetis:
             zb = Polygon([(px, py + d), (px + w, py + d), (px + w, py + d + kz), (px, py + d + kz)])
             if not self._xwraei(x, [k], [zn, zb], False):
                 continue
-            self._epiplo(x, str(e["n"]), k, [float(v) for v in e["y"]])
-            self._zwnh(x, f"ΖΩΝΗ_ΚΑΡΕΚΛΩΝ_Ν {round(kz / self.k)}", zn)
-            self._zwnh(x, f"ΖΩΝΗ_ΚΑΡΕΚΛΩΝ_Β {round(kz / self.k)}", zb)
-            ar = 0
+            karekles = []
             for i in range(ana):
                 cx = px + w * (2 * i + 1) / (2 * ana) - kw / 2  # κέντρο του μεριδίου της: δεν επικαλύπτονται
                 for y0 in (py - kd, py + d):
-                    ar += 1
-                    g = Polygon([(cx, y0), (cx + kw, y0), (cx + kw, y0 + kd), (cx, y0 + kd)])
-                    # η καρέκλα μένει μέσα στη ζώνη του τραπεζιού (eksaireseis_zwnhs): δεν πιάνει δάπεδο
-                    self._epiplo(x, f"{ka.get('n', 'ΚΑΡΕΚΛΑ')}_{ar}", g, [float(v) for v in ka.get("y", [0, 90])])
-                    x.kouti.pop()
+                    karekles.append(Polygon([(cx, y0), (cx + kw, y0), (cx + kw, y0 + kd), (cx, y0 + kd)]))
+            if not self._makria_apo_portes(x, karekles):
+                continue
+            self._epiplo(x, str(e["n"]), k, [float(v) for v in e["y"]])
+            self._zwnh(x, f"ΖΩΝΗ_ΚΑΡΕΚΛΩΝ_Ν {round(kz / self.k)}", zn)
+            self._zwnh(x, f"ΖΩΝΗ_ΚΑΡΕΚΛΩΝ_Β {round(kz / self.k)}", zb)
+            for ar, g in enumerate(karekles, start=1):
+                # η καρέκλα μένει μέσα στη ζώνη του τραπεζιού (eksaireseis_zwnhs): δεν πιάνει δάπεδο
+                self._epiplo(x, f"{ka.get('n', 'ΚΑΡΕΚΛΑ')}_{ar}", g, [float(v) for v in ka.get("y", [0, 90])])
+                x.kouti.pop()
             return True
         return False
 

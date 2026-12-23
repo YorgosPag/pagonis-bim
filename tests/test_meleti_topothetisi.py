@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from shapely.geometry import Polygon
+from shapely.geometry import LineString, Polygon
 
 from pagonis_bim.cli import main
 from pagonis_bim.meleti import kanones as kn
@@ -26,7 +26,7 @@ def _diamerisma() -> dict[str, Any]:
     return {
         "rooms": [
             _r("ΣΑΛΟΝΙ_ΚΟΥΖΙΝΑ", "ΚΟΥΖΙΝΑ", 0, 0, 600, 400),
-            _r("ΥΠΝΟΔΩΜΑΤΙΟ", "ΥΠΝΟΔΩΜΑΤΙΟ", 600, 0, 950, 350),
+            _r("ΥΠΝΟΔΩΜΑΤΙΟ", "ΥΠΝΟΔΩΜΑΤΙΟ", 600, 0, 1100, 350),  # 5 μ.: ντουλάπα + κλιματιστικό με τα 20 εκ.
             _r("ΛΟΥΤΡΟ", "ΛΟΥΤΡΟ/WC", 600, 350, 820, 580),
             _r("ΧΟΛ", "ΚΥΚΛΟΦΟΡΙΑ", 0, 400, 600, 520),
             _r("ΑΠΟΘΗΚΗ", "ΑΠΟΘΗΚΗ", 820, 350, 950, 580),
@@ -149,6 +149,29 @@ def test_klimaka_selidas() -> None:
     ap = topothetise({"rooms": [_r("Λ", "ΛΟΥΤΡΟ/WC", 0, 0, 2.2, 2.3)], "anoigmata": []}, ana_metro=1.0)
     ntouz = next(e for e in ap.epipla if e["n"] == "ΝΤΟΥΖΙΕΡΑ_80x80")
     assert Polygon(ntouz["p"]).area == pytest.approx(0.64, abs=0.01)
+
+
+def test_klimaka_selidas_ypsos_ntoulapas() -> None:
+    """Το ύψος του χώρου (hk σε μ.) κλιμακώνεται όπως τα κουτιά: η ντουλάπα ως το ταβάνι μένει 270 εκ."""
+    for ana_metro, k in ((100.0, 1.0), (1.0, 0.01)):
+        d = {"rooms": [_r("Υ", "ΥΠΝΟΔΩΜΑΤΙΟ", 0, 0, 400 * k, 350 * k)], "anoigmata": []}
+        tp = Topothetis(kn.diavase(), ana_metro)
+        assert tp.xoros(d["rooms"][0], []).ypsos == pytest.approx(270 * k)
+        ntoulapa = next(e for e in topothetise(d, ana_metro=ana_metro).epipla if e["n"].startswith("ΝΤΟΥΛΑΠΑ"))
+        assert ntoulapa["y1"] == pytest.approx(270)
+
+
+def test_apostasi_apo_plaisio_portas() -> None:
+    """Κανένα κουτί δαπέδου πιο κοντά από ``apostasi_apo_plaisio_portas_cm`` στις πόρτες· η τιμή είναι παράμετρος."""
+    kan = kn.diavase()
+    for orio in (20.0, 40.0):
+        kan["genika"]["apostasi_apo_plaisio_portas_cm"]["timi"] = orio
+        d = _diamerisma()
+        ap = topothetise(d, kan)
+        grammes = [LineString([a["line"][:2], a["line"][2:]]) for a in d["anoigmata"][2:4]]
+        kouti = [Polygon(e["p"]) for e in ap.epipla if e["xwros"] == "ΥΠΝΟΔΩΜΑΤΙΟ"]
+        assert kouti
+        assert min(g.distance(line) for g in kouti for line in grammes) >= orio - 0.01
 
 
 # ------------------------------------------------------------------ συνθετικό IFC

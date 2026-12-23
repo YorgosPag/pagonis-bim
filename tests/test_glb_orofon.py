@@ -184,3 +184,25 @@ def test_entoli(
     assert "montelo_3d_1.glb: 2 features · ΜΕΝΤΕΣΕΣ 1 (gid 1)" in capsys.readouterr().out
     a = p.parse_args(["glb-orofon", str(tmp_path / "den_yparxei"), str(tmp_path / "out2")])
     assert entoli.trexe(a) == 2
+
+
+# GLB-ΜΕΝΤ-02 (pagonis-elegxoi#528): οι παραγωγοί του vendor δεν γυρίζουν πίσω (Κ-108, #467).
+# 1.4 = στρώση Δωμάτια + όγκοι ανά κομμάτι· 1.3 = οπές αφαιρούνται από τους φορείς (ΟΠΗ-GLB-01, #335).
+ELAXISTES_EKDOSEIS = {"montelo_3d_glb.py": (1, 4), "ifc_se_montelo3d.py": (1, 3)}
+
+
+def _ekdosi(arxeio: Path) -> tuple[int, ...]:
+    import re
+
+    m = re.search(r"^EKDOSI = '(\d+(?:\.\d+)*)", arxeio.read_text(encoding="utf-8"), re.M)
+    assert m, f"χωρίς EKDOSI: {arxeio.name}"
+    return tuple(int(x) for x in m.group(1).split("."))
+
+
+@pytest.mark.parametrize("onoma", sorted(ELAXISTES_EKDOSEIS))
+def test_ekdoseis_vendor_oxi_piso(onoma: str) -> None:
+    assert _ekdosi(pg.VENDOR_GLB.parent / onoma) >= ELAXISTES_EKDOSEIS[onoma]
+
+
+def test_paragogos_fortonei_tin_idia_ekdosi(paragogos: types.ModuleType) -> None:
+    assert paragogos.EKDOSI.startswith(".".join(map(str, ELAXISTES_EKDOSEIS["montelo_3d_glb.py"])))

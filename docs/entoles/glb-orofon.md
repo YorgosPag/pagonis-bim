@@ -41,9 +41,25 @@ python -m pagonis_bim glb-klasi  <φάκελος εξόδου> <μοντέλο.i
 (152 τρίγωνα < `SIMPL_MIN_TRIS` 200) μένει ίδιος. Όποιος ελέγχει την επαφή στο GLB χρειάζεται ανοχή ≥ 5 mm
 (= `SIMPL_ERR_CM`).
 
+## Εκδόσεις του vendor (GLB-ΜΕΝΤ-02, pagonis-elegxoi#528)
+
+- `montelo_3d_glb.py` **1.4** (md5 `29660c47…`): + στρώση Δωμάτια (`montelo_3d_domatia.glb`, κλειδί `domatia` στο index)
+  και όγκοι ανά κομμάτι.
+- `ifc_se_montelo3d.py` **1.3** (md5 `bf304788…`, ΟΠΗ-GLB-01 #335): οι οπές αφαιρούνται από τους φορείς.
+- Το τεστ `test_ekdoseis_vendor_oxi_piso` κρατά τα ελάχιστα (Κ-108: όχι οπισθοδρόμηση)· το `test_claude_bim_md5`
+  ελέγχει το `MD5SUMS`. Η παραγωγή τρέχει από το repository, όχι από το `_CLAUDE`.
+
+Πλήρης ροή από το IFC (όλα σε φάκελο εκτός `public/`):
+
+```bash
+python vendor/claude_bim/ifc_se_montelo3d.py <μοντέλο.ifc> <φάκελος montelo> --anatheorisi <Pxx>
+python -m pagonis_bim glb-orofon <φάκελος montelo> <φάκελος glb> --gltf-transform gltf-transform.cmd
+python -m pagonis_bim glb-klasi <φάκελος glb> <μοντέλο.ifc> <τελικός φάκελος>
+```
+
 ## Μόνιμη λύση (πρόταση)
 
-Ο Claude κάνει το `DROP` παράμετρο στην πηγή (`_CLAUDE\scripts\bim\montelo_3d_glb.py`) και ξεχωρίζει το «δεν
+Ο Claude κάνει το `DROP` παράμετρο στην πηγή (`_CLAUDE\scripts\montelo_3d_glb.py`) και ξεχωρίζει το «δεν
 σχεδιάζεται στα 2D» από το «δεν μπαίνει στο 3D». Μετά τη νέα παράδοση (νέα md5) η εντολή αυτή απλοποιείται ή αποσύρεται.
 
 - Κωδικός εξόδου: 0 επιτυχία · 2 σφάλμα εισόδου / εξόδου / παραγωγού.

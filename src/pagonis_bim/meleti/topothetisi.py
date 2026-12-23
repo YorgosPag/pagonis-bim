@@ -327,7 +327,7 @@ class Topothetis:
             self._zwnh(x, f"ΖΩΝΗ_ΚΑΡΕΚΛΩΝ_Β {round(kz / self.k)}", zb)
             ar = 0
             for i in range(ana):
-                cx = px + w * (i + 1) / (ana + 1) - kw / 2
+                cx = px + w * (2 * i + 1) / (2 * ana) - kw / 2  # κέντρο του μεριδίου της: δεν επικαλύπτονται
                 for y0 in (py - kd, py + d):
                     ar += 1
                     g = Polygon([(cx, y0), (cx + kw, y0), (cx + kw, y0 + kd), (cx, y0 + kd)])

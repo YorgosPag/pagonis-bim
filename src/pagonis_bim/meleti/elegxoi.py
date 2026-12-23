@@ -1,0 +1,576 @@
+"""ΜΕΛ-ΟΛΑ φάση 2δ (pagonis-elegxoi#454): οι κοινοί έλεγχοι επίπλωσης, με δομημένα ευρήματα BCF.
+
+Οι έλεγχοι του ``epipla_sxhmatika.py`` (απογραφή §4), γενικευμένοι για κάθε διαμέρισμα της σελίδας
+(``meleti_akinitou``) και με όλες τις τιμές από το ``kanones_domation.json`` (ΠΑΡ-01):
+
+- 1 έπιπλο / ζώνη μέσα στον χώρο · 2 κουτί × κουτί (κοινό ύψος) · 3 κουτί × ζώνη άλλου επίπλου
+- 4 φύλλο πόρτας × κουτί / ζώνη · 5 απόσταση από το πλαίσιο πόρτας · 5b φύλλα ανοιγόμενης ντουλάπας
+- 5c πόρτες συσκευών κουζίνας · τρίγωνο κουζίνας · 6b διαδρομές από την είσοδο · 6c διαδρομές με καθισμένο
+- 7 ελάχιστα πλάτη χώρων (ο 8, εμβαδά, γράφεται ήδη από την ``paragogi``)
+
+Κάθε αποτυχία γίνεται εύρημα ``{k, t, elegxos, refs, bbox}`` στο ``evrimata`` της σελίδας, μια γραμμή στο ``res``
+και (με ``themata_bcf``) ένα νέο θέμα BCF· τίποτα δεν κρύβεται. Μονάδες: συντεταγμένες της σελίδας· οι τιμές
+των κανόνων (εκ.) κλιμακώνονται με ``ana_metro / 100``, τα ύψη ``y0`` / ``y1`` είναι σε εκ.
+"""
+
+from __future__ import annotations
+
+import math
+import tempfile
+import uuid
+import zipfile
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+from shapely.geometry import LineString, Point, Polygon
+from shapely.geometry.base import BaseGeometry
+from shapely.ops import unary_union
+
+from ..entoles_koina import bcf
+from . import kanones as kn
+
+SYGKROUSI, PROSOXI, INFO, OK = "ΣΥΓΚΡΟΥΣΗ", "ΠΡΟΣΟΧΗ", "INFO", "OK"
+TYPOS_BCF = {SYGKROUSI: "Clash", PROSOXI: "Issue"}
+Simeio = tuple[float, float]
+
+
+@dataclass
+class Stoixeio:
+    """Έπιπλο (κουτί με ύψη) ή ζώνη χρήσης (y0 = y1 = 0)."""
+
+    n: str
+    xwros: str
+    g: Polygon
+    y0: float = 0.0
+    y1: float = 0.0
+
+
+@dataclass
+class Anoigma:
+    n: str
+    typos: str
+    line: LineString
+    sec: Polygon | None
+    global_id: str
+    eisodos: bool
+
+
+@dataclass
+class Evrima:
+    k: str
+    t: str
+    elegxos: str
+    refs: list[str]
+    bbox: list[float]
+
+    def se_dict(self) -> dict[str, Any]:
+        return {"k": self.k, "t": self.t, "elegxos": self.elegxos, "refs": self.refs, "bbox": self.bbox}
+
+
+@dataclass
+class Apotelesma:
+    evrimata: list[Evrima] = field(default_factory=list)
+    res: list[list[str]] = field(default_factory=list)
+    diadromh: list[list[list[float]]] = field(default_factory=list)
+
+
+def _poly(p: Any) -> Polygon | None:
+    if not p or len(p) < 3:
+        return None
+    g = Polygon([(float(q[0]), float(q[1])) for q in p]).buffer(0)
+    return g if isinstance(g, Polygon) and not g.is_empty else None
+
+
+def _kommatia(g: BaseGeometry) -> list[Polygon]:
+    if g.is_empty:
+        return []
+    if isinstance(g, Polygon):
+        return [g]
+    return [p for p in getattr(g, "geoms", []) if isinstance(p, Polygon) and not p.is_empty]
+
+
+def _metopo(g: Polygon, pros: Point) -> tuple[Simeio, Simeio, Simeio]:
+    """Η πλευρά του κουτιού προς το ``pros``: άκρα και μοναδιαίο κάθετο προς τα έξω."""
+    c = list(g.exterior.coords)[:-1]
+    akmes = [(c[i], c[(i + 1) % len(c)]) for i in range(len(c))]
+    a, b = min(akmes, key=lambda e: Point((e[0][0] + e[1][0]) / 2, (e[0][1] + e[1][1]) / 2).distance(pros))
+    m = math.hypot(b[0] - a[0], b[1] - a[1]) or 1.0
+    nx, ny = -(b[1] - a[1]) / m, (b[0] - a[0]) / m
+    mx, my = (a[0] + b[0]) / 2, (a[1] + b[1]) / 2
+    if (pros.x - mx) * nx + (pros.y - my) * ny < 0:
+        nx, ny = -nx, -ny
+    return a, b, (nx, ny)
+
+
+def _tomeas(kentro: Simeio, pros: Simeio, n: Simeio, r: float, vimata: int = 16) -> Polygon:
+    """Τεταρτοκύκλιο φύλλου: άρθρωση στο ``kentro``, κλειστό προς το ``pros``, ανοίγει προς το ``n``."""
+    m = math.hypot(pros[0] - kentro[0], pros[1] - kentro[1]) or 1.0
+    ux, uy = (pros[0] - kentro[0]) / m, (pros[1] - kentro[1]) / m
+    tox = [
+        (
+            kentro[0] + r * (ux * math.cos(f) + n[0] * math.sin(f)),
+            kentro[1] + r * (uy * math.cos(f) + n[1] * math.sin(f)),
+        )
+        for f in (math.pi / 2 * i / vimata for i in range(vimata + 1))
+    ]
+    return Polygon([kentro, *tox])
+
+
+class Elegktis:
+    """Οι έλεγχοι μιας σελίδας ``d`` με τους κανόνες ``kan``."""
+
+    def __init__(self, d: Mapping[str, Any], kan: Mapping[str, Any], ana_metro: float = 100.0) -> None:
+        self.kan = kan
+        self.k = ana_metro / 100.0
+        self.tol = self.cm2(self.t("genika", "anoxi_epikalypsis_cm2"))
+        self.tol_toxo = self.cm2(self.t("genika", "anoxi_zwnhs_sto_toxo_cm2"))
+        self.anw = float(self.t("genika", "ypsos_anw_epiplwn_cm"))
+        self.ap = Apotelesma()
+        self.rooms: dict[str, tuple[Polygon, str]] = {}
+        alias: dict[str, str] = {}
+        for r in d.get("rooms", []):
+            g = _poly(r.get("p"))
+            if g is not None:
+                self.rooms[str(r["id"])] = (g, str(r.get("katigoria") or ""))
+                alias[str(r["id"])] = alias[str(r.get("name", r["id"]))] = str(r["id"])
+        self.epipla = [
+            Stoixeio(
+                str(e["n"]),
+                alias.get(str(e.get("xwros")), str(e.get("xwros"))),
+                g,
+                float(e.get("y0") or 0),
+                float(e.get("y1") or 0),
+            )
+            for e in d.get("epipla", [])
+            if (g := _poly(e.get("p"))) is not None
+        ]
+        self.zwnes = [
+            Stoixeio(str(z["n"]), alias.get(str(z.get("xwros")), str(z.get("xwros"))), g)
+            for z in d.get("zwnes", [])
+            if (g := _poly(z.get("p"))) is not None
+        ]
+        self.anoigmata: list[Anoigma] = []
+        for i, a in enumerate(d.get("anoigmata", [])):
+            line = a.get("line") or []
+            if len(line) != 4:
+                continue
+            self.anoigmata.append(
+                Anoigma(
+                    str(a.get("n") or a.get("code") or f"ΑΝΟΙΓΜΑ_{i + 1}"),
+                    str(a.get("typos", "")).upper(),
+                    LineString([(line[0], line[1]), (line[2], line[3])]),
+                    _poly(a.get("sec")),
+                    str(a.get("global_id") or ""),
+                    bool(a.get("eisodos")),
+                )
+            )
+        self.portes = [a for a in self.anoigmata if not a.typos.startswith("ΠΑΡΑΘ")]
+        self.syskeyes = [
+            (str(s.get("n")), g) for s in d.get("portes_syskeywn", []) if (g := _poly(s.get("p"))) is not None
+        ]
+
+    # ---------------------------------------------------------------- βοηθητικά
+    def t(self, *kleidia: str) -> Any:
+        return kn.timi(dict(self.kan), *kleidia)
+
+    def cm(self, v: float) -> float:
+        return float(v) * self.k
+
+    def cm2(self, v: float) -> float:
+        return float(v) * self.k * self.k
+
+    def ek2(self, emvado: float) -> int:
+        return round(emvado / (self.k * self.k))
+
+    def ek(self, mhkos: float) -> int:
+        return round(mhkos / self.k)
+
+    def evrima(self, k: str, elegxos: str, t: str, refs: Sequence[str], geom: Sequence[BaseGeometry]) -> None:
+        olo = unary_union([g for g in geom if not g.is_empty])
+        bbox = [round(v, 1) for v in olo.bounds] if not olo.is_empty else []
+        self.ap.evrimata.append(Evrima(k, t, elegxos, list(refs), bbox))
+        self.ap.res.append([k, t])
+
+    def tou_xwrou(self, xwros: str) -> list[Stoixeio]:
+        return [e for e in self.epipla if e.xwros == xwros]
+
+    def kato(self, e: Stoixeio) -> bool:
+        """Πιάνει το δάπεδο (όχι πάνω ντουλάπι)."""
+        return e.y0 < self.anw
+
+    def idioktites(self, z: Stoixeio) -> list[Stoixeio]:
+        """Τα έπιπλα που ακουμπούν τη ζώνη χωρίς να μπαίνουν μέσα της (γεωμετρικά, για κάθε πηγή δεδομένων)."""
+        return [
+            e
+            for e in self.tou_xwrou(z.xwros)
+            if e.g.distance(z.g) <= self.cm(0.5) and e.g.intersection(z.g).area <= self.tol
+        ]
+
+    def portes_xwrou(self, q: Polygon) -> list[Anoigma]:
+        return [a for a in self.portes if a.line.distance(q) <= self.cm(30.0)]
+
+    def fyllo(self, a: Anoigma, q: Polygon) -> Polygon | BaseGeometry:
+        """Το τόξο του φύλλου· χωρίς τόξο στα δεδομένα, το τετράγωνο του τοποθετητή (πλευρά = πλάτος, ≥ διάβαση)."""
+        if a.sec is not None:
+            return a.sec
+        b = max(a.line.length, self.cm(self.t("genika", "elaxisto_platos_diadromhs_cm")))
+        return a.line.buffer(b, cap_style="flat").intersection(q)
+
+    # ---------------------------------------------------------------- 1–3
+    def mesa(self) -> None:
+        for e in [*self.epipla, *self.zwnes]:
+            if e.xwros not in self.rooms:
+                self.evrima(PROSOXI, "1", f"{e.n}: άγνωστος χώρος «{e.xwros}»", [e.n], [e.g])
+                continue
+            exw = e.g.difference(self.rooms[e.xwros][0].buffer(self.cm(0.5)))
+            if exw.area > self.tol:
+                self.evrima(
+                    SYGKROUSI,
+                    "1",
+                    f"{e.n} βγαίνει έξω από τον χώρο {e.xwros} / πέφτει σε τοίχο ή κολόνα ({self.ek2(exw.area)} εκ.²)",
+                    [e.n],
+                    [exw],
+                )
+
+    def kouti_kouti(self) -> None:
+        for i, a in enumerate(self.epipla):
+            for b in self.epipla[i + 1 :]:
+                if a.xwros != b.xwros or a.y1 <= b.y0 or b.y1 <= a.y0:
+                    continue
+                ov = a.g.intersection(b.g)
+                if ov.area > self.tol:
+                    self.evrima(SYGKROUSI, "2", f"{a.n} × {b.n} ({self.ek2(ov.area)} εκ.²)", [a.n, b.n], [ov])
+
+    def kouti_zwnh(self) -> None:
+        eks = self.t("eksaireseis_zwnhs")
+        for z in self.zwnes:
+            idiokt = [o.n for o in self.idioktites(z)]
+            for e in self.tou_xwrou(z.xwros):
+                if not self.kato(e):
+                    continue
+                ov = e.g.intersection(z.g)
+                if ov.area <= self.tol:
+                    continue
+                if any(
+                    e.n.startswith(x["epiplo"]) and any(o.startswith(tuple(x["idioktitis"])) for o in idiokt)
+                    for x in eks
+                ):
+                    continue
+                if e.y1 <= 2:
+                    t = f"η ζώνη {z.n} πατά {self.ek2(ov.area)} εκ.² στη χωνευτή {e.n} (επιτρέπεται μόνο χωρίς σκαλί)"
+                    self.evrima(PROSOXI, "3", t, [z.n, e.n], [ov])
+                else:
+                    self.evrima(
+                        SYGKROUSI, "3", f"{e.n} μέσα στη ζώνη {z.n} ({self.ek2(ov.area)} εκ.²)", [e.n, z.n], [ov]
+                    )
+
+    # ---------------------------------------------------------------- 4, 5
+    def portes_elegxos(self) -> None:
+        lim = self.cm(self.t("genika", "apostasi_apo_plaisio_portas_cm"))
+        lim_syr = self.cm(self.t("genika", "apostasi_apo_syromenh_mpalkonoporta_cm"))
+        for xwros, (q, _) in self.rooms.items():
+            for a in self.portes_xwrou(q):
+                sec = self.fyllo(a, q)
+                for e in self.tou_xwrou(xwros):
+                    ov = e.g.intersection(sec)
+                    if self.kato(e) and ov.area > self.tol:
+                        t = f"το φύλλο {a.n} χτυπά στο {e.n} ({self.ek2(ov.area)} εκ.²)"
+                        self.evrima(SYGKROUSI, "4", t, [a.n, e.n], [ov])
+                    syr = "ΣΥΡΟΜ" in a.typos and "ΜΠΑΛΚΟΝΟ" in a.n.upper()
+                    orio = lim_syr if syr else lim
+                    dd = e.g.distance(a.line)
+                    if dd < orio - self.cm(0.01):
+                        t = f"{e.n} απέχει {self.ek(dd)} εκ. από το άνοιγμα {a.n} (ελάχιστο {self.ek(orio)})"
+                        self.evrima(PROSOXI, "5", t, [e.n, a.n], [e.g, a.line])
+                for z in self.zwnes:
+                    ov = z.g.intersection(sec)
+                    if z.xwros == xwros and ov.area > self.tol_toxo:
+                        t = (
+                            f"η ζώνη {z.n} μπαίνει στο τόξο {a.n} ({self.ek2(ov.area)} εκ.²):"
+                            " όταν ανοίγει η πόρτα, ο χώρος δεν είναι ελεύθερος"
+                        )
+                        self.evrima(PROSOXI, "4", t, [z.n, a.n], [ov])
+
+    # ---------------------------------------------------------------- 5b, 5c
+    def zwnh_epiplou(self, e: Stoixeio) -> Stoixeio | None:
+        return next((z for z in self.zwnes if z.xwros == e.xwros and e in self.idioktites(z)), None)
+
+    def fylla_ntoulapas(self) -> None:
+        platos = self.cm(self.t("genika", "platos_fyllou_ntoulapas_cm"))
+        for e in self.epipla:
+            if not (e.n.startswith("ΝΤΟΥΛΑΠΑ") and "ΑΝΟΙΓΟΜΕΝΗ" in e.n):
+                continue
+            z = self.zwnh_epiplou(e)
+            if z is None:
+                continue
+            a, b, n = _metopo(e.g, z.g.centroid)
+            mhkos = math.hypot(b[0] - a[0], b[1] - a[1])
+            plithos = max(1, round(mhkos / platos))
+            w = mhkos / plithos
+            fylla = []
+            for j in range(plithos):
+                lo = (a[0] + (b[0] - a[0]) * j / plithos, a[1] + (b[1] - a[1]) * j / plithos)
+                hi = (a[0] + (b[0] - a[0]) * (j + 1) / plithos, a[1] + (b[1] - a[1]) * (j + 1) / plithos)
+                fylla.append(_tomeas(lo, hi, n, w) if j % 2 == 0 and j + 1 < plithos else _tomeas(hi, lo, n, w))
+            q = self.rooms.get(e.xwros, (e.g, ""))[0]
+            for f in fylla:
+                for m in self.tou_xwrou(e.xwros):
+                    ov = m.g.intersection(f)
+                    if m is not e and not m.n.startswith("ΝΤΟΥΛΑΠΑ") and self.kato(m) and ov.area > self.tol:
+                        self.evrima(
+                            SYGKROUSI,
+                            "5b",
+                            f"φύλλο της {e.n} χτυπά στο {m.n} ({self.ek2(ov.area)} εκ.²)",
+                            [e.n, m.n],
+                            [ov],
+                        )
+                for p in self.portes_xwrou(q):
+                    ov = f.intersection(self.fyllo(p, q))
+                    if ov.area > self.tol:
+                        self.evrima(
+                            SYGKROUSI,
+                            "5b",
+                            f"φύλλο της {e.n} × φύλλο {p.n} ({self.ek2(ov.area)} εκ.²)",
+                            [e.n, p.n],
+                            [ov],
+                        )
+
+    def portes_syskeywn(self) -> None:
+        for kat, kt in dict(self.t("typoi")).items():
+            stasi = {str(s["n"]): float(s["porta"]) for s in kt.get("stasi", []) if s.get("porta")}
+            omada = {str(s["n"]) for s in kt.get("stasi", [])}
+            for xwros, (_, katig) in self.rooms.items():
+                if katig != kat:
+                    continue
+                portes: list[tuple[str, BaseGeometry]] = [
+                    (n, g) for n, g in self.syskeyes if g.intersects(self.rooms[xwros][0])
+                ]
+                for e in self.tou_xwrou(xwros):
+                    z = self.zwnh_epiplou(e) if e.n in stasi else None
+                    if z is None:
+                        continue
+                    a, b, nn = _metopo(e.g, z.g.centroid)
+                    bathos = self.cm(stasi[e.n])
+                    p = Polygon(
+                        [
+                            a,
+                            b,
+                            (b[0] + nn[0] * bathos, b[1] + nn[1] * bathos),
+                            (a[0] + nn[0] * bathos, a[1] + nn[1] * bathos),
+                        ]
+                    )
+                    portes.append((f"πόρτα {e.n}", p))
+                for pn, pg in portes:
+                    for m in self.tou_xwrou(xwros):
+                        ov = m.g.intersection(pg)
+                        if m.n not in omada and not pn.endswith(m.n) and self.kato(m) and ov.area > self.tol:
+                            self.evrima(
+                                SYGKROUSI, "5c", f"{pn} χτυπά στο {m.n} ({self.ek2(ov.area)} εκ.²)", [pn, m.n], [ov]
+                            )
+                    for z in self.zwnes:
+                        if z.xwros != xwros or any(o.n in omada for o in self.idioktites(z)):
+                            continue
+                        ov = z.g.intersection(pg)
+                        if ov.area > self.tol_toxo:
+                            t = f"{pn} ανοιχτή μπαίνει στη ζώνη {z.n} ({self.ek2(ov.area)} εκ.²)"
+                            self.evrima(PROSOXI, "5c", t, [pn, z.n], [ov])
+
+    def trigono(self) -> None:
+        orio = float(self.t("genika", "trigono_kouzinas_max_cm"))
+        onomata = list(self.t("genika", "trigono_kouzinas_stoixeia"))
+        for xwros, (_, katig) in self.rooms.items():
+            if katig != "ΚΟΥΖΙΝΑ":
+                continue
+            vrethikan = [next((e for e in self.tou_xwrou(xwros) if o in e.n), None) for o in onomata]
+            if not any(vrethikan):
+                continue
+            if not all(vrethikan):
+                leipoun = ", ".join(o for o, e in zip(onomata, vrethikan, strict=True) if e is None)
+                self.ap.res.append([INFO, f"{xwros}: τρίγωνο κουζίνας χωρίς {leipoun}"])
+                continue
+            c = [e.g.centroid for e in vrethikan if e is not None]
+            pl = [self.ek(c[i].distance(c[(i + 1) % 3])) for i in range(3)]
+            t = f"{xwros}: τρίγωνο κουζίνας {' / '.join(map(str, pl))} = {sum(pl)} εκ. (NKBA ≤ {orio:.0f})"
+            if sum(pl) > orio:
+                self.evrima(
+                    PROSOXI,
+                    "τρίγωνο",
+                    t,
+                    [e.n for e in vrethikan if e is not None],
+                    [e.g for e in vrethikan if e is not None],
+                )
+            else:
+                self.ap.res.append([INFO, t])
+
+    # ---------------------------------------------------------------- 6b, 6c
+    def _pleura(self, a: Anoigma, apostasi: float) -> list[Point]:
+        (x0, y0), (x1, y1) = a.line.coords[0], a.line.coords[-1]
+        m = math.hypot(x1 - x0, y1 - y0) or 1.0
+        nx, ny = -(y1 - y0) / m, (x1 - x0) / m
+        mx, my = (x0 + x1) / 2, (y0 + y1) / 2
+        return [Point(mx + nx * apostasi, my + ny * apostasi), Point(mx - nx * apostasi, my - ny * apostasi)]
+
+    def _mesa_se(self, p: Point) -> str | None:
+        return next((x for x, (q, _) in self.rooms.items() if q.covers(p)), None)
+
+    def diadromes(self) -> None:
+        if not self.rooms:
+            return
+        gef = self.cm(self.t("diadromes", "gefyra_anoigmatos_cm"))
+        anoxi = self.cm(self.t("genika", "anoxi_shmeiou_diadromhs_cm"))
+        r = self.cm(self.t("genika", "elaxisto_platos_diadromhs_cm")) / 2 - self.cm(0.1)
+        exwterikes: list[tuple[Anoigma, str, Point]] = []
+        for a in self.portes:
+            pleures = [(p, self._mesa_se(p)) for p in self._pleura(a, gef + self.cm(5.0))]
+            mesa = [(p, x) for p, x in pleures if x is not None]
+            if len(mesa) == 1:
+                exwterikes.append((a, str(mesa[0][1]), mesa[0][0]))
+        eisodoi = [e for e in exwterikes if e[0].eisodos]
+        if not eisodoi:
+            eisodoi = [e for e in exwterikes if self.rooms[e[1]][1] == "ΚΥΚΛΟΦΟΡΙΑ"] or exwterikes
+        if len(eisodoi) != 1:
+            t = (
+                f"διαδρομές: η είσοδος δεν προσδιορίστηκε ({len(eisodoi)} υποψήφιες πόρτες προς τα έξω)"
+                " — ο έλεγχος 6b δεν έγινε"
+            )
+            self.evrima(PROSOXI, "6b", t, [e[0].n for e in eisodoi], [e[0].line for e in eisodoi])
+            return
+        eisodos = eisodoi[0]
+        mpalkonoportes = [e for e in exwterikes if e is not eisodos]
+        gefyres = [a.line.buffer(gef, cap_style="flat") for a in self.portes]
+        empodia = unary_union([e.g for e in self.epipla if self.kato(e)])
+        free = unary_union([q for q, _ in self.rooms.values()] + gefyres).difference(empodia)
+
+        stasi: dict[str, tuple[BaseGeometry, list[str]]] = {"είσοδος": (eisodos[2], [eisodos[0].n])}
+        simeia = dict(self.t("diadromes", "simeia_prosvasis"))
+        stoxoi = dict(self.t("diadromes", "stoxoi"))
+        for xwros, (q, katig) in self.rooms.items():
+            for etik in simeia.get(katig, []):
+                kleidi = f"{xwros}: {etik}"
+                if etik == "δωμάτιο":
+                    eleuthero = q.intersection(free)
+                    kom = sorted(_kommatia(eleuthero.buffer(-r)) or _kommatia(eleuthero), key=lambda g: g.area)
+                    if kom:
+                        stasi[kleidi] = (kom[-1].representative_point(), [xwros])
+                elif etik == "μπαλκονόπορτα":
+                    for i, (a, _x, p) in enumerate(e for e in mpalkonoportes if e[1] == xwros):
+                        stasi[f"{kleidi} {i + 1}" if i else kleidi] = (p, [a.n])
+                elif etik in stoxoi:
+                    pr = str(stoxoi[etik])
+                    z = next((z for z in self.zwnes if z.xwros == xwros and z.n.startswith(pr)), None)
+                    e = next((e for e in self.epipla if e.xwros == xwros and e.n.startswith(pr)), None)
+                    if z is not None:
+                        stasi[kleidi] = (z.g.centroid, [z.n])
+                    elif e is not None:
+                        stasi[kleidi] = (e.g, [e.n])
+        ypoxr = set(self.t("diadromes", "ypoxrewtika"))
+
+        def ftanei(eleuthero: BaseGeometry) -> tuple[list[str], list[Polygon]]:
+            pyrines = _kommatia(eleuthero.buffer(-r, join_style="mitre"))
+            ent = [c for c in pyrines if c.distance(eisodos[2]) <= anoxi]
+            xamena = [k for k, (p, _) in stasi.items() if not any(c.distance(p) <= anoxi for c in ent)]
+            return xamena, ent
+
+        xamena, ent = ftanei(free)
+        for kl in xamena:
+            etik = kl.split(": ", 1)[-1].rstrip(" 0123456789")
+            k = SYGKROUSI if etik in ypoxr else PROSOXI
+            t = f"διαδρομή ≥ {self.ek(2 * r) + 1} εκ. από την είσοδο ως «{kl}» δεν υπάρχει (στενεύει από έπιπλα)"
+            self.evrima(k, "6b", t, stasi[kl][1], [stasi[kl][0].buffer(anoxi)])
+        if not xamena:
+            self.ap.res.append(
+                [OK, f"διαδρομές ≥ {self.ek(2 * r) + 1} εκ. από την είσοδο: {len(stasi) - 1} σημεία, όλα ελεύθερα"]
+            )
+        for c in ent:
+            for g in _kommatia(c.buffer(r, join_style="mitre").intersection(free)):
+                self.ap.diadromh.append([[round(x, 1), round(y, 1)] for x, y in list(g.exterior.coords)[:-1]])
+
+        for pr in self.t("diadromes", "zwnes_kathismenou"):
+            zz = [z for z in self.zwnes if z.n.startswith(str(pr))]
+            if not zz:
+                continue
+            l2 = [k for k in ftanei(free.difference(unary_union([z.g for z in zz])))[0] if k not in xamena]
+            if l2:
+                t = f"όταν κάθεται κάποιος στη {pr}, κλείνει η διαδρομή ως: {', '.join(l2)}"
+                self.evrima(PROSOXI, "6c", t, [z.n for z in zz], [z.g for z in zz])
+            else:
+                self.ap.res.append([OK, f"με καθισμένο στη {pr}, οι διαδρομές μένουν ανοιχτές"])
+
+    # ---------------------------------------------------------------- 7
+    def plath(self) -> None:
+        orio = dict(self.t("elaxista_plath"))
+        for xwros, (q, katig) in self.rooms.items():
+            if katig not in orio:
+                continue
+            lim = float(kn.timi(orio, katig))
+            o = list(q.minimum_rotated_rectangle.exterior.coords)
+            platos = self.ek(min(math.dist(o[0], o[1]), math.dist(o[1], o[2])))
+            if platos < lim:
+                self.evrima(PROSOXI, "7", f"{xwros}: πλάτος {platos} εκ. < {lim:.0f} ({katig})", [xwros], [q])
+            else:
+                self.ap.res.append([OK, f"{xwros}: πλάτος {platos} ≥ {lim:.0f} εκ."])
+
+    def ola(self) -> Apotelesma:
+        self.mesa()
+        self.kouti_kouti()
+        self.kouti_zwnh()
+        self.portes_elegxos()
+        self.fylla_ntoulapas()
+        self.portes_syskeywn()
+        self.trigono()
+        self.diadromes()
+        self.plath()
+        return self.ap
+
+
+def elegxe(d: Mapping[str, Any], kan: Mapping[str, Any] | None = None, ana_metro: float = 100.0) -> Apotelesma:
+    """Όλοι οι κοινοί έλεγχοι στη σελίδα ``d``."""
+    return Elegktis(d, kan if kan is not None else kn.diavase(), ana_metro).ola()
+
+
+def efarmose(d: dict[str, Any], kan: Mapping[str, Any] | None = None, ana_metro: float = 100.0) -> Apotelesma:
+    """Γράφει στη σελίδα ``evrimata``, ``diadromh``, γραμμές στο ``res`` και τις μετρήσεις του ``summary``."""
+    ap = elegxe(d, kan, ana_metro)
+    d["evrimata"] = [e.se_dict() for e in ap.evrimata]
+    d["diadromh"] = ap.diadromh
+    d.setdefault("res", []).extend(ap.res)
+    if "summary" in d:
+        s = d["summary"]
+        s["SYGKROUSEIS"] = int(s.get("SYGKROUSEIS", 0)) + sum(1 for e in ap.evrimata if e.k == SYGKROUSI)
+        s["PROSOXH"] = int(s.get("PROSOXH", 0)) + sum(1 for e in ap.evrimata if e.k == PROSOXI)
+    d.setdefault("paragogi", {})["elegxoi"] = {"apo": "pagonis_bim.meleti.elegxoi", "evrimata": len(ap.evrimata)}
+    return ap
+
+
+def themata_bcf(d: Mapping[str, Any], katastasi: str = "Open") -> list[bcf.NeoThema]:
+    """Κάθε εύρημα της σελίδας ως νέο θέμα BCF (για ``entoles_koina.bcf.grapse``)· σταθερό GUID ανά εύρημα."""
+    kodikos = str(d.get("arithmos", ""))
+    guids = {
+        str(a.get("n") or a.get("code")): str(a.get("global_id")) for a in d.get("anoigmata", []) if a.get("global_id")
+    }
+    out = []
+    for e in d.get("evrimata", []):
+        guid = str(uuid.uuid5(uuid.NAMESPACE_URL, f"pagonis-bim/meleti/{kodikos}/{e['elegxos']}/{e['t']}"))
+        perigrafi = f"Έλεγχος {e['elegxos']}: {e['t']} · στοιχεία: {', '.join(e['refs'])} · bbox {e['bbox']}"
+        out.append(
+            bcf.NeoThema(
+                guid=guid,
+                titlos=f"{kodikos} · {e['t']}"[:255],
+                tipos=TYPOS_BCF.get(e["k"], "Issue"),
+                katastasi=katastasi,
+                perigrafi=perigrafi,
+                guids_stoixeion=[guids[r] for r in e["refs"] if r in guids],
+            )
+        )
+    return out
+
+
+def grapse_bcf(themata: Sequence[bcf.NeoThema], exodos: Path, syggrafeas: str = "pagonis_bim.meleti.elegxoi") -> None:
+    """Νέο BCF 3.0 μόνο με τα ``themata`` (κενή βάση + ``bcf.grapse``)· δεν γράφει πάνω σε υπάρχον αρχείο."""
+    with tempfile.TemporaryDirectory() as tmp:
+        vasi = Path(tmp) / "vasi.bcf"
+        with zipfile.ZipFile(vasi, "w") as z:
+            z.writestr("bcf.version", '<?xml version="1.0" encoding="utf-8"?><Version VersionId="3.0" />')
+        bcf.grapse(vasi, exodos, {}, "Open", syggrafeas, nea=list(themata))

@@ -40,6 +40,7 @@ from ..symfiliosi.geometria import Plegma, apotyposa, enosi, kommatia, orthogoni
 
 ARXEIO_PARAMETRON = "parametroi_meletis.json"
 ARXEIO_ANAFORAS = "anafora_meletis.json"
+ARXEIO_BCF = "elegxoi_epiplosis.bcf"
 EKTOS_SXEDIOU = -100000.0  # οικοδομική γραμμή που δεν υπάρχει στο IFC: εκτός σχεδίου
 PINAKES_EPIPLOSIS = (
     "epipla",
@@ -697,7 +698,8 @@ def ektelese(
     """Διαβάζει το IFC (μόνο ανάγνωση) και γράφει ένα JSON ανά ακίνητο + `anafora_meletis.json` + `ANAFORA.md`.
 
     Με ``kanones`` (``kanones.diavase()``) προστίθεται η αυτόματη επίπλωση (φάση 2β, ``topothetisi``)
-    και τα σύμβολα Η/Μ, υδραυλικών και κλιματισμού (φάση 2γ, ``symvola``).
+    και τα σύμβολα Η/Μ, υδραυλικών και κλιματισμού (φάση 2γ, ``symvola``) και τους κοινούς
+    ελέγχους με δομημένα ευρήματα (φάση 2δ, ``elegxoi``).
     """
     import ifcopenshell
 
@@ -714,7 +716,7 @@ def ektelese(
     pigi = {"arxeio": ifc.name, "sha256": sha}
     meletes = [meleti_akinitou(m, k, par, protypo=protypo, pigi=pigi, hmeromhnia=hmeromhnia) for k in kodikoi]
     if kanones is not None:
-        from . import symvola
+        from . import elegxoi, symvola
         from .topothetisi import efarmose
 
         xoris = par["keimena"]["xoris_epiplosi"]
@@ -724,6 +726,7 @@ def ektelese(
             d["apofash"] = [a for a in d["apofash"] if a != xoris]
             efarmose(d, kanones, float(par["plaisio"]["ana_metro"]))
             symvola.efarmose(d, kanones, float(par["plaisio"]["ana_metro"]))
+            elegxoi.efarmose(d, kanones, float(par["plaisio"]["ana_metro"]))
     fakelos.mkdir(parents=True, exist_ok=True)
     arxeia = []
     for ml in meletes:
@@ -747,6 +750,8 @@ def ektelese(
                 "anoigmata": len(ml.dedomena["anoigmata"]),
                 "epipla": len(ml.dedomena["epipla"]),
                 "symvola": len(ml.dedomena.get("symvola", [])),
+                "sygkrouseis": sum(1 for e in ml.dedomena.get("evrimata", []) if e["k"] == "ΣΥΓΚΡΟΥΣΗ"),
+                "prosoxi": sum(1 for e in ml.dedomena.get("evrimata", []) if e["k"] == "ΠΡΟΣΟΧΗ"),
                 "elleipsi": ml.elleipsi,
             }
             for ml in meletes
@@ -780,6 +785,15 @@ def ektelese(
         }
         p = fakelos / f"sygkrisi_{kod}.json"
         p.write_bytes(an.periexomeno)
+        arxeia.append(p)
+    if kanones is not None:
+        from . import elegxoi
+
+        themata = [th for ml in meletes for th in elegxoi.themata_bcf(ml.dedomena)]
+        p = fakelos / ARXEIO_BCF
+        p.unlink(missing_ok=True)
+        elegxoi.grapse_bcf(themata, p)
+        anafora["bcf"] = {"arxeio": p.name, "themata": len(themata)}
         arxeia.append(p)
     p = fakelos / ARXEIO_ANAFORAS
     p.write_bytes(se_bytes(anafora))

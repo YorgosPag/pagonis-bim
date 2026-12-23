@@ -22,6 +22,12 @@ ifc_se_montelo3d.py — C-06 (εγχ. §85, Κ-085 · Κ-093 / Κ-096): το 3D 
 Γράφει: montelo_3d.json · montelo_3d.bin · ifc_se_montelo3d_anafora.txt  (το IFC μόνο διαβάζεται)
         + montelo_3d_xoroi.json (1.1): οι χώροι IfcSpace (ακίνητα) ΧΩΡΙΣΤΑ — τα montelo_3d.json / .bin δεν τους περιέχουν,
           ώστε οι όροφοι του GLB να μένουν ίδιοι· το montelo_3d_glb.py (1.2) τους γράφει σε δικό τους κρυφό GLB.
+        + montelo_3d_domatia.json (1.2): τα δωμάτια (IfcSpace με ObjectType «ΔΩΜΑΤΙΟ», DOM-01/02) ΧΩΡΙΣΤΑ από τα
+          ακίνητα — το montelo_3d_xoroi.json μένει ίδιο· το montelo_3d_glb.py (1.3) τα γράφει στη στρώση «Δωμάτια».
+          Γεωμετρία χώρων: IfcTriangulatedFaceSet όπως πριν, ΚΑΙ IfcExtrudedAreaSolid (SweptSolid) μέσω ifcopenshell.geom
+          (bim#315 σημ. 4: τα 136 δωμάτια του v17 είναι extrusions και ως το 1.1 έμεναν «χωρίς τρίγωνα»).
+        1.3 (bim#335): οι οπές (IfcFeatureElementSubtraction) δεν γράφονται ως αντικείμενα· αφαιρούνται από τη
+          γεωμετρία του φορέα τους (IfcRelVoidsElement) με το ifcopenshell.geom.
 Μετά:   python3 montelo_3d_glb.py <φάκελος εξόδου> <φάκελος GLB> [--gltf-transform …]   (χωρίς αλλαγή)
 
 Βάση: ISO 16739-1:2024 (IFC 4.3 ADD2) · ISO 19650-1 / -2 (ένα μοντέλο εργασίας, παράγωγα από αυτό) · ISO/IEC 12113:2022 (glTF).
@@ -37,11 +43,22 @@ from collections import Counter
 
 import numpy as np
 import ifcopenshell
+import ifcopenshell.geom
 import ifcopenshell.util.element as uel
 import ifcopenshell.util.placement as upl
 import ifcopenshell.util.unit as uun
 
-EKDOSI = '1.1 (17/12/2026)'   # 1.1: + χώροι IfcSpace → montelo_3d_xoroi.json (C-07, σημ. 18)
+EKDOSI = '1.3 (23/12/2026)'
+# Ιστορικό αλλαγών:
+#   1.0          C-06: στοιχεία IfcElement (IfcTriangulatedFaceSet) → montelo_3d.json / .bin
+#   1.1          + χώροι IfcSpace → montelo_3d_xoroi.json (C-07, σημ. 18)
+#   1.2          + δωμάτια → montelo_3d_domatia.json · χώροι και από IfcExtrudedAreaSolid (bim#315 σημ. 4)
+#   1.3 23/12    ΟΠΗ-GLB-01 (bim#335): τα IfcFeatureElementSubtraction (IfcOpeningElement κ.λπ.) ΔΕΝ γίνονται αντικείμενα·
+#                ο φορέας με οπές (IfcRelVoidsElement) βγαίνει από το ifcopenshell.geom με ενεργή αφαίρεση οπών
+#                (ISO 16739-1, IfcRelVoidsElement)· έλεγχος λογικότητας (όρια, εμβαδό)· αποτυχία ή απόρριψη →
+#                γεωμετρία χωρίς τρύπα + ΠΡΟΣΟΧΗ στην αναφορά (τα πλέγματα του C4D δεν είναι πάντα κλειστά στερεά).
+#                Τα δωμάτια / χώροι της 1.2 μένουν ως έχουν.
+EIDOS_DOMATIO = 'ΔΩΜΑΤΙΟ'     # IfcSpace.ObjectType των δωματίων (DOM-01/02)
 TX, TZ = 4817.6, 3677.4                       # ergo_kolokytha.py MODEL_TX (ίδια με c4d_se_ifc / ifc_se_nok_eisodoi)
 L_OFS, L_STEP = -300.0, 300.0
 OROFOI = [(0, 'ΙΣΟΓΕΙΟ'), (1, 'ΟΡΟΦΟΣ_1'), (2, 'ΟΡΟΦΟΣ_2'), (3, 'ΟΡΟΦΟΣ_3'), (4, 'ΟΡΟΦΟΣ_4'), (5, 'ΟΡΟΦΟΣ_5'), (6, 'ΟΡΟΦΟΣ_6')]
@@ -115,6 +132,69 @@ def layer_of(rep, items):
     return None
 
 
+def embado(P, I):
+    """Εμβαδό επιφάνειας τριγωνικού πλέγματος (μονάδες² του P)."""
+    return float(0.5 * np.linalg.norm(np.cross(P[I[:, 1]] - P[I[:, 0]], P[I[:, 2]] - P[I[:, 0]]), axis=1).sum())
+
+
+def tomes_eftheias(P, I, c, ax):
+    """Πόσα τρίγωνα τέμνει η ευθεία παράλληλη στον άξονα ax που περνά από το σημείο c (έλεγχος σε προβολή 2Δ)."""
+    a, b = [k for k in range(3) if k != ax]
+    A, B, C = P[I[:, 0]], P[I[:, 1]], P[I[:, 2]]
+
+    def cr(U, V):
+        return (V[:, a] - U[:, a]) * (c[b] - U[:, b]) - (V[:, b] - U[:, b]) * (c[a] - U[:, a])
+    d1, d2, d3 = cr(A, B), cr(B, C), cr(C, A)
+    mesa = ((d1 >= 0) & (d2 >= 0) & (d3 >= 0)) | ((d1 <= 0) & (d2 <= 0) & (d3 <= 0))
+    ekfylismeno = np.abs((B[:, a] - A[:, a]) * (C[:, b] - A[:, b]) - (B[:, b] - A[:, b]) * (C[:, a] - A[:, a])) < 1e-6
+    return int((mesa & ~ekfylismeno).sum())
+
+
+def afairesi_opon(gset, el, P0, I0, ops, sc):
+    """1.3 (bim#335): γεωμετρία του φορέα με αφαιρεμένες τις οπές του (ifcopenshell.geom, OpenCascade).
+    P0 / I0: η γεωμετρία χωρίς αφαίρεση (χιλ., φορά C4D). Επιστρέφει (P, I) ή κείμενο αιτίας απόρριψης.
+    Έλεγχος λογικότητας: τα πλέγματα του C4D δεν είναι πάντα κλειστά στερεά και η αφαίρεση σε τέτοιο πλέγμα
+    μπορεί να βγάλει γεωμετρία έξω από τον φορέα ή να σβήσει κομμάτια του. Γίνεται δεκτή μόνο αν (α) τα όρια
+    μένουν μέσα στα αρχικά (±1 χιλ.), (β) το εμβαδό επιφάνειας αλλάζει το πολύ όσο η επιφάνεια των οπών (+1 %) και
+    (γ) η ευθεία από το κέντρο κάθε οπής, κατά το πάχος του φορέα, δεν τέμνει περισσότερα τρίγωνα απ' ό,τι πριν.
+    Ο όγκος ΔΕΝ είναι κριτήριο: σε ανοιχτό ή ασυνεπώς προσανατολισμένο πλέγμα δεν ορίζεται."""
+    try:
+        g = ifcopenshell.geom.create_shape(gset, el).geometry
+    except Exception as e:
+        return 'σφάλμα ifcopenshell: %s' % e
+    P = np.asarray(g.verts, dtype=np.float64).reshape(-1, 3) * 1000.0
+    I = np.asarray(g.faces, dtype=np.int64).reshape(-1, 3)[:, [0, 2, 1]]
+    if not len(I):
+        return 'κενό αποτέλεσμα'
+    if np.any(P.min(0) < P0.min(0) - 1.0) or np.any(P.max(0) > P0.max(0) + 1.0):
+        return 'όρια έξω από τον φορέα κατά %.0f χιλ.' % max(float((P0.min(0) - P.min(0)).max()), float((P.max(0) - P0.max(0)).max()))
+    ao = 0.0
+    ax = int(np.argmin(P0.max(0) - P0.min(0)))          # διεύθυνση διέλευσης = το πάχος του φορέα (πλάκα: z, τοίχος: οριζόντια)
+    for o in ops:
+        if o.Representation is None:
+            continue
+        M = upl.get_local_placement(o.ObjectPlacement)
+        Qs = []
+        for r in o.Representation.Representations:
+            if (r.RepresentationIdentifier or '') != 'Body':
+                continue
+            for it in r.Items:
+                if it.is_a('IfcTriangulatedFaceSet'):
+                    Q = np.asarray(it.Coordinates.CoordList, dtype=np.float64)
+                    Q = (np.c_[Q, np.ones(len(Q))] @ M.T)[:, :3] * sc
+                    ao += embado(Q, np.asarray(it.CoordIndex, dtype=np.int64) - 1)
+                    Qs.append(Q)
+        if Qs:                                           # (γ) η τομή δεν κλείνει τρύπα: ευθεία από το κέντρο της οπής
+            Q = np.vstack(Qs)
+            c = (Q.min(0) + Q.max(0)) / 2.0
+            if tomes_eftheias(P, I, c, ax) > tomes_eftheias(P0, I0, c, ax):
+                return 'η τομή γεμίζει την οπή %s' % o.GlobalId
+    da = embado(P, I) - embado(P0, I0)
+    if ao > 0 and abs(da) > ao * 1.01 + 1.0:
+        return 'μεταβολή εμβαδού %.3f μ² ενώ οι οπές έχουν %.3f μ²' % (da / 1e6, ao / 1e6)
+    return P, I
+
+
 def main():
     args = sys.argv[1:]
     rev = None
@@ -158,7 +238,14 @@ def main():
     cnt = Counter()
     objs, newk = [], []
     fb = open(os.path.join(out, 'montelo_3d.bin'), 'wb')
+    # ifcopenshell.geom: παγκόσμιες συντεταγμένες (μ) και ΕΝΕΡΓΗ αφαίρεση οπών (1.3, ρητά — είναι και η προεπιλογή)
+    gset = ifcopenshell.geom.settings()
+    gset.set('use-world-coords', True)
+    gset.set('disable-opening-subtractions', False)
     for el in f.by_type('IfcElement'):
+        if el.is_a('IfcFeatureElementSubtraction'):    # 1.3 (bim#335): οπή = αφαίρεση από τον φορέα, ποτέ αντικείμενο
+            cnt['afairesi_' + el.is_a()] += 1
+            continue
         R = el.Representation
         if R is None:
             continue
@@ -232,6 +319,18 @@ def main():
             nn += len(P)
             if len(fs) > 1:
                 cnt['polla_facesets'] += 1
+        ops = [r.RelatedOpeningElement for r in (getattr(el, 'HasOpenings', None) or [])]
+        if ops:                                         # 1.3 (bim#335): φορέας με οπές → γεωμετρία με αφαιρεμένες τις οπές
+            cnt['forees_me_opes'] += 1
+            res = afairesi_opon(gset, el, np.vstack(Ps), np.vstack(Is), ops, sc)
+            if isinstance(res, str):                    # ποτέ σιωπηλά: μένει η αρχική γεωμετρία, μετριέται και γράφεται
+                cnt['foreas_afairesi_apetyxe'] += 1
+                rep.append('ΠΡΟΣΟΧΗ: αφαίρεση οπών απορρίφθηκε στο %s %s «%s» (%s) — μένει η γεωμετρία χωρίς τρύπα'
+                           % (el.is_a(), el.GlobalId, el.Name, res))
+            else:
+                Ps, Is = [res[0]], [res[1]]
+                cnt['forees_kommenoi'] += 1
+                cnt['opes_afairethikan'] += len(ops)
         P = np.vstack(Ps)
         W = np.empty_like(P)
         W[:, 0] = P[:, 0] / 10.0 + TX
@@ -258,7 +357,8 @@ def main():
         cnt['simeia'] += len(W)
     fb.close()
     # 1.1 (C-07 · σημ. 18 · Κ-099): χώροι IfcSpace → montelo_3d_xoroi.json (ίδιος μετασχηματισμός με τα στοιχεία)
-    xoroi, xlayers = [], {}
+    # 1.2: δωμάτια → montelo_3d_domatia.json · IfcExtrudedAreaSolid → τρίγωνα με ifcopenshell.geom (παγκόσμιες συντεταγμένες, μ → χιλ.)
+    xoroi, xlayers, domatia, dlayers = [], {}, [], {}          # gset: το ίδιο με των στοιχείων (παγκόσμιες συντ.)
     for sp in sorted(f.by_type('IfcSpace'), key=lambda s: s.GlobalId):
         R = sp.Representation
         if R is None:
@@ -266,9 +366,12 @@ def main():
             continue
         reps = [r for r in R.Representations if (r.RepresentationIdentifier or '') == 'Body']
         fs = [(r, it) for r in reps for it in r.Items if it.is_a('IfcTriangulatedFaceSet')]
-        if not fs:
+        ex = [(r, it) for r in reps for it in r.Items if it.is_a('IfcExtrudedAreaSolid')]
+        if not fs and not ex:
             cnt['xoros_xwris_trigwna'] += 1
             continue
+        dom = (sp.ObjectType or '') == EIDOS_DOMATIO
+        lst, lys = (domatia, dlayers) if dom else (xoroi, xlayers)
         agg = uel.get_aggregate(sp)
         meros_tou = None
         if agg is not None and agg.is_a('IfcSpace'):          # PARTIAL (π.χ. χώρος εσωτερικής σκάλας): μέρος του χώρου του ακινήτου
@@ -284,6 +387,17 @@ def main():
             Ps.append(P)
             Is.append(T[:, [0, 2, 1]] + nn)
             nn += len(P)
+        if ex:                                                  # 1.2: SweptSolid → τρίγωνα (ifcopenshell.geom, σε μ)
+            g = ifcopenshell.geom.create_shape(gset, sp).geometry
+            P = np.asarray(g.verts, dtype=np.float64).reshape(-1, 3) * 1000.0
+            T = np.asarray(g.faces, dtype=np.int64).reshape(-1, 3)
+            Ps.append(P)
+            Is.append(T[:, [0, 2, 1]] + nn)
+            nn += len(P)
+            cnt['xoros_apo_extrusion'] += 1
+            if fs:
+                cnt['xoros_mikti_geometria'] += 1
+            fs = fs or ex
         P = np.vstack(Ps)
         W = np.empty_like(P)
         W[:, 0] = P[:, 0] / 10.0 + TX
@@ -291,7 +405,7 @@ def main():
         W[:, 2] = P[:, 1] / 10.0 + TZ
         la = layer_of(fs[0][0], [it for _, it in fs])
         ly = la.Name if la is not None else '-'
-        if ly not in xlayers:
+        if ly not in lys:
             col, tr = None, 0.0
             if la is not None and la.is_a('IfcPresentationLayerWithStyle'):
                 for s_ in la.LayerStyles or []:
@@ -300,7 +414,7 @@ def main():
             if col is None:
                 ss = surface_style(fs[0][1])
                 col, tr = style_rgb_tr(ss) if ss is not None else ([0.35, 0.63, 0.9], 0.75)
-            xlayers[ly] = {'col': [round(c, 4) for c in col], 'diafaneia': round(tr, 4),
+            lys[ly] = {'col': [round(c, 4) for c in col], 'diafaneia': round(tr, 4),
                            'orato': bool(la.LayerOn) if la is not None and la.is_a('IfcPresentationLayerWithStyle') else True}
         zoni = None
         for rel in list(getattr(sp, 'HasAssignments', None) or []) + list(getattr(meros_tou, 'HasAssignments', None) or []):
@@ -309,7 +423,7 @@ def main():
                 zoni = {'gid': z.GlobalId, 'kod': z.Name, 'onoma': z.LongName, 'eidos': z.ObjectType}
         q = uel.get_pset(sp, 'Qto_SpaceBaseQuantities') or {}
         pg = uel.get_pset(sp, 'PGH_Χώρος_ακινήτου') or {}
-        xoroi.append({'gid': sp.GlobalId, 'kod': sp.Name, 'n': sp.LongName or sp.Name,
+        lst.append({'gid': sp.GlobalId, 'kod': sp.Name, 'n': sp.LongName or sp.Name,
                       'ifc': 'IfcSpace' + ('.' + sp.PredefinedType if sp.PredefinedType else ''),
                       'eidos': sp.ObjectType or 'ΑΚΙΝΗΤΟ', 'orofos_ifc': stc,
                       'f': int(stc) if (stc and stc.isdigit()) else None, 'ly': ly, 'zoni': zoni,
@@ -320,12 +434,13 @@ def main():
                       'ogkos_m3': q.get('GrossVolume'),
                       'P': [[round(float(v), 3) for v in r] for r in W],
                       'I': np.vstack(Is).astype(int).tolist()})
-        cnt['xoroi'] += 1
-    if xoroi:
-        xm = {'v': 1, 'eggrafo': os.path.basename(src) + ((' ' + rev) if rev else ''), 'xronos': ts, 'monades': 'cm (όπως montelo_3d.json)',
-              'prosarmogeas': 'ifc_se_montelo3d.py ' + EKDOSI, 'layers': xlayers, 'xoroi': xoroi}
-        with open(os.path.join(out, 'montelo_3d_xoroi.json'), 'w', encoding='utf-8') as fx:
-            fx.write(json.dumps(xm, ensure_ascii=False, separators=(',', ':')))
+        cnt['domatia' if dom else 'xoroi'] += 1
+    for onoma_, lst, lys in (('xoroi', xoroi, xlayers), ('domatia', domatia, dlayers)):
+        if lst:
+            xm = {'v': 1, 'eggrafo': os.path.basename(src) + ((' ' + rev) if rev else ''), 'xronos': ts, 'monades': 'cm (όπως montelo_3d.json)',
+                  'prosarmogeas': 'ifc_se_montelo3d.py ' + EKDOSI, 'layers': lys, onoma_: lst}
+            with open(os.path.join(out, 'montelo_3d_%s.json' % onoma_), 'w', encoding='utf-8') as fx:
+                fx.write(json.dumps(xm, ensure_ascii=False, separators=(',', ':')))
     objs.sort(key=lambda o: o['k'])
     kmax = max([o['k'] for o in objs] + [-1])
     for i, o in enumerate(sorted(newk, key=lambda o: o['gid'])):
@@ -351,8 +466,14 @@ def main():
     rep.append('έλεγχοι υλικού: PGH_C4D ≠ IfcMaterial %d · στυλ γεωμετρίας ≠ IfcMaterial %d · Body χωρίς τρίγωνα %d · πολλά face sets %d'
                % (cnt['yliko_pset_diaferei'], cnt['yliko_styl_diaferei'], cnt['body_xwris_trigwna'], cnt['polla_facesets']))
     rep.append('όροφος από τη διαδρομή C4D ≠ IfcBuildingStorey: %d' % cnt['orofos_diadromis_ne_ifc'])
+    afair = ', '.join('%s %d' % (k[len('afairesi_'):], v) for k, v in sorted(cnt.items()) if k.startswith('afairesi_')) or '0'
+    rep.append('οπές (IfcFeatureElementSubtraction) εκτός αντικειμένων: %s · φορείς με οπές %d: κομμένοι %d (οπές %d), '
+               'απορρίφθηκαν %d (χωρίς τρύπα, δες ΠΡΟΣΟΧΗ)'
+               % (afair, cnt['forees_me_opes'], cnt['forees_kommenoi'], cnt['opes_afairethikan'], cnt['foreas_afairesi_apetyxe']))
     rep.append('χώροι IfcSpace → montelo_3d_xoroi.json: %d (layers %s) · χωρίς γεωμετρία %d · χωρίς τρίγωνα %d'
                % (cnt['xoroi'], ', '.join(sorted(xlayers)) or '-', cnt['xoros_xwris_geometria'], cnt['xoros_xwris_trigwna']))
+    rep.append('δωμάτια (ObjectType %s) → montelo_3d_domatia.json: %d (layers %s) · χώροι από IfcExtrudedAreaSolid %d · μικτή γεωμετρία %d'
+               % (EIDOS_DOMATIO, cnt['domatia'], ', '.join(sorted(dlayers)) or '-', cnt['xoros_apo_extrusion'], cnt['xoros_mikti_geometria']))
     rep.append('montelo_3d.bin %.1f MB · χρόνος %.1f s' % (os.path.getsize(os.path.join(out, 'montelo_3d.bin')) / 1048576.0, time.time() - t0))
     open(os.path.join(out, 'ifc_se_montelo3d_anafora.txt'), 'w', encoding='utf-8').write('\n'.join(rep) + '\n')
     print('\n'.join(rep))

@@ -27,8 +27,21 @@
     (κωδικός ακινήτου, GlobalId, IfcZone, εμβαδό / ύψος / όγκος από το Qto_SpaceBaseQuantities), υλικό = το layer του IFC
     (διάφανο), «orato» = LayerOn του IFC (κρυφό από προεπιλογή). Στο index: νέο κλειδί «xoroi» (οι όροφοι ΔΕΝ αλλάζουν —
     η σημερινή σελίδα το αγνοεί· το διαβάζει η Φ4 των 3D θεμάτων).
+  • 1.3 (23/12/2026, bim#315 σημ. 4 · απόφαση Γιώργου (β), όπως Revit / ArchiCAD): αν η είσοδος έχει montelo_3d_domatia.json
+    (ifc_se_montelo3d.py 1.2 — τα δωμάτια, IfcSpace με ObjectType «ΔΩΜΑΤΙΟ»), γράφει ΧΩΡΙΣΤΗ στρώση «Δωμάτια»:
+    montelo_3d_domatia.glb / .js (ELEGXOI3D.domatia), ίδια μορφή με τους χώρους, ΚΛΕΙΣΤΗ από προεπιλογή. Στο index: νέο
+    κλειδί «domatia». Οι όροφοι και το montelo_3d_xoroi.glb: ίδια γεωμετρία, features και υλικά (αλλάζει μόνο το asset.generator).
+  • 1.4 (23/12/2026, pagonis-elegxoi#467 · απόφαση Γιώργου): στοιχείο ΠΟΛΛΩΝ συνεκτικών κομματιών που η απλοποίηση το
+    ρίχνει κάτω από έναν όγκο (< 12 τρίγωνα) γίνεται ΕΝΑ κουτί ανά κομμάτι (όχι ένα κουτί σε όλο το bbox). Αιτία: ο
+    ΟΔΗΓΟΣ_2 του ρολού (2 οδηγοί, 8 λεπτά προφίλ 4–9 mm) γινόταν αδιαφανής πλάκα σε όλο το πλάτος μπροστά στο τζάμι
+    («πέπλο»). Στοιχεία ενός κομματιού: ακριβώς όπως στην 1.3. Παράμετροι BOX_ANA_KOMMATI / BOX_KOMMATIA_MAX.
 """
-EKDOSI = '1.2 (17/12/2026)'
+EKDOSI = '1.4 (23/12/2026)'
+# 1.3: τα είδη χωριστών GLB χώρων (ίδιος κώδικας, άλλη είσοδος / έξοδος). Το «xoroi» μένει ακριβώς όπως στην 1.2.
+STROMATA_XORON = {
+    'xoroi': {'json': 'montelo_3d_xoroi.json', 'eidos': 'xoroi_akiniton', 'js': 'xoroi', 'stroma': None, 'kleisto': False},
+    'domatia': {'json': 'montelo_3d_domatia.json', 'eidos': 'domatia', 'js': 'domatia', 'stroma': 'Δωμάτια', 'kleisto': True},
+}
 import json, math, os, re, sys, hashlib, base64, struct, subprocess, shutil
 import numpy as np
 import meshoptimizer as mo
@@ -48,6 +61,9 @@ SETTINGS = {
     'SLOPPY_LAYERS': ['ΚΟΥΦΩΜΑΤΑ'], 'SLOPPY_MIN_TRIS': 300, 'SLOPPY_ERR_CM': 1.5,   # προφίλ κουφωμάτων
     'KOUF_OMADA': re.compile(r'^(ΚΟΥΦΩΜΑ|ΘΥΡΑ|ΠΟΡΤΑ|ΕΞΩΠΟΡΤΑ)_'),     # «συναρμολόγημα» για το όριο §77.11
     'KOUF_ORIO': 1000,
+    # 1.4 (#467): κουτί ανά συνεκτικό κομμάτι όταν η απλοποίηση αφήνει < 12 τρίγωνα (χωρίς πηγή· False = συμπεριφορά 1.3).
+    # Πάνω από BOX_KOMMATIA_MAX κομμάτια → ένα κουτί σε όλο το bbox, όπως πριν (όριο τριγώνων, χωρίς πηγή).
+    'BOX_ANA_KOMMATI': True, 'BOX_KOMMATIA_MAX': 64,
 }
 KOD_RE = re.compile(r'(?<![0-9A-Za-zΑ-Ωα-ω])((?:[A-ZΑ-Ω]{1,4}\d{0,2})(?:-[A-ZΑ-Ω0-9]{1,4})*-\d{1,3}(?:\.\d{1,3})?[A-ZΑ-Ω]?)(?![0-9A-Za-zΑ-Ωα-ω])')
 UD_KOD = ('ΚΩΔΙΚΟΣ_ΣΤΟΙΧΕΙΟΥ', 'KWDIKOS_STOIXEIOY')
@@ -124,6 +140,40 @@ def box(bb):
     I = np.array([[0, 2, 1], [0, 3, 2], [4, 5, 6], [4, 6, 7], [0, 1, 5], [0, 5, 4],
                   [3, 7, 6], [3, 6, 2], [0, 4, 7], [0, 7, 3], [1, 2, 6], [1, 6, 5]], np.uint32)
     return P, I
+
+
+def kommatia(I):
+    """1.4 (#467): οι κορυφές κάθε συνεκτικού κομματιού του πλέγματος (κοινές κορυφές μετά το weld), κατά σειρά πρώτης κορυφής."""
+    par = np.arange(int(I.max()) + 1 if len(I) else 0)
+
+    def riza(x):
+        while par[x] != x:
+            par[x] = par[par[x]]; x = par[x]
+        return x
+    for a, b, c in I.tolist():
+        ra = riza(a)
+        par[riza(b)] = ra; par[riza(c)] = ra
+    used = np.unique(I.reshape(-1))
+    kom = {}
+    for v in used.tolist():
+        kom.setdefault(riza(v), []).append(v)
+    return [np.array(v) for v in sorted(kom.values(), key=lambda v: v[0])]
+
+
+def koutia(Pa, P, I, S):
+    """Ένας όγκος (§77.4) για στοιχείο που η απλοποίηση έριξε κάτω από 12 τρίγωνα: 1.3 = ένα κουτί σε όλο το bbox·
+    1.4 (#467) = ένα κουτί ανά συνεκτικό κομμάτι (π.χ. 2 οδηγοί ρολού → 2 στενά κουτιά, όχι πλάκα σε όλο το πλάτος).
+    Pa: οι κορυφές μετά την απλοποίηση (το bbox της 1.3)· P, I: το πλέγμα ΠΡΙΝ από την απλοποίηση (τα κομμάτια).
+    → (κορυφές, τρίγωνα, πλήθος κουτιών)."""
+    kk = kommatia(I) if S.get('BOX_ANA_KOMMATI') else []
+    if not 1 < len(kk) <= S.get('BOX_KOMMATIA_MAX', 64):
+        return (*box([float(x) for x in np.concatenate([Pa.min(0), Pa.max(0)])]), 1)
+    Ps, Is = [], []
+    for n, v in enumerate(kk):
+        Q = P[v]
+        Pb, Ib = box([float(x) for x in np.concatenate([Q.min(0), Q.max(0)])])
+        Ps.append(Pb); Is.append(Ib + 8 * n)
+    return np.vstack(Ps), np.vstack(Is).astype(np.uint32), len(kk)
 
 
 def to_page(P, S):
@@ -205,14 +255,16 @@ def write_glb(path, floor_key, prims, materials, features, extras, onoma=None):
         f.write(struct.pack('<II', len(binb), 0x004E4942)); f.write(binb)
 
 
-def xoroi_glb(src, out, gt, S, rep):
-    """1.2 (C-07, σημ. 18): χώροι ακινήτων (IfcSpace) → montelo_3d_xoroi.glb / .js, χωριστά από τους ορόφους. → εγγραφή index ή None."""
-    p = os.path.join(src, 'montelo_3d_xoroi.json')
+def xoroi_glb(src, out, gt, S, rep, eidos='xoroi'):
+    """1.2 (C-07, σημ. 18): χώροι ακινήτων (IfcSpace) → montelo_3d_xoroi.glb / .js, χωριστά από τους ορόφους. → εγγραφή index ή None.
+    1.3 (bim#315): eidos='domatia' → montelo_3d_domatia.glb / .js (στρώση «Δωμάτια», κλειστή από προεπιλογή)."""
+    K = STROMATA_XORON[eidos]
+    p = os.path.join(src, K['json'])
     if not os.path.exists(p):
         return None
     X = json.load(open(p, encoding='utf-8'))
     fkey = lambda v: (int(v) if str(v).isdigit() else 99)
-    xs = sorted(X['xoroi'], key=lambda x: (fkey(x['f']), x['kod'] or '', x['gid']))
+    xs = sorted(X[eidos], key=lambda x: (fkey(x['f']), x['kod'] or '', x['gid']))
     materials, mi_of = [], {}
     for ly in sorted(set(x['ly'] for x in xs)):
         L = X['layers'][ly]
@@ -247,11 +299,13 @@ def xoroi_glb(src, out, gt, S, rep):
     allb = np.array([f_['bb'] for f_ in feats])
     bbox = [float(allb[:, i].min()) for i in range(3)] + [float(allb[:, i].max()) for i in range(3, 6)]
     lys = sorted(mi_of)
-    extras = {'eidos': 'xoroi_akiniton', 'layers': lys, 'orato': any(m['extras']['orato'] for m in materials),
+    extras = {'eidos': K['eidos'], 'layers': lys, 'orato': any(m['extras']['orato'] for m in materials) and not K['kleisto'],
               'primitives_orofoi': prim_orofoi, 'bbox': bbox, 'pigi': X['eggrafo'] + ' ' + X['xronos']}
-    raw = os.path.join(out, '_raw_montelo_3d_xoroi.glb')
-    write_glb(raw, 'xoroi', prims, materials, feats, extras, onoma='xoroi_akiniton')
-    final = os.path.join(out, 'montelo_3d_xoroi.glb')
+    if K['stroma']:
+        extras['stroma'] = K['stroma']
+    raw = os.path.join(out, '_raw_montelo_3d_%s.glb' % eidos)
+    write_glb(raw, eidos, prims, materials, feats, extras, onoma=K['eidos'])
+    final = os.path.join(out, 'montelo_3d_%s.glb' % eidos)
     if gt:
         r = subprocess.run(gt.split() + ['meshopt', raw, final, '--level', 'medium'], capture_output=True, text=True)
         if r.returncode != 0:
@@ -261,21 +315,24 @@ def xoroi_glb(src, out, gt, S, rep):
         shutil.move(raw, final)
     data = open(final, 'rb').read()
     sha = hashlib.sha256(data).hexdigest()
-    with open(os.path.join(out, 'montelo_3d_xoroi.js'), 'w', encoding='ascii') as f:
-        f.write('/* montelo_3d_xoroi: GLB (glTF 2.0) base64 - internal only, never on a public page */\n')
-        f.write('ELEGXOI3D.xoroi(%s,"%s");\n' % (json.dumps(sha), base64.b64encode(data).decode('ascii')))
+    with open(os.path.join(out, 'montelo_3d_%s.js' % eidos), 'w', encoding='ascii') as f:
+        f.write('/* montelo_3d_%s: GLB (glTF 2.0) base64 - internal only, never on a public page */\n' % eidos)
+        f.write('ELEGXOI3D.%s(%s,"%s");\n' % (K['js'], json.dumps(sha), base64.b64encode(data).decode('ascii')))
     nt = sum(len(p_[2]) for p_ in prims)
     per = {}
     for f_ in feats:
         per[f_['f']] = per.get(f_['f'], 0) + 1
-    rep.append('χώροι (IfcSpace): %d σε %d ακίνητα · layers %s · ορατοί από προεπιλογή: %s · όροφοι %s · τρίγωνα %d · '
+    rep.append(('χώροι (IfcSpace)' if eidos == 'xoroi' else 'στρώση «%s» (IfcSpace)' % K['stroma']) + ': %d σε %d ακίνητα · layers %s · ορατοί από προεπιλογή: %s · όροφοι %s · τρίγωνα %d · '
                'φορά διορθώθηκε %d · GLB %.1f KB'
                % (len(feats), len(set(f_['zoni'] for f_ in feats if f_['zoni_eidos'] == 'ΑΚΙΝΗΤΟ')), ', '.join(lys), extras['orato'],
                   ', '.join('%s:%d' % kv for kv in per.items()), nt, flip, len(data) / 1024))
-    return {'arxeio': 'montelo_3d_xoroi.glb', 'js': 'montelo_3d_xoroi.js', 'layers': {ly: hexcol(X['layers'][ly]['col']) for ly in lys},
+    ei = {'arxeio': 'montelo_3d_%s.glb' % eidos, 'js': 'montelo_3d_%s.js' % eidos, 'layers': {ly: hexcol(X['layers'][ly]['col']) for ly in lys},
             'diafaneia': {ly: X['layers'][ly]['diafaneia'] for ly in lys}, 'orato': extras['orato'],
             'plithos': len(feats), 'akinita': len(set(f_['zoni'] for f_ in feats if f_['zoni_eidos'] == 'ΑΚΙΝΗΤΟ')), 'ana_orofo': per,
             'primitives_orofoi': prim_orofoi, 'trigwna': nt, 'bbox': [round(v, 3) for v in bbox], 'bytes': len(data), 'sha256': sha}
+    if K['stroma']:
+        ei['stroma'] = K['stroma']
+    return ei
 
 
 def omades_ogkon(groups, tol):
@@ -400,10 +457,13 @@ def main():
                 In = simplify(P, I, min(S['SLOPPY_ERR_CM'], 0.3 * thin), sloppy=True); cnt['sloppy'] += 1
                 if kratisi(In, 0.6):
                     I = In
+            P_orig, nkout = P, 0
             P, I = compact(P, I)
             if t0 >= 12 and len(I) < 12:          # λιγότερα από έναν όγκο (π.χ. οδηγός ρολού) → ο όγκος του (§77.4)
-                P, I = box([float(x) for x in np.concatenate([P.min(0), P.max(0)])])
+                P, I, nkout = koutia(P, P_orig, I_orig, S)  # 1.4 (#467): ένα κουτί ανά συνεκτικό κομμάτι
             inf = dict(info)
+            if nkout > 1:
+                inf['koutia'] = nkout                 # 1.4: πόσα κουτιά (ένα ανά κομμάτι) — και για τη φορά (orient)
             if len(I) < t0:
                 inf['apl'] = 'απλοποίηση %d → %d τρίγωνα' % (t0, len(I))
             items.append((fk, o['ly'], mname, P, I, inf))
@@ -423,12 +483,19 @@ def main():
     # ώστε στην τομή οι πίσω όψεις να δείχνουν το «γέμισμα» της τομής (ISO 128-50 / poché) σωστά.
     cnt['fora'] = 0
 
-    def orient(Q, I):
-        """→ (τρίγωνα με κάθετα προς τα έξω, κλειστό στερεό;). Ανοιχτά κελύφη (όγκος ≈ 0) δεν έχουν «μέσα»."""
+    def orient(Q, I, koutia=0):
+        """→ (τρίγωνα με κάθετα προς τα έξω, κλειστό στερεό;). Ανοιχτά κελύφη (όγκος ≈ 0) δεν έχουν «μέσα».
+        1.4: στοιχείο από πολλά κουτιά (ένα ανά κομμάτι, ίδια φορά όλα) → κρίνεται από το πρώτο κουτί· αλλιώς ο όγκος
+        τους διαιρεμένος με το bbox ΟΛΟΥ του στοιχείου βγαίνει ≈ 0 και το στοιχείο θα έπαιρνε το «ανοιχτό» υλικό. Το κουτί
+        μετατοπίζεται στη δική του αρχή (float64): ένα κουτί λίγων mm σε συντεταγμένες δεκάδων m χάνει το πρόσημο σε float32."""
         Isw = I[:, [0, 2, 1]]
-        ext = Q.max(0) - Q.min(0)
+        if koutia > 1:
+            Qr = Q[:8].astype(np.float64); Qr, Ir = Qr - Qr.min(0), Isw[:12]
+        else:
+            Qr, Ir = Q, Isw
+        ext = Qr.max(0) - Qr.min(0)
         bv = float(np.prod(np.maximum(ext, 1e-4)))
-        r = signed_volume(Q, Isw) / bv
+        r = signed_volume(Qr, Ir) / bv
         if r < -0.05:
             cnt['fora'] += 1
             return np.ascontiguousarray(I), True
@@ -473,7 +540,7 @@ def main():
             bbp = [float(x) for x in np.concatenate([Q.min(0), Q.max(0)])]
             info = dict(info); info['bb'] = [round(x, 3) for x in bbp]; info['t'] = int(len(I))
             feats.append(info)
-            Io, kl = orient(Q, I)
+            Io, kl = orient(Q, I, info.get('koutia', 0))
             mi = material(ly, mname, kl)
             prim_data.setdefault(mi, []).append((Q, Io, fid))
             # όριο §77.11 ανά συναρμολόγημα κουφώματος (όριο × αριθμός τελάρων του συναρμολογήματος)
@@ -526,6 +593,9 @@ def main():
     xi = xoroi_glb(src, out, gt, S, rep)
     if xi is not None:
         index['xoroi'] = xi
+    di = xoroi_glb(src, out, gt, S, rep, eidos='domatia')        # 1.3 (bim#315): στρώση «Δωμάτια»
+    if di is not None:
+        index['domatia'] = di
     with open(os.path.join(out, 'montelo_3d_index.json'), 'w', encoding='utf-8') as f:
         json.dump(index, f, ensure_ascii=False, indent=1)
     with open(os.path.join(out, 'montelo_3d_index.js'), 'w', encoding='utf-8') as f:

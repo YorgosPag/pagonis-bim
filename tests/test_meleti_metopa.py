@@ -8,10 +8,10 @@ from typing import Any
 
 from shapely.geometry import Polygon
 
-from pagonis_bim.meleti import elegxoi, metopa
+from pagonis_bim.meleti import elegxoi, metopa, symvola, topothetisi
 from pagonis_bim.meleti import kanones as kn
 from test_meleti_elegxoi import _d, _kouti, _plires
-from test_meleti_topothetisi import _r
+from test_meleti_topothetisi import _diamerisma, _r
 
 
 def _met(ap: metopa.Apotelesma, n: str) -> list[dict[str, Any]]:
@@ -52,9 +52,10 @@ def test_aftomati_protasi() -> None:
     assert lab["διάδρομος κουζίνας"][1:4] == [125, 90.0, "NKBA / DIN 18011"]
     assert len([k for k in ap.krisimes if k[0].startswith("πλάι")]) == 2  # διπλό κρεβάτι: και οι δύο πλευρές
     assert len([s for s in d["symvola"] if s["t"] == "crit"]) == len(ap.krisimes)
-    # το κρεβάτι απέχει 85 από τη ντουλάπα (< 90): εύρημα, όχι απόκρυψη
-    (ev,) = [e for e in ap.evrimata if e.elegxos == "krisimi"]
-    assert "ντουλάπας" in ev.t and ev.k == elegxoi.PROSOXI and len(ev.bbox) == 4
+    # ο τοποθετητής κρατά την κρίσιμη απόσταση κρεβάτι – ντουλάπα (90): κανένα εύρημα
+    (kn_,) = [k for k in ap.krisimes if k[0].startswith("κρεβάτι – μέτωπο ντουλάπας")]
+    assert kn_[1] >= kn_[2] - 0.5
+    assert [e for e in ap.evrimata if e.elegxos == "krisimi"] == []
     assert len(d["evrimata"]) == prin + len(ap.evrimata)
     assert d["summary"]["PROSOXH"] == prosoxi + len(ap.evrimata)
     assert d["paragogi"]["metopa"]["metopa"] == len(ap.metopes)
@@ -62,6 +63,19 @@ def test_aftomati_protasi() -> None:
     # δεύτερη εφαρμογή: τα crit δεν διπλασιάζονται
     metopa.efarmose(d)
     assert len([s for s in d["symvola"] if s["t"] == "crit"]) == len(ap.krisimes)
+
+
+def test_krevati_ntoulapa_xwris_xwro() -> None:
+    """Αν καμία θέση δεν κρατά την απόσταση, η ντουλάπα μπαίνει στην καλύτερη και γράφεται εύρημα (όχι απόκρυψη)."""
+    kan = copy.deepcopy(dict(kn.diavase()))
+    kan["krisimes_apostaseis"]["krevati_ntoulapa"]["timi"] = 400
+    d = _diamerisma()
+    topothetisi.efarmose(d, kan)
+    assert any(e["n"].startswith("ΝΤΟΥΛΑΠΑ") for e in d["epipla"])
+    symvola.efarmose(d, kan)
+    ap = metopa.efarmose(d, kan)
+    (ev,) = [e for e in ap.evrimata if e.elegxos == "krisimi" and "ντουλάπας" in e.t]
+    assert ev.k == elegxoi.PROSOXI and len(ev.bbox) == 4
 
 
 def test_metopo_se_allo_epiplo() -> None:

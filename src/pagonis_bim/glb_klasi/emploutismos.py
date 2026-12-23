@@ -200,7 +200,7 @@ def emploutise(eisodos: Path, ifc: Path, exodos: Path) -> Apotelesma:
             }
         )
 
-    grammena += _index(eisodos, exodos, nea)
+    grammena += _index(eisodos, exodos, nea, _sha(ifc_bytes))
     paraleifthikan = {p.name for p in glb} | {f"montelo_3d_{_GLB.match(p.name)['fk']}.js" for p in glb}  # type: ignore[index]
     paraleifthikan |= {INDEX_JSON, INDEX_JS, ANAFORA}
     for p in sorted(eisodos.iterdir()):
@@ -238,12 +238,14 @@ def _metrisi(fts: list[dict[str, Any]]) -> dict[str, int]:
     return dict(sorted(m.items()))
 
 
-def _index(eisodos: Path, exodos: Path, nea: dict[str, tuple[int, str]]) -> list[Path]:
-    """Νέα bytes / sha256 στο index (όροφοι και χώροι), στην ίδια μορφή με τον παραγωγό."""
+def _index(eisodos: Path, exodos: Path, nea: dict[str, tuple[int, str]], sha_ifc: str) -> list[Path]:
+    """Νέα bytes / sha256 στο index (όροφοι και χώροι) και sha256 του IFC-πηγής στο `pigi` (GLB-SHA-01, #334)."""
     p = eisodos / INDEX_JSON
     if not p.is_file():
         return []
     index = json.loads(p.read_text(encoding="utf-8"))
+    pigi = index.get("pigi")
+    index["pigi"] = {**(pigi if isinstance(pigi, dict) else {}), "sha256": sha_ifc}
     for o in index.get("orofoi", []):
         onoma = f"montelo_3d_{o.get('id')}.glb"
         if onoma in nea:

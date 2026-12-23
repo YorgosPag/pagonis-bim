@@ -8,7 +8,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/../pagonis-elegxoi/scripts/synexeia_loridas.mjs\" A",
+            "command": "node \"$CLAUDE_PROJECT_DIR/scripts/elegxoi_hook.mjs\" synexeia_loridas A",
             "timeout": 30
           }
         ]
@@ -18,7 +18,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/../pagonis-elegxoi/scripts/frouros_loridon.mjs\" symptyxi A",
+            "command": "node \"$CLAUDE_PROJECT_DIR/scripts/elegxoi_hook.mjs\" frouros_loridon symptyxi A",
             "timeout": 10
           }
         ]
@@ -29,7 +29,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/../pagonis-elegxoi/scripts/lorides.mjs\" stop A",
+            "command": "node \"$CLAUDE_PROJECT_DIR/scripts/elegxoi_hook.mjs\" lorides stop A",
             "timeout": 60
           }
         ]
@@ -40,12 +40,12 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/../pagonis-elegxoi/scripts/lorides.mjs\" sfalma A",
+            "command": "node \"$CLAUDE_PROJECT_DIR/scripts/elegxoi_hook.mjs\" lorides sfalma A",
             "timeout": 30
           },
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/../pagonis-elegxoi/scripts/frouros_loridon.mjs\" sfalma A",
+            "command": "node \"$CLAUDE_PROJECT_DIR/scripts/elegxoi_hook.mjs\" frouros_loridon sfalma A",
             "timeout": 10
           }
         ]
@@ -56,12 +56,12 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/../pagonis-elegxoi/scripts/lorides.mjs\" zoi A",
+            "command": "node \"$CLAUDE_PROJECT_DIR/scripts/elegxoi_hook.mjs\" lorides zoi A",
             "timeout": 10
           },
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/../pagonis-elegxoi/scripts/frouros_loridon.mjs\" meta A",
+            "command": "node \"$CLAUDE_PROJECT_DIR/scripts/elegxoi_hook.mjs\" frouros_loridon meta A",
             "timeout": 10
           }
         ]
@@ -72,12 +72,12 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/../pagonis-elegxoi/scripts/lorides.mjs\" xekina A",
+            "command": "node \"$CLAUDE_PROJECT_DIR/scripts/elegxoi_hook.mjs\" lorides xekina A",
             "timeout": 10
           },
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/../pagonis-elegxoi/scripts/frouros_loridon.mjs\" xekina A",
+            "command": "node \"$CLAUDE_PROJECT_DIR/scripts/elegxoi_hook.mjs\" frouros_loridon xekina A",
             "timeout": 10
           }
         ]
@@ -88,7 +88,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/../pagonis-elegxoi/scripts/lorides.mjs\" pausi A",
+            "command": "node \"$CLAUDE_PROJECT_DIR/scripts/elegxoi_hook.mjs\" lorides pausi A",
             "timeout": 10
           }
         ]
@@ -99,7 +99,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/../pagonis-elegxoi/scripts/frouros_loridon.mjs\" prin A",
+            "command": "node \"$CLAUDE_PROJECT_DIR/scripts/elegxoi_hook.mjs\" frouros_loridon prin A",
             "timeout": 10
           }
         ]

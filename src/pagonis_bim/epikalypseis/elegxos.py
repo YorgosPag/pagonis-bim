@@ -40,7 +40,7 @@ from ..plegma import plegmata
 ARXEIO = "epikalypseis.json"
 ARXEIO_MD = "ANAFORA.md"
 ARXEIO_BCF = "epikalypseis.bcf"
-EKDOSI = 1
+EKDOSI = 2
 XORIS_PIGI = "χωρίς πηγή (ΠΑΡ-01: προεπιλογή του εργαλείου, αλλάζει με --parametroi)"
 
 KATIGORIES = {"a": "α — διπλά στοιχεία", "b": "β — συνεπίπεδες όψεις (z-fighting)", "g": "γ — σκληρές συγκρούσεις"}
@@ -68,6 +68,26 @@ class Parametroi:
         ("IfcColumn", "IfcSlab"),
     )
     exairoumenes_klaseis: tuple[str, ...] = ("IfcOpeningElement", "IfcVirtualElement", "IfcSpatialElement")
+    # κουφώματα (ΚΟΥΦ-3D-01, pagonis-elegxoi#467): τα ονόματα ταιριάζουν σε Name / ObjectType, κεφαλαία, με τη σειρά
+    kouf_klaseis: tuple[str, ...] = ("IfcWindow", "IfcDoor")
+    kouf_onomata_rolou: tuple[str, ...] = (
+        "ΚΟΥΤΙ_ΡΟΛΟΥ",
+        "ΦΥΛΛΑΡΑΚΙ",
+        "ΟΔΗΓ",
+        "ΑΞΟΝΑΣ",
+        "ΚΟΥΡΤΙΝ",
+        "ΡΟΛΟ",
+    )
+    kouf_onomata_kourtinas: tuple[str, ...] = ("ΦΥΛΛΑΡΑΚΙ", "ΚΟΥΡΤΙΝ")  # ό,τι κατεβαίνει μπροστά στο τζάμι
+    kouf_onomata_yalou: tuple[str, ...] = ("ΥΑΛΟΠΙΝΑΚ", "ΤΖΑΜΙ", "GLAZING", "GLASS")
+    kouf_diafaneia_min: float = 0.3  # ελάχιστη Transparency (0 αδιαφανές – 1 αόρατο) για υαλοπίνακα
+    kouf_anoxi_orofou_m: float = 0.10  # στοιχείο ως τόσο κάτω από στάθμη ορόφου ανήκει ακόμα σε αυτόν
+    kouf_nomimes_emfolefseis: tuple[tuple[str, str], ...] = (
+        ("ΡΟΛΟ", "ΚΟΥΤΙ_ΡΟΛΟΥ"),  # τυλιγμένο ρολό μέσα στο κουτί
+        ("ΑΞΟΝΑΣ", "ΚΟΥΤΙ_ΡΟΛΟΥ"),
+        ("ΑΞΟΝΑΣ", "ΡΟΛΟ"),
+        ("ΦΥΛΛΑΡΑΚΙ", "ΟΔΗΓ"),  # τα άκρα των φύλλων κινούνται μέσα στον οδηγό
+    )
 
     @classmethod
     def apo_arxeio(cls, p: Path | None) -> Parametroi:
@@ -79,16 +99,16 @@ class Parametroi:
         agnosta = sorted(set(d) - gnosta)
         if agnosta:
             raise ValueError(f"άγνωστη παράμετρος: {', '.join(agnosta)}")
-        if "nomimes_syndeseis" in d:
-            d["nomimes_syndeseis"] = tuple(tuple(z) for z in d["nomimes_syndeseis"])
-        if "exairoumenes_klaseis" in d:
-            d["exairoumenes_klaseis"] = tuple(d["exairoumenes_klaseis"])
-        return cls(**d)
+        return cls(**{k: _se_tuple(x) for k, x in d.items()})
 
     def os_json(self) -> dict[str, Any]:
         return {
             f.name: {"timi": _json_timi(getattr(self, f.name)), "pigi": XORIS_PIGI} for f in dataclasses.fields(self)
         }
+
+
+def _se_tuple(x: Any) -> Any:
+    return tuple(_se_tuple(y) for y in x) if isinstance(x, list) else x
 
 
 def _json_timi(x: Any) -> Any:
@@ -277,8 +297,9 @@ def koinos_ogkos(a: Stoixeio, b: Stoixeio, par: Parametroi) -> tuple[float, list
         if not za.shape[1] or not zb.shape[1]:
             continue
         sim = np.sort(np.concatenate([za, zb], axis=1), axis=1)
-        mesi = (sim[:, :-1] + sim[:, 1:]) / 2.0
-        mikos = sim[:, 1:] - sim[:, :-1]
+        with np.errstate(invalid="ignore"):  # inf − inf στις ακτίνες χωρίς τομή· τις κόβει το «fin»
+            mesi = (sim[:, :-1] + sim[:, 1:]) / 2.0
+            mikos = sim[:, 1:] - sim[:, :-1]
         fin = np.isfinite(mikos)
         ma = (za[:, None, :] < mesi[:, :, None]).sum(axis=2) % 2 == 1
         mb = (zb[:, None, :] < mesi[:, :, None]).sum(axis=2) % 2 == 1
@@ -508,10 +529,88 @@ def _md(d: dict[str, Any], deigma: int = 40) -> str:
                 f"| {e['id']} | {e['orofos']} | {a['klasi']} «{a['onoma']}» `{a['global_id']}` | "
                 f"{b['klasi']} «{b['onoma']}» `{b['global_id']}` | {e['thesi']} | {meg} |"
             )
+    if "koufomata" in d:
+        g += _md_koufomaton(d["koufomata"], deigma)
     g += ["", "## Παράμετροι (ΠΑΡ-01)", "", "| Παράμετρος | Τιμή | Πηγή |", "|---|---|---|"]
     for k, p in d["parametroi"].items():
         g.append(f"| `{k}` | {json.dumps(p['timi'], ensure_ascii=False)} | {p['pigi']} |")
     return "\n".join(g) + "\n"
+
+
+def _md_koufomaton(k: dict[str, Any], deigma: int) -> list[str]:
+    from .koufomata import EIDI
+
+    s = k["synolo"]
+    g = [
+        "",
+        "## κ — κουφώματα (ΚΟΥΦ-3D-01, pagonis-elegxoi#467)",
+        "",
+        f"- Κουφώματα: {s['koufomata']} · με ρολό: {s['rola']} · υαλοπίνακες: {s['yalopinakes']} · "
+        f"νόμιμες εμφωλεύσεις μερών ρολού (όχι εύρημα): {s['nomimes_emfolefseis']}",
+        "- Στάθμες ορόφων: " + " · ".join(f"{o['orofos']} {o['stathmi_m']:+.2f}" for o in k["stathmes_orofon"]),
+        "",
+        "| Είδος | Ευρήματα |",
+        "|---|---:|",
+    ]
+    for e, t in EIDI.items():
+        g.append(f"| {t} | {s[e]} |")
+    g += [
+        "",
+        "### Ανά κούφωμα",
+        "",
+        "| Κούφωμα | όροφος (IFC) | κάτω άκρη (m) | μέρη ρολού | υαλοπίνακες | ύψος τζαμιού κάτω από ρολό |",
+        "|---|---|---:|---|---:|---:|",
+    ]
+    for r in k["koufomata"]:
+        mr = ", ".join(f"{n}×{p}" for n, p in r["mere_rolou"].items()) or "—"
+        kal = r["kalypsi_yalou_apo_rolo"]
+        g.append(
+            f"| {r['koufoma']['klasi']} «{r['koufoma']['onoma']}» | {r['orofos']} | {r['zmin_m']:.2f} | {mr} | "
+            f"{r['yalopinakes']} | {'—' if kal is None else f'{kal:.0%} καλυμμένο'} |"
+        )
+    for e, t in EIDI.items():
+        ev = [x for x in k["evrimata"] if x["eidos"] == e]
+        g += ["", f"### {t}: τα πρώτα {min(deigma, len(ev))} από {len(ev)}", ""]
+        if not ev:
+            g.append("Κανένα.")
+            continue
+        g += ["| id | κούφωμα | όροφος | στοιχεία | λεπτομέρεια |", "|---|---|---|---|---|"]
+        for x in ev[:deigma]:
+            stx = "<br>".join(f"{y['klasi']} «{y['onoma']}» `{y['global_id']}`" for y in x["stoixeia"][:6])
+            if len(x["stoixeia"]) > 6:
+                stx += f"<br>… +{len(x['stoixeia']) - 6}"
+            g.append(f"| {x['id']} | «{x['koufoma']['onoma']}» | {x['orofos']} | {stx} | {_leptomereia(x)} |")
+    return g
+
+
+def _leptomereia(x: dict[str, Any]) -> str:
+    if x["eidos"] == "orofos":
+        return (
+            f"δηλωμένος {', '.join(x['dilomenos_orofos'])} · στάθμη λέει {', '.join(x['orofos_stathmis'])} · "
+            f"κάτω άκρη {x['zmin_m']:.2f} m"
+        )
+    if x["eidos"] == "yalos_adiafanis":
+        t = x["diafaneia"]
+        return f"διαφάνεια {'καμία' if t is None else f'{t:.2f}'} ({x['pigi_diafaneias']})"
+    meg = f"κοινός όγκος {x['ogkos_m3']:.4f} m³"
+    return meg + (f" · βάθος {x['vathos_m']:.2f} m" if "vathos_m" in x else "")
+
+
+def _themata_koufomaton(ev: list[dict[str, Any]]) -> list[bcf.NeoThema]:
+    from .koufomata import EIDI
+
+    tipos = {"rolo_diplo": "Error", "rolo_epikalypsi": "Clash", "yalos_adiafanis": "Issue", "orofos": "Issue"}
+    return [
+        bcf.NeoThema(
+            guid=x["bcf_guid"],
+            titlos=f"{x['id']} · κ — {EIDI[x['eidos']]} · «{x['koufoma']['onoma']}»"[:255],
+            tipos=tipos[x["eidos"]],
+            katastasi="Open",
+            perigrafi=f"{_leptomereia(x)} · όροφος {x['orofos']} · θέση {x['thesi']} m",
+            guids_stoixeion=[x["koufoma"]["global_id"], *(y["global_id"] for y in x["stoixeia"])],
+        )
+        for x in ev
+    ]
 
 
 def _themata(ev: list[dict[str, Any]]) -> list[bcf.NeoThema]:
@@ -545,6 +644,9 @@ def elegxos(
     f = ifcopenshell.open(str(ifc))
     st = stoixeia_ifc(f, par, nimata)
     ev, metr = elegxos_stoixeion(f, st, par)
+    from .koufomata import elegxos_koufomaton
+
+    kouf = elegxos_koufomaton(f, st, par)
     plithos = Counter(e["katigoria"] for e in ev)
     d: dict[str, Any] = {
         "ekdosi": EKDOSI,
@@ -560,13 +662,15 @@ def elegxos(
             "b": plithos.get("b", 0),
             "g": plithos.get("g", 0),
             "evrimata": len(ev),
+            "k": kouf["synolo"]["evrimata"],
         },
         "ana_orofo": _plithi(ev, "orofos"),
         "ana_zevgos": _plithi(ev, "zevgos"),
         "evrimata": ev,
+        "koufomata": kouf,
     }
     j = (json.dumps(d, ensure_ascii=False, indent=1) + "\n").encode("utf-8")
-    return Apotelesma(d, j, _md(d).encode("utf-8"), _themata(ev))
+    return Apotelesma(d, j, _md(d).encode("utf-8"), _themata(ev) + _themata_koufomaton(kouf["evrimata"]))
 
 
 def grapse(a: Apotelesma, fakelos: Path) -> list[Path]:

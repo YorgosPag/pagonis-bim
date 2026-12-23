@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import zipfile
 from pathlib import Path
+from typing import Any
 
 import ifcopenshell.api.aggregate
 import pytest
@@ -132,3 +133,100 @@ def test_entoli(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     assert main(["elegxos-epikalypseon", str(ifc), str(ex), "--nimata", "1"]) == 2
     assert main(["elegxos-epikalypseon", str(ifc), str(ex), "--nimata", "1", "--force"]) == 1
     assert main(["elegxos-epikalypseon", str(ifc), str(tmp_path / "public" / "x")]) == 2
+
+
+# ---------------------------------------------------------------- κουφώματα (ΚΟΥΦ-3D-01, pagonis-elegxoi#467)
+
+
+def _ylik(m: Mont, onoma: str, diafaneia: float | None) -> Any:
+    import ifcopenshell.api.material
+    import ifcopenshell.api.style
+
+    yl = ifcopenshell.api.material.add_material(m.f, name=onoma)
+    if diafaneia is not None:
+        st = ifcopenshell.api.style.add_style(m.f, name=onoma)
+        ifcopenshell.api.style.add_surface_style(
+            m.f,
+            style=st,
+            ifc_class="IfcSurfaceStyleShading",
+            attributes={
+                "SurfaceColour": {"Name": None, "Red": 0.5, "Green": 0.5, "Blue": 0.5},
+                "Transparency": diafaneia,
+            },
+        )
+        ifcopenshell.api.style.assign_material_style(m.f, material=yl, style=st, context=m.soma)
+    return yl
+
+
+def _montelo_koufomatos(tmp_path: Path) -> tuple[Path, dict[str, str]]:
+    import ifcopenshell.api.material
+    import ifcopenshell.guid
+
+    m = Mont([("00", -3.0), ("01", 0.0), ("02", 3.0)])
+    lastixa = _ylik(m, "LASTIXA", 0.0)
+    tzami = _ylik(m, "TZAMI", 0.9)
+    g: dict[str, str] = {}
+    w = m.stoixeio("IfcWindow", "W1", "01", [(0, 0, 0.1, 1, 0.02, 0.12)])
+    g["w"] = w.GlobalId
+    meri: dict[str, tuple[str, str, Any, Any]] = {
+        "tz1": ("IfcPlate", "ΣΥΣΤΗΜΑ_ΤΖΑΜΙΩΝ", [(0.1, 0.1, 0.2, 0.5, 0.11, 2.2)], lastixa),
+        "tz2": ("IfcPlate", "ΣΥΣΤΗΜΑ_ΤΖΑΜΙΩΝ.001", [(0.5, 0.1, 0.2, 0.9, 0.11, 2.2)], tzami),
+        "tz3": ("IfcPlate", "ΣΥΣΤΗΜΑ_ΤΖΑΜΙΩΝ.002", [(0.9, 0.1, 0.2, 0.95, 0.11, 2.2)], None),
+        "kouti": ("IfcShadingDevice", "ΚΟΥΤΙ_ΡΟΛΟΥ", [(0, 0, 2.3, 1, 0.2, 2.5)], None),
+        "rolo": ("IfcShadingDevice", "ΡΟΛΟ", [(0.01, 0.01, 2.31, 0.99, 0.19, 2.49)], None),
+        "rolo2": ("IfcShadingDevice", "ΡΟΛΟ.001", [(0.01, 0.01, 2.31, 0.99, 0.19, 2.49)], None),
+        "odigos": ("IfcShadingDevice", "ΟΔΗΓΟΣ_2", [(0, 0, 0.1, 0.05, 0.2, 2.4)], None),
+        "fylla": ("IfcShadingDevice", "ΦΥΛΛΑΡΑΚΙ_3", [(0.06, 0.05, 1.5, 0.94, 0.06, 2.3)], None),
+    }
+    paidia = []
+    for k, (klasi, onoma, koutia, yl) in meri.items():
+        x = m.stoixeio(klasi, onoma, "01", koutia)
+        if yl is not None:
+            ifcopenshell.api.material.assign_material(m.f, products=[x], material=yl)
+        g[k] = x.GlobalId
+        paidia.append(x)
+    ifcopenshell.api.aggregate.assign_object(m.f, products=paidia, relating_object=w)
+    # τα μέρη κρατούν και δικό τους όροφο (όπως στο πραγματικό μοντέλο)· ο οδηγός σε λάθος όροφο
+    for x in paidia:
+        assert not x.ContainedInStructure  # το aggregate.assign_object τα βγάζει από τον όροφο
+        o = m.orofoi["02"] if x.GlobalId == g["odigos"] else m.orofoi["01"]
+        m.f.create_entity(
+            "IfcRelContainedInSpatialStructure",
+            GlobalId=ifcopenshell.guid.new(),
+            RelatedElements=[x],
+            RelatingStructure=o,
+        )
+    return m.grapse(tmp_path / "k.ifc"), g
+
+
+def test_koufomata(tmp_path: Path) -> None:
+    ifc, g = _montelo_koufomatos(tmp_path)
+    ap = elegxos(ifc, nimata=1)
+    k = ap.dedomena["koufomata"]
+    s = k["synolo"]
+    assert s["koufomata"] == 1 and s["yalopinakes"] == 3 and s["rola"] == 1
+    ana: dict[str, list[dict[str, Any]]] = {}
+    for e in k["evrimata"]:
+        ana.setdefault(e["eidos"], []).append(e)
+    # αδιαφανής (0,0) και χωρίς στυλ: 2 από 3 υαλοπίνακες
+    assert {e["stoixeia"][0]["global_id"] for e in ana["yalos_adiafanis"]} == {g["tz1"], g["tz3"]}
+    # διπλό ρολό
+    assert [{y["global_id"] for y in e["stoixeia"]} for e in ana["rolo_diplo"]] == [{g["rolo"], g["rolo2"]}]
+    # ο οδηγός μπαίνει στο κουτί → επικάλυψη· ρολό / φύλλα μέσα σε κουτί / οδηγό = νόμιμες εμφωλεύσεις
+    zevgi = [{y["global_id"] for y in e["stoixeia"]} for e in ana["rolo_epikalypsi"]]
+    assert {g["odigos"], g["kouti"]} in zevgi
+    assert s["nomimes_emfolefseis"] >= 2
+    # όροφος: ο οδηγός δηλώνεται στον 02 ενώ ξεκινά στα 0,10 m (όροφος 01)
+    (o,) = ana["orofos"]
+    assert [y["global_id"] for y in o["stoixeia"]] == [g["odigos"]]
+    assert o["dilomenos_orofos"] == ["02"] and o["orofos_stathmis"] == ["01"]
+    # κάλυψη του τζαμιού (0,2–2,2) από τα φύλλα που κατεβαίνουν ως 1,5 m
+    (r,) = k["koufomata"]
+    assert r["kalypsi_yalou_apo_rolo"] == pytest.approx(0.35, abs=0.01)
+    assert ap.dedomena["synolo"]["k"] == len(k["evrimata"])
+    md = ap.md_bytes.decode("utf-8")
+    assert "κ — κουφώματα" in md and "υαλοπίνακας χωρίς διαφανές υλικό" in md
+    assert len(ap.themata) == ap.dedomena["synolo"]["evrimata"] + s["evrimata"]
+    # παράμετρος: με όριο διαφάνειας 0,95 και το τζάμι 0,9 γίνεται εύρημα
+    ap2 = elegxos(ifc, par=Parametroi(kouf_diafaneia_min=0.95), nimata=1)
+    assert ap2.dedomena["koufomata"]["synolo"]["yalos_adiafanis"] == 3

@@ -14,7 +14,7 @@ from ..epikalypseis import ARXEIO, Parametroi, elegxos, grapse
 from ..epikalypseis.elegxos import ARXEIO_BCF, ARXEIO_MD
 
 ONOMA = "elegxos-epikalypseon"
-PERIGRAFI = "έλεγχος επικαλύψεων στοιχείων (διπλά, z-fighting, συγκρούσεις): αναφορά + JSON + BCF, μόνο ανάγνωση"
+PERIGRAFI = "έλεγχος επικαλύψεων (διπλά, z-fighting, συγκρούσεις, κουφώματα): αναφορά + JSON + BCF, μόνο ανάγνωση"
 
 
 def parser(sub: Any) -> argparse.ArgumentParser:
@@ -49,7 +49,8 @@ def trexe(a: argparse.Namespace) -> int:
     s = apotelesma.dedomena["synolo"]
     print(
         f"{grammena[0].name}: στοιχεία {s['stoixeia']} · α διπλά {s['a']} · β συνεπίπεδες {s['b']} · "
-        f"γ συγκρούσεις {s['g']} · εξαιρέθηκαν {s['dilomenes_sxeseis']} δηλωμένα + {s['nomimes_syndeseis']} νόμιμες · "
+        f"γ συγκρούσεις {s['g']} · κ κουφώματα {s['k']} · "
+        f"εξαιρέθηκαν {s['dilomenes_sxeseis']} δηλωμένα + {s['nomimes_syndeseis']} νόμιμες · "
         f"sha256 {hashlib.sha256(apotelesma.json_bytes).hexdigest()} → {grammena[0].parent}"
     )
-    return 1 if s["evrimata"] else 0
+    return 1 if s["evrimata"] or s["k"] else 0

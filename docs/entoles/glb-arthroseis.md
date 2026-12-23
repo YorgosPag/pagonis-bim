@@ -14,4 +14,5 @@ python -m pagonis_bim glb-arthroseis <φάκελος GLB> <μοντέλο.ifc> <
 JointType (REVOLUTE / PRISMATIC / ROLL) · AxisLocation · AxisDirection (τοπικό σύστημα) · LowerLimit · UpperLimit
 (μοίρες ή μέτρα) · DefaultValue (IfcNormalisedRatioMeasure, 0 = κλειστό) · Mode (ANOIGMA / ANAKLISI) · ParentGlobalId.
 Πολλές αρθρώσεις = λίστες ίδιου μήκους (IfcPropertyListValue). Αντικαθιστά το `Pset_PAGONIS_Katastasi` (elegxoi #477/#478).
-Εκκρεμούν: βήμα 1 (φύλλα / κουρτίνα ρολού ως χωριστοί κόμβοι: παραγωγός Claude) και κανόνας IDS.
+Τεκμηρίωση του συνόλου: `docs/psets/PAGONIS_Arthrosi.md`. Κανόνας IDS: `ids/ARTHROSEIS.ids` (A01–A06).
+Εκκρεμεί το βήμα 1 (φύλλα / κουρτίνα ρολού ως χωριστοί κόμβοι στο GLB), που είναι αλλαγή στον παραγωγό (Claude).

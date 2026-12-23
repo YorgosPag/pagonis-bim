@@ -11,6 +11,7 @@ import ifcopenshell
 import ifcopenshell.api.material
 import ifcopenshell.api.pset
 import pytest
+from shapely.geometry import Polygon
 
 from pagonis_bim.cli import main
 from pagonis_bim.meleti.paragogi import (
@@ -24,8 +25,10 @@ from pagonis_bim.meleti.paragogi import (
     diavase,
     ektelese,
     meleti_akinitou,
+    orthogonia_kommatiou,
     parametroi,
     piges_parametron,
+    synenosi_orthogonion,
 )
 from test_domatia import _xoros
 from test_symfiliosi import Mont
@@ -102,6 +105,13 @@ def _montelo() -> Mont:
     m.stoixeio("IfcBeam", "ΔΟΚΑΡΙ_1", "02", [(0, 2.9, Z + 2.5, 8, 3.1, Z + 3)])
     m.stoixeio("IfcBeam", "ΠΡΕΚΙ_1", "02", [(1.9, -0.25, Z + 2.4, 3.1, 0, Z + 2.6)])
     m.stoixeio("IfcBeam", "ΣΕΝΑΖ_1", "02", [(0, 5.9, Z + 2.5, 8, 6.1, Z + 3)])
+    # δοκός σε σχήμα Γ (ένα στοιχείο, ένα κομμάτι) και δοκός δύο μακρινών κομματιών: όχι το κουτί τους
+    m.stoixeio("IfcBeam", "ΕΣΩΤ_ΔΟΚΑΡΙΑ_Γ", "02", [(1, 1, Z + 2.5, 4, 1.2, Z + 3), (1, 1.2, Z + 2.5, 1.2, 2.5, Z + 3)])
+    m.stoixeio(
+        "IfcBeam", "ΕΣΩΤ_ΔΟΚΑΡΙΑ_ΔΥΟ", "02", [(6, 1, Z + 2.5, 7.5, 1.2, Z + 3), (6, 4.5, Z + 2.5, 7.5, 4.7, Z + 3)]
+    )
+    # δοκός του γείτονα: μπαίνει μόνο 0,05 μ. στο περιθώριο ⇒ θραύσμα, δεν σχεδιάζεται
+    m.stoixeio("IfcBeam", "ΔΟΚΑΡΙ_ΓΕΙΤΟΝΑ", "02", [(8.25, 2, Z + 2.5, 12, 2.2, Z + 3)])
     m.stoixeio("IfcSlab", "ΠΛΑΚΑ_ΕΞΩΣΤΗ_2_01", "02", [(0, -1.5, Z - 0.2, 4, -0.25, Z)])
     m.stoixeio("IfcRailing", "ΤΖΑΜΙ_2_01", "02", [(0, -1.5, Z, 4, -1.45, Z + 1)])
     etics = m.stoixeio("IfcCovering", "ETICS_ΝΟΤΙΟ", "02", [(0, -0.35, Z, 8, -0.25, Z + 3)])
@@ -208,7 +218,14 @@ def test_exostis_dokoi_koufomata(dedomena: dict[str, Any]) -> None:
     assert dedomena["balc"] == [0.0, -150.0, 400.0, -25.0]
     assert len(dedomena["parapets"]) == 1
     assert len(dedomena["etics"]) == 1
-    assert dedomena["beams"] == [[0.0, 290.0, 800.0, 310.0]]  # χωρίς ΣΕΝΑΖ και ΠΡΕΚΙ
+    # χωρίς ΣΕΝΑΖ και ΠΡΕΚΙ· Γ ⇒ δύο ορθογώνια· δύο κομμάτια ⇒ δύο ορθογώνια· χωρίς το θραύσμα του γείτονα
+    assert dedomena["beams"] == [
+        [0.0, 290.0, 800.0, 310.0],
+        [100.0, 100.0, 400.0, 120.0],
+        [100.0, 120.0, 120.0, 250.0],
+        [600.0, 100.0, 750.0, 120.0],
+        [600.0, 450.0, 750.0, 470.0],
+    ]
     assert len(dedomena["anoigmata"]) == 1
     a = dedomena["anoigmata"][0]
     assert a["code"] == "ΜΠΑΛΚΟΝΟΠΟΡΤΑ_1" and a["hl"] == 240
@@ -226,6 +243,26 @@ def test_exoporta_geitona_den_mpainei(dedomena: dict[str, Any]) -> None:
     kodikoi = {a["code"] for a in dedomena["anoigmata"]}
     assert "ΕΞΩΠΟΡΤΑ_ΓΕΙΤΟΝΑ" not in kodikoi
     assert all("ΕΞΩΠΟΡΤΑ_ΓΕΙΤΟΝΑ" not in k[2] for k in dedomena["koufwmata"])
+
+
+def test_dokoi_orthogonia() -> None:
+    g = Polygon([(0, 0), (3, 0), (3, 0.2), (0.2, 0.2), (0.2, 2), (0, 2)])
+    r = orthogonia_kommatiou(g, 0.02)
+    assert sum((b[2] - b[0]) * (b[3] - b[1]) for b in r) == pytest.approx(g.area)
+    assert orthogonia_kommatiou(Polygon([(0, 0), (2, 0), (2, 1), (0, 1)]), 0.02) == [(0, 0, 2, 1)]
+    # ίδια ζώνη, κοινή ακμή ⇒ ένα· ορθογώνιο μέσα σε άλλο ⇒ φεύγει
+    assert synenosi_orthogonion([(0, 0, 1, 0.2), (1, 0, 3, 0.2), (0.5, 0.05, 0.8, 0.15)], 0.01) == [(0, 0, 3, 0.2)]
+
+
+def test_kamia_dokos_pano_apo_orio(ifc: Path) -> None:
+    """Καμία «δοκός» της σελίδας πάνω από το παραμετρικό όριο εμβαδού· με μικρότερο όριο ⇒ «Λείπει»."""
+    par = parametroi()
+    d = meleti_akinitou(diavase(ifcopenshell.open(str(ifc)), par), AK, par).dedomena
+    orio = par["megisto_emvado_dokou_m2"] * 1e4
+    assert all((b[2] - b[0]) * (b[3] - b[1]) <= orio for b in d["beams"])
+    par2 = parametroi({"megisto_emvado_dokou_m2": 1.0})
+    ml = meleti_akinitou(diavase(ifcopenshell.open(str(ifc)), par2), AK, par2)
+    assert any("megisto_emvado_dokou_m2" in x for x in ml.elleipsi)
 
 
 def test_anikei_sto_akinito() -> None:

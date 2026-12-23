@@ -154,6 +154,33 @@
       "pigi": "kat_meletis.py REC (331–449), SOCKS (516–520), νερά (542–549): τα σύμβολα δίπλα στα έπιπλα του A-DI-2.03· το πρόθεμα του ονόματος του επίπλου διαλέγει τα σύμβολα, το ypsos είναι κλειδί του hm.ypsh"
     }
   },
+  "metopa": {
+    "perigrafi": "Μέτωπα επιπλων (φύλλα, συρτάρια, πόρτες συσκευών) ανά πρόθεμα ονόματος επίπλου (kat_meletis.py _met, γρ. 182–237· απογραφή §3). t: door (τόξο φύλλου), drawer / flap (ορθογώνιο έλξης pull), slide (χωρίς ζώνη). kommatia: ίσα κομμάτια· platos_fyllou: κομμάτια ανά πλάτος· perithorio: εσοχή στις άκρες· y: ύψη (εκ.), αρνητικό = από το πάνω μέρος του επίπλου.",
+    "anoxi_cm2": {"timi": 4.0, "pigi": "kat_meletis.py MET_ELEGXOS (γρ. 273–283): τομή ζώνης ανοίγματος × έπιπλο > 4 εκ.² → ΠΡΟΣΟΧΗ"},
+    "ana_epiplo": {
+      "timi": {
+        "ΚΟΥΖ_ΓΩΝΙΑ": [{"t": "door", "kommatia": 1, "y": [10, 82]}],
+        "ΚΟΥΖ_ΝΕΡΟΧΥΤΗΣ": [{"t": "door", "kommatia": 2, "y": [10, 82]}],
+        "ΚΟΥΖ_ΠΛΥΝΤΗΡΙΟ_ΠΙΑΤΩΝ": [{"t": "flap", "kommatia": 1, "y": [22, 82], "pull": 60}],
+        "ΚΟΥΖ_ΕΣΤΙΕΣ_ΦΟΥΡΝΟΣ": [{"t": "flap", "kommatia": 1, "y": [32, 82], "pull": 50}],
+        "ΚΟΥΖ_ΠΑΓΚΟΣ_ΕΡΓΑΣΙΑΣ": [
+          {"t": "drawer", "kommatia": 1, "y": [10, 28], "pull": 50},
+          {"t": "drawer", "kommatia": 1, "y": [30, 55], "pull": 50},
+          {"t": "drawer", "kommatia": 1, "y": [57, 82], "pull": 50}
+        ],
+        "ΨΥΓΕΙΟ": [{"t": "door", "kommatia": 1, "mentesedes": 1, "y": [2, 198]}],
+        "ΠΑΝΩ_ΝΤΟΥΛΑΠΙ": [{"t": "door", "platos_fyllou": 30, "y": [147, 213], "up": true}],
+        "ΝΙΠΤΗΡΑΣ": [{"t": "drawer", "kommatia": 1, "y": [45, 80], "pull": 35}],
+        "ΠΛΥΝΤΗΡΙΟ_SLIM": [{"t": "door", "kommatia": 1, "perithorio": 8, "y": [18, 62]}],
+        "ΚΟΜΟΔΙΝΟ": [{"t": "drawer", "kommatia": 1, "perithorio": 2, "y": [36, 52], "pull": 30}],
+        "ΕΠΙΠΛΟ_TV": [{"t": "drawer", "kommatia": 3, "perithorio": 1, "y": [8, 38], "pull": 35}],
+        "ΝΤΟΥΛΑΠΑ_ΑΝΟΙΓΟΜΕΝΗ": [{"t": "door", "platos_fyllou": "genika.platos_fyllou_ntoulapas_cm", "y": [2, -3]}],
+        "ΝΤΟΥΛΑΠΑ_ΣΥΡΟΜΕΝΗ": [{"t": "slide", "kommatia": 2, "y": [2, -3]}],
+        "ΝΤΟΥΛΑΠΑ_ΕΙΣΟΔΟΥ": [{"t": "slide", "kommatia": 2, "y": [2, -3]}]
+      },
+      "pigi": "kat_meletis.py _met (γρ. 198–237): διατάξεις και ύψη ενδεικτικά, οριστικά από τον κατασκευαστή· η έλξη 50–60 στην κουζίνα είναι πρακτική μεγάλων γραφείων (χωρίς πρότυπο)"
+    }
+  },
   "krisimes_apostaseis": {
     "perigrafi": "Ελάχιστες αποστάσεις ανά ζεύγος (CRIT, kat_meletis.py γρ. 495–505)· πράσινο όταν τιμή ≥ ελάχιστο − anoxi.",
     "anoxi_cm": {"timi": 0.5, "pigi": "kat_meletis.py CRIT: v ≥ mn − 0,5"},
@@ -163,7 +190,8 @@
     "diadromos_kouzinas": {"timi": 90, "pigi": "NKBA / DIN 18011"},
     "trapezi_toixos": {"timi": 75, "pigi": "DIN 18011"},
     "diavasi": {"timi": 70, "pigi": "kat_meletis.py CRIT (χωρίς πρότυπο)"},
-    "kanapes_tv_epi_diagwnio": {"timi": 3, "pigi": "kat_meletis.py CRIT: ενδεικτικό ≈ 3 × διαγώνιος, όχι έλεγχος"}
+    "kanapes_tv_epi_diagwnio": {"timi": 3, "pigi": "kat_meletis.py CRIT: ενδεικτικό ≈ 3 × διαγώνιος, όχι έλεγχος"},
+    "diplo_krevati_apo_platos_cm": {"timi": 140, "pigi": "χωρίς πηγή: από αυτό το πλάτος το κρεβάτι θέλει ελεύθερη πλευρά και από τις δύο μεριές (DIN 18011)"}
   },
   "diadromes": {
     "simeia_prosvasis": {

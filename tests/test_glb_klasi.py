@@ -87,6 +87,7 @@ def _fakelos(riza: Path, g: dict[str, str]) -> Path:
         (d / f"montelo_3d_{fk}.js").write_text("παλιό", encoding="utf-8")
     index = {
         "v": 1,
+        "pigi": {"eggrafo": "e", "xronos": "x", "allages_prin": 0},
         "orofoi": [
             {"id": "0", "bytes": 1, "sha256": "x"},
             {"id": "st", "bytes": 1, "sha256": "x"},
@@ -160,6 +161,7 @@ def test_perityligma_index_kai_antigrafa(periptosi: tuple[Path, Path, dict[str, 
     assert js[1] == f'ELEGXOI3D.orofos("0","{sha}","{base64.b64encode(data).decode("ascii")}");'
     index = json.loads((exo / "montelo_3d_index.json").read_text(encoding="utf-8"))
     assert index["orofoi"][0] == {"id": "0", "bytes": len(data), "sha256": sha}
+    assert index["pigi"]["sha256"] == hashlib.sha256(ifc.read_bytes()).hexdigest()  # GLB-SHA-01 (#334)
     assert (exo / "montelo_3d_index.js").read_text(encoding="utf-8").startswith("ELEGXOI3D.index({")
     assert (exo / "montelo_3d_anafora.txt").read_text(encoding="utf-8") == "αναφορά παραγωγού\n"
     assert not (exo / "_raw_montelo_3d_0.glb").exists()

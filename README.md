@@ -424,20 +424,20 @@ UTC, μέγεθος, sha256, αντίγραφο **εκτός git** και στι
 - **Όριο κάλυψης 85%** (`pyproject.toml`): μετρημένο **90,4%** στο CI χωρίς Blender (16/12/2026). Τα ~5 μονάδες περιθώριο
   καλύπτουν τον κώδικα που τρέχει μόνο μέσα στο `blender -b` και τις διαφορές Windows/Linux· ένα νέο αδοκίμαστο module
   ~40 εντολών αρκεί για να ρίξει την κάλυψη κάτω από το όριο. Ανεβαίνει (ποτέ δεν κατεβαίνει) όταν κλείσουν τα κενά.
-- **Ειδοποίηση Telegram:** το κοινό action του `pagonis-elegxoi` (`.github/actions/telegram-egkrisi`) καρφωμένο σε SHA —
-  καμία πια αντιγραφή scripts με md5 εδώ. Προϋπόθεση: στο `pagonis-elegxoi`, Settings → Actions → General → Access →
-  «Accessible from repositories owned by the user».
-- **Πύλη ελέγχου (ΠΥΛΗ-01):** merge μόνο με την ετικέτα `elegxthike-claude` (εκτός `kanonas/…`)· νέο commit ⇒ η ετικέτα
-  φεύγει (`akyrosi-elegxou.yml`). **Νέο repository → πρώτα τα 2 Secrets** (`TELEGRAM_EGKRISI_TOKEN` /
-  `TELEGRAM_EGKRISI_CHAT_ID`), αλλιώς η `eidopoiisi-telegram` βγαίνει κόκκινη — ποτέ σιωπηλή παράλειψη.
+- **Ειδοποίηση Telegram και πύλη (ΠΥΛΗ-Γ, YorgosPag/pagonis-elegxoi#436):** κανένα workflow με `pull_request_target`
+  (σε δημόσιο repository το GitHub δεν το τρέχει). Το bot του γραφείου (`scripts/pyli_g.mjs` του `pagonis-elegxoi`, κάθε
+  60″) στέλνει το «🔔 Έγκριση PR» και το «✅ Ελέγχθηκε — έτοιμο για έγκριση», βγάζει την `elegxthike-claude` σε νέο commit
+  και βάζει στο head το status **`dekto-syntonisti`**: `success` **μόνο** με ΔΕΚΤΟ του Claude για το ίδιο sha.
+- **Πύλη ελέγχου (ΠΥΛΗ-01):** merge μόνο με την ετικέτα `elegxthike-claude` (εκτός `kanonas/…`) **και** `dekto-syntonisti`
+  πράσινο (required στο ruleset του `main`).
 - **Εξαίρεση κατά διαδρομή (ΠΥΛΗ-02):** χωρίς έλεγχο Claude μόνο κλάδος `kanonas/…` **ΚΑΙ** όλα τα αρχεία του PR (και τα παλιά ονόματα στις μετονομασίες) κάτω από `mitroo/`· άγνωστη / ελλιπής λίστα ⇒ έλεγχος.
 
-## Προστασία του `main` (ΠΡΟΤΑΣΗ — δεν εφαρμόζεται)
-Το GitHub **δεν** επιτρέπει προστασία κλάδου ούτε rulesets σε ιδιωτικό repository χωρίς **GitHub Pro** (απάντηση API 403,
-16/12/2026). Έτοιμο ruleset στο `.github/ruleset-main.json` (απαιτούμενοι έλεγχοι gitleaks, montela, ruff, pytest, syntaxi·
-χωρίς force push, χωρίς διαγραφή). Αν αποφασιστεί Pro:
-`gh api --method POST repos/YorgosPag/pagonis-bim/rulesets --input .github/ruleset-main.json`.
-Ως τότε φυλάει μόνο το bot: merge **μόνο** με πράσινους ελέγχους και μόνο του sha που είδε ο Γιώργος (`--match-head-commit`).
+## Προστασία του `main` (ruleset)
+Από 20/12/2026 το repository είναι δημόσιο, άρα τα rulesets ισχύουν χωρίς GitHub Pro. Έτοιμο ruleset στο
+`.github/ruleset-main.json`: απαιτούμενοι έλεγχοι gitleaks, montela, ruff, pytest, syntaxi **και `dekto-syntonisti`**
+(ΠΥΛΗ-Γ)· χωρίς force push, χωρίς διαγραφή, χωρίς παράκαμψη. Το ενεργοποιεί **μόνο ο Γιώργος** (κλικ στο PR της ΠΥΛΗ-Γ, ή
+`gh api --method POST repos/YorgosPag/pagonis-bim/rulesets --input .github/ruleset-main.json`).
+Το bot κάνει merge **μόνο** με πράσινους ελέγχους και μόνο του sha που είδε ο Γιώργος (`--match-head-commit`).
 
 ## Αντίγραφα ασφαλείας (3-2-1)
 ```

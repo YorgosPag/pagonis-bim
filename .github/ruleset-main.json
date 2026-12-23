@@ -1,5 +1,5 @@
 {
-  "name": "main - ROI-01 (BLD-07)",
+  "name": "main - ROI-01 (BLD-07) + ΠΥΛΗ-Γ",
   "target": "branch",
   "enforcement": "active",
   "conditions": {
@@ -22,7 +22,8 @@
           {"context": "montela", "integration_id": 15368},
           {"context": "ruff", "integration_id": 15368},
           {"context": "pytest", "integration_id": 15368},
-          {"context": "syntaxi", "integration_id": 15368}
+          {"context": "syntaxi", "integration_id": 15368},
+          {"context": "dekto-syntonisti"}
         ]
       }
     }

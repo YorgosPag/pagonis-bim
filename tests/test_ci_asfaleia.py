@@ -8,7 +8,6 @@ from pathlib import Path
 
 RIZA = Path(__file__).resolve().parents[1]
 WORKFLOWS = RIZA / ".github" / "workflows"
-TELEGRAM_YML = WORKFLOWS / "telegram-egkrisi.yml"
 PR_YML = WORKFLOWS / "elegxoi-pr.yml"
 SHA = re.compile(r"^[0-9a-f]{40}$")
 
@@ -21,65 +20,18 @@ def _uses(yml: Path) -> list[str]:
     return [g.strip() for g in yml.read_text(encoding="utf-8").splitlines() if re.match(r"^\s+(- )?uses: ", g)]
 
 
-def test_telegram_workflow_den_trexei_kodika_tou_pr():
-    """Εκεί ζει το κλειδί του bot: ορισμός από το main, ΚΑΝΕΝΑ checkout, δεδομένα PR μόνο ως inputs (το action τα
-    περνά στο script μόνο μέσω env — το ελέγχει τεστ στο pagonis-elegxoi)."""
-    k = _kodikas(TELEGRAM_YML)
-    assert re.search(r"^ {2}pull_request_target:$", k, re.M)
-    assert not re.search(r"^ {2}pull_request:$", k, re.M)
-    assert "actions/checkout" not in k, "κανένα checkout: τρέχει μόνο ο κώδικας του pagonis-elegxoi στο SHA"
-    assert not re.search(r"^\s+ref:", k, re.M)
-    assert not re.search(r"^\s+(- )?run:", k, re.M), "καμία εντολή shell εδώ: όλα μέσα στο κοινό action"
-
-
-def test_telegram_apo_to_koino_action_se_sha():
-    """Μία πηγή (BLD-07): το action του pagonis-elegxoi, καρφωμένο σε SHA 40 ψηφίων — όχι κλάδος, όχι ετικέτα."""
-    uses = _uses(TELEGRAM_YML)
-    assert len(uses) == 1, uses
-    m = re.match(
-        r"- uses: YorgosPag/pagonis-elegxoi/\.github/actions/telegram-egkrisi@(\S+) # pagonis-elegxoi (\w+)", uses[0]
-    )
-    assert m and SHA.match(m.group(1)) and m.group(1).startswith(m.group(2)), uses[0]
+def test_kanena_pull_request_target():
+    """ΠΥΛΗ-Γ (YorgosPag/pagonis-elegxoi#436): σε δημόσιο repository το GitHub δεν τρέχει pull_request_target
+    (startup_failure). Ειδοποίηση Telegram και αφαίρεση της elegxthike-claude σε νέο commit
+    τα κάνει το bot του γραφείου (scripts/pyli_g.mjs του pagonis-elegxoi)·
+    κανένα workflow δεν τα ξαναπιάνει, και κανένα δεν κρατά το κλειδί του bot."""
+    for yml in sorted(WORKFLOWS.glob("*.yml")):
+        k = _kodikas(yml)
+        assert "pull_request_target" not in k, yml.name
+        assert "TELEGRAM_EGKRISI" not in k, yml.name
+    assert not (WORKFLOWS / "telegram-egkrisi.yml").exists()
+    assert not (WORKFLOWS / "akyrosi-elegxou.yml").exists()
     assert not (RIZA / "scripts" / "telegram").exists(), "το παλιό αντίγραφο των scripts δεν επιστρέφει"
-
-
-def test_telegram_labeled_mono_gia_elegxthike_claude_ena_ena():
-    """ΠΥΛΗ-05 (ίδιο με το telegram-egkrisi.yml του pagonis-elegxoi): γεγονός «labeled»· runner μόνο για την ετικέτα
-    elegxthike-claude· δύο «labeled» του ίδιου PR ένα-ένα (το δεύτερο βρίσκει το ίχνος του πρώτου), χωρίς ακύρωση."""
-    k = _kodikas(TELEGRAM_YML)
-    assert re.search(r"^ {4}types: \[opened, reopened, ready_for_review, labeled\]$", k, re.M)
-    assert (
-        "    if: github.event.pull_request.draft == false && (github.event.action != 'labeled' || "
-        "github.event.label.name == 'elegxthike-claude')\n" in k
-    )
-    assert re.search(
-        r"^ {4}concurrency:\n"
-        r" {6}group: telegram-egkrisi-\$\{\{ github\.event\.action == 'labeled' && github\.event\.pull_request\.number"
-        r" \|\| github\.run_id \}\}\n"
-        r" {6}cancel-in-progress: false$",
-        k,
-        re.M,
-    )
-
-
-def test_akyrosi_elegxou_claude_se_neo_commit():
-    """ΠΥΛΗ-01 σημ. 3: νέο commit ⇒ φεύγει η ετικέτα elegxthike-claude· μόνο αυτό — κανένα action, κανένας κώδικας."""
-    k = _kodikas(WORKFLOWS / "akyrosi-elegxou.yml")
-    assert re.search(r"^ {2}pull_request_target:\n {4}types: \[synchronize\]$", k, re.M), "ορισμός από το main"
-    assert not re.search(r"^ {2}pull_request:$", k, re.M)
-    assert "uses:" not in k, "κανένα action, κανένα checkout"
-    assert "if: contains(github.event.pull_request.labels.*.name, 'elegxthike-claude')" in k
-    assert [e.strip() for e in _entoles_shell(k)] == [
-        'gh pr edit "$PR_NUMBER" -R "$GITHUB_REPOSITORY" --remove-label elegxthike-claude'
-    ], "μία εντολή: μόνο αφαίρεση της ετικέτας"
-    assert re.search(r"^permissions:\n {2}pull-requests: write\n {2}issues: write\n", k, re.M)
-
-
-def test_onoma_ergasias_telegram():
-    """Το όνομα που εξαιρεί το bot από τη σύνοψη των ελέγχων (ERGASIA_TELEGRAM στο pagonis-elegxoi)."""
-    assert re.search(
-        r"^  eidopoiisi-telegram:\n(?:.*\n)*?    name: eidopoiisi-telegram$", TELEGRAM_YML.read_text("utf-8"), re.M
-    )
 
 
 def test_kathe_action_karfomeno_se_sha_me_sxolio_ekdosis():
@@ -149,7 +101,7 @@ def test_orio_kalypsis_dilomeno():
 
 
 def test_protasi_ruleset_main():
-    """Η πρόταση προστασίας του main (θέλει GitHub Pro): οι απαιτούμενοι έλεγχοι υπάρχουν ως εργασίες, χωρίς παράκαμψη,
+    """Το ruleset του main: οι απαιτούμενοι έλεγχοι υπάρχουν ως εργασίες, χωρίς παράκαμψη,
     χωρίς force push, χωρίς διαγραφή."""
     import json
 
@@ -158,9 +110,16 @@ def test_protasi_ruleset_main():
     assert {"deletion", "non_fast_forward", "required_status_checks"} <= set(kanones)
     assert r["bypass_actors"] == [] and r["enforcement"] == "active"
     elegxoi = {c["context"] for c in kanones["required_status_checks"]["parameters"]["required_status_checks"]}
-    assert elegxoi == {"gitleaks", "montela", "ruff", "pytest", "syntaxi"}
+    assert elegxoi == {"gitleaks", "montela", "ruff", "pytest", "syntaxi", "dekto-syntonisti"}
     ergasies = set(re.findall(r"^ {4}name: (\S+)$", PR_YML.read_text(encoding="utf-8"), re.M))
-    assert elegxoi <= ergasies
+    assert elegxoi - {"dekto-syntonisti"} <= ergasies
+    # ΠΥΛΗ-Γ: το status το βάζει το bot (όχι εργασία του CI) και είναι success ΜΟΝΟ με ΔΕΚΤΟ συντονιστή στο ίδιο head
+    (dekto,) = [
+        c
+        for c in kanones["required_status_checks"]["parameters"]["required_status_checks"]
+        if c["context"] == "dekto-syntonisti"
+    ]
+    assert "integration_id" not in dekto
 
 
 def test_eidopoiisi_syntonisti_mono_me_gegonos():

@@ -1,7 +1,8 @@
 """Κοινός έλεγχος φέροντος για κάθε εντολή αλλαγής του IFC (ΔΙΑΓ-01, ΜΕΤ-01): φέροντα ⇒ μόνο αίτημα προς Γιώργο.
 
 Το `par` έχει τα κλειδιά `aporriptomenes_klaseis`, `epitrepomenes_klaseis`, `lexeis_feronta`
-(ΠΑΡ-01: κάθε εντολή έχει τα δικά της)."""
+(ΠΑΡ-01: κάθε εντολή έχει τα δικά της). Προαιρετικό `amfivolo_koufomata` (προεπιλογή true)
+κάνει τον τοίχο με κουφώματα αμφίβολο· η μετακίνηση το βάζει false γιατί τα κουφώματα ακολουθούν."""
 
 from __future__ import annotations
 
@@ -48,7 +49,9 @@ def logos_aporripsis(el: Any, par: dict[str, Any]) -> str | None:
     ]
     if any(lex in t for lex in par["lexeis_feronta"] for t in (ονομα, *ομαδες)):
         return "ΑΜΦΙΒΟΛΟ: ένδειξη φέροντος στο όνομα ή στην ομάδα"
-    if any(getattr(o, "HasFillings", None) for r in (el.HasOpenings or ()) for o in (r.RelatedOpeningElement,)):
+    if par.get("amfivolo_koufomata", True) and any(
+        getattr(o, "HasFillings", None) for r in (el.HasOpenings or ()) for o in (r.RelatedOpeningElement,)
+    ):
         return "ΑΜΦΙΒΟΛΟ: έχει κουφώματα στις οπές του"
     if getattr(el, "IsDecomposedBy", None):
         return "ΑΜΦΙΒΟΛΟ: έχει υποστοιχεία"

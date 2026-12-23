@@ -129,6 +129,9 @@ def test_feron_kai_enosi_kai_agnosto_den_agizontai(tmp_path: Path) -> None:
 def test_toixos_me_enosi_menei_kai_i_porta_akolouthei_ton_toixo_choris_enosi(tmp_path: Path) -> None:
     ifc, g = _ifc(tmp_path)
     f = ifcopenshell.open(str(ifc))
+    # η πόρτα και το άνοιγμα με τοποθέτηση ΣΧΕΤΙΚΗ με τον τοίχο (ο τοίχος είναι στην αρχή, άρα ίδιες συντεταγμένες)
+    for k in ("porta", "anoigma"):
+        f.by_guid(g[k]).ObjectPlacement.PlacementRelTo = f.by_guid(g["toixos"]).ObjectPlacement
     # αφαιρούμε την ένωση ώστε ο τοίχος να είναι επιτρεπτός: η πόρτα και το άνοιγμα πρέπει να ακολουθήσουν
     for r in f.by_type("IfcRelConnectsPathElements"):
         f.remove(r)

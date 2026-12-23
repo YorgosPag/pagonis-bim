@@ -83,6 +83,14 @@ def _filoxenoumena(el: Any) -> list[Any]:
     return out
 
 
+def _vathos(el: Any) -> int:
+    """Πόσες τοποθετήσεις-γονείς έχει το στοιχείο (PlacementRelTo)."""
+    n, pl = 0, el.ObjectPlacement
+    while pl is not None and getattr(pl, "PlacementRelTo", None) is not None:
+        n, pl = n + 1, pl.PlacementRelTo
+    return n
+
+
 def _enoseis(el: Any) -> list[str]:
     return [
         str(r.RelatedElement.GlobalId if r.RelatingElement == el else r.RelatingElement.GlobalId)
@@ -136,7 +144,9 @@ def efarmose(
             aitia.setdefault(a.guid, []).append(a.thema_id)
         for k in _filoxenoumena(el):  # τα φιλοξενούμενα ακολουθούν το ίδιο διάνυσμα
             anamenomeni.setdefault(str(k.GlobalId), v)
-    for g, v in sorted(anamenomeni.items()):
+    # γονείς πρώτα: η τοποθέτηση μπορεί να είναι σχετική με τον τοίχο (PlacementRelTo), οπότε η μετακίνηση του γονέα
+    # μετακινεί ήδη τα παιδιά· η ρητή απόλυτη μήτρα του παιδιού μετά τη διορθώνει, ανεξάρτητα από τη σειρά των GUID.
+    for g, v in sorted(anamenomeni.items(), key=lambda kv: (_vathos(f.by_guid(kv[0])), kv[0])):
         el = f.by_guid(g)
         m = prin[g].copy()
         m[:3, 3] += v

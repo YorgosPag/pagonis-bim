@@ -696,7 +696,8 @@ def ektelese(
 ) -> Apotelesma:
     """Διαβάζει το IFC (μόνο ανάγνωση) και γράφει ένα JSON ανά ακίνητο + `anafora_meletis.json` + `ANAFORA.md`.
 
-    Με ``kanones`` (``kanones.diavase()``) προστίθεται η αυτόματη επίπλωση (φάση 2β, ``topothetisi``).
+    Με ``kanones`` (``kanones.diavase()``) προστίθεται η αυτόματη επίπλωση (φάση 2β, ``topothetisi``)
+    και τα σύμβολα Η/Μ, υδραυλικών και κλιματισμού (φάση 2γ, ``symvola``).
     """
     import ifcopenshell
 
@@ -713,6 +714,7 @@ def ektelese(
     pigi = {"arxeio": ifc.name, "sha256": sha}
     meletes = [meleti_akinitou(m, k, par, protypo=protypo, pigi=pigi, hmeromhnia=hmeromhnia) for k in kodikoi]
     if kanones is not None:
+        from . import symvola
         from .topothetisi import efarmose
 
         xoris = par["keimena"]["xoris_epiplosi"]
@@ -721,6 +723,7 @@ def ektelese(
             d["res"] = [r for r in d["res"] if r[1] != xoris]
             d["apofash"] = [a for a in d["apofash"] if a != xoris]
             efarmose(d, kanones, float(par["plaisio"]["ana_metro"]))
+            symvola.efarmose(d, kanones, float(par["plaisio"]["ana_metro"]))
     fakelos.mkdir(parents=True, exist_ok=True)
     arxeia = []
     for ml in meletes:
@@ -743,6 +746,7 @@ def ektelese(
                 "toixoi": len(ml.dedomena["walls"]),
                 "anoigmata": len(ml.dedomena["anoigmata"]),
                 "epipla": len(ml.dedomena["epipla"]),
+                "symvola": len(ml.dedomena.get("symvola", [])),
                 "elleipsi": ml.elleipsi,
             }
             for ml in meletes

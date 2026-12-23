@@ -146,6 +146,17 @@ def grapse(ifc: Path, ifc_exodos: Path, anafora: Path | None = None, anoxi: floa
     if anoxi <= 0:
         raise ValueError("η ανοχή πρέπει να είναι θετική (μέτρα)")
     ap = Apotelesma(ifc_sha256=_sha256(ifc))
+    ap.oria, ap.eurimata = dimiourgise_oria(f, anoxi)
+    f.write(str(ifc_exodos))
+    if anafora is not None:
+        anafora.write_text(json.dumps(ap.anafora(), ensure_ascii=False, indent=2), encoding="utf-8")
+    return ap
+
+
+def dimiourgise_oria(f: Any, anoxi: float = ANOXI_M) -> tuple[list[dict[str, str]], list[str]]:
+    """Γράφει στο ανοιχτό `f` τα όρια 1ου επιπέδου όλων των χώρων· (εγγραφές, ευρήματα). Κοινό με τη μετακίνηση."""
+    oria: list[dict[str, str]] = []
+    eurimata: list[str] = []
     xoroi: list[Any] = sorted(f.by_type("IfcSpace"), key=lambda s: str(s.GlobalId))
     sx = _sxhmata(f, xoroi, kato=True)
     stoixeia = [e for k in KLASEIS for e in f.by_type(k) if getattr(e, "Representation", None) is not None]
@@ -160,19 +171,14 @@ def grapse(ifc: Path, ifc_exodos: Path, anafora: Path | None = None, anoxi: floa
             ektos = _einai_ektos(x.ifxos)
             ep = "NOTDEFINED" if ektos is None else ("EXTERNAL" if ektos else "INTERNAL")
             if ektos is None:
-                ap.eurimata.append(
-                    f"XOR-ORIO-ADIORISTO: {x.ifxos.GlobalId} χωρίς IsExternal (χώρος {sp.ifxos.GlobalId})"
-                )
+                eurimata.append(f"XOR-ORIO-ADIORISTO: {x.ifxos.GlobalId} χωρίς IsExternal (χώρος {sp.ifxos.GlobalId})")
             _rel(f, sp.ifxos, x.ifxos, "PHYSICAL", ep)
-            ap.oria.append(_eggrafi(sp.ifxos, x.ifxos, "PHYSICAL", ep))
-    ap.oria.extend(_eikonika(f, xoroi, sx, toixoi, anoxi))
+            oria.append(_eggrafi(sp.ifxos, x.ifxos, "PHYSICAL", ep))
+    oria.extend(_eikonika(f, xoroi, sx, toixoi, anoxi))
     for s in xoroi:
         if s.id() not in sx:
-            ap.eurimata.append(f"XOR-ORIO-ΧΩΡΙΣ-ΓΕΩΜΕΤΡΙΑ: IfcSpace {s.GlobalId} χωρίς κάτω όψη· χωρίς όριο")
-    f.write(str(ifc_exodos))
-    if anafora is not None:
-        anafora.write_text(json.dumps(ap.anafora(), ensure_ascii=False, indent=2), encoding="utf-8")
-    return ap
+            eurimata.append(f"XOR-ORIO-ΧΩΡΙΣ-ΓΕΩΜΕΤΡΙΑ: IfcSpace {s.GlobalId} χωρίς κάτω όψη· χωρίς όριο")
+    return oria, eurimata
 
 
 def _eggrafi(sp: Any, el: Any | None, fysiko: str, ep: str) -> dict[str, str]:

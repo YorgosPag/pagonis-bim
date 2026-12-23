@@ -11,12 +11,13 @@ from typing import Any
 
 import ifcopenshell
 
+from ..meleti import kanones as kn
 from ..meleti.paragogi import ARXEIO_ANAFORAS, ektelese, parametroi
 from .domatia import elegxos_exodou
 
 ONOMA = "meleti-akiniton"
 PERIGRAFI = (
-    "κάτοψη μελέτης (JSON της σελίδας meleti.html) για κάθε ακίνητο του IFC, χωρίς έπιπλα και Η/Μ ακόμη,"
+    "κάτοψη μελέτης (JSON της σελίδας meleti.html) για κάθε ακίνητο του IFC, προαιρετικά με αυτόματη επίπλωση,"
     " με αναφορά ελλείψεων και σύγκριση με χειροποίητη μελέτη (ΜΕΛ-ΟΛΑ)· το IFC δεν αλλάζει"
 )
 # μπλοκ του έργου που έρχονται από το πρότυπο (εκτός git): εταιρεία, θέση, ΕΡΓΟ, υλικά
@@ -39,6 +40,14 @@ def parser(sub: Any) -> argparse.ArgumentParser:
     p.add_argument("--sygkrisi", default=None, help="χειροποίητη μελέτη <ακίνητο>.json για σύγκριση (μόνο ανάγνωση)")
     p.add_argument("--akinito", action="append", default=None, help="μόνο αυτό το ακίνητο (επαναλαμβάνεται)")
     p.add_argument("--hmeromhnia", default=None, help="ημερομηνία έκδοσης (προεπιλογή: σήμερα, ΗΗ/ΜΜ/ΕΕΕΕ)")
+    p.add_argument(
+        "--epiplosi",
+        action="store_true",
+        help="αυτόματη τοποθέτηση επίπλων ανά τύπο δωματίου (κανόνες kanones_domation.json)· «προς έλεγχο»",
+    )
+    p.add_argument(
+        "--kanones", default=None, help="JSON με αλλαγές στους κανόνες δωματίων (ΠΑΡ-01)· μαζί με --epiplosi"
+    )
     p.add_argument("--nimata", type=int, default=None, help="νήματα τριγωνισμού (προεπιλογή: όλοι οι πυρήνες)")
     return p
 
@@ -74,6 +83,7 @@ def trexe(a: argparse.Namespace) -> int:
             akinita=a.akinito,
             hmeromhnia=hm,
             nimata=a.nimata,
+            kanones=kn.diavase(Path(a.kanones) if a.kanones else None) if a.epiplosi else None,
         )
     except (OSError, ValueError, RuntimeError, ifcopenshell.Error) as e:
         print(f"✗ {e}", file=sys.stderr)
@@ -81,7 +91,7 @@ def trexe(a: argparse.Namespace) -> int:
     for x in ap.anafora["akinita"]:
         print(
             f"{x['kodikos']}: όροφος {x['orofos']}, {x['domatia']} δωμάτια, {x['toixoi']} τοίχοι,"
-            f" {x['anoigmata']} ανοίγματα, {len(x['elleipsi'])} ελλείψεις"
+            f" {x['anoigmata']} ανοίγματα, {x['epipla']} έπιπλα, {len(x['elleipsi'])} ελλείψεις"
         )
     print(f"{ap.anafora['plithos']} ακίνητα → {fakelos}")
     return 0

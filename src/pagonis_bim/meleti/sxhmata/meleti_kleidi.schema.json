@@ -1,0 +1,85 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "pagonis_bim/meleti/meleti_kleidi.schema.json",
+ "title": "ΜΕΛ-ΟΛΑ: σκαρίφημα θέσης (kleidi) της σελίδας μελέτης — σχήμα του χειροποίητου A-DI-2.03",
+ "description": "Ό,τι διαβάζει η meleti.html (K.oikopedo, K.ktiria, K.orofos2, K.axon, K.info, K.ktiria_info, K.meletes). Το orofos2 είναι όνομα κλειδιού: κρατά τον όροφο του ακινήτου.",
+ "type": "object",
+ "required": ["oikopedo", "ktiria", "orofos2", "axon", "info", "ktiria_info", "meletes"],
+ "properties": {
+  "oikopedo": {
+   "type": "object",
+   "required": ["grammes_C-PROP-SBCK", "oria"],
+   "properties": {
+    "grammes_C-PROP-SBCK": {"type": "array", "minItems": 1, "items": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"$ref": "#/$defs/simeio"}}},
+    "oria": {"type": "array", "minItems": 4, "maxItems": 4, "items": {"type": "number"}}
+   }
+  },
+  "ktiria": {"type": "object", "minProperties": 1, "additionalProperties": {"$ref": "#/$defs/polygono"}},
+  "orofos2": {
+   "type": "object",
+   "required": ["fp", "arxeio", "akinita", "koinoxrista", "imiypaithrioi"],
+   "properties": {
+    "fp": {"type": "integer"},
+    "arxeio": {"type": "string"},
+    "akinita": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/akinito"}},
+    "koinoxrista": {"type": "array", "items": {"$ref": "#/$defs/polygono"}},
+    "imiypaithrioi": {"type": "array", "items": {"$ref": "#/$defs/polygono"}}
+   }
+  },
+  "axon": {
+   "type": "object",
+   "required": ["ktirio", "outline", "orofos_fp", "akinito", "ypsos_orofou_m", "levels"],
+   "properties": {
+    "ktirio": {"type": "string", "minLength": 1},
+    "outline": {"$ref": "#/$defs/polygono"},
+    "orofos_fp": {"type": "integer"},
+    "orofoi_fp": {"type": "array", "minItems": 2, "items": {"type": "integer"}},
+    "akinito": {"type": "string", "minLength": 1},
+    "ypsos_orofou_m": {"type": "number", "exclusiveMinimum": 0},
+    "levels": {
+     "type": "array",
+     "minItems": 1,
+     "items": {
+      "type": "object",
+      "required": ["fp", "akinita"],
+      "properties": {"fp": {"type": "integer"}, "akinita": {"type": "array", "items": {"$ref": "#/$defs/akinito"}}}
+     }
+    }
+   }
+  },
+  "info": {
+   "type": "object",
+   "minProperties": 1,
+   "additionalProperties": {
+    "type": "object",
+    "required": ["onoma", "typos", "ktirio", "orofoi", "emb", "pros"],
+    "properties": {
+     "onoma": {"type": "string"},
+     "typos": {"type": "string"},
+     "ktirio": {"type": "string"},
+     "orofoi": {"type": "array", "minItems": 1, "items": {"type": "string"}},
+     "emb": {"type": "number", "minimum": 0},
+     "pros": {"type": "array", "items": {"enum": ["Β", "ΒΑ", "Α", "ΝΑ", "Ν", "ΝΔ", "Δ", "ΒΔ"]}}
+    }
+   }
+  },
+  "ktiria_info": {
+   "type": "object",
+   "additionalProperties": {
+    "type": "object",
+    "required": ["akinita", "orofoi"],
+    "properties": {"akinita": {"type": "integer", "minimum": 1}, "orofoi": {"type": "integer", "minimum": 1}}
+   }
+  },
+  "meletes": {"type": "array", "items": {"type": "string"}, "uniqueItems": true}
+ },
+ "$defs": {
+  "simeio": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "number"}},
+  "polygono": {"type": "array", "minItems": 3, "items": {"$ref": "#/$defs/simeio"}},
+  "akinito": {
+   "type": "object",
+   "required": ["kwd", "poly"],
+   "properties": {"kwd": {"type": "string"}, "poly": {"$ref": "#/$defs/polygono"}}
+  }
+ }
+}

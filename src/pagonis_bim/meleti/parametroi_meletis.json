@@ -188,5 +188,63 @@
    "elegxe": "Γ. Παγώνης — εκκρεμεί"
   },
   "pigi": "χωρίς πηγή (εισιτήριο pagonis-elegxoi#454)"
+ },
+ "kleidi_thesis": {
+  "timi": {
+   "motivo_arxeiou": "A-FP(\\d\\d)_.*\\.dxf",
+   "epipeda": {
+    "akinita": "A-AREA-UNIT",
+    "koinoxrista": "A-AREA-COMN",
+    "imiypaithrioi": "A-AREA-SEMI",
+    "kodikoi": "A-AREA-UNIT-IDEN",
+    "oikopedo": "C-PROP-SBCK"
+   },
+   "motivo_kodikou": "^[AB]-\\w\\w-\\d\\.\\d\\d$",
+   "elaxisto_embadon_m2": 0.5,
+   "anoxi_kodikou_m": 0.3,
+   "aplopoiisi_m": 0.02,
+   "aplopoiisi_ktiriou_m": 0.05,
+   "enosi_ktiriou_m": 0.35,
+   "orofos_oikopedou": 2,
+   "ktiria": [
+    "Α",
+    "Β"
+   ],
+   "orio_ktirion_x": -28.0,
+   "onomata_orofon": {
+    "0": "Ισόγειο",
+    "1": "1ος",
+    "2": "2ος",
+    "3": "3ος",
+    "4": "4ος",
+    "5": "5ος",
+    "6": "6ος",
+    "7": "7ος"
+   },
+   "opseis": {
+    "elaxisti_akmi_m": 0.8,
+    "mesa_m": 0.4,
+    "theseis": [
+     -0.3,
+     0,
+     0.3
+    ],
+    "vathos_m": 6.0,
+    "vima_m": 0.5,
+    "elegxos_oikopedou_m": 1.0,
+    "elaxisto_mikos_m": 1.5,
+    "tomeis": [
+     "Β",
+     "ΒΑ",
+     "Α",
+     "ΝΑ",
+     "Ν",
+     "ΝΔ",
+     "Δ",
+     "ΒΔ"
+    ]
+   }
+  },
+  "pigi": "_CLAUDE/scripts/kleidi_thesis.py (DXF A-FPnn → θέση) και kat_meletis.py (_EX['kleidi']: _INFO, _KTI, άξονας)· όριο κτιρίων Α / Β x < -28.0: εγχ. 38· οι υπόλοιπες ανοχές χωρίς πηγή"
  }
 }

@@ -280,6 +280,21 @@ def test_themata_bcf_kai_arxeio(tmp_path: Path) -> None:
         elegxoi.grapse_bcf(th, exodos)
 
 
+def test_bcf_idio_keimeno_dyo_evrimata_monadiko_guid(tmp_path: Path) -> None:
+    e = {"k": "ΣΥΓΚΡΟΥΣΗ", "t": "ίδιο κείμενο", "elegxos": "X", "refs": [], "bbox": [0, 0, 1, 1]}
+    d = {"arithmos": "Α1-ΚΜ-01", "evrimata": [dict(e), dict(e), dict(e, t="άλλο")]}
+    th = elegxoi.themata_bcf(d)
+    assert len({t.guid for t in th}) == 3
+    assert [t.guid for t in th] == [t.guid for t in elegxoi.themata_bcf(d)]  # σταθερά
+    exodos = tmp_path / "d.bcf"
+    elegxoi.grapse_bcf(th, exodos)
+    with zipfile.ZipFile(exodos) as z:
+        onomata = z.namelist()
+    assert len(onomata) == len(set(onomata))
+    with pytest.raises(ValueError, match="διπλό GUID"):
+        elegxoi.grapse_bcf([th[0], th[0]], tmp_path / "x.bcf")
+
+
 def test_kanones_ergou_allazoun_platos(tmp_path: Path) -> None:
     arxeio = tmp_path / "kan.json"
     arxeio.write_text(json.dumps({"elaxista_plath": {"ΥΠΝΟΔΩΜΑΤΙΟ": {"timi": 200, "pigi": "έργο"}}}), "utf-8")

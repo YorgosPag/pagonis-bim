@@ -12,6 +12,7 @@ from typing import Any
 import ifcopenshell
 
 from ..meleti import kanones as kn
+from ..meleti import kleidi as kl
 from ..meleti.paragogi import ARXEIO_ANAFORAS, ektelese, parametroi
 from .domatia import elegxos_exodou
 
@@ -48,6 +49,12 @@ def parser(sub: Any) -> argparse.ArgumentParser:
     p.add_argument(
         "--kanones", default=None, help="JSON με αλλαγές στους κανόνες δωματίων (ΠΑΡ-01)· μαζί με --epiplosi"
     )
+    p.add_argument(
+        "--kleidi",
+        default=None,
+        help="σκαρίφημα θέσης (kleidi) σε κάθε JSON: φάκελος με τα κύρια σχέδια A-FPnn_*.dxf"
+        " ή το JSON θέσης τους (μόνο ανάγνωση)",
+    )
     p.add_argument("--nimata", type=int, default=None, help="νήματα τριγωνισμού (προεπιλογή: όλοι οι πυρήνες)")
     return p
 
@@ -73,6 +80,7 @@ def trexe(a: argparse.Namespace) -> int:
         protypo = _json(a.protypo) if a.protypo else {}
         protypo = {k: v for k, v in protypo.items() if k in KLEIDIA_PROTYPOU}
         par = parametroi(_json(a.parametroi) if a.parametroi else None)
+        thesi = kl.diavase_thesi(Path(a.kleidi), par["kleidi_thesis"]) if a.kleidi else None
         hm = a.hmeromhnia or dt.date.today().strftime("%d/%m/%Y")
         ap = ektelese(
             ifc,
@@ -84,6 +92,7 @@ def trexe(a: argparse.Namespace) -> int:
             hmeromhnia=hm,
             nimata=a.nimata,
             kanones=kn.diavase(Path(a.kanones) if a.kanones else None) if a.epiplosi else None,
+            thesi=thesi,
         )
     except (OSError, ValueError, RuntimeError, ifcopenshell.Error) as e:
         print(f"✗ {e}", file=sys.stderr)
@@ -94,6 +103,12 @@ def trexe(a: argparse.Namespace) -> int:
             f" {x['anoigmata']} ανοίγματα, {x['epipla']} έπιπλα, {x['symvola']} σύμβολα Η/Μ,"
             f" {x['sygkrouseis']} συγκρούσεις, {x['prosoxi']} προσοχή,"
             f" {len(x['elleipsi'])} ελλείψεις"
+        )
+    if "kleidi" in ap.anafora:
+        xk = ap.anafora["kleidi"]["xoris_kleidi"]
+        print(
+            f"σκαρίφημα θέσης: {ap.anafora['kleidi']['me_kleidi']} ακίνητα"
+            + (f" · χωρίς: {', '.join(xk)}" if xk else "")
         )
     print(f"{ap.anafora['plithos']} ακίνητα → {fakelos}")
     return 0

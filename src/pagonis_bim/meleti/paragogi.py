@@ -695,12 +695,14 @@ def ektelese(
     hmeromhnia: str = "",
     nimata: int | None = None,
     kanones: Mapping[str, Any] | None = None,
+    thesi: Mapping[str, Any] | None = None,
 ) -> Apotelesma:
     """Διαβάζει το IFC (μόνο ανάγνωση) και γράφει ένα JSON ανά ακίνητο + `anafora_meletis.json` + `ANAFORA.md`.
 
     Με ``kanones`` (``kanones.diavase()``) προστίθεται η αυτόματη επίπλωση (φάση 2β, ``topothetisi``)
     και τα σύμβολα Η/Μ, υδραυλικών και κλιματισμού (φάση 2γ, ``symvola``) και τους κοινούς
     ελέγχους με δομημένα ευρήματα (φάση 2δ, ``elegxoi``).
+    Με ``thesi`` (``kleidi.diavase_thesi()``) κάθε JSON παίρνει το ``kleidi`` (σκαρίφημα θέσης) του ακινήτου.
     """
     import ifcopenshell
 
@@ -730,6 +732,31 @@ def ektelese(
             elegxoi.efarmose(d, kanones, float(par["plaisio"]["ana_metro"]))
             metopa.efarmose(d, kanones, float(par["plaisio"]["ana_metro"]))
             anaptygmata.efarmose(d, kanones, float(par["plaisio"]["ana_metro"]))
+    xoris_kleidi: list[str] = []
+    if thesi is not None:
+        from . import kleidi as kl
+
+        kp = par["kleidi_thesis"]
+        vorras = float(((protypo or {}).get("geo") or {}).get("vorras_deg") or 0.0)
+        info = kl.plirofories(thesi, kp, par["typoi_akiniton"], vorras)
+        kti = kl.plirofories_ktirion(thesi, info)
+        lista = [ml.kodikos for ml in meletes]
+        for ml in meletes:
+            k = kl.kleidi_akinitou(
+                thesi,
+                ml.kodikos,
+                kp=kp,
+                ypsos_orofou_m=float(par["ypsos_orofou_m"]),
+                info=info,
+                ktiria_info=kti,
+                meletes=lista,
+            )
+            if k is None:
+                xoris_kleidi.append(ml.kodikos)
+                continue
+            if sfalmata := kl.elegxos(k):
+                raise ValueError(f"kleidi του {ml.kodikos} εκτός σχήματος: {'; '.join(sfalmata[:3])}")
+            ml.dedomena["kleidi"] = k
     fakelos.mkdir(parents=True, exist_ok=True)
     arxeia = []
     for ml in meletes:
@@ -770,6 +797,13 @@ def ektelese(
             else []
         ),
     }
+    if thesi is not None:
+        anafora["kleidi"] = {
+            "pigi": thesi.get("pigi", ""),
+            "arxeia": thesi.get("arxeia", {}),
+            "me_kleidi": len(meletes) - len(xoris_kleidi),
+            "xoris_kleidi": xoris_kleidi,
+        }
     if sygkrisi is not None:
         xeir = json.loads(sygkrisi.read_text(encoding="utf-8"))
         kod = sygkrisi.stem

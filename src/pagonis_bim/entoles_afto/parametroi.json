@@ -38,5 +38,37 @@
  "orio_xronou_dimosieusis_s": {
   "timi": 1800,
   "pigi": "χωρίς πηγή· όριο χρόνου ανά εντολή δημοσίευσης"
+ },
+ "trofodotis_firebase_entoli": {
+  "timi": [
+   "firebase"
+  ],
+  "pigi": "χωρίς πηγή· το Firebase CLI με τη σύνδεση του Γιώργου, όπως η γέφυρα θεμάτων (pagonis-elegxoi scripts/koina.mjs)· κανένα νέο κλειδί"
+ },
+ "trofodotis_firebase_ergo": {
+  "timi": "pagonis-elegxoi",
+  "pigi": "το έργο Firebase της σελίδας ελέγχων (Spark)· `--project pagonis-elegxoi`"
+ },
+ "trofodotis_ergo": {
+  "timi": "kolokytha",
+  "pigi": "χωρίς πηγή· το ERGO_ID της σελίδας (`themata/<ergo>/<guid>`, public/v3/themata_vasi.js)"
+ },
+ "trofodotis_orio_gyrou": {
+  "timi": 4,
+  "pigi": "χωρίς πηγή· νέα θέματα που διαβάζονται ανά γύρο (≈13″ η ανάγνωση με το CLI)· όπως το ORIO_GYROU της γέφυρας θεμάτων"
+ },
+ "trofodotis_katastaseis": {
+  "timi": [
+   "Ανοιχτό"
+  ],
+  "pigi": "εντολή συντονιστή ΕΝΤ-ΑΥΤΟ-02 (23/12/2026): μόνο τα ανοιχτά θέματα-εντολές"
+ },
+ "trofodotis_orio_xronou_s": {
+  "timi": 120,
+  "pigi": "χωρίς πηγή· όριο χρόνου ανά κλήση του Firebase CLI"
+ },
+ "trofodotis_syggrafeas": {
+  "timi": "Σελίδα ελέγχων 3D (ΕΝΤ-ΑΥΤΟ-02)",
+  "pigi": "χωρίς πηγή· CreationAuthor του BCF εισόδου όταν το θέμα δεν έχει συγγραφέα"
  }
 }

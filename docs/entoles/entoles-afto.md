@@ -30,6 +30,9 @@ python -m pagonis_bim entoles-afto epistrofi    --riza <φάκελος>
 
 ## Ροή
 
+0. **Τροφοδότης (ΕΝΤ-ΑΥΤΟ-02):** το `entoles-trofodotis` φέρνει τα ανοιχτά θέματα «Διαγραφή» / «Μετακίνηση» της
+   σελίδας από τη βάση στο `eiserxomena\` (βλ. [`entoles-trofodotis.md`](entoles-trofodotis.md)). Τρέχει πρώτο σε κάθε
+   γύρο του `tools\entoles_afto.ps1`.
 1. **Είσοδος:** `eiserxomena\<id>.bcfzip`, με θέματα **ενός** είδους (TopicType ή Label «Διαγραφή» / «Μετακίνηση»).
    - Η μετακίνηση θέλει και `eiserxomena\<id>.json`, με τα αιτήματα `{entoli, guid, parametroi: {dx, dy, dz}, themaId}` (σχήμα του ΜΕΤ-01· το `themaId` είναι υποχρεωτικό).
    - `id`: μόνο λατινικά γράμματα, ψηφία, `_` και `-`, ως 40 χαρακτήρες.
@@ -91,7 +94,24 @@ python -m pagonis_bim entoles-afto epistrofi    --riza <φάκελος>
   `.json`, όπως στις εγκρίσεις. Ποτέ σε αρχείο του git.
 - `-EidopoiisiDokimis <αρχείο>`: τα μηνύματα γράφονται σε αρχείο, για δοκιμές.
 
-**Την εργασία των Windows (κάθε 60″) τη στήνει ο Γιώργος.** Ο κώδικας δεν εγκαθιστά τίποτα:
+Σειρά σε κάθε γύρο του `tools\entoles_afto.ps1`:
+
+1. τροφοδότης (`entoles-trofodotis`)· αν αποτύχει, π.χ. όταν το Firebase CLI δεν έχει σύνδεση, ο γύρος **συνεχίζει**
+   και πάει **μία** ειδοποίηση ⚠️ ως την επόμενη επιτυχία (σημάδι `<Riza>\.trofodotis_sfalma`)· `-XorisTrofodoti` τον παραλείπει·
+2. γύρος του worker (`entoles-afto gyros`)·
+3. αποστολή της ουράς Telegram.
+
+**Εγκατάσταση της εργασίας των Windows (ΕΝΤ-ΑΥΤΟ-02):** μόνο μετά το merge, από το `C:\pagonis-bim` (main), αφού
+αρχικοποιηθεί η ρίζα (`entoles-afto arxikopoiisi`). Τη στήνει ο συντονιστής ή ο Γιώργος, ως ο συνδεδεμένος χρήστης (το
+Firebase CLI και το DPAPI είναι δικά του):
+
+```
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\entoles_afto_egkatastasi.ps1 -Riza <φάκελος>
+```
+
+Γράφει την `\Pagonis\Entoles afto`: κάθε 1′ από τη σύνδεση, αόριστα, μία εκτέλεση τη φορά, κρυφά μέσω
+`tools\entoles_afto.vbs`. Δοκιμαστική καταχώριση χωρίς εκτέλεση: `-TaskPath '\Pagonis\_DOKIMI\' -Apenergopoiimeni`.
+Ένας γύρος με το χέρι:
 
 ```
 powershell -NoProfile -ExecutionPolicy Bypass -File tools\entoles_afto.ps1 -Riza <φάκελος>

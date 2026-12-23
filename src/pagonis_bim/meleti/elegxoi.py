@@ -551,8 +551,12 @@ def themata_bcf(d: Mapping[str, Any], katastasi: str = "Open") -> list[bcf.NeoTh
         str(a.get("n") or a.get("code")): str(a.get("global_id")) for a in d.get("anoigmata", []) if a.get("global_id")
     }
     out = []
+    fores: dict[str, int] = {}
     for e in d.get("evrimata", []):
-        guid = str(uuid.uuid5(uuid.NAMESPACE_URL, f"pagonis-bim/meleti/{kodikos}/{e['elegxos']}/{e['t']}"))
+        # ίδιο κείμενο σε δύο ευρήματα (π.χ. δύο ίδια ζεύγη επίπλων) → αύξων αριθμός: μοναδικό και σταθερό GUID
+        kleidi = f"pagonis-bim/meleti/{kodikos}/{e['elegxos']}/{e['t']}"
+        n = fores[kleidi] = fores.get(kleidi, 0) + 1
+        guid = str(uuid.uuid5(uuid.NAMESPACE_URL, kleidi if n == 1 else f"{kleidi}#{n}"))
         perigrafi = f"Έλεγχος {e['elegxos']}: {e['t']} · στοιχεία: {', '.join(e['refs'])} · bbox {e['bbox']}"
         out.append(
             bcf.NeoThema(
@@ -569,6 +573,9 @@ def themata_bcf(d: Mapping[str, Any], katastasi: str = "Open") -> list[bcf.NeoTh
 
 def grapse_bcf(themata: Sequence[bcf.NeoThema], exodos: Path, syggrafeas: str = "pagonis_bim.meleti.elegxoi") -> None:
     """Νέο BCF 3.0 μόνο με τα ``themata`` (κενή βάση + ``bcf.grapse``)· δεν γράφει πάνω σε υπάρχον αρχείο."""
+    diples = sorted({t.guid for t in themata if sum(1 for u in themata if u.guid == t.guid) > 1})
+    if diples:
+        raise ValueError(f"διπλό GUID θέματος BCF: {', '.join(diples)}")
     with tempfile.TemporaryDirectory() as tmp:
         vasi = Path(tmp) / "vasi.bcf"
         with zipfile.ZipFile(vasi, "w") as z:

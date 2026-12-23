@@ -1,0 +1,42 @@
+{
+ "prothema_anatheorisis": {
+  "timi": "P",
+  "pigi": "σήμανση ΘΕΜ-ΑΝΑΘ της γέφυρας θεμάτων (pagonis-elegxoi, «Εφαρμόστηκε στην αναθεώρηση P10»)"
+ },
+ "keimeno_efarmogis": {
+  "timi": "Εφαρμόστηκε στην αναθεώρηση {anatheorisi}",
+  "pigi": "προδιαγραφή #311 (σχόλιο «Εφαρμόστηκε στο vN») + σήμανση ΘΕΜ-ΑΝΑΘ της γέφυρας θεμάτων"
+ },
+ "katastasi_meta_dimosieusi": {
+  "timi": "Προς έλεγχο",
+  "pigi": "προδιαγραφή #311· ποτέ «Κλειστό» αυτόματα (ροή BCF 3.0, ΘΕΜ-BCF)"
+ },
+ "katastasi_aporripsis": {
+  "timi": "Ανοιχτό",
+  "pigi": "απόφαση Γιώργου (#311, 23/12/2026)· με «Απόρριψη» η WIP μένει και το θέμα ξανανοίγει"
+ },
+ "sovarotita_apotyxias": {
+  "timi": "Κρίσιμο",
+  "pigi": "προδιαγραφή #311 σημ. 3· φέρον ή αποτυχία ελέγχου"
+ },
+ "ypefthynos_apotyxias": {
+  "timi": "Στατική",
+  "pigi": "προδιαγραφή #311 σημ. 3"
+ },
+ "ids_kanones": {
+  "timi": null,
+  "pigi": "χωρίς πηγή· διαδρομή του IDS του έργου (σχετική με τη ρίζα του worker)· null ⇒ ο έλεγχος IDS καταγράφεται ως «δεν ορίστηκε»"
+ },
+ "validate_kanones_express": {
+  "timi": true,
+  "pigi": "όπως το dokimes_ergaleion/mikro_ifc.py (ifcopenshell.validate με κανόνες EXPRESS)"
+ },
+ "entoles_dimosieusis": {
+  "timi": [],
+  "pigi": "χωρίς πηγή· εντολές (λίστες ορισμάτων) μετά την «Εγκρίνω», π.χ. εξαγωγή 3D και ανέβασμα στη σελίδα· {ifc}, {anatheorisi}, {fakelos} αντικαθίστανται"
+ },
+ "orio_xronou_dimosieusis_s": {
+  "timi": 1800,
+  "pigi": "χωρίς πηγή· όριο χρόνου ανά εντολή δημοσίευσης"
+ }
+}

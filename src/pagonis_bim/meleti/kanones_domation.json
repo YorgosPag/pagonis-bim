@@ -14,6 +14,7 @@
     "ntoulapa_ws_to_tavani": {"timi": true, "pigi": "εγχ. 71 Δ (Γιώργος 15/12/2026): ύψος = καθαρό ύψος κάτω από πλάκα ή δοκάρι"},
     "anoxi_dokariou_cm2": {"timi": 5.0, "pigi": "epipla_sxhmatika.py: ντουλάπα κάτω από δοκάρι αν η τομή > 5 εκ.²"},
     "trigono_kouzinas_max_cm": {"timi": 790.0, "pigi": "NKBA (epipla_sxhmatika.py: σύνολο ≤ 790)"},
+    "trigono_kouzinas_stoixeia": {"timi": ["ΨΥΓΕΙΟ", "ΝΕΡΟΧΥΤΗΣ", "ΕΣΤΙΕΣ"], "pigi": "epipla_sxhmatika.py τρίγωνο: κέντρα ψυγείου, νεροχύτη, εστιών"},
     "endeixi": {"timi": "αυτόματη πρόταση — προς έλεγχο", "pigi": "απόφαση Γιώργου στο pagonis-elegxoi#454 (φάση 2)"}
   },
   "elaxista_plath": {
@@ -172,6 +173,12 @@
     "ypoxrewtika": {
       "timi": ["είσοδος", "πάγκος", "μπαλκονόπορτα", "δωμάτιο"],
       "pigi": "epipla_sxhmatika.py MUSTK: αν λείπουν → ΣΥΓΚΡΟΥΣΗ, αλλιώς ΠΡΟΣΟΧΗ"
-    }
+    },
+    "stoxoi": {
+      "timi": {"πάγκος": "ΖΩΝΗ_ΠΑΓΚΟΥ", "τραπεζαρία": "ΖΩΝΗ_ΚΑΡΕΚΛΩΝ", "μπροστά στην TV": "ΕΠΙΠΛΟ_TV"},
+      "pigi": "epipla_sxhmatika.py STOPS: σημείο στη ζώνη (ή μπροστά στο έπιπλο) με αυτό το πρόθεμα"
+    },
+    "gefyra_anoigmatos_cm": {"timi": 20.0, "pigi": "χωρίς πηγή: πόσο απλώνει το άνοιγμα δεξιά-αριστερά του τοίχου, ώστε να ενώνει τους χώρους"},
+    "zwnes_kathismenou": {"timi": ["ΖΩΝΗ_ΓΡΑΦΕΙΟΥ", "ΖΩΝΗ_ΤΟΥΑΛΕΤΑΣ"], "pigi": "epipla_sxhmatika.py έλεγχος 6c (καθισμένος στο γραφείο / στη λεκάνη)"}
   }
 }

@@ -1,0 +1,318 @@
+"""ΜΕΛ-ΟΛΑ φάση 2δ: κοινοί έλεγχοι επίπλωσης με δομημένα ευρήματα BCF (συνθετικά δωμάτια και συνθετικό IFC)."""
+
+from __future__ import annotations
+
+import json
+import zipfile
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from pagonis_bim.cli import main
+from pagonis_bim.entoles_koina import bcf
+from pagonis_bim.meleti import elegxoi, symvola
+from pagonis_bim.meleti import kanones as kn
+from pagonis_bim.meleti.paragogi import ARXEIO_BCF, ektelese, parametroi
+from pagonis_bim.meleti.topothetisi import efarmose
+from test_meleti_akiniton import AK, ALLAGES, _montelo
+from test_meleti_topothetisi import _diamerisma, _r
+
+S, P = elegxoi.SYGKROUSI, elegxoi.PROSOXI
+
+
+def _kouti(
+    n: str, xwros: str, x0: float, y0: float, x1: float, y1: float, h: tuple[float, float] = (0, 90)
+) -> dict[str, Any]:
+    return {"n": n, "xwros": xwros, "p": [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], "y0": h[0], "y1": h[1]}
+
+
+def _zwnh(n: str, xwros: str, x0: float, y0: float, x1: float, y1: float) -> dict[str, Any]:
+    return {"n": n, "xwros": xwros, "p": [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]}
+
+
+def _d(
+    rooms: list[dict[str, Any]], epipla: list[dict[str, Any]], zwnes: list[dict[str, Any]] | None = None, **kw: Any
+) -> dict[str, Any]:
+    return {
+        "rooms": rooms,
+        "epipla": epipla,
+        "zwnes": zwnes or [],
+        "anoigmata": kw.get("anoigmata", []),
+        "portes_syskeywn": [],
+        "res": [],
+        "summary": {"SYGKROUSEIS": 0, "PROSOXH": 0},
+    }
+
+
+def _ev(ap: elegxoi.Apotelesma, elegxos: str) -> list[elegxoi.Evrima]:
+    return [e for e in ap.evrimata if e.elegxos == elegxos]
+
+
+def _plires() -> dict[str, Any]:
+    """Το διαμέρισμα του τοποθετητή με εξώπορτα στο χολ, επιπλωμένο αυτόματα."""
+    d = _diamerisma()
+    d["anoigmata"].append(
+        {"n": "ΕΙΣΟΔΟΣ", "typos": "ΠΟΡΤΑ", "line": [0, 420, 0, 510], "eisodos": True, "global_id": "G-EIS"}
+    )
+    kan = kn.diavase()
+    efarmose(d, kan)
+    symvola.efarmose(d, kan)
+    return d
+
+
+# ------------------------------------------------------------------ αυτόματη πρόταση
+
+
+def test_aftomati_protasi_xwris_sygkrouseis() -> None:
+    d = _plires()
+    prin = d["summary"]["PROSOXH"]
+    ap = elegxoi.efarmose(d)
+    assert [e.t for e in ap.evrimata if e.k == S] == []
+    assert any(r[0] == "OK" and r[1].startswith("διαδρομές") for r in d["res"])
+    assert any(r[0] == "INFO" and "τρίγωνο κουζίνας" in r[1] for r in d["res"])
+    assert d["diadromh"] and all(len(p) >= 3 for p in d["diadromh"])
+    assert d["summary"] == {"SYGKROUSEIS": 0, "PROSOXH": prin + len(d["evrimata"])}
+    assert d["paragogi"]["elegxoi"]["evrimata"] == len(d["evrimata"])
+    for e in d["evrimata"]:
+        assert e["k"] in (S, P) and e["refs"] and len(e["bbox"]) == 4
+        assert [e["k"], e["t"]] in d["res"]
+
+
+def test_karekles_den_epikalyptontai() -> None:
+    d = _plires()
+    karekles = [e for e in d["epipla"] if e["n"].startswith("ΚΑΡΕΚΛΑ")]
+    assert len(karekles) == 4
+    assert _ev(elegxoi.elegxe(d), "2") == []
+
+
+# ------------------------------------------------------------------ 1–3
+
+
+def test_kouti_exw_apo_ton_xwro_kai_agnwstos_xwros() -> None:
+    d = _d(
+        [_r("Υ", "ΥΠΝΟΔΩΜΑΤΙΟ", 0, 0, 300, 300)],
+        [_kouti("ΚΟΜΟΔΙΝΟ_1", "Υ", 280, 10, 330, 50), _kouti("Χ", "ΑΛΛΟΣ", 0, 0, 10, 10)],
+    )
+    ev = _ev(elegxoi.elegxe(d), "1")
+    assert [(e.k, e.refs) for e in ev] == [(S, ["ΚΟΜΟΔΙΝΟ_1"]), (P, ["Χ"])]
+    assert ev[0].bbox[0] >= 280 and "1180 εκ.²" in ev[0].t
+
+
+def test_kouti_kouti_me_koino_ypsos() -> None:
+    d = _d(
+        [_r("Κ", "ΚΟΥΖΙΝΑ", 0, 0, 400, 400)],
+        [
+            _kouti("ΚΟΥΖ_ΠΑΓΚΟΣ_ΕΡΓΑΣΙΑΣ_60", "Κ", 0, 0, 60, 60),
+            _kouti("ΠΑΝΩ_ΝΤΟΥΛΑΠΙΑ_1", "Κ", 0, 0, 60, 35, (145, 215)),
+            _kouti("ΨΥΓΕΙΟ", "Κ", 50, 0, 110, 60, (0, 200)),
+        ],
+    )
+    ev = _ev(elegxoi.elegxe(d), "2")
+    assert {tuple(e.refs) for e in ev} == {("ΚΟΥΖ_ΠΑΓΚΟΣ_ΕΡΓΑΣΙΑΣ_60", "ΨΥΓΕΙΟ"), ("ΠΑΝΩ_ΝΤΟΥΛΑΠΙΑ_1", "ΨΥΓΕΙΟ")}
+
+
+def test_kouti_se_zwnh_allou_epiplou() -> None:
+    rooms = [_r("Κ", "ΚΟΥΖΙΝΑ", 0, 0, 400, 400), _r("Λ", "ΛΟΥΤΡΟ/WC", 400, 0, 600, 200)]
+    epipla = [
+        _kouti("ΚΑΝΑΠΕΣ_3", "Κ", 0, 0, 200, 90),
+        _kouti("ΤΡΑΠΕΖΑΚΙ", "Κ", 50, 100, 120, 150, (0, 45)),
+        _kouti("ΤΡΑΠΕΖΙ_4", "Κ", 200, 250, 320, 330, (0, 75)),
+        _kouti("ΚΑΡΕΚΛΑ_1", "Κ", 220, 205, 265, 250),
+        _kouti("ΛΕΚΑΝΗ_ΚΡΕΜΑΣΤΗ", "Λ", 400, 0, 440, 55, (0, 40)),
+        _kouti("ΝΤΟΥΖΙΕΡΑ_80x80", "Λ", 450, 50, 530, 130, (0, 2)),
+    ]
+    zwnes = [
+        _zwnh("ΖΩΝΗ_ΚΑΝΑΠΕΣ_3 45", "Κ", 0, 90, 200, 135),
+        _zwnh("ΖΩΝΗ_ΚΑΡΕΚΛΩΝ_Ν 75", "Κ", 200, 175, 320, 250),
+        _zwnh("ΖΩΝΗ_ΛΕΚΑΝΗ_ΚΡΕΜΑΣΤΗ 75×75", "Λ", 400, 55, 475, 130),
+    ]
+    ev = _ev(elegxoi.elegxe(_d(rooms, epipla, zwnes)), "3")
+    assert [(e.k, e.refs) for e in ev] == [
+        (S, ["ΤΡΑΠΕΖΑΚΙ", "ΖΩΝΗ_ΚΑΝΑΠΕΣ_3 45"]),
+        (P, ["ΖΩΝΗ_ΛΕΚΑΝΗ_ΚΡΕΜΑΣΤΗ 75×75", "ΝΤΟΥΖΙΕΡΑ_80x80"]),
+    ]  # η καρέκλα στη ζώνη του τραπεζιού είναι εξαίρεση
+
+
+# ------------------------------------------------------------------ 4, 5, 5b, 5c
+
+
+def test_fyllo_portas_kai_apostasi_apo_plaisio() -> None:
+    rooms = [_r("Υ", "ΥΠΝΟΔΩΜΑΤΙΟ", 0, 0, 400, 300)]
+    portes = [
+        {"n": "Π1", "typos": "ΠΟΡΤΑ", "line": [100, 300, 190, 300]},
+        {"typos": "ΠΑΡΑΘΥΡΟ", "line": [0, 50, 0, 250]},
+    ]
+    epipla = [
+        _kouti("ΚΟΜΟΔΙΝΟ_1", "Υ", 120, 240, 160, 280, (0, 50)),
+        _kouti("ΝΤΟΥΛΑΠΑ_ΣΥΡΟΜΕΝΗ_60x100", "Υ", 200, 240, 300, 300),
+    ]
+    zwnes = [_zwnh("ΖΩΝΗ_ΠΟΔΙΩΝ 60", "Υ", 150, 150, 300, 230)]
+    ap = elegxoi.elegxe(_d(rooms, epipla, zwnes, anoigmata=portes))
+    assert [(e.k, e.refs) for e in _ev(ap, "4")] == [(S, ["Π1", "ΚΟΜΟΔΙΝΟ_1"]), (P, ["ΖΩΝΗ_ΠΟΔΙΩΝ 60", "Π1"])]
+    pente = {e.refs[0]: e.t for e in _ev(ap, "5")}
+    assert set(pente) == {"ΝΤΟΥΛΑΠΑ_ΣΥΡΟΜΕΝΗ_60x100"} and "10 εκ." in pente["ΝΤΟΥΛΑΠΑ_ΣΥΡΟΜΕΝΗ_60x100"]
+
+
+def test_fylla_anoigomenhs_ntoulapas() -> None:
+    rooms = [_r("Υ", "ΥΠΝΟΔΩΜΑΤΙΟ", 0, 0, 400, 300)]
+    epipla = [
+        _kouti("ΝΤΟΥΛΑΠΑ_ΑΝΟΙΓΟΜΕΝΗ_60x100", "Υ", 100, 0, 200, 60, (0, 240)),
+        _kouti("ΚΟΜΟΔΙΝΟ_1", "Υ", 110, 70, 150, 110, (0, 50)),
+    ]
+    zwnes = [_zwnh("ΖΩΝΗ_ΝΤΟΥΛΑΠΑ_ΑΝΟΙΓΟΜΕΝΗ_60x100 90", "Υ", 100, 60, 200, 150)]
+    ev = _ev(elegxoi.elegxe(_d(rooms, epipla, zwnes)), "5b")
+    assert ev and all(e.k == S and e.refs == ["ΝΤΟΥΛΑΠΑ_ΑΝΟΙΓΟΜΕΝΗ_60x100", "ΚΟΜΟΔΙΝΟ_1"] for e in ev)
+
+
+def test_porta_syskeyhs_kouzinas() -> None:
+    rooms = [_r("Κ", "ΚΟΥΖΙΝΑ", 0, 0, 400, 400)]
+    epipla = [
+        _kouti("ΚΟΥΖ_ΠΛΥΝΤΗΡΙΟ_ΠΙΑΤΩΝ_60", "Κ", 100, 0, 160, 60),
+        _kouti("ΤΡΑΠΕΖΑΚΙ", "Κ", 100, 100, 160, 140, (0, 45)),
+    ]
+    zwnes = [_zwnh("ΖΩΝΗ_ΠΑΓΚΟΥ 120", "Κ", 0, 60, 400, 180)]
+    ev = _ev(elegxoi.elegxe(_d(rooms, epipla, zwnes)), "5c")
+    assert [(e.k, e.refs) for e in ev] == [(S, ["πόρτα ΚΟΥΖ_ΠΛΥΝΤΗΡΙΟ_ΠΙΑΤΩΝ_60", "ΤΡΑΠΕΖΑΚΙ"])]
+
+
+def test_trigono_kouzinas_megalo() -> None:
+    rooms = [_r("Κ", "ΚΟΥΖΙΝΑ", 0, 0, 900, 400)]
+    epipla = [
+        _kouti("ΨΥΓΕΙΟ", "Κ", 0, 0, 60, 60, (0, 200)),
+        _kouti("ΚΟΥΖ_ΝΕΡΟΧΥΤΗΣ_60", "Κ", 400, 0, 460, 60),
+        _kouti("ΚΟΥΖ_ΕΣΤΙΕΣ_ΦΟΥΡΝΟΣ_60", "Κ", 840, 0, 900, 60),
+    ]
+    ev = _ev(elegxoi.elegxe(_d(rooms, epipla)), "τρίγωνο")
+    assert len(ev) == 1 and ev[0].k == P and "= 1680 εκ." in ev[0].t
+    ap = elegxoi.elegxe(_d(rooms, epipla[:1]))
+    assert any("χωρίς ΝΕΡΟΧΥΤΗΣ, ΕΣΤΙΕΣ" in r[1] for r in ap.res)
+
+
+# ------------------------------------------------------------------ 6b, 6c, 7
+
+
+def _dyo_xwroi(
+    epipla: list[dict[str, Any]], zwnes: list[dict[str, Any]] | None = None, eisodos: bool = True
+) -> dict[str, Any]:
+    """Χολ, υπνοδωμάτιο και λουτρό με τοίχους 20 εκ. ανάμεσα· πόρτες στον άξονα του τοίχου."""
+    rooms = [
+        _r("ΧΟΛ", "ΚΥΚΛΟΦΟΡΙΑ", 0, 0, 400, 120),
+        _r("Υ", "ΥΠΝΟΔΩΜΑΤΙΟ", 0, 140, 400, 440),
+        _r("Λ", "ΛΟΥΤΡΟ/WC", 420, 0, 620, 200),
+    ]
+    anoigmata = [
+        {"n": "ΕΞΩΠΟΡΤΑ", "typos": "ΠΟΡΤΑ", "line": [0, 20, 0, 110], "eisodos": eisodos},
+        {"n": "Π_Υ", "typos": "ΠΟΡΤΑ", "line": [300, 130, 380, 130]},
+        {"n": "Π_Λ", "typos": "ΠΟΡΤΑ", "line": [410, 20, 410, 100]},
+    ]
+    return _d(rooms, epipla, zwnes, anoigmata=anoigmata)
+
+
+def test_diadromes_anoixtes_kai_kleistes() -> None:
+    ap = elegxoi.elegxe(_dyo_xwroi([]))
+    assert _ev(ap, "6b") == [] and any(r[0] == "OK" and "2 σημεία" in r[1] for r in ap.res)
+    assert ap.diadromh
+    # παπουτσοθήκη που κλείνει το χολ: το υπνοδωμάτιο (υποχρεωτικό) χάνεται, το λουτρό επίσης
+    ap = elegxoi.elegxe(_dyo_xwroi([_kouti("ΝΤΟΥΛΑΠΑ_ΕΙΣΟΔΟΥ", "ΧΟΛ", 150, 0, 200, 90, (0, 120))]))
+    ev = _ev(ap, "6b")
+    assert {e.t.split("«")[1].split("»")[0] for e in ev} == {"Υ: δωμάτιο", "Λ: δωμάτιο"}
+    assert all(e.k == S for e in ev)
+    # πάνω ντουλάπι δεν κλείνει τη διαδρομή
+    assert _ev(elegxoi.elegxe(_dyo_xwroi([_kouti("ΠΑΝΩ", "ΧΟΛ", 150, 0, 200, 120, (180, 240))])), "6b") == []
+
+
+def test_diadromes_xwris_eisodo() -> None:
+    d = _dyo_xwroi([])
+    d["anoigmata"] = d["anoigmata"][1:]
+    ev = _ev(elegxoi.elegxe(d), "6b")
+    assert len(ev) == 1 and ev[0].k == P and "δεν έγινε" in ev[0].t
+    # χωρίς σημάδι: είσοδος η εξωτερική πόρτα του χώρου κυκλοφορίας· η άλλη είναι μπαλκονόπορτα
+    d = _dyo_xwroi([], eisodos=False)
+    d["anoigmata"].append({"n": "ΜΠΑΛΚΟΝΟΠΟΡΤΑ", "typos": "ΠΟΡΤΑ", "line": [100, 440, 200, 440]})
+    ap = elegxoi.elegxe(d)
+    assert any(r[0] == "OK" and "3 σημεία" in r[1] for r in ap.res)
+
+
+def test_kathismenos_kleinei_diadromh() -> None:
+    zwnes = [_zwnh("ΖΩΝΗ_ΤΟΥΑΛΕΤΑΣ 75", "ΧΟΛ", 150, 0, 230, 120)]
+    ev = _ev(elegxoi.elegxe(_dyo_xwroi([], zwnes)), "6c")
+    assert len(ev) == 1 and ev[0].k == P and ev[0].refs == ["ΖΩΝΗ_ΤΟΥΑΛΕΤΑΣ 75"]
+    assert _ev(elegxoi.elegxe(_dyo_xwroi([])), "6c") == []
+
+
+def test_elaxista_plath() -> None:
+    ap = elegxoi.elegxe(_d([_r("Υ", "ΥΠΝΟΔΩΜΑΤΙΟ", 0, 0, 220, 400), _r("Α", "ΑΠΟΘΗΚΗ", 300, 0, 350, 50)], []))
+    ev = _ev(ap, "7")
+    assert [(e.k, e.refs) for e in ev] == [(P, ["Υ"])] and "220 εκ. < 250" in ev[0].t
+
+
+def test_klimaka_selidas() -> None:
+    """Σελίδα σε μέτρα (ana_metro = 1): τα ίδια ευρήματα, τα εκ. γράφονται ίδια."""
+    d = _d(
+        [_r("Υ", "ΥΠΝΟΔΩΜΑΤΙΟ", 0, 0, 3, 3)],
+        [{"n": "ΚΟΜΟΔΙΝΟ_1", "xwros": "Υ", "p": [[2.8, 0.1], [3.3, 0.1], [3.3, 0.5], [2.8, 0.5]], "y0": 0, "y1": 50}],
+    )
+    ev = _ev(elegxoi.elegxe(d, ana_metro=1.0), "1")
+    assert len(ev) == 1 and "1180 εκ.²" in ev[0].t
+
+
+# ------------------------------------------------------------------ BCF
+
+
+def test_themata_bcf_kai_arxeio(tmp_path: Path) -> None:
+    d = _dyo_xwroi([_kouti("ΝΤΟΥΛΑΠΑ_ΕΙΣΟΔΟΥ", "ΧΟΛ", 150, 0, 200, 90, (0, 120))])
+    d["anoigmata"][1]["global_id"] = "G-PY"
+    d["arithmos"] = "Α1-ΚΜ-01"
+    elegxoi.efarmose(d)
+    th = elegxoi.themata_bcf(d)
+    assert len(th) == len(d["evrimata"]) and {t.tipos for t in th} == {"Clash"}
+    assert [t.guid for t in th] == [t.guid for t in elegxoi.themata_bcf(d)]  # σταθερά GUID
+    assert all(t.titlos.startswith("Α1-ΚΜ-01 · ") for t in th)
+    exodos = tmp_path / "e.bcf"
+    elegxoi.grapse_bcf(th, exodos)
+    assert {t.guid for t in bcf.diavase(exodos)} == {t.guid for t in th}
+    with zipfile.ZipFile(exodos) as z:
+        assert any(n.endswith("viewpoint.bcfv") for n in z.namelist())
+    with pytest.raises(ValueError):
+        elegxoi.grapse_bcf(th, exodos)
+
+
+def test_kanones_ergou_allazoun_platos(tmp_path: Path) -> None:
+    arxeio = tmp_path / "kan.json"
+    arxeio.write_text(json.dumps({"elaxista_plath": {"ΥΠΝΟΔΩΜΑΤΙΟ": {"timi": 200, "pigi": "έργο"}}}), "utf-8")
+    d = _d([_r("Υ", "ΥΠΝΟΔΩΜΑΤΙΟ", 0, 0, 220, 400)], [])
+    assert _ev(elegxoi.elegxe(d, kn.diavase(arxeio)), "7") == []
+
+
+# ------------------------------------------------------------------ συνθετικό IFC
+
+
+@pytest.fixture(scope="module")
+def ifc(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    return _montelo().grapse(tmp_path_factory.mktemp("ifc_el") / "synthetiko.ifc")
+
+
+def test_ektelese_me_elegxous(ifc: Path, tmp_path: Path) -> None:
+    par = parametroi(ALLAGES)
+    ap = ektelese(ifc, tmp_path / "ex", par=par, akinita=[AK], nimata=1, kanones=kn.diavase())
+    d = ap.meletes[0].dedomena
+    x = ap.anafora["akinita"][0]
+    assert "evrimata" in d and x["sygkrouseis"] + x["prosoxi"] == len(d["evrimata"])
+    assert ap.anafora["bcf"] == {"arxeio": ARXEIO_BCF, "themata": len(d["evrimata"])}
+    assert (tmp_path / "ex" / ARXEIO_BCF).is_file()
+    # ξανά στον ίδιο φάκελο: το BCF ξαναγράφεται
+    ektelese(ifc, tmp_path / "ex", par=par, akinita=[AK], nimata=1, kanones=kn.diavase())
+    # χωρίς κανόνες: κανένας έλεγχος, κανένα BCF
+    ap2 = ektelese(ifc, tmp_path / "ex2", par=par, akinita=[AK], nimata=1)
+    assert "evrimata" not in ap2.meletes[0].dedomena and "bcf" not in ap2.anafora
+    assert not (tmp_path / "ex2" / ARXEIO_BCF).exists()
+
+
+def test_entoli_elegxoi(ifc: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    par = tmp_path / "par.json"
+    par.write_text(json.dumps(ALLAGES), "utf-8")
+    exodos = tmp_path / "out"
+    argv = ["meleti-akiniton", str(ifc), str(exodos), "--parametroi", str(par), "--akinito", AK, "--nimata", "1"]
+    assert main([*argv, "--epiplosi"]) == 0
+    assert "συγκρούσεις" in capsys.readouterr().out

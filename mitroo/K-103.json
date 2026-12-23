@@ -8,12 +8,13 @@
  "simeia": [
   "1 Ουρά: `_CLAUDE\\ΣΕΙΡΑ_ΛΩΡΙΔΩΝ.md`, μία ενότητα ανά λωρίδα, τη γράφει μόνο ο Claude. Η λωρίδα παίρνει μόνο την πρώτη δική της γραμμή «ΕΓΚΡΙΘΗΚΕ»· «ΑΝΑΜΟΝΗ ΓΙΩΡΓΟΥ» ⇒ ΣΤΟΠ και ερώτηση.",
   "2 Αρχείο συνέχειας `_CLAUDE\\ΑΠΟ_VSCODE\\ΣΥΝΕΧΕΙΑ_ΛΩΡΙΔΑ_<Α|Β>.md`: το γράφει η λωρίδα σε κάθε ΣΤΟΠ και πριν από κάθε αναμονή, με αντικατάσταση, ≤ 30 γραμμές.",
-  "3 Συνεδρία: `.claude/settings.json` με `autoCompactWindow` 200000 και hook `SessionStart` (startup|resume|clear|compact) → `synexeia_loridas.mjs`. Κάθε λωρίδα ανοίγει στον φάκελο του repository της: `C:\\pagonis-bim` = Α, `C:\\pagonis-elegxoi` = Β.",
+  "3 Συνεδρία: `.claude/settings.json` με `autoCompactWindow` 200000 και hook `SessionStart` (startup|resume|clear|compact) → `synexeia_loridas.mjs`. Κάθε λωρίδα ανοίγει στον φάκελο του repository της: `C:\\pagonis-bim` = Α, `C:\\pagonis-elegxoi` = Β. Από το ΡΟΗ-05 και `effortLevel` medium, και ο φρουρός βρόχων `frouros_loridon.mjs` στα hooks (PreToolUse, PostToolUse, StopFailure, UserPromptSubmit, SessionStart compact)· όρια στο `scripts/oria_loridon.json` του pagonis-elegxoi.",
   "4 Μετά το ΣΤΟΠ ενός PR: `anamoni_apofasis.mjs <repository> <PR> <λωρίδα>` (κάθε 60″, ≤ 9′ ανά κλήση): ΑΛΛΑΓΕΣ ⇒ διόρθωση → νέο commit → αναφορά → ΣΤΟΠ· ΔΕΚΤΟ ⇒ αναμονή του merge· MERGED ⇒ βήματα μετά το merge → επόμενη γραμμή· ΚΛΕΙΣΤΟ ⇒ ΣΤΟΠ και ερώτηση· πάνω από 60′ ⇒ ένα μήνυμα Telegram και ΣΤΟΠ.",
   "5 Απόφαση του Claude: πρώτη γραμμή του σχολίου ελέγχου `<!-- elegxos-claude apofasi=dekto|allages sha=<40 ψηφία> -->`· σήμανση για άλλο SHA δεν μετρά· η πύλη του merge μένει η ετικέτα (Κ-100).",
   "6 Βαριές αναγνώσεις (μεγάλα logs, έξοδος CI, μεγάλα αρχεία) σε subagent.",
   "7 Η λωρίδα ποτέ δεν κάνει merge και ποτέ δεν ξεκινά στοιχείο χωρίς «ΕΓΚΡΙΘΗΚΕ»· δύο λωρίδες ποτέ στο ίδιο αρχείο· ό,τι θέλει απόφαση του Γιώργου ⇒ ΣΤΟΠ και ερώτηση.",
-  "8 Σχέση: ΡΟΗ-01 · Κ-100 (πύλη ελέγχου) · Κ-102 (όριο χρόνου, καμία ορφανή διεργασία) · εισιτήριο pagonis-elegxoi #28."
+  "8 Σχέση: ΡΟΗ-01 · Κ-100 (πύλη ελέγχου) · Κ-102 (όριο χρόνου, καμία ορφανή διεργασία) · εισιτήριο pagonis-elegxoi #28.",
+  "9 Οικονομία tokens (ΡΟΗ-05, εισιτήριο pagonis-elegxoi #71): καθαρό πλαίσιο, ενότητα «Compact instructions» στο AGENTS.md, φρουρός βρόχων και προϋπολογισμός ανά δουλειά. Πλήρες κείμενο: `pagonis-elegxoi/docs/lorides.md`, ενότητα ΡΟΗ-05· σε διαφορά, ισχύει η πηγή."
  ],
  "entoli": {
   "pote": "17/12/2026 18:45",
@@ -26,10 +27,11 @@
   "Τεκμηρίωση Claude Code: αυτόματη σύμπτυξη (`autoCompactWindow`), hook `SessionStart` με `compact`, subagents",
   "ΡΟΗ-01",
   "Κ-100",
-  "Κ-102"
+  "Κ-102",
+  "ΡΟΗ-05"
  ],
  "pedio": "οι λωρίδες του βοηθού του VS Code στα repositories `pagonis-bim` και `pagonis-elegxoi`, και ο Claude στους ελέγχους των PR",
- "ekdosi": 1,
+ "ekdosi": 2,
  "katastasi": "ΕΓΚΕΚΡΙΜΕΝΟΣ",
  "antikathista": [],
  "antikathistatai_apo": null,
@@ -38,6 +40,11 @@
    "ekdosi": 1,
    "pote": "17/12/2026 19:27",
    "allagi": "νέος κανόνας"
+  },
+  {
+   "ekdosi": 2,
+   "pote": "23/12/2026",
+   "allagi": "σημείο 3: effortLevel medium και φρουρός βρόχων· νέο σημείο 9: παραπομπή στο ΡΟΗ-05 (pagonis-elegxoi #71)"
   }
  ],
  "_egx": {

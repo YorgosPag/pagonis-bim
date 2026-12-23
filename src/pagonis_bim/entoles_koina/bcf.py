@@ -25,6 +25,20 @@ class Thema:
     etiketes: list[str]
     guids_stoixeion: list[str] = field(default_factory=list)
     markup: str = ""  # διαδρομή μέσα στο zip
+    perigrafi: str = ""  # Description· μόνο για άνθρωπο, ποτέ πηγή τιμών
+
+
+@dataclass
+class NeoThema:
+    """Νέο θέμα που γράφει η εντολή (π.χ. «θέλει απόφαση»): markup + ένα viewpoint με τα στοιχεία."""
+
+    guid: str
+    titlos: str
+    tipos: str
+    katastasi: str
+    perigrafi: str
+    guids_stoixeion: list[str]
+    sxetika: list[str] = field(default_factory=list)  # RelatedTopics
 
 
 def _topos(tag: str) -> str:
@@ -69,6 +83,7 @@ def diavase(bcf: Path) -> list[Thema]:
                 katastasi=str(t.get("TopicStatus", "")),
                 etiketes=[e for e in et if e],
                 markup=onoma,
+                perigrafi=_keimeno(t, "Description"),
             )
             fakelos = onoma[: -len("markup.bcf")]
             for v in sorted(z.namelist()):
@@ -89,13 +104,85 @@ def _sxolio(ekd: str, keimeno: str, syggrafeas: str) -> ET.Element:
     return s
 
 
-def grapse(bcf: Path, exodos: Path, allages: dict[str, tuple[str, str]], katastasi: str, syggrafeas: str) -> None:
-    """Νέο BCF: σε κάθε θέμα (guid → (markup, κείμενο)) προστίθεται σχόλιο και αλλάζει η κατάσταση."""
+def _imerominia() -> str:
+    return dt.datetime.now(dt.UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _neo_markup(ekd: str, th: NeoThema, syggrafeas: str, vp_guid: str) -> bytes:
+    """Markup νέου θέματος. 3.0: RelatedTopics / Viewpoints μέσα στο Topic· 2.1: RelatedTopic στο Topic,
+    Viewpoints παιδί του Markup."""
+    m = ET.Element("Markup")
+    t = ET.SubElement(m, "Topic", {"Guid": th.guid, "TopicType": th.tipos, "TopicStatus": th.katastasi})
+    ET.SubElement(t, "Title").text = th.titlos
+    ET.SubElement(t, "CreationDate").text = _imerominia()
+    ET.SubElement(t, "CreationAuthor").text = syggrafeas
+    ET.SubElement(t, "Description").text = th.perigrafi
+    if ekd.startswith("3"):
+        if th.sxetika:
+            rt = ET.SubElement(t, "RelatedTopics")
+            for g in th.sxetika:
+                ET.SubElement(rt, "RelatedTopic", {"Guid": g})
+        vps = ET.SubElement(t, "Viewpoints")
+        ET.SubElement(ET.SubElement(vps, "ViewPoint", {"Guid": vp_guid}), "Viewpoint").text = "viewpoint.bcfv"
+    else:
+        for g in th.sxetika:
+            ET.SubElement(t, "RelatedTopic", {"Guid": g})
+        ET.SubElement(ET.SubElement(m, "Viewpoints", {"Guid": vp_guid}), "Viewpoint").text = "viewpoint.bcfv"
+    out: bytes = ET.tostring(m, encoding="utf-8", xml_declaration=True)
+    return out
+
+
+def _viewpoint(vp_guid: str, guids_stoixeion: list[str]) -> bytes:
+    v = ET.Element("VisualizationInfo", {"Guid": vp_guid})
+    sel = ET.SubElement(ET.SubElement(v, "Components"), "Selection")
+    for g in guids_stoixeion:
+        ET.SubElement(sel, "Component", {"IfcGuid": g})
+    out: bytes = ET.tostring(v, encoding="utf-8", xml_declaration=True)
+    return out
+
+
+_SEIRA_EPEKTASEON = ("TopicTypes", "TopicStatuses", "Priorities", "TopicLabels", "Users", "SnippetTypes", "Stages")
+
+
+def _epektaseis(data: bytes | None, tipoi: list[str], katastaseis: list[str]) -> bytes:
+    """extensions.xml (BCF 3.0) με τους τύπους / καταστάσεις που χρησιμοποιούνται, στη σειρά του σχήματος."""
+    r = ET.fromstring(data) if data else ET.Element("Extensions")
+    for lista, onoma, timi in (("TopicTypes", "TopicType", tipoi), ("TopicStatuses", "TopicStatus", katastaseis)):
+        omada = _paidia(r, lista)
+        if not omada:
+            thesi = sum(1 for c in r if _topos(c.tag) in _SEIRA_EPEKTASEON[: _SEIRA_EPEKTASEON.index(lista)])
+            omada = [ET.Element(lista)]
+            r.insert(thesi, omada[0])
+        yparxoun = {(c.text or "").strip() for c in omada[0]}
+        for x in sorted(set(timi) - yparxoun):
+            ET.SubElement(omada[0], onoma).text = x
+    out: bytes = ET.tostring(r, encoding="utf-8", xml_declaration=True)
+    return out
+
+
+def grapse(
+    bcf: Path,
+    exodos: Path,
+    allages: dict[str, tuple[str, str]],
+    katastasi: str,
+    syggrafeas: str,
+    *,
+    katastaseis: dict[str, str] | None = None,
+    nea: list[NeoThema] | None = None,
+) -> None:
+    """Νέο BCF: σε κάθε θέμα (guid → (markup, κείμενο)) προστίθεται σχόλιο και αλλάζει η κατάσταση (`katastasi`, ή
+    ανά θέμα από το `katastaseis`)· τα `nea` γράφονται ως νέα θέματα. Στο 3.0 το extensions.xml συμπληρώνεται με
+    όσους τύπους και καταστάσεις χρησιμοποιούνται."""
+    katastaseis = katastaseis or {}
+    nea = nea or []
     if exodos.exists():
         raise ValueError(f"δεν γράφεται πάνω σε υπάρχον αρχείο: {exodos}")
     with zipfile.ZipFile(bcf) as zi, zipfile.ZipFile(exodos, "w", zipfile.ZIP_DEFLATED) as zo:
         ekd = ekdosi(zi)
         markups = {v[0]: g for g, v in allages.items()}
+        epektasi = ekd.startswith("3") and bool(nea or katastaseis or allages)
+        tipoi = sorted({th.tipos for th in nea})
+        kat = sorted({th.katastasi for th in nea} | {katastaseis.get(g, katastasi) for g in allages})
         for it in zi.infolist():
             data = zi.read(it.filename)
             if it.filename in markups:
@@ -103,7 +190,7 @@ def grapse(bcf: Path, exodos: Path, allages: dict[str, tuple[str, str]], katasta
                 keimeno = allages[guid][1]
                 m = ET.fromstring(data)
                 tl = _paidia(m, "Topic")[0]
-                tl.set("TopicStatus", katastasi)
+                tl.set("TopicStatus", katastaseis.get(guid, katastasi))
                 sx = _sxolio(ekd, keimeno, syggrafeas)
                 if ekd.startswith("3"):
                     cw = _paidia(m, "Comments")
@@ -117,4 +204,14 @@ def grapse(bcf: Path, exodos: Path, allages: dict[str, tuple[str, str]], katasta
                     )
                     m.insert(thesi + 1, sx)
                 data = ET.tostring(m, encoding="utf-8", xml_declaration=True)
+            elif epektasi and it.filename == "extensions.xml":
+                data = _epektaseis(data, tipoi, kat)
             zo.writestr(it, data)
+        if epektasi and "extensions.xml" not in zi.namelist():
+            zo.writestr("extensions.xml", _epektaseis(None, tipoi, kat))
+        for th in nea:
+            if any(n.startswith(th.guid + "/") for n in zi.namelist()):
+                raise ValueError(f"το θέμα {th.guid} υπάρχει ήδη στο BCF")
+            vp = str(uuid.uuid5(uuid.NAMESPACE_URL, th.guid + "/viewpoint"))
+            zo.writestr(f"{th.guid}/markup.bcf", _neo_markup(ekd, th, syggrafeas, vp))
+            zo.writestr(f"{th.guid}/viewpoint.bcfv", _viewpoint(vp, th.guids_stoixeion))

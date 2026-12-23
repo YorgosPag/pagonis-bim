@@ -18,6 +18,7 @@ from pagonis_bim.entoles import metakinisi as entoli
 from pagonis_bim.entoles_koina import bcf
 from pagonis_bim.entoles_koina.aitima import Aitima
 from pagonis_bim.metakinisi import efarmose
+from pagonis_bim.metakinisi.metakinisi import Apotelesma as efarmose_typos
 
 XML = '<?xml version="1.0" encoding="UTF-8"?>'
 
@@ -66,29 +67,35 @@ def _ifc(tmp: Path) -> tuple[Path, dict[str, str]]:
     return p, g
 
 
-def _bcf(tmp: Path, guid: str = "t1") -> Path:
+def _bcf(tmp: Path, guid: str = "t1", perigrafi: str = "", tipos: str = "Μετακίνηση") -> Path:
     p = tmp / "themata.bcfzip"
     with zipfile.ZipFile(p, "w") as z:
         z.writestr("bcf.version", f'{XML}<Version VersionId="3.0"/>')
         z.writestr(
             f"{guid}/markup.bcf",
-            f'{XML}<Markup><Topic Guid="{guid}" TopicType="Μετακίνηση" TopicStatus="Open">'
-            "<Title>t</Title></Topic></Markup>",
+            f'{XML}<Markup><Topic Guid="{guid}" TopicType="{tipos}" TopicStatus="Open">'
+            f"<Title>t</Title><Description>{perigrafi}</Description></Topic></Markup>",
         )
     return p
+
+
+def _efarmose(tmp: Path, ifc: Path, ait: list[Aitima], exodos: str = "v2.ifc") -> efarmose_typos:
+    """Με θέμα «t1» (απόφαση 4: το θέμα είναι υποχρεωτικό)."""
+    b = _bcf(tmp)
+    return efarmose(ifc, ait, tmp / exodos, "v2", b, tmp / ("bcf_" + exodos + ".bcfzip"))
 
 
 def _thesi(f: ifcopenshell.file, guid: str) -> np.ndarray:
     return np.array(uplace.get_local_placement(f.by_guid(guid).ObjectPlacement))[:3, 3]
 
 
-def _aitima(g: str, dx: float = 0.1, dy: float = 0.0, dz: float = 0.0, thema: str = "") -> Aitima:
+def _aitima(g: str, dx: float = 0.1, dy: float = 0.0, dz: float = 0.0, thema: str = "t1") -> Aitima:
     return Aitima(entoli="metakinisi", guid=g, parametroi={"dx": dx, "dy": dy, "dz": dz}, thema_id=thema)
 
 
 def test_kolona_metakineitai_kai_to_ifc_einai_egkyro(tmp_path: Path) -> None:
     ifc, g = _ifc(tmp_path)
-    ap = efarmose(ifc, [_aitima(g["kolona"], 0.5, -0.25, 0.0)], tmp_path / "v2.ifc", "v2")
+    ap = _efarmose(tmp_path, ifc, [_aitima(g["kolona"], 0.5, -0.25, 0.0)])
     assert [x["globalid"] for x in ap.metakinithikan] == [g["kolona"]]
     f2 = ifcopenshell.open(str(tmp_path / "v2.ifc"))
     assert np.allclose(_thesi(f2, g["kolona"]), (9.5, 8.75, 0.0))
@@ -119,7 +126,7 @@ def test_kleidonei_ena_thema_kai_to_epistrefei_pros_elegxo(tmp_path: Path) -> No
 def test_feron_kai_enosi_kai_agnosto_den_agizontai(tmp_path: Path) -> None:
     ifc, g = _ifc(tmp_path)
     ait = [_aitima(g[k]) for k in ("feron", "toixos_gonia")] + [_aitima("0000000000000000000000")]
-    ap = efarmose(ifc, ait, tmp_path / "v2.ifc", "v2")
+    ap = _efarmose(tmp_path, ifc, ait)
     assert not ap.metakinithikan
     logoi = " ".join(x["logos"] for x in ap.thelei_apofasi)
     assert len(ap.thelei_apofasi) == 3 and "ΕΝΩΣΗ-ΤΟΙΧΟΥ" in logoi and "ΑΓΝΩΣΤΟ-GUID" in logoi
@@ -137,7 +144,7 @@ def test_toixos_me_enosi_menei_kai_i_porta_akolouthei_ton_toixo_choris_enosi(tmp
         f.remove(r)
     p2 = tmp_path / "xoris_enosi.ifc"
     f.write(str(p2))
-    ap = efarmose(p2, [_aitima(g["toixos"], 0.0, 0.2, 0.0)], tmp_path / "v2.ifc", "v2")
+    ap = _efarmose(tmp_path, p2, [_aitima(g["toixos"], 0.0, 0.2, 0.0)])
     assert not ap.thelei_apofasi, ap.thelei_apofasi
     assert {x["globalid"] for x in ap.metakinithikan} == {g["toixos"], g["porta"], g["anoigma"]}
     f2 = ifcopenshell.open(str(tmp_path / "v2.ifc"))
@@ -145,13 +152,13 @@ def test_toixos_me_enosi_menei_kai_i_porta_akolouthei_ton_toixo_choris_enosi(tmp
     assert np.allclose(_thesi(f2, g["toixos_gonia"]), (5, 0, 0))
 
 
-def test_ektos_oriou_kai_yparxon_exodos(tmp_path: Path) -> None:
+def test_xoris_bcf_kai_yparxon_exodos(tmp_path: Path) -> None:
     ifc, g = _ifc(tmp_path)
-    with pytest.raises(ValueError):
-        efarmose(ifc, [_aitima(g["kolona"], 100.0)], tmp_path / "v2.ifc", "v2")
+    with pytest.raises(ValueError, match="θέμα BCF"):
+        efarmose(ifc, [_aitima(g["kolona"])], tmp_path / "v2.ifc", "v2")
     (tmp_path / "yparxei.ifc").write_bytes(b"x")
     with pytest.raises(ValueError):
-        efarmose(ifc, [_aitima(g["kolona"])], tmp_path / "yparxei.ifc", "v2")
+        _efarmose(tmp_path, ifc, [_aitima(g["kolona"])], "yparxei.ifc")
 
 
 def test_entoli_cli(tmp_path: Path) -> None:
@@ -163,8 +170,8 @@ def test_entoli_cli(tmp_path: Path) -> None:
         aitimata=str(ait),
         ifc_exodos=str(tmp_path / "v2.ifc"),
         ekdosi="v2",
-        bcf=None,
-        bcf_exodos=None,
+        bcf=str(_bcf(tmp_path)),
+        bcf_exodos=str(tmp_path / "v2.bcfzip"),
         json_arxeio=None,
     )
     assert entoli.trexe(a) == 1  # το φέρον θέλει απόφαση

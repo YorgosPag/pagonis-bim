@@ -91,7 +91,8 @@ def trexe(a: argparse.Namespace) -> int:
     for x in ap.anafora["akinita"]:
         print(
             f"{x['kodikos']}: όροφος {x['orofos']}, {x['domatia']} δωμάτια, {x['toixoi']} τοίχοι,"
-            f" {x['anoigmata']} ανοίγματα, {x['epipla']} έπιπλα, {len(x['elleipsi'])} ελλείψεις"
+            f" {x['anoigmata']} ανοίγματα, {x['epipla']} έπιπλα, {x['symvola']} σύμβολα Η/Μ,"
+            f" {len(x['elleipsi'])} ελλείψεις"
         )
     print(f"{ap.anafora['plithos']} ακίνητα → {fakelos}")
     return 0

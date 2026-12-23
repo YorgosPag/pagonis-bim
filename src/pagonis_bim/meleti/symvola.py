@@ -1,0 +1,548 @@
+"""ΜΕΛ-ΟΛΑ φάση 2γ (pagonis-elegxoi#454): σύμβολα Η/Μ, υδραυλικών και κλιματισμού από κανόνες.
+
+Τρέχει **μετά** την αυτόματη επίπλωση (``topothetisi``): διαβάζει τα δωμάτια, τα ανοίγματα και τα έπιπλα της
+σελίδας και γράφει ``symvola`` στο σχήμα του χειροποίητου A-DI-2.03 (``t`` = sock, switch, light, strip, data,
+box, szone, round, fan, ac, acext, water, drain, slope). Κάθε σύμβολο έχει επιπλέον:
+
+- ``y``: ύψος (εκ. από το τελικό δάπεδο, ή ``[από, έως]``)· γράφεται **ρητά** (απογραφή §2), δεν το μαντεύει η σελίδα·
+- ``xwros``: το δωμάτιο· ``apo``: το έπιπλο / το άνοιγμα που το έφερε· ``protasi``: «αυτόματη πρόταση — προς έλεγχο».
+
+Κανόνες: το μπλοκ ``hm`` του ``kanones_domation.json`` (ύψη ``hm.ypsh``, θέσεις ``hm.kanones_thesis``, σύμβολα ανά
+έπιπλο ``hm.symvola_ana_epiplo``). Ό,τι δεν βρίσκει θέση γίνεται γραμμή ``ΠΡΟΣΟΧΗ`` (καμία απόκρυψη).
+Οι διαστάσεις κάτοψης (εκ.) κλιμακώνονται με ``ana_metro / 100``· τα ύψη ``y`` μένουν σε εκ.
+"""
+
+from __future__ import annotations
+
+import math
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field
+from typing import Any
+
+from shapely.geometry import LineString, Point, Polygon
+
+from . import kanones as kn
+from .topothetisi import _ypsos
+
+Simeio = tuple[float, float]
+Thesi = tuple[Simeio, Simeio, str, LineString]
+
+
+@dataclass
+class Symvola:
+    """Τα σύμβολα της σελίδας και οι γραμμές ``res`` που τα συνοδεύουν."""
+
+    symvola: list[dict[str, Any]] = field(default_factory=list)
+    res: list[list[str]] = field(default_factory=list)
+
+
+@dataclass
+class Plati:
+    """Η πλάτη ενός επίπλου: σημείο στον τοίχο, μοναδιαίο κατά μήκος, μοναδιαίο προς τα μέσα, βάθος."""
+
+    s: Simeio
+    u: Simeio
+    n: Simeio
+    vathos: float
+
+
+def _r(v: float) -> float:
+    return round(v, 1)
+
+
+def _gwnia(n: Simeio) -> float:
+    return round(math.degrees(math.atan2(n[1], n[0])) % 360.0, 1)
+
+
+class Ilektrologos:
+    """Βάζει τα σύμβολα όλων των δωματίων ενός ακινήτου."""
+
+    def __init__(self, kan: Mapping[str, Any], ana_metro: float = 100.0) -> None:
+        self.kan = kan
+        self.k = ana_metro / 100.0
+        self.endeixi = str(self.t("genika", "endeixi"))
+        self.tol = float(self.t("genika", "anoxi_epikalypsis_cm2")) * self.k * self.k
+        self.ap = Symvola()
+
+    def t(self, *kleidia: str) -> Any:
+        return kn.timi(dict(self.kan), *kleidia)
+
+    def th(self, kleidi: str) -> Any:
+        return self.t("hm", "kanones_thesis", kleidi)
+
+    def cm(self, v: float) -> float:
+        return float(v) * self.k
+
+    def ypsos(self, kleidi: str) -> Any:
+        return self.t("hm", "ypsh", kleidi)
+
+    # ---------------------------------------------------------------- έξοδος
+    def _vale(self, xwros: str, apo: str, s: dict[str, Any], y: Any) -> dict[str, Any]:
+        s.update({"y": y, "xwros": xwros, "apo": apo, "protasi": self.endeixi})
+        self.ap.symvola.append(s)
+        return s
+
+    def _prosoxh(self, xwros: str, keimeno: str) -> None:
+        self.ap.res.append(["ΠΡΟΣΟΧΗ", f"{xwros}: {keimeno} ({self.endeixi})"])
+
+    # ---------------------------------------------------------------- γεωμετρία
+    @staticmethod
+    def _plati(q: Polygon, g: Polygon) -> Plati:
+        """Η πλευρά του επίπλου ``g`` που ακουμπά τον τοίχο του δωματίου ``q`` (η πιο κοντινή στο περίγραμμα)."""
+        c = list(g.exterior.coords)[:-1]
+        akmes = [(c[i], c[(i + 1) % len(c)]) for i in range(len(c))]
+        a, b = min(akmes, key=lambda ab: q.exterior.distance(LineString(ab)))
+        mhkos = math.dist(a, b) or 1.0
+        u = ((b[0] - a[0]) / mhkos, (b[1] - a[1]) / mhkos)
+        kentro = g.centroid
+        mesi = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
+        n = (-u[1], u[0])
+        if (kentro.x - mesi[0]) * n[0] + (kentro.y - mesi[1]) * n[1] < 0:
+            n = (u[1], -u[0])
+        vathos = max((p[0] - mesi[0]) * n[0] + (p[1] - mesi[1]) * n[1] for p in c)
+        sp = q.exterior.interpolate(q.exterior.project(Point(mesi)))
+        return Plati((sp.x, sp.y), u, n, vathos)
+
+    @staticmethod
+    def _sto_perigramma(q: Polygon, p: Simeio) -> Simeio:
+        sp = q.exterior.interpolate(q.exterior.project(Point(p)))
+        return (sp.x, sp.y)
+
+    @staticmethod
+    def _mesa_normal(q: Polygon, p: Simeio) -> Simeio:
+        """Μοναδιαίο κάθετο στο περίγραμμα στο ``p``, προς τα μέσα."""
+        d = q.exterior.project(Point(p))
+        a = q.exterior.interpolate(max(d - 1.0, 0.0))
+        b = q.exterior.interpolate(min(d + 1.0, q.exterior.length))
+        m = math.hypot(b.x - a.x, b.y - a.y) or 1.0
+        n = (-(b.y - a.y) / m, (b.x - a.x) / m)
+        if not q.contains(Point(p[0] + n[0] * 0.5, p[1] + n[1] * 0.5)):
+            n = (-n[0], -n[1])
+        return n
+
+    # ---------------------------------------------------------------- ανά έπιπλο
+    def _kanones_epiplou(self, n: str) -> list[Mapping[str, Any]]:
+        pinakas: Mapping[str, Any] = self.t("hm", "symvola_ana_epiplo")
+        tairiazei = [k for k in pinakas if n.startswith(k)]
+        return list(pinakas[max(tairiazei, key=len)]) if tairiazei else []
+
+    def epipla(self, q: Polygon, xwros: str, epipla: list[Mapping[str, Any]]) -> None:
+        for e in epipla:
+            kanones = self._kanones_epiplou(str(e["n"]))
+            if not kanones:
+                continue
+            g = Polygon(e["p"])
+            pl = self._plati(q, g)
+            for kr in kanones:
+                self._symvolo_epiplou(q, xwros, e, g, pl, kr)
+
+    def _symvolo_epiplou(
+        self, q: Polygon, xwros: str, e: Mapping[str, Any], g: Polygon, pl: Plati, kr: Mapping[str, Any]
+    ) -> None:
+        t, n = str(kr["t"]), str(e["n"])
+        sx, sy = pl.s
+        ang = _gwnia(pl.n)
+        if t in ("sock", "data"):
+            self._vale(
+                xwros, n, {"t": t, "x": _r(sx), "z": _r(sy), "ang": ang, "lab": kr["lab"]}, self.ypsos(kr["ypsos"])
+            )
+        elif t == "water":
+            self._vale(xwros, n, {"t": "water", "x": _r(sx), "z": _r(sy), "k": kr["k"]}, self._ydravlika(n))
+        elif t == "drain":
+            self._siphoni(xwros, n, g)
+        elif t == "light" and "pano" in kr:
+            c = g.centroid
+            y = float(e.get("y1", 0)) + float(self.ypsos(str(kr["pano"])))
+            self._vale(xwros, n, {"t": "light", "x": _r(c.x), "z": _r(c.y), "tag": kr["tag"]}, y)
+        elif t == "light":
+            self._vale(xwros, n, {"t": "light", "x": _r(sx), "z": _r(sy), "tag": kr["tag"]}, self.ypsos(kr["ypsos"]))
+        elif t == "strip":
+            # ταινία κάτω από το μπροστινό μισό του πάνω ντουλαπιού, παράλληλη στον τοίχο
+            c = g.centroid
+            proj = [(p[0] - sx) * pl.u[0] + (p[1] - sy) * pl.u[1] for p in g.exterior.coords]
+            a, b = min(proj), max(proj)
+            s0 = (c.x - sx) * pl.u[0] + (c.y - sy) * pl.u[1]
+            p0 = (c.x + pl.u[0] * (a - s0), c.y + pl.u[1] * (a - s0))
+            p1 = (c.x + pl.u[0] * (b - s0), c.y + pl.u[1] * (b - s0))
+            s = {"t": "strip", "x0": _r(p0[0]), "z0": _r(p0[1]), "x1": _r(p1[0]), "z1": _r(p1[1]), "tag": kr["tag"]}
+            if abs(p0[0] - p1[0]) < 0.05:
+                s["x"] = s["x0"]
+            self._vale(xwros, n, s, self.ypsos(kr["ypsos"]))
+
+    def _ydravlika(self, n: str) -> list[float]:
+        """[αποχέτευση, τροφοδοσία] (εκ.) ανά είδος (``hm.ydravlika_ypsh``), όπως το H_WATER της σελίδας."""
+        pinakas: Mapping[str, Any] = self.t("hm", "ydravlika_ypsh")
+        for k in sorted((k for k in pinakas if k != "allo"), key=len, reverse=True):
+            if k in n:
+                return [float(v) for v in pinakas[k]]
+        return [float(v) for v in pinakas["allo"]]
+
+    def _siphoni(self, xwros: str, n: str, g: Polygon) -> None:
+        c = g.centroid
+        klisi = self.th("klisi_dapedou_ntouzieras_pct")
+        self._vale(xwros, n, {"t": "drain", "x": _r(c.x), "z": _r(c.y)}, 0.0)
+        cc = list(g.exterior.coords)[:-1]
+        for i, a in enumerate(cc):
+            b = cc[(i + 1) % len(cc)]
+            m = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
+            # βέλος από τη μέση της ακμής ως τα 2/3 της απόστασης προς το σιφώνι (μόνο σχέδιο)
+            telos = (m[0] + (c.x - m[0]) * 2 / 3, m[1] + (c.y - m[1]) * 2 / 3)
+            s = {"t": "slope", "x0": _r(m[0]), "z0": _r(m[1]), "x1": _r(telos[0]), "z1": _r(telos[1]), "lab": ""}
+            s["klisi_pct"] = klisi
+            self._vale(xwros, n, s, 0.0)
+
+    # ---------------------------------------------------------------- πόρτες
+    def diakoptes(
+        self,
+        rooms: Sequence[tuple[Mapping[str, Any], Polygon]],
+        anoigmata: list[Mapping[str, Any]],
+        kouti: list[Polygon],
+    ) -> dict[str, list[Thesi]]:
+        """Ένας διακόπτης ανά πόρτα και δωμάτιο, δίπλα στην κάσα (``diakoptis_apo_kasa``), όχι πίσω από ψηλό έπιπλο.
+
+        Ο διακόπτης του λουτρού μπαίνει έξω, στο διπλανό δωμάτιο (``diakoptis_loutrou_ektos``).
+        Επιστρέφει, ανά δωμάτιο, τις θέσεις των διακοπτών (για θερμοστάτη / θυροτηλεόραση δίπλα τους).
+        """
+        apo_kasa = self.cm(self.th("diakoptis_apo_kasa"))
+        ektos = bool(self.th("diakoptis_loutrou_ektos"))
+        ypsos = float(self.ypsos("diakoptis"))
+        kontina = self.cm(30.0)
+        theseis: dict[str, list[Thesi]] = {}
+        for i, a in enumerate(anoigmata):
+            line = a.get("line") or []
+            if len(line) != 4 or str(a.get("typos", "")).upper().startswith("ΠΑΡΑΘ"):
+                continue
+            g = LineString([(line[0], line[1]), (line[2], line[3])])
+            agg = [(r, q) for r, q in rooms if g.distance(q) <= kontina]
+            onoma_an = str(a.get("code") or a.get("n") or f"άνοιγμα {i + 1}")
+            for r, q in agg:
+                stoxos = (r, q)
+                if ektos and str(r.get("katigoria")) == "ΛΟΥΤΡΟ/WC":
+                    alla = [(r2, q2) for r2, q2 in agg if str(r2.get("katigoria")) != "ΛΟΥΤΡΟ/WC"]
+                    if alla:
+                        stoxos = alla[0]
+                rs, qs = stoxos
+                thesi = self._thesi_diakopti(qs, g, apo_kasa, kouti)
+                if thesi is None:
+                    self._prosoxh(str(r["name"]), f"ο διακόπτης της πόρτας {onoma_an} δεν βρίσκει ελεύθερο τοίχο")
+                    continue
+                p, n = thesi
+                if any(math.dist(p, t[0]) < 1e-6 for t in theseis.get(str(rs["name"]), [])):
+                    p = self.dipla(p, n, qs, g)
+                s = {"t": "switch", "x": _r(p[0]), "z": _r(p[1]), "ang": _gwnia(n)}
+                if rs is not r:
+                    s["gia"] = str(r["name"])
+                self._vale(str(rs["name"]), onoma_an, s, ypsos)
+                theseis.setdefault(str(rs["name"]), []).append((p, n, onoma_an, g))
+        return theseis
+
+    def _thesi_diakopti(
+        self, q: Polygon, g: LineString, apo_kasa: float, kouti: list[Polygon]
+    ) -> tuple[Simeio, Simeio] | None:
+        (ax, ay), (bx, by) = g.coords[0], g.coords[-1]
+        m = math.hypot(bx - ax, by - ay) or 1.0
+        u = ((bx - ax) / m, (by - ay) / m)
+        for akro, sgn in (((bx, by), 1.0), ((ax, ay), -1.0)):
+            p = self._sto_perigramma(q, (akro[0] + sgn * u[0] * apo_kasa, akro[1] + sgn * u[1] * apo_kasa))
+            if any(k.buffer(self.cm(1.0)).contains(Point(p)) for k in kouti):
+                continue
+            if g.distance(Point(p)) < apo_kasa * 0.5:
+                continue
+            return p, self._mesa_normal(q, p)
+        return None
+
+    def _geitones(self, p: Simeio, dikoi: list[Thesi]) -> int:
+        """Πόσοι άλλοι διακόπτες είναι ήδη δίπλα στο ``p`` (για να μη μπει ο θερμοστάτης πάνω τους)."""
+        d = self.cm(self.th("apostasi_dipla_ston_diakopti_cm")) * 1.5
+        return sum(1 for t in dikoi if 1e-6 < math.dist(p, t[0]) <= d)
+
+    def dipla(self, p: Simeio, n: Simeio, q: Polygon, porta: LineString, vima: int = 1) -> Simeio:
+        """Σημείο στο περίγραμμα, ``vima`` × ``apostasi_dipla_ston_diakopti_cm`` από το ``p``, μακριά από την πόρτα."""
+        d = self.cm(self.th("apostasi_dipla_ston_diakopti_cm")) * vima
+        ypopsifia = [self._sto_perigramma(q, (p[0] + sg * n[1] * d, p[1] - sg * n[0] * d)) for sg in (1.0, -1.0)]
+        return max(ypopsifia, key=lambda t: porta.distance(Point(t)))
+
+    # ---------------------------------------------------------------- ανά δωμάτιο
+    def fwtistiko(self, r: Mapping[str, Any], q: Polygon, epipla: list[Mapping[str, Any]]) -> None:
+        """Φ1 στο κέντρο κάθε χώρου (Φ3 στεγανό στο λουτρό), στο ταβάνι."""
+        if not self.th("fwtistiko_kentro_xwrou"):
+            return
+        c = q.centroid if q.contains(q.centroid) else q.representative_point()
+        loutro = str(r.get("katigoria")) == "ΛΟΥΤΡΟ/WC"
+        tavani = _ypsos(r, float(self.t("topothetisi", "ypsos_xwris_tavani_cm")))
+        self._vale(
+            str(r["name"]), "χώρος", {"t": "light", "x": _r(c.x), "z": _r(c.y), "tag": "Φ3" if loutro else "Φ1"}, tavani
+        )
+        if loutro and self.th("exaerismos_loutrou_xwris_parathyro") and not r.get("_parathyro"):
+            ntous = [Polygon(e["p"]) for e in epipla if str(e["n"]).startswith("ΝΤΟΥΖΙΕΡΑ")]
+            f = ntous[0].centroid if ntous else q.representative_point()
+            if ntous and f.distance(c) < self.cm(20.0):
+                f = q.representative_point()
+            self._vale(str(r["name"]), "χώρος χωρίς παράθυρο", {"t": "fan", "x": _r(f.x), "z": _r(f.y)}, tavani)
+
+    def texniko(self, rooms: Sequence[tuple[Mapping[str, Any], Polygon]], epipla: list[Mapping[str, Any]]) -> None:
+        """ΗΠ / ΚΔ / ΣΕ / ΣΥ στο τεχνικό ντουλάπι (``texniko_ntoulapi``) και ζώνη συντήρησης μπροστά του."""
+        onoma = str(self.th("texniko_ntoulapi"))
+        periexomeno = [str(v) for v in self.th("texniko_ntoulapi_periexomeno")]
+        ntoulapi = next((e for e in epipla if str(e["n"]).startswith(onoma)), None)
+        if ntoulapi is None:
+            xwros = next((str(r["name"]) for r, _ in rooms if r.get("katigoria") == "ΚΥΚΛΟΦΟΡΙΑ"), "ακίνητο")
+            self._prosoxh(xwros, f"ο πίνακας (ΗΠ) και οι συλλέκτες δεν έχουν θέση: λείπει το {onoma}")
+            return
+        q = next((q for r, q in rooms if str(r["name"]) == ntoulapi["xwros"]), None)
+        if q is None:
+            return
+        g = Polygon(ntoulapi["p"])
+        pl = self._plati(q, g)
+        proj = [(p[0] - pl.s[0]) * pl.u[0] + (p[1] - pl.s[1]) * pl.u[1] for p in g.exterior.coords]
+        a, b = min(proj), max(proj)
+        vima = (b - a) / max(len(periexomeno), 1)
+        ypsh = {"ΗΠ": self.ypsos("pinakas_hp"), "ΚΔ": self.ypsos("pinakas_hp")}
+        for i, lab in enumerate(periexomeno):
+            s0, s1 = a + i * vima, a + (i + 1) * vima
+            c = [
+                (pl.s[0] + pl.u[0] * s + pl.n[0] * d, pl.s[1] + pl.u[1] * s + pl.n[1] * d)
+                for s, d in ((s0, 0.0), (s1, pl.vathos))
+            ]
+            s = {
+                "t": "box",
+                "x0": _r(min(c[0][0], c[1][0])),
+                "z0": _r(min(c[0][1], c[1][1])),
+                "x1": _r(max(c[0][0], c[1][0])),
+                "z1": _r(max(c[0][1], c[1][1])),
+                "lab": lab,
+            }
+            self._vale(str(ntoulapi["xwros"]), str(ntoulapi["n"]), s, ypsh.get(lab, self.ypsos("syllektes")))
+        zd = self.cm(self.th("zwnh_syntirisis_cm"))
+        z = [
+            (pl.s[0] + pl.u[0] * s + pl.n[0] * d, pl.s[1] + pl.u[1] * s + pl.n[1] * d)
+            for s, d in ((a, pl.vathos), (b, pl.vathos + zd))
+        ]
+        zwnh = Polygon([(z[0][0], z[0][1]), (z[1][0], z[0][1]), (z[1][0], z[1][1]), (z[0][0], z[1][1])])
+        self._vale(
+            str(ntoulapi["xwros"]),
+            str(ntoulapi["n"]),
+            {
+                "t": "szone",
+                "x0": _r(zwnh.bounds[0]),
+                "z0": _r(zwnh.bounds[1]),
+                "x1": _r(zwnh.bounds[2]),
+                "z1": _r(zwnh.bounds[3]),
+                "lab": f"ζώνη συντήρησης {self.th('zwnh_syntirisis_cm')}",
+            },
+            0.0,
+        )
+        empodia = [
+            Polygon(e["p"])
+            for e in epipla
+            if e is not ntoulapi and float(e.get("y0", 0)) < float(self.t("genika", "ypsos_anw_epiplwn_cm"))
+        ]
+        if zwnh.difference(q).area > self.tol or any(zwnh.intersection(e).area > self.tol for e in empodia):
+            self._prosoxh(str(ntoulapi["xwros"]), "η ζώνη συντήρησης του πίνακα / των συλλεκτών δεν είναι ελεύθερη")
+
+    def klimatistika(
+        self,
+        rooms: Sequence[tuple[Mapping[str, Any], Polygon]],
+        epipla: list[Mapping[str, Any]],
+        anoigmata: list[Mapping[str, Any]],
+        balc: list[float],
+    ) -> None:
+        """Εσωτερική μονάδα στον τοίχο απέναντι από το κρεβάτι / τον καναπέ, με κώνο προς αυτό· μία εξωτερική.
+
+        Η μονάδα γλιστρά κατά μήκος του τοίχου ώσπου να μην πέφτει πάνω σε άνοιγμα ή σε ψηλό έπιπλο.
+        """
+        stoxoi = [str(v) for v in self.th("klimatistiko_apenanti_apo")]
+        platos, vathos = (self.cm(v) for v in self.th("diastaseis_klimatistikou_cm"))
+        aktina = self.cm(self.th("aktina_klimatistikou_cm"))
+        miso = float(self.th("gwnia_kwnou_klimatistikou_moires")) / 2
+        ypsos = self.ypsos("klimatistiko")
+        kato = float(ypsos[0]) if isinstance(ypsos, list) else float(ypsos)
+        empodia = [
+            LineString([(a["line"][0], a["line"][1]), (a["line"][2], a["line"][3])]).buffer(self.cm(5.0))
+            for a in anoigmata
+            if len(a.get("line") or []) == 4
+        ] + [Polygon(e["p"]) for e in epipla if float(e.get("y1", 0)) > kato]
+        vale_kati = False
+        for r, q in rooms:
+            dika = [e for e in epipla if e["xwros"] == r["name"]]
+            stoxos = next((e for s in stoxoi for e in dika if str(e["n"]).startswith(s)), None)
+            if stoxos is None:
+                continue
+            g = Polygon(stoxos["p"])
+            pl = self._plati(q, g)
+            c = g.centroid
+            # ακτίνα από τον στόχο προς τα μέσα (κατεύθυνση της πλάτης του) ως τον απέναντι τοίχο
+            makria = (c.x + pl.n[0] * 1e5, c.y + pl.n[1] * 1e5)
+            tomh = LineString([(c.x, c.y), makria]).intersection(q.exterior)
+            if tomh.is_empty:
+                self._prosoxh(str(r["name"]), f"το κλιματιστικό δεν βρίσκει τοίχο απέναντι από το {stoxos['n']}")
+                continue
+            p = min(
+                (pt for pt in getattr(tomh, "geoms", [tomh]) if hasattr(pt, "x")),
+                key=lambda pt: pt.distance(Point(c.x, c.y)),
+            )
+            n = (-pl.n[0], -pl.n[1])
+            u = (n[1], -n[0])
+            vima = platos / 4
+            thesi = None
+            for i in range(41):
+                m = (i + 1) // 2 * vima * (1 if i % 2 else -1)
+                o = (p.x + u[0] * m, p.y + u[1] * m)
+                k = [
+                    (o[0] + u[0] * s + n[0] * d, o[1] + u[1] * s + n[1] * d)
+                    for s, d in ((-platos / 2, 0), (platos / 2, vathos))
+                ]
+                monada = Polygon([(k[0][0], k[0][1]), (k[1][0], k[0][1]), (k[1][0], k[1][1]), (k[0][0], k[1][1])])
+                if monada.difference(q).area <= self.tol and all(
+                    monada.intersection(e).area <= self.tol for e in empodia
+                ):
+                    thesi = (o, monada)
+                    break
+            if thesi is None:
+                self._prosoxh(str(r["name"]), f"το κλιματιστικό απέναντι από το {stoxos['n']} δεν χωρά στον τοίχο")
+                continue
+            o, monada = thesi
+            mprosta = (o[0] + n[0] * vathos, o[1] + n[1] * vathos)
+            a0 = math.degrees(math.atan2(n[1], n[0])) % 360.0
+            apostasi = math.hypot(mprosta[0] - c.x, mprosta[1] - c.y)
+            self._vale(
+                str(r["name"]),
+                str(stoxos["n"]),
+                {
+                    "t": "ac",
+                    "x0": _r(monada.bounds[0]),
+                    "z0": _r(monada.bounds[1]),
+                    "x1": _r(monada.bounds[2]),
+                    "z1": _r(monada.bounds[3]),
+                    "cone": [[_r(mprosta[0]), _r(mprosta[1])], _r(min(aktina, apostasi)), _r(a0 - miso), _r(a0 + miso)],
+                },
+                ypsos,
+            )
+            vale_kati = True
+        if vale_kati:
+            self._ekswteriki(balc)
+
+    def _ekswteriki(self, balc: list[float]) -> None:
+        mhkos, vathos = (self.cm(v) for v in self.th("ekswterikh_monada_cm"))
+        zwnh = self.cm(self.th("zwnh_aerismou_ekswterikhs_cm"))
+        if len(balc) != 4 or balc[2] - balc[0] <= 0 or balc[3] - balc[1] <= 0:
+            self._prosoxh("ακίνητο", "η εξωτερική μονάδα θέλει απόφαση θέσης: δεν υπάρχει εξώστης")
+            return
+        x0, z0, x1, z1 = balc
+        if x1 - x0 >= z1 - z0:
+            # μακρύς κατά x: η μονάδα στο ένα άκρο, στη μακριά πλευρά, ζώνη μπροστά της
+            k = [x0, z0, x0 + mhkos, z0 + vathos]
+            zn = [x0, z0 + vathos, x0 + mhkos, z0 + vathos + zwnh]
+        else:
+            k = [x0, z0, x0 + vathos, z0 + mhkos]
+            zn = [x0 + vathos, z0, x0 + vathos + zwnh, z0 + mhkos]
+        if k[2] > x1 + 1e-6 or k[3] > z1 + 1e-6 or zn[2] > x1 + 1e-6 or zn[3] > z1 + 1e-6:
+            self._prosoxh("εξώστης", "η εξωτερική μονάδα με τη ζώνη αερισμού της δεν χωρά")
+            return
+        self._vale(
+            "εξώστης",
+            "κλιματιστικά",
+            {"t": "acext", "x0": _r(k[0]), "z0": _r(k[1]), "x1": _r(k[2]), "z1": _r(k[3]), "zone": [_r(v) for v in zn]},
+            0.0,
+        )
+
+    def asfaleia(
+        self,
+        rooms: Sequence[tuple[Mapping[str, Any], Polygon]],
+        diakoptes: dict[str, list[Thesi]],
+        eisodos: set[str],
+    ) -> None:
+        """Θ δίπλα στον διακόπτη (``thermostatis_se``), ΘΤ δίπλα στον διακόπτη της εξώπορτας, ΑΚ στην κυκλοφορία."""
+        thermo = {str(v) for v in self.th("thermostatis_se")}
+        ak = str(self.th("anixneftis_kapnou"))
+        for r, q in rooms:
+            onoma, katig = str(r["name"]), str(r.get("katigoria"))
+            dikoi = diakoptes.get(onoma, [])
+            if katig in thermo:
+                if dikoi:
+                    p, n, an, g = dikoi[0]
+                    t = self.dipla(p, n, q, g, 1 + self._geitones(p, dikoi))
+                    self._vale(
+                        onoma, an, {"t": "round", "x": _r(t[0]), "z": _r(t[1]), "lab": "Θ"}, self.ypsos("thermostatis")
+                    )
+                else:
+                    self._prosoxh(onoma, "ο θερμοστάτης δεν έχει διακόπτη δίπλα στον οποίο να μπει")
+            gia_eisodo = [d for d in dikoi if d[2] in eisodos]
+            if gia_eisodo:
+                p, n, an, g = gia_eisodo[0]
+                t = self.dipla(
+                    p, n, q, g, 1 + self._geitones(p, dikoi) + (katig in thermo and dikoi[0] is gia_eisodo[0])
+                )
+                self._vale(
+                    onoma, an, {"t": "round", "x": _r(t[0]), "z": _r(t[1]), "lab": "ΘΤ"}, self.ypsos("thermostatis")
+                )
+            if katig == ak:
+                c = q.centroid if q.contains(q.centroid) else q.representative_point()
+                tavani = _ypsos(r, float(self.t("topothetisi", "ypsos_xwris_tavani_cm")))
+                self._vale(onoma, "χώρος", {"t": "round", "x": _r(c.x), "z": _r(c.y), "lab": "ΑΚ"}, tavani)
+
+
+def _eisodoi(
+    rooms: Sequence[tuple[Mapping[str, Any], Polygon]], anoigmata: list[Mapping[str, Any]], kontina: float
+) -> set[str]:
+    """Οι πόρτες που ακουμπούν ένα μόνο δωμάτιο (εξώπορτες / μπαλκονόπορτες)."""
+    ap = set()
+    for i, a in enumerate(anoigmata):
+        line = a.get("line") or []
+        if len(line) != 4 or str(a.get("typos", "")).upper().startswith("ΠΑΡΑΘ"):
+            continue
+        g = LineString([(line[0], line[1]), (line[2], line[3])])
+        agg = [r for r, q in rooms if g.distance(q) <= kontina]
+        if len(agg) == 1 and str(agg[0].get("katigoria")) == "ΚΥΚΛΟΦΟΡΙΑ":
+            ap.add(str(a.get("code") or a.get("n") or f"άνοιγμα {i + 1}"))
+    return ap
+
+
+def symvola(d: Mapping[str, Any], kan: Mapping[str, Any] | None = None, ana_metro: float = 100.0) -> Symvola:
+    """Τα σύμβολα Η/Μ της σελίδας ``d`` (από ``meleti_akinitou``, μετά την ``topothetisi``)."""
+    il = Ilektrologos(kan if kan is not None else kn.diavase(), ana_metro)
+    typoi: Mapping[str, Any] = il.kan["typoi"]
+    anoigmata = list(d.get("anoigmata", []))
+    rooms = []
+    for r in d.get("rooms", []):
+        q = Polygon([tuple(p) for p in r["p"]]).buffer(0)
+        parathyro = any(
+            len(a.get("line") or []) == 4
+            and str(a.get("typos", "")).upper().startswith("ΠΑΡΑΘ")
+            and LineString([(a["line"][0], a["line"][1]), (a["line"][2], a["line"][3])]).distance(q) <= il.cm(30.0)
+            for a in anoigmata
+        )
+        rooms.append(({**r, "_parathyro": parathyro}, q))
+    me_kanones = [(r, q) for r, q in rooms if str(r.get("katigoria") or "") in typoi]
+    epipla = list(d.get("epipla", []))
+    psila = [
+        Polygon(e["p"]) for e in epipla if float(e.get("y0", 0)) < float(il.ypsos("diakoptis")) < float(e.get("y1", 0))
+    ]
+    for r, q in me_kanones:
+        il.fwtistiko(r, q, [e for e in epipla if e["xwros"] == r["name"]])
+        il.epipla(q, str(r["name"]), [e for e in epipla if e["xwros"] == r["name"]])
+    diakoptes = il.diakoptes(me_kanones, anoigmata, psila)
+    il.asfaleia(me_kanones, diakoptes, _eisodoi(me_kanones, anoigmata, il.cm(30.0)))
+    if me_kanones:
+        il.texniko(me_kanones, epipla)
+        il.klimatistika(me_kanones, epipla, anoigmata, [float(v) for v in d.get("balc") or []])
+    if il.ap.symvola:
+        il.ap.res.insert(0, ["INFO", f"σύμβολα Η/Μ: {il.endeixi} ({len(il.ap.symvola)} στοιχεία)"])
+    return il.ap
+
+
+def efarmose(d: dict[str, Any], kan: Mapping[str, Any] | None = None, ana_metro: float = 100.0) -> Symvola:
+    """Γράφει τα σύμβολα στη σελίδα (``symvola``), τις γραμμές στο ``res`` και τη μέτρηση ΠΡΟΣΟΧΗ."""
+    ap = symvola(d, kan, ana_metro)
+    d["symvola"] = ap.symvola
+    d.setdefault("res", []).extend(ap.res)
+    prosoxh = sum(1 for r in ap.res if r[0] == "ΠΡΟΣΟΧΗ")
+    if "summary" in d:
+        d["summary"]["PROSOXH"] = int(d["summary"].get("PROSOXH", 0)) + prosoxh
+    if ap.symvola:
+        d.setdefault("paragogi", {})["symvola"] = {"apo": "pagonis_bim.meleti.symvola", "endeixi": _endeixi(ap)}
+    return ap
+
+
+def _endeixi(ap: Symvola) -> str:
+    return str(ap.symvola[0]["protasi"]) if ap.symvola else ""

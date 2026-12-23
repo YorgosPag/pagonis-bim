@@ -94,6 +94,7 @@
       "priza_pagkou": {"timi": 110, "pigi": "kat_meletis.py πίνακας Η/Μ: Π 1,10"},
       "priza_komodinou": {"timi": 70, "pigi": "kat_meletis.py πίνακας Η/Μ: Κ 0,70"},
       "priza_klimatistikou": {"timi": 220, "pigi": "kat_meletis.py πίνακας Η/Μ: Α 2,20"},
+      "priza_aporrofhthra": {"timi": 220, "pigi": "meleti_html.py SOCKH: 2,20 → απορροφητήρας (A-DI-2.03)"},
       "priza_loutrou": {"timi": 120, "pigi": "meleti_html.py SOCKH: IP44 → 1,20 (HD 60364-7-701, εκτός ζωνών 0–1)"},
       "data_rj45": {"timi": 30, "pigi": "kat_meletis.py πίνακας Η/Μ: RJ45 Cat 6A στα 0,30"},
       "thermostatis": {"timi": 150, "pigi": "kat_meletis.py πίνακας Η/Μ: ΘΤ / Θ 1,50"},
@@ -121,7 +122,35 @@
       "zwnh_syntirisis_cm": {"timi": 70, "pigi": "kat_meletis.py REC szone: ζώνη συντήρησης 70"},
       "texniko_ntoulapi": {"timi": "ΝΤΟΥΛΑΠΑ_ΕΙΣΟΔΟΥ", "pigi": "χωρίς πηγή (απογραφή §6.9: ΗΠ/ΚΔ/ΣΕ/ΣΥ στο ντουλάπι πιο κοντά στην εξώπορτα)"},
       "anixneftis_kapnou": {"timi": "ΚΥΚΛΟΦΟΡΙΑ", "pigi": "kat_meletis.py round ΑΚ (EN 14604)"},
-      "exaerismos_loutrou_xwris_parathyro": {"timi": true, "pigi": "kat_meletis.py RINFO: λουτρό χωρίς παράθυρο → ανεμιστήρας με υγρασιοστάτη"}
+      "exaerismos_loutrou_xwris_parathyro": {"timi": true, "pigi": "kat_meletis.py RINFO: λουτρό χωρίς παράθυρο → ανεμιστήρας με υγρασιοστάτη"},
+      "diakoptis_loutrou_ektos": {"timi": true, "pigi": "HD 60364-7-701 (A-DI-2.03: ο διακόπτης του λουτρού έξω από την πόρτα)"},
+      "apostasi_dipla_ston_diakopti_cm": {"timi": 15, "pigi": "χωρίς πηγή (θερμοστάτης / θυροτηλεόραση δίπλα στον διακόπτη, όπως στο A-DI-2.03)"},
+      "thermostatis_se": {"timi": ["ΚΟΥΖΙΝΑ", "ΥΠΝΟΔΩΜΑΤΙΟ"], "pigi": "kat_meletis.py round Θ: σαλόνι και υπνοδωμάτιο"},
+      "texniko_ntoulapi_periexomeno": {"timi": ["ΗΠ", "ΚΔ", "ΣΕ", "ΣΥ"], "pigi": "kat_meletis.py REC box (527–531): πίνακας, κατανεμητής, συλλέκτες"},
+      "diastaseis_klimatistikou_cm": {"timi": [90, 22], "pigi": "kat_meletis.py REC ac: εσωτερική μονάδα 90 × 22"},
+      "gwnia_kwnou_klimatistikou_moires": {"timi": 50, "pigi": "kat_meletis.py REC ac: κώνος 65–115°"},
+      "ekswterikh_monada_cm": {"timi": [90, 30], "pigi": "kat_meletis.py REC acext: 90 × 30"},
+      "zwnh_aerismou_ekswterikhs_cm": {"timi": 60, "pigi": "kat_meletis.py REC acext: ζώνη 60 μπροστά στη μονάδα"}
+    },
+    "symvola_ana_epiplo": {
+      "timi": {
+        "ΚΟΜΟΔΙΝΟ": [{"t": "sock", "lab": "2·0,70", "ypsos": "priza_komodinou"}],
+        "ΚΟΥΖ_ΠΑΓΚΟΣ_ΕΡΓΑΣΙΑΣ": [{"t": "sock", "lab": "2·1,10", "ypsos": "priza_pagkou"}],
+        "ΚΟΥΖ_ΝΕΡΟΧΥΤΗΣ": [{"t": "sock", "lab": "2·1,10", "ypsos": "priza_pagkou"}, {"t": "water", "k": "ΚΖΑ"}],
+        "ΚΟΥΖ_ΠΛΥΝΤΗΡΙΟ_ΠΙΑΤΩΝ": [{"t": "sock", "lab": "κ", "ypsos": "priza_geniki"}, {"t": "water", "k": "ΚΑ"}],
+        "ΚΟΥΖ_ΕΣΤΙΕΣ_ΦΟΥΡΝΟΣ": [{"t": "sock", "lab": "κ", "ypsos": "priza_geniki"}],
+        "ΨΥΓΕΙΟ": [{"t": "sock", "lab": "1", "ypsos": "priza_geniki"}],
+        "ΑΠΟΡΡΟΦΗΤΗΡΑΣ": [{"t": "sock", "lab": "2,20", "ypsos": "priza_aporrofhthra"}],
+        "ΠΑΝΩ_ΝΤΟΥΛΑΠΙΑ": [{"t": "strip", "tag": "Φ5", "ypsos": "tainia_led"}],
+        "ΤΡΑΠΕΖΙ": [{"t": "light", "tag": "Φ2", "pano": "fwtistiko_pano_apo_trapezi"}],
+        "ΚΑΝΑΠΕΣ": [{"t": "sock", "lab": "2", "ypsos": "priza_geniki"}],
+        "ΕΠΙΠΛΟ_TV": [{"t": "sock", "lab": "3", "ypsos": "priza_geniki"}, {"t": "data", "lab": "TV+2×RJ45", "ypsos": "data_rj45"}],
+        "ΝΙΠΤΗΡΑΣ": [{"t": "water", "k": "ΚΖΑ"}, {"t": "light", "tag": "Φ4", "ypsos": "fwtistiko_toixou_loutrou"}, {"t": "sock", "lab": "IP44", "ypsos": "priza_loutrou"}],
+        "ΛΕΚΑΝΗ": [{"t": "water", "k": "ΚΑ"}],
+        "ΝΤΟΥΖΙΕΡΑ": [{"t": "water", "k": "ΚΖ"}, {"t": "drain"}],
+        "ΠΛΥΝΤΗΡΙΟ": [{"t": "water", "k": "ΚΑ"}, {"t": "sock", "lab": "κ·IP44", "ypsos": "priza_loutrou"}]
+      },
+      "pigi": "kat_meletis.py REC (331–449), SOCKS (516–520), νερά (542–549): τα σύμβολα δίπλα στα έπιπλα του A-DI-2.03· το πρόθεμα του ονόματος του επίπλου διαλέγει τα σύμβολα, το ypsos είναι κλειδί του hm.ypsh"
     }
   },
   "krisimes_apostaseis": {

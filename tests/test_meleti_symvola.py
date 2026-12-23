@@ -1,0 +1,198 @@
+"""ΜΕΛ-ΟΛΑ φάση 2γ: σύμβολα Η/Μ, υδραυλικών και κλιματισμού από κανόνες (συνθετικά δωμάτια και συνθετικό IFC)."""
+
+from __future__ import annotations
+
+import json
+from collections import Counter
+from pathlib import Path
+from typing import Any
+
+import pytest
+from shapely.geometry import LineString, Point, Polygon
+
+from pagonis_bim.cli import main
+from pagonis_bim.meleti import kanones as kn
+from pagonis_bim.meleti import symvola as sm
+from pagonis_bim.meleti.paragogi import ektelese, parametroi
+from pagonis_bim.meleti.topothetisi import efarmose as epiplose
+from test_meleti_akiniton import AK, ALLAGES, _montelo
+from test_meleti_topothetisi import ENDEIXI, _diamerisma, _r
+
+
+def _me_epipla(d: dict[str, Any], ana_metro: float = 100.0) -> dict[str, Any]:
+    epiplose(d, ana_metro=ana_metro)
+    return d
+
+
+def _simeio(s: dict[str, Any]) -> Any:
+    if "x" in s and "z" in s:
+        return Point(s["x"], s["z"])
+    return Polygon([(s["x0"], s["z0"]), (s["x1"], s["z0"]), (s["x1"], s["z1"]), (s["x0"], s["z1"])])
+
+
+def test_diamerisma_symvola() -> None:
+    d = _me_epipla(_diamerisma())
+    ap = sm.efarmose(d)
+    assert d["symvola"] is ap.symvola and ap.symvola
+    rooms = {r["name"]: Polygon(r["p"]) for r in d["rooms"]}
+    eidh = Counter(s["t"] for s in ap.symvola)
+    for t in ("sock", "switch", "light", "strip", "box", "szone", "round", "fan", "ac", "water", "drain", "slope"):
+        assert eidh[t], t
+    for s in ap.symvola:
+        assert s["protasi"] == ENDEIXI and "y" in s
+        if s["xwros"] in rooms and s["t"] not in ("szone",):
+            assert rooms[s["xwros"]].buffer(1).contains(_simeio(s)), s
+    # ύψη ρητά, από τους κανόνες hm.ypsh
+    kan = kn.diavase()
+    ypsh = {k: v["timi"] for k, v in kan["hm"]["ypsh"].items() if isinstance(v, dict)}
+    assert all(s["y"] == ypsh["diakoptis"] for s in ap.symvola if s["t"] == "switch")
+    labs = {s["lab"]: s["y"] for s in ap.symvola if s["t"] == "sock"}
+    assert labs["2·0,70"] == 70 and labs["2·1,10"] == 110 and labs["2,20"] == 220 and labs["IP44"] == 120
+    # Φ1 σε κάθε χώρο με κανόνες, Φ3 στο λουτρό, Φ2 πάνω από το τραπέζι, Φ4 στον καθρέφτη, Φ5 ταινία
+    tags = Counter(s["tag"] for s in ap.symvola if s["t"] in ("light", "strip"))
+    assert tags["Φ1"] == 3 and tags["Φ3"] == 1 and tags["Φ2"] == 1 and tags["Φ4"] == 1 and tags["Φ5"] >= 1
+    trapezi = next(e for e in d["epipla"] if e["n"].startswith("ΤΡΑΠΕΖΙ"))
+    f2 = next(s for s in ap.symvola if s.get("tag") == "Φ2")
+    assert f2["y"] == trapezi["y1"] + 70
+    assert Polygon(trapezi["p"]).contains(Point(f2["x"], f2["z"]))
+    # υδραυλικά ανά είδος (H_WATER)
+    nera = {s["apo"].split("_")[0]: s for s in ap.symvola if s["t"] == "water"}
+    assert nera["ΛΕΚΑΝΗ"]["k"] == "ΚΑ" and nera["ΛΕΚΑΝΗ"]["y"] == [22, 100]
+    assert nera["ΝΤΟΥΖΙΕΡΑ"]["k"] == "ΚΖ"
+    assert sum(1 for s in ap.symvola if s["t"] == "slope") == 4
+    # λουτρό χωρίς παράθυρο → ανεμιστήρας
+    assert any(s["t"] == "fan" and s["xwros"] == "ΛΟΥΤΡΟ" for s in ap.symvola)
+    # τεχνικό ντουλάπι: ΗΠ / ΚΔ / ΣΕ / ΣΥ + ζώνη συντήρησης
+    assert sorted(s["lab"] for s in ap.symvola if s["t"] == "box") == ["ΗΠ", "ΚΔ", "ΣΕ", "ΣΥ"]
+    # κλιματιστικά απέναντι από κρεβάτι και καναπέ, με κώνο· εξωτερική: δεν υπάρχει εξώστης → ΠΡΟΣΟΧΗ
+    ac = [s for s in ap.symvola if s["t"] == "ac"]
+    assert {s["xwros"] for s in ac} == {"ΣΑΛΟΝΙ_ΚΟΥΖΙΝΑ", "ΥΠΝΟΔΩΜΑΤΙΟ"}
+    assert all(len(s["cone"]) == 4 and s["y"] == ypsh["klimatistiko"] for s in ac)
+    prosoxh = [r[1] for r in ap.res if r[0] == "ΠΡΟΣΟΧΗ"]
+    assert any("εξωτερική μονάδα" in p for p in prosoxh)
+    assert all(ENDEIXI in p for p in prosoxh)
+    assert ap.res[0][0] == "INFO" and str(len(ap.symvola)) in ap.res[0][1]
+    assert d["paragogi"]["symvola"]["endeixi"] == ENDEIXI
+    assert d["summary"]["PROSOXH"] >= len(prosoxh)
+
+
+def test_kouzina_tv_data() -> None:
+    """Η TV παίρνει πρίζα «3» και πρίζα δεδομένων (RJ45) στον τοίχο της."""
+    d = _me_epipla({"rooms": [_r("Κ", "ΚΟΥΖΙΝΑ", 0, 0, 600, 400)], "anoigmata": [], "res": [], "summary": {}})
+    ap = sm.symvola(d)
+    data = [s for s in ap.symvola if s["t"] == "data"]
+    assert len(data) == 1 and data[0]["lab"] == "TV+2×RJ45" and data[0]["y"] == 30
+    assert any(s["t"] == "sock" and s["lab"] == "3" for s in ap.symvola)
+
+
+def test_diakoptes_ana_porta() -> None:
+    d = _me_epipla(_diamerisma())
+    ap = sm.symvola(d)
+    diak = [s for s in ap.symvola if s["t"] == "switch"]
+    # 3 πόρτες σε απόσταση: χολ–σαλόνι (2 πλευρές), σαλόνι–υπνοδ. (2), υπνοδ.–λουτρό (2, του λουτρού έξω)
+    assert len(diak) == 6
+    loutrou = [s for s in diak if s.get("gia") == "ΛΟΥΤΡΟ"]
+    assert len(loutrou) == 1 and loutrou[0]["xwros"] == "ΥΠΝΟΔΩΜΑΤΙΟ"
+    assert all(s["xwros"] != "ΛΟΥΤΡΟ" for s in diak)
+    for s in diak:
+        p = Point(s["x"], s["z"])
+        assert any(
+            LineString([(a["line"][0], a["line"][1]), (a["line"][2], a["line"][3])]).distance(p) <= 40
+            for a in d["anoigmata"]
+            if len(a["line"]) == 4
+        )
+    # θερμοστάτες δίπλα στους διακόπτες σαλονιού / υπνοδωματίου· ανιχνευτής στο χολ
+    rnd = Counter((s["lab"], s["xwros"]) for s in ap.symvola if s["t"] == "round")
+    assert rnd[("Θ", "ΣΑΛΟΝΙ_ΚΟΥΖΙΝΑ")] == 1 and rnd[("Θ", "ΥΠΝΟΔΩΜΑΤΙΟ")] == 1
+    assert rnd[("ΑΚ", "ΧΟΛ")] == 1
+
+
+def test_eisodos_thyrotileorasi() -> None:
+    """Η πόρτα του χολ προς τα έξω (ακουμπά ένα μόνο δωμάτιο) παίρνει θυροτηλεόραση δίπλα στον διακόπτη."""
+    d = _diamerisma()
+    d["anoigmata"].append({"typos": "ΠΟΡΤΑ", "line": [400, 520, 490, 520], "code": "ΕΞΩΠΟΡΤΑ"})
+    ap = sm.symvola(_me_epipla(d))
+    tt = [s for s in ap.symvola if s["t"] == "round" and s["lab"] == "ΘΤ"]
+    assert len(tt) == 1 and tt[0]["xwros"] == "ΧΟΛ" and tt[0]["apo"] == "ΕΞΩΠΟΡΤΑ"
+
+
+def test_exwstis_eksoteriki_monada() -> None:
+    d = _me_epipla(_diamerisma())
+    d["balc"] = [0, -150, 600, 0]
+    ap = sm.symvola(d)
+    ext = [s for s in ap.symvola if s["t"] == "acext"]
+    assert len(ext) == 1 and ext[0]["x1"] - ext[0]["x0"] == 90 and ext[0]["z1"] - ext[0]["z0"] == 30
+    assert ext[0]["zone"][3] - ext[0]["zone"][1] == 60
+    assert not any("εξωτερική μονάδα" in r[1] for r in ap.res)
+    d["balc"] = [0, -50, 100, 0]
+    ap = sm.symvola(d)
+    assert any("δεν χωρά" in r[1] for r in ap.res if r[0] == "ΠΡΟΣΟΧΗ")
+
+
+def test_xwris_ntoulapi_kai_xwris_epipla() -> None:
+    d = {
+        "rooms": [_r("Χ", "ΚΥΚΛΟΦΟΡΙΑ", 0, 0, 50, 50), _r("Α", "ΑΠΟΘΗΚΗ", 100, 0, 200, 100)],
+        "anoigmata": [],
+        "res": [],
+        "summary": {"PROSOXH": 0},
+        "epipla": [],
+    }
+    ap = sm.efarmose(d)
+    prosoxh = [r[1] for r in ap.res if r[0] == "ΠΡΟΣΟΧΗ"]
+    assert any("λείπει το ΝΤΟΥΛΑΠΑ_ΕΙΣΟΔΟΥ" in p for p in prosoxh)
+    assert not any(t["t"] == "ac" for t in ap.symvola)
+    # η αποθήκη δεν έχει κανόνες: κανένα σύμβολο
+    assert all(s["xwros"] == "Χ" for s in ap.symvola)
+    assert d["summary"]["PROSOXH"] == len(prosoxh)
+
+
+def test_kanones_ergou_allazoun_ypsos(tmp_path: Path) -> None:
+    """ΠΑΡ-01: το ύψος του διακόπτη αλλάζει από το αρχείο του έργου."""
+    f = tmp_path / "kan.json"
+    f.write_text(
+        json.dumps({"hm": {"ypsh": {"diakoptis": {"timi": 90, "pigi": "δοκιμή"}}}}, ensure_ascii=False), "utf-8"
+    )
+    d = _me_epipla(_diamerisma())
+    ap = sm.symvola(d, kn.diavase(f))
+    assert {s["y"] for s in ap.symvola if s["t"] == "switch"} == {90}
+
+
+def test_klimaka_selidas() -> None:
+    """Σελίδα σε μέτρα (ana_metro 1): οι θέσεις κλιμακώνονται, τα ύψη μένουν σε εκ."""
+    d = {"rooms": [_r("Λ", "ΛΟΥΤΡΟ/WC", 0, 0, 2.2, 2.3)], "anoigmata": [], "res": [], "summary": {"PROSOXH": 0}}
+    epiplose(d, ana_metro=1.0)
+    ap = sm.symvola(d, ana_metro=1.0)
+    q = Polygon(d["rooms"][0]["p"])
+    simeia = [s for s in ap.symvola if "x" in s and "z" in s]
+    assert simeia and all(q.buffer(0.01).contains(Point(s["x"], s["z"])) for s in simeia)
+    assert next(s for s in ap.symvola if s.get("tag") == "Φ3")["y"] == 270
+
+
+# ------------------------------------------------------------------ συνθετικό IFC
+
+
+@pytest.fixture(scope="module")
+def ifc(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    return _montelo().grapse(tmp_path_factory.mktemp("ifc_sym") / "synthetiko.ifc")
+
+
+def test_ektelese_me_symvola(ifc: Path, tmp_path: Path) -> None:
+    par = parametroi(ALLAGES)
+    ap = ektelese(ifc, tmp_path / "ex", par=par, akinita=[AK], nimata=1, kanones=kn.diavase())
+    d = ap.meletes[0].dedomena
+    assert d["symvola"] and all(s["protasi"] == ENDEIXI for s in d["symvola"])
+    assert ap.anafora["akinita"][0]["symvola"] == len(d["symvola"])
+    assert d["paragogi"]["symvola"]["endeixi"] == ENDEIXI
+    # χωρίς κανόνες: κανένα σύμβολο
+    ap2 = ektelese(ifc, tmp_path / "ex2", par=par, akinita=[AK], nimata=1)
+    assert ap2.meletes[0].dedomena["symvola"] == [] and ap2.anafora["akinita"][0]["symvola"] == 0
+
+
+def test_entoli_symvola(ifc: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    par = tmp_path / "par.json"
+    par.write_text(json.dumps(ALLAGES), "utf-8")
+    exodos = tmp_path / "out"
+    argv = ["meleti-akiniton", str(ifc), str(exodos), "--parametroi", str(par), "--akinito", AK, "--nimata", "1"]
+    assert main([*argv, "--epiplosi"]) == 0
+    d = json.loads((exodos / f"{AK}.json").read_text("utf-8"))
+    assert f"{len(d['symvola'])} σύμβολα Η/Μ" in capsys.readouterr().out

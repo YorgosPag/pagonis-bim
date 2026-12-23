@@ -138,11 +138,16 @@ def _features(js: dict[str, Any]) -> list[dict[str, Any]]:
     ]
 
 
+# Στρώσεις IfcSpace με δικό τους κλειδί στο index και δική τους κλήση στο .js (όπως ο παραγωγός,
+# `montelo_3d_glb.py` 1.4: `ELEGXOI3D.<κλειδί>(sha,b64)`)· όλα τα άλλα GLB είναι όροφοι.
+STROSEIS_XORON: tuple[str, ...] = ("xoroi", "domatia")
+
+
 def _perityligma(fk: str, sha: str, data: bytes) -> str:
     b64 = base64.b64encode(data).decode("ascii")
     kefali = f"/* montelo_3d_{fk}: GLB (glTF 2.0) base64 - internal only, never on a public page */\n"
-    if fk == "xoroi":
-        return kefali + f'ELEGXOI3D.xoroi({json.dumps(sha)},"{b64}");\n'
+    if fk in STROSEIS_XORON:
+        return kefali + f'ELEGXOI3D.{fk}({json.dumps(sha)},"{b64}");\n'
     return kefali + f'ELEGXOI3D.orofos({json.dumps(fk)},{json.dumps(sha)},"{b64}");\n'
 
 
@@ -239,7 +244,7 @@ def _metrisi(fts: list[dict[str, Any]]) -> dict[str, int]:
 
 
 def _index(eisodos: Path, exodos: Path, nea: dict[str, tuple[int, str]], sha_ifc: str) -> list[Path]:
-    """Νέα bytes / sha256 στο index (όροφοι και χώροι) και sha256 του IFC-πηγής στο `pigi` (GLB-SHA-01, #334)."""
+    """Νέα bytes / sha256 στο index (όροφοι, χώροι, δωμάτια) και sha256 του IFC-πηγής στο `pigi` (GLB-SHA-01, #334)."""
     p = eisodos / INDEX_JSON
     if not p.is_file():
         return []
@@ -250,9 +255,10 @@ def _index(eisodos: Path, exodos: Path, nea: dict[str, tuple[int, str]], sha_ifc
         onoma = f"montelo_3d_{o.get('id')}.glb"
         if onoma in nea:
             o["bytes"], o["sha256"] = nea[onoma]
-    x = index.get("xoroi")
-    if isinstance(x, dict) and x.get("arxeio") in nea:
-        x["bytes"], x["sha256"] = nea[x["arxeio"]]
+    for kleidi in STROSEIS_XORON:
+        x = index.get(kleidi)
+        if isinstance(x, dict) and x.get("arxeio") in nea:
+            x["bytes"], x["sha256"] = nea[x["arxeio"]]
     pj, ps = exodos / INDEX_JSON, exodos / INDEX_JS
     pj.write_text(json.dumps(index, ensure_ascii=False, indent=1), encoding="utf-8", newline="\n")
     ps.write_text("ELEGXOI3D.index(" + json.dumps(index, ensure_ascii=False) + ");\n", encoding="utf-8", newline="\n")

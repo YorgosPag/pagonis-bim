@@ -204,5 +204,7 @@ def test_ekdoseis_vendor_oxi_piso(onoma: str) -> None:
     assert _ekdosi(pg.VENDOR_GLB.parent / onoma) >= ELAXISTES_EKDOSEIS[onoma]
 
 
-def test_paragogos_fortonei_tin_idia_ekdosi(paragogos: types.ModuleType) -> None:
-    assert paragogos.EKDOSI.startswith(".".join(map(str, ELAXISTES_EKDOSEIS["montelo_3d_glb.py"])))
+def test_paragogos_fortonei_ton_vendor(paragogos: types.ModuleType) -> None:
+    """Το glb-orofon φορτώνει το αρχείο του vendor (όχι αντίγραφο από το _CLAUDE)."""
+    assert Path(paragogos.__file__).resolve() == pg.VENDOR_GLB
+    assert _ekdosi(pg.VENDOR_GLB) >= ELAXISTES_EKDOSEIS["montelo_3d_glb.py"]

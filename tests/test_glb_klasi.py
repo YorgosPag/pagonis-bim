@@ -185,6 +185,25 @@ def test_xoroi_kai_ntetermenismos(periptosi: tuple[Path, Path, dict[str, str]], 
     assert _features(tmp_path / "a" / "montelo_3d_xoroi.glb")[0]["ifc"] == "IfcBuildingStorey"
 
 
+@pytest.mark.parametrize("kleidi", ["xoroi", "domatia"])
+def test_stroseis_xoron_js_kai_index(periptosi: tuple[Path, Path, dict[str, str]], tmp_path: Path, kleidi: str) -> None:
+    """GLB-ΜΕΝΤ-02 (pagonis-elegxoi#528): η στρώση Δωμάτια του παραγωγού 1.4 μένει στρώση, όχι όροφος."""
+    eis, ifc, g = periptosi
+    onoma = f"montelo_3d_{kleidi}.glb"
+    (eis / onoma).write_bytes(_glb([{"gid": g["orofos"], "ifc": "IfcSpace"}]))
+    index = json.loads((eis / "montelo_3d_index.json").read_text(encoding="utf-8"))
+    index[kleidi] = {"arxeio": onoma, "js": f"montelo_3d_{kleidi}.js", "bytes": 1, "sha256": "palio"}
+    (eis / "montelo_3d_index.json").write_text(json.dumps(index), encoding="utf-8")
+    emploutise(eis, ifc, tmp_path / "a")
+    exo = tmp_path / "a"
+    sha = hashlib.sha256((exo / onoma).read_bytes()).hexdigest()
+    js = (exo / f"montelo_3d_{kleidi}.js").read_text(encoding="ascii").splitlines()[1]
+    assert js.startswith(f'ELEGXOI3D.{kleidi}("{sha}","')
+    x = json.loads((exo / "montelo_3d_index.json").read_text(encoding="utf-8"))[kleidi]
+    assert (x["bytes"], x["sha256"]) == ((exo / onoma).stat().st_size, sha)
+    assert x["js"] == f"montelo_3d_{kleidi}.js"
+
+
 def test_arnisi(periptosi: tuple[Path, Path, dict[str, str]], tmp_path: Path) -> None:
     eis, ifc, _ = periptosi
     with pytest.raises(ValueError, match="άλλος φάκελος"):

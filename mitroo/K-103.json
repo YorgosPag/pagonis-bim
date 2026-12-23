@@ -8,7 +8,7 @@
  "simeia": [
   "1 Ουρά: `_CLAUDE\\ΣΕΙΡΑ_ΛΩΡΙΔΩΝ.md`, μία ενότητα ανά λωρίδα, τη γράφει μόνο ο Claude. Η λωρίδα παίρνει μόνο την πρώτη δική της γραμμή «ΕΓΚΡΙΘΗΚΕ»· «ΑΝΑΜΟΝΗ ΓΙΩΡΓΟΥ» ⇒ ΣΤΟΠ και ερώτηση.",
   "2 Αρχείο συνέχειας `_CLAUDE\\ΑΠΟ_VSCODE\\ΣΥΝΕΧΕΙΑ_ΛΩΡΙΔΑ_<Α|Β>.md`: το γράφει η λωρίδα σε κάθε ΣΤΟΠ και πριν από κάθε αναμονή, με αντικατάσταση, ≤ 30 γραμμές.",
-  "3 Συνεδρία: `.claude/settings.json` με `autoCompactWindow` 200000 και hook `SessionStart` (startup|resume|clear|compact) → `synexeia_loridas.mjs`. Κάθε λωρίδα ανοίγει στον φάκελο του repository της: `C:\\pagonis-bim` = Α, `C:\\pagonis-elegxoi` = Β. Από το ΡΟΗ-05 και `effortLevel` medium, και ο φρουρός βρόχων `frouros_loridon.mjs` στα hooks (PreToolUse, PostToolUse, StopFailure, UserPromptSubmit, SessionStart compact)· όρια στο `scripts/oria_loridon.json` του pagonis-elegxoi.",
+  "3 Συνεδρία: `.claude/settings.json` με `autoCompactWindow` 200000 και hook `SessionStart` (startup|resume|clear|compact) → `synexeia_loridas.mjs`. Κάθε λωρίδα ανοίγει στον φάκελο του repository της: `C:\\pagonis-bim` = Α, `C:\\pagonis-elegxoi` = Β. Από το ΡΟΗ-05 και `effortLevel` medium, και ο φρουρός βρόχων `frouros_loridon.mjs` στα hooks (PreToolUse, PostToolUse, StopFailure, UserPromptSubmit, SessionStart compact)· όρια στο `scripts/oria_loridon.json` του pagonis-elegxoi. Στη λωρίδα Α τα hooks περνούν από τη γέφυρα `scripts/elegxoi_hook.mjs` του pagonis-bim, που βρίσκει το pagonis-elegxoi χωρίς απόλυτη διαδρομή (μεταβλητή `PAGONIS_ELEGXOI` ή αδέλφιο του κύριου checkout) και δουλεύει και μέσα σε git worktree.",
   "4 Μετά το ΣΤΟΠ ενός PR: `anamoni_apofasis.mjs <repository> <PR> <λωρίδα>` (κάθε 60″, ≤ 9′ ανά κλήση): ΑΛΛΑΓΕΣ ⇒ διόρθωση → νέο commit → αναφορά → ΣΤΟΠ· ΔΕΚΤΟ ⇒ αναμονή του merge· MERGED ⇒ βήματα μετά το merge → επόμενη γραμμή· ΚΛΕΙΣΤΟ ⇒ ΣΤΟΠ και ερώτηση· πάνω από 60′ ⇒ ένα μήνυμα Telegram και ΣΤΟΠ.",
   "5 Απόφαση του Claude: πρώτη γραμμή του σχολίου ελέγχου `<!-- elegxos-claude apofasi=dekto|allages sha=<40 ψηφία> -->`· σήμανση για άλλο SHA δεν μετρά· η πύλη του merge μένει η ετικέτα (Κ-100).",
   "6 Βαριές αναγνώσεις (μεγάλα logs, έξοδος CI, μεγάλα αρχεία) σε subagent.",
@@ -44,7 +44,7 @@
   {
    "ekdosi": 2,
    "pote": "23/12/2026",
-   "allagi": "σημείο 3: effortLevel medium και φρουρός βρόχων· νέο σημείο 9: παραπομπή στο ΡΟΗ-05 (pagonis-elegxoi #71)"
+   "allagi": "σημείο 3: effortLevel medium, φρουρός βρόχων και γέφυρα elegxoi_hook.mjs· νέο σημείο 9: παραπομπή στο ΡΟΗ-05 (pagonis-elegxoi #71)"
   }
  ],
  "_egx": {

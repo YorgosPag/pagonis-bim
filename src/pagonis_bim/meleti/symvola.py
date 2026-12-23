@@ -534,6 +534,7 @@ def symvola(d: Mapping[str, Any], kan: Mapping[str, Any] | None = None, ana_metr
 def efarmose(d: dict[str, Any], kan: Mapping[str, Any] | None = None, ana_metro: float = 100.0) -> Symvola:
     """Γράφει τα σύμβολα στη σελίδα (``symvola``), τις γραμμές στο ``res`` και τη μέτρηση ΠΡΟΣΟΧΗ."""
     ap = symvola(d, kan, ana_metro)
+    diastaseis = [s for s in d.get("symvola") or [] if s.get("t") == "dim"]
     d["symvola"] = ap.symvola
     d.setdefault("res", []).extend(ap.res)
     prosoxh = sum(1 for r in ap.res if r[0] == "ΠΡΟΣΟΧΗ")
@@ -541,6 +542,8 @@ def efarmose(d: dict[str, Any], kan: Mapping[str, Any] | None = None, ana_metro:
         d["summary"]["PROSOXH"] = int(d["summary"].get("PROSOXH", 0)) + prosoxh
     if ap.symvola:
         d.setdefault("paragogi", {})["symvola"] = {"apo": "pagonis_bim.meleti.symvola", "endeixi": _endeixi(ap)}
+    # οι διαστάσεις (t="dim") του παραγωγού μένουν στο τέλος· τα σύμβολα Η/Μ ξαναγράφονται
+    ap.symvola.extend(diastaseis)
     return ap
 
 

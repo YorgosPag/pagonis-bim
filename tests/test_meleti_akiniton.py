@@ -161,7 +161,10 @@ def test_voithitika() -> None:
 def test_kleidia_selidas(dedomena: dict[str, Any]) -> None:
     assert set(dedomena) >= KLEIDIA_SELIDAS
     for k in PINAKES_EPIPLOSIS:
-        assert dedomena[k] == [], k
+        if k == "symvola":  # μόνο οι συνολικές διαστάσεις από το IFC
+            assert {s["t"] for s in dedomena[k]} == {"dim"}
+        else:
+            assert dedomena[k] == [], k
     assert dedomena["arithmos"] == f"{AK}-ΚΜ-01"
     assert dedomena["hmeromhnia"] == "01/01/2026"
     assert dict(dedomena["hier"])["ΕΡΓΟ"] == "Δοκιμή"
@@ -206,7 +209,9 @@ def test_exostis_dokoi_koufomata(dedomena: dict[str, Any]) -> None:
     assert len(dedomena["anoigmata"]) == 1
     a = dedomena["anoigmata"][0]
     assert a["code"] == "ΜΠΑΛΚΟΝΟΠΟΡΤΑ_1" and a["hl"] == 240
-    assert len(a["line"]) == 4 and "h" not in a
+    assert len(a["line"]) == 4 and a["typos"] == "ΑΝΟΙΓΟΜΕΝΗ"
+    # ανοίγει προς το δωμάτιο (βόρεια, z > 0), όχι προς τον εξώστη
+    assert a["h"] == a["sec"][0] and a["o"] == a["sec"][1] and a["c"] == a["sec"][-1] and a["c"][1] > a["h"][1]
     assert dedomena["koufwmata"][0][3] == "100 × 240"
     assert dedomena["lintels"][0][5] == "ΜΠΑΛΚΟΝΟΠΟΡΤΑ_1"
     assert dedomena["lintels"][0][4] == 240

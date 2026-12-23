@@ -31,7 +31,8 @@ from pathlib import Path
 from typing import Any
 
 import ifcopenshell.util.element as uel
-from shapely.geometry import MultiPoint, Polygon
+from jsonschema import Draft202012Validator
+from shapely.geometry import MultiPoint, Point, Polygon
 from shapely.ops import unary_union
 
 from ..domatia.anagnosi import KLASEIS_TOIXON, Orofos, _orofos_tou, monades_koufomaton, orofoi_ifc
@@ -41,6 +42,9 @@ from ..symfiliosi.geometria import Plegma, apotyposa, enosi, kommatia, orthogoni
 ARXEIO_PARAMETRON = "parametroi_meletis.json"
 ARXEIO_ANAFORAS = "anafora_meletis.json"
 ARXEIO_BCF = "elegxoi_epiplosis.bcf"
+SXHMA_SELIDAS = "meleti_selida.schema.json"
+TYPOS_PORTAS = "ΑΝΟΙΓΟΜΕΝΗ"  # όπως στη χειροποίητη A-DI-2.03 (χωρίς τόνο: η σελίδα / ο elegxoi ελέγχουν πρόθεμα)
+TYPOS_PARATHYROU = "ΠΑΡΑΘΥΡΟ"
 EKTOS_SXEDIOU = -100000.0  # οικοδομική γραμμή που δεν υπάρχει στο IFC: εκτός σχεδίου
 PINAKES_EPIPLOSIS = (
     "epipla",
@@ -73,6 +77,23 @@ def parametroi(allages: Mapping[str, Any] | None = None) -> dict[str, Any]:
             raise ValueError(f"άγνωστη παράμετρος μελέτης: {k}")
         timi[k] = v["timi"] if isinstance(v, dict) and "timi" in v else v
     return timi
+
+
+def elegxos_symvolaiou(d: Mapping[str, Any], anoxi_L_cm: float = 10.0) -> list[str]:
+    """Τα σφάλματα της μελέτης ``d`` απέναντι στο συμβόλαιο της σελίδας (``sxhmata/meleti_selida.schema.json``).
+
+    Εκτός από το σχήμα: το ``L`` είναι η έκταση x των δωματίων (εκ. σελίδας), με ανοχή ``anoxi_L_cm``
+    (χωρίς πηγή· η χειροποίητη A-DI-2.03 γράφει 610 για έκταση 605).
+    """
+    sx = json.loads(resources.files(__package__).joinpath("sxhmata", SXHMA_SELIDAS).read_text(encoding="utf-8"))
+    lathi = [
+        f"{'/'.join(str(x) for x in e.absolute_path) or '(ρίζα)'}: {e.message}"
+        for e in Draft202012Validator(sx).iter_errors(d)
+    ]
+    xs = [float(p[0]) for r in d.get("rooms") or [] for p in r.get("p") or [] if isinstance(p, list) and p]
+    if xs and isinstance(d.get("L"), int | float) and abs(float(d["L"]) - (max(xs) - min(xs))) > anoxi_L_cm:
+        lathi.append(f"L: {d['L']} ≠ έκταση x δωματίων {max(xs) - min(xs):.1f}")
+    return lathi
 
 
 def piges_parametron() -> dict[str, str]:
@@ -229,6 +250,69 @@ def _grammi_axona(q: Any) -> tuple[tuple[float, float], tuple[float, float]]:
     return (p0, p1) if (p0[0], p0[1]) <= (p1[0], p1[1]) else (p1, p0)
 
 
+def _r1(v: float) -> float:
+    return round(float(v), 1)
+
+
+def _emvado_simeiou(x: float, z: float, rooms: list[dict[str, Any]]) -> float:
+    """Το εμβαδό του δωματίου (σε συντεταγμένες σελίδας) που περιέχει το σημείο· 0 = έξω από το ακίνητο."""
+    s = Point(x, z)
+    return max((Polygon(r["p"]).area for r in rooms if len(r["p"]) >= 3 and Polygon(r["p"]).covers(s)), default=0.0)
+
+
+def _fylla_portas(
+    line: list[float], rooms: list[dict[str, Any]], diplo: bool, por: Mapping[str, Any]
+) -> list[dict[str, Any]]:
+    """Τα φύλλα μιας ανοιγόμενης πόρτας όπως τα θέλει η σελίδα: μεντεσές ``h``, κλειστό ``o``, ανοιχτό ``c``, ``sec``.
+
+    Η πόρτα ανοίγει προς το μεγαλύτερο δωμάτιο (έξω = 0)· η δίφυλλη χωρίζεται σε δύο φύλλα με μεντεσέδες στα άκρα.
+    ``sec`` = [h, o, …τόξο…, c] όπως στο χειροποίητο A-DI-2.03.json.
+    """
+    x0, z0, x1, z1 = line
+    mikos = math.hypot(x1 - x0, z1 - z0)
+    if mikos <= 0:
+        return [{"h": [_r1(x0), _r1(z0)], "o": [_r1(x0), _r1(z0)], "c": [_r1(x0), _r1(z0)], "sec": []}]
+    ux, uz = (x1 - x0) / mikos, (z1 - z0) / mikos
+    nx, nz = -uz, ux
+    mx, mz = (x0 + x1) / 2, (z0 + z1) / 2
+    d = float(por["dokimi_pleuras_cm"])
+    plevra = (
+        1.0
+        if _emvado_simeiou(mx + nx * d, mz + nz * d, rooms) >= _emvado_simeiou(mx - nx * d, mz - nz * d, rooms)
+        else -1.0
+    )
+    nx, nz = nx * plevra, nz * plevra
+    tm = int(por["tmimata_toxou"])
+    fylla = [((x0, z0), (ux, uz), mikos / 2 if diplo else mikos)]
+    if diplo:
+        fylla.append(((x1, z1), (-ux, -uz), mikos / 2))
+    ap = []
+    for (hx, hz), (ax, az), w in fylla:
+        toxo = [
+            [_r1(hx + w * (math.cos(t) * ax + math.sin(t) * nx)), _r1(hz + w * (math.cos(t) * az + math.sin(t) * nz))]
+            for t in (math.pi / 2 * i / tm for i in range(tm + 1))
+        ]
+        ap.append({"h": [_r1(hx), _r1(hz)], "o": toxo[0], "c": toxo[-1], "sec": [[_r1(hx), _r1(hz)], *toxo]})
+    return ap
+
+
+def _diastaseis(rooms: list[dict[str, Any]], alla: list[list[float]], apostasi: float) -> list[dict[str, Any]]:
+    """Οι συνολικές διαστάσεις (``symvola`` t="dim") του ακινήτου: πλάτος κάτω και βάθος αριστερά, έξω από όλα."""
+    sim = [p for r in rooms for p in r["p"]]
+    if not sim:
+        return []
+    xs, zs = [p[0] for p in sim], [p[1] for p in sim]
+    xa, xb, za, zb = min(xs), max(xs), min(zs), max(zs)
+    oxa = min([xa, *(p[0] for p in alla)])
+    oza = min([za, *(p[1] for p in alla)])
+    return [
+        {"t": "dim", "x0": _r1(xa), "z0": _r1(za), "x1": _r1(xb), "z1": _r1(za), "off": round(oza - za - apostasi),
+         "txt": str(round(xb - xa))},
+        {"t": "dim", "x0": _r1(xa), "z0": _r1(za), "x1": _r1(xa), "z1": _r1(zb), "off": round(oxa - xa - apostasi),
+         "txt": str(round(zb - za))},
+    ]  # fmt: skip
+
+
 def _dekadiko(x: float, d: int = 2) -> str:
     return f"{x:.{d}f}".replace(".", ",")
 
@@ -357,6 +441,7 @@ def meleti_akinitou(
 ) -> Meleti:
     """Το JSON της σελίδας για ένα ακίνητο (το κατώτερο επίπεδό του)."""
     pl = Plaisio(par["plaisio"])
+    por = par["portes"]
     on = par["onomata"]
     kim = par["keimena"]
     pr = protypo or {}
@@ -402,7 +487,7 @@ def meleti_akinitou(
         + [x.kato for x in m.alloi_xoroi if x.orofos == orofos and str(x.e.ObjectType or "") != "ΗΜΙΥΠΑΙΘΡΙΟΣ"]
         + [g for _, g in tomes]
     )
-    walls = []
+    walls: list[dict[str, Any]] = []
     for t, g in tomes:
         if g.is_empty or not g.intersects(zona):
             continue
@@ -491,18 +576,21 @@ def meleti_akinitou(
             ypsos = round((zmax - zmin) * 100)
             domatio = min(rooms, key=lambda r: Polygon(_pisw(r["p"], pl)).distance(q), default=None)
             eidos = "Πόρτα" if e.is_a("IfcDoor") else "Παράθυρο"
-            anoigmata.append(
-                {
-                    "n": kod,
-                    "typos": eidos.upper(),
-                    "sec": [],
-                    "line": pl.simeio(x0, y0) + pl.simeio(x1, y1),
-                    "code": kod,
-                    "hl": ypsos,
-                    "platos": platos,
-                    "global_id": str(e.GlobalId),
-                }
-            )
+            line = pl.simeio(x0, y0) + pl.simeio(x1, y1)
+            koino: dict[str, Any] = {"code": kod, "hl": ypsos, "platos": platos, "global_id": str(e.GlobalId)}
+            if e.is_a("IfcDoor"):
+                onoma = str(e.Name or "")
+                fylla = _fylla_portas(line, rooms, bool(re.search(por["diplo_onoma"], onoma)), por)
+                for j, fy in enumerate(fylla):
+                    a: dict[str, Any] = {"n": kod if len(fylla) == 1 else f"{kod} φύλλο {j + 1}", "typos": TYPOS_PORTAS}
+                    a |= {"sec": fy["sec"], "line": line if j == 0 else None, **koino}
+                    a |= {"h": fy["h"], "c": fy["c"], "o": fy["o"]}
+                    if re.search(por["eisodos_onoma"], onoma):
+                        a["eisodos"] = True
+                    anoigmata.append(a)
+            else:
+                sec = pl.polygono(q)
+                anoigmata.append({"n": kod, "typos": TYPOS_PARATHYROU, "sec": sec, "line": line, **koino})
             koufwmata.append(
                 [kod, domatio["name"] if domatio else "", f"{eidos} {e.Name or ''}".strip(), f"{platos} × {ypsos}", ""]
             )
@@ -552,6 +640,11 @@ def meleti_akinitou(
     for k, v in par["mat"].items():
         mat.setdefault(k, copy.deepcopy(v))
 
+    xs_dom = [p[0] for r in rooms for p in r["p"]]
+    alla_simeia = [[float(p[0]), float(p[1])] for w in walls for p in w["p"]]
+    alla_simeia += [[float(e[i]), float(e[i + 1])] for e in etics for i in (0, 2)]
+    if balc_g is not None:
+        alla_simeia += [[float(balc[0]), float(balc[1])], [float(balc[2]), float(balc[3])]]
     d: dict[str, Any] = {
         "ekdosh": par["ekdosh"],
         "arithmos": f"{kodikos}-ΚΜ-01",
@@ -565,7 +658,7 @@ def meleti_akinitou(
         "res": res,
         "hier": hier,
         "fields": fields,
-        "L": round(max((r["p"][i][0] for r in rooms for i in range(len(r["p"]))), default=0.0), 1),
+        "L": round(max(xs_dom, default=0.0) - min(xs_dom, default=0.0)),
         "walls": walls,
         "etics": etics,
         "beams": beams,
@@ -577,6 +670,7 @@ def meleti_akinitou(
     }
     for k in PINAKES_EPIPLOSIS:
         d[k] = []
+    d["symvola"] = _diastaseis(rooms, alla_simeia, float(par["diastaseis"]["apostasi_cm"]))
     d |= {
         "anoigmata": anoigmata,
         "lintels": lintels,
@@ -779,7 +873,7 @@ def ektelese(
                 "toixoi": len(ml.dedomena["walls"]),
                 "anoigmata": len(ml.dedomena["anoigmata"]),
                 "epipla": len(ml.dedomena["epipla"]),
-                "symvola": len(ml.dedomena.get("symvola", [])),
+                "symvola": sum(1 for s in ml.dedomena.get("symvola", []) if s.get("t") != "dim"),
                 "sygkrouseis": sum(1 for e in ml.dedomena.get("evrimata", []) if e["k"] == "ΣΥΓΚΡΟΥΣΗ"),
                 "prosoxi": sum(1 for e in ml.dedomena.get("evrimata", []) if e["k"] == "ΠΡΟΣΟΧΗ"),
                 "elleipsi": ml.elleipsi,

@@ -246,5 +246,20 @@
    }
   },
   "pigi": "_CLAUDE/scripts/kleidi_thesis.py (DXF A-FPnn → θέση) και kat_meletis.py (_EX['kleidi']: _INFO, _KTI, άξονας)· όριο κτιρίων Α / Β x < -28.0: εγχ. 38· οι υπόλοιπες ανοχές χωρίς πηγή"
+ },
+ "portes": {
+  "timi": {
+   "diplo_onoma": "ΔΙΦΥΛΛ",
+   "eisodos_onoma": "ΕΞΩΠΟΡΤΑ",
+   "tmimata_toxou": 24,
+   "dokimi_pleuras_cm": 30
+  },
+  "pigi": "χωρίς πηγή· το IFC δεν δίνει OperationType (ούτε στο IfcDoorType): δίφυλλη και είσοδος από το όνομα (regex)· η πόρτα ανοίγει προς το μεγαλύτερο δωμάτιο (έξω = 0), όπως στο χειροποίητο A-DI-2.03.json· τόξο 24 τμημάτων όπως εκεί"
+ },
+ "diastaseis": {
+  "timi": {
+   "apostasi_cm": 30
+  },
+  "pigi": "χωρίς πηγή· οι συνολικές διαστάσεις (dim) μπαίνουν τόσο έξω από τους τοίχους / τον εξώστη"
  }
 }

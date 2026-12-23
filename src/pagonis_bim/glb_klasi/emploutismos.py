@@ -7,8 +7,15 @@
 - `typos`  = όνομα του IfcTypeObject (IfcRelDefinesByType), αλλιώς `ObjectType`, αλλιώς "" ·
 - `goneas` = GlobalId του γονέα στο IfcRelAggregates (όλο ↔ μέρος), μόνο αν ο γονέας δεν είναι χωρικό στοιχείο
   (όροφος, κτίριο, …)· αλλιώς null.
-Όταν το `gid` είναι λίστα (ένας όγκος από πολλά στοιχεία), και τα τρία είναι λίστες με την ίδια σειρά.
-GlobalId που δεν υπάρχει στο IFC → null στα τρία πεδία και καταγραφή στην αναφορά.
+- `leitourgia` (ΚΟΥΦ-GLB-01, #355) = `OperationType` (IfcDoor) / `PartitioningType` (IfcWindow) του στοιχείου ή
+  του τύπου του, όπως είναι στο IFC· null για κάθε άλλη κλάση και όταν λείπει.
+Όταν το `gid` είναι λίστα (ένας όγκος από πολλά στοιχεία), όλα τα πεδία είναι λίστες με την ίδια σειρά.
+GlobalId που δεν υπάρχει στο IFC → null σε όλα τα πεδία και καταγραφή στην αναφορά.
+
+Γονείς χωρίς γεωμετρία (ΚΟΥΦ-GLB-01): τα «σύνολα» του `c4d_se_ifc.py` (IfcWindow / IfcDoor / IfcStair που μαζεύουν
+μέρη, χωρίς δικό τους Body) δεν βγαίνουν ως feature. Για κάθε γονέα που έχει μέρη σε κάποιο GLB, το index
+(`montelo_3d_index.json` / `.js`, κλειδί `goneis`) και η αναφορά γράφουν `{gid, ifc, onoma, tag, leitourgia,
+meri, glb}`: ο γονέας ως μονάδα, χωρίς γεωμετρία. Η ρίζα του GLB δεν αλλάζει.
 
 Αλλάζει **μόνο** το JSON chunk κάθε GLB· τα υπόλοιπα chunks (BIN, γεωμετρία) μένουν ίδια byte προς byte.
 Ξαναγράφονται το περιτύλιγμα `.js` και τα `bytes` / `sha256` του `montelo_3d_index.json` / `.js`.
@@ -41,6 +48,7 @@ _GLB = re.compile(r"^montelo_3d_(?P<fk>[A-Za-z0-9_]+)\.glb$")
 _XORIKA = ("IfcSpatialElement", "IfcSpatialStructureElement", "IfcContext")
 
 Pliroforia = tuple[str, str, str | None]
+_KOUFOMATA = {"IfcDoor": "OperationType", "IfcWindow": "PartitioningType"}
 
 
 @dataclass(frozen=True)
@@ -106,14 +114,48 @@ def pliroforia(model: Any) -> dict[str, Pliroforia]:
     return apo
 
 
-def _emploutise_feature(ft: dict[str, Any], apo: dict[str, Pliroforia], agnosta: set[str]) -> bool:
-    """Γράφει ifc / typos / goneas στο feature. False αν δεν έχει gid."""
+def leitourgia(e: Any) -> str | None:
+    """OperationType (IfcDoor) / PartitioningType (IfcWindow) του στοιχείου, αλλιώς του τύπου του· None αν λείπει."""
+    pedio = next((v for k, v in _KOUFOMATA.items() if e.is_a(k)), None)
+    if pedio is None:
+        return None
+    timi = getattr(e, pedio, None)
+    if not timi:
+        t = ifcopenshell.util.element.get_type(e)
+        timi = getattr(t, pedio, None) if t is not None else None
+    return str(timi) if timi else None
+
+
+def leitourgies(model: Any) -> dict[str, str | None]:
+    """GlobalId → λειτουργία για κάθε IfcProduct (None όπου δεν υπάρχει)."""
+    return {e.GlobalId: leitourgia(e) for e in model.by_type("IfcProduct")}
+
+
+def _goneas_eggrafi(e: Any, leit: str | None) -> dict[str, Any]:
+    pre = getattr(e, "PredefinedType", None)
+    return {
+        "gid": e.GlobalId,
+        "ifc": e.is_a() + ("." + pre if pre else ""),
+        "onoma": getattr(e, "Name", None),
+        "tag": getattr(e, "Tag", None),
+        "leitourgia": leit,
+        "meri": [],
+        "glb": [],
+    }
+
+
+def _emploutise_feature(
+    ft: dict[str, Any], apo: dict[str, Pliroforia], agnosta: set[str], leit: dict[str, str | None] | None = None
+) -> bool:
+    """Γράφει ifc / typos / goneas / leitourgia στο feature. False αν δεν έχει gid."""
+    leit = leit or {}
     gid = ft.get("gid")
     if isinstance(gid, str) and gid:
         p = apo.get(gid)
         if p is None:
             agnosta.add(gid)
         ft["ifc"], ft["typos"], ft["goneas"] = p if p is not None else (None, None, None)
+        ft["leitourgia"] = leit.get(gid)
         return True
     if isinstance(gid, list) and gid:
         ps: list[Pliroforia | None] = []
@@ -125,6 +167,7 @@ def _emploutise_feature(ft: dict[str, Any], apo: dict[str, Pliroforia], agnosta:
         ft["ifc"] = [p[0] if p else None for p in ps]
         ft["typos"] = [p[1] if p else None for p in ps]
         ft["goneas"] = [p[2] if p else None for p in ps]
+        ft["leitourgia"] = [leit.get(g) if isinstance(g, str) else None for g in gid]
         return True
     return False
 
@@ -169,7 +212,10 @@ def emploutise(eisodos: Path, ifc: Path, exodos: Path) -> Apotelesma:
     if not glb:
         raise ValueError(f"κανένα montelo_3d_*.glb στο {eisodos}")
     ifc_bytes = Path(ifc).read_bytes()
-    apo = pliroforia(ifcopenshell.open(str(ifc)))
+    model = ifcopenshell.open(str(ifc))
+    apo = pliroforia(model)
+    leit = leitourgies(model)
+    goneis: dict[str, dict[str, Any]] = {}
 
     exodos.mkdir(parents=True, exist_ok=True)
     grammena: list[Path] = []
@@ -181,7 +227,8 @@ def emploutise(eisodos: Path, ifc: Path, exodos: Path) -> Apotelesma:
         js, chunks = diavase_glb(palio)
         agnosta: set[str] = set()
         fts = _features(js)
-        me_gid = sum(_emploutise_feature(ft, apo, agnosta) for ft in fts)
+        me_gid = sum(_emploutise_feature(ft, apo, agnosta, leit) for ft in fts)
+        _mazepse_goneis(fts, model, leit, p.name, goneis)
         neo = grapse_glb(js, chunks)
         sha = _sha(neo)
         (exodos / p.name).write_bytes(neo)
@@ -205,7 +252,8 @@ def emploutise(eisodos: Path, ifc: Path, exodos: Path) -> Apotelesma:
             }
         )
 
-    grammena += _index(eisodos, exodos, nea, _sha(ifc_bytes))
+    lista_goneon = [goneis[k] for k in sorted(goneis)]
+    grammena += _index(eisodos, exodos, nea, _sha(ifc_bytes), lista_goneon)
     paraleifthikan = {p.name for p in glb} | {f"montelo_3d_{_GLB.match(p.name)['fk']}.js" for p in glb}  # type: ignore[index]
     paraleifthikan |= {INDEX_JSON, INDEX_JS, ANAFORA}
     for p in sorted(eisodos.iterdir()):
@@ -217,7 +265,7 @@ def emploutise(eisodos: Path, ifc: Path, exodos: Path) -> Apotelesma:
         "v": 1,
         "ergaleio": "pagonis_bim glb-klasi (ΚΛΑΣΗ-01, #130)",
         "pigi_ifc": {"arxeio": Path(ifc).name, "sha256": _sha(ifc_bytes)},
-        "pedia": ["ifc", "typos", "goneas"],
+        "pedia": ["ifc", "typos", "goneas", "leitourgia"],
         "glb": ana_glb,
         "synolo": {
             "glb": len(ana_glb),
@@ -225,12 +273,47 @@ def emploutise(eisodos: Path, ifc: Path, exodos: Path) -> Apotelesma:
             "me_gid": sum(g["me_gid"] for g in ana_glb),
             "agnosta_gid": len({x for g in ana_glb for x in g["agnosta_gid"]}),
             "alla_chunks_idia": all(g["alla_chunks_idia"] for g in ana_glb),
+            "goneis": len(lista_goneon),
+            "koufomata_xoris_leitourgia": _xoris_leitourgia(model),
         },
+        "goneis": lista_goneon,
     }
     p_ana = exodos / ANAFORA
     p_ana.write_text(json.dumps(anafora, ensure_ascii=False, indent=1) + "\n", encoding="utf-8", newline="\n")
     grammena.append(p_ana)
     return Apotelesma(anafora, grammena)
+
+
+def _mazepse_goneis(
+    fts: list[dict[str, Any]], model: Any, leit: dict[str, str | None], glb: str, goneis: dict[str, dict[str, Any]]
+) -> None:
+    """Γονείς (μη χωρικοί) των features του GLB, με τα μέρη τους που βρίσκονται σε GLB, σε σταθερή σειρά."""
+    for ft in fts:
+        gid, gon = ft.get("gid"), ft.get("goneas")
+        zeygi = zip(gid, gon, strict=False) if isinstance(gid, list) and isinstance(gon, list) else [(gid, gon)]
+        for meros, goneas in zeygi:
+            if not isinstance(goneas, str) or not isinstance(meros, str):
+                continue
+            if goneas not in goneis:
+                goneis[goneas] = _goneas_eggrafi(model.by_guid(goneas), leit.get(goneas))
+            g = goneis[goneas]
+            if meros not in g["meri"]:
+                g["meri"] = sorted([*g["meri"], meros])
+            if glb not in g["glb"]:
+                g["glb"] = sorted([*g["glb"], glb])
+
+
+def _xoris_leitourgia(model: Any) -> dict[str, int]:
+    """Πόσα IfcDoor / IfcWindow (όχι μέρη άλλης πόρτας / παραθύρου) δεν έχουν λειτουργία στο IFC."""
+    m: dict[str, int] = {}
+    for k in _KOUFOMATA:
+        for e in model.by_type(k):
+            g = ifcopenshell.util.element.get_aggregate(e)
+            if g is not None and any(g.is_a(x) for x in _KOUFOMATA):
+                continue
+            if leitourgia(e) is None:
+                m[k] = m.get(k, 0) + 1
+    return m
 
 
 def _metrisi(fts: list[dict[str, Any]]) -> dict[str, int]:
@@ -243,8 +326,11 @@ def _metrisi(fts: list[dict[str, Any]]) -> dict[str, int]:
     return dict(sorted(m.items()))
 
 
-def _index(eisodos: Path, exodos: Path, nea: dict[str, tuple[int, str]], sha_ifc: str) -> list[Path]:
-    """Νέα bytes / sha256 στο index (όροφοι, χώροι, δωμάτια) και sha256 του IFC-πηγής στο `pigi` (GLB-SHA-01, #334)."""
+def _index(
+    eisodos: Path, exodos: Path, nea: dict[str, tuple[int, str]], sha_ifc: str, goneis: list[dict[str, Any]]
+) -> list[Path]:
+    """Νέα bytes / sha256 στο index (όροφοι, χώροι, δωμάτια), sha256 του IFC-πηγής στο `pigi` (GLB-SHA-01, #334)
+    και οι γονείς χωρίς γεωμετρία στο `goneis` (ΚΟΥΦ-GLB-01, #355)."""
     p = eisodos / INDEX_JSON
     if not p.is_file():
         return []
@@ -259,6 +345,7 @@ def _index(eisodos: Path, exodos: Path, nea: dict[str, tuple[int, str]], sha_ifc
         x = index.get(kleidi)
         if isinstance(x, dict) and x.get("arxeio") in nea:
             x["bytes"], x["sha256"] = nea[x["arxeio"]]
+    index["goneis"] = goneis
     pj, ps = exodos / INDEX_JSON, exodos / INDEX_JS
     pj.write_text(json.dumps(index, ensure_ascii=False, indent=1), encoding="utf-8", newline="\n")
     ps.write_text("ELEGXOI3D.index(" + json.dumps(index, ensure_ascii=False) + ");\n", encoding="utf-8", newline="\n")

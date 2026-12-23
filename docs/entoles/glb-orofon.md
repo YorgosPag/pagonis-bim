@@ -57,6 +57,17 @@ python -m pagonis_bim glb-orofon <φάκελος montelo> <φάκελος glb> -
 python -m pagonis_bim glb-klasi <φάκελος glb> <μοντέλο.ifc> <τελικός φάκελος>
 ```
 
+## Κουφώματα στο `glb-klasi` (ΚΟΥΦ-GLB-01, #355 · pagonis-elegxoi #550 / #561)
+
+- Κάθε feature παίρνει και `leitourgia`: `OperationType` (IfcDoor) / `PartitioningType` (IfcWindow) του στοιχείου ή
+  του τύπου του, όπως είναι στο IFC· null αλλιώς.
+- Τα «σύνολα» του `c4d_se_ifc.py` (IfcWindow / IfcDoor / IfcStair χωρίς δική τους γεωμετρία) δεν είναι features.
+  Για κάθε γονέα με μέρη σε GLB, το index (`goneis`) και το `glb_klasi.json` γράφουν
+  `{gid, ifc, onoma, tag, leitourgia, meri, glb}`. Η ρίζα του GLB δεν αλλάζει, άρα το `sygkrisi_glb.py` περνά με
+  `--epitrepetai ifc,typos,goneas,leitourgia`.
+- Η αναφορά μετρά τα κουφώματα χωρίς λειτουργία στο IFC (`synolo.koufomata_xoris_leitourgia`). Η λειτουργία των
+  πορτών μπαίνει στο IFC με το ΚΟΥΦ-ΛΕΙΤ-01 (#356).
+
 ## Μόνιμη λύση (πρόταση)
 
 Ο Claude κάνει το `DROP` παράμετρο στην πηγή (`_CLAUDE\scripts\montelo_3d_glb.py`) και ξεχωρίζει το «δεν

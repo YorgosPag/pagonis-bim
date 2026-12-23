@@ -125,6 +125,7 @@ def test_klasi_typos_goneas(periptosi: tuple[Path, Path, dict[str, str]], tmp_pa
     assert f[3]["goneas"] == [g["kagkelo"], None, None]
     assert "ifc" not in f[4]
     assert f[5]["ifc"] is None and f[5]["typos"] is None and f[5]["goneas"] is None
+    assert [x.get("leitourgia") for x in f] == [None, None, None, [None, None, None], None, None]
     r = a.anafora["glb"][0]
     assert r["features"] == 6 and r["me_gid"] == 5 and r["xoris_gid"] == 1
     assert r["agnosta_gid"] == ["0000000000000000000000", "1111111111111111111111"]
@@ -141,7 +142,7 @@ def test_mono_to_json_allazei(periptosi: tuple[Path, Path, dict[str, str]], tmp_
         assert prin[1:] == meta[1:] and meta[1][1] == BIN
         # χωρίς τα νέα πεδία, το JSON είναι ίδιο (όπως το sygkrisi_glb --epitrepetai ifc,typos,goneas)
         for ft in meta_js["meshes"][0]["extras"]["features"]:
-            for k in ("ifc", "typos", "goneas"):
+            for k in ("ifc", "typos", "goneas", "leitourgia"):
                 ft.pop(k, None)
         assert meta_js == prin_js
         assert len(meta[0][1]) % 4 == 0
@@ -258,7 +259,7 @@ def test_sygkrisi_glb_tou_claude(periptosi: tuple[Path, Path, dict[str, str]], t
     emploutise(eis, ifc, tmp_path / "exo")
     script = Path(__file__).resolve().parents[1] / "vendor" / "claude_bim" / "sygkrisi_glb.py"
     r = subprocess.run(
-        [sys.executable, str(script), str(eis), str(tmp_path / "exo"), "--epitrepetai", "ifc,typos,goneas"],
+        [sys.executable, str(script), str(eis), str(tmp_path / "exo"), "--epitrepetai", "ifc,typos,goneas,leitourgia"],
         capture_output=True,
         text=True,
         encoding="utf-8",
@@ -299,3 +300,63 @@ def test_pliroforia_klasi_notdefined_opws_o_paragogos() -> None:
     # ίδια συνάρτηση με τον παραγωγό
     for e in (nd, ud, ka):
         assert pl[e.GlobalId][0] == e.is_a() + ("." + e.PredefinedType if getattr(e, "PredefinedType", None) else "")
+
+
+def _ifc_koufomata(p: Path) -> dict[str, str]:
+    """ΚΟΥΦ-GLB-01: παράθυρο-σύνολο χωρίς γεωμετρία (όπως το c4d_se_ifc.py) και δύο πόρτες-ενιαίο σώμα."""
+    f = ifcopenshell.api.project.create_file(version="IFC4")
+    proj = ifcopenshell.api.run("root.create_entity", f, ifc_class="IfcProject", name="Δ")
+    st = ifcopenshell.api.run("root.create_entity", f, ifc_class="IfcBuildingStorey", name="01")
+    ifcopenshell.api.run("aggregate.assign_object", f, products=[st], relating_object=proj)
+    par = ifcopenshell.api.run("root.create_entity", f, ifc_class="IfcWindow", name="ΚΟΥΦΩΜΑ_1")
+    par.Tag, par.PartitioningType = "Π1.01", "DOUBLE_PANEL_VERTICAL"
+    fyllo = ifcopenshell.api.run("root.create_entity", f, ifc_class="IfcMember", name="ΦΥΛΛΟ_1")
+    tzami = ifcopenshell.api.run("root.create_entity", f, ifc_class="IfcPlate", name="ΤΖΑΜΙ_1")
+    ifcopenshell.api.run("aggregate.assign_object", f, products=[fyllo, tzami], relating_object=par)
+    porta = ifcopenshell.api.run("root.create_entity", f, ifc_class="IfcDoor", name="ΠΟΡΤΕΣ_1.01")
+    pt = ifcopenshell.api.run("root.create_entity", f, ifc_class="IfcDoorType", name="Π 90")
+    pt.OperationType = "SINGLE_SWING_RIGHT"
+    ifcopenshell.api.run("type.assign_type", f, related_objects=[porta], relating_type=pt)
+    xoris = ifcopenshell.api.run("root.create_entity", f, ifc_class="IfcDoor", name="ΠΟΡΤΑ_ΠΑΤ_01_1")
+    ifcopenshell.api.run("spatial.assign_container", f, products=[par, porta, xoris], relating_structure=st)
+    f.write(str(p))
+    return {
+        "par": par.GlobalId,
+        "fyllo": fyllo.GlobalId,
+        "tzami": tzami.GlobalId,
+        "porta": porta.GlobalId,
+        "xoris": xoris.GlobalId,
+    }
+
+
+def test_goneis_kai_leitourgia_koufomaton(tmp_path: Path) -> None:
+    """ΚΟΥΦ-GLB-01 (#355): ο γονέας-παράθυρο ως μονάδα στο index / αναφορά· λειτουργία από στοιχείο ή τύπο."""
+    ifc = tmp_path / "k.ifc"
+    g = _ifc_koufomata(ifc)
+    d = tmp_path / "glb"
+    d.mkdir()
+    (d / "montelo_3d_01.glb").write_bytes(
+        _glb([{"gid": g["tzami"]}, {"gid": g["fyllo"]}, {"gid": g["porta"]}, {"gid": [g["xoris"], g["fyllo"]]}])
+    )
+    (d / "montelo_3d_index.json").write_text(json.dumps({"v": 1, "orofoi": [{"id": "01"}]}), encoding="utf-8")
+    a = emploutise(d, ifc, tmp_path / "exo")
+    f = _features(tmp_path / "exo" / "montelo_3d_01.glb")
+    assert [x["goneas"] for x in f[:3]] == [g["par"], g["par"], None]
+    assert [x["leitourgia"] for x in f[:3]] == [None, None, "SINGLE_SWING_RIGHT"]
+    assert f[3]["leitourgia"] == [None, None] and f[3]["goneas"] == [None, g["par"]]
+    gon = {
+        "gid": g["par"],
+        "ifc": "IfcWindow",
+        "onoma": "ΚΟΥΦΩΜΑ_1",
+        "tag": "Π1.01",
+        "leitourgia": "DOUBLE_PANEL_VERTICAL",
+        "meri": sorted([g["fyllo"], g["tzami"]]),
+        "glb": ["montelo_3d_01.glb"],
+    }
+    assert a.anafora["goneis"] == [gon]
+    assert a.anafora["synolo"]["goneis"] == 1
+    # η πόρτα με τύπο έχει λειτουργία· μετρά μόνο η πόρτα-ενιαίο σώμα χωρίς τίποτα
+    assert a.anafora["synolo"]["koufomata_xoris_leitourgia"] == {"IfcDoor": 1}
+    index = json.loads((tmp_path / "exo" / "montelo_3d_index.json").read_text(encoding="utf-8"))
+    assert index["goneis"] == [gon]
+    assert '"goneis": [{' in (tmp_path / "exo" / "montelo_3d_index.js").read_text(encoding="utf-8")

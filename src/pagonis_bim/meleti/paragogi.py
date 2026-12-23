@@ -692,8 +692,12 @@ def ektelese(
     akinita: Iterable[str] | None = None,
     hmeromhnia: str = "",
     nimata: int | None = None,
+    kanones: Mapping[str, Any] | None = None,
 ) -> Apotelesma:
-    """Διαβάζει το IFC (μόνο ανάγνωση) και γράφει ένα JSON ανά ακίνητο + `anafora_meletis.json` + `ANAFORA.md`."""
+    """Διαβάζει το IFC (μόνο ανάγνωση) και γράφει ένα JSON ανά ακίνητο + `anafora_meletis.json` + `ANAFORA.md`.
+
+    Με ``kanones`` (``kanones.diavase()``) προστίθεται η αυτόματη επίπλωση (φάση 2β, ``topothetisi``).
+    """
     import ifcopenshell
 
     sha = sha256_arxeiou(ifc)
@@ -708,6 +712,15 @@ def ektelese(
         kodikoi = zitoumena
     pigi = {"arxeio": ifc.name, "sha256": sha}
     meletes = [meleti_akinitou(m, k, par, protypo=protypo, pigi=pigi, hmeromhnia=hmeromhnia) for k in kodikoi]
+    if kanones is not None:
+        from .topothetisi import efarmose
+
+        xoris = par["keimena"]["xoris_epiplosi"]
+        for ml in meletes:
+            d = ml.dedomena
+            d["res"] = [r for r in d["res"] if r[1] != xoris]
+            d["apofash"] = [a for a in d["apofash"] if a != xoris]
+            efarmose(d, kanones, float(par["plaisio"]["ana_metro"]))
     fakelos.mkdir(parents=True, exist_ok=True)
     arxeia = []
     for ml in meletes:
@@ -719,7 +732,9 @@ def ektelese(
         "ifc": ifc.name,
         "sha256_ifc": sha,
         "plithos": len(meletes),
-        "simeiosi_epiplosis": par["keimena"]["xoris_epiplosi"],
+        "simeiosi_epiplosis": (
+            str(kanones["genika"]["endeixi"]["timi"]) if kanones is not None else par["keimena"]["xoris_epiplosi"]
+        ),
         "akinita": [
             {
                 "kodikos": ml.kodikos,
@@ -727,6 +742,7 @@ def ektelese(
                 "domatia": len(ml.dedomena["rooms"]),
                 "toixoi": len(ml.dedomena["walls"]),
                 "anoigmata": len(ml.dedomena["anoigmata"]),
+                "epipla": len(ml.dedomena["epipla"]),
                 "elleipsi": ml.elleipsi,
             }
             for ml in meletes

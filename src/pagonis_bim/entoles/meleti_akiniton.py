@@ -1,0 +1,98 @@
+"""Εντολή `meleti-akiniton`: το JSON «Κάτοψη μελέτης» για κάθε ακίνητο, από το IFC (ΜΕΛ-ΟΛΑ, pagonis-elegxoi#454)."""
+
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import json
+import sys
+from pathlib import Path
+from typing import Any
+
+import ifcopenshell
+
+from ..meleti import kanones as kn
+from ..meleti.paragogi import ARXEIO_ANAFORAS, ektelese, parametroi
+from .domatia import elegxos_exodou
+
+ONOMA = "meleti-akiniton"
+PERIGRAFI = (
+    "κάτοψη μελέτης (JSON της σελίδας meleti.html) για κάθε ακίνητο του IFC, προαιρετικά με αυτόματη επίπλωση,"
+    " με αναφορά ελλείψεων και σύγκριση με χειροποίητη μελέτη (ΜΕΛ-ΟΛΑ)· το IFC δεν αλλάζει"
+)
+# μπλοκ του έργου που έρχονται από το πρότυπο (εκτός git): εταιρεία, θέση, ΕΡΓΟ, υλικά
+KLEIDIA_PROTYPOU = ("etaireia", "geo", "hier", "mat")
+
+
+def parser(sub: Any) -> argparse.ArgumentParser:
+    p: argparse.ArgumentParser = sub.add_parser(ONOMA, help=PERIGRAFI)
+    p.add_argument("ifc", help="το μοντέλο (.ifc, μόνο ανάγνωση)")
+    p.add_argument(
+        "exodos",
+        help=f"φάκελος εξόδου (εκτός git, εκτός public / 10_SHARED): <ακίνητο>.json, {ARXEIO_ANAFORAS}, ANAFORA.md",
+    )
+    p.add_argument(
+        "--protypo",
+        default=None,
+        help="JSON μελέτης από το οποίο αντιγράφονται τα στοιχεία του έργου (" + ", ".join(KLEIDIA_PROTYPOU) + ")",
+    )
+    p.add_argument("--parametroi", default=None, help="JSON με αλλαγές στις παραμέτρους (ΠΑΡ-01)")
+    p.add_argument("--sygkrisi", default=None, help="χειροποίητη μελέτη <ακίνητο>.json για σύγκριση (μόνο ανάγνωση)")
+    p.add_argument("--akinito", action="append", default=None, help="μόνο αυτό το ακίνητο (επαναλαμβάνεται)")
+    p.add_argument("--hmeromhnia", default=None, help="ημερομηνία έκδοσης (προεπιλογή: σήμερα, ΗΗ/ΜΜ/ΕΕΕΕ)")
+    p.add_argument(
+        "--epiplosi",
+        action="store_true",
+        help="αυτόματη τοποθέτηση επίπλων ανά τύπο δωματίου (κανόνες kanones_domation.json)· «προς έλεγχο»",
+    )
+    p.add_argument(
+        "--kanones", default=None, help="JSON με αλλαγές στους κανόνες δωματίων (ΠΑΡ-01)· μαζί με --epiplosi"
+    )
+    p.add_argument("--nimata", type=int, default=None, help="νήματα τριγωνισμού (προεπιλογή: όλοι οι πυρήνες)")
+    return p
+
+
+def _json(p: str) -> dict[str, Any]:
+    d = json.loads(Path(p).read_text(encoding="utf-8"))
+    if not isinstance(d, dict):
+        raise ValueError(f"το {p} δεν είναι αντικείμενο JSON")
+    return d
+
+
+def trexe(a: argparse.Namespace) -> int:
+    try:
+        ifc, fakelos = Path(a.ifc), Path(a.exodos)
+        if not ifc.is_file():
+            raise ValueError(f"δεν βρέθηκε το IFC: {ifc}")
+        elegxos_exodou(ifc, fakelos)
+        sygkrisi = Path(a.sygkrisi) if a.sygkrisi else None
+        prot_path = Path(a.protypo) if a.protypo else None
+        for pigi in (sygkrisi, prot_path):
+            if pigi is not None and pigi.resolve().parent == fakelos.resolve():
+                raise ValueError("η έξοδος δεν γράφεται στον φάκελο της χειροποίητης μελέτης")
+        protypo = _json(a.protypo) if a.protypo else {}
+        protypo = {k: v for k, v in protypo.items() if k in KLEIDIA_PROTYPOU}
+        par = parametroi(_json(a.parametroi) if a.parametroi else None)
+        hm = a.hmeromhnia or dt.date.today().strftime("%d/%m/%Y")
+        ap = ektelese(
+            ifc,
+            fakelos,
+            par=par,
+            protypo=protypo,
+            sygkrisi=sygkrisi,
+            akinita=a.akinito,
+            hmeromhnia=hm,
+            nimata=a.nimata,
+            kanones=kn.diavase(Path(a.kanones) if a.kanones else None) if a.epiplosi else None,
+        )
+    except (OSError, ValueError, RuntimeError, ifcopenshell.Error) as e:
+        print(f"✗ {e}", file=sys.stderr)
+        return 2
+    for x in ap.anafora["akinita"]:
+        print(
+            f"{x['kodikos']}: όροφος {x['orofos']}, {x['domatia']} δωμάτια, {x['toixoi']} τοίχοι,"
+            f" {x['anoigmata']} ανοίγματα, {x['epipla']} έπιπλα, {x['symvola']} σύμβολα Η/Μ,"
+            f" {len(x['elleipsi'])} ελλείψεις"
+        )
+    print(f"{ap.anafora['plithos']} ακίνητα → {fakelos}")
+    return 0

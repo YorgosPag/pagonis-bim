@@ -1,0 +1,191 @@
+"""ΜΕΛ-ΟΛΑ φάση 2β: αυτόματη τοποθέτηση επίπλων ανά τύπο δωματίου (συνθετικά δωμάτια και συνθετικό IFC)."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any
+
+import pytest
+from shapely.geometry import Polygon
+
+from pagonis_bim.cli import main
+from pagonis_bim.meleti import kanones as kn
+from pagonis_bim.meleti.paragogi import ektelese, parametroi
+from pagonis_bim.meleti.topothetisi import Topothetis, efarmose, topothetise
+from test_meleti_akiniton import AK, ALLAGES, _montelo
+
+ENDEIXI = "αυτόματη πρόταση — προς έλεγχο"
+
+
+def _r(idd: str, kat: str, x0: float, y0: float, x1: float, y1: float, hk: str = "2,70") -> dict[str, Any]:
+    return {"id": idd, "name": idd, "katigoria": kat, "p": [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], "hk": hk}
+
+
+def _diamerisma() -> dict[str, Any]:
+    return {
+        "rooms": [
+            _r("ΣΑΛΟΝΙ_ΚΟΥΖΙΝΑ", "ΚΟΥΖΙΝΑ", 0, 0, 600, 400),
+            _r("ΥΠΝΟΔΩΜΑΤΙΟ", "ΥΠΝΟΔΩΜΑΤΙΟ", 600, 0, 950, 350),
+            _r("ΛΟΥΤΡΟ", "ΛΟΥΤΡΟ/WC", 600, 350, 820, 580),
+            _r("ΧΟΛ", "ΚΥΚΛΟΦΟΡΙΑ", 0, 400, 600, 520),
+            _r("ΑΠΟΘΗΚΗ", "ΑΠΟΘΗΚΗ", 820, 350, 950, 580),
+        ],
+        "anoigmata": [
+            {"typos": "ΠΟΡΤΑ", "line": [100, 400, 190, 400]},
+            {"typos": "ΠΑΡΑΘΥΡΟ", "line": [0, 100, 0, 300]},
+            {"typos": "ΠΟΡΤΑ", "line": [600, 100, 600, 180]},
+            {"typos": "ΠΟΡΤΑ", "line": [650, 350, 730, 350]},
+            {"typos": "ΠΟΡΤΑ", "line": [5000, 0, 5100, 0]},
+            {"typos": "ΠΟΡΤΑ", "line": []},
+        ],
+        "res": [],
+        "summary": {"SYGKROUSEIS": 0, "PROSOXH": 0},
+    }
+
+
+def _anoixta(d: dict[str, Any]) -> list[Polygon]:
+    """Τα τετράγωνα των θυρών (όπως τα βλέπει ο τοποθετητής) σε όλα τα δωμάτια."""
+    tp = Topothetis(kn.diavase())
+    return [p for r in d["rooms"] for p in tp.xoros(r, d["anoigmata"]).portes]
+
+
+def test_diamerisma_xwris_sygkrouseis() -> None:
+    d = _diamerisma()
+    ap = topothetise(d)
+    onomata = {e["n"] for e in ap.epipla}
+    for n in ("ΚΟΥΖ_ΝΕΡΟΧΥΤΗΣ_60", "ΨΥΓΕΙΟ", "ΑΠΟΡΡΟΦΗΤΗΡΑΣ_60", "ΚΑΝΑΠΕΣ_3", "ΤΡΑΠΕΖΙ_4", "ΚΑΡΕΚΛΑ_4"):
+        assert n in onomata
+    for n in ("ΚΡΕΒΑΤΙ_160", "ΚΟΜΟΔΙΝΟ_1", "ΚΟΜΟΔΙΝΟ_2", "ΝΤΟΥΖΙΕΡΑ_80x80", "ΛΕΚΑΝΗ_ΚΡΕΜΑΣΤΗ", "ΝΙΠΤΗΡΑΣ_50x40"):
+        assert n in onomata
+    assert any(n.startswith("ΝΤΟΥΛΑΠΑ_ΣΥΡΟΜΕΝΗ_60x") for n in onomata)
+    assert "ΝΤΟΥΛΑΠΑ_ΕΙΣΟΔΟΥ" in onomata
+    # η αποθήκη δεν έχει κανόνες: τίποτα μέσα της
+    assert all(e["xwros"] != "ΑΠΟΘΗΚΗ" for e in ap.epipla)
+    rooms = {r["name"]: Polygon(r["p"]) for r in d["rooms"]}
+    portes = _anoixta(d)
+    dapedou = [e for e in ap.epipla if e["y0"] < 145 and not e["n"].startswith("ΚΑΡΕΚΛΑ")]
+    for e in ap.epipla:
+        g = Polygon(e["p"])
+        assert g.difference(rooms[e["xwros"]]).area <= 5, e["n"]
+        assert e["protasi"] == ENDEIXI
+        assert e["kwd"][0] in "ΚΥΛΧ"
+    for i, a in enumerate(dapedou):
+        ga = Polygon(a["p"])
+        assert all(ga.intersection(p).area <= 5 for p in portes), a["n"]
+        for b in dapedou[i + 1 :]:
+            assert ga.intersection(Polygon(b["p"])).area <= 5, (a["n"], b["n"])
+    # ζώνη × κουτί (εκτός από καρέκλες στη ζώνη του τραπεζιού)
+    for z in ap.zwnes:
+        gz = Polygon(z["p"])
+        for e in dapedou:
+            assert gz.intersection(Polygon(e["p"])).area <= 5, (z["n"], e["n"])
+    assert ap.res[0][0] == "INFO" and ENDEIXI in ap.res[0][1]
+
+
+def test_kouzina_pagkos_kai_pano() -> None:
+    ap = topothetise({"rooms": [_r("Κ", "ΚΟΥΖΙΝΑ", 0, 0, 600, 400)], "anoigmata": []})
+    ana = {e["n"]: e for e in ap.epipla}
+    # πάνω ντουλάπια: όχι πάνω από το ψυγείο ή τις εστίες· απορροφητήρας στις εστίες
+    estia = Polygon(ana["ΚΟΥΖ_ΕΣΤΙΕΣ_ΦΟΥΡΝΟΣ_60"]["p"])
+    assert Polygon(ana["ΑΠΟΡΡΟΦΗΤΗΡΑΣ_60"]["p"]).centroid.distance(estia.centroid) < 10
+    pano = [Polygon(e["p"]) for n, e in ana.items() if n.startswith("ΠΑΝΩ_ΝΤΟΥΛΑΠΙΑ")]
+    assert pano and all(p.intersection(Polygon(ana["ΨΥΓΕΙΟ"]["p"])).area < 1 for p in pano)
+    assert all(p.intersection(estia).area < 1 for p in pano)
+    assert ana["ΑΠΟΡΡΟΦΗΤΗΡΑΣ_60"]["y0"] == 155
+    assert {z["n"] for z in ap.zwnes} >= {"ΖΩΝΗ_ΠΑΓΚΟΥ 120", "ΖΩΝΗ_ΚΑΡΕΚΛΩΝ_Ν 75", "ΖΩΝΗ_ΚΑΝΑΠΕΣ_3 45"}
+    assert "ΤΡΑΠΕΖΑΚΙ" in ana and "ΕΠΙΠΛΟ_TV" in ana
+
+
+def test_stenh_kouzina_zwnh_90_kai_enallaktika() -> None:
+    """Βάθος 60 + 120 δεν χωρά, 60 + 90 χωρά → ΠΡΟΣΟΧΗ για τη ζώνη· στενό καθιστικό → εναλλακτικά."""
+    ap = topothetise({"rooms": [_r("Κ", "ΚΟΥΖΙΝΑ", 0, 0, 300, 160)], "anoigmata": []})
+    assert any(z["n"] == "ΖΩΝΗ_ΠΑΓΚΟΥ 90" for z in ap.zwnes)
+    prosoxh = [r[1] for r in ap.res if r[0] == "ΠΡΟΣΟΧΗ"]
+    assert any("ζώνη πάγκου 90 (όχι 120)" in p for p in prosoxh)
+    assert any("ΤΡΑΠΕΖΙ_4 δεν χωρά" in p for p in prosoxh)
+    assert all(ENDEIXI in p for p in prosoxh)
+
+
+def test_den_xwraei_tipota() -> None:
+    d = {
+        "rooms": [
+            _r("Κ", "ΚΟΥΖΙΝΑ", 0, 0, 100, 100),
+            _r("Υ", "ΥΠΝΟΔΩΜΑΤΙΟ", 200, 0, 300, 100, hk=""),
+            _r("Λ", "ΛΟΥΤΡΟ/WC", 400, 0, 450, 50, hk="x"),
+            _r("Χ", "ΚΥΚΛΟΦΟΡΙΑ", 500, 0, 550, 50),
+        ],
+        "anoigmata": [],
+        "res": [],
+        "summary": {"PROSOXH": 1},
+    }
+    ap = efarmose(d)
+    assert ap.epipla == [] and d["epipla"] == []
+    prosoxh = [r[1] for r in d["res"] if r[0] == "ΠΡΟΣΟΧΗ"]
+    assert any("πάγκος" in p for p in prosoxh)
+    assert any("ΚΡΕΒΑΤΙ_160" in p for p in prosoxh)
+    assert any("ΝΤΟΥΛΑΠΑ_ΣΥΡΟΜΕΝΗ" in p for p in prosoxh)
+    assert any("ΝΤΟΥΖΙΕΡΑ_80x80 δεν χωρά σε γωνία" in p for p in prosoxh)
+    # η ντουλάπα εισόδου και το πλυντήριο είναι προαιρετικά: καμία ΠΡΟΣΟΧΗ
+    assert not any("ΝΤΟΥΛΑΠΑ_ΕΙΣΟΔΟΥ" in p or "ΠΛΥΝΤΗΡΙΟ" in p for p in prosoxh)
+    assert d["summary"]["PROSOXH"] == 1 + len(prosoxh)
+    assert "paragogi" not in d
+
+
+def test_kanones_ergou_allazoun_th_thesi(tmp_path: Path) -> None:
+    """ΠΑΡ-01: η ζώνη του πάγκου αλλάζει από το αρχείο του έργου, όχι από τον κώδικα."""
+    f = tmp_path / "kan.json"
+    allagh = {"typoi": {"ΚΟΥΖΙΝΑ": json.loads(json.dumps(kn.diavase()["typoi"]["ΚΟΥΖΙΝΑ"]))}}
+    for e in allagh["typoi"]["ΚΟΥΖΙΝΑ"]["stasi"]:
+        if e.get("omada") == "pagkos":
+            e["zwnh"] = 100
+    f.write_text(json.dumps(allagh, ensure_ascii=False), "utf-8")
+    ap = topothetise({"rooms": [_r("Κ", "ΚΟΥΖΙΝΑ", 0, 0, 600, 400)], "anoigmata": []}, kn.diavase(f))
+    assert any(z["n"] == "ΖΩΝΗ_ΠΑΓΚΟΥ 100" for z in ap.zwnes)
+
+
+def test_klimaka_selidas() -> None:
+    """Σελίδα σε μέτρα (ana_metro 1): οι διαστάσεις κλιμακώνονται."""
+    ap = topothetise({"rooms": [_r("Λ", "ΛΟΥΤΡΟ/WC", 0, 0, 2.2, 2.3)], "anoigmata": []}, ana_metro=1.0)
+    ntouz = next(e for e in ap.epipla if e["n"] == "ΝΤΟΥΖΙΕΡΑ_80x80")
+    assert Polygon(ntouz["p"]).area == pytest.approx(0.64, abs=0.01)
+
+
+# ------------------------------------------------------------------ συνθετικό IFC
+
+
+@pytest.fixture(scope="module")
+def ifc(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    return _montelo().grapse(tmp_path_factory.mktemp("ifc_top") / "synthetiko.ifc")
+
+
+def test_ektelese_me_epiplosi(ifc: Path, tmp_path: Path) -> None:
+    par = parametroi(ALLAGES)
+    ap = ektelese(ifc, tmp_path / "ex", par=par, akinita=[AK], nimata=1, kanones=kn.diavase())
+    d = ap.meletes[0].dedomena
+    assert d["epipla"] and d["zwnes"]
+    xoris = par["keimena"]["xoris_epiplosi"]
+    assert all(r[1] != xoris for r in d["res"]) and xoris not in d["apofash"]
+    assert d["paragogi"]["epiplosi"]["endeixi"] == ENDEIXI
+    assert ap.anafora["simeiosi_epiplosis"] == ENDEIXI
+    assert ap.anafora["akinita"][0]["epipla"] == len(d["epipla"])
+    xwroi = {e["xwros"] for e in d["epipla"]}
+    assert {"ΣΑΛΟΝΙ – ΚΟΥΖΙΝΑ", "ΥΠΝΟΔΩΜΑΤΙΟ", "ΛΟΥΤΡΟ"} <= xwroi
+    # η μπαλκονόπορτα (νότιος τοίχος, x 200–300) μένει ελεύθερη
+    porta = Polygon([(200, 0), (300, 0), (300, 100), (200, 100)])
+    assert all(Polygon(e["p"]).intersection(porta).area <= 5 for e in d["epipla"] if e["y0"] < 145)
+
+
+def test_entoli_epiplosi(ifc: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    par = tmp_path / "par.json"
+    par.write_text(json.dumps(ALLAGES), "utf-8")
+    exodos = tmp_path / "out"
+    argv = ["meleti-akiniton", str(ifc), str(exodos), "--parametroi", str(par), "--akinito", AK, "--nimata", "1"]
+    assert main([*argv, "--epiplosi"]) == 0
+    out = capsys.readouterr().out
+    d = json.loads((exodos / f"{AK}.json").read_text("utf-8"))
+    assert f"{len(d['epipla'])} έπιπλα" in out and d["epipla"]
+    kak = tmp_path / "kan.json"
+    kak.write_text(json.dumps({"genika": {"endeixi": {"timi": "x", "pigi": ""}}}), "utf-8")
+    assert main([*argv, "--epiplosi", "--kanones", str(kak)]) == 2
+    assert "χωρίς πεδίο pigi" in capsys.readouterr().err

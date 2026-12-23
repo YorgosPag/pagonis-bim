@@ -1,0 +1,177 @@
+{
+  "ekdosh": "1",
+  "perigrafi": "Κανόνες επίπλωσης και ελέγχων ανά τύπο δωματίου (ΜΕΛ-ΟΛΑ φάση 2, Refs YorgosPag/pagonis-elegxoi#454). Κάθε τιμή είναι παράμετρος (ΠΑΡ-01) με πηγή· οι μονάδες είναι εκ. Οι προεπιλογές προέρχονται από τη χειροποίητη μελέτη A-DI-2.03 (_CLAUDE/scripts/epipla_sxhmatika.py, έκδοση ΜΕΛΕΤΗ) και από τα πρότυπα που αναφέρει εκεί.",
+  "genika": {
+    "anoxi_epikalypsis_cm2": {"timi": 5.0, "pigi": "epipla_sxhmatika.py TOL (0,1 εκ. × 40)"},
+    "anoxi_zwnhs_sto_toxo_cm2": {"timi": 50.0, "pigi": "epipla_sxhmatika.py έλεγχος 4 (ζώνη × τόξο φύλλου)"},
+    "ypsos_anw_epiplwn_cm": {"timi": 145.0, "pigi": "epipla_sxhmatika.py: πάνω ντουλάπια (y0 ≥ 145) δεν πιάνουν το δάπεδο"},
+    "elaxisto_platos_diadromhs_cm": {"timi": 70.0, "pigi": "DIN 18011 / εγχ. 71 (epipla_sxhmatika.py έλεγχος 6b)"},
+    "anoxi_shmeiou_diadromhs_cm": {"timi": 45.0, "pigi": "epipla_sxhmatika.py _reach (απόσταση σημείου από τον πυρήνα)"},
+    "apostasi_apo_plaisio_portas_cm": {"timi": 20.0, "pigi": "epipla_sxhmatika.py έλεγχος 5"},
+    "apostasi_apo_syromenh_mpalkonoporta_cm": {"timi": 15.0, "pigi": "epipla_sxhmatika.py έλεγχος 5"},
+    "zwnh_mprosta_se_mpalkonoporta_cm": {"timi": 90.0, "pigi": "epipla_sxhmatika.py ΖΩΝΗ_ΜΠΑΛΚΟΝΟΠΟΡΤΑΣ 90"},
+    "platos_fyllou_ntoulapas_cm": {"timi": 50.0, "pigi": "epipla_sxhmatika.py 5b (φύλλα ανοιγόμενης ντουλάπας ανά ~50)"},
+    "ntoulapa_ws_to_tavani": {"timi": true, "pigi": "εγχ. 71 Δ (Γιώργος 15/12/2026): ύψος = καθαρό ύψος κάτω από πλάκα ή δοκάρι"},
+    "anoxi_dokariou_cm2": {"timi": 5.0, "pigi": "epipla_sxhmatika.py: ντουλάπα κάτω από δοκάρι αν η τομή > 5 εκ.²"},
+    "trigono_kouzinas_max_cm": {"timi": 790.0, "pigi": "NKBA (epipla_sxhmatika.py: σύνολο ≤ 790)"},
+    "endeixi": {"timi": "αυτόματη πρόταση — προς έλεγχο", "pigi": "απόφαση Γιώργου στο pagonis-elegxoi#454 (φάση 2)"}
+  },
+  "elaxista_plath": {
+    "ΚΟΥΖΙΝΑ": {"timi": 350.0, "pigi": "epipla_sxhmatika.py έλεγχος 7 (σαλόνι–κουζίνα βάθος ≥ 350)"},
+    "ΥΠΝΟΔΩΜΑΤΙΟ": {"timi": 250.0, "pigi": "epipla_sxhmatika.py έλεγχος 7 (πλάτος ≥ 250)"},
+    "ΚΥΚΛΟΦΟΡΙΑ": {"timi": 90.0, "pigi": "epipla_sxhmatika.py έλεγχος 7 (χολ πλάτος ≥ 90)"}
+  },
+  "eksaireseis_zwnhs": {
+    "timi": [
+      {"epiplo": "ΚΑΡΕΚΛΑ", "idioktitis": ["ΤΡΑΠΕΖΙ", "ΓΡΑΦΕΙΟ", "ΤΟΥΑΛΕΤΑ"]},
+      {"epiplo": "ΣΚΑΜΠΟ", "idioktitis": ["ΤΡΑΠΕΖΙ", "ΓΡΑΦΕΙΟ", "ΤΟΥΑΛΕΤΑ"]}
+    ],
+    "pigi": "epipla_sxhmatika.py έλεγχος 3: καρέκλα / σκαμπό μέσα στη ζώνη του τραπεζιού / γραφείου είναι αναμενόμενο"
+  },
+  "topothetisi": {
+    "perigrafi": "Αυτόματη τοποθέτηση (φάση 2β): παράμετροι της αναζήτησης θέσης· εκ.",
+    "vima_cm": {"timi": 5.0, "pigi": "χωρίς πηγή (βήμα σάρωσης κατά μήκος του τοίχου / του πλέγματος)"},
+    "elaxisto_mhkos_toixou_cm": {"timi": 30.0, "pigi": "χωρίς πηγή (πλευρές του χώρου πιο κοντές δεν θεωρούνται τοίχος)"},
+    "zwnh_parathyrou_cm": {"timi": 20.0, "pigi": "χωρίς πηγή (ψηλά έπιπλα δεν μπαίνουν μπροστά σε παράθυρο)"},
+    "ypsos_podias_parathyrou_cm": {"timi": 90.0, "pigi": "χωρίς πηγή (έπιπλα ως αυτό το ύψος χωρούν κάτω από την ποδιά)"},
+    "megisto_mhkos_ntoulapas_cm": {"timi": 240.0, "pigi": "χωρίς πηγή (η ντουλάπα μεγαλώνει ως εδώ αν χωρά)"},
+    "ypsos_xwris_tavani_cm": {"timi": 240.0, "pigi": "χωρίς πηγή (ύψος ντουλάπας όταν το IFC δεν δίνει Height)"},
+    "kwd": {"timi": {"ΚΟΥΖΙΝΑ": "Κ", "ΥΠΝΟΔΩΜΑΤΙΟ": "Υ", "ΚΥΚΛΟΦΟΡΙΑ": "Χ", "ΛΟΥΤΡΟ/WC": "Λ"}, "pigi": "epipla_sxhmatika.py: κωδικοί Κ01… ανά χώρο"}
+  },
+  "typoi": {
+    "ΚΟΥΖΙΝΑ": {
+      "perigrafi": "σαλόνι–κουζίνα (ζώνη ημέρας)",
+      "stasi": [
+        {"n": "ΚΟΥΖ_ΝΕΡΟΧΥΤΗΣ_60", "platos": 60, "vathos": 60, "y": [0, 90], "zwnh": 120, "omada": "pagkos", "pigi": "ISO 3055 / EN 1116 (κομμάτια 60, εγχ. 71 Ε)"},
+        {"n": "ΚΟΥΖ_ΠΛΥΝΤΗΡΙΟ_ΠΙΑΤΩΝ_60", "platos": 60, "vathos": 60, "y": [0, 90], "zwnh": 120, "omada": "pagkos", "porta": 60, "pigi": "ISO 3055 / EN 1116"},
+        {"n": "ΚΟΥΖ_ΕΣΤΙΕΣ_ΦΟΥΡΝΟΣ_60", "platos": 60, "vathos": 60, "y": [0, 90], "zwnh": 120, "omada": "pagkos", "porta": 50, "pigi": "ISO 3055 / EN 1116"},
+        {"n": "ΚΟΥΖ_ΠΑΓΚΟΣ_ΕΡΓΑΣΙΑΣ_60", "platos": 60, "vathos": 60, "y": [0, 90], "zwnh": 120, "omada": "pagkos", "pigi": "ISO 3055 / EN 1116 (πάγκος δίπλα στο ψυγείο ≥ 40)"},
+        {"n": "ΨΥΓΕΙΟ", "platos": 60, "vathos": 65, "y": [0, 200], "zwnh": 90, "omada": "pagkos", "porta": 60, "pigi": "epipla_sxhmatika.py ΨΥΓΕΙΟ / ΖΩΝΗ_ΨΥΓΕΙΟΥ 90"},
+        {"n": "ΠΑΝΩ_ΝΤΟΥΛΑΠΙΑ", "vathos": 35, "y": [145, 215], "anw_apo": "pagkos", "pigi": "epipla_sxhmatika.py ΠΑΝΩ_ΝΤΟΥΛΑΠΙΑ"},
+        {"n": "ΑΠΟΡΡΟΦΗΤΗΡΑΣ_60", "platos": 60, "vathos": 50, "y": [155, 215], "anw_apo": "ΚΟΥΖ_ΕΣΤΙΕΣ_ΦΟΥΡΝΟΣ_60", "pigi": "epipla_sxhmatika.py: 65 πάνω από τις εστίες (90 + 65)"}
+      ],
+      "elaxisto_zwnh_pagkou": {"timi": 90, "pigi": "epipla_sxhmatika.py ΠΡΟΣΟΧΗ (ελάχιστο 90 · άνετα 120)"},
+      "epipla": [
+        {"n": "ΤΡΑΠΕΖΙ_4", "platos": 120, "vathos": 80, "y": [0, 75], "kathismata": {"n": "ΚΑΡΕΚΛΑ", "platos": 45, "vathos": 45, "y": [0, 90], "ana_pleura": 2, "zwnh": 75}, "enallaktika": ["ΤΡΑΠΕΖΙ_2"], "pigi": "epipla_sxhmatika.py ΤΡΑΠΕΖΙ_4 / ΖΩΝΗ_ΚΑΡΕΚΛΩΝ 75"},
+        {"n": "ΤΡΑΠΕΖΙ_2", "platos": 80, "vathos": 80, "y": [0, 75], "kathismata": {"n": "ΚΑΡΕΚΛΑ", "platos": 45, "vathos": 45, "y": [0, 90], "ana_pleura": 1, "zwnh": 75}, "pigi": "epipla_sxhmatika.py παραλλαγή Ε / G6"},
+        {"n": "ΚΑΝΑΠΕΣ_3", "platos": 185, "vathos": 85, "y": [0, 85], "zwnh": 45, "ston_toixo": true, "enallaktika": ["ΚΑΝΑΠΕΣ_2"], "pigi": "epipla_sxhmatika.py ΚΑΝΑΠΕΣ_3 / ΖΩΝΗ_ΚΑΝΑΠΕ 45"},
+        {"n": "ΚΑΝΑΠΕΣ_2", "platos": 130, "vathos": 85, "y": [0, 85], "zwnh": 45, "ston_toixo": true, "pigi": "epipla_sxhmatika.py ΚΑΝΑΠΕΣ_2"},
+        {"n": "ΤΡΑΠΕΖΑΚΙ", "platos": 105, "vathos": 50, "y": [0, 45], "mprosta_apo": "ΚΑΝΑΠΕΣ", "pigi": "epipla_sxhmatika.py ΤΡΑΠΕΖΑΚΙ"},
+        {"n": "ΕΠΙΠΛΟ_TV", "platos": 150, "vathos": 40, "y": [0, 60], "ston_toixo": true, "apenanti_apo": "ΚΑΝΑΠΕΣ", "pigi": "epipla_sxhmatika.py ΕΠΙΠΛΟ_TV (ΜΕΛΕΤΗ: βάθος 40)"}
+      ]
+    },
+    "ΥΠΝΟΔΩΜΑΤΙΟ": {
+      "perigrafi": "υπνοδωμάτιο (ζώνη νύχτας)",
+      "epipla": [
+        {"n": "ΚΡΕΒΑΤΙ_160", "platos": 160, "vathos": 205, "y": [0, 50], "kefali_ston_toixo": true, "zwnes": {"plai": 50, "podia": 60}, "enallaktika": ["ΚΡΕΒΑΤΙ_90"], "pigi": "epipla_sxhmatika.py ΚΡΕΒΑΤΙ_160 / ΖΩΝΗ_ΚΡΕΒΑΤΙΟΥ 50 / ΖΩΝΗ_ΠΟΔΙΩΝ 60"},
+        {"n": "ΚΡΕΒΑΤΙ_90", "platos": 90, "vathos": 200, "y": [0, 50], "kefali_ston_toixo": true, "zwnes": {"plai": 50, "podia": 60}, "pigi": "χωρίς πηγή (μονό κρεβάτι, για δωμάτια με πλάτος < ελάχιστο για 160)"},
+        {"n": "ΚΟΜΟΔΙΝΟ", "platos": 45, "vathos": 40, "y": [0, 55], "dipla_se": "ΚΡΕΒΑΤΙ", "pigi": "epipla_sxhmatika.py ΚΟΜΟΔΙΝΟ_1 / _2"},
+        {"n": "ΝΤΟΥΛΑΠΑ_ΣΥΡΟΜΕΝΗ", "vathos": 60, "elaxisto_mhkos": 100, "ws_to_tavani": true, "zwnh": 70, "ston_toixo": true, "enallaktika": ["ΝΤΟΥΛΑΠΑ_ΑΝΟΙΓΟΜΕΝΗ"], "pigi": "epipla_sxhmatika.py ΝΤΟΥΛΑΠΑ_ΣΥΡΟΜΕΝΗ_60x190 / ΖΩΝΗ_ΝΤΟΥΛΑΠΑΣ 70"},
+        {"n": "ΝΤΟΥΛΑΠΑ_ΑΝΟΙΓΟΜΕΝΗ", "vathos": 55, "elaxisto_mhkos": 100, "ws_to_tavani": true, "zwnh": 90, "ston_toixo": true, "pigi": "epipla_sxhmatika.py B4: βάθος 55, ζώνη 90 μπροστά στα ανοιγόμενα"}
+      ]
+    },
+    "ΚΥΚΛΟΦΟΡΙΑ": {
+      "perigrafi": "χολ / διάδρομος (ζώνη εξυπηρέτησης)",
+      "epipla": [
+        {"n": "ΝΤΟΥΛΑΠΑ_ΕΙΣΟΔΟΥ", "platos": 85, "vathos": 50, "y": [0, 220], "syromenh": true, "zwnh": 70, "ston_toixo": true, "proairetiko": true, "pigi": "epipla_sxhmatika.py ΝΤΟΥΛΑΠΑ_ΕΙΣΟΔΟΥ (συρόμενη, 71 §Γ: ανοιγόμενα φύλλα χτυπούν στην εξώπορτα)"}
+      ]
+    },
+    "ΛΟΥΤΡΟ/WC": {
+      "perigrafi": "λουτρό (ζώνη εξυπηρέτησης)",
+      "epipla": [
+        {"n": "ΝΤΟΥΖΙΕΡΑ_80x80", "platos": 80, "vathos": 80, "y": [0, 2], "gwnia": true, "zwnh": 75, "xwnefth": true, "pigi": "epipla_sxhmatika.py ΝΤΟΥΖΙΕΡΑ_80x80 / ΖΩΝΗ_ΝΤΟΥΖΙΕΡΑΣ 75"},
+        {"n": "ΛΕΚΑΝΗ_ΚΡΕΜΑΣΤΗ", "platos": 40, "vathos": 70, "y": [0, 40], "zwnh": [75, 75], "konta_se_freatio": 20, "ston_toixo": true, "pigi": "epipla_sxhmatika.py ΛΕΚΑΝΗ_ΚΡΕΜΑΣΤΗ / ΖΩΝΗ_ΛΕΚΑΝΗΣ 75×75 (20 εκ. από το φρεάτιο)"},
+        {"n": "ΝΙΠΤΗΡΑΣ_50x40", "platos": 50, "vathos": 40, "y": [0, 85], "zwnh": [75, 75], "ston_toixo": true, "pigi": "epipla_sxhmatika.py ΝΙΠΤΗΡΑΣ_50x40 / ΖΩΝΗ_ΝΙΠΤΗΡΑ 75×75"},
+        {"n": "ΠΛΥΝΤΗΡΙΟ_SLIM_60x45", "platos": 60, "vathos": 45, "y": [0, 85], "zwnh": 90, "ston_toixo": true, "proairetiko": true, "pigi": "epipla_sxhmatika.py ΠΛΥΝΤΗΡΙΟ_SLIM_60x45 / ΖΩΝΗ_ΠΛΥΝΤΗΡΙΟΥ 90 (λουτρό με πλυντήριο, Γιώργος)"}
+      ]
+    }
+  },
+  "hm": {
+    "perigrafi": "Ηλεκτρολογικά, υδραυλικά, κλιματισμός: ύψη (εκ., από το τελικό δάπεδο) και κανόνες θέσης. Πηγή των τιμών: kat_meletis.py, πίνακες Η/Μ (γρ. 694–731), REC (331–449), CRIT (495–505)· ζώνες DIN 18015-3 από το meleti_html.py (505–508).",
+    "ypsh": {
+      "diakoptis": {"timi": 105, "pigi": "kat_meletis.py πίνακας Η/Μ: 1,05 (1,00–1,10), από την πλευρά της χειρολαβής"},
+      "priza_geniki": {"timi": 30, "pigi": "kat_meletis.py πίνακας Η/Μ: Γ 0,30"},
+      "priza_pagkou": {"timi": 110, "pigi": "kat_meletis.py πίνακας Η/Μ: Π 1,10"},
+      "priza_komodinou": {"timi": 70, "pigi": "kat_meletis.py πίνακας Η/Μ: Κ 0,70"},
+      "priza_klimatistikou": {"timi": 220, "pigi": "kat_meletis.py πίνακας Η/Μ: Α 2,20"},
+      "priza_aporrofhthra": {"timi": 220, "pigi": "meleti_html.py SOCKH: 2,20 → απορροφητήρας (A-DI-2.03)"},
+      "priza_loutrou": {"timi": 120, "pigi": "meleti_html.py SOCKH: IP44 → 1,20 (HD 60364-7-701, εκτός ζωνών 0–1)"},
+      "data_rj45": {"timi": 30, "pigi": "kat_meletis.py πίνακας Η/Μ: RJ45 Cat 6A στα 0,30"},
+      "thermostatis": {"timi": 150, "pigi": "kat_meletis.py πίνακας Η/Μ: ΘΤ / Θ 1,50"},
+      "pinakas_hp": {"timi": [150, 200], "pigi": "kat_meletis.py πίνακας Η/Μ: ΗΠ / ΚΔ 1,50–2,00"},
+      "syllektes": {"timi": [30, 90], "pigi": "kat_meletis.py πίνακας υδραυλικών: συλλέκτες 0,30–0,90 (ενδοδαπέδια EN 1264)"},
+      "fwtistiko_toixou_loutrou": {"timi": 200, "pigi": "kat_meletis.py πίνακας Η/Μ: Φ4 ≈ 2,00, εκτός ζώνης 2"},
+      "fwtistiko_pano_apo_trapezi": {"timi": 70, "pigi": "kat_meletis.py πίνακας Η/Μ: Φ2 ≈ 0,70 πάνω από το τραπέζι"},
+      "tainia_led": {"timi": 145, "pigi": "kat_meletis.py πίνακας Η/Μ: Φ5 1,45 SELV"},
+      "klimatistiko": {"timi": [210, 240], "pigi": "kat_meletis.py πίνακας Η/Μ: AC 2,10–2,40 (ενότ. 73)"}
+    },
+    "ydravlika_ypsh": {
+      "timi": {"ΛΕΚΑΝΗ": [22, 100], "ΝΤΟΥΖΙΕΡΑ": [0, 110], "ΠΛΥΝΤΗΡΙΟ_ΠΙΑΤΩΝ": [50, 40], "ΠΛΥΝΤΗΡΙΟ": [60, 100], "allo": [45, 55]},
+      "pigi": "meleti_html.py H_WATER (γρ. 493–494): [αποχέτευση, τροφοδοσία] ανά είδος"
+    },
+    "zwnes_egkatastasewn": {
+      "timi": {"orizonties": [[15, 45], [-45, -15]], "kouzina": [90, 120], "katakoryfes_gwniwn": [10, 30]},
+      "pigi": "DIN 18015-3 (meleti_html.py γρ. 505–508)· αρνητικά = από την οροφή"
+    },
+    "kanones_thesis": {
+      "diakoptis_apo_kasa": {"timi": 15, "pigi": "χωρίς πηγή (απογραφή §6.5: στην πλευρά της χειρολαβής, δίπλα στην κάσα)"},
+      "fwtistiko_kentro_xwrou": {"timi": true, "pigi": "kat_meletis.py LIGHTS: Φ1 στο κέντρο κάθε χώρου"},
+      "klimatistiko_apenanti_apo": {"timi": ["ΚΡΕΒΑΤΙ", "ΚΑΝΑΠΕΣ"], "pigi": "kat_meletis.py REC ac: κώνος 65–115° προς το κρεβάτι / τον καναπέ"},
+      "aktina_klimatistikou_cm": {"timi": 300, "pigi": "kat_meletis.py REC ac: ακτίνα κώνου 300 (240 στο υπνοδωμάτιο)"},
+      "klisi_dapedou_ntouzieras_pct": {"timi": 2, "pigi": "DIN 18040-2 (kat_meletis.py πίνακας υδραυλικών: κλίση 2 %, κατώφλι ≤ 2 εκ.)"},
+      "zwnh_syntirisis_cm": {"timi": 70, "pigi": "kat_meletis.py REC szone: ζώνη συντήρησης 70"},
+      "texniko_ntoulapi": {"timi": "ΝΤΟΥΛΑΠΑ_ΕΙΣΟΔΟΥ", "pigi": "χωρίς πηγή (απογραφή §6.9: ΗΠ/ΚΔ/ΣΕ/ΣΥ στο ντουλάπι πιο κοντά στην εξώπορτα)"},
+      "anixneftis_kapnou": {"timi": "ΚΥΚΛΟΦΟΡΙΑ", "pigi": "kat_meletis.py round ΑΚ (EN 14604)"},
+      "exaerismos_loutrou_xwris_parathyro": {"timi": true, "pigi": "kat_meletis.py RINFO: λουτρό χωρίς παράθυρο → ανεμιστήρας με υγρασιοστάτη"},
+      "diakoptis_loutrou_ektos": {"timi": true, "pigi": "HD 60364-7-701 (A-DI-2.03: ο διακόπτης του λουτρού έξω από την πόρτα)"},
+      "apostasi_dipla_ston_diakopti_cm": {"timi": 15, "pigi": "χωρίς πηγή (θερμοστάτης / θυροτηλεόραση δίπλα στον διακόπτη, όπως στο A-DI-2.03)"},
+      "thermostatis_se": {"timi": ["ΚΟΥΖΙΝΑ", "ΥΠΝΟΔΩΜΑΤΙΟ"], "pigi": "kat_meletis.py round Θ: σαλόνι και υπνοδωμάτιο"},
+      "texniko_ntoulapi_periexomeno": {"timi": ["ΗΠ", "ΚΔ", "ΣΕ", "ΣΥ"], "pigi": "kat_meletis.py REC box (527–531): πίνακας, κατανεμητής, συλλέκτες"},
+      "diastaseis_klimatistikou_cm": {"timi": [90, 22], "pigi": "kat_meletis.py REC ac: εσωτερική μονάδα 90 × 22"},
+      "gwnia_kwnou_klimatistikou_moires": {"timi": 50, "pigi": "kat_meletis.py REC ac: κώνος 65–115°"},
+      "ekswterikh_monada_cm": {"timi": [90, 30], "pigi": "kat_meletis.py REC acext: 90 × 30"},
+      "zwnh_aerismou_ekswterikhs_cm": {"timi": 60, "pigi": "kat_meletis.py REC acext: ζώνη 60 μπροστά στη μονάδα"}
+    },
+    "symvola_ana_epiplo": {
+      "timi": {
+        "ΚΟΜΟΔΙΝΟ": [{"t": "sock", "lab": "2·0,70", "ypsos": "priza_komodinou"}],
+        "ΚΟΥΖ_ΠΑΓΚΟΣ_ΕΡΓΑΣΙΑΣ": [{"t": "sock", "lab": "2·1,10", "ypsos": "priza_pagkou"}],
+        "ΚΟΥΖ_ΝΕΡΟΧΥΤΗΣ": [{"t": "sock", "lab": "2·1,10", "ypsos": "priza_pagkou"}, {"t": "water", "k": "ΚΖΑ"}],
+        "ΚΟΥΖ_ΠΛΥΝΤΗΡΙΟ_ΠΙΑΤΩΝ": [{"t": "sock", "lab": "κ", "ypsos": "priza_geniki"}, {"t": "water", "k": "ΚΑ"}],
+        "ΚΟΥΖ_ΕΣΤΙΕΣ_ΦΟΥΡΝΟΣ": [{"t": "sock", "lab": "κ", "ypsos": "priza_geniki"}],
+        "ΨΥΓΕΙΟ": [{"t": "sock", "lab": "1", "ypsos": "priza_geniki"}],
+        "ΑΠΟΡΡΟΦΗΤΗΡΑΣ": [{"t": "sock", "lab": "2,20", "ypsos": "priza_aporrofhthra"}],
+        "ΠΑΝΩ_ΝΤΟΥΛΑΠΙΑ": [{"t": "strip", "tag": "Φ5", "ypsos": "tainia_led"}],
+        "ΤΡΑΠΕΖΙ": [{"t": "light", "tag": "Φ2", "pano": "fwtistiko_pano_apo_trapezi"}],
+        "ΚΑΝΑΠΕΣ": [{"t": "sock", "lab": "2", "ypsos": "priza_geniki"}],
+        "ΕΠΙΠΛΟ_TV": [{"t": "sock", "lab": "3", "ypsos": "priza_geniki"}, {"t": "data", "lab": "TV+2×RJ45", "ypsos": "data_rj45"}],
+        "ΝΙΠΤΗΡΑΣ": [{"t": "water", "k": "ΚΖΑ"}, {"t": "light", "tag": "Φ4", "ypsos": "fwtistiko_toixou_loutrou"}, {"t": "sock", "lab": "IP44", "ypsos": "priza_loutrou"}],
+        "ΛΕΚΑΝΗ": [{"t": "water", "k": "ΚΑ"}],
+        "ΝΤΟΥΖΙΕΡΑ": [{"t": "water", "k": "ΚΖ"}, {"t": "drain"}],
+        "ΠΛΥΝΤΗΡΙΟ": [{"t": "water", "k": "ΚΑ"}, {"t": "sock", "lab": "κ·IP44", "ypsos": "priza_loutrou"}]
+      },
+      "pigi": "kat_meletis.py REC (331–449), SOCKS (516–520), νερά (542–549): τα σύμβολα δίπλα στα έπιπλα του A-DI-2.03· το πρόθεμα του ονόματος του επίπλου διαλέγει τα σύμβολα, το ypsos είναι κλειδί του hm.ypsh"
+    }
+  },
+  "krisimes_apostaseis": {
+    "perigrafi": "Ελάχιστες αποστάσεις ανά ζεύγος (CRIT, kat_meletis.py γρ. 495–505)· πράσινο όταν τιμή ≥ ελάχιστο − anoxi.",
+    "anoxi_cm": {"timi": 0.5, "pigi": "kat_meletis.py CRIT: v ≥ mn − 0,5"},
+    "podia_krevatiou_toixos": {"timi": 70, "pigi": "GLA LPG 2023 / DIN 18011"},
+    "plai_krevatiou_toixos": {"timi": 50, "pigi": "DIN 18011"},
+    "krevati_ntoulapa": {"timi": 90, "pigi": "DIN 18011"},
+    "diadromos_kouzinas": {"timi": 90, "pigi": "NKBA / DIN 18011"},
+    "trapezi_toixos": {"timi": 75, "pigi": "DIN 18011"},
+    "diavasi": {"timi": 70, "pigi": "kat_meletis.py CRIT (χωρίς πρότυπο)"},
+    "kanapes_tv_epi_diagwnio": {"timi": 3, "pigi": "kat_meletis.py CRIT: ενδεικτικό ≈ 3 × διαγώνιος, όχι έλεγχος"}
+  },
+  "diadromes": {
+    "simeia_prosvasis": {
+      "timi": {"ΚΟΥΖΙΝΑ": ["πάγκος", "μπαλκονόπορτα", "τραπεζαρία", "μπροστά στην TV"], "ΥΠΝΟΔΩΜΑΤΙΟ": ["δωμάτιο", "μπαλκονόπορτα"], "ΛΟΥΤΡΟ/WC": ["δωμάτιο"]},
+      "pigi": "epipla_sxhmatika.py STOPS"
+    },
+    "ypoxrewtika": {
+      "timi": ["είσοδος", "πάγκος", "μπαλκονόπορτα", "δωμάτιο"],
+      "pigi": "epipla_sxhmatika.py MUSTK: αν λείπουν → ΣΥΓΚΡΟΥΣΗ, αλλιώς ΠΡΟΣΟΧΗ"
+    }
+  }
+}

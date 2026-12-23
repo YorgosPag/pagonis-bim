@@ -123,12 +123,15 @@ def _yparxei_qto(sp: Any) -> bool:
     return QTO in uel.get_psets(sp, qtos_only=True)
 
 
-def ypologise(f: Any) -> dict[int, dict[str, float]]:
-    """Υπολογισμός σε μονάδες αρχείου: `{id χώρου: μεγέθη}` μόνο για όσους υπολογίστηκαν."""
+def ypologise(f: Any, xoroi: list[Any] | None = None) -> dict[int, dict[str, float]]:
+    """Υπολογισμός σε μονάδες αρχείου: `{id χώρου: μεγέθη}` μόνο για όσους υπολογίστηκαν. Χωρίς `xoroi`: όσοι έχουν
+    γεωμετρία και δεν έχουν ήδη Qto· με `xoroi`: αυτοί, ακόμη κι αν έχουν (επαναϋπολογισμός, π.χ. μετακίνηση)."""
     kl = float(uun.calculate_unit_scale(f))  # μονάδα αρχείου → m
     kl2 = float(uun.calculate_unit_scale(f, "AREAUNIT"))
     kl3 = float(uun.calculate_unit_scale(f, "VOLUMEUNIT"))
-    xoroi = [s for s in f.by_type("IfcSpace") if getattr(s, "Representation", None) is not None and not _yparxei_qto(s)]
+    if xoroi is None:
+        xoroi = [s for s in f.by_type("IfcSpace") if getattr(s, "Representation", None) is not None]
+        xoroi = [s for s in xoroi if not _yparxei_qto(s)]
     geo = _geometries(f, xoroi)
     out: dict[int, dict[str, float]] = {}
     for sp in xoroi:
@@ -166,6 +169,19 @@ def _grapse_qto(f: Any, sp: Any, tm: dict[str, float]) -> None:
         RelatedObjects=[sp],
         RelatingPropertyDefinition=eq,
     )
+
+
+def enimerose_qto(f: Any, sp: Any, tm: dict[str, float]) -> None:
+    """Νέες τιμές στο `Qto_SpaceBaseQuantities` του χώρου (μόνο τα μεγέθη του ΧΩΡ-01)· αν δεν υπάρχει, το γράφει."""
+    for r in getattr(sp, "IsDefinedBy", None) or ():
+        eq = getattr(r, "RelatingPropertyDefinition", None)
+        if eq is None or not eq.is_a("IfcElementQuantity") or eq.Name != QTO:
+            continue
+        for q in eq.Quantities:
+            if q.Name in _TYPOI and q.is_a() == _TYPOI[q.Name][0]:
+                setattr(q, _TYPOI[q.Name][1], _poso(tm[q.Name]))
+        return
+    _grapse_qto(f, sp, tm)
 
 
 def grapse(ifc: Path, ifc_exodos: Path, anafora: Path | None = None) -> Apotelesma:

@@ -12,11 +12,33 @@ def test_rythmiseis_synedrias_lorida_a() -> None:
     s = json.loads((RIZA / ".claude" / "settings.json").read_text(encoding="utf-8"))
     assert s["autoCompactWindow"] == 200000  # ΡΟΗ-03: οικονομία (#137: 200000)
     assert s["model"] == "sonnet"
-    (omada,) = s["hooks"]["SessionStart"]
+    # Η συνέχεια της λωρίδας: ακριβώς μία ομάδα με όλα τα γεγονότα έναρξης (η ομάδα «compact» του φρουρού είναι χωριστή, ΡΟΗ-05)
+    (omada,) = [o for o in s["hooks"]["SessionStart"] if "startup" in o["matcher"]]
     assert sorted(omada["matcher"].split("|")) == ["clear", "compact", "resume", "startup"]
     (hook,) = omada["hooks"]
     assert hook["type"] == "command"
     assert hook["command"] == 'node "C:/pagonis-elegxoi/scripts/synexeia_loridas.mjs" A'
+
+
+def test_roi05_frouros_kai_effort_lorida_a() -> None:
+    """ΡΟΗ-05 (pagonis-elegxoi#71): ο φρουρός βρόχων δεμένος όπως στη λωρίδα Β, και effortLevel medium."""
+    s = json.loads((RIZA / ".claude" / "settings.json").read_text(encoding="utf-8"))
+    assert s["effortLevel"] == "medium"
+    f = 'node "C:/pagonis-elegxoi/scripts/frouros_loridon.mjs" '
+
+    def entoles(gegonos: str) -> list[str]:
+        return [x["command"] for omada in s["hooks"][gegonos] for x in omada["hooks"]]
+
+    assert f + "prin A" in entoles("PreToolUse")
+    assert f + "meta A" in entoles("PostToolUse")
+    assert f + "sfalma A" in entoles("StopFailure")
+    assert f + "xekina A" in entoles("UserPromptSubmit")
+    (symptyxi,) = [o for o in s["hooks"]["SessionStart"] if o["matcher"] == "compact"]
+    assert [x["command"] for x in symptyxi["hooks"]] == [f + "symptyxi A"]
+    # Τα hooks της ροής μένουν πρώτα σε κάθε γεγονός (ο φρουρός μπαίνει δίπλα, δεν τα αντικαθιστά)
+    assert entoles("PostToolUse")[0] == 'node "C:/pagonis-elegxoi/scripts/lorides.mjs" zoi A'
+    assert entoles("UserPromptSubmit")[0] == 'node "C:/pagonis-elegxoi/scripts/lorides.mjs" xekina A'
+    assert entoles("StopFailure")[0] == 'node "C:/pagonis-elegxoi/scripts/lorides.mjs" sfalma A'
 
 
 def test_ena_keimeno_me_parapompi_stin_pigi() -> None:

@@ -12,6 +12,16 @@
             "timeout": 30
           }
         ]
+      },
+      {
+        "matcher": "compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"C:/pagonis-elegxoi/scripts/frouros_loridon.mjs\" symptyxi A",
+            "timeout": 10
+          }
+        ]
       }
     ],
     "Stop": [
@@ -32,6 +42,11 @@
             "type": "command",
             "command": "node \"C:/pagonis-elegxoi/scripts/lorides.mjs\" sfalma A",
             "timeout": 30
+          },
+          {
+            "type": "command",
+            "command": "node \"C:/pagonis-elegxoi/scripts/frouros_loridon.mjs\" sfalma A",
+            "timeout": 10
           }
         ]
       }
@@ -43,6 +58,11 @@
             "type": "command",
             "command": "node \"C:/pagonis-elegxoi/scripts/lorides.mjs\" zoi A",
             "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "node \"C:/pagonis-elegxoi/scripts/frouros_loridon.mjs\" meta A",
+            "timeout": 10
           }
         ]
       }
@@ -53,6 +73,11 @@
           {
             "type": "command",
             "command": "node \"C:/pagonis-elegxoi/scripts/lorides.mjs\" xekina A",
+            "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "node \"C:/pagonis-elegxoi/scripts/frouros_loridon.mjs\" xekina A",
             "timeout": 10
           }
         ]
@@ -68,6 +93,18 @@
           }
         ]
       }
+    ],
+    "PreToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"C:/pagonis-elegxoi/scripts/frouros_loridon.mjs\" prin A",
+            "timeout": 10
+          }
+        ]
+      }
     ]
-  }
+  },
+  "effortLevel": "medium"
 }

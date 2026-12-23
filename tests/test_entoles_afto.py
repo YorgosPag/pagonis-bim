@@ -177,7 +177,7 @@ def test_metakinisi_xoris_aitimata_apotyxia(riza: tuple[Path, Path, dict[str, st
 def test_metakinisi_me_aitimata(riza: tuple[Path, Path, dict[str, str]]) -> None:
     r, _, g = riza
     _bcf(r / "eiserxomena" / "m1.bcfzip", "t1", "Μετακίνηση", [g["kolona"]])
-    ait = [{"entoli": "metakinisi", "guid": g["kolona"], "parametroi": {"dx": 0.1, "dy": 0, "dz": 0}, "thema_id": "t1"}]
+    ait = [{"entoli": "metakinisi", "guid": g["kolona"], "parametroi": {"dx": 0.1, "dy": 0, "dz": 0}, "themaId": "t1"}]
     (r / "eiserxomena" / "m1.json").write_text(json.dumps(ait), encoding="utf-8")
     assert gyros(r, _ora) == ["m1: anamoni"]
     a = json.loads((r / "anamoni" / "m1.json").read_text(encoding="utf-8"))

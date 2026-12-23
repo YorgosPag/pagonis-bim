@@ -31,7 +31,7 @@ python -m pagonis_bim entoles-afto epistrofi    --riza <φάκελος>
 ## Ροή
 
 1. **Είσοδος:** `eiserxomena\<id>.bcfzip`, με θέματα **ενός** είδους (TopicType ή Label «Διαγραφή» / «Μετακίνηση»).
-   - Η μετακίνηση θέλει και `eiserxomena\<id>.json`, με τα αιτήματα `dx`, `dy`, `dz` (σχήμα του ΜΕΤ-01).
+   - Η μετακίνηση θέλει και `eiserxomena\<id>.json`, με τα αιτήματα `{entoli, guid, parametroi: {dx, dy, dz}, themaId}` (σχήμα του ΜΕΤ-01· το `themaId` είναι υποχρεωτικό).
    - `id`: μόνο λατινικά γράμματα, ψηφία, `_` και `-`, ως 40 χαρακτήρες.
 2. **Εφαρμογή σε `WIP\Pn\`** (n = μετά από τη δημοσιευμένη και από κάθε WIP):
    - `model.ifc`, `themata.bcfzip`, `anafora.json`·

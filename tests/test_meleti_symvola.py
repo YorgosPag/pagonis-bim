@@ -180,12 +180,14 @@ def test_ektelese_me_symvola(ifc: Path, tmp_path: Path) -> None:
     par = parametroi(ALLAGES)
     ap = ektelese(ifc, tmp_path / "ex", par=par, akinita=[AK], nimata=1, kanones=kn.diavase())
     d = ap.meletes[0].dedomena
-    assert d["symvola"] and all(s["protasi"] == ENDEIXI for s in d["symvola"])
-    assert ap.anafora["akinita"][0]["symvola"] == len(d["symvola"])
+    hm = [s for s in d["symvola"] if s["t"] != "dim"]  # οι διαστάσεις έρχονται από το IFC, όχι πρόταση
+    assert hm and all(s["protasi"] == ENDEIXI for s in hm)
+    assert ap.anafora["akinita"][0]["symvola"] == len(hm)
     assert d["paragogi"]["symvola"]["endeixi"] == ENDEIXI
     # χωρίς κανόνες: κανένα σύμβολο
     ap2 = ektelese(ifc, tmp_path / "ex2", par=par, akinita=[AK], nimata=1)
-    assert ap2.meletes[0].dedomena["symvola"] == [] and ap2.anafora["akinita"][0]["symvola"] == 0
+    assert {s["t"] for s in ap2.meletes[0].dedomena["symvola"]} == {"dim"}
+    assert ap2.anafora["akinita"][0]["symvola"] == 0
 
 
 def test_entoli_symvola(ifc: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -195,4 +197,5 @@ def test_entoli_symvola(ifc: Path, tmp_path: Path, capsys: pytest.CaptureFixture
     argv = ["meleti-akiniton", str(ifc), str(exodos), "--parametroi", str(par), "--akinito", AK, "--nimata", "1"]
     assert main([*argv, "--epiplosi"]) == 0
     d = json.loads((exodos / f"{AK}.json").read_text("utf-8"))
-    assert f"{len(d['symvola'])} σύμβολα Η/Μ" in capsys.readouterr().out
+    hm = sum(1 for s in d["symvola"] if s["t"] != "dim")
+    assert f"{hm} σύμβολα Η/Μ" in capsys.readouterr().out

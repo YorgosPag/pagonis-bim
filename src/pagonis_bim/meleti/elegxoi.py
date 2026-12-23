@@ -74,6 +74,15 @@ class Apotelesma:
     evrimata: list[Evrima] = field(default_factory=list)
     res: list[list[str]] = field(default_factory=list)
     diadromh: list[list[list[float]]] = field(default_factory=list)
+    fylla_ntoulapas: list[dict[str, Any]] = field(default_factory=list)
+    portes_syskeywn: list[dict[str, Any]] = field(default_factory=list)
+
+
+def _simeia(g: BaseGeometry) -> list[list[float]]:
+    """Το περίγραμμα ως [[x, z], …] σελίδας (0,1 εκ.), όπως τα ``p`` της χειροποίητης μελέτης."""
+    if not isinstance(g, Polygon) or g.is_empty:
+        return []
+    return [[round(x, 1), round(y, 1)] for x, y in list(g.exterior.coords)[:-1]]
 
 
 def _poly(p: Any) -> Polygon | None:
@@ -315,6 +324,7 @@ class Elegktis:
                 hi = (a[0] + (b[0] - a[0]) * (j + 1) / plithos, a[1] + (b[1] - a[1]) * (j + 1) / plithos)
                 fylla.append(_tomeas(lo, hi, n, w) if j % 2 == 0 and j + 1 < plithos else _tomeas(hi, lo, n, w))
             q = self.rooms.get(e.xwros, (e.g, ""))[0]
+            self.ap.fylla_ntoulapas += [{"n": e.n, "p": _simeia(f)} for f in fylla if _simeia(f)]
             for f in fylla:
                 for m in self.tou_xwrou(e.xwros):
                     ov = m.g.intersection(f)
@@ -362,6 +372,7 @@ class Elegktis:
                         ]
                     )
                     portes.append((f"πόρτα {e.n}", p))
+                    self.ap.portes_syskeywn.append({"n": f"πόρτα {e.n}", "p": _simeia(p)})
                 for pn, pg in portes:
                     for m in self.tou_xwrou(xwros):
                         ov = m.g.intersection(pg)
@@ -535,6 +546,10 @@ def efarmose(d: dict[str, Any], kan: Mapping[str, Any] | None = None, ana_metro:
     ap = elegxe(d, kan, ana_metro)
     d["evrimata"] = [e.se_dict() for e in ap.evrimata]
     d["diadromh"] = ap.diadromh
+    # τα φύλλα / οι πόρτες που υπολογίστηκαν ζωγραφίζονται στη σελίδα (``o.p``)· όσα υπήρχαν ήδη μένουν
+    for k, nea in (("fylla_ntoulapas", ap.fylla_ntoulapas), ("portes_syskeywn", ap.portes_syskeywn)):
+        yparxoun = d.setdefault(k, [])
+        yparxoun += [x for x in nea if x not in yparxoun]
     d.setdefault("res", []).extend(ap.res)
     if "summary" in d:
         s = d["summary"]

@@ -1,0 +1,140 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "pagonis-bim/meleti/meleti_selida.schema.json",
+ "title": "Κάτοψη μελέτης ακινήτου: το συμβόλαιο της σελίδας meleti.html (__start(D))",
+ "description": "Τα πεδία που διαβάζει η σελίδα, με τον τύπο και το σχήμα της χειροποίητης A-DI-2.03. Συντεταγμένες σε εκ. σελίδας [x, z] (Plaisio). ΜΕΛ-ΟΛΑ, pagonis-elegxoi#454.",
+ "type": "object",
+ "required": [
+  "ekdosh", "arithmos", "hmeromhnia", "parallagh", "summary", "res", "hier", "fields", "L", "walls", "etics",
+  "beams", "balc", "parapets", "oikodomikh_x", "mat", "rooms", "epipla", "zwnes", "diadromh", "anoigmata",
+  "portes_syskeywn", "fylla_ntoulapas", "ragues", "symvola", "krisimes", "lintels", "koufwmata", "apofash",
+  "walls3d", "themata", "metopes", "metopes_elegxos"
+ ],
+ "$defs": {
+  "ar": {"type": "number"},
+  "pt": {"type": "array", "prefixItems": [{"type": "number"}, {"type": "number"}], "minItems": 2, "maxItems": 2},
+  "poly": {"type": "array", "items": {"$ref": "#/$defs/pt"}, "minItems": 3},
+  "rect": {"type": "array", "items": {"type": "number"}, "minItems": 4, "maxItems": 4},
+  "keimena": {"type": "array", "items": {"type": "string"}},
+  "np": {
+   "type": "object",
+   "required": ["n", "p"],
+   "properties": {"n": {"type": "string"}, "p": {"$ref": "#/$defs/poly"}}
+  }
+ },
+ "properties": {
+  "ekdosh": {"type": "string"},
+  "arithmos": {"type": "string"},
+  "hmeromhnia": {"type": "string"},
+  "parallagh": {"type": "string"},
+  "summary": {
+   "type": "object",
+   "required": ["SYGKROUSEIS", "PROSOXH"],
+   "properties": {"SYGKROUSEIS": {"type": "integer"}, "PROSOXH": {"type": "integer"}}
+  },
+  "res": {
+   "type": "array",
+   "items": {"type": "array", "prefixItems": [{"type": "string"}, {"type": "string"}], "minItems": 2}
+  },
+  "hier": {"type": "array", "items": {"type": "array", "items": {"type": "string"}, "minItems": 2, "maxItems": 2}},
+  "fields": {"type": "array", "items": {"type": "array", "items": {"type": ["string", "null"]}, "minItems": 4, "maxItems": 4}},
+  "L": {"type": "integer", "minimum": 0},
+  "walls": {
+   "type": "array",
+   "items": {"type": "object", "required": ["m", "p"], "properties": {"m": {"type": "string"}, "p": {"$ref": "#/$defs/poly"}}}
+  },
+  "etics": {"type": "array", "items": {"$ref": "#/$defs/rect"}},
+  "beams": {"type": "array", "items": {"$ref": "#/$defs/rect"}},
+  "balc": {"$ref": "#/$defs/rect"},
+  "parapets": {"type": "array", "items": {"$ref": "#/$defs/rect"}},
+  "oikodomikh_x": {"type": "number"},
+  "mat": {"type": "object", "additionalProperties": {"type": "object"}},
+  "rooms": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": ["id", "name", "p", "area", "lab", "zwnh", "hk", "fill"],
+    "properties": {
+     "id": {"type": "string"}, "name": {"type": "string"}, "p": {"$ref": "#/$defs/poly"}, "area": {"type": "number"},
+     "lab": {"$ref": "#/$defs/pt"}, "zwnh": {"type": "string"}, "hk": {"type": "string"}, "fill": {"type": "string"}
+    }
+   }
+  },
+  "epipla": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": ["n", "p", "xwros", "y0", "y1"],
+    "properties": {"n": {"type": "string"}, "p": {"$ref": "#/$defs/poly"}, "xwros": {"type": "string"}, "y0": {"type": "number"}, "y1": {"type": "number"}}
+   }
+  },
+  "zwnes": {"type": "array", "items": {"$ref": "#/$defs/np"}},
+  "diadromh": {"type": "array", "items": {"$ref": "#/$defs/poly"}},
+  "anoigmata": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": ["n", "typos", "sec", "line", "code", "hl"],
+    "properties": {
+     "n": {"type": "string"},
+     "typos": {"type": "string", "pattern": "^[Α-ΩA-Z_ ]+$"},
+     "sec": {"$ref": "#/$defs/poly"},
+     "line": {"oneOf": [{"$ref": "#/$defs/rect"}, {"type": "null"}]},
+     "code": {"type": "string"},
+     "hl": {"type": "integer"},
+     "h": {"$ref": "#/$defs/pt"}, "c": {"$ref": "#/$defs/pt"}, "o": {"$ref": "#/$defs/pt"}
+    },
+    "if": {"properties": {"typos": {"pattern": "^ΑΝΟΙΓ"}}},
+    "then": {"required": ["h", "c", "o"]}
+   }
+  },
+  "portes_syskeywn": {"type": "array", "items": {"$ref": "#/$defs/np"}},
+  "fylla_ntoulapas": {"type": "array", "items": {"$ref": "#/$defs/np"}},
+  "ragues": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": ["n", "fr"],
+    "properties": {"n": {"type": "string"}, "fr": {"type": "array", "items": {"$ref": "#/$defs/pt"}, "minItems": 2, "maxItems": 2}}
+   }
+  },
+  "symvola": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": ["t"],
+    "properties": {"t": {"type": "string"}},
+    "if": {"properties": {"t": {"const": "dim"}}},
+    "then": {
+     "required": ["x0", "z0", "x1", "z1", "off", "txt"],
+     "properties": {
+      "x0": {"type": "number"}, "z0": {"type": "number"}, "x1": {"type": "number"}, "z1": {"type": "number"},
+      "off": {"type": "integer"}, "txt": {"type": "string"}
+     }
+    }
+   }
+  },
+  "krisimes": {"type": "array", "items": {"type": "array"}},
+  "lintels": {
+   "type": "array",
+   "items": {
+    "type": "array",
+    "prefixItems": [{"type": "number"}, {"type": "number"}, {"type": "number"}, {"type": "number"}, {"type": "number"}, {"type": "string"}],
+    "minItems": 6
+   }
+  },
+  "koufwmata": {"type": "array", "items": {"type": "array", "items": {"type": "string"}, "minItems": 5, "maxItems": 5}},
+  "apofash": {"$ref": "#/$defs/keimena"},
+  "walls3d": {"type": "array", "items": {"type": "object"}},
+  "themata": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": ["b", "t"],
+    "properties": {"b": {"type": "array", "items": {"type": "number"}, "minItems": 6, "maxItems": 6}, "t": {"type": "string"}}
+   }
+  },
+  "metopes": {"type": "array"},
+  "metopes_elegxos": {"type": "array"}
+ }
+}

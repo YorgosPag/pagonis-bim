@@ -11,7 +11,8 @@ A-DI-2.03.json). Χωρίς έπιπλα και Η/Μ: οι πίνακές το�
 - **walls / walls3d**: τομή τοίχων / κολονών στο ύψος τομής, κομμένη στο ακίνητο (+ περιθώριο). Υλικό σελίδας από
   το υλικό IFC, το πάχος και το τι υπάρχει από την άλλη πλευρά (άλλο ακίνητο, κοινόχρηστο, έξω).
 - **etics, beams, lintels, balc, parapets**: επενδύσεις ETICS, δοκοί, πρέκια, πλάκα εξώστη, κιγκλιδώματα.
-- **anoigmata / koufwmata**: τα κουφώματα (IfcDoor / IfcWindow ή τα μέρη τους) που ακουμπούν το ακίνητο.
+- **anoigmata / koufwmata**: τα κουφώματα (IfcDoor / IfcWindow ή τα μέρη τους) που ακουμπούν το ακίνητο ή δικό του
+  IfcSpace· όχι όσα είναι πιο κοντά σε άλλο ακίνητο του ορόφου (π.χ. η εξώπορτα του γείτονα), `anikei_sto_akinito`.
 
 Τα στατικά στοιχεία του έργου (εταιρεία, θέση, ΕΡΓΟ, υλικά) δεν μπαίνουν στο repository: έρχονται από ένα
 «πρότυπο» (π.χ. το χειροποίητο JSON) με το `protypo`.
@@ -430,6 +431,22 @@ def _yliko_toixou(
     return "ΕΣΩΤ_25"
 
 
+def anikei_sto_akinito(q: Any, diko: Any, dika_domatia: Any, alla: Any) -> bool:
+    """Ανήκει το άνοιγμα ``q`` (κάτοψη) στο ακίνητο; Όχι αν είναι πιο κοντά σε άλλο ακίνητο του ορόφου.
+
+    Το άνοιγμα ανήκει στο ακίνητο όταν ακουμπά το περίγραμμά του ή δικό του IfcSpace. Αν απέχει λιγότερο
+    από άλλο ακίνητο (π.χ. η εξώπορτα του γείτονα στον ίδιο διάδρομο), ανήκει σε εκείνο. Σε ισοπαλία
+    αποφασίζει το εμβαδόν που πέφτει μέσα σε κάθε πλευρά· σε πλήρη ισοπαλία (κοινό άνοιγμα) μένει.
+    """
+    d_diko = min((q.distance(g) for g in (diko, dika_domatia) if not g.is_empty), default=math.inf)
+    if alla.is_empty:
+        return True
+    d_alla = q.distance(alla)
+    if d_diko != d_alla:
+        return bool(d_diko < d_alla)
+    return bool(q.intersection(diko).area >= q.intersection(alla).area)
+
+
 def meleti_akinitou(
     m: Montelo,
     kodikos: str,
@@ -556,6 +573,7 @@ def meleti_akinitou(
     # ---- κουφώματα
     anoigmata: list[dict[str, Any]] = []
     koufwmata: list[list[str]] = []
+    dika_domatia = enosi([d.kato for d in dom])
     for e, mere in m.koufomata:
         mesa = [s for s in mere if s.zmin < z_epomenou and s.zmax > z]
         if not mesa:
@@ -568,6 +586,8 @@ def meleti_akinitou(
             dika = [s for s, p in zip(mesa, perivl, strict=True) if p.intersects(om)]
             q = unary_union([p for p in perivl if p.intersects(om)]).convex_hull
             if not isinstance(q, Polygon):
+                continue
+            if not anikei_sto_akinito(q, kato, dika_domatia, alla):
                 continue
             zmin, zmax = min(s.zmin for s in dika), max(s.zmax for s in dika)
             kod = str(e.Name or e.GlobalId) + (f"·{i + 1}" if len(omades) > 1 else "")

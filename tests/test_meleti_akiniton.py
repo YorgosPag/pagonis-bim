@@ -20,6 +20,7 @@ from pagonis_bim.meleti.paragogi import (
     _grammi_axona,
     _onoma_orofou,
     _typos,
+    anikei_sto_akinito,
     diavase,
     ektelese,
     meleti_akinitou,
@@ -96,6 +97,8 @@ def _montelo() -> Mont:
         m.stoixeio("IfcWall", onoma, "02", [(x0, y0, Z, x1, y1, Z + 3)])
     m.stoixeio("IfcColumn", "ΚΟΛΩΝΑ_1", "02", [(-0.3, -0.3, Z, 0, 0, Z + 3)])
     m.stoixeio("IfcDoor", "ΜΠΑΛΚΟΝΟΠΟΡΤΑ_1", "02", [(2, -0.2, Z, 3, -0.05, Z + 2.4)])
+    # εξώπορτα του γείτονα: μέσα στο περιθώριο του ακινήτου, αλλά ανήκει στον γείτονα
+    m.stoixeio("IfcDoor", "ΕΞΩΠΟΡΤΑ_ΓΕΙΤΟΝΑ", "02", [(8.27, 4.5, Z, 9.2, 4.6, Z + 2.1)])
     m.stoixeio("IfcBeam", "ΔΟΚΑΡΙ_1", "02", [(0, 2.9, Z + 2.5, 8, 3.1, Z + 3)])
     m.stoixeio("IfcBeam", "ΠΡΕΚΙ_1", "02", [(1.9, -0.25, Z + 2.4, 3.1, 0, Z + 2.6)])
     m.stoixeio("IfcBeam", "ΣΕΝΑΖ_1", "02", [(0, 5.9, Z + 2.5, 8, 6.1, Z + 3)])
@@ -216,6 +219,33 @@ def test_exostis_dokoi_koufomata(dedomena: dict[str, Any]) -> None:
     assert dedomena["lintels"][0][5] == "ΜΠΑΛΚΟΝΟΠΟΡΤΑ_1"
     assert dedomena["lintels"][0][4] == 240
     assert dedomena["oikodomikh_x"] == -100000.0
+
+
+def test_exoporta_geitona_den_mpainei(dedomena: dict[str, Any]) -> None:
+    """Η εξώπορτα του γείτονα πέφτει στο περιθώριο του ακινήτου, αλλά είναι πιο κοντά στον γείτονα."""
+    kodikoi = {a["code"] for a in dedomena["anoigmata"]}
+    assert "ΕΞΩΠΟΡΤΑ_ΓΕΙΤΟΝΑ" not in kodikoi
+    assert all("ΕΞΩΠΟΡΤΑ_ΓΕΙΤΟΝΑ" not in k[2] for k in dedomena["koufwmata"])
+
+
+def test_anikei_sto_akinito() -> None:
+    from shapely.geometry import Polygon, box
+
+    diko, alla = box(0, 0, 8, 6), box(8.25, 0, 14, 6)
+    dom = box(0.1, 0.1, 5, 5.9)
+    # παράθυρο στην πρόσοψη του ακινήτου (μακριά από τον γείτονα)
+    assert anikei_sto_akinito(box(2, -0.2, 3, 0), diko, dom, alla)
+    # εσωτερική πόρτα, μέσα στο ακίνητο, ό,τι κι αν λέει το όνομά της
+    assert anikei_sto_akinito(box(4.9, 2, 5.1, 3), diko, dom, alla)
+    # εξώπορτα του γείτονα μέσα στο περιθώριο: πιο κοντά στον γείτονα
+    assert not anikei_sto_akinito(box(8.27, 4.5, 9.2, 4.6), diko, dom, alla)
+    # πόρτα στον μεσότοιχο: ισοπαλία αποστάσεων, αποφασίζει το εμβαδόν μέσα σε κάθε πλευρά
+    assert anikei_sto_akinito(box(7.8, 2, 8.1, 3), diko, dom, alla)
+    assert not anikei_sto_akinito(box(8.15, 2, 8.6, 3), diko, dom, alla)
+    # δεν υπάρχει άλλο ακίνητο στον όροφο
+    assert anikei_sto_akinito(box(2, -0.2, 3, 0), diko, dom, Polygon())
+    # μόνο IfcSpace, χωρίς περίγραμμα ακινήτου
+    assert anikei_sto_akinito(box(2, 0, 3, 0.1), Polygon(), dom, alla)
 
 
 # ------------------------------------------------------------------ εκτέλεση και εντολή

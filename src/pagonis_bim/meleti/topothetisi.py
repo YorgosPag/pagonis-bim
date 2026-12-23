@@ -48,6 +48,7 @@ class Xoros:
     plaisia: list[tuple[LineString, float]] = field(default_factory=list)  # πόρτα, ελάχιστη απόσταση (έλεγχος 5)
     kouti: list[Polygon] = field(default_factory=list)
     zwnes: list[Polygon] = field(default_factory=list)
+    krevatia: list[Polygon] = field(default_factory=list)  # για την κρίσιμη απόσταση κρεβάτι – ντουλάπα
 
 
 @dataclass
@@ -434,6 +435,7 @@ class Topothetis:
             if not self._xwraei(x, [k, *kom], [za, zd, zpo], False):
                 continue
             self._epiplo(x, str(e["n"]), k, [float(v) for v in e["y"]])
+            x.krevatia.append(k)
             for i, g in enumerate(kom):
                 assert komodino is not None
                 self._epiplo(x, f"{komodino['n']}_{i + 1}", g, [float(v) for v in komodino["y"]])
@@ -444,26 +446,35 @@ class Topothetis:
         return False
 
     def ntoulapa(self, x: Xoros, e: Mapping[str, Any]) -> bool:
-        """Ντουλάπα στον τοίχο, όσο πιο μακριά χωρά (ως το μέγιστο), ως το ταβάνι."""
+        """Ντουλάπα στον τοίχο, όσο πιο μακριά χωρά (ως το μέγιστο), ως το ταβάνι.
+
+        Προτιμά θέσεις που κρατούν την κρίσιμη απόσταση ``krisimes_apostaseis.krevati_ntoulapa`` από το
+        κρεβάτι· μόνο αν δεν υπάρχει καμία, κρατά την καλύτερη θέση και το εύρημα το γράφει το ``meleti.metopa``.
+        """
         d = self.cm(e["vathos"])
         zd = self.cm(e.get("zwnh", 0))
         elax = self.cm(e["elaxisto_mhkos"])
         meg = self.cm(self.t("topothetisi", "megisto_mhkos_ntoulapas_cm"))
         y = [0.0, round(x.ypsos / self.k, 1)]
-        kalyterh: tuple[float, Toixos, float] | None = None
+        orio = self.cm(float(self.t("krisimes_apostaseis", "krevati_ntoulapa")))
+        anoxi = self.cm(float(self.t("krisimes_apostaseis", "anoxi_cm")))
+        # (κρατά την απόσταση, μήκος) — πρώτα η απόσταση, μετά το μήκος
+        kalyterh: tuple[bool, float, Toixos, float] | None = None
         for t, s in self._theseis(x, elax):
             mhkos = min(meg, t.mhkos - s)
             while mhkos >= elax - 1e-9:
                 k = _orth(t, s, s + mhkos, 0, d)
                 z = _orth(t, s, s + mhkos, d, d + zd)
                 if self._xwraei(x, [k], [z], True):
-                    if kalyterh is None or mhkos > kalyterh[0] + 1e-9:
-                        kalyterh = (mhkos, t, s)
-                    break
+                    krata = all(k.distance(kr) >= orio - anoxi for kr in x.krevatia)
+                    if kalyterh is None or (krata, mhkos) > (kalyterh[0], kalyterh[1] + 1e-9):
+                        kalyterh = (krata, mhkos, t, s)
+                    if krata:
+                        break
                 mhkos -= self.vima
         if kalyterh is None:
             return False
-        mhkos, t, s = kalyterh
+        _, mhkos, t, s = kalyterh
         n = f"{e['n']}_{round(d / self.k)}x{round(mhkos / self.k)}"
         self._epiplo(x, n, _orth(t, s, s + mhkos, 0, d), y)
         self._zwnh(x, f"ΖΩΝΗ_{e['n']} {e.get('zwnh', 0)}", _orth(t, s, s + mhkos, d, d + zd))

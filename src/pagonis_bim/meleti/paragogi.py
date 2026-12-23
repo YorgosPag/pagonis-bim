@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import copy
 import hashlib
+import itertools
 import json
 import math
 import re
@@ -33,7 +34,7 @@ from typing import Any
 
 import ifcopenshell.util.element as uel
 from jsonschema import Draft202012Validator
-from shapely.geometry import MultiPoint, Point, Polygon
+from shapely.geometry import MultiPoint, Point, Polygon, box
 from shapely.ops import unary_union
 
 from ..domatia.anagnosi import KLASEIS_TOIXON, Orofos, _orofos_tou, monades_koufomaton, orofoi_ifc
@@ -232,6 +233,69 @@ class Plaisio:
     def orthogonio(self, g: Any) -> list[float]:
         x0, y0, x1, y1 = g.bounds
         return self.simeio(x0, y0) + self.simeio(x1, y1)
+
+
+# ------------------------------------------------------------------------------------------------- δοκοί (ορθογώνια)
+
+Orth = tuple[float, float, float, float]
+
+
+def orthogonia_kommatiou(q: Any, anoxi_sximatos: float) -> list[Orth]:
+    """Ορθογώνια (x0, y0, x1, y1, σε m) που καλύπτουν το πολύγωνο ``q``.
+
+    Ορθογώνιο κομμάτι ⇒ το κουτί του. Αλλιώς (Γ, Τ, λοξό) ανάλυση σε κάναβο από τις κορυφές του, ώστε η σελίδα
+    (που δέχεται μόνο [x0, z0, x1, z1]) να μη ζωγραφίζει το περιβάλλον κουτί όλου του σχήματος.
+    """
+    x0, y0, x1, y1 = q.bounds
+    if q.area >= (1.0 - anoxi_sximatos) * (x1 - x0) * (y1 - y0):
+        return [(x0, y0, x1, y1)]
+    korifes = list(q.exterior.coords) + [c for r in q.interiors for c in r.coords]
+    xs = sorted({round(float(c[0]), 4) for c in korifes})
+    ys = sorted({round(float(c[1]), 4) for c in korifes})
+    grammes: list[list[Orth]] = []
+    for ya, yb in itertools.pairwise(ys):
+        seira: list[Orth] = []
+        for xa, xb in itertools.pairwise(xs):
+            kelli = box(xa, ya, xb, yb)
+            if q.intersection(kelli).area < 0.5 * kelli.area:
+                continue
+            if seira and abs(seira[-1][2] - xa) < 1e-9:
+                seira[-1] = (seira[-1][0], ya, xb, yb)
+            else:
+                seira.append((xa, ya, xb, yb))
+        grammes.append(seira)
+    return [r for seira in grammes for r in seira]
+
+
+def synenosi_orthogonion(orth: list[Orth], anoxi: float) -> list[Orth]:
+    """Συγχώνευση: διαδοχικά τμήματα της ίδιας δοκού (ίδια ζώνη, κοινή ακμή) γίνονται ένα· όποιο ορθογώνιο
+    περιέχεται σε άλλο φεύγει (διπλά / επικαλυπτόμενα κουτιά ⇒ z-fighting στη σελίδα)."""
+    r = [tuple(map(float, o)) for o in orth]
+    allagi = True
+    while allagi:
+        allagi = False
+        for i in range(len(r)):
+            for j in range(len(r)):
+                if i == j:
+                    continue
+                a, b = r[i], r[j]
+                mesa = a[0] >= b[0] - anoxi and a[1] >= b[1] - anoxi and a[2] <= b[2] + anoxi and a[3] <= b[3] + anoxi
+                idia_y = abs(a[1] - b[1]) <= anoxi and abs(a[3] - b[3]) <= anoxi
+                idia_x = abs(a[0] - b[0]) <= anoxi and abs(a[2] - b[2]) <= anoxi
+                agigi_x = a[0] <= b[2] + anoxi and b[0] <= a[2] + anoxi
+                agigi_y = a[1] <= b[3] + anoxi and b[1] <= a[3] + anoxi
+                if mesa:
+                    neo = b
+                elif (idia_y and agigi_x) or (idia_x and agigi_y):
+                    neo = (min(a[0], b[0]), min(a[1], b[1]), max(a[2], b[2]), max(a[3], b[3]))
+                else:
+                    continue
+                r = [x for k, x in enumerate(r) if k not in (i, j)] + [neo]
+                allagi = True
+                break
+            if allagi:
+                break
+    return sorted((o[0], o[1], o[2], o[3]) for o in r)
 
 
 def _grammi_axona(q: Any) -> tuple[tuple[float, float], tuple[float, float]]:
@@ -533,6 +597,7 @@ def meleti_akinitou(
 
     # ---- δοκοί και πρέκια (κάτω από την πλάκα του επόμενου ορόφου)
     beams, prekia = [], []
+    orth_dokon: list[Orth] = []
     for t in m.dokoi:
         if not (h < t.zmin < z_epomenou):
             continue
@@ -543,7 +608,22 @@ def meleti_akinitou(
         if _exei(onoma, on["prekia"]):
             prekia.append((t, g))
         elif not _exei(onoma, on["dokoi_ektos"]):
-            beams.append(pl.orthogonio(g))
+            olo = apotyposa(t.plegma).area
+            for q in kommatia(g):
+                mr = q.minimum_rotated_rectangle
+                ak = list(mr.exterior.coords)
+                mikos = max(math.dist(ak[0], ak[1]), math.dist(ak[1], ak[2]))
+                # κομμάτι δοκού του γείτονα που μπαίνει μόνο στο περιθώριο της ζώνης: όχι δικό μας ταβάνι
+                if q.area < olo * (1.0 - 1e-3) and mikos < par["elaxisto_mikos_dokou_m"]:
+                    continue
+                orth_dokon.extend(orthogonia_kommatiou(q, par["anoxi_sximatos_dokou"]))
+    for o in synenosi_orthogonion(orth_dokon, par["anoxi_synenosis_dokon_m"]):
+        emv = (o[2] - o[0]) * (o[3] - o[1])
+        if emv > par["megisto_emvado_dokou_m2"]:
+            elleipsi.append(
+                f"δοκός {emv:.2f} m² > όριο {par['megisto_emvado_dokou_m2']} m² (megisto_emvado_dokou_m2): έλεγχος IFC"
+            )
+        beams.append(pl.simeio(o[0], o[1]) + pl.simeio(o[2], o[3]))
 
     # ---- εξώστης και κιγκλιδώματα
     balc_g = None

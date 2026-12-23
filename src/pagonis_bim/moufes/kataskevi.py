@@ -211,7 +211,7 @@ def kataskeui(ifc_eisodos: Path, ifc_exodos: Path) -> dict[str, Any]:
 
     solines: list[Solinas] = []
     for e in sola:
-        s = _axonas(e, pl[e.id()][0]) if e.id() in pl else None
+        s = _axonas(e, *pl[e.id()]) if e.id() in pl else None
         if s is not None:
             solines.append(s)
     systima = "Όμβρια"

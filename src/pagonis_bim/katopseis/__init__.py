@@ -22,6 +22,56 @@ from .ifc import Montelo, Orofos, diavase
 ARXEIO_ANAFORAS = "katopseis.json"
 EKDOSI = 1
 
+# Απλή μεταγραφή Ελληνικών σε λατινικά, μόνο για να διακρίνονται τα ονόματα αρχείων (όχι επίσημη μεταγραφή
+# ΕΛΟΤ 743, που είναι πρότυπο επί πληρωμής· χωρίς πηγή — αρκεί ένα γράμμα προς ένα/δύο λατινικά, όχι ακρίβεια).
+_METAGRAFI = {
+    "α": "a",
+    "ά": "a",
+    "β": "b",
+    "γ": "g",
+    "δ": "d",
+    "ε": "e",
+    "έ": "e",
+    "ζ": "z",
+    "η": "i",
+    "ή": "i",
+    "θ": "th",
+    "ι": "i",
+    "ί": "i",
+    "ϊ": "i",
+    "ΐ": "i",
+    "κ": "k",
+    "λ": "l",
+    "μ": "m",
+    "ν": "n",
+    "ξ": "x",
+    "ο": "o",
+    "ό": "o",
+    "π": "p",
+    "ρ": "r",
+    "σ": "s",
+    "ς": "s",
+    "τ": "t",
+    "υ": "y",
+    "ύ": "y",
+    "ϋ": "y",
+    "ΰ": "y",
+    "φ": "f",
+    "χ": "ch",
+    "ψ": "ps",
+    "ω": "o",
+    "ώ": "o",
+}
+
+
+def _metagrafi(s: str) -> str:
+    """Λατινικά για το `s` (μόνο για μοναδικά ονόματα αρχείων, όχι επίσημη μεταγραφή)."""
+    ap = []
+    for c in s:
+        lat = _METAGRAFI.get(c.lower())
+        ap.append(c if lat is None else (lat.upper() if c.isupper() else lat))
+    return "".join(ap)
+
 
 @dataclass
 class Apotelesma:
@@ -30,13 +80,17 @@ class Apotelesma:
 
 
 def onoma_arxeiou(o: Orofos, ifc: Path) -> str:
-    """`A-FPnn_<IFC>.dxf` για όροφο με όνομα αριθμό 0..99 (το διαβάζει η `symfiliosi`), αλλιώς `A-FP-<όνομα>_…`."""
+    """`A-FPnn_<IFC>.dxf` για όροφο με όνομα αριθμό 0..99 (το διαβάζει η `symfiliosi`), αλλιώς `A-FP-<όνομα>_…`.
+
+    Ελληνικό όνομα ορόφου μεταγράφεται σε λατινικά (`_metagrafi`) αντί να πέφτει πάντα σε «X»· αλλιώς δύο όροφοι
+    με διαφορετικό ελληνικό όνομα έβγαιναν στο ίδιο αρχείο (#405)."""
     stelexos = ifc.stem if ifc.stem.isascii() else "ifc"
     stelexos = re.sub(r"[^A-Za-z0-9._-]+", "_", stelexos).strip("_") or "ifc"
     onoma = o.onoma.strip()
     if re.fullmatch(r"\d{1,2}", onoma):
         return f"A-FP{int(onoma):02d}_{stelexos}.dxf"
-    asfales = re.sub(r"[^A-Za-z0-9]+", "-", onoma).strip("-") if onoma.isascii() else ""
+    pigi_onomatos = onoma if onoma.isascii() else _metagrafi(onoma)
+    asfales = re.sub(r"[^A-Za-z0-9]+", "-", pigi_onomatos).strip("-")
     return f"A-FP-{asfales or 'X'}_{stelexos}.dxf"
 
 

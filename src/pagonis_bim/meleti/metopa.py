@@ -31,6 +31,7 @@ from shapely.ops import nearest_points
 from . import kanones as kn
 from .elegxoi import PROSOXI, Evrima
 from .symvola import Simeio
+from .xwroi import Xwroi
 
 TOXO_VIMATA = 16
 
@@ -103,6 +104,11 @@ def _plati(q: Polygon, g: Polygon) -> tuple[Simeio, Simeio]:
     return u, n
 
 
+def _geometria(p: Any) -> BaseGeometry | None:
+    """Ο χώρος όπως πριν από το #444: ``buffer(0)`` χωρίς φιλτράρισμα (μπορεί να βγει MultiPolygon)."""
+    return Polygon([tuple(q) for q in p]).buffer(0) if p else None
+
+
 class Metopa:
     """Μέτωπα και κρίσιμες αποστάσεις όλων των δωματίων ενός ακινήτου."""
 
@@ -112,21 +118,25 @@ class Metopa:
         self.ap = Apotelesma()
         self.endeixi = str(self.t("genika", "endeixi"))
         self.anw = float(self.t("genika", "ypsos_anw_epiplwn_cm"))
-        self.rooms = {
-            str(r["name"]): Polygon([tuple(p) for p in r["p"]]).buffer(0) for r in d.get("rooms", []) if r.get("p")
-        }
+        # κλειδί = κωδικός χώρου, ώστε δύο χώροι με ίδιο όνομα να μένουν χωριστοί (#444)· έξοδος με το όνομα
+        self.xwroi: Xwroi[BaseGeometry] = Xwroi(d.get("rooms", []), _geometria)
+        self.rooms: dict[str, BaseGeometry] = dict(self.xwroi.q)
         self.epipla = [
             Epiplo(
                 str(e["n"]),
                 str(e.get("kwd", "")),
-                str(e.get("xwros", "")),
-                Polygon([tuple(p) for p in e["p"]]).buffer(0),
+                self.xwroi.kleidi(e.get("xwros", ""), g),
+                g,
                 float(e.get("y0", 0) or 0),
                 float(e.get("y1", 0) or 0),
             )
             for e in d.get("epipla", [])
-            if len(e.get("p") or []) >= 3
+            if len(e.get("p") or []) >= 3 and (g := Polygon([tuple(p) for p in e["p"]]).buffer(0)) is not None
         ]
+
+    def on(self, xwros: str) -> str:
+        """Το όνομα του χώρου με κωδικό ``xwros`` (η σελίδα γράφει ονόματα)."""
+        return self.xwroi.onoma_tou(xwros)
 
     def t(self, *kleidia: str) -> Any:
         return kn.timi(dict(self.kan), *kleidia)
@@ -251,7 +261,7 @@ class Metopa:
                 m: dict[str, Any] = {
                     "n": e.n,
                     "kwd": e.kwd,
-                    "xwros": e.xwros,
+                    "xwros": self.on(e.xwros),
                     "t": t,
                     "hg": hg,
                     "y0": y0,
@@ -314,7 +324,7 @@ class Metopa:
             self.ap.metopes_elegxos.append(
                 {"a": a, "b": b, "emb": round(tomi.area / (self.k * self.k)), "protasi": self.endeixi}
             )
-            self.evrima("metopo", f"{e.xwros}: μέτωπο {e.n} ({m['per']}) → {e2.n}", [e.n, e2.n], [zwnh, e2.g])
+            self.evrima("metopo", f"{self.on(e.xwros)}: μέτωπο {e.n} ({m['per']}) → {e2.n}", [e.n, e2.n], [zwnh, e2.g])
 
     # ---------------------------------------------------------------- κρίσιμες αποστάσεις
     def _krisimi(
@@ -326,7 +336,7 @@ class Metopa:
         else:
             mn = float(self.t("krisimes_apostaseis", kleidi))
             pigi = str(dict(self.kan)["krisimes_apostaseis"][kleidi]["pigi"])
-        lab = f"{etiketa} ({xwros})"
+        lab = f"{etiketa} ({self.on(xwros)})"
         self.ap.krisimes.append([lab, v, mn, pigi, [*_rp(p0), *_rp(p1)]])
         self.ap.crit.append(
             {
@@ -338,7 +348,7 @@ class Metopa:
                 "v": v,
                 "mn": mn,
                 "lab": f" (≥{mn:g})" if mn else "",
-                "xwros": xwros,
+                "xwros": self.on(xwros),
                 "protasi": self.endeixi,
             }
         )

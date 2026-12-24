@@ -48,3 +48,15 @@ def test_kathe_ygros_xoros_einai_loutro() -> None:
 
 def test_agnosta_gia_tin_anafora() -> None:
     assert agnosta(["ΣΑΛΟΝΙ", "ΧΡΩΜΑΤΙΣΤΟ", None, "ΧΡΩΜΑΤΙΣΤΟ", "ΑΡΧΕΙΟ"]) == ["ΑΡΧΕΙΟ", "ΧΡΩΜΑΤΙΣΤΟ"]
+
+
+def test_lexeis_kleidia_einai_parametros() -> None:
+    """#366 ΠΑΡ-01: οι λέξεις-κλειδιά των κατηγοριών δίνονται ως παράμετρος (προεπιλογή `OROI`)."""
+    from pagonis_bim.domatia import katigoria as m
+
+    assert m.katigoria("ΣΟΦΙΤΑ") == (m.LOIPA, False)
+    oroi = ((m.APOTHIKI, ("ΣΟΦΙΤΑ",)), *m.OROI)
+    assert m.katigoria("ΣΟΦΙΤΑ", oroi=oroi) == (m.APOTHIKI, False)
+    assert m.agnosta(["ΣΟΦΙΤΑ", "ΣΑΛΟΝΙ"], oroi=oroi) == []
+    with pytest.raises(ValueError, match="KATIGORIES"):
+        m.katigoria("ΣΑΛΟΝΙ", oroi=(("ΚΗΠΟΣ", ("ΣΑΛΟΝΙ",)),))

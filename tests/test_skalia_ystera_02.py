@@ -152,3 +152,47 @@ def test_asynepeia_lysis_kai_me_python_O() -> None:
 
     r = subprocess.run([sys.executable, "-O", "-c", _ME_O], capture_output=True, text=True, encoding="utf-8")
     assert r.returncode == 0, f"σιωπηλά με -O: {r.stdout.strip()} {r.stderr[-500:]}"
+
+
+def test_stoxos_2y_p_einai_parametros() -> None:
+    """#366 ΠΑΡ-01: ο στόχος του 2Υ+Π (πρώην `_IDEAL_SYNOLO = 0.63` σε τρία αρχεία) είναι παράμετρος των κανόνων."""
+    from pagonis_bim.skalia import apo_simeia, lyse_gamma, lyse_gamma_lopa
+    from pagonis_bim.skalia.kanonismos import KANONES, Kanones
+    from pagonis_bim.skalia.lysi import lyse
+
+    assert KANONES.stoxos_synolo == pytest.approx(0.63)  # μέσο του 0,60–0,66
+    with pytest.raises(ValueError, match="ideal_synolo"):
+        Kanones(ideal_synolo=0.70)
+    xamilo = Kanones(ideal_synolo=0.605)
+
+    def synolo(s: object) -> float:
+        return 2 * s.ypsos + s.patima  # type: ignore[attr-defined]
+
+    d0 = lyse(ypsos_orofou=2.97, mikos=6.0, platos=1.0).diataxi
+    d1 = lyse(ypsos_orofou=2.97, mikos=6.0, platos=1.0, kanones=xamilo).diataxi
+    assert d0 is not None and d1 is not None
+    assert synolo(d1.skalia[0]) < synolo(d0.skalia[0])
+    g = apo_simeia([(0.0, 0.0), (4.0, 0.0), (4.0, 0.9), (0.9, 0.9), (0.9, 3.0), (0.0, 3.0)])
+    g0, g1 = lyse_gamma(g, 2.97).diataxi, lyse_gamma(g, 2.97, xamilo).diataxi
+    assert g0 is not None and g1 is not None
+    assert synolo(g1.skalia[0]) < synolo(g0.skalia[0])
+    g12 = apo_simeia([(0.0, 0.0), (4.0, 0.0), (4.0, 1.2), (1.2, 1.2), (1.2, 3.0), (0.0, 3.0)])
+    l0, l1 = lyse_gamma_lopa(g12, 2.97, 4).diataxi, lyse_gamma_lopa(g12, 2.97, 4, xamilo).diataxi
+    assert l0 is not None and l1 is not None
+    assert synolo(l1.skalia[0]) < synolo(l0.skalia[0])
+
+
+def test_tmimata_toxou_einai_parametros() -> None:
+    """#366 ΠΑΡ-01: τα τμήματα του τόξου των λοξών πατημάτων (πρώην `_TMIMATA_TOXOU = 12`) είναι παράμετρος."""
+    from pagonis_bim.skalia import apo_simeia, lyse_gamma_lopa
+
+    g12 = apo_simeia([(0.0, 0.0), (4.0, 0.0), (4.0, 1.2), (1.2, 1.2), (1.2, 3.0), (0.0, 3.0)])
+    d12 = lyse_gamma_lopa(g12, 2.97, 4).diataxi
+    d4 = lyse_gamma_lopa(g12, 2.97, 4, tmimata_toxou=4).diataxi
+    assert d12 is not None and d4 is not None
+    lopo = d12.a + 1  # αριθμός του πρώτου λοξού πατήματος
+    gon = {p.arithmos: len(p.gonies) for p in d12.patimata}
+    gon4 = {p.arithmos: len(p.gonies) for p in d4.patimata}
+    assert gon4[lopo] < gon[lopo]
+    with pytest.raises(ValueError, match="tmimata_toxou"):
+        lyse_gamma_lopa(g12, 2.97, 4, tmimata_toxou=0)

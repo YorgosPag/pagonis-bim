@@ -21,6 +21,22 @@ class Kanones:
     diplo_ypsos_synolo_max: float = 0.66
     eleftheros_ypsos_min: float = 2.20
     platos_min: float = 0.60  # εσωτερική σκάλα ενιαίας κατοικίας, άρθρο 11 παρ. 2, σελ. 41036 (ανοιχτό προς ΥΔΟΜ)
+    # Στόχος του 2Υ+Π στη σχεδίαση (όχι όριο): None = μέσο του διαστήματος 2Υ+Π, χωρίς άλλη πηγή (ΠΑΡ-01, #366).
+    ideal_synolo: float | None = None
+
+    def __post_init__(self) -> None:
+        s = self.ideal_synolo
+        if s is not None and not self.diplo_ypsos_synolo_min <= s <= self.diplo_ypsos_synolo_max:
+            raise ValueError(
+                f"ideal_synolo {s} εκτός του 2Υ+Π {self.diplo_ypsos_synolo_min}–{self.diplo_ypsos_synolo_max}"
+            )
+
+    @property
+    def stoxos_synolo(self) -> float:
+        """Ο στόχος του 2Υ+Π που κυνηγούν οι λύσεις (lyse, lyse_gamma, lyse_gamma_lopa)."""
+        if self.ideal_synolo is not None:
+            return self.ideal_synolo
+        return (self.diplo_ypsos_synolo_min + self.diplo_ypsos_synolo_max) / 2
 
 
 KANONES = Kanones()

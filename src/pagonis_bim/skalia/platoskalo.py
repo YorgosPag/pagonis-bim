@@ -21,7 +21,6 @@ from .kanonismos import KANONES, Kanones, Skalopati, apaitise_entaxei
 from .perigramma import Perigramma
 from .topothetisi import Patima
 
-_IDEAL_SYNOLO = 0.63
 _ANOCHI_M = 1e-3  # ανοχή ορθότητας ακμών, m
 _ANOCHI_M2 = 1e-6
 
@@ -120,8 +119,8 @@ def _lysi_seira(ypsos: float, lx: float, ly: float, kanones: Kanones) -> tuple[f
             g_max = min(g_hi, lx / (k1 - 1), ly / (k2 - 1))
             if g_max < g_lo:
                 continue
-            g = min(g_max, max(g_lo, _IDEAL_SYNOLO - 2 * h))
-            vathmos = abs(2 * h + g - _IDEAL_SYNOLO)
+            g = min(g_max, max(g_lo, kanones.stoxos_synolo - 2 * h))
+            vathmos = abs(2 * h + g - kanones.stoxos_synolo)
             if kalyteri is None or vathmos < kalyteri[0] - 1e-12:
                 kalyteri = (vathmos, k1, k2, h, g)
     return kalyteri

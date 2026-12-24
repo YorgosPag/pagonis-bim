@@ -22,8 +22,7 @@ from .perigramma import Perigramma
 from .platoskalo import _gamma
 from .topothetisi import Patima
 
-_IDEAL_SYNOLO = 0.63
-_TMIMATA_TOXOU = 12
+TMIMATA_TOXOU = 12  # ανάλυση σχεδίασης του τόξου κάθε λοξού πατήματος, χωρίς πηγή (ΠΑΡ-01, #366)
 
 
 @dataclass(frozen=True)
@@ -77,7 +76,7 @@ def _kalyteri(
         r_hi = min(dia.megisti, w_min - kanones.patima_apo_esoterikh)  # η γραμμή βάδισης μένει μέσα στο τετράγωνο
         if r_hi < dia.elaxisti:
             continue
-        r_ideal = (_IDEAL_SYNOLO - 2 * h) / theta - kanones.patima_apo_esoterikh
+        r_ideal = (kanones.stoxos_synolo - 2 * h) / theta - kanones.patima_apo_esoterikh
         r = min(r_hi, max(dia.elaxisti, r_ideal))
         pl = (r + kanones.patima_apo_esoterikh) * theta
         for a in range(1, n_rix - n_lopa - 1):
@@ -87,20 +86,20 @@ def _kalyteri(
             g_max = min(g_hi, lx / a, ly / b)
             if g_max < g_lo:
                 continue
-            g = min(g_max, max(g_lo, _IDEAL_SYNOLO - 2 * h))
-            vathmos = abs(2 * h + g - _IDEAL_SYNOLO) + abs(2 * h + pl - _IDEAL_SYNOLO)
+            g = min(g_max, max(g_lo, kanones.stoxos_synolo - 2 * h))
+            vathmos = abs(2 * h + g - kanones.stoxos_synolo) + abs(2 * h + pl - kanones.stoxos_synolo)
             if kalyteri is None or vathmos < kalyteri[0] - 1e-12:
                 kalyteri = (vathmos, n_rix, a, b, h, g, r)
     return kalyteri
 
 
 def _tomeas(
-    kentro: tuple[float, float], r: float, f0: float, f1: float, w2: float, w1: float
+    kentro: tuple[float, float], r: float, f0: float, f1: float, w2: float, w1: float, tmimata: int
 ) -> tuple[tuple[float, float], ...]:
     """Λοξό σκαλί: δακτυλιοειδής τομέας (ακτίνες r … μεγάλη) από γωνία f0 σε f1, κομμένος στο τετράγωνο w2 × w1."""
     cx, cy = kentro
     big = 2 * math.hypot(w1, w2)
-    arc = [f0 + (f1 - f0) * k / _TMIMATA_TOXOU for k in range(_TMIMATA_TOXOU + 1)]
+    arc = [f0 + (f1 - f0) * k / tmimata for k in range(tmimata + 1)]
     inner = [(cx + r * math.cos(f), cy + r * math.sin(f)) for f in arc] if r > 0 else [kentro]
     outer = [(cx + big * math.cos(f), cy + big * math.sin(f)) for f in reversed(arc)]
     sector = Polygon(inner + outer)
@@ -111,7 +110,7 @@ def _tomeas(
 
 
 def _patimata(
-    w1: float, w2: float, a: int, n_lopa: int, b: int, g: float, r: float
+    w1: float, w2: float, a: int, n_lopa: int, b: int, g: float, r: float, tmimata: int
 ) -> list[tuple[int, tuple[tuple[float, float], ...]]]:
     """Πατήματα στο κανονικό σύστημα: πρώτο σκέλος κατά +x από τη γωνία (w2, w1), δεύτερο κατά +y."""
     orth: list[tuple[int, tuple[tuple[float, float], ...]]] = []
@@ -120,7 +119,9 @@ def _patimata(
         orth.append((i, ((x0, 0.0), (x0 + g, 0.0), (x0 + g, w1), (x0, w1))))
     theta = math.pi / 2 / n_lopa
     for j in range(n_lopa):
-        orth.append((a + 1 + j, _tomeas((w2, w1), r, -math.pi / 2 - j * theta, -math.pi / 2 - (j + 1) * theta, w2, w1)))
+        orth.append(
+            (a + 1 + j, _tomeas((w2, w1), r, -math.pi / 2 - j * theta, -math.pi / 2 - (j + 1) * theta, w2, w1, tmimata))
+        )
     for m in range(1, b + 1):
         y0 = w1 + (m - 1) * g
         orth.append((a + n_lopa + m, ((0.0, y0), (w2, y0), (w2, y0 + g), (0.0, y0 + g))))
@@ -128,9 +129,19 @@ def _patimata(
 
 
 def lyse_gamma_lopa(
-    perigramma: Perigramma, ypsos_orofou: float, n_lopa: int | None = None, kanones: Kanones = KANONES
+    perigramma: Perigramma,
+    ypsos_orofou: float,
+    n_lopa: int | None = None,
+    kanones: Kanones = KANONES,
+    *,
+    tmimata_toxou: int = TMIMATA_TOXOU,
 ) -> LysiGammaLopa:
-    """Σκάλα Γ με λοξά σκαλιά στη γωνία. `n_lopa=None`: δοκιμάζει 3, 4, 2 λοξά και κρατά την καλύτερη λύση."""
+    """Σκάλα Γ με λοξά σκαλιά στη γωνία. `n_lopa=None`: δοκιμάζει 3, 4, 2 λοξά και κρατά την καλύτερη λύση.
+
+    `tmimata_toxou`: ευθύγραμμα τμήματα του τόξου κάθε λοξού πατήματος (μόνο ανάλυση σχεδίασης).
+    """
+    if tmimata_toxou < 1:
+        raise ValueError("tmimata_toxou ≥ 1")
     if ypsos_orofou <= 0:
         raise ValueError("ypsos_orofou πρέπει να είναι θετικό")
     if n_lopa is not None and n_lopa < 1:
@@ -164,7 +175,7 @@ def lyse_gamma_lopa(
 
     patimata = [
         Patima(arithmos, tuple(se_kosmo(x, y) for x, y in gonies), 0.0)
-        for arithmos, gonies in _patimata(w1, w2, a, n, b, gp, r)
+        for arithmos, gonies in _patimata(w1, w2, a, n, b, gp, r, tmimata_toxou)
     ]
     theta = math.pi / 2 / n
     kentro = se_kosmo(w2, w1)

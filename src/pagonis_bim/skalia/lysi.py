@@ -6,8 +6,6 @@ from dataclasses import dataclass
 
 from .kanonismos import KANONES, Kanones, Skalopati, apaitise_entaxei
 
-_IDEAL_SYNOLO = 0.63  # μέσο του 2Υ+Π 0,60–0,66
-
 
 @dataclass(frozen=True)
 class Diataxi:
@@ -52,9 +50,9 @@ def lyse(*, ypsos_orofou: float, mikos: float, platos: float, kanones: Kanones =
         ypoloipo_mikos = mikos_lo if ypoloipo_mikos is None else min(ypoloipo_mikos, mikos_lo)
         if mikos_lo > mikos:
             continue
-        g = min(g_hi, mikos / (n - 1), max(g_lo, _IDEAL_SYNOLO - 2 * h))
+        g = min(g_hi, mikos / (n - 1), max(g_lo, kanones.stoxos_synolo - 2 * h))
         d = Diataxi(n, h, g, (n - 1) * g, tuple(Skalopati(h, g) for _ in range(n)))
-        vathmos = abs(2 * h + g - _IDEAL_SYNOLO)
+        vathmos = abs(2 * h + g - kanones.stoxos_synolo)
         if kalyteri is None or vathmos < kalyteri[0]:
             kalyteri = (vathmos, d)
     if kalyteri is not None:

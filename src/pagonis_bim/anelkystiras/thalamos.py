@@ -39,6 +39,12 @@ from .freatio import Freatio
 from .katalogos import Typos
 
 PSET = "PAG_Anelkystiras"
+PSET_ARTHROSI = "PAGONIS_Arthrosi"  # docs/psets/PAGONIS_Arthrosi.md (ΚΙΝ-01-Α, #338)
+# ΠΑΡ-01: πηγή των ορίων pit / headroom. Οι αριθμοί έρχονται από τον κατάλογο του κατασκευαστή (pit_min_mm,
+# headroom_min_mm ανά ύψος θαλάμου)· ο κατάλογος δεν έχει επαληθευτεί ακόμη με το PDF (ADR-0002).
+PIGI_ORION = (
+    "EN 81-20/50 (κάτω και άνω χώρος φρεατίου) · τιμές: κατάλογος κατασκευαστή, μη επαληθευμένες με PDF (ADR-0002)"
+)
 PROSARMOGEAS = "pagonis_bim.anelkystiras 1.0"
 _ROLOS = {
     "δάπεδο": "CARFLOOR",
@@ -96,6 +102,55 @@ def _pset(f: Any, e: Any, onoma: str, timai: dict[str, Any]) -> None:
 
 def _mm(x: float) -> float:
     return round(x, 1)
+
+
+def elegxoi_orion(fr: Freatio, t: Typos) -> list[dict[str, Any]]:
+    """Έλεγχοι pit / headroom του φρεατίου έναντι των ελαχίστων του τύπου (mm). Κάθε εγγραφή: ``kritirio``,
+    ``timi_mm`` (μέτρηση), ``orio_mm`` (ελάχιστο καταλόγου), ``ok``, ``pigi``.
+    Χωρίς μέτρηση ⇒ ``timi_mm`` None, ok False."""
+    ekt = []
+    for kritirio, timi, orio in (("pit", fr.pit_mm, t.pit_min), ("headroom", fr.headroom_mm, t.headroom_min)):
+        ekt.append(
+            {
+                "kritirio": kritirio,
+                "timi_mm": None if timi is None else _mm(timi),
+                "orio_mm": float(orio),
+                "ok": timi is not None and timi >= orio,
+                "pigi": PIGI_ORION,
+            }
+        )
+    return ekt
+
+
+def _prismatiki(f: Any, meros: Any, anodos_m: float) -> None:
+    """``PAGONIS_Arthrosi`` PRISMATIC στο μέρος του θαλάμου: ολίσθηση κατά +Z, 0 … ``anodos_m`` (μέτρα, αρχείο σε m)."""
+
+    def mia(onoma: str, v: Any, tp: str) -> Any:
+        return f.create_entity("IfcPropertySingleValue", Name=onoma, NominalValue=f.create_entity(tp, v))
+
+    def lista(onoma: str, v: tuple[float, ...]) -> Any:
+        return f.create_entity(
+            "IfcPropertyListValue", Name=onoma, ListValues=[f.create_entity("IfcReal", float(x)) for x in v]
+        )
+
+    idiotites = [
+        mia("JointType", "PRISMATIC", "IfcLabel"),
+        lista("AxisLocation", (0.0, 0.0, 0.0)),
+        lista("AxisDirection", (0.0, 0.0, 1.0)),
+        mia("LowerLimit", 0.0, "IfcLengthMeasure"),
+        mia("UpperLimit", float(anodos_m), "IfcLengthMeasure"),
+        mia("DefaultValue", 0.0, "IfcNormalisedRatioMeasure"),
+        mia("Mode", "KATAKORYFI", "IfcLabel"),
+    ]
+    pset = f.create_entity(
+        "IfcPropertySet", GlobalId=ifcopenshell.guid.new(), Name=PSET_ARTHROSI, HasProperties=idiotites
+    )
+    f.create_entity(
+        "IfcRelDefinesByProperties",
+        GlobalId=ifcopenshell.guid.new(),
+        RelatedObjects=[meros],
+        RelatingPropertyDefinition=pset,
+    )
 
 
 def ftiaxe(fr: Freatio, t: Typos, par: dict[str, Any]) -> Apotelesma:
@@ -256,12 +311,25 @@ def ftiaxe(fr: Freatio, t: Typos, par: dict[str, Any]) -> Apotelesma:
         "YpsosThalamou_mm": _mm(ch / k),
         "KenoKatofliou_mm": _mm(keno / k),
         "Reil_mm": f"{par['reil_platos_mm']}x{par['reil_vathos_mm']}",
+        "Pit_Min_mm": float(t.pit_min),
+        "Headroom_Min_mm": float(t.headroom_min),
+        "PigiOrion": PIGI_ORION,
         "Prosarmogeas": PROSARMOGEAS,
         **{kl: v for kl, v in xoris.items() if v is not None},
     }
     _pset(f, lift, PSET, idiotites_pag)
     _pset(f, lift, "Pset_TransportElementCommon", {"CapacityPeople": t.atoma, "CapacityWeight": float(t.fortio_kg)})
     _pset(f, lift, "Pset_TransportElementElevator", {"ClearWidth": wc, "ClearDepth": dc, "ClearHeight": ch})
+    orion = elegxoi_orion(fr, t)
+    for og in orion:
+        if not og["ok"]:
+            evrimata.append(
+                f"{og['kritirio']}: μέτρηση {og['timi_mm']} mm < ελάχιστο {og['orio_mm']:.0f} mm "
+                f"του τύπου {t.id} ({PIGI_ORION})"
+            )
+    anodos = (fr.staseis[-1].stathmi_mm - fr.staseis[0].stathmi_mm) * k
+    for m in meri:
+        _prismatiki(f, m, anodos)
     for r in (*f.by_type("IfcRelAggregates"), *f.by_type("IfcRelDefinesByType")):
         r.RelatedObjects = tuple(sorted(r.RelatedObjects, key=lambda e: e.id()))
     for r in f.by_type("IfcRelContainedInSpatialStructure"):
@@ -280,6 +348,8 @@ def ftiaxe(fr: Freatio, t: Typos, par: dict[str, Any]) -> Apotelesma:
         evrimata,
         {"thalamos": len(meri), "ragez": len(ragez)},
         {
+            "orion": orion,
+            "anodos_mm": _mm(anodos / k),
             "front_mm": _mm(front / k),
             "back_mm": _mm(back / k),
             "kentro_mm": [_mm(ca / k), _mm(cb / k)],

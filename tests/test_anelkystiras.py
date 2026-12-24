@@ -383,3 +383,36 @@ def test_thalamos_porta_den_xorei_kai_anafores_orofon() -> None:
     (lift,) = r.ifc.by_type("IfcTransportElement")
     refs = [x for x in r.ifc.by_type("IfcRelReferencedInSpatialStructure") if lift in x.RelatedElements]
     assert {x.RelatingStructure.Name for x in refs} == {"01", "02"}
+
+
+def test_thalamos_arthrosi_kai_orion(ifc_165: Path, tmp_path: Path) -> None:
+    from pagonis_bim.entoles import anelkystiras_thalamos
+    from pagonis_bim.glb_arthroseis.arthroseis import arthroseis_ifc
+
+    out = tmp_path / "a.ifc"
+    assert anelkystiras_thalamos.trexe(_orismata_thalamou(ifc_165, out)) == 0
+    f: Any = ifcopenshell.open(str(out))
+    (lift,) = f.by_type("IfcTransportElement")
+    meri: list[Any] = ifcopenshell.util.element.get_parts(lift)
+    thal = [m for m in meri if ifcopenshell.util.element.get_psets(m)["PAG_Anelkystiras"]["Meros"] == "THALAMOS"]
+    ragez = [m for m in meri if m not in thal]
+    assert thal and all("PAGONIS_Arthrosi" in ifcopenshell.util.element.get_psets(m) for m in thal)
+    assert all("PAGONIS_Arthrosi" not in ifcopenshell.util.element.get_psets(m) for m in ragez)  # οι ράγες μένουν
+    arth = arthroseis_ifc(f)
+    for m in thal:
+        (a,) = arth[m.GlobalId]["arth"]
+        assert a["JointType"] == "PRISMATIC" and a["LowerLimit"] == 0.0 and a["UpperLimit"] > 0.0
+        assert a["AxisDirection"] == pytest.approx([0.0, 1.0, 0.0])  # κατακόρυφος στο 3D (Y πάνω)
+    ps = ifcopenshell.util.element.get_psets(lift)["PAG_Anelkystiras"]
+    assert ps["Pit_Min_mm"] > 0 and "EN 81-20/50" in ps["PigiOrion"]
+
+
+def test_elegxoi_orion_eurimata() -> None:
+    from pagonis_bim.anelkystiras.thalamos import PIGI_ORION, elegxoi_orion
+
+    ts = typoi(fortose(), 1.0, 2300)
+    t = ts[0]
+    ok = elegxoi_orion(_freatio(pit_mm=float(t.pit_min), headroom_mm=float(t.headroom_min)), t)
+    assert all(o["ok"] for o in ok) and ok[0]["pigi"] == PIGI_ORION
+    kako = elegxoi_orion(_freatio(pit_mm=float(t.pit_min) - 1, headroom_mm=None), t)
+    assert [o["ok"] for o in kako] == [False, False] and kako[1]["timi_mm"] is None

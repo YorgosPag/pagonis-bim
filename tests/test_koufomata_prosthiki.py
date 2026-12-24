@@ -117,15 +117,20 @@ def ftiaxe(diadromi: Path) -> None:
     toixos("ΠΟΔΙΑ_7", "01", 40.0, 0.0, 0.0, 2.0, ypsos=0.6)
     toixos("ΠΡΕΚΙ_8", "01", 50.0, 0.0, 2.6, 2.0, ypsos=0.4)
     toixos("ΠΡΕΚΙ_6", "02", 60.0, 0.0, 2.35, 2.0, ypsos=0.65)  # όροφος 02, στο ύψος του 01: δεν μετρά
+    toixos("ΠΡΕΚΙ_5", "01", 70.0, 0.0, 2.07, 2.0, ypsos=0.65)  # μπαίνει 3 εκ. μέσα στην πόρτα: επικάλυψη
+    toixos("ΠΡΕΚΙ_4", "01", 80.0, 0.0, 2.35, 2.0, ypsos=0.65)  # πάνω από κούφωμα ΧΩΡΙΣ όροφο: δεν μετρά
     for tag, klasi, x, z, d, orofos in (
         ("Π7.01", "IfcDoor", 30.5, 0.0, (0.9, 0.1, 2.1), "01"),
         ("Κ7.01", "IfcWindow", 40.5, 0.86, (1.0, 0.1, 1.2), "01"),
         ("Π8.01", "IfcDoor", 50.5, 0.0, (0.9, 0.1, 2.1), "01"),
         ("Π6.01", "IfcDoor", 60.5, 0.0, (0.9, 0.1, 2.1), "01"),
+        ("Π5.01", "IfcDoor", 70.5, 0.0, (0.9, 0.1, 2.1), "01"),
+        ("Π4.01", "IfcDoor", 80.5, 0.0, (0.9, 0.1, 2.1), None),
     ):
         e = kouti(klasi, tag, x, 0.05, z, d)
         e.Tag = tag
-        ifcopenshell.api.spatial.assign_container(f, products=[e], relating_structure=orofoi[orofos])
+        if orofos is not None:
+            ifcopenshell.api.spatial.assign_container(f, products=[e], relating_structure=orofoi[orofos])
     f.write(str(diadromi))
 
 
@@ -197,11 +202,11 @@ def test_synolo_kai_sha(periptosi: dict[str, Any]) -> None:
         "nea_koufomata": 5,
         "koufomata_idi": 0,
         "koufomata_sfalma": 2,
-        "nees_opes": 9,
+        "nees_opes": 10,
         "opes_idi": 0,
-        "foreas_preki": 1,
+        "foreas_preki": 2,
         "foreas_podia": 1,
-        "xoris_forea": 3,
+        "xoris_forea": 4,
         "xoris_geometria": 0,
     }
     import hashlib
@@ -218,9 +223,9 @@ def test_elegxos_opon_kathara(periptosi: dict[str, Any], tmp_path: Path) -> None
     a = elegxos(periptosi["exodos"])
     s = a["synolo"]
     assert (s["koufomata"], s["me_opi"], s["koufoma_xoris_opi"], s["ektos_orion"], s["opi_xoris_forea"]) == (
-        12,
-        9,
-        3,
+        14,
+        10,
+        4,
         0,
         0,
     )
@@ -240,6 +245,8 @@ def test_elegxos_opon_kathara(periptosi: dict[str, Any], tmp_path: Path) -> None
         "Κ7.01": toixoi["ΠΟΔΙΑ_7"],
         "Π8.01": None,
         "Π6.01": None,
+        "Π5.01": toixoi["ΠΡΕΚΙ_5"],
+        "Π4.01": None,
     }
 
 
@@ -335,7 +342,20 @@ def test_preki_podia_stin_anafora(periptosi: dict[str, Any]) -> None:
 def test_preki_podia_apenergopoiisi(periptosi: dict[str, Any], tmp_path: Path) -> None:
     an = prosthiki(periptosi["eisodos"], tmp_path / "x.ifc", anoxi_preki_podia_xil=0.0)
     s = an["synolo"]
-    assert (s["foreas_preki"], s["foreas_podia"], s["xoris_forea"]) == (0, 0, 5)
+    assert (s["foreas_preki"], s["foreas_podia"], s["xoris_forea"]) == (0, 0, 7)
+
+
+def test_epikalypsi_kai_xoris_orofo(periptosi: dict[str, Any], tmp_path: Path) -> None:
+    """Χωριστή κατακόρυφη ανοχή: πρέκι 3 εκ. μέσα στην πόρτα περνά με 50 χιλ., όχι με 0 (ούτε με μεγάλη οριζόντια
+    ανοχή). Κούφωμα χωρίς όροφο δεν παίρνει ποτέ φορέα πρέκι / ποδιά."""
+    op = {g["tag"]: g for g in periptosi["an"]["opes"]}
+    assert (op["Π5.01"]["foreas_eidos"], op["Π5.01"]["keno_m"]) == ("preki", 0.0)
+    assert op["Π4.01"]["energeia"] == "xoris_forea"
+    assert periptosi["an"]["parametroi"]["epikalypsi_preki_podia_xil"] == 50.0
+    an = prosthiki(periptosi["eisodos"], tmp_path / "x.ifc", epikalypsi_preki_podia_xil=0.0, anoxi_forea_xil=100.0)
+    op = {g["tag"]: g for g in an["opes"]}
+    assert op["Π5.01"]["energeia"] == "xoris_forea"
+    assert op["Π7.01"]["foreas_eidos"] == "preki"
 
 
 def test_parametros_me_pigi() -> None:
@@ -345,6 +365,8 @@ def test_parametros_me_pigi() -> None:
     d = json.loads((Path(mod.__file__).parent / "parametroi.json").read_text(encoding="utf-8"))
     assert d["anoxi_preki_podia_xil"]["timi"] == mod.ANOXI_PREKI_PODIA_XIL == 300.0
     assert "#368" in d["anoxi_preki_podia_xil"]["pigi"]
+    assert d["epikalypsi_preki_podia_xil"]["timi"] == mod.EPIKALYPSI_PREKI_PODIA_XIL == 50.0
+    assert "#368" in d["epikalypsi_preki_podia_xil"]["pigi"]
 
 
 def test_idempotent(periptosi: dict[str, Any], tmp_path: Path) -> None:
@@ -352,7 +374,7 @@ def test_idempotent(periptosi: dict[str, Any], tmp_path: Path) -> None:
     ek2 = tmp_path / "ek2.ifc"
     an = prosthiki(periptosi["exodos"], ek2, lista=periptosi["lista"])
     s = an["synolo"]
-    assert (s["nea_koufomata"], s["koufomata_idi"], s["nees_opes"], s["opes_idi"]) == (0, 5, 0, 9)
+    assert (s["nea_koufomata"], s["koufomata_idi"], s["nees_opes"], s["opes_idi"]) == (0, 5, 0, 10)
     f1, f2 = periptosi["f"], ifcopenshell.open(str(ek2))
     for k in (
         "IfcDoor",

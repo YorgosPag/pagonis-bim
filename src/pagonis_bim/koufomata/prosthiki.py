@@ -59,7 +59,9 @@ ANOXI_FOREA_XIL = 50.0
 # 30 εκ. πέρα από κάθε άκρη του κουφώματος, κατά μήκος του τοίχου (ώστε να μη μετρά πάχος από άλλο σκέλος του)
 ZONI_PAXOUS_XIL = 300.0
 # ΠΑΡ-01 με πηγή: η τιμή και η πηγή της ζουν στο `parametroi.json` (φάση 2 του #368)
-ANOXI_PREKI_PODIA_XIL = float(fortose_parametrous(Path(__file__).parent / "parametroi.json")["anoxi_preki_podia_xil"])
+_PARAMETROI = fortose_parametrous(Path(__file__).parent / "parametroi.json")
+ANOXI_PREKI_PODIA_XIL = float(_PARAMETROI["anoxi_preki_podia_xil"])
+EPIKALYPSI_PREKI_PODIA_XIL = float(_PARAMETROI["epikalypsi_preki_podia_xil"])
 FOREIS = ("IfcWall",)
 ANAFORA = ".koufomata_prosthiki.json"
 _NS = uuid.UUID("3b8f6c1e-2d47-4a9b-8c55-6e0f1a2b0368")  # σταθερός χώρος ονομάτων GlobalId (#368)
@@ -170,20 +172,23 @@ def _foreas(toixoi: list[_Toixos], xy: Pinakas, z: float | None, anoxi: float) -
 
 
 def _preki_podia(
-    toixoi: list[_Toixos], kV: Pinakas, orofos: str | None, anoxi_xy: float, anoxi_z: float
+    toixoi: list[_Toixos], kV: Pinakas, orofos: str | None, anoxi_xy: float, anoxi_z: float, epikalypsi_z: float
 ) -> tuple[_Toixos, str, float] | None:
     """Φορέας όταν κανένας τοίχος δεν περνά από το κούφωμα: τοίχος του ίδιου ορόφου ακριβώς πάνω (πρέκι) ή κάτω
-    (ποδιά) από αυτό, στην ίδια κάτοψη, με κατακόρυφο κενό ≤ `anoxi_z`. Επιστρέφει (τοίχος, είδος, κενό μ.)."""
+    (ποδιά) από αυτό, στην ίδια κάτοψη, με κατακόρυφο κενό στο [−`epikalypsi_z`, `anoxi_z`] (μ.). Ο «ίδιος όροφος»
+    θέλει όροφο και στα δύο: κούφωμα ή τοίχος χωρίς όροφο δεν ταιριάζει ποτέ. Επιστρέφει (τοίχος, είδος, κενό μ.)."""
+    if orofos is None:
+        return None
     kentro = (kV.min(0) + kV.max(0)) / 2.0
     z0, z1 = float(kV[:, 2].min()), float(kV[:, 2].max())
     kaliteros: tuple[float, str, _Toixos, str] | None = None
     for t in toixoi:
-        if orofos is not None and t.orofos is not None and t.orofos != orofos:
+        if t.orofos != orofos:
             continue
         if t.apostasi(kentro[:2], None, anoxi_xy) is None:
             continue
         for eidos, keno in (("preki", t.z[0] - z1), ("podia", z0 - t.z[1])):
-            if -anoxi_xy <= keno <= anoxi_z and (kaliteros is None or (keno, t.e.GlobalId) < kaliteros[:2]):
+            if -epikalypsi_z <= keno <= anoxi_z and (kaliteros is None or (keno, t.e.GlobalId) < kaliteros[:2]):
                 kaliteros = (keno, t.e.GlobalId, t, eidos)
     return (kaliteros[2], kaliteros[3], max(kaliteros[0], 0.0)) if kaliteros else None
 
@@ -232,6 +237,7 @@ def opes(
     perithorio_xil: float = PERITHORIO_XIL,
     anoxi_forea_xil: float = ANOXI_FOREA_XIL,
     anoxi_preki_podia_xil: float = ANOXI_PREKI_PODIA_XIL,
+    epikalypsi_preki_podia_xil: float = EPIKALYPSI_PREKI_PODIA_XIL,
 ) -> list[dict[str, Any]]:
     """Βήμα 2: οπή + IfcRelVoidsElement + IfcRelFillsElement σε κάθε κούφωμα που δεν έχει. Επιστρέφει γραμμές
     αναφοράς (`energeia`: `nea` / `idi` / `xoris_forea` / `xoris_geometria`· με φορέα πρέκι / ποδιά και
@@ -253,7 +259,12 @@ def opes(
             if t is None and anoxi_preki_podia_xil > 0:
                 c = _el.get_container(k)
                 pp = _preki_podia(
-                    toixoi, kV, c.GlobalId if c else None, anoxi_forea_xil / 1000.0, anoxi_preki_podia_xil / 1000.0
+                    toixoi,
+                    kV,
+                    c.GlobalId if c else None,
+                    anoxi_forea_xil / 1000.0,
+                    anoxi_preki_podia_xil / 1000.0,
+                    epikalypsi_preki_podia_xil / 1000.0,
                 )
                 if pp is not None:
                     t, eidos, keno = pp
@@ -516,6 +527,7 @@ def prosthiki(
     perithorio_xil: float = PERITHORIO_XIL,
     anoxi_forea_xil: float = ANOXI_FOREA_XIL,
     anoxi_preki_podia_xil: float = ANOXI_PREKI_PODIA_XIL,
+    epikalypsi_preki_podia_xil: float = EPIKALYPSI_PREKI_PODIA_XIL,
     antikatastasi: bool = False,
 ) -> dict[str, Any]:
     """Είσοδος IFC → νέα κουφώματα (λίστα) → οπές → ΝΕΟ IFC + αναφορά JSON δίπλα του. Επιστρέφει την αναφορά."""
@@ -534,6 +546,7 @@ def prosthiki(
         perithorio_xil=perithorio_xil,
         anoxi_forea_xil=anoxi_forea_xil,
         anoxi_preki_podia_xil=anoxi_preki_podia_xil,
+        epikalypsi_preki_podia_xil=epikalypsi_preki_podia_xil,
     )
     _taxinomisi(f)
     f.header.file_name.name = exodos.name
@@ -552,6 +565,7 @@ def prosthiki(
             "perithorio_xil": perithorio_xil,
             "anoxi_forea_xil": anoxi_forea_xil,
             "anoxi_preki_podia_xil": anoxi_preki_podia_xil,
+            "epikalypsi_preki_podia_xil": epikalypsi_preki_podia_xil,
         },
         "synolo": {
             "nea_koufomata": plithos(neoi, "neo"),

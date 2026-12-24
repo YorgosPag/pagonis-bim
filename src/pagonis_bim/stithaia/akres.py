@@ -1,7 +1,8 @@
 """ΣΤΗΘ-01 (#343): κάγκελο ή στηθαίο σε κάθε ελεύθερη άκρη πλάκας, από το IFC (μόνο ανάγνωση).
 
 Πλάκες: κάθε ``IfcSlab`` που το όνομα, ο τύπος, το layer ή κάποιος γονέας του έχει λέξη του ``Parametroi.lexeis``
-(εξώστης, ημιυπαίθριος, δώμα), ή ``PredefinedType`` ROOF. Η κάτοψή τους (ένωση των τριγώνων, κόσμος, μέτρα)
+(εξώστης, ημιυπαίθριος, ως αρχή λέξης ή μέρος της) ή ολόκληρη λέξη του ``Parametroi.lexeis_olokliris`` (δώμα: όχι
+«ΔΩΜΑΤΙΟ»), ή ``PredefinedType`` ROOF. Η κάτοψή τους (ένωση των τριγώνων, κόσμος, μέτρα)
 απλοποιείται και κάθε πλευρά του εξωτερικού ορίου είναι μία **άκρη** (`akri`: αύξων αριθμός από το 0).
 
 Μια άκρη **κλείνει** (δεν είναι ελεύθερη) όπου ακουμπά άλλη πλάκα με κοινό ύψος, ή τοίχο που ανεβαίνει τουλάχιστον
@@ -19,8 +20,14 @@
 * STITH-PARAPET (προειδοποίηση): χαμηλός τοίχος χωρίς PredefinedType PARAPET στη θέση στηθαίου·
 * STITH-YLIKO (σφάλμα): ``IfcRailing`` με υλικό που δεν έχει λέξη της λίστας κιγκλιδωμάτων (π.χ. «ΥΛΙΚΟ_ΥΔΡΟΡΡΟΗΣ»)·
 * STITH-XORIS-YLIKO (προειδοποίηση): ``IfcRailing`` χωρίς υλικό·
+* STITH-PAXOS (προειδοποίηση): ``IfcRailing`` χωρίς εμβαδό σε κάτοψη (επίπεδη γεωμετρία, μηδενικό πάχος): δεν μετρά
+  σε καμία άκρη·
 * STITH-EKTOS (προειδοποίηση): ``IfcRailing`` που μόνο κατά ``kalypsi_ektos`` ή λιγότερο του μήκους του βρίσκεται
-  πάνω σε ελεύθερη άκρη των πλακών (λάθος θέση, π.χ. κλείνει ημιυπαίθριο ή διατρέχει την όψη).
+  πάνω σε ελεύθερη άκρη των πλακών, στη ζώνη ύψους της πλάκας της (λάθος θέση, π.χ. κλείνει ημιυπαίθριο ή διατρέχει
+  την όψη).
+
+Όριο: ελέγχονται μόνο οι πλευρές του **εξωτερικού** ορίου κάθε πλάκας· εσωτερικά ανοίγματα (τρύπες της κάτοψης, π.χ.
+φρεάτιο σκάλας) δεν ελέγχονται.
 
 Όλες οι τιμές είναι παράμετροι (ΠΑΡ-01) «χωρίς πηγή»: ανοχές γεωμετρίας και λέξεις αναγνώρισης, όχι κανόνες. Ίδιο
 IFC και ίδιες παράμετροι ⇒ ίδιο αποτέλεσμα (σταθερή σειρά κατά GlobalId).
@@ -53,7 +60,8 @@ SFALMATA = ("STITH-XORIS", "STITH-TYPOS", "STITH-YLIKO")
 
 @dataclass(frozen=True)
 class Parametroi:
-    lexeis: tuple[str, ...] = ("ΕΞΩΣΤ", "ΜΠΑΛΚΟΝ", "BALCON", "BALKON", "ΗΜΙΥΠΑΙΘ", "ΔΩΜΑ", "ΤΑΡΑΤΣ")
+    lexeis: tuple[str, ...] = ("ΕΞΩΣΤ", "ΜΠΑΛΚΟΝ", "BALCON", "BALKON", "ΗΜΙΥΠΑΙΘ", "ΤΑΡΑΤΣ")  # μέρος λέξης
+    lexeis_olokliris: tuple[str, ...] = ("ΔΩΜΑ", "ΔΩΜΑΤΟΣ", "ΔΩΜΑΤΑ", "ΔΩΜΑΤΩΝ")  # μόνο ολόκληρη λέξη (όχι ΔΩΜΑΤΙΟ)
     ylika_kagkelou: tuple[str, ...] = (
         "ΚΑΓΚΕΛ",
         "ΚΙΓΚΛΙΔ",
@@ -78,10 +86,11 @@ class Parametroi:
     anoxi_epafis: float = 0.02  # m, «ακουμπά» άλλη πλάκα ή τοίχο
     ypsos_toixou: float = 1.50  # m πάνω από την πλάκα: ψηλότερος τοίχος κλείνει την άκρη, χαμηλότερος = στηθαίο
     zoni_ypsous: tuple[float, float] = (-0.30, 1.50)  # m γύρω από την πάνω στάθμη της πλάκας
+    anoxi_vasis: float = 0.50  # m: κάγκελο / στηθαίο ξεκινά το πολύ τόσο κάτω από την πάνω στάθμη της πλάκας
+    anoxi_vasis_toixou: float = 0.05  # m: τοίχος που κλείνει την άκρη ξεκινά το πολύ τόσο πάνω από την πλάκα
+    anoxi_ypsous: float = 1e-3  # m: δύο πλάκες «σε κοινό ύψος» όταν τα ύψη τους επικαλύπτονται τόσο
     elaxisto: float = 0.10  # m, μικρότερα κομμάτια (γωνίες, αρμοί) δεν μετρούν
     aplopoiisi: float = 0.01  # m, απλοποίηση του ορίου της πλάκας πριν από τον χωρισμό σε άκρες
-    anoxi_ypsous: float = 1e-3  # m, ανοχή στη σύγκριση στάθμης για «κοινό ύψος» μεταξύ δύο πλακών
-    anoxi_vasis_toixou: float = 0.05  # m, ανοχή ώστε η βάση ενός τοίχου να θεωρείται στη στάθμη της πλάκας
     kalypsi: float = 0.90  # κλάσμα του ελεύθερου μήκους για «η άκρη έχει κάγκελο / στηθαίο»
     kalypsi_ektos: float = 0.50  # κλάσμα του μήκους ενός κάγκελου πάνω σε ελεύθερη άκρη, κάτω από αυτό: STITH-EKTOS
     anamenomena: dict[str, str] = field(default_factory=dict)  # "GID" ή "GID:akri" → kagkelo | stithaio
@@ -94,7 +103,7 @@ class Parametroi:
             raise ValueError("τα κλάσματα κάλυψης είναι μεταξύ 0 και 1")
         if (
             min(self.zoni, self.anoxi_epafis, self.ypsos_toixou, self.elaxisto) <= 0
-            or min(self.aplopoiisi, self.anoxi_ypsous, self.anoxi_vasis_toixou) < 0
+            or min(self.aplopoiisi, self.anoxi_vasis, self.anoxi_vasis_toixou, self.anoxi_ypsous) < 0
         ):
             raise ValueError("οι αποστάσεις είναι θετικές")
 
@@ -127,10 +136,16 @@ def _onomata(el: Any) -> list[str]:
     return ap
 
 
+def _exei_lexi(keimeno: object, lexeis: tuple[str, ...]) -> bool:
+    """Ολόκληρη λέξη: πριν και μετά όχι γράμμα ή ψηφίο (η κάτω παύλα και τα κενά χωρίζουν)."""
+    k = _kanoniko(keimeno)
+    return any(re.search(rf"(?<![^\W_]){re.escape(_kanoniko(x))}(?![^\W_])", k) for x in lexeis)
+
+
 def einai_plaka_akris(el: Any, p: Parametroi) -> bool:
     if (getattr(el, "PredefinedType", None) or "") == "ROOF":
         return True
-    return any(_exei(x, p.lexeis) for x in _onomata(el))
+    return any(_exei(x, p.lexeis) or _exei_lexi(x, p.lexeis_olokliris) for x in _onomata(el))
 
 
 @dataclass(frozen=True)
@@ -212,7 +227,7 @@ def elegxos(f: Any, p: Parametroi | None = None) -> dict[str, Any]:
     oles_plakes = plakes + geo(alles_plakes)
     akres: list[dict[str, Any]] = []
     evrimata: list[dict[str, Any]] = []
-    eleytheres: list[Any] = []
+    eleytheres: list[tuple[Any, float, float]] = []  # (ελεύθερο κομμάτι, ζώνη ύψους της πλάκας του)
     xamiloi: set[str] = set()
     for pg in plakes:
         z_a, z_b = pg.z1 + p.zoni_ypsous[0], pg.z1 + p.zoni_ypsous[1]
@@ -228,7 +243,12 @@ def elegxos(f: Any, p: Parametroi | None = None) -> dict[str, Any]:
                 if t.z0 <= pg.z1 + p.anoxi_vasis_toixou and t.z1 >= pg.z1 + p.ypsos_toixou
             ]
         )
-        konta = [x for x in (*kag, *toi) if x.z1 > z_a and x.z0 < z_b and x.z1 < pg.z1 + p.ypsos_toixou]
+        # η βάση μετρά: τοίχος / κάγκελο του κάτω ορόφου (τελειώνει κάτω από την πλάκα) δεν είναι στηθαίο της
+        konta = [
+            x
+            for x in (*kag, *toi)
+            if x.z1 > z_a and pg.z1 - p.anoxi_vasis <= x.z0 < z_b and x.z1 < pg.z1 + p.ypsos_toixou
+        ]
         z_kag = _enosi([x.kato.buffer(p.zoni) for x in konta if x.el.is_a("IfcRailing")])
         stith = [x for x in konta if x.el.is_a("IfcWall")]
         z_sti = _enosi([x.kato.buffer(p.zoni) for x in stith])
@@ -237,7 +257,7 @@ def elegxos(f: Any, p: Parametroi | None = None) -> dict[str, Any]:
             mikos = float(eleythero.length)
             if mikos < p.elaxisto:
                 continue
-            eleytheres.append(eleythero)
+            eleytheres.append((eleythero, z_a, z_b))
             m_kag = float(eleythero.intersection(z_kag).length)
             m_sti = float(eleythero.intersection(z_sti).length)
             m_ola = float(eleythero.intersection(z_kag.union(z_sti)).length)
@@ -294,7 +314,6 @@ def elegxos(f: Any, p: Parametroi | None = None) -> dict[str, Any]:
                     "χαμηλός τοίχος σε ελεύθερη άκρη πλάκας χωρίς PredefinedType PARAPET (IFC4)",
                 )
             )
-    zoni_akron = _enosi([e.buffer(p.zoni) for e in eleytheres])
     for kg in kag:
         ylika = _ylika(kg.el)
         if not ylika:
@@ -303,10 +322,16 @@ def elegxos(f: Any, p: Parametroi | None = None) -> dict[str, Any]:
             evrimata.append(
                 _evrima("STITH-YLIKO", kg.el, f"κάγκελο με υλικό εκτός λίστας κιγκλιδωμάτων: {', '.join(ylika)}")
             )
+        if kg.kato.is_empty or kg.kato.area <= 0:
+            evrimata.append(
+                _evrima("STITH-PAXOS", kg.el, "κάγκελο χωρίς πάχος σε κάτοψη (επίπεδη γεωμετρία): δεν μετρά σε άκρη")
+            )
+            continue
+        zoni_akron = _enosi([e.buffer(p.zoni) for e, za, zb in eleytheres if kg.z1 > za and kg.z0 < zb])
         rect = kg.kato.minimum_rotated_rectangle
         c = list(rect.exterior.coords) if rect.geom_type == "Polygon" else []
         mikos_k = max((LineString(c[i : i + 2]).length for i in range(len(c) - 1)), default=0.0)
-        mesa = float(kg.kato.intersection(zoni_akron).area / kg.kato.area) if kg.kato.area > 0 else 0.0
+        mesa = float(kg.kato.intersection(zoni_akron).area / kg.kato.area)
         if mikos_k >= p.elaxisto and mesa < p.kalypsi_ektos:
             evrimata.append(
                 _evrima(
@@ -339,10 +364,14 @@ def elegxos_arxeiou(arxeio: Path, p: Parametroi | None = None) -> dict[str, Any]
         "pigi_ifc": {"arxeio": str(arxeio), "sha256": hashlib.sha256(arxeio.read_bytes()).hexdigest()},
         "parametroi": {
             "lexeis": list(p.lexeis),
+            "lexeis_olokliris": list(p.lexeis_olokliris),
             "ylika_kagkelou": list(p.ylika_kagkelou),
             "zoni_m": p.zoni,
             "ypsos_toixou_m": p.ypsos_toixou,
             "zoni_ypsous_m": list(p.zoni_ypsous),
+            "anoxi_vasis_m": p.anoxi_vasis,
+            "anoxi_vasis_toixou_m": p.anoxi_vasis_toixou,
+            "anoxi_ypsous_m": p.anoxi_ypsous,
             "elaxisto_m": p.elaxisto,
             "kalypsi": p.kalypsi,
             "kalypsi_ektos": p.kalypsi_ektos,

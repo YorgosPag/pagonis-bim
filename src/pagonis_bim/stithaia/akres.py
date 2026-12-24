@@ -80,6 +80,8 @@ class Parametroi:
     zoni_ypsous: tuple[float, float] = (-0.30, 1.50)  # m γύρω από την πάνω στάθμη της πλάκας
     elaxisto: float = 0.10  # m, μικρότερα κομμάτια (γωνίες, αρμοί) δεν μετρούν
     aplopoiisi: float = 0.01  # m, απλοποίηση του ορίου της πλάκας πριν από τον χωρισμό σε άκρες
+    anoxi_ypsous: float = 1e-3  # m, ανοχή στη σύγκριση στάθμης για «κοινό ύψος» μεταξύ δύο πλακών
+    anoxi_vasis_toixou: float = 0.05  # m, ανοχή ώστε η βάση ενός τοίχου να θεωρείται στη στάθμη της πλάκας
     kalypsi: float = 0.90  # κλάσμα του ελεύθερου μήκους για «η άκρη έχει κάγκελο / στηθαίο»
     kalypsi_ektos: float = 0.50  # κλάσμα του μήκους ενός κάγκελου πάνω σε ελεύθερη άκρη, κάτω από αυτό: STITH-EKTOS
     anamenomena: dict[str, str] = field(default_factory=dict)  # "GID" ή "GID:akri" → kagkelo | stithaio
@@ -90,7 +92,10 @@ class Parametroi:
                 raise ValueError(f"αναμενόμενος τύπος {v!r} για {k}: δώσε {' ή '.join(TYPOI)}")
         if not (0 < self.kalypsi <= 1 and 0 <= self.kalypsi_ektos <= 1):
             raise ValueError("τα κλάσματα κάλυψης είναι μεταξύ 0 και 1")
-        if min(self.zoni, self.anoxi_epafis, self.ypsos_toixou, self.elaxisto) <= 0 or self.aplopoiisi < 0:
+        if (
+            min(self.zoni, self.anoxi_epafis, self.ypsos_toixou, self.elaxisto) <= 0
+            or min(self.aplopoiisi, self.anoxi_ypsous, self.anoxi_vasis_toixou) < 0
+        ):
             raise ValueError("οι αποστάσεις είναι θετικές")
 
 
@@ -215,9 +220,13 @@ def elegxos(f: Any, p: Parametroi | None = None) -> dict[str, Any]:
             [
                 o.kato.buffer(p.anoxi_epafis)
                 for o in oles_plakes
-                if o.el is not pg.el and min(pg.z1, o.z1) > max(pg.z0, o.z0) - 1e-3
+                if o.el is not pg.el and min(pg.z1, o.z1) > max(pg.z0, o.z0) - p.anoxi_ypsous
             ]
-            + [t.kato.buffer(p.anoxi_epafis) for t in toi if t.z0 <= pg.z1 + 0.05 and t.z1 >= pg.z1 + p.ypsos_toixou]
+            + [
+                t.kato.buffer(p.anoxi_epafis)
+                for t in toi
+                if t.z0 <= pg.z1 + p.anoxi_vasis_toixou and t.z1 >= pg.z1 + p.ypsos_toixou
+            ]
         )
         konta = [x for x in (*kag, *toi) if x.z1 > z_a and x.z0 < z_b and x.z1 < pg.z1 + p.ypsos_toixou]
         z_kag = _enosi([x.kato.buffer(p.zoni) for x in konta if x.el.is_a("IfcRailing")])

@@ -25,7 +25,6 @@
 
 from __future__ import annotations
 
-import hashlib
 import json
 import uuid
 from collections import defaultdict
@@ -36,7 +35,6 @@ from typing import Any
 import ifcopenshell
 import ifcopenshell.api.geometry
 import ifcopenshell.geom
-import ifcopenshell.guid
 import ifcopenshell.util.placement as upl
 import ifcopenshell.util.unit as uun
 import numpy as np
@@ -44,6 +42,7 @@ from numpy.typing import NDArray
 from shapely import MultiPoint, Polygon
 
 from ..dedomena3d.stathmes import orofos_tou
+from ..ifc_koina import guid_apo, sha256_arxeiou
 from ..plegma import plegmata as plegmata_ifc
 from .goneies import lorides
 
@@ -62,12 +61,11 @@ class Apotelesma:
         return (json.dumps(self.anafora, ensure_ascii=False, sort_keys=True, indent=1) + "\n").encode("utf-8")
 
 
-def _sha(p: Path) -> str:
-    return hashlib.sha256(p.read_bytes()).hexdigest()
+_sha = sha256_arxeiou  # το κοινό βοηθητικό (ifc_koina)· το όνομα μένει για όσους το εισάγουν από εδώ
 
 
 def _guid(vasi: str, kleidi: str) -> str:
-    return str(ifcopenshell.guid.compress(uuid.uuid5(_NS, f"{vasi}/{kleidi}").hex))
+    return guid_apo(_NS, vasi, kleidi)
 
 
 def kommatia(tri: NDArray[np.int64], simeia: NDArray[np.float64]) -> list[NDArray[np.int64]]:

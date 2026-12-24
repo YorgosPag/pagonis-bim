@@ -9,6 +9,7 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass, field
 from typing import Any
 
 import numpy as np
@@ -28,24 +29,69 @@ def _kathetoi(tri: NDArray[np.float64]) -> tuple[NDArray[np.float64], NDArray[np
     return n / np.where(m > 1e-12, m, 1.0)[:, None], m / 2
 
 
+@dataclass
+class Empodia:
+    """Τα εμπόδια έτοιμα για ερωτήματα, χτισμένα μία φορά για όλα τα στοιχεία (#362).
+
+    `orizontia`: τα μη κατακόρυφα τρίγωνα (σκίαση από πάνω, ελεύθερο ύψος) με το δέντρο τους στην κάτοψη·
+    `ola`: όλα τα μη εκφυλισμένα (πλάγια βροχή, κατακόρυφα μαζί) με τα όριά τους· τα δέντρα ανά ζώνη ύψους χτίζονται
+    στην πρώτη χρήση και κρατιούνται."""
+
+    orizontia: NDArray[np.float64]
+    n_orizontia: NDArray[np.float64]
+    dentro: Any
+    ola: NDArray[np.float64]
+    lo: NDArray[np.float64]
+    hi: NDArray[np.float64]
+    _zones: dict[tuple[float, int], tuple[NDArray[np.int64], Any]] = field(default_factory=dict, repr=False)
+
+    def zoni(self, platos: float, zn: int) -> tuple[NDArray[np.int64], Any]:
+        """(δείκτες στο `ola`, δέντρο των ορθογωνίων τους) για τα τρίγωνα που αγγίζουν τη ζώνη `zn` ύψους `platos`."""
+        kleidi = (platos, int(zn))
+        if kleidi not in self._zones:
+            z0, z1 = zn * platos, (zn + 1) * platos
+            tri_z = np.flatnonzero((self.lo[:, 2] <= z1) & (self.hi[:, 2] >= z0))
+            lo, hi = self.lo[tri_z], self.hi[tri_z]
+            self._zones[kleidi] = (
+                tri_z,
+                shapely.STRtree(shapely.box(lo[:, 0], lo[:, 1], hi[:, 0], hi[:, 1])) if len(tri_z) else None,
+            )
+        return self._zones[kleidi]
+
+
+def etoimasia(empodia: dict[int, NDArray[np.float64]] | Empodia) -> Empodia:
+    """Τα εμπόδια (id → τρίγωνα N × 3 × 3, μέτρα, κόσμος) έτοιμα για ερωτήματα· ό,τι είναι ήδη έτοιμο μένει ίδιο."""
+    if isinstance(empodia, Empodia):
+        return empodia
+    oriz, ola = [], []
+    for k in sorted(empodia):
+        t = empodia[k]
+        n, emv = _kathetoi(t)
+        oriz.append(t[(np.abs(n[:, 2]) >= _ORIO_KATAKORYFOU) & (emv > 1e-10)])
+        ola.append(t[emv > 1e-10])
+    o = np.concatenate(oriz) if oriz else np.zeros((0, 3, 3))
+    a = np.concatenate(ola) if ola else np.zeros((0, 3, 3))
+    return Empodia(
+        o,
+        _kathetoi(o)[0] if len(o) else np.zeros((0, 3)),
+        shapely.STRtree(shapely.polygons(o[:, :, :2])) if len(o) else None,
+        a,
+        a.min(axis=1) if len(a) else np.zeros((0, 3)),
+        a.max(axis=1) if len(a) else np.zeros((0, 3)),
+    )
+
+
 def vrexomeno_klasma(
-    empodia: dict[int, NDArray[np.float64]],
+    empodia: dict[int, NDArray[np.float64]] | Empodia,
     ypopsifia: dict[int, tuple[NDArray[np.float64], NDArray[np.int64]]],
     vima: float = VIMA_M,
 ) -> dict[int, NDArray[np.float64]]:
     """`empodia`: id → τρίγωνα (N × 3 × 3, μέτρα, κόσμος) όσων στοιχείων σκιάζουν.
     `ypopsifia`: id → (τρίγωνα του στοιχείου, δείκτες των πάνω τριγώνων προς έλεγχο).
     Επιστρέφει id → κλάσμα βρεγμένου εμβαδού (0…1) ανά υποψήφιο τρίγωνο."""
-    lista = []
-    for k in sorted(empodia):
-        t = empodia[k]
-        n, emv = _kathetoi(t)
-        lista.append(t[(np.abs(n[:, 2]) >= _ORIO_KATAKORYFOU) & (emv > 1e-10)])
-    olo = np.concatenate(lista) if lista else np.zeros((0, 3, 3))
+    em = etoimasia(empodia)
     ap: dict[int, NDArray[np.float64]] = {}
-    dentro = shapely.STRtree(shapely.polygons(olo[:, :, :2])) if len(olo) else None
-    a = olo[:, 0] if len(olo) else olo
-    n_olo, _ = _kathetoi(olo) if len(olo) else (olo, olo)
+    dentro, a, n_olo = em.dentro, em.orizontia[:, 0], em.n_orizontia
     for k in sorted(ypopsifia):
         tri, idx = ypopsifia[k]
         ap[k] = np.ones(len(idx))
@@ -100,7 +146,7 @@ def _xtypimata(o: NDArray[np.float64], d: NDArray[np.float64], tri: NDArray[np.f
 
 
 def anoixta_plagia(
-    empodia: dict[int, NDArray[np.float64]],
+    empodia: dict[int, NDArray[np.float64]] | Empodia,
     simeia: NDArray[np.float64],
     ypsos: float = PLAGIA_YPSOS_M,
     apostasi: float = PLAGIA_APOSTASI_M,
@@ -116,7 +162,9 @@ def anoixta_plagia(
     τα τρίγωνα που την αγγίζουν (το φίλτρο ύψους πριν από τα ζεύγη). Το δέντρο κρατά ζεύγη μόνο όταν το ορθογώνιο του
     τριγώνου αγγίζει την ακτίνα (`intersects`, η ακτίνα σε τμήματα `TMIMA_AKTINAS_M`). Το πλήθος ακτίνων ανά ερώτημα
     προσαρμόζεται ώστε τα ζεύγη να μένουν ως `megista_zeygi` (εκτός αν μία ακτίνα μόνη της τα ξεπερνά), και ο έλεγχος
-    τρέχει το πολύ `megista_zeygi` ζεύγη τη φορά. Το αποτέλεσμα δεν εξαρτάται από αυτά.
+    τρέχει το πολύ `megista_zeygi` ζεύγη τη φορά. Και το πρώτο ερώτημα κάθε ζώνης είναι φραγμένο: ξεκινά από μία
+    ακτίνα, το πλήθος μεγαλώνει το πολύ ×4 ανά βήμα και τα ακατέργαστα ζεύγη του δέντρου ελέγχονται πριν από τη
+    συγχώνευση. Το αποτέλεσμα δεν εξαρτάται από αυτά. Με έτοιμα `Empodia` τα δέντρα των ζωνών ξαναχρησιμοποιούνται.
     """
     if ypsos < 0 or apostasi <= 0 or kateythynseis < 1:
         raise ValueError("πλάγια βροχή: ύψος ≥ 0, απόσταση > 0, κατευθύνσεις ≥ 1")
@@ -125,16 +173,10 @@ def anoixta_plagia(
     n = len(simeia)
     if not n:
         return np.zeros(0, dtype=bool)
-    lista = []
-    for k in sorted(empodia):
-        t = empodia[k]
-        _, emv = _kathetoi(t)
-        lista.append(t[emv > 1e-10])
-    olo = np.concatenate(lista) if lista else np.zeros((0, 3, 3))
+    em = etoimasia(empodia)
+    olo, lo, hi = em.ola, em.lo, em.hi
     if not len(olo):
         return np.ones(n, dtype=bool)
-    lo = olo.min(axis=1)
-    hi = olo.max(axis=1)
     gonies = 2 * np.pi * np.arange(kateythynseis) / kateythynseis
     dk = np.stack([np.cos(gonies), np.sin(gonies), np.zeros(kateythynseis)], axis=1)
     o = np.repeat(simeia + np.array([0.0, 0.0, ypsos]), kateythynseis, axis=0)
@@ -144,22 +186,20 @@ def anoixta_plagia(
     bimata = np.append(np.arange(0.0, apostasi, TMIMA_AKTINAS_M), apostasi)  # όρια τμημάτων πάνω στην ακτίνα
     for zn in np.unique(zones):
         aktines = np.flatnonzero(zones == zn)
-        z0, z1 = zn * zoni, (zn + 1) * zoni
-        tri_z = np.flatnonzero((lo[:, 2] <= z1) & (hi[:, 2] >= z0))  # τρίγωνα που αγγίζουν τη ζώνη
-        if not len(tri_z):
+        tri_z, dentro = em.zoni(zoni, int(zn))  # τρίγωνα που αγγίζουν τη ζώνη
+        if dentro is None:
             continue
-        dentro = shapely.STRtree(shapely.box(lo[tri_z, 0], lo[tri_z, 1], hi[tri_z, 0], hi[tri_z, 1]))
-        i, r = 0, min(len(aktines), megista_zeygi)
+        i, r = 0, 1  # χωρίς μέτρηση πυκνότητας ακόμη: μία ακτίνα
         while i < len(aktines):
             ak = aktines[i : i + r]
             arxi = o[ak, None, :2] + d[ak, None, :2] * bimata[None, :-1, None]
             telos = o[ak, None, :2] + d[ak, None, :2] * bimata[None, 1:, None]
             grammes = shapely.linestrings(np.stack([arxi, telos], axis=2).reshape(-1, 2, 2))
             qs, qt = dentro.query(grammes, predicate="intersects")
-            qi, qt = np.unique(np.stack([qs // len(bimata[1:]), qt]), axis=1)  # ζεύγος ακτίνας–τριγώνου μία φορά
-            if len(qi) > megista_zeygi and r > 1:  # πολλά ζεύγη: λιγότερες ακτίνες, ανάλογα με την πυκνότητα
-                r = max(1, r * megista_zeygi // len(qi))
+            if len(qs) > megista_zeygi and r > 1:  # πολλά ζεύγη: λιγότερες ακτίνες, ανάλογα με την πυκνότητα
+                r = max(1, r * megista_zeygi // len(qs))
                 continue
+            qi, qt = np.unique(np.stack([qs // len(bimata[1:]), qt]), axis=1)  # ζεύγος ακτίνας–τριγώνου μία φορά
             ri, ti = ak[qi], tri_z[qt]
             z = o[ri, 2]
             mesa = (lo[ti, 2] <= z) & (z <= hi[ti, 2])
@@ -168,25 +208,20 @@ def anoixta_plagia(
                 rj, tj = ri[j : j + megista_zeygi], ti[j : j + megista_zeygi]
                 kleisti[rj[_xtypimata(o[rj], d[rj], olo[tj], apostasi)]] = True
             i += r
-            r = max(1, min(megista_zeygi, r * megista_zeygi // max(len(qi), 1)))
+            r = max(1, min(4 * r, megista_zeygi, r * megista_zeygi // max(len(qs), 1)))
     return np.asarray(~kleisti.reshape(n, kateythynseis).all(axis=1))
 
 
-def eleuthero_ypsos(empodia: dict[int, NDArray[np.float64]], simeia: NDArray[np.float64]) -> NDArray[np.float64]:
+def eleuthero_ypsos(
+    empodia: dict[int, NDArray[np.float64]] | Empodia, simeia: NDArray[np.float64]
+) -> NDArray[np.float64]:
     """Ελεύθερο ύψος (μ.) πάνω από κάθε σημείο ως το πρώτο μη κατακόρυφο τρίγωνο των `empodia` (inf: ουρανός)."""
     ap = np.full(len(simeia), np.inf)
-    lista = []
-    for k in sorted(empodia):
-        t = empodia[k]
-        n, emv = _kathetoi(t)
-        lista.append(t[(np.abs(n[:, 2]) >= _ORIO_KATAKORYFOU) & (emv > 1e-10)])
-    olo = np.concatenate(lista) if lista else np.zeros((0, 3, 3))
-    if not len(olo) or not len(simeia):
+    em = etoimasia(empodia)
+    olo, n_olo = em.orizontia, em.n_orizontia
+    if em.dentro is None or not len(simeia):
         return ap
-    n_olo, _ = _kathetoi(olo)
-    qi, qt = shapely.STRtree(shapely.polygons(olo[:, :, :2])).query(
-        shapely.points(simeia[:, :2]), predicate="intersects"
-    )
+    qi, qt = em.dentro.query(shapely.points(simeia[:, :2]), predicate="intersects")
     z = simeia[qi, 2] - ((simeia[qi] - olo[qt, 0]) * n_olo[qt]).sum(1) / n_olo[qt, 2]
     dz = z - simeia[qi, 2]
     pano = dz > ANOXI_Z_M
@@ -195,7 +230,7 @@ def eleuthero_ypsos(empodia: dict[int, NDArray[np.float64]], simeia: NDArray[np.
 
 
 def plagio_klasma(
-    empodia: dict[int, NDArray[np.float64]],
+    empodia: dict[int, NDArray[np.float64]] | Empodia,
     tri: NDArray[np.float64],
     ypsos: float = PLAGIA_YPSOS_M,
     apostasi: float = PLAGIA_APOSTASI_M,
@@ -212,7 +247,8 @@ def plagio_klasma(
     if not len(p):
         return np.zeros(len(tri))
     anoixto = np.zeros(len(p), dtype=bool)
-    xoros = eleuthero_ypsos(empodia, p) > ypsos
-    anoixto[xoros] = anoixta_plagia(empodia, p[xoros], ypsos, apostasi, kateythynseis)
+    em = etoimasia(empodia)
+    xoros = eleuthero_ypsos(em, p) > ypsos
+    anoixto[xoros] = anoixta_plagia(em, p[xoros], ypsos, apostasi, kateythynseis)
     vrexei = np.bincount(ti[anoixto], weights=w[anoixto], minlength=len(tri))
     return np.asarray(np.clip(vrexei / np.where(emv > 1e-12, emv, 1.0), 0.0, 1.0))

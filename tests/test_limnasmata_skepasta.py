@@ -209,6 +209,45 @@ def test_anoixta_plagia_klimaka_ktiriou_fragmena_zeygi(monkeypatch: pytest.Monke
     assert (ap == ou.anoixta_plagia(empodia, simeia, zoni=3.0)).all()  # άλλη ζώνη, άλλο όριο ζευγών
 
 
+def test_empodia_mia_fora_kai_fragmeno_proto_erotima(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Παρατηρήσεις ΔΕΚΤΟ του #362: (α) με έτοιμα `Empodia` τα δέντρα χτίζονται μία φορά, όχι ανά στοιχείο·
+    (β) και το πρώτο ερώτημα κάθε ζώνης μένει φραγμένο (ακατέργαστα ζεύγη του δέντρου πριν από τη συγχώνευση)."""
+    import shapely
+
+    import pagonis_bim.limnasmata.ouranos as ou
+
+    empodia, simeia = _ktirio(orofoi=3, ana_pleura=10)
+    simeia = simeia[:600]
+    xtisimata: list[int] = []
+    erotimata: list[int] = []
+
+    class Metritis(shapely.STRtree):  # type: ignore[misc]
+        def __init__(self, geoms: Any, *args: Any, **kw: Any) -> None:
+            xtisimata.append(len(geoms))
+            super().__init__(geoms, *args, **kw)
+
+        def query(self, *args: Any, **kw: Any) -> Any:
+            ap = super().query(*args, **kw)
+            if np.ndim(ap) == 2:
+                erotimata.append(ap.shape[1])
+            return ap
+
+    monkeypatch.setattr(ou.shapely, "STRtree", Metritis)
+    orio = 2_000
+    em = ou.etoimasia(empodia)
+    anafora = ou.anoixta_plagia(em, simeia, megista_zeygi=orio)
+    assert max(erotimata) <= 4 * orio  # χωρίς το φράγμα: όλες οι ακτίνες της ζώνης μαζί
+    tri = np.concatenate([_trigona((3.0 * i + 2.1, 0.5, 0.2, 3.0 * i + 2.9, 1.5, 0.2))[[1, 7]] for i in range(5)])
+    proto = ou.plagio_klasma(em, tri)
+    meta = len(xtisimata)
+    # όπως το _ouranos: ένα στοιχείο τη φορά, ίδια εμπόδια ⇒ κανένα νέο δέντρο
+    assert (ou.plagio_klasma(em, tri) == proto).all()
+    assert (ou.anoixta_plagia(em, simeia, megista_zeygi=orio) == anafora).all()
+    assert len(xtisimata) == meta
+    assert (proto == ou.plagio_klasma(empodia, tri)).all()  # ίδιο αποτέλεσμα και χωρίς έτοιμα εμπόδια
+    assert ou.etoimasia(em) is em
+
+
 def test_anoixta_plagia_lathos_oria() -> None:
     simeia = np.asarray([[2.0, 2.0, 0.2]])
     with pytest.raises(ValueError):

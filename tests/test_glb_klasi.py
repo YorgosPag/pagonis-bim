@@ -355,6 +355,7 @@ def test_goneis_kai_leitourgia_koufomaton(tmp_path: Path) -> None:
         "onoma": "ΚΟΥΦΩΜΑ_1",
         "tag": "Π1.01",
         "operationType": "DOUBLE_PANEL_VERTICAL",
+        "goneas": None,
         "meri": sorted([g["fyllo"], g["tzami"]]),
         "glb": ["montelo_3d_01.glb"],
     }
@@ -388,3 +389,35 @@ def test_leitourgia_apo_stoixeio_i_typo() -> None:
     p3 = ifcopenshell.api.run("root.create_entity", f, ifc_class="IfcDoor", name="Π3")
     t = ifcopenshell.api.run("root.create_entity", f, ifc_class="IfcWall", name="Τ")
     assert [leitourgia(x) for x in (p1, p2, p3, t)] == ["SINGLE_SWING_LEFT", "SLIDING_TO_LEFT", None, None]
+
+
+def test_goneis_grafoun_ton_gonea_tous_alysida_rolou(tmp_path: Path) -> None:
+    """#439: φυλλαράκι → κόμβος κουρτίνας → ρολό· ο κόμβος (χωρίς γεωμετρία) γράφει `goneas` = ρολό, ώστε η σελίδα να
+    βρίσκει όλη την αλυσίδα. Το ρολό (στον όροφο) έχει `goneas` null."""
+    f = ifcopenshell.api.project.create_file(version="IFC4")
+    proj = ifcopenshell.api.run("root.create_entity", f, ifc_class="IfcProject", name="Δ")
+    st = ifcopenshell.api.run("root.create_entity", f, ifc_class="IfcBuildingStorey", name="01")
+    ifcopenshell.api.run("aggregate.assign_object", f, products=[st], relating_object=proj)
+    rolo = ifcopenshell.api.run("root.create_entity", f, ifc_class="IfcShadingDevice", name="Ρ1")
+    rolo.PredefinedType = "SHUTTER"
+    ifcopenshell.api.run("spatial.assign_container", f, products=[rolo], relating_structure=st)
+    komvos = ifcopenshell.api.run("root.create_entity", f, ifc_class="IfcShadingDevice", name="Κουρτίνα Ρ1")
+    komvos.PredefinedType, komvos.ObjectType = "USERDEFINED", "ΚΟΥΡΤΙΝΑ"
+    kouti = ifcopenshell.api.run("root.create_entity", f, ifc_class="IfcShadingDevice", name="ΚΟΥΤΙ_1")
+    ifcopenshell.api.run("aggregate.assign_object", f, products=[komvos, kouti], relating_object=rolo)
+    fylla = [ifcopenshell.api.run("root.create_entity", f, ifc_class="IfcMember", name=f"Φ{i}") for i in range(2)]
+    ifcopenshell.api.run("aggregate.assign_object", f, products=fylla, relating_object=komvos)
+    ifc = tmp_path / "r.ifc"
+    f.write(str(ifc))
+    d = tmp_path / "glb"
+    d.mkdir()
+    (d / "montelo_3d_01.glb").write_bytes(_glb([{"gid": x.GlobalId} for x in [*fylla, kouti]]))
+    (d / "montelo_3d_index.json").write_text(json.dumps({"v": 1, "orofoi": [{"id": "01"}]}), encoding="utf-8")
+    a = emploutise(d, ifc, tmp_path / "exo")
+    goneis = {g["gid"]: g for g in a.anafora["goneis"]}
+    assert goneis[komvos.GlobalId]["goneas"] == rolo.GlobalId
+    assert goneis[komvos.GlobalId]["meri"] == sorted(x.GlobalId for x in fylla)
+    assert goneis[rolo.GlobalId]["goneas"] is None and goneis[rolo.GlobalId]["meri"] == [kouti.GlobalId]
+    assert [x["goneas"] for x in _features(tmp_path / "exo" / "montelo_3d_01.glb")] == [komvos.GlobalId] * 2 + [
+        rolo.GlobalId
+    ]

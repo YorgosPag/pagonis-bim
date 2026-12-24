@@ -13,7 +13,9 @@ GlobalId που δεν υπάρχει στο IFC → null στα τρία πεδ
 Γονείς χωρίς γεωμετρία (ΚΟΥΦ-GLB-01): τα «σύνολα» του `c4d_se_ifc.py` (IfcWindow / IfcDoor / IfcStair που μαζεύουν
 μέρη, χωρίς δικό τους Body) δεν βγαίνουν ως feature. Για κάθε γονέα που έχει μέρη σε κάποιο GLB, το index
 (`montelo_3d_index.json` / `.js`, κλειδί `goneis`) και η αναφορά γράφουν `{gid, ifc, onoma, tag, operationType,
-meri, glb}`: ο γονέας ως μονάδα, χωρίς γεωμετρία. `operationType` = `OperationType` (IfcDoor) / `PartitioningType`
+goneas, meri, glb}`: ο γονέας ως μονάδα, χωρίς γεωμετρία. `goneas` = ο δικός του γονέας στο IfcRelAggregates (μη
+χωρικός, όπως στα features), αλλιώς null (#439): έτσι η σελίδα βλέπει όλη την αλυσίδα, π.χ. φυλλαράκι → κόμβος
+κουρτίνας → ρολό. `operationType` = `OperationType` (IfcDoor) / `PartitioningType`
 (IfcWindow) του γονέα ή του τύπου του, όπως είναι στο IFC, αλλιώς null· ίδιο όνομα με το `glb-arthroseis`
 (ΚΙΝ-01-Α), που το γράφει μόνο στα features. Η ρίζα του GLB δεν αλλάζει.
 
@@ -106,14 +108,19 @@ def _xoriko(e: Any) -> bool:
     return any(e.is_a(k) for k in _XORIKA)
 
 
+def _goneas(e: Any) -> str | None:
+    """GlobalId του γονέα στο IfcRelAggregates, αν δεν είναι χωρικό στοιχείο· αλλιώς None."""
+    g = ifcopenshell.util.element.get_aggregate(e)
+    return g.GlobalId if g is not None and not _xoriko(g) else None
+
+
 def pliroforia(model: Any) -> dict[str, Pliroforia]:
     """GlobalId → (κλάση, τύπος, GlobalId γονέα ή None) για κάθε IfcProduct του μοντέλου."""
     apo: dict[str, Pliroforia] = {}
     for e in model.by_type("IfcProduct"):
         t = ifcopenshell.util.element.get_type(e)
         typos = (t.Name if t is not None else None) or getattr(e, "ObjectType", None) or ""
-        g = ifcopenshell.util.element.get_aggregate(e)
-        goneas = g.GlobalId if g is not None and not _xoriko(g) else None
+        goneas = _goneas(e)
         # ακριβώς όπως ο παραγωγός (vendor/claude_bim/ifc_se_montelo3d.py): και το NOTDEFINED γράφεται
         pre = getattr(e, "PredefinedType", None)
         klasi = e.is_a() + ("." + pre if pre else "")
@@ -142,6 +149,7 @@ def _goneas_eggrafi(e: Any) -> dict[str, Any]:
         "onoma": getattr(e, "Name", None),
         "tag": getattr(e, "Tag", None),
         "operationType": leitourgia(e),
+        "goneas": _goneas(e),
         "meri": [],
         "glb": [],
     }

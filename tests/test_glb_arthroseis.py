@@ -131,6 +131,8 @@ def _fakelos(tmp: Path, g: dict[str, str]) -> Path:
     d = tmp / "glb"
     d.mkdir()
     (d / "montelo_3d_0.glb").write_bytes(_glb([{"n": k, "gid": v} for k, v in g.items()] + [{"n": "χ"}]))
+    index = {"orofoi": [{"id": "0"}], "goneis": [{"gid": "Γ"}], "koufomata": [{"gid": "Κ"}]}
+    (d / "montelo_3d_index.json").write_text(json.dumps(index), encoding="utf-8")
     return d
 
 
@@ -186,6 +188,10 @@ def test_arthroseis(tmp_path: Path) -> None:
         {"gid": g["lathos"], "onoma": "Λάθος", "provlima": "LowerLimit: 3 τιμές για 2 αρθρώσεις"}
     ]
     assert a.anafora["pigi_ifc"]["sha256"]
+    # γονείς / κουφώματα του glb-klasi μένουν, το GLB παίρνει νέο sha256
+    idx = json.loads((tmp_path / "exo" / "montelo_3d_index.json").read_text(encoding="utf-8"))
+    assert idx["goneis"] == [{"gid": "Γ"}] and idx["koufomata"] == [{"gid": "Κ"}]
+    assert idx["orofoi"][0]["sha256"] and idx["pigi"]["sha256"] == a.anafora["pigi_ifc"]["sha256"]
 
 
 def test_dyo_arthroseis_se_thesi_kai_mm(tmp_path: Path) -> None:

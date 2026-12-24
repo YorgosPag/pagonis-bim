@@ -207,7 +207,12 @@ def efarmose(eisodos: Path, ifc: Path, exodos: Path) -> Apotelesma:
         grammena += [exodos / p.name, pj]
         nea[p.name] = (len(neo), sha)
         ana.append({"arxeio": p.name, "features_me": n, "sha256_prin": _k._sha(palio), "sha256_meta": sha})
-    grammena += _k._index(eisodos, exodos, nea, _k._sha(ifc_bytes))
+    # το βήμα τρέχει πάνω στην έξοδο του glb-klasi: γονείς και κουφώματα του index μένουν όπως είναι
+    pi = eisodos / _k.INDEX_JSON
+    idx = json.loads(pi.read_text(encoding="utf-8")) if pi.is_file() else {}
+    grammena += _k._index(
+        eisodos, exodos, nea, _k._sha(ifc_bytes), list(idx.get("goneis") or []), list(idx.get("koufomata") or [])
+    )
     skip = {p.name for p in glb} | {f"montelo_3d_{_k._GLB.match(p.name)['fk']}.js" for p in glb}  # type: ignore[index]
     skip |= {_k.INDEX_JSON, _k.INDEX_JS, ANAFORA}
     for p in sorted(eisodos.iterdir()):

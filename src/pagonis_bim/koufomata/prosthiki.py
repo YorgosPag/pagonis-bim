@@ -51,6 +51,9 @@ from .opes import KLASEIS, einai_koufoma
 # κόψιμο· κούφωμα πιο μακριά από 5 εκ. έξω από την παρειά τοίχου δεν θεωρείται ότι ανήκει σε αυτόν.
 PERITHORIO_XIL = 10.0
 ANOXI_FOREA_XIL = 50.0
+# ΠΑΡ-01, χωρίς πηγή (τιμή του #368): το πάχος του τοίχου για την οπή μετριέται στις κορυφές του που απέχουν ως
+# 30 εκ. πέρα από κάθε άκρη του κουφώματος, κατά μήκος του τοίχου (ώστε να μη μετρά πάχος από άλλο σκέλος του)
+ZONI_PAXOUS_XIL = 300.0
 FOREIS = ("IfcWall",)
 ANAFORA = ".koufomata_prosthiki.json"
 _NS = uuid.UUID("3b8f6c1e-2d47-4a9b-8c55-6e0f1a2b0368")  # σταθερός χώρος ονομάτων GlobalId (#368)
@@ -174,7 +177,8 @@ def _opi(f: Any, ctx: Any, kouf: Any, kV: Pinakas, t: _Toixos, perithorio: float
     s = kV[:, :2] @ t.u
     tk = kV[:, :2] @ t.n
     s0, s1 = float(s.min()), float(s.max())
-    kontinoi = t.V[np.abs((t.V[:, :2] @ t.u) - (s0 + s1) / 2.0) <= (s1 - s0) / 2.0 + 0.3]
+    zoni = ZONI_PAXOUS_XIL / 1000.0
+    kontinoi = t.V[np.abs((t.V[:, :2] @ t.u) - (s0 + s1) / 2.0) <= (s1 - s0) / 2.0 + zoni]
     tw = (kontinoi if len(kontinoi) else t.V)[:, :2] @ t.n
     t0 = min(float(tw.min()), float(tk.min())) - perithorio
     t1 = max(float(tw.max()), float(tk.max())) + perithorio
@@ -342,13 +346,14 @@ def _neo(f: Any, rythm: Any, toixoi: list[_Toixos], gr: dict[str, Any], anoxi: f
     tt = _foreas(stin_orofo, xy, None, anoxi)
     if tt is None:
         raise ValueError(f"κανένας τοίχος του ορόφου {gr['orofos']!r} στο ({xy[0]:g}, {xy[1]:g})")
+    # z: κάτω πλευρά, ΣΧΕΤΙΚΗ με τη στάθμη του ορόφου (όπως στα docs)· χωρίς z, ίδιο ύψος από τη στάθμη με το πρότυπο
+    mon_z = ifcopenshell.util.unit.calculate_unit_scale(f)
+    z_ne = float(ifcopenshell.util.placement.get_storey_elevation(orofos)) * mon_z
     if gr.get("z") is not None:
-        z_neo = float(gr["z"])
+        z_neo = z_ne + float(gr["z"])
     else:
-        z_pr = float(ifcopenshell.util.placement.get_storey_elevation(_el.get_container(pr) or orofos))
-        z_ne = float(ifcopenshell.util.placement.get_storey_elevation(orofos))
-        mon = ifcopenshell.util.unit.calculate_unit_scale(f)
-        z_neo = z0 + (z_ne - z_pr) * mon
+        z_pr = float(ifcopenshell.util.placement.get_storey_elevation(_el.get_container(pr) or orofos)) * mon_z
+        z_neo = z0 + (z_ne - z_pr)
     kentro = float(xy @ tt.u) * tt.u + (tt.mesi + ektos_axona) * tt.n
 
     sx = float(gr["platos"]) / platos_p if gr.get("platos") else 1.0

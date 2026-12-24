@@ -165,5 +165,9 @@
  "kathreftis_pachos_mm": {
   "timi": 10,
   "pigi": "χωρίς πηγή· σχηματικό"
+ },
+ "arthrosi_leitourgia": {
+  "timi": "ANELKYSTIRAS",
+  "pigi": "χωρίς πηγή: ετικέτα του PAGONIS_Arthrosi.Mode για τον θάλαμο (ΚΙΝ-06, #435· docs/psets/PAGONIS_Arthrosi.md)"
  }
 }

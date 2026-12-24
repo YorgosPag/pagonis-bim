@@ -11,6 +11,8 @@ IfcShadingDevice ή έχει το σύνολο `PAGONIS_Arthrosi`:
   άνοιγμα γύρω από άξονα (`ANOIGMA_PORTAS` / `ANOIGMA_PARATHYROU`)· αλλιώς λείπει. Το IFC το γράφει η `koufomata-fora`.
 - `arth` = λίστα αρθρώσεων από το `PAGONIS_Arthrosi`, μία εγγραφή ανά άρθρωση· άξονες σε κόσμο του 3D (μέτρα), όρια
   IfcLengthMeasure σε μέτρα. Ασυνεπές σύνολο ⇒ δεν γράφεται και μπαίνει στα `provlimata` της αναφοράς.
+  `Stops` (ΚΙΝ-06, #435: στάσεις ανελκυστήρα) = λίστα σταθμών Z του κόσμου του IFC ⇒ στάθμες Y του 3D σε μέτρα· δεν
+  μοιράζεται ανά άρθρωση: όλη η λίστα πάει σε κάθε άρθρωση (όπως τη διαβάζει το `staseisApoArth` του `anelkystiras.js`).
   Κληρονομιά (#428): στοιχείο χωρίς δικό του `PAGONIS_Arthrosi` παίρνει το `arth` του πλησιέστερου προγόνου
   (IfcRelAggregates προς τα πάνω) που το έχει, μόνο αν ο πρόγονος είναι κλάσης `klironomia` (προεπιλογή
   IfcShadingDevice: τα φυλλαράκια κάτω από τον κόμβο κουρτίνας του ρολού). Η αναζήτηση σταματά σε κούφωμα
@@ -40,6 +42,7 @@ from ..glb_klasi import emploutismos as _k
 
 ANAFORA = "glb_arthroseis.json"
 PSET = "PAGONIS_Arthrosi"
+STOPS = "Stops"  # στάσεις ανελκυστήρα (ΚΙΝ-06, #435)
 PEDIA = ["operationType", "plaisio", "arth", "fora"]
 # Ανοιγόμενο φύλλο (ίδιος κανόνας με το `einaiFyllo` του fylla_ifc.js του pagonis-elegxoi)· παράμετρος `fyllo`.
 FYLLO = r"^ΑΝΟΙΓΟΜΕΝΟ_ΦΥΛΛΟ(_|\.|$)"
@@ -214,6 +217,10 @@ def _arth(e: Any, k: float, g: float = 1.0) -> tuple[list[dict[str, Any]] | None
 
     lista: list[dict[str, Any]] = [{} for _ in range(n)]
     for onoma, times in idiotites.items():
+        if onoma == STOPS:  # ολόκληρη η λίστα σε κάθε άρθρωση· Z κόσμου (ήδη σε μέτρα) = Y του 3D
+            for d in lista:
+                d[onoma] = [round(float(x), 6) for x in times]
+            continue
         dianysma = onoma in ("AxisLocation", "AxisDirection")
         bima = 3 if dianysma else 1
         if len(times) == bima:

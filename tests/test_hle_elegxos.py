@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 import ifcopenshell
+import ifcopenshell.api.aggregate
 import ifcopenshell.api.group
 import ifcopenshell.api.project
 import ifcopenshell.api.root
@@ -55,15 +56,50 @@ def _kodikoi(d: dict[str, Any]) -> list[str]:
 
 def test_ola_kala_ektos_prizas_sto_domatio_2() -> None:
     d = elegxos(_montelo())
-    assert _kodikoi(d) == ["HLE-ELLEIPSI"]  # το Α1-02 δεν έχει πρίζα
-    assert d["sfalmata"] == 1
+    # το Α1-02 δεν έχει πρίζα (προειδοποίηση, χωρίς πηγή)· ο πίνακας δεν έχει ΔΔΡ (προειδοποίηση)
+    assert _kodikoi(d) == ["HLE-DDR", "HLE-ELLEIPSI"]
+    assert d["sfalmata"] == 0
+    assert d["proeidopoiiseis"] == 2
     assert d["stoixeia"] == {"IfcElectricDistributionBoard": 1, "IfcLightFixture": 2, "IfcOutlet": 1}
     assert d["akinita"][0]["pinakes"] == 1
 
 
 def test_elaxisto_parametros_xoris_sfalma() -> None:
     d = elegxos(_montelo(), Parametroi(elaxista_ana_domatio={"IfcLightFixture": 1}))
-    assert d["evrimata"] == []
+    assert d["sfalmata"] == 0
+    assert "HLE-ELLEIPSI" not in _kodikoi(d)
+
+
+def test_elleipsi_proeidopoiisi_xoris_rhti_timi() -> None:
+    """HLE-ELLEIPSI: ελάχιστο «χωρίς πηγή» (η προεπιλογή) ⇒ προειδοποίηση, όχι σφάλμα."""
+    d = elegxos(_montelo())
+    evrima = next(e for e in d["evrimata"] if e["kodikos"] == "HLE-ELLEIPSI")
+    assert evrima["varytita"] == "proeidopoiisi"
+
+
+def test_elleipsi_sfalma_me_rhti_timi_meletiti() -> None:
+    """HLE-ELLEIPSI: ρητή τιμή του μελετητή (elaxista_me_pigi, π.χ. --elaxisto) ⇒ σφάλμα."""
+    p = Parametroi(elaxista_ana_domatio={"IfcOutlet": 1}, elaxista_me_pigi=frozenset({"IfcOutlet"}))
+    d = elegxos(_montelo(), p)
+    evrima = next(e for e in d["evrimata"] if e["kodikos"] == "HLE-ELLEIPSI")
+    assert evrima["varytita"] == "sfalma"
+    assert d["sfalmata"] == 1
+
+
+def test_ddr_proeidopoiisi_xoris_prostasia() -> None:
+    d = elegxos(_montelo())
+    evrima = next(e for e in d["evrimata"] if e["kodikos"] == "HLE-DDR")
+    assert evrima["varytita"] == "proeidopoiisi"
+
+
+def test_ddr_xoris_eyrima_otan_yparxei_prostasia() -> None:
+    f = _montelo()
+    pinakas = f.by_type("IfcElectricDistributionBoard")[0]
+    ddr = ifcopenshell.api.root.create_entity(f, ifc_class="IfcProtectiveDevice", name="ΔΔΡ")
+    ddr.PredefinedType = "RESIDUALCURRENTCIRCUITBREAKER"
+    ifcopenshell.api.aggregate.assign_object(f, products=[ddr], relating_object=pinakas)
+    d = elegxos(f)
+    assert "HLE-DDR" not in _kodikoi(d)
 
 
 def test_xoris_pinaka() -> None:
@@ -98,12 +134,14 @@ def test_entoli_anafora_sha256_kai_prostasies(tmp_path: Path) -> None:
     _montelo().write(str(ifc))
     prin = hashlib.sha256(ifc.read_bytes()).hexdigest()
     out = tmp_path / "a.json"
-    assert main(["hle-elegxos", str(ifc), "--anafora", str(out)]) == 1
+    assert main(["hle-elegxos", str(ifc), "--anafora", str(out)]) == 0  # χωρίς πηγή ⇒ μόνο προειδοποιήσεις
     d = json.loads(out.read_text(encoding="utf-8"))
     assert d["pigi_ifc"]["sha256"] == prin == hashlib.sha256(ifc.read_bytes()).hexdigest()
     assert d["parametroi"]["pigi"].startswith("χωρίς πηγή")
+    assert d["parametroi"]["pigi_ddr"].startswith("ΥΑ Φ.Α΄50/12081/642/2006")
     assert main(["hle-elegxos", str(ifc), "--anafora", str(out)]) == 2  # δεν αντικαθιστά
     assert main(["hle-elegxos", str(ifc), "--anafora", str(out), "--force", "--elaxisto", "IfcOutlet=0"]) == 0
+    assert main(["hle-elegxos", str(ifc), "--anafora", str(out), "--force", "--elaxisto", "IfcOutlet=5"]) == 1
     assert main(["hle-elegxos", str(ifc), "--anafora", str(ifc), "--force"]) == 2
     assert main(["hle-elegxos", str(tmp_path / "x.ifc")]) == 2
-    assert elegxos_arxeiou(ifc)["sfalmata"] == 1
+    assert elegxos_arxeiou(ifc)["sfalmata"] == 0

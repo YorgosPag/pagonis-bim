@@ -7,16 +7,22 @@
 Ευρήματα:
 
 * HLE-PINAKAS (σφάλμα): κανένας ``IfcElectricDistributionBoard`` στο κτίριο·
-* HLE-ELLEIPSI (σφάλμα): δωμάτιο (``IfcSpace`` «ΔΩΜΑΤΙΟ») με λιγότερα στοιχεία από το ελάχιστο ``elaxista_ana_domatio``·
+* HLE-ELLEIPSI: δωμάτιο (``IfcSpace`` «ΔΩΜΑΤΙΟ») με λιγότερα στοιχεία από το ελάχιστο ``elaxista_ana_domatio``·
+  **προειδοποίηση** όσο το ελάχιστο είναι η προεπιλογή «χωρίς πηγή»· **σφάλμα** μόνο όταν ο μελετητής έχει δώσει ρητή
+  τιμή για την κλάση (``--elaxisto`` / ``elaxista_me_pigi``)·
+* HLE-DDR (προειδοποίηση): πίνακας (``IfcElectricDistributionBoard``) χωρίς ``IfcProtectiveDevice`` τύπου
+  ``RESIDUALCURRENTCIRCUITBREAKER`` ή ``RESIDUALCURRENTSWITCH`` στα συστατικά του (``IfcRelAggregates``)· πηγή:
+  ΥΑ Φ.Α΄50/12081/642/2006 (ΦΕΚ Β΄1222/2006) άρθρο 1, όπως ισχύει·
 * HLE-PINAKAS-AKINITO (προειδοποίηση): ακίνητο (``IfcZone``) χωρίς πίνακα σε κανένα από τα δωμάτιά του·
 * HLE-XOROS (προειδοποίηση): στοιχείο χωρίς ``IfcSpace`` (μόνο όροφο)· δεν αντιστοιχίζεται σε διαμέρισμα·
 * HLE-SXESEIS (προειδοποίηση): κανένα στοιχείο δεν έχει χώρο· οι έλεγχοι ανά δωμάτιο δεν γίνονται (λείπει η χωρική
   ένταξη στο IFC, θέμα της γεννήτριας του μοντέλου)·
 * HLE-KYKLOMA (προειδοποίηση): φωτιστικό, πρίζα ή διακόπτης σε κανένα ``IfcDistributionSystem`` / κύκλωμα.
 
-Όλες οι τιμές είναι παράμετροι (ΠΑΡ-01) «χωρίς πηγή»: τα ΕΛΟΤ HD 384 / ΕΛΟΤ ΕΝ 60364 είναι επί πληρωμής (μόνο
-παραπομπή, ΠΗΓ-01) και δεν υπάρχει δωρεάν ΦΕΚ / ΤΕΕ με αριθμητικά ελάχιστα. Τα όρια τα ορίζει ο συντονιστής ή ο
-μελετητής· εδώ μπαίνουν ως προεπιλογή που αλλάζει με όρισμα. Ίδιο IFC και ίδιες παράμετροι ⇒ ίδιο αποτέλεσμα.
+Τα ελάχιστα ανά δωμάτιο είναι παράμετρος (ΠΑΡ-01) «χωρίς πηγή» ως προεπιλογή: τα ΕΛΟΤ HD 384 / ΕΛΟΤ ΕΝ 60364 είναι
+επί πληρωμής (μόνο παραπομπή, ΠΗΓ-01) και δεν υπάρχει δωρεάν ΦΕΚ / ΤΕΕ με αριθμητικά ελάχιστα· τα όρια τα ορίζει ο
+συντονιστής ή ο μελετητής, οπότε γίνονται σφάλμα. Το HLE-DDR έχει δική του πηγή (ΦΕΚ, βλ. πάνω). Ίδιο IFC και ίδιες
+παράμετροι ⇒ ίδιο αποτέλεσμα.
 """
 
 from __future__ import annotations
@@ -42,7 +48,9 @@ KLASEIS = (
     "IfcElectricAppliance",
 )
 PIGI = "χωρίς πηγή (ελάχιστα ανά δωμάτιο: επιλογή γραφείου μέχρι να ορίσει ο μελετητής, ΗΛΕ-01 #373)"
-SFALMATA = ("HLE-PINAKAS", "HLE-ELLEIPSI")
+PIGI_DDR = "ΥΑ Φ.Α΄50/12081/642/2006 (ΦΕΚ Β΄1222/2006) άρθρο 1, όπως ισχύει μετά την 130414/2019 (ΦΕΚ Β΄4825/2019)"
+SFALMATA = ("HLE-PINAKAS",)
+DDR_PREDEFINEDTYPES = ("RESIDUALCURRENTCIRCUITBREAKER", "RESIDUALCURRENTSWITCH")
 
 
 @dataclass(frozen=True)
@@ -50,6 +58,9 @@ class Parametroi:
     klaseis: tuple[str, ...] = KLASEIS
     elaxista_ana_domatio: dict[str, int] = field(default_factory=lambda: {"IfcLightFixture": 1, "IfcOutlet": 1})
     klaseis_kykloma: tuple[str, ...] = ("IfcLightFixture", "IfcOutlet", "IfcSwitchingDevice")
+    elaxista_me_pigi: frozenset[str] = field(default_factory=frozenset)
+    """Κλάσεις των οποίων το ελάχιστο έδωσε ρητά ο μελετητής (π.χ. ``--elaxisto``): HLE-ELLEIPSI ⇒ σφάλμα γι' αυτές,
+    αλλιώς προειδοποίηση (η προεπιλογή είναι «χωρίς πηγή»)."""
 
 
 def _xoros(el: Any) -> Any | None:
@@ -74,10 +85,20 @@ def _se_kykloma(el: Any) -> bool:
     )
 
 
-def _evrima(kodikos: str, el: Any | None, keimeno: str) -> dict[str, Any]:
+def _exei_ddr(pinakas: Any) -> bool:
+    """True αν ο πίνακας έχει ως συστατικό (``IfcRelAggregates``) διάταξη διαφορικού ρεύματος."""
+    for rel in getattr(pinakas, "IsDecomposedBy", ()) or ():
+        for sub in rel.RelatedObjects:
+            typos = str(getattr(sub, "PredefinedType", "")).upper()
+            if sub.is_a("IfcProtectiveDevice") and typos in DDR_PREDEFINEDTYPES:
+                return True
+    return False
+
+
+def _evrima(kodikos: str, el: Any | None, keimeno: str, *, varytita: str | None = None) -> dict[str, Any]:
     return {
         "kodikos": kodikos,
-        "varytita": "sfalma" if kodikos in SFALMATA else "proeidopoiisi",
+        "varytita": varytita or ("sfalma" if kodikos in SFALMATA else "proeidopoiisi"),
         "global_id": str(el.GlobalId) if el is not None else None,
         "keimeno": keimeno,
     }
@@ -118,6 +139,9 @@ def elegxos(f: Any, p: Parametroi | None = None) -> dict[str, Any]:
     for e in lista:
         if any(e.is_a(k) for k in p.klaseis_kykloma) and not _se_kykloma(e):
             ev.append(_evrima("HLE-KYKLOMA", e, f"{e.is_a()} «{e.Name}» σε κανένα IfcDistributionSystem / κύκλωμα"))
+    for e in lista:
+        if e.is_a("IfcElectricDistributionBoard") and not _exei_ddr(e):
+            ev.append(_evrima("HLE-DDR", e, f"πίνακας «{e.Name}» χωρίς διάταξη διαφορικού ρεύματος ({PIGI_DDR})"))
     domatia = sorted((s for s in f.by_type("IfcSpace") if einai_domatio(s)), key=lambda s: str(s.GlobalId))
     domatia_anafora: list[dict[str, Any]] = []
     akinita: dict[str, dict[str, Any]] = {}
@@ -138,7 +162,10 @@ def elegxos(f: Any, p: Parametroi | None = None) -> dict[str, Any]:
             for k, elax in sorted(p.elaxista_ana_domatio.items()):
                 n = sum(1 for e in mesa if e.is_a(k))
                 if n < elax:
-                    ev.append(_evrima("HLE-ELLEIPSI", d, f"δωμάτιο «{d.Name}»: {n} × {k}, ελάχιστο {elax}"))
+                    varytita = "sfalma" if k in p.elaxista_me_pigi else "proeidopoiisi"
+                    ev.append(
+                        _evrima("HLE-ELLEIPSI", d, f"δωμάτιο «{d.Name}»: {n} × {k}, ελάχιστο {elax}", varytita=varytita)
+                    )
     for ak, a in sorted(akinita.items()):
         a["pinakes"] = ana_akinito_pinakes.get(ak, 0)
         if ak != "(χωρίς ακίνητο)" and a["pinakes"] == 0 and me_xoro:
@@ -167,8 +194,10 @@ def elegxos_arxeiou(arxeio: Path, p: Parametroi | None = None) -> dict[str, Any]
         "parametroi": {
             "klaseis": list(p.klaseis),
             "elaxista_ana_domatio": dict(sorted(p.elaxista_ana_domatio.items())),
+            "elaxista_me_pigi": sorted(p.elaxista_me_pigi),
             "klaseis_kykloma": list(p.klaseis_kykloma),
             "pigi": PIGI,
+            "pigi_ddr": PIGI_DDR,
         },
         **elegxos(f, p),
     }

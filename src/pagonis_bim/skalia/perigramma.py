@@ -64,4 +64,11 @@ def diavase_perigramma(arxeio: Path, stroma: str, monada: str = "m") -> Perigram
         raise ValueError(
             f"στο στρώμα {stroma!r} βρέθηκαν {len(kleistes)} κλειστές πολυγραμμές (χρειάζεται ακριβώς μία)"
         )
-    return apo_simeia([(p[0], p[1]) for p in kleistes[0].get_points("xy")], monada)
+    simeia = list(kleistes[0].get_points("xyb"))
+    if any(abs(p[2]) > 0 for p in simeia):
+        # το get_points("xy") αγνοεί τα τόξα (bulge): το πολύγωνο θα έβγαινε λάθος χωρίς μήνυμα (#366)
+        raise ValueError(
+            f"η πολυγραμμή του στρώματος {stroma!r} έχει τόξα· δεν υποστηρίζεται, "
+            "σχεδίασε το περίγραμμα με ευθύγραμμα τμήματα"
+        )
+    return apo_simeia([(p[0], p[1]) for p in simeia], monada)

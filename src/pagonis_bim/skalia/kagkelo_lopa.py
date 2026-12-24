@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import math
 
-from .kagkelo import PLEURES, Stylos, kagkelo
+from .kagkelo import PLEURES, Stylos, fora_pros, kagkelo
 from .kanonismos import KANONES, Kanones
 from .lopa_gamma import DiataxiGammaLopa
 
@@ -31,7 +31,13 @@ def kagkelo_lopa(
         raise ValueError("platos_stylou πρέπει να είναι θετικό")
     skelos_1 = [p for p in d.patimata if p.arithmos <= d.a]
     skelos_2 = [p for p in d.patimata if p.arithmos > d.a + d.n_lopa]
-    apotelesma = kagkelo(skelos_1, pleures=pleures, kathe=kathe, platos_stylou=platos_stylou, kanones=kanones)
+    lopa = [p for p in d.patimata if d.a < p.arithmos <= d.a + d.n_lopa]
+    # σκέλος με ένα πάτημα (a = 1 ή b = 1, το επιτρέπει η λύση): φορά κάθετη στην κοινή ακμή με τα λοξά (#366)
+    fora_1 = fora_pros(skelos_1[-1], lopa[0]) if len(skelos_1) == 1 and lopa else None
+    fora_2 = fora_pros(lopa[-1], skelos_2[0]) if len(skelos_2) == 1 and lopa else None
+    apotelesma = kagkelo(
+        skelos_1, pleures=pleures, kathe=kathe, platos_stylou=platos_stylou, kanones=kanones, fora=fora_1
+    )
     cx, cy = d.kentro
     for akt in d.aktines:
         platos = akt.mikos - d.r_esoteriko
@@ -53,5 +59,7 @@ def kagkelo_lopa(
                     "epano" if epano else "plai",
                 )
             )
-    apotelesma += kagkelo(skelos_2, pleures=pleures, kathe=kathe, platos_stylou=platos_stylou, kanones=kanones)
+    apotelesma += kagkelo(
+        skelos_2, pleures=pleures, kathe=kathe, platos_stylou=platos_stylou, kanones=kanones, fora=fora_2
+    )
     return apotelesma

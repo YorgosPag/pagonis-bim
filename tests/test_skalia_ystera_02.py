@@ -1,0 +1,116 @@
+"""ΕΛΕΓΧΟΣ-ΥΣΤΕΡΑ-02 (#366), ευρήματα 1–4: σκάλες και κάγκελα (συνθετικά δεδομένα)."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import ezdxf
+import pytest
+from shapely.geometry import Point, Polygon
+
+from pagonis_bim.cli import main
+from pagonis_bim.skalia import apo_simeia, kagkelo, lyse_gamma
+from pagonis_bim.skalia.kagkelo import Stylos
+from pagonis_bim.skalia.kagkelo_lopa import kagkelo_lopa
+from pagonis_bim.skalia.lopa_gamma import lyse_gamma_lopa
+from pagonis_bim.skalia.perigramma import diavase_perigramma
+from pagonis_bim.skalia.topothetisi import Patima
+
+GAMMA = [(0.0, 0.0), (4.0, 0.0), (4.0, 0.9), (0.9, 0.9), (0.9, 3.0), (0.0, 3.0)]
+GAMMA_K2_2 = [(0.0, 0.0), (4.5, 0.0), (4.5, 0.9), (0.9, 0.9), (0.9, 1.2), (0.0, 1.2)]  # λύση με k2 = 2
+GAMMA_A_1 = [(0.0, 0.0), (1.4, 0.0), (1.4, 0.9), (0.9, 0.9), (0.9, 3.5), (0.0, 3.5)]  # 5 λοξά ⇒ a = 1
+
+
+def _dxf(arxeio: Path, simeia: list[tuple[float, float, float]]) -> None:
+    doc = ezdxf.new()
+    doc.layers.add("SKALA")
+    doc.modelspace().add_lwpolyline(simeia, format="xyb", close=True, dxfattribs={"layer": "SKALA"})
+    doc.saveas(str(arxeio))
+
+
+# 1. πατήματα εκτός περιγράμματος ⇒ σφάλμα, όχι μόνο ⚠ με κωδικό 0
+
+
+def test_1_patimata_ektos_perigrammatos_einai_sfalma(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    src, an, pr = tmp_path / "t.dxf", tmp_path / "a.json", tmp_path / "p.dxf"
+    _dxf(src, [(0, 0, 0), (5.0, 0, 0), (5.0, 1.0, 0), (0, 1.3, 0)])  # τραπέζιο: μη ορθογώνιο
+    base = ["skalia-diataxi", "--ypsos", "2.97", "--dxf", str(src), "--stroma", "SKALA"]
+    assert main([*base, "--anafora", str(an), "--dxf-protasi", str(pr)]) == 1
+    assert "εκτός του περιγράμματος" in capsys.readouterr().out
+    assert any(p["ektos_m2"] > 0 for p in json.loads(an.read_text(encoding="utf-8"))["patimata"])
+    assert not pr.exists()  # καμία πρόταση με σκαλιά έξω από το περίγραμμα
+    assert main([*base, "--dexou-ektos", "--dxf-protasi", str(pr)]) == 0  # ρητή επιλογή του μηχανικού
+    assert pr.exists()
+
+
+# 2. περίγραμμα με τόξα (bulge) ⇒ ρητό σφάλμα, όχι σιωπηλά λάθος πολύγωνο
+
+
+def test_2_perigramma_me_toxa_aporriptetai(tmp_path: Path) -> None:
+    src = tmp_path / "t.dxf"
+    _dxf(src, [(0, 0, 0), (4.0, 0, 0.4), (4.0, 1.0, 0), (0, 1.0, 0)])
+    with pytest.raises(ValueError, match="τόξ"):
+        diavase_perigramma(src, "SKALA")
+    assert main(["skalia-diataxi", "--ypsos", "2.97", "--dxf", str(src), "--stroma", "SKALA"]) == 2
+
+
+# 3. πλατύσκαλο: ορθοστάτες και για την έξοδο όταν k2 = 2, κανένας μέσα σε άνοιγμα
+
+
+def _sta_anoigmata(st: list[Stylos], patimata: list[Patima], k1: int, platos: float = 0.05) -> list[Stylos]:
+    """Ορθοστάτες του πλατύσκαλου που κάθονται μέσα στο άνοιγμα προς γειτονικό πάτημα (όχι στις άκρες του)."""
+    pl = Polygon(patimata[k1 - 1].gonies)
+    lathi = []
+    for nb in (k1 - 2, k1):
+        if not 0 <= nb < len(patimata):
+            continue
+        koini = pl.boundary.intersection(Polygon(patimata[nb].gonies).buffer(1e-6))
+        for s in st:
+            if s.patima != k1 or koini.length <= 0:
+                continue
+            t = koini.project(Point(s.thesi))
+            if Point(s.thesi).distance(koini) < platos and platos / 2 <= t <= koini.length - platos / 2:
+                lathi.append(s)
+    return lathi
+
+
+@pytest.mark.parametrize("simeia", [GAMMA, GAMMA_K2_2])
+def test_3_platoskalo_kanenas_stulos_sto_anoigma(simeia: list[tuple[float, float]]) -> None:
+    pg = apo_simeia(simeia)
+    d = lyse_gamma(pg, 2.97).diataxi
+    assert d is not None
+    st = kagkelo(list(d.patimata), plateia={d.k1})
+    assert _sta_anoigmata(st, list(d.patimata), d.k1) == []
+    poly = Polygon(pg.polygono).buffer(1e-9)
+    assert all(poly.contains(Point(s.thesi)) for s in st)
+    assert len([s for s in st if s.patima == d.k1]) >= 2
+
+
+def test_3_k2_2_exei_stulo_exodou() -> None:
+    d = lyse_gamma(apo_simeia(GAMMA_K2_2), 2.97).diataxi
+    assert d is not None and d.k2 == 2
+    pl = [s for s in kagkelo(list(d.patimata), plateia={d.k1}) if s.patima == d.k1]
+    # στύλος στον εξωτερικό τοίχο της εξόδου (x ≈ 0), όχι μόνο στον τοίχο της εισόδου (y ≈ 0)
+    assert any(s.thesi[0] < 0.05 for s in pl) and any(s.thesi[1] < 0.05 for s in pl)
+
+
+# 4. σκέλος με ένα μόνο πάτημα (a = 1 ή b = 1) στη σκάλα με λοξά
+
+
+def test_4_skelos_me_ena_patima() -> None:
+    pg = apo_simeia(GAMMA_A_1)
+    d = lyse_gamma_lopa(pg, 2.97, 5).diataxi
+    assert d is not None and d.a == 1
+    proto = [s for s in kagkelo_lopa(d) if s.patima == 1]
+    assert {s.pleura for s in proto} == {"aristera", "dexia"}
+    gon = Polygon(d.patimata[0].gonies).buffer(1e-9)
+    assert all(gon.contains(Point(s.thesi)) for s in proto if s.stirixi == "epano")
+
+
+def test_4_ena_patima_me_rhti_fora() -> None:
+    p = Patima(1, ((0, 0), (0.28, 0), (0.28, 0.9), (0, 0.9)), 0.0)
+    st = kagkelo([p], fora=(1.0, 0.0))
+    assert sorted(round(s.thesi[1], 3) for s in st) == [0.025, 0.875]
+    with pytest.raises(ValueError, match="ένα μόνο πάτημα"):
+        kagkelo([p])

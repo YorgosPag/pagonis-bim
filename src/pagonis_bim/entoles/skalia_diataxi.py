@@ -65,6 +65,11 @@ def parser(sub: Any) -> argparse.ArgumentParser:
     )
     p.add_argument("--dxf-protasi", help="γράφει ΝΕΟ DXF πρότασης με τα πατήματα (θέλει --dxf· το αρχικό δεν αλλάζει)")
     p.add_argument("--anafora", help="γράφει την αναφορά JSON σε αυτό το αρχείο")
+    p.add_argument(
+        "--dexou-ektos",
+        action="store_true",
+        help="ευθύ σκέλος: δέχεται πατήματα που βγαίνουν εκτός περιγράμματος (αλλιώς σφάλμα, κωδικός 1)",
+    )
     p.add_argument("--force", action="store_true", help="αντικατάσταση αναφοράς που υπάρχει ήδη")
     return p
 
@@ -168,13 +173,18 @@ def trexe(a: argparse.Namespace) -> int:
     if d is None:
         print(f"✗ {lysi.eidopoiisi}")
         return 1
+    ektos = [p.arithmos for p in patimata if p.ektos > 0]
+    if ektos and not a.dexou_ektos:
+        # τα σκαλιά μπαίνουν πάντα μέσα στο περίγραμμα (#366): σφάλμα, εκτός αν ο μηχανικός το δεχτεί ρητά
+        print(
+            f"✗ τα πατήματα {ektos} βγαίνουν εκτός του περιγράμματος (μη ορθογώνιο)· δεν γράφεται πρόταση· "
+            "--dexou-ektos μόνο με απόφαση του μηχανικού"
+        )
+        return 1
     if a.dxf_protasi and perigramma is not None:
         grapse_dxf(Path(a.dxf_protasi), perigramma, patimata, a.monada)
-    ektos = [p.arithmos for p in patimata if p.ektos > 0]
     if ektos:
-        print(
-            f"⚠ τα πατήματα {ektos} βγαίνουν εκτός του περιγράμματος (μη ορθογώνιο)· χρειάζεται απόφαση του μηχανικού"
-        )
+        print(f"⚠ τα πατήματα {ektos} βγαίνουν εκτός του περιγράμματος· γίνεται δεκτό με --dexou-ektos")
     print(
         f"{d.rixtia} ρίχτια × {d.ypsos * 100:.2f} cm · πάτημα {d.patima * 100:.2f} cm · "
         f"2Υ+Π {(2 * d.ypsos + d.patima) * 100:.1f} cm · μήκος σκάλας {d.mikos_skalas:.3f} m ({PIGI})"

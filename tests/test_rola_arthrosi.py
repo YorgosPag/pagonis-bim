@@ -92,7 +92,7 @@ def test_kourtina_pairnei_roll_ta_ypoloipa_tipota(tmp_path: Path) -> None:
     ids = _ifc(tmp_path / "a.ifc")
     ap = efarmose(tmp_path / "a.ifc", tmp_path / "out" / "b.ifc")
     s = ap.anafora["synopsi"]
-    assert s == {"rola": 2, "me_arthrosi": 1, "meri_kourtinas": 3, "paraleipsi": 1}
+    assert s == {"rola": 2, "me_arthrosi": 1, "meri_kourtinas": 3, "paraleipsi": 1, "mi_efarmosimo": 0}
     assert ap.anafora["paraleipseis"] == [
         {"gid": ids["monoblok"], "onoma": "Ρολό ενός σώματος", "logos": "ρολό ενός σώματος, χωρίς χωριστή κουρτίνα"}
     ]
@@ -168,7 +168,13 @@ def test_rolo_mesa_se_synolo_metraei_mia_fora(tmp_path: Path) -> None:
     """#409 ΑΛΛΑΓΕΣ: ρολό μέσα σε IfcElementAssembly δεν γίνεται «μέρος» του συνόλου ούτε βγάζει ψεύτικη παράλειψη."""
     ids = _ifc(tmp_path / "a.ifc", synolo=True)
     ap = efarmose(tmp_path / "a.ifc", tmp_path / "b.ifc")
-    assert ap.anafora["synopsi"] == {"rola": 2, "me_arthrosi": 1, "meri_kourtinas": 3, "paraleipsi": 1}
+    assert ap.anafora["synopsi"] == {
+        "rola": 2,
+        "me_arthrosi": 1,
+        "meri_kourtinas": 3,
+        "paraleipsi": 1,
+        "mi_efarmosimo": 0,
+    }
     assert [x["gid"] for x in ap.anafora["paraleipseis"]] == [ids["monoblok"]]
     assert ap.anafora["rola"][0]["gid"] == ids["gonas"]
 

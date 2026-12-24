@@ -213,3 +213,13 @@ def test_cli(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     assert _pset(tmp_path / "b.ifc", ids["ΦΥΛΛΑΡΑΚΙ_1"])["DefaultValue"] == 0.5
     assert main(["rola-arthrosi", str(tmp_path / "a.ifc"), str(tmp_path / "b.ifc")]) == 2
     assert "υπάρχει ήδη" in capsys.readouterr().err
+
+
+def test_korifes_stoixeiou_xwris_representation() -> None:
+    """#461: στοιχείο χωρίς Representation → None (ούτε προσπάθεια γεωμετρίας)· το ίδιο όταν η γεωμετρία αποτυγχάνει."""
+    from types import SimpleNamespace
+
+    from pagonis_bim.rola_arthrosi import rola
+
+    assert rola.korifes_stoixeiou(None, SimpleNamespace(Representation=None)) is None
+    assert rola.korifes_stoixeiou(None, SimpleNamespace()) is None

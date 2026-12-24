@@ -494,3 +494,23 @@ def test_kanonika_stroggyleysi_prin_to_prosimo() -> None:
 
     x = np.array([[4e-7, 1.0, 0.0], [-4e-7, 1.0, 0.0], [0.0, -1.0, 0.0]])
     assert _kanonika(x).tolist() == [[0.0, 1.0, 0.0]]
+
+
+def test_fardy_xitonio_einai_dieleysi(tmp_path: Path) -> None:
+    """#383-2: κοντό φαρδύ χιτώνιο (300×300, ύψος 220, σε πλάκα 200) ⇒ διέλευση: αρκεί να υπάρχει άξονας εξώθησης
+    κοντά στην κάθετο της πλάκας, όχι μόνο ο μακρύτερος (εδώ ο μακρύτερος είναι οριζόντιος)."""
+    m = Ifc()
+    _vasiko(m)
+    xitonio = m.stoixeio("IfcPipeSegment", "ΧΙΤΩΝΙΟ", (850, 850, 2790, 1150, 1150, 3010))
+    d = exagogi(m.grapse(tmp_path)).dedomena
+    assert xitonio.GlobalId in [x["global_id"] for x in d["dieleuseis"]]
+    assert xitonio.GlobalId not in [g["global_id"] for g in d["grammes"]]
+
+
+def test_steni_plaka_kathetos(tmp_path: Path) -> None:
+    """#383-2: πλάκα στενότερη από το πάχος της (150 πλάτος, 200 πάχος) ⇒ κάθετος κοντά στον Z, όχι οριζόντια."""
+    m = Ifc()
+    m.stoixeio("IfcSlab", "ΣΤΕΝΗ", (0, 0, 2800, 2000, 150, 3000))
+    solinas = _kylindros(m, "IfcPipeSegment", "ΚΑΤΑΚΟΡΥΦΟΣ", (1000, 75, 2700), (1000, 75, 3100), 30)
+    d = exagogi(m.grapse(tmp_path)).dedomena
+    assert [x["global_id"] for x in d["dieleuseis"]] == [solinas.GlobalId]

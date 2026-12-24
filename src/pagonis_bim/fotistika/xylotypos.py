@@ -63,6 +63,7 @@ ELEGXOS_GEOMETRIAS = (
 )
 _MEGISTA_STOIXEIA = 2_000_000  # κορυφές × άξονες ανά κομμάτι του ελέγχου (~16 MB float64)
 _ANOXI_KATEYTHYNSIS = 1e-6  # στρογγύλευση μοναδιαίων διευθύνσεων: διπλές ακμές καμπύλων ⇒ μία
+_KLISI_PLAKAS_MOIRES = 45.0  # φύλαξη κάθετου πλάκας (στενή πλάκα)· χωρίς πηγή: πλάκα με κλίση > 45° δεν είναι πλάκα
 _AXONAS_EKTOS = "ο άξονας δεν κόβει το κουτί της πλάκας: γράφεται όλο το μήκος του στοιχείου"
 EIDI = ("thiki_spot", "kouti_orofis", "solinas")
 _SOLINES = ("IfcCableCarrierSegment", "IfcCableSegment", "IfcPipeSegment")
@@ -236,6 +237,27 @@ def _kopse(a: NDArray[np.float64], b: NDArray[np.float64], k: Kouti) -> tuple[An
     return (a + t0 * d, a + t1 * d) if t1 > t0 else None
 
 
+def _axones_exothisis(pl: Plegma) -> NDArray[np.float64]:
+    """Όλοι οι άξονες εξώθησης (όλες οι κορυφές στα δύο άκρα της προβολής), από τον μακρύτερο στον κοντύτερο.
+
+    Υποψήφιοι: οι κάθετες των εδρών και οι διευθύνσεις των ακμών του πλέγματος. Ορθογωνικό κουτί έχει τρεις.
+    """
+    na, ea = pl.kateuthynseis
+    ypopsifioi = _kanonika(np.vstack([na, ea]))
+    if not len(ypopsifioi):
+        return ypopsifioi
+    elaxista, megista = _akra(pl.v, ypopsifioi)
+    exothisi = []
+    vima = max(1, _MEGISTA_STOIXEIA // max(1, len(pl.v)))
+    for i in range(0, len(ypopsifioi), vima):
+        t = pl.v @ ypopsifioi[i : i + vima].T
+        mesa = np.minimum(t - elaxista[i : i + vima], megista[i : i + vima] - t) > _ANOXI_KATEYTHYNSIS
+        exothisi.append(~mesa.any(axis=0))
+    exothisi_ola = np.concatenate(exothisi)
+    mikos = np.round(megista - elaxista, 9)[exothisi_ola]
+    return np.asarray(ypopsifioi[exothisi_ola][np.argsort(-mikos, kind="stable")], dtype=np.float64)
+
+
 def _dieuthynsi(pl: Plegma) -> NDArray[np.float64]:
     """Διεύθυνση του άξονα.
 
@@ -245,20 +267,9 @@ def _dieuthynsi(pl: Plegma) -> NDArray[np.float64]:
     διατομή, όσο κοντό κι αν είναι)· από αυτούς ο μακρύτερος. Χωρίς άξονα εξώθησης (καμπύλο τμήμα): η διεύθυνση της
     μεγαλύτερης ιδιοτιμής της PCA.
     """
-    na, ea = pl.kateuthynseis
-    ypopsifioi = _kanonika(np.vstack([na, ea]))
-    if len(ypopsifioi):
-        elaxista, megista = _akra(pl.v, ypopsifioi)
-        exothisi = []
-        vima = max(1, _MEGISTA_STOIXEIA // max(1, len(pl.v)))
-        for i in range(0, len(ypopsifioi), vima):
-            t = pl.v @ ypopsifioi[i : i + vima].T
-            mesa = np.minimum(t - elaxista[i : i + vima], megista[i : i + vima] - t) > _ANOXI_KATEYTHYNSIS
-            exothisi.append(~mesa.any(axis=0))
-        exothisi_ola = np.concatenate(exothisi)
-        if exothisi_ola.any():
-            mikos = np.where(exothisi_ola, np.round(megista - elaxista, 9), -1.0)
-            return np.asarray(ypopsifioi[int(np.argmax(mikos))], dtype=np.float64)
+    axones = _axones_exothisis(pl)
+    if len(axones):
+        return axones[0]
     c = pl.v.mean(axis=0)
     _, idiodianysmata = np.linalg.eigh(np.cov((pl.v - c).T))
     return np.asarray(idiodianysmata[:, 2], dtype=np.float64)
@@ -288,8 +299,15 @@ def _axonas(pl: Plegma, plaka: Kouti) -> dict[str, Any]:
 
 
 def _kathetos(plaka: Plegma) -> NDArray[np.float64]:
-    """Κάθετος της πλάκας: η κάθετος έδρας με το μικρότερο πλάτος προβολής (το πάχος· σωστό και σε κεκλιμένη πλάκα)."""
+    """Κάθετος της πλάκας: η κάθετος έδρας με το μικρότερο πλάτος προβολής (το πάχος· σωστό και σε κεκλιμένη πλάκα).
+
+    Φύλαξη για στενή πλάκα (πλάτος μικρότερο από το πάχος): μετρούν μόνο κάθετες ως ``_KLISI_PLAKAS_MOIRES`` από τον
+    Z· αλλιώς το πλάτος θα έβγαινε «πάχος» με οριζόντια κάθετο. Χωρίς τέτοια κάθετο: όλες.
+    """
     na, _ = plaka.kateuthynseis
+    if len(na):
+        kontines = na[np.abs(na[:, 2]) >= np.cos(np.radians(_KLISI_PLAKAS_MOIRES))]
+        na = kontines if len(kontines) else na
     if not len(na):
         return np.array([0.0, 0.0, 1.0])
     elaxista, megista = _akra(plaka.v, na)
@@ -303,7 +321,11 @@ def _dieleusi(pl: Plegma, plaka: Plegma, anoxi_m: float, gonia_moires: float) ->
     ps, pp = plaka.v @ n, pl.v @ n
     if not (pp.min() <= ps.min() + anoxi_m and pp.max() >= ps.max() - anoxi_m):
         return False
-    return bool(abs(float(_dieuthynsi(pl) @ n)) >= np.cos(np.radians(gonia_moires)) - 1e-12)
+    axones = _axones_exothisis(pl)
+    if not len(axones):  # καμπύλο τμήμα: η κύρια διεύθυνση
+        axones = _dieuthynsi(pl)[None, :]
+    # αρκεί να ΥΠΑΡΧΕΙ άξονας εξώθησης κοντά στην κάθετο: κοντό φαρδύ χιτώνιο έχει μακρύτερο άξονα οριζόντιο
+    return bool((np.abs(axones @ n) >= np.cos(np.radians(gonia_moires)) - 1e-12).any())
 
 
 def _eggrafi(el: Any) -> dict[str, Any]:

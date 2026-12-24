@@ -90,7 +90,7 @@ python -m pagonis_bim rola-domi <μοντέλο.ifc> <νέο.ifc> [--rythmiseis 
 | `--mixaniko` | — (δεν γράφεται) | `Pset_ShadingDeviceCommon.MechanicalOperated`: `nai` = μοτέρ, `oxi` = χειροκίνητο (#428) |
 | `--onoma-kourtinas` | `Κουρτίνα {rolo}` | όνομα του κόμβου κουρτίνας (`{rolo}` = όνομα του ρολού, #428) |
 | `--fyllo-objecttype` | `ΦΥΛΛΑΡΑΚΙ` | `ObjectType` των φυλλαρακιών κάτω από τον κόμβο· όχι κενό, όχι κλειδί κουρτίνας (#428) |
-| `--kourtina-objecttype` | `ΚΟΥΡΤΙΝΑ` | `ObjectType` της κουρτίνας (κόμβος ή ένα σώμα)· κλειδί του `objecttype` με ρόλο `kourtina` (#429) |
+| `--kourtina-objecttype` | `ΚΟΥΡΤΙΝΑ` | `ObjectType` της κουρτίνας (κόμβος ή ένα σώμα)· κλειδί του `objecttype` με ρόλο `kourtina` (#429). **Πρέπει να συμφωνεί** με το `--rolos-komvou` της `glb-arthroseis` (κοινή προεπιλογή, #445)· αλλιώς τα φυλλαράκια δεν παίρνουν `arth` |
 | `--kouti-objecttype` | `ΚΟΥΤΙ` | `ObjectType` του κουτιού· κλειδί του `objecttype` με ρόλο `kouti` (#429) |
 | `--rythmiseis` | — | το αρχείο ρυθμίσεων του `rola-arthrosi` (κριτήρια ρόλων, `objecttype`, `goneis`, `anoxi_synoxis`) |
 

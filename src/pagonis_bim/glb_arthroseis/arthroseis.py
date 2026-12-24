@@ -56,8 +56,10 @@ ANOIGMA_PARATHYROU = re.compile(r"^(SIDEHUNG|TILTANDTURN|TOPHUNG|BOTTOMHUNG|PIVO
 # Κλάσεις προγόνου από τις οποίες κληρονομείται το `arth` (#428, ΠΑΡ-01 «χωρίς πηγή»)· παράμετρος `klironomia`.
 KLIRONOMIA = ("IfcShadingDevice",)
 # ObjectType (ρόλος) του προγόνου από τον οποίο κληρονομείται το `arth` (#439, ΠΑΡ-01 «χωρίς πηγή»· ίδιο με το
-# `ids/ROLA.ids` R02 / R04)· παράμετρος `rolos_komvou`.
-ROLOS_KOMVOU = ("ΚΟΥΡΤΙΝΑ",)
+# `ids/ROLA.ids` R02 / R04)· παράμετρος `rolos_komvou`. Μία πηγή (#445): το ίδιο ObjectType γράφει η `rola-domi`
+# (`--kourtina-objecttype`) στον κόμβο κουρτίνας· αν αλλάξει μόνο η μία παράμετρος, το `provlimata` το λέει.
+KOURTINA_OBJECTTYPE = "ΚΟΥΡΤΙΝΑ"
+ROLOS_KOMVOU = (KOURTINA_OBJECTTYPE,)
 
 
 @dataclass(frozen=True)
@@ -240,6 +242,21 @@ def _arth(e: Any, k: float, g: float = 1.0) -> tuple[list[dict[str, Any]] | None
     return lista, None
 
 
+def _komvos_ektos_rolou(e: Any, rolos_komvou: tuple[str, ...]) -> str | None:
+    """#445: κόμβος χωρίς γεωμετρία (IfcShadingDevice USERDEFINED με `PAGONIS_Arthrosi` και μέρη) που το ObjectType
+    του δεν είναι στο `rolos_komvou` ⇒ τα μέρη του δεν κληρονομούν το `arth` (πρόβλημα στην αναφορά)."""
+    if not e.is_a("IfcShadingDevice") or getattr(e, "PredefinedType", None) != "USERDEFINED":
+        return None
+    if e.Representation is not None or not ifcopenshell.util.element.get_parts(e):
+        return None
+    if (e.ObjectType or "") in rolos_komvou:
+        return None
+    return (
+        f"κόμβος με ObjectType «{e.ObjectType or ''}» εκτός rolos_komvou ({', '.join(rolos_komvou)}): "
+        "τα μέρη του δεν παίρνουν arth"
+    )
+
+
 def _klironomia(
     model: Any, apo: dict[str, dict[str, Any]], klaseis: tuple[str, ...], roloi: tuple[str, ...] = ROLOS_KOMVOU
 ) -> None:
@@ -287,6 +304,8 @@ def arthroseis_ifc(
         if ar is not None:
             d["arth"] = ar
         if provlima is not None:
+            provlimata.append({"gid": e.GlobalId, "onoma": e.Name, "provlima": provlima})
+        if eixe and (provlima := _komvos_ektos_rolou(e, rolos_komvou)) is not None:
             provlimata.append({"gid": e.GlobalId, "onoma": e.Name, "provlima": provlima})
         if d:
             apo[e.GlobalId] = d

@@ -9,6 +9,7 @@
   "ekdosi_sxhmatos": {"const": 1},
   "prosarmogeas": {"type": "string", "pattern": "^pagonis_bim\\.meleti "},
   "anoxi": {"type": "number", "minimum": 0},
+  "apostasi_thesis": {"type": "number", "minimum": 0},
   "sha256_xeiropoiitou": {"$ref": "#/$defs/sha256"},
   "sha256_paragomenou": {"$ref": "#/$defs/sha256"},
   "idia_fylla": {"type": "integer", "minimum": 0},

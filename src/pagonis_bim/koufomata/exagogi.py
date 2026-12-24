@@ -49,6 +49,8 @@ STILES: tuple[str, ...] = (
     "fora",
     "yliko_plaisiou",
     "yalopinakas",
+    "uw_w_m2k",
+    "diarroi_en12207",
     "global_id",
 )
 _YALI = ("glaz", "glass", "υαλ", "τζάμι", "τζαμ")
@@ -162,6 +164,31 @@ def _ylika(el: Any) -> tuple[str | None, str | None]:
     return plaisio, yali
 
 
+_PSET_KOINO = {"IfcDoor": "Pset_DoorCommon", "IfcWindow": "Pset_WindowCommon"}
+_ONOMATA_EN12207 = ("AirTightnessClass", "EN12207Class", "AirPermeabilityClass")
+
+
+def _thermikes(el: Any, klasi: str) -> tuple[float | None, str | None]:
+    """(Uw, κλάση διαρροής αέρα EN 12207) από τα Pset του στοιχείου (και του τύπου)· ποτέ εικασία.
+
+    Uw = ThermalTransmittance του Pset_DoorCommon / Pset_WindowCommon (W/m²K). Η κλάση EN 12207 δεν έχει
+    τυποποιημένη ιδιότητα στο IFC 4.3: διαβάζεται από AirTightnessClass / EN12207Class / AirPermeabilityClass σε
+    οποιοδήποτε Pset (χωρίς πηγή· προσωρινό ως τη συμπλήρωση από το γραφείο).
+    """
+    psets: dict[str, dict[str, Any]] = uel.get_psets(el)
+    uw = psets.get(_PSET_KOINO[klasi], {}).get("ThermalTransmittance")
+    klasi_en: str | None = None
+    for onoma_pset in sorted(psets):
+        for onoma in _ONOMATA_EN12207:
+            timi = psets[onoma_pset].get(onoma)
+            if timi not in (None, ""):
+                klasi_en = str(timi)
+                break
+        if klasi_en:
+            break
+    return (None if not isinstance(uw, (int, float)) or isinstance(uw, bool) else round(float(uw), 3)), klasi_en
+
+
 def _grammi(el: Any, kl_m: float, anafores: list[str]) -> dict[str, Any]:
     klasi = "IfcDoor" if el.is_a("IfcDoor") else "IfcWindow"
     typos = uel.get_type(el)
@@ -178,6 +205,7 @@ def _grammi(el: Any, kl_m: float, anafores: list[str]) -> dict[str, Any]:
     operation = getattr(el, "OperationType", None) if klasi == "IfcDoor" else getattr(el, "PartitioningType", None)
     operation = None if operation in (None, "NOTDEFINED", "USERDEFINED") else str(operation)
     plaisio, yali = _ylika(el)
+    uw, en12207 = _thermikes(el, klasi)
     g = {
         "global_id": el.GlobalId,
         "klasi": klasi,
@@ -194,6 +222,8 @@ def _grammi(el: Any, kl_m: float, anafores: list[str]) -> dict[str, Any]:
         "fora": _fora(operation),
         "yliko_plaisiou": plaisio,
         "yalopinakas": yali,
+        "uw_w_m2k": uw,
+        "diarroi_en12207": en12207,
     }
     kena = sorted(k for k, v in g.items() if v is None)
     if kena:
@@ -247,7 +277,7 @@ def _asfalis(keli: str) -> str:
 def csv_bytes(a: Apotelesma) -> bytes:
     """CSV UTF-8 με BOM (για το Excel), κενό κελί = λείπει από το IFC."""
     s = io.StringIO()
-    w = csv.writer(s, lineterminator="\n")
+    w = csv.writer(s, lineterminator="\r\n")  # RFC 4180: CRLF
     w.writerow(STILES)
     for g in a.dedomena["koufomata"]:
         w.writerow([_asfalis(_keli(g[k])) if isinstance(g[k], str) else _keli(g[k]) for k in STILES])
@@ -348,6 +378,8 @@ KEFALIDES_HTML: dict[str, str] = {
     "fora": "Φορά",
     "yliko_plaisiou": "Υλικό πλαισίου",
     "yalopinakas": "Υαλοπίνακας",
+    "uw_w_m2k": "Uw (W/m²K)",
+    "diarroi_en12207": "EN 12207",
     "global_id": "GlobalId",
 }
 

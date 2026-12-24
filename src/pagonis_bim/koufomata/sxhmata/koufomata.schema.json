@@ -29,7 +29,7 @@
         "additionalProperties": false,
         "required": [
           "global_id", "klasi", "kodikos", "typos", "orofos", "xoros", "platos_m", "ypsos_m",
-          "podia_m", "prekoi_m", "fylla", "operation_type", "fora", "yliko_plaisiou", "yalopinakas"
+          "podia_m", "prekoi_m", "fylla", "operation_type", "fora", "yliko_plaisiou", "yalopinakas", "uw_w_m2k", "diarroi_en12207"
         ],
         "properties": {
           "global_id": {"type": "string"},
@@ -46,7 +46,9 @@
           "operation_type": {"type": ["string", "null"]},
           "fora": {"enum": ["aristera", "dexia", null]},
           "yliko_plaisiou": {"type": ["string", "null"]},
-          "yalopinakas": {"type": ["string", "null"]}
+          "yalopinakas": {"type": ["string", "null"]},
+          "uw_w_m2k": {"type": ["number", "null"], "description": "ThermalTransmittance (Pset_*Common), W/m²K"},
+          "diarroi_en12207": {"type": ["string", "null"], "description": "κλάση διαρροής αέρα EN 12207, από ιδιότητα Pset"}
         }
       }
     },

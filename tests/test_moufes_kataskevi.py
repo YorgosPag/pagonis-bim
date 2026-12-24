@@ -13,6 +13,7 @@ from pagonis_bim.cli import main
 from pagonis_bim.moufes import elegxos
 from pagonis_bim.moufes.kataskevi import kataskeui
 from test_moufes_elegxos import KATAKORYFOS, Mont, _kodikoi, _pleyra
+from test_moufes_spasimo import Z_SOLINAS
 
 _ORIZONTIOS = _pleyra(0.0, 1.0, -1.0, -1.02)
 
@@ -89,6 +90,26 @@ def test_opi_kai_moufa_se_plaka(tmp_path: Path) -> None:
     assert "πληροφορία μόνο" in ps["PyrasfaleiaSimeiosi"]
     k = _kodikoi(elegxos(exo))
     assert "ΜΟΥΦ-Ε01" not in k and "ΜΟΥΦ-Ε05" not in k and "ΜΟΥΦ-Ε04" not in k
+
+
+def test_opi_se_skelos_polygonikou_solina(tmp_path: Path) -> None:
+    """#315 σημείο 2: η διέλευση ελέγχεται στο πραγματικό σκέλος, όχι στην ευθεία άκρο-σε-άκρο.
+
+    Το Z_SOLINAS έχει 3 σκέλη (κατακόρυφο, οριζόντιο με μετατόπιση, κατακόρυφο). Η πλάκα τέμνει
+    μόνο το οριζόντιο σκέλος (x στο [1.5, 2.5], z γύρω στο 2,69)· η ευθεία από άκρο σε άκρο του
+    σωλήνα περνάει αλλού (x ≈ 0,63 στο ίδιο z) και δεν θα έβρισκε καμία διέλευση.
+    """
+    m = Mont()
+    m.stoixeio("IfcSlab", "Plaka", [(1.5, -1.0, 2.5, 2.5, 1.0, 2.9)], predefined_type="FLOOR")
+    m.stoixeio("IfcPipeSegment", "Z", Z_SOLINAS, predefined_type="RIGIDSEGMENT")
+    eis = m.grapse(tmp_path, "a.ifc")
+    exo = tmp_path / "o" / "b.ifc"
+    an = kataskeui(eis, exo)
+    assert an["synolo"]["opes"] == 1
+    f = ifcopenshell.open(str(exo))
+    assert len(f.by_type("IfcOpeningElement")) == 1
+    opi = f.by_type("IfcOpeningElement")[0]
+    assert opi.VoidsElements[0].RelatingBuildingElement.is_a("IfcSlab")
 
 
 def test_ypar_opi_den_diplasiazetai(tmp_path: Path) -> None:

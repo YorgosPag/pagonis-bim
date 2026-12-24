@@ -300,69 +300,76 @@ def kataskeui(ifc_eisodos: Path, ifc_exodos: Path) -> dict[str, Any]:
     kouta_moufon = [_kouti(pl[m.id()][0]) for m in exartimata if einai_moufa(m, lexeis) and m.id() in pl]
     dielefseis: list[dict[str, Any]] = []
     for s in solines:
-        for g in gonoi:
-            if g.id() not in pl or not _tomi_solina(s, *pl[g.id()]):
-                continue
-            kg = _kouti(pl[g.id()][0])
-            # τμήμα του άξονα μέσα στο κουτί του οικοδομικού στοιχείου
-            ts, te = _tmima_mesa(s.a, s.b, kg)
-            if ts is None or te is None:
-                continue
-            p0, p1 = s.a + (s.b - s.a) * ts, s.a + (s.b - s.a) * te
-            kentro = (p0 + p1) / 2
-            if any(
-                np.all(kentro >= q[0] - anoxi_epafis) and np.all(kentro <= q[1] + anoxi_epafis)
-                for q in kouta_anoigmaton
-            ):
-                continue
-            h_opis = s.d / 2 + pachos + diazoma
-            h_moufas = s.d / 2 + pachos
-            opi = k.stoixeio(
-                "IfcOpeningElement",
-                f"Οπή διέλευσης {gid(s.e)[:8]}",
-                _gid("opi", gid(s.e), gid(g)),
-                [_kouti_apo_axona(p0, p1, s.w, s.n, h_opis)],
-                None,
-                predefined_type="OPENING",
-            )
-            ifcopenshell.api.feature.add_feature(f, feature=opi, element=g)
-            moufa = k.stoixeio(
-                "IfcPipeFitting",
-                "Μούφα διέλευσης",
-                _gid("moufa", gid(s.e), gid(g)),
-                [_kouti_apo_axona(p0, p1, s.w, s.n, h_moufas)],
-                orofos_apo(s.e),
-                predefined_type="NOTDEFINED",
-            )
-            moufa.ObjectType = "Μούφα διέλευσης"
-            pyr = _pyrasfaleia_ifc(g)
-            pset = ifcopenshell.api.pset.add_pset(f, product=moufa, name="Pagonis_MoufaDielefsis")
-            ifcopenshell.api.pset.edit_pset(
-                f,
-                pset=pset,
-                properties={
-                    "DiametrosSolina_m": _r(s.d),
-                    "KenoOpis_m": _r(diazoma),
-                    "Gonas": f"{g.is_a()} {g.Name or ''}".strip(),
-                    "PyrasfaleiaSimeiosi": (
-                        "πληροφορία μόνο· δεν ελέγχεται: "
-                        + (f"βαθμός πυραντίστασης οικοδομικού στοιχείου {pyr}" if pyr else "δεν έχει δηλωθεί βαθμός")
-                    ),
-                },
-            )
-            nea.extend([opi, moufa])
-            dielefseis.append(
-                {
-                    "solinas": gid(s.e),
-                    "gonas": gid(g),
-                    "klasi_gonea": g.is_a(),
-                    "opi": gid(opi),
-                    "moufa": gid(moufa),
-                    "mikos_dielefsis_m": _r(float(np.linalg.norm(p1 - p0))),
-                }
-            )
-            kouta_anoigmaton.append(_kouti(np.array(_kouti_apo_axona(p0, p1, s.w, s.n, h_opis))))
-            kouta_moufon.append(_kouti(np.array(_kouti_apo_axona(p0, p1, s.w, s.n, h_moufas))))
+        # #315: πολυγωνικός σωλήνας ελέγχεται ανά πραγματικό σκέλος, όχι με την ευθεία άκρο-σε-άκρο
+        skelh = [Solinas(s.e, x.a, x.b, x.w, x.n, x.d, s.korifes) for x in s.extra.get("skelh", [])] or [s]
+        for i, sk in enumerate(skelh):
+            for g in gonoi:
+                if g.id() not in pl or not _tomi_solina(sk, *pl[g.id()]):
+                    continue
+                kg = _kouti(pl[g.id()][0])
+                # τμήμα του άξονα μέσα στο κουτί του οικοδομικού στοιχείου
+                ts, te = _tmima_mesa(sk.a, sk.b, kg)
+                if ts is None or te is None:
+                    continue
+                p0, p1 = sk.a + (sk.b - sk.a) * ts, sk.a + (sk.b - sk.a) * te
+                kentro = (p0 + p1) / 2
+                if any(
+                    np.all(kentro >= q[0] - anoxi_epafis) and np.all(kentro <= q[1] + anoxi_epafis)
+                    for q in kouta_anoigmaton
+                ):
+                    continue
+                h_opis = sk.d / 2 + pachos + diazoma
+                h_moufas = sk.d / 2 + pachos
+                opi = k.stoixeio(
+                    "IfcOpeningElement",
+                    f"Οπή διέλευσης {gid(s.e)[:8]}",
+                    _gid("opi", gid(s.e), gid(g), str(i)),
+                    [_kouti_apo_axona(p0, p1, sk.w, sk.n, h_opis)],
+                    None,
+                    predefined_type="OPENING",
+                )
+                ifcopenshell.api.feature.add_feature(f, feature=opi, element=g)
+                moufa = k.stoixeio(
+                    "IfcPipeFitting",
+                    "Μούφα διέλευσης",
+                    _gid("moufa", gid(s.e), gid(g), str(i)),
+                    [_kouti_apo_axona(p0, p1, sk.w, sk.n, h_moufas)],
+                    orofos_apo(s.e),
+                    predefined_type="NOTDEFINED",
+                )
+                moufa.ObjectType = "Μούφα διέλευσης"
+                pyr = _pyrasfaleia_ifc(g)
+                pset = ifcopenshell.api.pset.add_pset(f, product=moufa, name="Pagonis_MoufaDielefsis")
+                ifcopenshell.api.pset.edit_pset(
+                    f,
+                    pset=pset,
+                    properties={
+                        "DiametrosSolina_m": _r(sk.d),
+                        "KenoOpis_m": _r(diazoma),
+                        "Gonas": f"{g.is_a()} {g.Name or ''}".strip(),
+                        "PyrasfaleiaSimeiosi": (
+                            "πληροφορία μόνο· δεν ελέγχεται: "
+                            + (
+                                f"βαθμός πυραντίστασης οικοδομικού στοιχείου {pyr}"
+                                if pyr
+                                else "δεν έχει δηλωθεί βαθμός"
+                            )
+                        ),
+                    },
+                )
+                nea.extend([opi, moufa])
+                dielefseis.append(
+                    {
+                        "solinas": gid(s.e),
+                        "gonas": gid(g),
+                        "klasi_gonea": g.is_a(),
+                        "opi": gid(opi),
+                        "moufa": gid(moufa),
+                        "mikos_dielefsis_m": _r(float(np.linalg.norm(p1 - p0))),
+                    }
+                )
+                kouta_anoigmaton.append(_kouti(np.array(_kouti_apo_axona(p0, p1, sk.w, sk.n, h_opis))))
+                kouta_moufon.append(_kouti(np.array(_kouti_apo_axona(p0, p1, sk.w, sk.n, h_moufas))))
 
     if nea or syndeseis or termatika_syndedemena:
         k.vale_se_systima([*(s.e for s in solines), *(e for e in nea if e.is_a("IfcPipeFitting")), *termatika], systima)

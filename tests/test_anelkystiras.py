@@ -16,6 +16,7 @@ import ifcopenshell.api.project
 import ifcopenshell.api.root
 import ifcopenshell.api.spatial
 import ifcopenshell.api.unit
+import ifcopenshell.util.element
 import numpy as np
 import pytest
 
@@ -42,9 +43,18 @@ def _kouti(f: Any, ctx: Any, cls: str, onoma: str, b: tuple[float, ...], orofos:
     return e
 
 
+def _fyllo(f: Any, ctx: Any, porta: Any, metatopisi_y: float) -> None:
+    """Δεύτερο φύλλο: αντίγραφο της στερεάς του πρώτου, μετατοπισμένο κατά `metatopisi_y` (m) στο Y."""
+    stereo = porta.Representation.Representations[0].Items[0]
+    deftero = ifcopenshell.util.element.copy_deep(f, stereo)
+    deftero.Position = f.createIfcAxis2Placement3D(f.createIfcCartesianPoint((0.0, metatopisi_y * 1000.0, 0.0)))
+    porta.Representation.Representations[0].Items = (*porta.Representation.Representations[0].Items, deftero)
+
+
 def ftiaxe(diadromi: Path, vathos: float = 1.6) -> Path:
     """Φρεάτιο καθαρό 1,5 (Y) × `vathos` (X), τοίχοι 0,2· θύρες στη δυτική πλευρά (−X), πλάτος 1,0, ύψος 2,15·
-    στάσεις 0,1 / 3,1 / 6,1 (όροφοι 0 / 3 / 6, RF 9)· δάπεδο pit στο −1,0· πλάκα φρεατίου 9,7–10,0."""
+    στάσεις 0,1 / 3,1 / 6,1 (όροφοι 0 / 3 / 6, RF 9) με πλάκα πλατύσκαλου· τοιχείο πλατύσκαλου με το πρόθεμα του
+    φρεατίου (το κέντρο του κουτιού πέφτει στον τοίχο της θύρας)· δάπεδο pit στο −1,0· πλάκα φρεατίου 9,7–10,0."""
     f = ifcopenshell.api.project.create_file(version="IFC4X3")
     ergo = ifcopenshell.api.root.create_entity(f, ifc_class="IfcProject", name="AN")
     ifcopenshell.api.unit.assign_unit(f)
@@ -68,10 +78,16 @@ def ftiaxe(diadromi: Path, vathos: float = 1.6) -> Path:
     _kouti(f, ctx, "IfcWall", "ΑΝΕΛΚΥΣΤΗΡΑΣ_ΤΟΙΧΟΣ_Δ1", (-0.2, 0.0, -1.0, 0.0, 0.25, pano))
     _kouti(f, ctx, "IfcWall", "ΑΝΕΛΚΥΣΤΗΡΑΣ_ΤΟΙΧΟΣ_Δ2", (-0.2, 1.25, -1.0, 0.0, 1.5, pano))
     _kouti(f, ctx, "IfcWall", "ΑΝΕΛΚΥΣΤΗΡΑΣ_ΤΟΙΧΟΣ_Δ0", (-0.2, 0.25, -1.0, 0.0, 1.25, 0.1))
+    # τοιχείο του πλατύσκαλου με το ίδιο πρόθεμα: το κέντρο του κουτιού πέφτει πάνω στον τοίχο της θύρας (όπως στο έργο)
+    _kouti(f, ctx, "IfcWall", "ΑΝΕΛΚΥΣΤΗΡΑΣ_ΤΟΙΧΕΙΟ_Π", (-2.0 - X, -0.2, -1.0, -0.2, 0.0, pano))
     for i, (o, s) in enumerate(zip(orofoi[:3], (0.1, 3.1, 6.1), strict=True)):
-        porta = _kouti(f, ctx, "IfcDoor", f"ΑΝΕΛΚΥΣΤΗΡΑΣ_ΠΟΡΤΑ_{i}", (-0.15, 0.25, s, -0.05, 1.25, s + 2.15), o)
-        porta.OverallWidth, porta.OverallHeight = 1000.0, 2150.0
+        # θύρα 2 φύλλων με αρμό 2 mm στη μέση (όπως στο έργο): η ακτίνα στον άξονά της περνά από το άνοιγμα
+        porta = _kouti(f, ctx, "IfcDoor", f"ΑΝΕΛΚΥΣΤΗΡΑΣ_ΠΟΡΤΑ_{i}", (-0.15, 0.25, s, -0.05, 0.749, s + 2.15), o)
+        _fyllo(f, ctx, porta, 0.501)
+        # η τελευταία χωρίς OverallWidth (όπως στο έργο): πλάτος από τη γεωμετρία
+        porta.OverallWidth, porta.OverallHeight = (1000.0, 2150.0) if i < 2 else (None, None)
         _kouti(f, ctx, "IfcWall", f"ΑΝΕΛΚΥΣΤΗΡΑΣ_ΠΡΕΚΙ_{i}", (-0.2, 0.25, s + 2.15, 0.0, 1.25, s + 3.0))
+        _kouti(f, ctx, "IfcSlab", f"ΠΛΑΚΑ_ΠΛΑΤΥΣΚΑΛΟΥ_{i}", (-2.0 - X, -0.2, s - 0.3, -0.2, 1.7, s))
     _kouti(f, ctx, "IfcSlab", "ΠΙΤ", (-0.2, -0.2, -1.3, X + 0.2, 1.7, -1.0))
     _kouti(f, ctx, "IfcSlab", "ΠΛΑΚΑ_ΦΡΕΑΤΙΟΥ", (-0.2, -0.2, 9.7, X + 0.2, 1.7, pano))
     f.write(str(diadromi))
@@ -153,7 +169,7 @@ def test_metrisi_synthetikou(ifc_16: Path) -> None:
     assert fr.D_mm == pytest.approx(1600, abs=1)
     assert [s.stathmi_mm for s in fr.staseis] == pytest.approx([100, 3100, 6100], abs=1)
     assert [s.orofos for s in fr.staseis] == ["00", "01", "02"]
-    assert fr.staseis[0].platos_portas_mm == pytest.approx(1000)
+    assert [s.platos_portas_mm for s in fr.staseis] == pytest.approx([1000, 1000, 1000])
     assert fr.diadromi_mm == pytest.approx(6000, abs=1)
     assert fr.pit_mm == pytest.approx(1100, abs=1)
     assert fr.headroom_mm == pytest.approx(3600, abs=1)

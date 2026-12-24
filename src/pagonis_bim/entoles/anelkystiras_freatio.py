@@ -29,6 +29,9 @@ def parser(sub: Any) -> argparse.ArgumentParser:
     g.add_argument("--apolixi-max", type=float, default=p["apolixi_max_mm"], help="όριο απόληξης σε mm (ΝΟΚ)")
     g.add_argument("--prothema", nargs="+", default=p["prothemata_freatiou"], help="προθέματα στοιχείων φρεατίου")
     g.add_argument("--prothema-portas", default=p["prothema_portas"], help="πρόθεμα θυρών ορόφου")
+    g.add_argument(
+        "--klaseis", nargs="+", default=p["klaseis_empodion"], help="κλάσεις IFC που κλείνουν το φρεάτιο (εμπόδια)"
+    )
     g.add_argument("--json", type=Path, help="αναφορά JSON (ίδιο IFC ⇒ ίδια bytes)")
     return g
 
@@ -37,7 +40,13 @@ def anafora(ifc: Path, a: argparse.Namespace) -> dict[str, Any]:
     import ifcopenshell
 
     f: Any = ifcopenshell.open(str(ifc))
-    fr = metrisi(f, list(a.prothema), a.prothema_portas, float(parametroi()["ypsos_metrisis_pano_apo_porta_mm"]))
+    fr = metrisi(
+        f,
+        list(a.prothema),
+        a.prothema_portas,
+        float(parametroi()["ypsos_metrisis_pano_apo_porta_mm"]),
+        tuple(a.klaseis),
+    )
     kat = fortose(a.katalogos)
     ap = epilogi(fr, typoi(kat, a.taxytita, a.ypsos_thalamou), a.typos_anaforas, a.apolixi_max)
     return {

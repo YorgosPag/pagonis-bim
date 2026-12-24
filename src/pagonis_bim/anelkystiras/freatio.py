@@ -26,7 +26,7 @@ from numpy.typing import NDArray
 from ..dedomena3d.stathmes import orofoi_kosmou, orofos_tou
 from ..plegma import plegmata
 
-# Τι μπορεί να κόψει τον χώρο του φρεατίου (μέθοδος μέτρησης, όχι σχεδιαστική τιμή).
+# Προεπιλογή όταν δεν δίνονται κλάσεις· η εντολή παίρνει την παράμετρο `klaseis_empodion` (ίδια λίστα).
 EMPODIA = (
     "IfcWall",
     "IfcColumn",
@@ -36,9 +36,9 @@ EMPODIA = (
     "IfcBeam",
     "IfcFooting",
     "IfcCovering",
-    "IfcMember",
 )
 EPSILON_MM = 1.0
+BHMA_MESA_MM = 300.0  # αφετηρία του κέντρου μέσα από τη θύρα (χωρίς πηγή· μικρότερο από κάθε θάλαμο)
 PARALLHLES = (0.0, -0.4, 0.4)
 
 
@@ -96,12 +96,13 @@ def tomes(tri: NDArray[np.float64], axonas: int, simeio: NDArray[np.float64], fo
 class Skini:
     """Τα τρίγωνα των εμποδίων σε mm (κόσμος), με το στοιχείο κάθε τριγώνου."""
 
-    def __init__(self, f: Any) -> None:
-        stoixeia = [e for t in EMPODIA for e in f.by_type(t)]
+    def __init__(self, f: Any, klaseis: tuple[str, ...] = EMPODIA) -> None:
+        stoixeia = [e for t in klaseis for e in f.by_type(t)]
         self.stoixeia = {e.id(): e for e in stoixeia}
         tri: list[NDArray[np.float64]] = []
         idia: list[int] = []
-        for k, (v, t) in plegmata(f, stoixeia, nimata=1).items():
+        # όλοι οι πυρήνες· ταξινόμηση κατά step id για σταθερή σειρά (ίδιο αποτέλεσμα σε κάθε εκτέλεση)
+        for k, (v, t) in sorted(plegmata(f, stoixeia).items()):
             tri.append((v * 1000.0)[t])
             idia.extend([k] * len(t))
         self.tri: NDArray[np.float64] = np.concatenate(tri) if tri else np.empty((0, 3, 3))
@@ -138,9 +139,60 @@ def _platos_portas(d: Any) -> float | None:
     return float(d.OverallWidth) * uu.calculate_unit_scale(d.file) * 1000.0
 
 
-def metrisi(f: Any, prothemata: list[str], prothema_portas: str, pano_apo_porta_mm: float) -> Freatio:
+def _afetiria(
+    bb: tuple[NDArray[np.float64], NDArray[np.float64]], axonas: int, fora: int
+) -> tuple[float, float, float]:
+    """Σημείο `BHMA_MESA_MM` έξω από την παρειά της θύρας προς τη `fora` του άξονα, στο μέσο του πλάτους της, 1 mm
+    πάνω από την κάτω πλευρά της."""
+    p = [float((bb[0][0] + bb[1][0]) / 2), float((bb[0][1] + bb[1][1]) / 2), float(bb[0][2]) + EPSILON_MM]
+    p[axonas] = float(bb[1][axonas] if fora > 0 else bb[0][axonas]) + fora * BHMA_MESA_MM
+    return p[0], p[1], p[2]
+
+
+def _pleura(sk: Skini, bb: tuple[NDArray[np.float64], NDArray[np.float64]]) -> tuple[int, int]:
+    """(άξονας κάθετος στον τοίχο της θύρας, φορά προς το φρεάτιο) για την κατώτερη στάση. Άξονας = η μικρότερη
+    διάσταση της θύρας σε κάτοψη (πάχος)· φρεάτιο = η πλευρά όπου η ακτίνα προς τα πάνω πάει πιο μακριά (μέσα στο
+    φρεάτιο δεν υπάρχουν πλάκες ορόφων, στο πλατύσκαλο υπάρχει η πλάκα του επόμενου ορόφου)."""
+    ekt = bb[1] - bb[0]
+    axonas = 0 if ekt[0] <= ekt[1] else 1
+    mikos = {}
+    for fora in (+1, -1):
+        r = sk.aktina(_afetiria(bb, axonas, fora), 2, +1)
+        mikos[fora] = np.inf if r is None else r[0]
+    return axonas, (+1 if mikos[+1] >= mikos[-1] else -1)
+
+
+def _kentro(
+    sk: Skini,
+    bb: tuple[NDArray[np.float64], NDArray[np.float64]],
+    axonas: int,
+    pleura: int,
+    pano_apo_porta_mm: float,
+) -> tuple[float, float]:
+    """Κέντρο της καθαρής κάτοψης: αφετηρία `BHMA_MESA_MM` μέσα από την εσωτερική παρειά της θύρας (`pleura` −1 όταν η
+    θύρα είναι στη μείον πλευρά του άξονα), πάνω από το πρέκι· μετά δύο φορές μέσο των ακτίνων ±X / ±Y."""
+    x, y, _ = _afetiria(bb, axonas, -pleura)
+    p = [x, y]
+    # πάνω από το πρέκι: στο ύψος της θύρας η ακτίνα στον άξονά της περνά από τον αρμό των φύλλων (θύρα 2 φύλλων)
+    z = float(bb[1][2]) + pano_apo_porta_mm
+    for _ in range(2):
+        for ax in (0, 1):
+            a = sk.aktina((p[0], p[1], z), ax, +1)
+            b = sk.aktina((p[0], p[1], z), ax, -1)
+            if a is not None and b is not None:
+                p[ax] += (a[0] - b[0]) / 2
+    return p[0], p[1]
+
+
+def metrisi(
+    f: Any,
+    prothemata: list[str],
+    prothema_portas: str,
+    pano_apo_porta_mm: float,
+    klaseis: tuple[str, ...] = EMPODIA,
+) -> Freatio:
     """Μέτρηση του φρεατίου· ValueError αν δεν βρεθούν θύρες ή στοιχεία φρεατίου."""
-    sk = Skini(f)
+    sk = Skini(f, klaseis)
     portes = sorted(
         (d for d in f.by_type("IfcDoor") if str(d.Name or "").startswith(prothema_portas)),
         key=lambda d: (_onoma(d), d.GlobalId),
@@ -153,40 +205,39 @@ def metrisi(f: Any, prothemata: list[str], prothema_portas: str, pano_apo_porta_
         for e in f.by_type(t)
         if any(str(e.Name or "").startswith(p) for p in prothemata)
     }
-    kouti = sk.bbox(freatiou)
-    if kouti is None:
+    if sk.bbox(freatiou) is None:
         raise ValueError(f"κανένα στοιχείο φρεατίου με προθέματα {prothemata}")
-    cx, cy = float((kouti[0][0] + kouti[1][0]) / 2), float((kouti[0][1] + kouti[1][1]) / 2)
 
     staseis: list[Stasi] = []
-    ypsi_portas: list[tuple[float, float]] = []
-    kentra_portas: list[NDArray[np.float64]] = []
+    portes_bb: list[tuple[NDArray[np.float64], NDArray[np.float64]]] = []
     for d in portes:
         bb = sk.bbox({_onoma(d)})
         if bb is None:
             continue
         o = orofos_tou(d)
-        staseis.append(
-            Stasi(str(o.Name) if o is not None else "—", round(float(bb[0][2]), 1), _onoma(d), _platos_portas(d))
-        )
-        ypsi_portas.append((float(bb[0][2]), float(bb[1][2])))
-        kentra_portas.append((bb[0] + bb[1]) / 2)
+        platos = _platos_portas(d)
+        if platos is None:  # χωρίς OverallWidth: η μεγαλύτερη οριζόντια διάσταση της γεωμετρίας της θύρας
+            platos = round(float(max(bb[1][0] - bb[0][0], bb[1][1] - bb[0][1])), 1)
+        staseis.append(Stasi(str(o.Name) if o is not None else "—", round(float(bb[0][2]), 1), _onoma(d), platos))
+        portes_bb.append(bb)
     if not staseis:
         raise ValueError("οι θύρες ορόφου δεν έχουν γεωμετρία")
     staseis.sort(key=lambda s: s.stathmi_mm)
+    portes_bb.sort(key=lambda b: float(b[0][2]))
     simeioseis: list[str] = []
 
-    # πλευρά θύρας: ο μέσος όρος των κέντρων των θυρών ως προς το κέντρο του φρεατίου
-    mk = np.mean(kentra_portas, axis=0)
-    dx, dy = float(mk[0] - cx), float(mk[1] - cy)
-    if abs(dx) >= abs(dy):
-        pleura, axonas_portas = ("+X" if dx > 0 else "-X"), 0
-    else:
-        pleura, axonas_portas = ("+Y" if dy > 0 else "-Y"), 1
+    # πλευρά θύρας και κέντρο: όχι από το κουτί των στοιχείων (περιλαμβάνει ό,τι εξέχει, π.χ. τοιχεία πλατύσκαλου,
+    # και το κέντρο του μπορεί να πέσει μέσα σε τοίχο) αλλά από τις θύρες και ακτίνες (`_pleura`, `_kentro`)
+    axonas_portas, fora_freatiou = _pleura(sk, portes_bb[0])
+    pleura = ("-" if fora_freatiou > 0 else "+") + "XY"[axonas_portas]
+    cx, cy = _kentro(sk, portes_bb[len(portes_bb) // 2], axonas_portas, -fora_freatiou, pano_apo_porta_mm)
 
-    # καθαρή κάτοψη: ελάχιστο ανά άξονα σε όλες τις στάσεις, στα δύο ύψη και στις τρεις παράλληλες
+    # καθαρή κάτοψη: ελάχιστο ανά άξονα σε όλες τις στάσεις, στα δύο ύψη και στις τρεις παράλληλες. Ακτίνα χωρίς
+    # εμπόδιο (π.χ. από τον αρμό θύρας 2 φύλλων) δεν μετρά· σημείωση μόνο αν σε μια στάση ένας άξονας μείνει αμέτρητος.
     anoigma = {0: np.inf, 1: np.inf}
-    for z0, z1 in ypsi_portas:
+    for bb, stasi in zip(portes_bb, staseis, strict=True):  # και οι δύο ταξινομημένες κατά κάτω στάθμη
+        z0, z1, st = float(bb[0][2]), float(bb[1][2]), stasi.orofos
+        metrithike = {0: False, 1: False}
         for z in ((z0 + z1) / 2, z1 + pano_apo_porta_mm):
             for axonas in (0, 1):
                 kath = 1 - axonas
@@ -197,9 +248,12 @@ def metrisi(f: Any, prothemata: list[str], prothema_portas: str, pano_apo_porta_
                     a = sk.aktina((p[0], p[1], p[2]), axonas, +1)
                     b = sk.aktina((p[0], p[1], p[2]), axonas, -1)
                     if a is None or b is None:
-                        simeioseis.append(f"ανοιχτό φρεάτιο στον άξονα {'XY'[axonas]} στη στάθμη {z:.0f}")
                         continue
+                    metrithike[axonas] = True
                     anoigma[axonas] = min(anoigma[axonas], a[0] + b[0])
+        for axonas, ok in metrithike.items():
+            if not ok:
+                simeioseis.append(f"ανοιχτό φρεάτιο στον άξονα {'XY'[axonas]} στη στάση {st}")
     if not all(np.isfinite(v) for v in anoigma.values()):
         raise ValueError("δεν μετρήθηκε κλειστό φρεάτιο: " + "; ".join(simeioseis))
     W = anoigma[1 - axonas_portas]

@@ -214,7 +214,8 @@ def test_foreis_idia_me_ids() -> None:
     for spec in ids.specifications:
         (meros,) = spec.requirements
         assert set(meros.name.options["enumeration"]) == {x.upper() for x in FOREIS}, spec.name
-    assert "KOLEVO" not in IDS.read_text(encoding="utf-8")
+    # ο τίτλος είναι γενικός, χωρίς όνομα έργου (δημόσιο repo)
+    assert ids.info["title"].startswith("Κουφώματα μέσα σε οπή")
 
 
 def test_elegxos_vathous(periptosi: tuple[Path, dict[str, str], dict[str, Any]]) -> None:

@@ -281,5 +281,12 @@
    "apostasi_cm": 30
   },
   "pigi": "χωρίς πηγή· οι συνολικές διαστάσεις (dim) μπαίνουν τόσο έξω από τους τοίχους / τον εξώστη"
+ },
+ "bcf_katastaseis_anoixtes": {
+  "timi": [
+   "Open",
+   "Active"
+  ],
+  "pigi": "χωρίς πηγή· TopicStatus του BCF (#450) που περνούν στο themata της σελίδας με --bcf-thematon· οι υπόλοιπες (π.χ. Closed, Resolved) μένουν έξω. Οι τιμές του έργου ορίζονται στο extensions.xml του BCF"
  }
 }

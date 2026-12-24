@@ -13,7 +13,10 @@ IfcShadingDevice ή έχει το σύνολο `PAGONIS_Arthrosi`:
   IfcLengthMeasure σε μέτρα. Ασυνεπές σύνολο ⇒ δεν γράφεται και μπαίνει στα `provlimata` της αναφοράς.
   Κληρονομιά (#428): στοιχείο χωρίς δικό του `PAGONIS_Arthrosi` παίρνει το `arth` του πλησιέστερου προγόνου
   (IfcRelAggregates προς τα πάνω) που το έχει, μόνο αν ο πρόγονος είναι κλάσης `klironomia` (προεπιλογή
-  IfcShadingDevice: τα φυλλαράκια κάτω από τον κόμβο κουρτίνας του ρολού). Η αναζήτηση σταματά σε κούφωμα
+  IfcShadingDevice) **και** είναι κόμβος: PredefinedType USERDEFINED με ObjectType μέσα στο `rolos_komvou`
+  (#439· προεπιλογή ΚΟΥΡΤΙΝΑ: τα φυλλαράκια κάτω από τον κόμβο κουρτίνας του ρολού). Έτσι π.χ. το κουτί και οι
+  οδηγοί δεν κληρονομούν ποτέ από το ίδιο το ρολό, ακόμη κι αν κάποιος γράψει άρθρωση εκεί. Η αναζήτηση σταματά σε
+  κούφωμα
   (IfcDoor / IfcWindow) και σε πρόγονο άλλης κλάσης με άρθρωση· έτσι π.χ. τα μέρη του θαλάμου ανελκυστήρα δεν γίνονται
   χωριστοί θάλαμοι (pagonis-elegxoi `anelkystiras.js`). Οι άξονες είναι ήδη σε κόσμο: το `arth` αντιγράφεται ως έχει.
 Αλλάζει μόνο το JSON chunk· τα υπόλοιπα chunks μένουν ίδια. Η είσοδος δεν αλλάζει ποτέ.
@@ -49,6 +52,9 @@ ANOIGMA_PORTAS = re.compile(r"SWING")
 ANOIGMA_PARATHYROU = re.compile(r"^(SIDEHUNG|TILTANDTURN|TOPHUNG|BOTTOMHUNG|PIVOT)")
 # Κλάσεις προγόνου από τις οποίες κληρονομείται το `arth` (#428, ΠΑΡ-01 «χωρίς πηγή»)· παράμετρος `klironomia`.
 KLIRONOMIA = ("IfcShadingDevice",)
+# ObjectType (ρόλος) του προγόνου από τον οποίο κληρονομείται το `arth` (#439, ΠΑΡ-01 «χωρίς πηγή»· ίδιο με το
+# `ids/ROLA.ids` R02 / R04)· παράμετρος `rolos_komvou`.
+ROLOS_KOMVOU = ("ΚΟΥΡΤΙΝΑ",)
 
 
 @dataclass(frozen=True)
@@ -227,8 +233,11 @@ def _arth(e: Any, k: float, g: float = 1.0) -> tuple[list[dict[str, Any]] | None
     return lista, None
 
 
-def _klironomia(model: Any, apo: dict[str, dict[str, Any]], klaseis: tuple[str, ...]) -> None:
-    """Το `arth` του πλησιέστερου προγόνου (κλάσης `klaseis`) σε στοιχεία χωρίς δικό τους (#428)."""
+def _klironomia(
+    model: Any, apo: dict[str, dict[str, Any]], klaseis: tuple[str, ...], roloi: tuple[str, ...] = ROLOS_KOMVOU
+) -> None:
+    """Το `arth` του πλησιέστερου προγόνου (κλάσης `klaseis`, ObjectType μέσα στο `roloi`) σε στοιχεία χωρίς δικό
+    τους (#428, #439)."""
     for e in model.by_type("IfcProduct"):
         if "arth" in apo.get(e.GlobalId, {}):
             continue
@@ -236,7 +245,8 @@ def _klironomia(model: Any, apo: dict[str, dict[str, Any]], klaseis: tuple[str, 
         while x is not None and not (x.is_a("IfcDoor") or x.is_a("IfcWindow")):
             arth = apo.get(x.GlobalId, {}).get("arth")
             if arth is not None:
-                if any(x.is_a(k) for k in klaseis):
+                komvos = getattr(x, "PredefinedType", None) == "USERDEFINED" and (x.ObjectType or "") in roloi
+                if komvos and any(x.is_a(k) for k in klaseis):
                     apo.setdefault(e.GlobalId, {})["arth"] = arth
                 break
             x = ifcopenshell.util.element.get_aggregate(x)
@@ -247,6 +257,7 @@ def arthroseis_ifc(
     provlimata: list[dict[str, Any]] | None = None,
     fyllo: str = FYLLO,
     klironomia: tuple[str, ...] = KLIRONOMIA,
+    rolos_komvou: tuple[str, ...] = ROLOS_KOMVOU,
 ) -> dict[str, dict[str, Any]]:
     """GlobalId → {operationType?, plaisio?, arth?, fora?} για πόρτες, παράθυρα, ρολά, στοιχεία με PAGONIS_Arthrosi
     και ανοιγόμενα φύλλα (`fyllo`: κανονική έκφραση στο Name των IfcMember)."""
@@ -279,12 +290,18 @@ def arthroseis_ifc(
         gon = _goneas_koufoma(e)
         if gon is not None and _anoigei(gon) and (fo := _fora(gon)) is not None:
             apo.setdefault(e.GlobalId, {})["fora"] = fo
-    _klironomia(model, apo, klironomia)
+    _klironomia(model, apo, klironomia, rolos_komvou)
     return apo
 
 
 def efarmose(
-    eisodos: Path, ifc: Path, exodos: Path, *, fyllo: str = FYLLO, klironomia: tuple[str, ...] = KLIRONOMIA
+    eisodos: Path,
+    ifc: Path,
+    exodos: Path,
+    *,
+    fyllo: str = FYLLO,
+    klironomia: tuple[str, ...] = KLIRONOMIA,
+    rolos_komvou: tuple[str, ...] = ROLOS_KOMVOU,
 ) -> Apotelesma:
     """Γράφει στα `montelo_3d_*.glb` του `eisodos` τα operationType / plaisio / arth / fora και τα αποθηκεύει στο
     `exodos`."""
@@ -300,7 +317,7 @@ def efarmose(
         raise ValueError(f"κανένα montelo_3d_*.glb στο {eisodos}")
     ifc_bytes = Path(ifc).read_bytes()
     provlimata: list[dict[str, Any]] = []
-    apo = arthroseis_ifc(ifcopenshell.open(str(ifc)), provlimata, fyllo, klironomia)
+    apo = arthroseis_ifc(ifcopenshell.open(str(ifc)), provlimata, fyllo, klironomia, rolos_komvou)
     exodos.mkdir(parents=True, exist_ok=True)
     grammena: list[Path] = []
     nea: dict[str, tuple[int, str]] = {}

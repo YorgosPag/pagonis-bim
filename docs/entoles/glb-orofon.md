@@ -100,7 +100,9 @@ python -m pagonis_bim glb-klasi <φάκελος glb> <μοντέλο.ifc> <τε�
 
 - Τα «σύνολα» του `c4d_se_ifc.py` (IfcWindow / IfcDoor / IfcStair χωρίς δική τους γεωμετρία) δεν είναι features·
   τα μέρη τους έχουν μόνο `goneas`. Για κάθε γονέα με μέρη σε GLB, το index (`goneis`) και το `glb_klasi.json`
-  γράφουν `{gid, ifc, onoma, tag, operationType, meri, glb}`: το παράθυρο / η πόρτα ως μονάδα.
+  γράφουν `{gid, ifc, onoma, tag, operationType, goneas, meri, glb}`: το παράθυρο / η πόρτα ως μονάδα.
+- `goneas` (#439) = ο γονέας του ίδιου του γονέα στο IfcRelAggregates (μη χωρικός), αλλιώς null. Έτσι η σελίδα
+  ακολουθεί όλη την αλυσίδα, π.χ. φυλλαράκι → κόμβος κουρτίνας → ρολό, και επιλέγει το ρολό ως μία μονάδα.
 - `operationType` = `OperationType` (IfcDoor) / `PartitioningType` (IfcWindow) του γονέα ή του τύπου του, όπως είναι
   στο IFC, αλλιώς null. Στα features το ίδιο πεδίο το γράφει το `glb-arthroseis` (ΚΙΝ-01-Α, #338)· στο IFC του
   έργου μπαίνει με το #350.

@@ -1,0 +1,38 @@
+{
+  "kwdikos": "FEK-A-79-2012",
+  "titlos": "Ν. 4067/2012 Νέος Οικοδομικός Κανονισμός",
+  "foreas": "Εθνικό Τυπογραφείο",
+  "ekdosi": "2012",
+  "egkrisi_lipsis": {
+    "apo": "Γιώργος",
+    "anafora": "ΦΕΚ μόνο από Εθνικό Τυπογραφείο (μόνιμος κανόνας 21/12/2026, επιβεβαίωση 22/12/2026)· #366 εύρημα 8"
+  },
+  "keimeno": {
+    "url": "https://ia37rg02wpsa01.blob.core.windows.net/fek/01/2012/20120100079.pdf",
+    "lifthike_utc": "2026-12-24T06:43:10Z",
+    "megethos": 508002,
+    "sha256": "64935f19cda55a2c347479207e80594d1b552be2d0ed8437c9a14e19d35a79d3",
+    "antigrafo": "piges/FEK-A-79-2012/keimeno.pdf",
+    "wayback": {
+      "url": "https://web.archive.org/web/20261224064301/https://ia37rg02wpsa01.blob.core.windows.net/fek/01/2012/20120100079.pdf"
+    }
+  },
+  "praxi_isxyos": {
+    "fek": {
+      "arithmos": "79",
+      "teuxos": "A",
+      "imerominia": "2012-04-09"
+    },
+    "arxeio": {
+      "url": "https://ia37rg02wpsa01.blob.core.windows.net/fek/01/2012/20120100079.pdf",
+      "lifthike_utc": "2026-12-24T06:43:20Z",
+      "megethos": 508002,
+      "sha256": "64935f19cda55a2c347479207e80594d1b552be2d0ed8437c9a14e19d35a79d3",
+      "antigrafo": "piges/FEK-A-79-2012/fek.pdf",
+      "wayback": {
+        "url": "https://web.archive.org/web/20261224064301/https://ia37rg02wpsa01.blob.core.windows.net/fek/01/2012/20120100079.pdf"
+      }
+    }
+  },
+  "elegxoi": []
+}

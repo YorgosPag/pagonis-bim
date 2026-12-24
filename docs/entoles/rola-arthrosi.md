@@ -16,14 +16,16 @@ python -m pagonis_bim rola-arthrosi <μοντέλο.ifc> <νέο.ifc> [--rythmis
 
 1. **Ρολό με μέρη:** `IfcShadingDevice` με PredefinedType στο `predefined` που δεν είναι το ίδιο μέρος άλλου ρολού.
    Όταν το στοιχείο έχει κενό ή `NOTDEFINED` PredefinedType, μετρά ο τύπος του (`IfcShadingDeviceType`:
-   PredefinedType και ElementType· #414). Η αναφορά γράφει `predefined` και `predefined_apo` (`στοιχείο` / `τύπος`). Ο
-   γονέας του μπορεί να είναι οτιδήποτε, π.χ. όροφος ή `IfcElementAssembly`. Τα άμεσα μέρη του (IfcRelAggregates)
-   μετρούν όποια κλάση ή PredefinedType κι αν έχουν.
+   PredefinedType και ElementType· #414). Το ObjectType μετρά μόνο με `USERDEFINED`· αν λείπει από το στοιχείο,
+   μετρά το ElementType του `USERDEFINED` τύπου του (#419). Η αναφορά γράφει `predefined` και `predefined_apo`
+   (`στοιχείο` / `τύπος`: από πού βγήκε το PredefinedType). Ο γονέας του μπορεί να είναι οτιδήποτε, π.χ. όροφος ή
+   `IfcElementAssembly`. Τα άμεσα μέρη του (IfcRelAggregates) μετρούν όποια κλάση ή PredefinedType κι αν έχουν.
 2. **Χύμα μέρη κουφώματος (#409 β):** `IfcShadingDevice` του `predefined` χωρίς δικά τους μέρη, με γονέα κλάσης
    `goneis` (`IfcDoor`, `IfcWindow`). Ομαδοποιούνται ανά γονέα και, μέσα στον γονέα, ανά **συνεκτικό κομμάτι**:
    μέρη που τα κουτιά τους (bounding box) αγγίζονται με ανοχή `anoxi_synoxis`. Κάθε κομμάτι είναι ένα ρολό· έτσι
    ένα κούφωμα με δύο ρολά δίνει δύο. Η αναφορά γράφει `gid` / `onoma` του γονέα, `goneas` (κλάση) και `kommati`
-   (1, 2, …). Μέρη του κουφώματος άλλης κλάσης (τελάρο, φύλλα) ή άλλου PredefinedType δεν μπαίνουν στις ομάδες.
+   (1, 2, …), και `predefined` / `predefined_apo` από τα μέρη του κομματιού (με κόμμα, αν διαφέρουν).
+   Μέρη του κουφώματος άλλης κλάσης (τελάρο, φύλλα) ή άλλου PredefinedType δεν μπαίνουν στις ομάδες.
    **Όριο:** τα κομμάτια βγαίνουν από ευθυγραμμισμένα κουτιά (AABB). Δύο γειτονικά ρολά που ακουμπούν (π.χ. σε κοινό
    οδηγό) ή κούφωμα στραμμένο ως προς τους άξονες (το AABB φουσκώνει) μπορεί να ενωθούν σε ένα κομμάτι· τότε αυτό
    έχει δύο κουτιά και πάει σε παράλειψη με λόγο, ποτέ σε λάθος άρθρωση.
@@ -64,7 +66,7 @@ python -m pagonis_bim rola-arthrosi <μοντέλο.ifc> <νέο.ifc> [--rythmis
 
 | Κλειδί / όρισμα | Προεπιλογή | Σημασία |
 |---|---|---|
-| `predefined` | `["SHUTTER"]` | PredefinedType του IfcShadingDevice που είναι ρολό· `PredefinedType:ObjectType` για όρο και στο ObjectType (π.χ. `USERDEFINED:ROLLERSHUTTER`· σκέτο `USERDEFINED` πιάνει κάθε USERDEFINED σκίαστρο) |
+| `predefined` | `["SHUTTER"]` | PredefinedType του IfcShadingDevice που είναι ρολό· `USERDEFINED:<ObjectType>` για όρο και στο ObjectType (π.χ. `USERDEFINED:ROLLERSHUTTER`· σκέτο `USERDEFINED` πιάνει κάθε USERDEFINED σκίαστρο)· κενό ObjectType ή άλλος PredefinedType πριν από το «:» = σφάλμα |
 | `kourtina` | `^(ΤΕΛΕΥΤΑΙΟ_)?ΦΥΛΛΑΡΑΚΙ` | κανονική έκφραση στο Name των μερών της κουρτίνας |
 | `kouti` | `^ΚΟΥΤΙ` | κανονική έκφραση στο Name του κουτιού |
 | `akinito` | `^(ΟΔΗΓΟΣ\|ΑΞΟΝΑΣ\|ΡΟΛΟ)` | κανονική έκφραση στο Name των ακίνητων μερών |
@@ -82,7 +84,8 @@ python -m pagonis_bim rola-arthrosi <μοντέλο.ifc> <νέο.ifc> [--rythmis
 - Αναφορά `<νέο>.ifc.rola_arthrosi.json` δίπλα του: sha256 εισόδου και εξόδου, ρυθμίσεις, σύνοψη, ρολά (κουτί,
   κουρτίνα, ακίνητα μέρη με σημείωση «χωρίς πηγή», πηγές των ρόλων `pigi_rolon`, διαδρομή σε μέτρα), παραλείψεις με
   λόγο και `mi_efarmosimo` (μέρη χωρίς ρόλο, με λόγο· `rolo` = ο γονέας και, στα χύμα μέρη, `kommati`). Όταν δεν βρίσκεται
-  κουτί ή κουρτίνα, ο λόγος γράφει και την κλάση / τύπο των μερών.
+  κουτί ή κουρτίνα, ο λόγος γράφει και την κλάση / τύπο των μερών (και όταν ο τύπος έρχεται από το
+  `IfcShadingDeviceType`).
 - Αν υπάρχει ήδη έξοδος ή αναφορά, η εντολή αρνείται εκτός με `--force`.
 - Τα GlobalId των νέων συνόλων είναι ντετερμινιστικά: ίδια είσοδος → ίδιο αποτέλεσμα.
 

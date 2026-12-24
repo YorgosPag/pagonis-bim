@@ -13,6 +13,7 @@ import ifcopenshell.api.aggregate
 import ifcopenshell.api.geometry
 import ifcopenshell.api.material
 import ifcopenshell.api.project
+import ifcopenshell.api.pset
 import ifcopenshell.api.root
 import ifcopenshell.api.spatial
 import ifcopenshell.api.type
@@ -298,3 +299,32 @@ def test_html_diafygi_keimenou(ifc: Path) -> None:
     b = type(a)(dedomena={**a.dedomena, "koufomata": [g]}, periexomeno=a.periexomeno)
     h = html_bytes(b).decode("utf-8")
     assert "<script>" not in h and "&lt;script&gt;" in h
+
+
+def test_uw_kai_en12207_apo_pset_kai_typo(tmp_path: Path) -> None:
+    f, _k, orofos = _mikro_ktirio()
+    e = _thira(f, orofos, 0.0, "IfcWindow")
+    ifcopenshell.api.pset.edit_pset(
+        f,
+        pset=ifcopenshell.api.pset.add_pset(f, product=e, name="Pset_WindowCommon"),
+        properties={"ThermalTransmittance": 1.4},
+    )
+    typos = ifcopenshell.api.root.create_entity(f, ifc_class="IfcWindowType", name="Τ")
+    ifcopenshell.api.type.assign_type(f, related_objects=[e], relating_type=typos)
+    ifcopenshell.api.pset.edit_pset(
+        f,
+        pset=ifcopenshell.api.pset.add_pset(f, product=typos, name="Pset_Ypsilis"),
+        properties={"AirTightnessClass": "4"},
+    )
+    g = _grapse_ifc(f, tmp_path)[0]
+    assert (g["uw_w_m2k"], g["diarroi_en12207"]) == (1.4, "4")
+
+
+def test_uw_kai_en12207_kena_xoris_idiotites(ifc: Path) -> None:
+    for g in exagogi(ifc).dedomena["koufomata"]:
+        assert g["uw_w_m2k"] is None and g["diarroi_en12207"] is None
+
+
+def test_csv_telos_grammis_crlf_rfc4180(ifc: Path) -> None:
+    keimeno = csv_bytes(exagogi(ifc)).decode("utf-8-sig")
+    assert keimeno.endswith("\r\n") and "\n" not in keimeno.replace("\r\n", "")

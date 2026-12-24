@@ -47,7 +47,7 @@ python -m pagonis_bim glb-klasi  <φάκελος εξόδου> <μοντέλο.i
   συμπιέζεται (EXT_meshopt_compression, mode ATTRIBUTES, χωρίς απώλεια): uint16 + 2 μηδενικά bytes, `byteStride` 4
   (η επέκταση θέλει πολλαπλάσιο του 4· glTF 2.0 §3.6.2.4). Χωρίς συμπίεση όπως η 1.8. Τεστ:
   `test_feature_id_sympiesmeno_byte_pros_byte` (ίδιο byte προς byte μετά την αποκωδικοποίηση).
-- `montelo_3d_glb.py` **1.8** (3D-ΟΠΗ-01 #84):
+- `montelo_3d_glb.py` **1.8** (md5 `0c567591…`, 3D-ΟΠΗ-01 #84):
   - **Κλείδωμα ακμών αιχμής:** η απλοποίηση δεν κινεί τις κορυφές των ακμών αιχμής: ανοιχτό όριο, ακμή με > 2
     τρίγωνα, δίεδρη γωνία ≥ `GONIA_AIXMIS_MOIRES` (30°, ίδια με το εργαλείο `akmes` του #153). Χρησιμοποιεί το
     `vertex_lock` του `meshopt_simplifyWithAttributes`. Σε κλειστό στερεό οι ακμές των οπών δεν είναι «όριο», οπότε

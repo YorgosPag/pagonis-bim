@@ -355,17 +355,27 @@ def test_meshopt_buffer_allo_apo_miden() -> None:
 def test_meshopt_leipei_to_meshoptimizer(monkeypatch: pytest.MonkeyPatch) -> None:
     """Χωρίς το (προαιρετικό) πακέτο meshoptimizer: σαφές μήνυμα αντί για ModuleNotFoundError."""
 
-    def pseftiki_eisagogi(onoma: str) -> Any:
-        raise ModuleNotFoundError(onoma)
+    pragmatiko = _glb.importlib.import_module
+
+    def pseftiki_eisagogi(onoma: str, *a: Any, **k: Any) -> Any:
+        if onoma != "meshoptimizer":  # πλαστογράφηση μόνο του meshoptimizer
+            return pragmatiko(onoma, *a, **k)
+        raise ModuleNotFoundError(f"No module named {onoma!r}", name=onoma)
 
     monkeypatch.setattr(_glb.importlib, "import_module", pseftiki_eisagogi)
-    with pytest.raises(ValueError, match="meshoptimizer"):
+    with pytest.raises(ValueError, match="meshoptimizer") as e:
         _glb._meshopt({}, b"")
+    assert isinstance(e.value.__cause__, ModuleNotFoundError)  # αλυσίδα «raise … from»
 
 
 def test_meshopt_agnosto_mode(monkeypatch: pytest.MonkeyPatch) -> None:
     """mode έξω από {ATTRIBUTES, TRIANGLES}: σαφές μήνυμα, όχι KeyError/σιωπηλή αγνόηση."""
-    monkeypatch.setattr(_glb.importlib, "import_module", lambda onoma: object())
+    pragmatiko = _glb.importlib.import_module
+    monkeypatch.setattr(
+        _glb.importlib,
+        "import_module",
+        lambda onoma, *a, **k: object() if onoma == "meshoptimizer" else pragmatiko(onoma, *a, **k),
+    )
     with pytest.raises(ValueError, match="FOO"):
         _glb._meshopt({"byteLength": 0, "byteStride": 4, "count": 0, "mode": "FOO"}, b"")
 

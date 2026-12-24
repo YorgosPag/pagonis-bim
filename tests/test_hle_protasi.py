@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from typing import Any
 
 import ifcopenshell
 import ifcopenshell.api.project
 import ifcopenshell.api.root
+import ifcopenshell.api.spatial
 
 from pagonis_bim.cli import main
 from pagonis_bim.ilektrika import Simeio, protasi
@@ -54,3 +56,33 @@ def test_agnosti_klasi_ston_kanona(tmp_path: Path) -> None:
     k = tmp_path / "k.json"
     k.write_text(json.dumps({"BED": [{"klasi": "IfcWall", "plithos": 1, "ypsos_m": 0}]}), encoding="utf-8")
     assert main(["hle-protasi", str(ifc), "--kanones", str(k)]) == 2
+
+
+def _montelo_loutro(*, me_mpaniera: bool = True) -> ifcopenshell.file:
+    f = ifcopenshell.api.project.create_file(version="IFC4")
+    ifcopenshell.api.root.create_entity(f, ifc_class="IfcProject", name="p")
+    domatio = ifcopenshell.api.root.create_entity(f, ifc_class="IfcSpace", name="Λουτρό")
+    niptiras: Any = ifcopenshell.api.root.create_entity(f, ifc_class="IfcSanitaryTerminal", name="Νιπτήρας")
+    niptiras.PredefinedType = "WASHHANDBASIN"
+    ifcopenshell.api.spatial.assign_container(f, products=[niptiras], relating_structure=domatio)
+    if me_mpaniera:
+        mpaniera: Any = ifcopenshell.api.root.create_entity(f, ifc_class="IfcSanitaryTerminal", name="Μπανιέρα")
+        mpaniera.PredefinedType = "BATH"
+        ifcopenshell.api.spatial.assign_container(f, products=[mpaniera], relating_structure=domatio)
+    return f
+
+
+def test_priza_se_loutro_me_mpaniera_den_einai_teliki() -> None:
+    d = protasi(_montelo_loutro())
+    simeia = d["epipla"][0]["simeia"]
+    prizes = [s for s in simeia if s["klasi"] == "IfcOutlet"]
+    fota = [s for s in simeia if s["klasi"] == "IfcLightFixture"]
+    assert prizes and all(s["telikh_thesi"] is False and "ΕΛΟΤ 60364-7-701" in s["sxolio"] for s in prizes)
+    assert fota and all(s["telikh_thesi"] is True for s in fota)
+
+
+def test_priza_se_domatio_xoris_mpaniera_einai_teliki() -> None:
+    d = protasi(_montelo_loutro(me_mpaniera=False))
+    simeia = d["epipla"][0]["simeia"]
+    assert all(s["telikh_thesi"] is True for s in simeia)
+    assert all("ΕΛΟΤ 60364-7-701" not in s["sxolio"] for s in simeia)

@@ -18,6 +18,7 @@ import ifcopenshell.api.root
 import ifcopenshell.api.spatial
 import ifcopenshell.api.unit
 import ifcopenshell.geom
+import ifcopenshell.guid
 import ifcopenshell.util.element
 import numpy as np
 import pytest
@@ -117,15 +118,20 @@ def ftiaxe(diadromi: Path) -> None:
     toixos("ΠΟΔΙΑ_7", "01", 40.0, 0.0, 0.0, 2.0, ypsos=0.6)
     toixos("ΠΡΕΚΙ_8", "01", 50.0, 0.0, 2.6, 2.0, ypsos=0.4)
     toixos("ΠΡΕΚΙ_6", "02", 60.0, 0.0, 2.35, 2.0, ypsos=0.65)  # όροφος 02, στο ύψος του 01: δεν μετρά
+    toixos("ΠΡΕΚΙ_5", "01", 70.0, 0.0, 2.07, 2.0, ypsos=0.65)  # μπαίνει 3 εκ. μέσα στην πόρτα: επικάλυψη
+    toixos("ΠΡΕΚΙ_4", "01", 80.0, 0.0, 2.35, 2.0, ypsos=0.65)  # πάνω από κούφωμα ΧΩΡΙΣ όροφο: δεν μετρά
     for tag, klasi, x, z, d, orofos in (
         ("Π7.01", "IfcDoor", 30.5, 0.0, (0.9, 0.1, 2.1), "01"),
         ("Κ7.01", "IfcWindow", 40.5, 0.86, (1.0, 0.1, 1.2), "01"),
         ("Π8.01", "IfcDoor", 50.5, 0.0, (0.9, 0.1, 2.1), "01"),
         ("Π6.01", "IfcDoor", 60.5, 0.0, (0.9, 0.1, 2.1), "01"),
+        ("Π5.01", "IfcDoor", 70.5, 0.0, (0.9, 0.1, 2.1), "01"),
+        ("Π4.01", "IfcDoor", 80.5, 0.0, (0.9, 0.1, 2.1), None),
     ):
         e = kouti(klasi, tag, x, 0.05, z, d)
         e.Tag = tag
-        ifcopenshell.api.spatial.assign_container(f, products=[e], relating_structure=orofoi[orofos])
+        if orofos is not None:
+            ifcopenshell.api.spatial.assign_container(f, products=[e], relating_structure=orofoi[orofos])
     f.write(str(diadromi))
 
 
@@ -197,11 +203,11 @@ def test_synolo_kai_sha(periptosi: dict[str, Any]) -> None:
         "nea_koufomata": 5,
         "koufomata_idi": 0,
         "koufomata_sfalma": 2,
-        "nees_opes": 9,
+        "nees_opes": 10,
         "opes_idi": 0,
-        "foreas_preki": 1,
+        "foreas_preki": 2,
         "foreas_podia": 1,
-        "xoris_forea": 3,
+        "xoris_forea": 4,
         "xoris_geometria": 0,
     }
     import hashlib
@@ -218,9 +224,9 @@ def test_elegxos_opon_kathara(periptosi: dict[str, Any], tmp_path: Path) -> None
     a = elegxos(periptosi["exodos"])
     s = a["synolo"]
     assert (s["koufomata"], s["me_opi"], s["koufoma_xoris_opi"], s["ektos_orion"], s["opi_xoris_forea"]) == (
-        12,
-        9,
-        3,
+        14,
+        10,
+        4,
         0,
         0,
     )
@@ -240,6 +246,8 @@ def test_elegxos_opon_kathara(periptosi: dict[str, Any], tmp_path: Path) -> None
         "Κ7.01": toixoi["ΠΟΔΙΑ_7"],
         "Π8.01": None,
         "Π6.01": None,
+        "Π5.01": toixoi["ΠΡΕΚΙ_5"],
+        "Π4.01": None,
     }
 
 
@@ -335,7 +343,20 @@ def test_preki_podia_stin_anafora(periptosi: dict[str, Any]) -> None:
 def test_preki_podia_apenergopoiisi(periptosi: dict[str, Any], tmp_path: Path) -> None:
     an = prosthiki(periptosi["eisodos"], tmp_path / "x.ifc", anoxi_preki_podia_xil=0.0)
     s = an["synolo"]
-    assert (s["foreas_preki"], s["foreas_podia"], s["xoris_forea"]) == (0, 0, 5)
+    assert (s["foreas_preki"], s["foreas_podia"], s["xoris_forea"]) == (0, 0, 7)
+
+
+def test_epikalypsi_kai_xoris_orofo(periptosi: dict[str, Any], tmp_path: Path) -> None:
+    """Χωριστή κατακόρυφη ανοχή: πρέκι 3 εκ. μέσα στην πόρτα περνά με 50 χιλ., όχι με 0 (ούτε με μεγάλη οριζόντια
+    ανοχή). Κούφωμα χωρίς όροφο δεν παίρνει ποτέ φορέα πρέκι / ποδιά."""
+    op = {g["tag"]: g for g in periptosi["an"]["opes"]}
+    assert (op["Π5.01"]["foreas_eidos"], op["Π5.01"]["keno_m"]) == ("preki", 0.0)
+    assert op["Π4.01"]["energeia"] == "xoris_forea"
+    assert periptosi["an"]["parametroi"]["epikalypsi_preki_podia_xil"] == 50.0
+    an = prosthiki(periptosi["eisodos"], tmp_path / "x.ifc", epikalypsi_preki_podia_xil=0.0, anoxi_forea_xil=100.0)
+    op = {g["tag"]: g for g in an["opes"]}
+    assert op["Π5.01"]["energeia"] == "xoris_forea"
+    assert op["Π7.01"]["foreas_eidos"] == "preki"
 
 
 def test_parametros_me_pigi() -> None:
@@ -345,6 +366,8 @@ def test_parametros_me_pigi() -> None:
     d = json.loads((Path(mod.__file__).parent / "parametroi.json").read_text(encoding="utf-8"))
     assert d["anoxi_preki_podia_xil"]["timi"] == mod.ANOXI_PREKI_PODIA_XIL == 300.0
     assert "#368" in d["anoxi_preki_podia_xil"]["pigi"]
+    assert d["epikalypsi_preki_podia_xil"]["timi"] == mod.EPIKALYPSI_PREKI_PODIA_XIL == 50.0
+    assert "#368" in d["epikalypsi_preki_podia_xil"]["pigi"]
 
 
 def test_idempotent(periptosi: dict[str, Any], tmp_path: Path) -> None:
@@ -352,7 +375,7 @@ def test_idempotent(periptosi: dict[str, Any], tmp_path: Path) -> None:
     ek2 = tmp_path / "ek2.ifc"
     an = prosthiki(periptosi["exodos"], ek2, lista=periptosi["lista"])
     s = an["synolo"]
-    assert (s["nea_koufomata"], s["koufomata_idi"], s["nees_opes"], s["opes_idi"]) == (0, 5, 0, 9)
+    assert (s["nea_koufomata"], s["koufomata_idi"], s["nees_opes"], s["opes_idi"]) == (0, 5, 0, 10)
     f1, f2 = periptosi["f"], ifcopenshell.open(str(ek2))
     for k in (
         "IfcDoor",
@@ -392,3 +415,91 @@ def test_entoli(periptosi: dict[str, Any], tmp_path: Path, capsys: pytest.Captur
     assert "νέα κουφώματα 5" in capsys.readouterr().out
     a = p.parse_args([str(tmp_path / "den.ifc"), str(tmp_path / "e2.ifc")])
     assert entoli.trexe(a) == 2
+
+
+def _arthrosi(f: Any, e: Any, idiotites: list[Any]) -> None:
+    pset = f.createIfcPropertySet(ifcopenshell.guid.new(), None, "PAGONIS_Arthrosi", None, idiotites)
+    f.createIfcRelDefinesByProperties(ifcopenshell.guid.new(), None, None, None, [e], pset)
+
+
+def _tria(f: Any, onoma: str, klasi: str, v: tuple[float, ...]) -> Any:
+    return f.createIfcPropertyListValue(onoma, None, [f.create_entity(klasi, float(x)) for x in v], None)
+
+
+@pytest.fixture(scope="module")
+def me_arthroseis(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Any]:
+    """Το ίδιο συνθετικό IFC, με PAGONIS_Arthrosi (ADR-0014) στην πόρτα-πρότυπο (μεντεσές στη γωνία της, άξονας Z,
+    λίστες και IfcLengthMeasure σε χιλ.) και στο τζάμι του παραθύρου-προτύπου (ParentGlobalId = η κάσα)."""
+    d = tmp_path_factory.mktemp("arthroseis")
+    eisodos, lista = d / "eisodos.ifc", d / "lista.json"
+    ftiaxe(eisodos)
+    f = ifcopenshell.open(str(eisodos))
+    porta = _tag(f, "Π1.01")
+    _arthrosi(
+        f,
+        porta,
+        [
+            f.createIfcPropertySingleValue("JointType", None, f.createIfcLabel("REVOLUTE"), None),
+            _tria(f, "AxisLocation", "IfcLengthMeasure", (0.0, 0.0, 0.0)),
+            _tria(f, "AxisDirection", "IfcReal", (0.0, 0.0, 1.0)),
+            f.createIfcPropertySingleValue("UpperLimit", None, f.createIfcPlaneAngleMeasure(1.5), None),
+        ],
+    )
+    (kasa,) = [m for m in f.by_type("IfcMember") if m.Name == "ΚΑΣΑ"]
+    (tzami,) = [m for m in f.by_type("IfcPlate") if m.Name == "ΤΖΑΜΙ"]
+    _arthrosi(
+        f,
+        tzami,
+        [
+            f.createIfcPropertySingleValue("JointType", None, f.createIfcLabel("PRISMATIC"), None),
+            _tria(f, "AxisLocation", "IfcLengthMeasure", (0.0, 0.0, 0.0)),
+            _tria(f, "AxisDirection", "IfcReal", (1.0, 0.0, 0.0)),
+            f.createIfcPropertySingleValue("ParentGlobalId", None, f.createIfcLabel(kasa.GlobalId), None),
+        ],
+    )
+    f.write(str(eisodos))
+    lista.write_text(json.dumps(LISTA, ensure_ascii=False), encoding="utf-8")
+    prosthiki(eisodos, d / "exodos.ifc", lista=lista)
+    return {"f": ifcopenshell.open(str(d / "exodos.ifc"))}
+
+
+def _arth_tou(f: Any, tag: str) -> dict[str, Any]:
+    from pagonis_bim.glb_arthroseis.arthroseis import arthroseis_ifc
+
+    (a,) = arthroseis_ifc(f)[_tag(f, tag).GlobalId]["arth"]
+    return dict(a)
+
+
+def test_mentesedes_akolouthoun_to_neo_koufoma(me_arthroseis: dict[str, Any]) -> None:
+    """Οι μεντεσέδες (#368, «τα φύλλα ανοίγουν στη σελίδα»): ο άξονας περνά από τον ίδιο μετασχηματισμό με τη
+    γεωμετρία· κόσμος 3D (Y πάνω) όπως τον διαβάζει το glb-arthroseis."""
+    f = me_arthroseis["f"]
+    assert _arth_tou(f, "Π1.01")["AxisLocation"] == pytest.approx([3.0, 0.0, -0.05])
+    # στραμμένος τοίχος, πλάτος 1,0: η γωνία του προτύπου πάει στο y = 3,0 − 0,5
+    a = _arth_tou(f, "Π1.02")
+    assert (a["AxisLocation"], a["AxisDirection"]) == (pytest.approx([10.15, 0.0, -2.5]), pytest.approx([0, 1, 0]))
+    assert a["UpperLimit"] == pytest.approx(1.5)
+    # ανάποδα (180°): η γωνία στην απέναντι παρειά και στον όροφο 02
+    assert _arth_tou(f, "Π2.04")["AxisLocation"] == pytest.approx([4.45, 3.0, -0.15])
+    assert _tag(f, "Π2.04").OperationType == "SINGLE_SWING_LEFT"
+
+
+def test_katoptro_antistrefei_fora_kai_axona(me_arthroseis: dict[str, Any]) -> None:
+    """Κάτοπτρο (det < 0): LEFT → RIGHT και ο άξονας περιστροφής αντίθετος, ώστε τα ίδια όρια να ανοίγουν το φύλλο."""
+    f = me_arthroseis["f"]
+    a = _arth_tou(f, "Π2.05")
+    assert (a["AxisLocation"], a["AxisDirection"]) == (pytest.approx([5.75, 3.0, -0.05]), pytest.approx([0, -1, 0]))
+    assert _tag(f, "Π2.05").OperationType == "SINGLE_SWING_RIGHT"
+
+
+def test_meri_arthrosi_me_neo_gonea(me_arthroseis: dict[str, Any]) -> None:
+    """Το ParentGlobalId του τζαμιού δείχνει στη ΝΕΑ κάσα του ίδιου κουφώματος, όχι στην κάσα του προτύπου."""
+    from pagonis_bim.glb_arthroseis.arthroseis import arthroseis_ifc
+
+    f = me_arthroseis["f"]
+    apo = arthroseis_ifc(f)
+    k2 = _tag(f, "Κ2.01")
+    meri = {m.Name: m for m in ifcopenshell.util.element.get_parts(k2)}
+    (a,) = apo[meri["ΤΖΑΜΙ"].GlobalId]["arth"]
+    assert a["ParentGlobalId"] == meri["ΚΑΣΑ"].GlobalId
+    assert a["AxisDirection"] == pytest.approx([1, 0, 0])

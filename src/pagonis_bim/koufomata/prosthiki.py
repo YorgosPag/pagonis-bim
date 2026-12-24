@@ -59,7 +59,9 @@ ANOXI_FOREA_XIL = 50.0
 # 30 εκ. πέρα από κάθε άκρη του κουφώματος, κατά μήκος του τοίχου (ώστε να μη μετρά πάχος από άλλο σκέλος του)
 ZONI_PAXOUS_XIL = 300.0
 # ΠΑΡ-01 με πηγή: η τιμή και η πηγή της ζουν στο `parametroi.json` (φάση 2 του #368)
-ANOXI_PREKI_PODIA_XIL = float(fortose_parametrous(Path(__file__).parent / "parametroi.json")["anoxi_preki_podia_xil"])
+_PARAMETROI = fortose_parametrous(Path(__file__).parent / "parametroi.json")
+ANOXI_PREKI_PODIA_XIL = float(_PARAMETROI["anoxi_preki_podia_xil"])
+EPIKALYPSI_PREKI_PODIA_XIL = float(_PARAMETROI["epikalypsi_preki_podia_xil"])
 FOREIS = ("IfcWall",)
 ANAFORA = ".koufomata_prosthiki.json"
 _NS = uuid.UUID("3b8f6c1e-2d47-4a9b-8c55-6e0f1a2b0368")  # σταθερός χώρος ονομάτων GlobalId (#368)
@@ -70,6 +72,9 @@ _el: Any = ifcopenshell.util.element
 _api: Any = ifcopenshell.api
 
 Pinakas = NDArray[np.float64]
+
+
+PSET_ARTHROSI = "PAGONIS_Arthrosi"  # ADR-0014· ίδιο όνομα με το glb_arthroseis.PSET
 
 
 def guid(kleidi: str) -> str:
@@ -170,20 +175,23 @@ def _foreas(toixoi: list[_Toixos], xy: Pinakas, z: float | None, anoxi: float) -
 
 
 def _preki_podia(
-    toixoi: list[_Toixos], kV: Pinakas, orofos: str | None, anoxi_xy: float, anoxi_z: float
+    toixoi: list[_Toixos], kV: Pinakas, orofos: str | None, anoxi_xy: float, anoxi_z: float, epikalypsi_z: float
 ) -> tuple[_Toixos, str, float] | None:
     """Φορέας όταν κανένας τοίχος δεν περνά από το κούφωμα: τοίχος του ίδιου ορόφου ακριβώς πάνω (πρέκι) ή κάτω
-    (ποδιά) από αυτό, στην ίδια κάτοψη, με κατακόρυφο κενό ≤ `anoxi_z`. Επιστρέφει (τοίχος, είδος, κενό μ.)."""
+    (ποδιά) από αυτό, στην ίδια κάτοψη, με κατακόρυφο κενό στο [−`epikalypsi_z`, `anoxi_z`] (μ.). Ο «ίδιος όροφος»
+    θέλει όροφο και στα δύο: κούφωμα ή τοίχος χωρίς όροφο δεν ταιριάζει ποτέ. Επιστρέφει (τοίχος, είδος, κενό μ.)."""
+    if orofos is None:
+        return None
     kentro = (kV.min(0) + kV.max(0)) / 2.0
     z0, z1 = float(kV[:, 2].min()), float(kV[:, 2].max())
     kaliteros: tuple[float, str, _Toixos, str] | None = None
     for t in toixoi:
-        if orofos is not None and t.orofos is not None and t.orofos != orofos:
+        if t.orofos != orofos:
             continue
         if t.apostasi(kentro[:2], None, anoxi_xy) is None:
             continue
         for eidos, keno in (("preki", t.z[0] - z1), ("podia", z0 - t.z[1])):
-            if -anoxi_xy <= keno <= anoxi_z and (kaliteros is None or (keno, t.e.GlobalId) < kaliteros[:2]):
+            if -epikalypsi_z <= keno <= anoxi_z and (kaliteros is None or (keno, t.e.GlobalId) < kaliteros[:2]):
                 kaliteros = (keno, t.e.GlobalId, t, eidos)
     return (kaliteros[2], kaliteros[3], max(kaliteros[0], 0.0)) if kaliteros else None
 
@@ -232,6 +240,7 @@ def opes(
     perithorio_xil: float = PERITHORIO_XIL,
     anoxi_forea_xil: float = ANOXI_FOREA_XIL,
     anoxi_preki_podia_xil: float = ANOXI_PREKI_PODIA_XIL,
+    epikalypsi_preki_podia_xil: float = EPIKALYPSI_PREKI_PODIA_XIL,
 ) -> list[dict[str, Any]]:
     """Βήμα 2: οπή + IfcRelVoidsElement + IfcRelFillsElement σε κάθε κούφωμα που δεν έχει. Επιστρέφει γραμμές
     αναφοράς (`energeia`: `nea` / `idi` / `xoris_forea` / `xoris_geometria`· με φορέα πρέκι / ποδιά και
@@ -253,7 +262,12 @@ def opes(
             if t is None and anoxi_preki_podia_xil > 0:
                 c = _el.get_container(k)
                 pp = _preki_podia(
-                    toixoi, kV, c.GlobalId if c else None, anoxi_forea_xil / 1000.0, anoxi_preki_podia_xil / 1000.0
+                    toixoi,
+                    kV,
+                    c.GlobalId if c else None,
+                    anoxi_forea_xil / 1000.0,
+                    anoxi_preki_podia_xil / 1000.0,
+                    epikalypsi_preki_podia_xil / 1000.0,
                 )
                 if pp is not None:
                     t, eidos, keno = pp
@@ -305,12 +319,18 @@ def _antigrafo_item(f: Any, item: Any, A: Pinakas, anapoda_fora: bool) -> Any:
     return neo
 
 
+def _topiko_se_neo(e: Any, A_kosmos: Pinakas, mon: float) -> Pinakas:
+    """Τοπικές συντεταγμένες του `e` (μονάδες αρχείου) → νέες παγκόσμιες (μονάδες αρχείου). Το νέο κούφωμα έχει
+    τοποθέτηση ταυτότητα, άρα αυτές είναι και οι τοπικές του."""
+    M = np.asarray(ifcopenshell.util.placement.get_local_placement(e.ObjectPlacement), dtype=np.float64)
+    S = np.diag([mon, mon, mon, 1.0])
+    return np.asarray(np.linalg.inv(S) @ A_kosmos @ S @ M, dtype=np.float64)
+
+
 def _antigrafo_rep(f: Any, e: Any, A_kosmos: Pinakas, mon: float, anapoda_fora: bool) -> Any | None:
     if e.Representation is None:
         return None
-    M = np.asarray(ifcopenshell.util.placement.get_local_placement(e.ObjectPlacement), dtype=np.float64)
-    S = np.diag([mon, mon, mon, 1.0])
-    A = np.linalg.inv(S) @ A_kosmos @ S @ M  # τοπικές (μονάδες αρχείου) → νέες παγκόσμιες (μονάδες αρχείου)
+    A = _topiko_se_neo(e, A_kosmos, mon)
     reps = []
     for r in e.Representation.Representations:
         if r.ContextOfItems.ContextType != "Model":
@@ -324,6 +344,8 @@ def _antigrafo_rep(f: Any, e: Any, A_kosmos: Pinakas, mon: float, anapoda_fora: 
 
 def _antigrafo_psets(f: Any, apo: Any, se: Any, palios: str | None, neos: str) -> None:
     for onoma, props in sorted(_el.get_psets(apo, psets_only=True).items()):
+        if onoma == PSET_ARTHROSI:
+            continue  # με τους άξονες μετασχηματισμένους: `_antigrafo_arthroseon`
         times = {
             k: (neos if v == palios and palios else v)
             for k, v in props.items()
@@ -335,6 +357,66 @@ def _antigrafo_psets(f: Any, apo: Any, se: Any, palios: str | None, neos: str) -
             for rel in pset.DefinesOccurrence or ():
                 rel.GlobalId = guid(f"defpset:{se.GlobalId}:{onoma}")
             _api.pset.edit_pset(f, pset=pset, properties=times)
+
+
+def _antigrafo_arthroseon(
+    f: Any, apo: Any, se: Any, A_kosmos: Pinakas, mon: float, anapoda_fora: bool, gid: dict[str, str]
+) -> None:
+    """Το `PAGONIS_Arthrosi` (ADR-0014) του προτύπου στο νέο κούφωμα, ιδιότητα προς ιδιότητα (λίστες και τύποι μέτρου
+    μένουν όπως είναι). `AxisLocation` / `AxisDirection` (τοπικά, ανά τριάδα) περνούν από τον ίδιο μετασχηματισμό με τη
+    γεωμετρία· η κατεύθυνση κανονικοποιείται (κλίμακα). Στο κάτοπτρο (det < 0) ο άξονας περιστροφής (REVOLUTE)
+    αντιστρέφεται, ώστε τα ίδια όρια να ανοίγουν το φύλλο προς την ίδια μεριά του κατοπτρισμένου σχήματος.
+    `ParentGlobalId` του προτύπου → GlobalId του αντίστοιχου νέου μέρους."""
+    info = _el.get_psets(apo).get(PSET_ARTHROSI)
+    if not info:
+        return
+    A = _topiko_se_neo(apo, A_kosmos, mon)
+    pal = f.by_id(info["id"])
+    eidi = [
+        str(v.wrappedValue)
+        for p in pal.HasProperties
+        if p.Name == "JointType"
+        for v in ([p.NominalValue] if p.is_a("IfcPropertySingleValue") else list(p.ListValues or []))
+    ]
+
+    def _nea(p: Any) -> Any:
+        if p.Name not in ("AxisLocation", "AxisDirection", "ParentGlobalId"):
+            return ifcopenshell.util.element.copy_deep(f, p)
+        thesi = p.Name == "AxisLocation"
+        vals = [p.NominalValue] if p.is_a("IfcPropertySingleValue") else list(p.ListValues or [])
+        if p.Name == "ParentGlobalId":
+            nees = [f.create_entity(v.is_a(), gid.get(str(v.wrappedValue), str(v.wrappedValue))) for v in vals]
+        else:
+            nees = []
+            for i in range(0, len(vals) - len(vals) % 3, 3):
+                v = np.array([float(x.wrappedValue) for x in vals[i : i + 3]])
+                if thesi:
+                    w = A[:3, :3] @ v + A[:3, 3]
+                else:
+                    w = A[:3, :3] @ v
+                    w = w / (np.linalg.norm(w) or 1.0)
+                    eidos = eidi[i // 3] if len(eidi) > i // 3 else (eidi[0] if eidi else "")
+                    if anapoda_fora and eidos == "REVOLUTE":
+                        w = -w
+                nees += [f.create_entity(x.is_a(), float(c)) for x, c in zip(vals[i : i + 3], w, strict=True)]
+        if p.is_a("IfcPropertySingleValue"):
+            return f.createIfcPropertySingleValue(p.Name, p.Specification, nees[0] if nees else None, p.Unit)
+        return f.createIfcPropertyListValue(p.Name, p.Specification, nees, p.Unit)
+
+    pset = f.createIfcPropertySet(
+        guid(f"pset:{se.GlobalId}:{PSET_ARTHROSI}"), None, PSET_ARTHROSI, None, [_nea(p) for p in pal.HasProperties]
+    )
+    f.createIfcRelDefinesByProperties(guid(f"defpset:{se.GlobalId}:{PSET_ARTHROSI}"), None, None, None, [se], pset)
+
+
+def _fora_katoptrou(op: Any) -> Any:
+    """LEFT ↔ RIGHT στο OperationType όταν το σχήμα κατοπτρίζεται (det < 0)."""
+    if not isinstance(op, str):
+        return op
+    for a, b in (("LEFT", "RIGHT"), ("RIGHT", "LEFT")):
+        if a in op:
+            return op.replace(a, "\0").replace(b, a).replace("\0", b)
+    return op
 
 
 def _gramma(gr: dict[str, Any]) -> dict[str, Any]:
@@ -424,7 +506,8 @@ def _neo(f: Any, rythm: Any, toixoi: list[_Toixos], gr: dict[str, Any], anoxi: f
         ne.Tag = kod if i == 0 else None
         for attr in ("OperationType", "PartitioningType", "UserDefinedOperationType", "UserDefinedPartitioningType"):
             if hasattr(e, attr):
-                setattr(ne, attr, getattr(e, attr))
+                timi = getattr(e, attr)
+                setattr(ne, attr, _fora_katoptrou(timi) if anapoda_fora and attr == "OperationType" else timi)
         if i == 0:
             if gr.get("platos"):
                 ne.OverallWidth = float(gr["platos"]) / mon
@@ -441,6 +524,9 @@ def _neo(f: Any, rythm: Any, toixoi: list[_Toixos], gr: dict[str, Any], anoxi: f
                 rel.RelatedObjects = [*rel.RelatedObjects, ne]
         _antigrafo_psets(f, e, ne, pr.Tag, kod)
         nea[e.id()] = ne
+    gid = {e.GlobalId: nea[e.id()].GlobalId for e in palia}
+    for e in palia:
+        _antigrafo_arthroseon(f, e, nea[e.id()], A, mon, anapoda_fora, gid)
     _api.spatial.assign_container(f, products=[nea[pr.id()]], relating_structure=orofos)
     for e in palia[1:]:
         goneas = _el.get_aggregate(e)
@@ -516,6 +602,7 @@ def prosthiki(
     perithorio_xil: float = PERITHORIO_XIL,
     anoxi_forea_xil: float = ANOXI_FOREA_XIL,
     anoxi_preki_podia_xil: float = ANOXI_PREKI_PODIA_XIL,
+    epikalypsi_preki_podia_xil: float = EPIKALYPSI_PREKI_PODIA_XIL,
     antikatastasi: bool = False,
 ) -> dict[str, Any]:
     """Είσοδος IFC → νέα κουφώματα (λίστα) → οπές → ΝΕΟ IFC + αναφορά JSON δίπλα του. Επιστρέφει την αναφορά."""
@@ -534,6 +621,7 @@ def prosthiki(
         perithorio_xil=perithorio_xil,
         anoxi_forea_xil=anoxi_forea_xil,
         anoxi_preki_podia_xil=anoxi_preki_podia_xil,
+        epikalypsi_preki_podia_xil=epikalypsi_preki_podia_xil,
     )
     _taxinomisi(f)
     f.header.file_name.name = exodos.name
@@ -552,6 +640,7 @@ def prosthiki(
             "perithorio_xil": perithorio_xil,
             "anoxi_forea_xil": anoxi_forea_xil,
             "anoxi_preki_podia_xil": anoxi_preki_podia_xil,
+            "epikalypsi_preki_podia_xil": epikalypsi_preki_podia_xil,
         },
         "synolo": {
             "nea_koufomata": plithos(neoi, "neo"),

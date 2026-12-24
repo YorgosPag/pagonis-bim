@@ -11,15 +11,18 @@
   **προειδοποίηση** όσο το ελάχιστο είναι η προεπιλογή «χωρίς πηγή»· **σφάλμα** μόνο όταν ο μελετητής έχει δώσει ρητή
   τιμή για την κλάση (``--elaxisto`` / ``elaxista_me_pigi``)·
 * HLE-DDR (προειδοποίηση): πίνακας (``IfcElectricDistributionBoard``) χωρίς ``IfcProtectiveDevice`` τύπου
-  ``RESIDUALCURRENTCIRCUITBREAKER`` ή ``RESIDUALCURRENTSWITCH`` στα συστατικά του (``IfcRelAggregates``)· πηγή:
-  ΥΑ Φ.Α΄50/12081/642/2006 (ΦΕΚ Β΄1222/2006) άρθρο 1, όπως ισχύει·
+  ``RESIDUALCURRENTCIRCUITBREAKER``, ``RESIDUALCURRENTSWITCH`` ή ``EARTHLEAKAGECIRCUITBREAKER`` στα συστατικά του
+  (``IfcRelAggregates``) ή στα εμφωλευμένα του (``IfcRelNests``). Ο τύπος διαβάζεται και από το type object
+  (``IfcProtectiveDeviceType``) και, για USERDEFINED, από το ``ObjectType``. Η ΥΑ ζητά διάταξη ανά εγκατάσταση, όχι
+  ανά πίνακα, άρα είναι μόνο υπόδειξη να ελεγχθεί αν καλύπτεται από ανάντη διάταξη· πηγή:
+  ΥΑ Φ.Α΄50/12081/642/2006 (ΦΕΚ Β΄1222/2006) άρθρο 1·
 * HLE-PINAKAS-AKINITO (προειδοποίηση): ακίνητο (``IfcZone``) χωρίς πίνακα σε κανένα από τα δωμάτιά του·
 * HLE-XOROS (προειδοποίηση): στοιχείο χωρίς ``IfcSpace`` (μόνο όροφο)· δεν αντιστοιχίζεται σε διαμέρισμα·
 * HLE-SXESEIS (προειδοποίηση): κανένα στοιχείο δεν έχει χώρο· οι έλεγχοι ανά δωμάτιο δεν γίνονται (λείπει η χωρική
   ένταξη στο IFC, θέμα της γεννήτριας του μοντέλου)·
 * HLE-KYKLOMA (προειδοποίηση): φωτιστικό, πρίζα ή διακόπτης σε κανένα ``IfcDistributionSystem`` / κύκλωμα.
 
-Τα ελάχιστα ανά δωμάτιο είναι παράμετρος (ΠΑΡ-01) «χωρίς πηγή» ως προεπιλογή: τα ΕΛΟΤ HD 384 / ΕΛΟΤ ΕΝ 60364 είναι
+Τα ελάχιστα ανά δωμάτιο είναι παράμετρος (ΠΑΡ-01) «χωρίς πηγή» ως προεπιλογή: το ΕΛΟΤ 60364 (ΥΑ 101195/2021) είναι
 επί πληρωμής (μόνο παραπομπή, ΠΗΓ-01) και δεν υπάρχει δωρεάν ΦΕΚ / ΤΕΕ με αριθμητικά ελάχιστα· τα όρια τα ορίζει ο
 συντονιστής ή ο μελετητής, οπότε γίνονται σφάλμα. Το HLE-DDR έχει δική του πηγή (ΦΕΚ, βλ. πάνω). Ίδιο IFC και ίδιες
 παράμετροι ⇒ ίδιο αποτέλεσμα.
@@ -34,6 +37,7 @@ from pathlib import Path
 from typing import Any
 
 import ifcopenshell
+import ifcopenshell.util.element
 
 from ..xoroi_domation import einai_domatio, einai_zoni_domation
 
@@ -48,9 +52,10 @@ KLASEIS = (
     "IfcElectricAppliance",
 )
 PIGI = "χωρίς πηγή (ελάχιστα ανά δωμάτιο: επιλογή γραφείου μέχρι να ορίσει ο μελετητής, ΗΛΕ-01 #373)"
-PIGI_DDR = "ΥΑ Φ.Α΄50/12081/642/2006 (ΦΕΚ Β΄1222/2006) άρθρο 1, όπως ισχύει μετά την 130414/2019 (ΦΕΚ Β΄4825/2019)"
+PIGI_DDR = "ΥΑ Φ.Α΄50/12081/642/2006 (ΦΕΚ Β΄1222/2006) άρθρο 1"
 SFALMATA = ("HLE-PINAKAS",)
-DDR_PREDEFINEDTYPES = ("RESIDUALCURRENTCIRCUITBREAKER", "RESIDUALCURRENTSWITCH")
+DDR_PREDEFINEDTYPES = ("RESIDUALCURRENTCIRCUITBREAKER", "RESIDUALCURRENTSWITCH", "EARTHLEAKAGECIRCUITBREAKER")
+SXIMATA = ("IFC4", "IFC4X3")
 
 
 @dataclass(frozen=True)
@@ -86,11 +91,16 @@ def _se_kykloma(el: Any) -> bool:
 
 
 def _exei_ddr(pinakas: Any) -> bool:
-    """True αν ο πίνακας έχει ως συστατικό (``IfcRelAggregates``) διάταξη διαφορικού ρεύματος."""
-    for rel in getattr(pinakas, "IsDecomposedBy", ()) or ():
+    """True αν ο πίνακας έχει ως συστατικό (``IfcRelAggregates``) ή εμφωλευμένο (``IfcRelNests``) διάταξη
+    διαφορικού ρεύματος. Ο τύπος από ``get_predefined_type``: πρώτα το type object, για USERDEFINED το
+    ``ObjectType``."""
+    rels = [*(getattr(pinakas, "IsDecomposedBy", ()) or ()), *(getattr(pinakas, "IsNestedBy", ()) or ())]
+    for rel in rels:
         for sub in rel.RelatedObjects:
-            typos = str(getattr(sub, "PredefinedType", "")).upper()
-            if sub.is_a("IfcProtectiveDevice") and typos in DDR_PREDEFINEDTYPES:
+            if not sub.is_a("IfcProtectiveDevice"):
+                continue
+            typos = str(ifcopenshell.util.element.get_predefined_type(sub) or "").strip().upper()
+            if typos in DDR_PREDEFINEDTYPES:
                 return True
     return False
 
@@ -141,7 +151,14 @@ def elegxos(f: Any, p: Parametroi | None = None) -> dict[str, Any]:
             ev.append(_evrima("HLE-KYKLOMA", e, f"{e.is_a()} «{e.Name}» σε κανένα IfcDistributionSystem / κύκλωμα"))
     for e in lista:
         if e.is_a("IfcElectricDistributionBoard") and not _exei_ddr(e):
-            ev.append(_evrima("HLE-DDR", e, f"πίνακας «{e.Name}» χωρίς διάταξη διαφορικού ρεύματος ({PIGI_DDR})"))
+            ev.append(
+                _evrima(
+                    "HLE-DDR",
+                    e,
+                    f"πίνακας «{e.Name}» χωρίς διάταξη διαφορικού ρεύματος· "
+                    f"ελέγξτε αν καλύπτεται από ανάντη διάταξη ({PIGI_DDR})",
+                )
+            )
     domatia = sorted((s for s in f.by_type("IfcSpace") if einai_domatio(s)), key=lambda s: str(s.GlobalId))
     domatia_anafora: list[dict[str, Any]] = []
     akinita: dict[str, dict[str, Any]] = {}
@@ -187,6 +204,8 @@ def elegxos_arxeiou(arxeio: Path, p: Parametroi | None = None) -> dict[str, Any]
         f = ifcopenshell.open(str(arxeio))
     except (OSError, RuntimeError) as e:
         raise ValueError(f"δεν διαβάζεται το IFC {arxeio}: {e}") from e
+    if not str(f.schema).upper().startswith(SXIMATA):
+        raise ValueError(f"σχήμα {f.schema} δεν υποστηρίζεται (μόνο {' / '.join(SXIMATA)}): {arxeio}")
     p = p or Parametroi()
     return {
         "ekdosi": EKDOSI,

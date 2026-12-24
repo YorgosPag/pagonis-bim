@@ -10,9 +10,11 @@ from typing import Any
 import ifcopenshell
 import ifcopenshell.api.aggregate
 import ifcopenshell.api.group
+import ifcopenshell.api.nest
 import ifcopenshell.api.project
 import ifcopenshell.api.root
 import ifcopenshell.api.spatial
+import ifcopenshell.api.type
 
 from pagonis_bim.cli import main
 from pagonis_bim.ilektrika import Parametroi, elaxista, elegxos, elegxos_arxeiou
@@ -102,6 +104,32 @@ def test_ddr_xoris_eyrima_otan_yparxei_prostasia() -> None:
     assert "HLE-DDR" not in _kodikoi(d)
 
 
+def test_ddr_typos_mono_sto_type_object_kai_nests() -> None:
+    """Ροή Bonsai: ο τύπος ζει στο IfcProtectiveDeviceType και η διάταξη είναι εμφωλευμένη (IfcRelNests)."""
+    f = _montelo()
+    pinakas = f.by_type("IfcElectricDistributionBoard")[0]
+    typos = ifcopenshell.api.root.create_entity(f, ifc_class="IfcProtectiveDeviceType", name="ΔΔΡ 30mA")
+    typos.PredefinedType = "EARTHLEAKAGECIRCUITBREAKER"
+    ddr = ifcopenshell.api.root.create_entity(f, ifc_class="IfcProtectiveDevice", name="ΔΔΡ")
+    assert ddr.PredefinedType is None
+    ifcopenshell.api.type.assign_type(f, related_objects=[ddr], relating_type=typos)
+    ifcopenshell.api.nest.assign_object(f, related_objects=[ddr], relating_object=pinakas)
+    assert "HLE-DDR" not in _kodikoi(elegxos(f))
+
+
+def test_ddr_userdefined_apo_objecttype() -> None:
+    f = _montelo()
+    pinakas = f.by_type("IfcElectricDistributionBoard")[0]
+    ddr = ifcopenshell.api.root.create_entity(f, ifc_class="IfcProtectiveDevice", name="ΔΔΡ")
+    ddr.PredefinedType = "USERDEFINED"
+    ddr.ObjectType = "ResidualCurrentSwitch"
+    ifcopenshell.api.aggregate.assign_object(f, products=[ddr], relating_object=pinakas)
+    assert "HLE-DDR" not in _kodikoi(elegxos(f))
+    ddr.ObjectType = "ΑΣΦΑΛΕΙΑ"
+    evrima = next(e for e in elegxos(f)["evrimata"] if e["kodikos"] == "HLE-DDR")
+    assert "ανάντη διάταξη" in evrima["keimeno"]
+
+
 def test_xoris_pinaka() -> None:
     d = elegxos(_montelo(pinakas=False))
     assert "HLE-PINAKAS" in _kodikoi(d)
@@ -145,3 +173,12 @@ def test_entoli_anafora_sha256_kai_prostasies(tmp_path: Path) -> None:
     assert main(["hle-elegxos", str(ifc), "--anafora", str(ifc), "--force"]) == 2
     assert main(["hle-elegxos", str(tmp_path / "x.ifc")]) == 2
     assert elegxos_arxeiou(ifc)["sfalmata"] == 0
+
+
+def test_entoli_ifc2x3_kodikos_2(tmp_path: Path) -> None:
+    ifc = tmp_path / "palio.ifc"
+    f = ifcopenshell.file(schema="IFC2X3")
+    f.createIfcProject(ifcopenshell.guid.new(), None, "p")
+    f.write(str(ifc))
+    assert main(["hle-elegxos", str(ifc), "--anafora", str(tmp_path / "a.json")]) == 2
+    assert not (tmp_path / "a.json").exists()

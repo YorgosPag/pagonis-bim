@@ -34,7 +34,7 @@ viewer να ξεχωρίζει νέο από παλιό GLB. Τη φορά στ�
 | Όρισμα | Προεπιλογή | Σημασία |
 |---|---|---|
 | `--klironomia` | `IfcShadingDevice` | κλάσεις προγόνου από τις οποίες κληρονομείται το `arth`· κενό = καμία κληρονομιά. «Χωρίς πηγή» |
-| `--rolos-komvou` | `ΚΟΥΡΤΙΝΑ` | ObjectType (USERDEFINED) του κόμβου από τον οποίο κληρονομείται το `arth`· ίδιο με το `ids/ROLA.ids` (R02 / R04) και το `rola-domi`. «Χωρίς πηγή» |
+| `--rolos-komvou` | `ΚΟΥΡΤΙΝΑ` | ObjectType (USERDEFINED) του κόμβου από τον οποίο κληρονομείται το `arth`· ίδιο με το `ids/ROLA.ids` (R02 / R04) και το `rola-domi`. **Πρέπει να συμφωνεί** με το `--kourtina-objecttype` της `rola-domi` (κοινή προεπιλογή, #445)· κόμβος χωρίς γεωμετρία με `PAGONIS_Arthrosi`, μέρη και άλλο ObjectType γράφεται στα `provlimata`. «Χωρίς πηγή» |
 | `--fyllo` | `^ΑΝΟΙΓΟΜΕΝΟ_ΦΥΛΛΟ(_\|\.\|$)` | κανονική έκφραση στο Name των IfcMember που είναι ανοιγόμενα φύλλα· ίδια με το `einaiFyllo` του `fylla_ifc.js` του pagonis-elegxoi. «Χωρίς πηγή» (σύμβαση ονομάτων του έργου) |
 
 Η είσοδος δεν αλλάζει· τα chunks γεωμετρίας μένουν ίδια. Απόφαση: pagonis-elegxoi `docs/adr/0014-arthroseis-kiniton.md`.

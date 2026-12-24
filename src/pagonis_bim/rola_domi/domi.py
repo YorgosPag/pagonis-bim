@@ -45,7 +45,7 @@ import ifcopenshell.api.root
 import ifcopenshell.geom
 import ifcopenshell.util.element as uel
 
-from ..glb_arthroseis.arthroseis import PSET
+from ..glb_arthroseis.arthroseis import KOURTINA_OBJECTTYPE, PSET
 from ..ifc_koina import guid_apo, sha256_arxeiou
 from ..rola_arthrosi.rola import (
     Rythmiseis,
@@ -81,7 +81,7 @@ FYLLO_OBJECTTYPE = "ΦΥΛΛΑΡΑΚΙ"
 # ρόλος → ObjectType που γράφεται (#429, ΠΑΡ-01 «χωρίς πηγή»), όταν το μέρος δεν έχει ήδη ObjectType του ρόλου του.
 # Ρητά, όχι από το πλήθος ή τη σειρά των κλειδιών του πίνακα `objecttype`. Τα ακίνητα έχουν πολλά (ΟΔΗΓΟΣ, ΑΞΟΝΑΣ …):
 # εκεί γράφεται το κλειδί με το οποίο αρχίζει το Name.
-KOURTINA_OBJECTTYPE = "ΚΟΥΡΤΙΝΑ"
+# KOURTINA_OBJECTTYPE: από το glb_arthroseis (#445, μία πηγή με το `--rolos-komvou` της glb-arthroseis)
 KOUTI_OBJECTTYPE = "ΚΟΥΤΙ"
 
 

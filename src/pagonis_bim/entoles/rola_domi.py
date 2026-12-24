@@ -9,11 +9,11 @@ from typing import Any
 
 import ifcopenshell
 
+from ..glb_arthroseis.arthroseis import KOURTINA_OBJECTTYPE
 from ..rola_arthrosi import fortose_rythmiseis
 from ..rola_domi import arxeio_anaforas, efarmose
 from ..rola_domi.domi import (
     FYLLO_OBJECTTYPE,
-    KOURTINA_OBJECTTYPE,
     KOUTI_OBJECTTYPE,
     ONOMA_KOURTINAS,
     TYPOI_SKIASIS,

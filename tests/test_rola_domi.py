@@ -269,6 +269,27 @@ def test_glb_klironomei_mono_apo_komvo_kourtinas(tmp_path: Path) -> None:
     assert all(arthroseis_ifc(f)[m.GlobalId]["arth"] for m in a[3:6])
 
 
+def test_komvos_allo_objecttype_provlima(tmp_path: Path) -> None:
+    """#445: κόμβος κουρτίνας με άλλο ObjectType από το `rolos_komvou` ⇒ πρόβλημα στην αναφορά· κοινή προεπιλογή."""
+    from pagonis_bim.glb_arthroseis.arthroseis import KOURTINA_OBJECTTYPE, ROLOS_KOMVOU
+    from pagonis_bim.rola_domi import domi
+
+    assert ROLOS_KOMVOU == (KOURTINA_OBJECTTYPE,) and domi.KOURTINA_OBJECTTYPE == KOURTINA_OBJECTTYPE
+    eis, _, _, _ = _dyo_rola(tmp_path)
+    efarmose(eis, tmp_path / "b.ifc")
+    arthrosi(tmp_path / "b.ifc", tmp_path / "c.ifc")
+    f = ifcopenshell.open(str(tmp_path / "c.ifc"))
+    k1, _ = _komvos(f)
+    kala: list[dict[str, Any]] = []
+    arthroseis_ifc(f, kala)
+    assert not [p for p in kala if "rolos_komvou" in p["provlima"]]
+    k1.ObjectType = "ΑΛΛΟ"
+    lathos: list[dict[str, Any]] = []
+    arthroseis_ifc(f, lathos)
+    (p,) = [p for p in lathos if "rolos_komvou" in p["provlima"]]
+    assert p["gid"] == k1.GlobalId and "«ΑΛΛΟ»" in p["provlima"]
+
+
 # --- #429: ρητοί ρόλοι, ασαφή ρολά, ρολά που έχουν ήδη μέρη ---------------------------------------------------------
 
 

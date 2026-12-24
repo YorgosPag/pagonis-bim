@@ -310,3 +310,57 @@ def test_thalamos_xorou_kai_sfalmata(ifc_16: Path, ifc_165: Path, tmp_path: Path
     assert anelkystiras_thalamos.trexe(_orismata_thalamou(ifc_165, out, "--typos", "den.yparxei")) == 2
     assert anelkystiras_thalamos.trexe(_orismata_thalamou(ifc_165, ifc_165)) == 2  # ποτέ πάνω στο IFC του έργου
     assert anelkystiras_thalamos.trexe(_orismata_thalamou(tmp_path / "den.ifc", out)) == 2
+
+
+def test_thalamos_monades_kai_pset_ifc4x3(ifc_165: Path, tmp_path: Path) -> None:
+    import ifcopenshell.util.pset
+
+    from pagonis_bim.entoles import anelkystiras_thalamos
+
+    out = tmp_path / "a.ifc"
+    assert anelkystiras_thalamos.trexe(_orismata_thalamou(ifc_165, out)) == 0
+    f: Any = ifcopenshell.open(str(out))
+    (lift,) = f.by_type("IfcTransportElement")
+    (porta,) = [m for m in ifcopenshell.util.element.get_parts(lift) if m.is_a("IfcDoor")]
+    assert porta.OverallWidth == pytest.approx(0.8) and porta.OverallHeight == pytest.approx(2.0)  # m, όχι mm
+    assert porta.PredefinedType == "DOOR"
+    ps = ifcopenshell.util.element.get_psets(lift)
+    assert set(ps["Pset_TransportElementElevator"]) - {"id"} == {"ClearWidth", "ClearDepth", "ClearHeight"}
+    assert {"CapacityPeople", "CapacityWeight"} <= set(ps["Pset_TransportElementCommon"])
+    tmpl = ifcopenshell.util.pset.PsetQto("IFC4X3")
+    for onoma in ("Pset_TransportElementCommon", "Pset_TransportElementElevator"):
+        pt = tmpl.get_by_name(onoma)
+        ord_ = {q.Name: q.PrimaryMeasureType for q in pt.HasPropertyTemplates}
+        pset = next(
+            r.RelatingPropertyDefinition
+            for r in lift.IsDefinedBy
+            if r.is_a("IfcRelDefinesByProperties") and r.RelatingPropertyDefinition.Name == onoma
+        )
+        for pr in pset.HasProperties:
+            assert pr.NominalValue.is_a() == ord_[pr.Name]
+    assert f.by_type("IfcSite")
+    ragez = [m for m in ifcopenshell.util.element.get_parts(lift) if m.is_a("IfcMember")]
+    assert ragez and all(m.PredefinedType == "USERDEFINED" and m.ObjectType == "GUIDERAIL" for m in ragez)
+
+
+def test_thalamos_xoris_metrisi_den_grafei_miden_kai_evrimata_xoritikotitas() -> None:
+    from pagonis_bim.anelkystiras.thalamos import ftiaxe as ftiaxe_thalamo
+
+    t = typoi(fortose(), 1.0, 2300)[0]
+    par = {k: v for k, v in parametroi().items() if k != "en81_70_typoi"}
+    par["ypsos_thalamou_mm"] = 2300
+    fr = _freatio(
+        W_mm=float(t.freatio_w),
+        D_mm=float(t.freatio_d),
+        pit_mm=None,
+        headroom_mm=None,
+        staseis=[Stasi("00", 0.0, "Π", 1000.0), Stasi("01", 3000.0, "Π", 1000.0)],
+    )
+    r = ftiaxe_thalamo(fr, t, par)
+    (lift,) = r.ifc.by_type("IfcTransportElement")
+    ps = ifcopenshell.util.element.get_psets(lift)["PAG_Anelkystiras"]
+    assert "Pit_mm" not in ps and "Headroom_mm" not in ps
+    # στενό μέτωπο: η πόρτα δεν χωρά ⇒ εύρημα· στενό πλάγιο κενό ⇒ εύρημα για τη ράγα
+    par2 = dict(par, reil_vathos_mm=500)
+    r2 = ftiaxe_thalamo(fr, t, par2)
+    assert any("ράγα" in e for e in r2.evrimata)

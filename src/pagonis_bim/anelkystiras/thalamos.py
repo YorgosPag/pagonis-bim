@@ -40,6 +40,16 @@ from .katalogos import Typos
 
 PSET = "PAG_Anelkystiras"
 PROSARMOGEAS = "pagonis_bim.anelkystiras 1.0"
+_ROLOS = {
+    "δάπεδο": "CARFLOOR",
+    "οροφή": "CARCEILING",
+    "πίσω τοίχωμα": "CARWALL",
+    "πλάγιο τοίχωμα": "CARWALL",
+    "μέτωπο": "CARFRONT",
+    "υπέρθυρο": "CARFRONT",
+    "μπουτονιέρα": "CAROPERATINGPANEL",
+    "καθρέφτης": "CARMIRROR",
+}
 _NS = uuid.UUID("3c8e1d52-7a4b-4f60-9b2e-6d1c0a48f348")  # ΑΝΕΛ-01: χώρος ονομάτων για τα GlobalId
 
 
@@ -106,8 +116,10 @@ def ftiaxe(fr: Freatio, t: Typos, par: dict[str, Any]) -> Apotelesma:
     ctx = ifcopenshell.api.context.add_context(
         f, context_type="Model", context_identifier="Body", target_view="MODEL_VIEW", parent=model
     )
+    topos = ifcopenshell.api.root.create_entity(f, ifc_class="IfcSite", name="Οικόπεδο")
+    ifcopenshell.api.aggregate.assign_object(f, products=[topos], relating_object=ergo)
     ktirio = ifcopenshell.api.root.create_entity(f, ifc_class="IfcBuilding", name="Κτίριο")
-    ifcopenshell.api.aggregate.assign_object(f, products=[ktirio], relating_object=ergo)
+    ifcopenshell.api.aggregate.assign_object(f, products=[ktirio], relating_object=topos)
     orofoi: dict[str, Any] = {}
     for st in fr.staseis:  # κατά αύξουσα στάθμη· δύο στάσεις του ίδιου ορόφου κρατούν την πρώτη
         if st.orofos not in orofoi:
@@ -140,6 +152,8 @@ def ftiaxe(fr: Freatio, t: Typos, par: dict[str, Any]) -> Apotelesma:
         cls: str, onoma: str, ia: tuple[float, float], ib: tuple[float, float], iz: tuple[float, float]
     ) -> Any:
         e = x.kouti(cls, onoma, ia, ib, iz)
+        if cls == "IfcBuildingElementProxy":
+            e.PredefinedType, e.ObjectType = "USERDEFINED", _ROLOS.get(onoma.split(" · ")[1].rstrip(" 12"), "CARPART")
         _pset(f, e, PSET, {"Meros": "THALAMOS"})
         meri.append(e)
         return e
@@ -159,7 +173,8 @@ def ftiaxe(fr: Freatio, t: Typos, par: dict[str, Any]) -> Apotelesma:
     ia_met = (front, front + s * pax)
     z_p = (z_dap[1], z_dap[1] + ph)
     porta = thalamos("IfcDoor", "Θάλαμος · πόρτα", ia_met, (cb - pw / 2, cb + pw / 2), z_p)
-    porta.OverallWidth, porta.OverallHeight = pw * 1000.0, ph * 1000.0  # η IfcDoor έχει μόνο mm στο αρχείο
+    porta.OverallWidth, porta.OverallHeight = pw, ph  # μονάδα μήκους αρχείου = m
+    porta.PredefinedType = "DOOR"
     if (wc - pw) / 2 - pax > 0:
         for i, (lo, hi) in enumerate(((ib_full[0], cb - pw / 2), (cb + pw / 2, ib_full[1]))):
             thalamos("IfcBuildingElementProxy", f"Θάλαμος · μέτωπο {i + 1}", ia_met, (lo, hi), (z_dap[1], z_oro[0]))
@@ -175,7 +190,7 @@ def ftiaxe(fr: Freatio, t: Typos, par: dict[str, Any]) -> Apotelesma:
         "Θάλαμος · μπουτονιέρα",
         (ma, ma + s * mw),
         (ib_full[1] - pax - mp, ib_full[1] - pax),
-        (mz, min(mz + 4 * mw, z_oro[0])),
+        (mz, min(mz + par["mpoutoniera_ypsos_plakas_mm"] * k, z_oro[0])),
     )
     kw = min(par["kathreftis_platos_mm"] * k, wc - 2 * pax)
     kp = par["kathreftis_pachos_mm"] * k
@@ -198,6 +213,7 @@ def ftiaxe(fr: Freatio, t: Typos, par: dict[str, Any]) -> Apotelesma:
     ragez = []
     for i, ib in enumerate(((ib_full[0] - rv, ib_full[0]), (ib_full[1], ib_full[1] + rv))):
         r = x.kouti("IfcMember", f"Ράγα οδηγός {i + 1}", (mesi - rp / 2, mesi + rp / 2), ib, (z_kato, z_pano))
+        r.PredefinedType, r.ObjectType = "USERDEFINED", "GUIDERAIL"
         _pset(f, r, PSET, {"Meros": "RAGA"})
         ragez.append(r)
 
@@ -214,46 +230,35 @@ def ftiaxe(fr: Freatio, t: Typos, par: dict[str, Any]) -> Apotelesma:
         ifcopenshell.api.aggregate.assign_object(f, products=[m], relating_object=lift)
     ifcopenshell.api.spatial.assign_container(f, products=[lift], relating_structure=orofoi[fr.staseis[0].orofos])
     _pset(f, typ, "Pset_ManufacturerTypeInformation", {"Manufacturer": t.kataskevastis, "ModelLabel": t.oikogeneia})
-    _pset(
-        f,
-        lift,
-        PSET,
-        {
-            "TyposId": t.id,
-            "Kataskevastis": t.kataskevastis,
-            "PigiKataskevasti": t.pigi_url,
-            "Fortio_kg": t.fortio_kg,
-            "Atoma": t.atoma,
-            "Thalamos_W_mm": t.thalamos_w,
-            "Thalamos_D_mm": t.thalamos_d,
-            "Porta_mm": t.porta,
-            "Taxytita_ms": t.taxytita_ms,
-            "EN81_70_Typos": t.en81_70 if t.en81_70 is not None else 0,
-            "Freatio_W_mm": _mm(fr.W_mm),
-            "Freatio_D_mm": _mm(fr.D_mm),
-            "Pit_mm": _mm(fr.pit_mm or 0.0),
-            "Headroom_mm": _mm(fr.headroom_mm or 0.0),
-            "Diadromi_mm": _mm(fr.diadromi_mm),
-            "Staseis": len(fr.staseis),
-            "PleuraPortas": fr.pleura_portas,
-            "YpsosThalamou_mm": _mm(ch / k),
-            "KenoKatofliou_mm": _mm(keno / k),
-            "Reil_mm": f"{par['reil_platos_mm']}x{par['reil_vathos_mm']}",
-            "Prosarmogeas": PROSARMOGEAS,
-        },
-    )
-    _pset(
-        f,
-        lift,
-        "Pset_TransportElementElevator",
-        {
-            "CapacityPeople": t.atoma,
-            "CapacityWeight": float(t.fortio_kg),
-            "ClearWidth": wc,
-            "ClearDepth": dc,
-            "ClearHeight": ch,
-        },
-    )
+    xoris = {  # ό,τι δεν μετρήθηκε δεν γράφεται (ποτέ 0)· το εύρημα το λέει ήδη η επιλογή
+        "EN81_70_Typos": t.en81_70,
+        "Pit_mm": None if fr.pit_mm is None else _mm(fr.pit_mm),
+        "Headroom_mm": None if fr.headroom_mm is None else _mm(fr.headroom_mm),
+    }
+    idiotites_pag: dict[str, Any] = {
+        "TyposId": t.id,
+        "Kataskevastis": t.kataskevastis,
+        "PigiKataskevasti": t.pigi_url,
+        "Fortio_kg": t.fortio_kg,
+        "Atoma": t.atoma,
+        "Thalamos_W_mm": t.thalamos_w,
+        "Thalamos_D_mm": t.thalamos_d,
+        "Porta_mm": t.porta,
+        "Taxytita_ms": t.taxytita_ms,
+        "Freatio_W_mm": _mm(fr.W_mm),
+        "Freatio_D_mm": _mm(fr.D_mm),
+        "Diadromi_mm": _mm(fr.diadromi_mm),
+        "Staseis": len(fr.staseis),
+        "PleuraPortas": fr.pleura_portas,
+        "YpsosThalamou_mm": _mm(ch / k),
+        "KenoKatofliou_mm": _mm(keno / k),
+        "Reil_mm": f"{par['reil_platos_mm']}x{par['reil_vathos_mm']}",
+        "Prosarmogeas": PROSARMOGEAS,
+        **{kl: v for kl, v in xoris.items() if v is not None},
+    }
+    _pset(f, lift, PSET, idiotites_pag)
+    _pset(f, lift, "Pset_TransportElementCommon", {"CapacityPeople": t.atoma, "CapacityWeight": float(t.fortio_kg)})
+    _pset(f, lift, "Pset_TransportElementElevator", {"ClearWidth": wc, "ClearDepth": dc, "ClearHeight": ch})
     for r in (*f.by_type("IfcRelAggregates"), *f.by_type("IfcRelDefinesByType")):
         r.RelatedObjects = tuple(sorted(r.RelatedObjects, key=lambda e: e.id()))
     for r in f.by_type("IfcRelContainedInSpatialStructure"):
@@ -262,7 +267,11 @@ def ftiaxe(fr: Freatio, t: Typos, par: dict[str, Any]) -> Apotelesma:
     ua.Units = tuple(sorted(ua.Units, key=lambda e: e.id()))  # το assign_unit τις βγάζει από set
     # ντετερμινιστικά GlobalId (όλα τα IfcRoot, με τη σειρά δημιουργίας)
     for i, e in enumerate(sorted(f.by_type("IfcRoot"), key=lambda e: e.id())):
-        e.GlobalId = str(ifcopenshell.guid.compress(uuid.uuid5(_NS, f"{t.id}/{i}/{e.is_a()}/{e.Name}").hex))
+        e.GlobalId = str(
+            ifcopenshell.guid.compress(
+                uuid.uuid5(_NS, f"{t.id}/{fr.kentro_mm}/{fr.W_mm}x{fr.D_mm}/{i}/{e.is_a()}/{e.Name}").hex
+            )
+        )
     return Apotelesma(
         f,
         evrimata,

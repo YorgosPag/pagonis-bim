@@ -459,7 +459,8 @@ def test_arthrosi_prismatic_me_stops() -> None:
     )
     stops = next(p for p in pset.HasProperties if p.Name == "Stops")
     assert stops.is_a("IfcPropertyListValue") and {v.is_a() for v in stops.ListValues} == {"IfcLengthMeasure"}
-    assert r.evrimata == []
+    # η συνθετική μέτρηση έχει μικρό pit / headroom: μόνο ευρήματα ορίων, κανένα άλλο
+    assert all(e.startswith(("pit:", "headroom:")) for e in r.evrimata)
 
 
 def test_arthrosi_mia_stathmi_xoris_arthrosi_me_logo() -> None:
@@ -700,3 +701,25 @@ def test_apo_akri_se_akri_ifc_glb_feature(
     assert len(meri) >= 5
     ragez = {m.GlobalId for m in r.ifc.by_type("IfcMember")}
     assert ragez and not any(x.get("goneas") for x in fts if x["gid"] in ragez)
+
+
+def test_thalamos_orio_pit_headroom_sto_pset(ifc_165: Path, tmp_path: Path) -> None:
+    from pagonis_bim.entoles import anelkystiras_thalamos
+
+    out = tmp_path / "a.ifc"
+    assert anelkystiras_thalamos.trexe(_orismata_thalamou(ifc_165, out)) == 0
+    f: Any = ifcopenshell.open(str(out))
+    (lift,) = f.by_type("IfcTransportElement")
+    ps = ifcopenshell.util.element.get_psets(lift)["PAG_Anelkystiras"]
+    assert ps["Pit_Min_mm"] > 0 and ps["Headroom_Min_mm"] > 0 and "EN 81-20/50" in ps["PigiOrion"]
+
+
+def test_elegxoi_orion_eurimata() -> None:
+    from pagonis_bim.anelkystiras.thalamos import PIGI_ORION, elegxoi_orion
+
+    ts = typoi(fortose(), 1.0, 2300)
+    t = ts[0]
+    ok = elegxoi_orion(_freatio(pit_mm=float(t.pit_min), headroom_mm=float(t.headroom_min)), t)
+    assert all(o["ok"] for o in ok) and ok[0]["pigi"] == PIGI_ORION
+    kako = elegxoi_orion(_freatio(pit_mm=float(t.pit_min) - 1, headroom_mm=None), t)
+    assert [o["ok"] for o in kako] == [False, False] and kako[1]["timi_mm"] is None

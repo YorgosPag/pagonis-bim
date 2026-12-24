@@ -28,7 +28,7 @@ KATIGORIES = (DIAMONI, YPNODOMATIO, LOUTRO, KOUZINA, KYKLOFORIA, APOTHIKI, LOIPA
 # «ΚΟΥΖΙΝΑ – ΣΑΛΟΝΙ» = κουζίνα με ανοιχτή κάτοψη).
 _OROI: tuple[tuple[str, tuple[str, ...]], ...] = (
     (YPNODOMATIO, ("ΥΠΝΟ",)),
-    (LOUTRO, ("ΛΟΥΤΡΟ", "WC", "ΤΟΥΑΛΕΤΑ", "ΜΠΑΝΙΟ")),
+    (LOUTRO, YGRA),  # μία πηγή με τη σημαία «υγρός χώρος» (και το ΝΤΟΥΣ, #366)
     (KOUZINA, ("ΚΟΥΖΙΝΑ",)),
     (DIAMONI, ("ΣΑΛΟΝΙ", "ΤΡΑΠΕΖΑΡΙΑ", "ΣΑΛΟΤΡΑΠΕΖΑΡΙΑ", "ΔΙΑΜΟΝΗ", "ΓΡΑΦΕΙΟ")),
     (KYKLOFORIA, ("ΔΙΑΔΡΟΜΟΣ", "ΧΩΛ", "ΕΙΣΟΔΟΣ", "ΥΠΟΔΟΧΗ")),

@@ -21,7 +21,7 @@ from pagonis_bim.domatia.katigoria import KATIGORIES, agnosta, katigoria
         ("ΛΕΒΗΤΟΣΤΕΓΗ", "ΑΠΟΘΗΚΗ", False),
         ("ΜΠΑΝΙΟ", "ΛΟΥΤΡΟ/WC", True),
         ("Τουαλέτα", "ΛΟΥΤΡΟ/WC", True),
-        ("ΝΤΟΥΣ", "ΛΟΙΠΑ", True),  # υγρός χώρος· δεν έχει δική του κατηγορία
+        ("ΝΤΟΥΣ", "ΛΟΥΤΡΟ/WC", True),  # #366: κάθε υγρός χώρος του YGRA είναι λουτρό/WC, όχι ΛΟΙΠΑ
         ("ΚΟΥΖΙΝΑ", "ΚΟΥΖΙΝΑ", False),
         ("ΔΩΜΑΤΙΟ", "ΥΠΝΟΔΩΜΑΤΙΟ", False),  # σκέτο «ΔΩΜΑΤΙΟ» → ύπνου/διαμονής, όχι ΛΟΙΠΑ
         ("Δωμάτιο 3", "ΥΠΝΟΔΩΜΑΤΙΟ", False),
@@ -36,6 +36,14 @@ def test_katigoria(onoma: str, kat: str, ygro: bool) -> None:
 @pytest.mark.parametrize("onoma", [None, "", "   ", "ΑΓΝΩΣΤΟ"])
 def test_agnosto_ginetai_loipa(onoma: str | None) -> None:
     assert katigoria(onoma) == ("ΛΟΙΠΑ", False)
+
+
+def test_kathe_ygros_xoros_einai_loutro() -> None:
+    """#366 εύρημα 6: οι υγροί χώροι (YGRA) δεν πέφτουν στα ΛΟΙΠΑ ούτε στα «άγνωστα» της αναφοράς."""
+    from pagonis_bim.domatia.onomata import YGRA
+
+    assert all(katigoria(y) == ("ΛΟΥΤΡΟ/WC", True) for y in YGRA)
+    assert agnosta(YGRA) == []
 
 
 def test_agnosta_gia_tin_anafora() -> None:

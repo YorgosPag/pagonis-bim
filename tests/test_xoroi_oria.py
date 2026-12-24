@@ -138,3 +138,12 @@ def test_entoli(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     assert xoroi_oria.trexe(a) == 1  # υπάρχουν ευρήματα (IsExternal που λείπει)
     assert "VIRTUAL" in capsys.readouterr().out
     assert xoroi_oria.trexe(a) == 2  # η έξοδος υπάρχει ήδη
+
+
+def test_xanatreximo_den_dinei_diplo_guid(tmp_path: Path) -> None:
+    """#366 εύρημα 5: δεύτερο τρέξιμο πάνω σε IFC που έχει ήδη όρια ⇒ ρητή άρνηση, ποτέ διπλά GlobalId."""
+    p = _ifc(tmp_path)
+    grapse(p, tmp_path / "o1.ifc")
+    with pytest.raises(ValueError, match="όρια χώρων"):
+        grapse(tmp_path / "o1.ifc", tmp_path / "o2.ifc")
+    assert not (tmp_path / "o2.ifc").exists()

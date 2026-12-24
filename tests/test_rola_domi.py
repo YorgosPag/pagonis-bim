@@ -31,8 +31,9 @@ def test_dyo_rola_dyo_skiastra_me_aggregates(tmp_path: Path) -> None:
         "nea_rola": 2,
         "meri": 14,
         "idi_domimena": 0,
-        "evrimata": ap.anafora["synopsi"]["evrimata"],
+        "evrimata": 22,  # 14 rolos_apo_name, 6 xoris_objecttype, 2 omada_apo_thesi
     }
+    assert len(ap.anafora["evrimata"]) == 22
     f = ifcopenshell.open(str(tmp_path / "b.ifc"))
     pg = f.by_guid(g.GlobalId)
     rola = [x for x in uel.get_parts(pg) if x.is_a("IfcShadingDevice")]
@@ -80,6 +81,15 @@ def test_rola_arthrosi_diavazei_ti_domi(tmp_path: Path) -> None:
     assert ap.anafora["synopsi"]["me_arthrosi"] == 1
     (r,) = ap.anafora["rola"]
     assert "goneas" not in r and r["predefined"] == "SHUTTER"  # ρολό με μέρη, όχι ομάδα από χύμα μέρη
+
+
+def test_xoris_objecttype_rola_domi_kai_meta_rola_arthrosi(tmp_path: Path) -> None:
+    eis, _, _, _ = _dyo_rola(tmp_path)  # ot=False: ρόλοι μόνο από το Name
+    efarmose(eis, tmp_path / "b.ifc")
+    ap = arthrosi(tmp_path / "b.ifc", tmp_path / "c.ifc")
+    s = ap.anafora["synopsi"]
+    assert (s["rola"], s["me_arthrosi"], s["meri_kourtinas"], s["paraleipsi"]) == (2, 2, 6, 0)
+    assert all("goneas" not in r and r["predefined"] == "SHUTTER" for r in ap.anafora["rola"])
 
 
 def test_ntetermenistika_kai_idi_domimena(tmp_path: Path) -> None:

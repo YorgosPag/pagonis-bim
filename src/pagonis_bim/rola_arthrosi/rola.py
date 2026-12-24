@@ -147,7 +147,7 @@ def _elegxos_exodou(eisodos: Path, exodos: Path, antikatastasi: bool) -> None:
                 raise ValueError(f"υπάρχει ήδη: {p} (για αντικατάσταση: --force)")
 
 
-def _korifes(rythm: Any, e: Any) -> np.ndarray[Any, Any] | None:
+def korifes_stoixeiou(rythm: Any, e: Any) -> np.ndarray[Any, Any] | None:
     """Κορυφές σε μέτρα, συντεταγμένες κόσμου (Z πάνω)· None χωρίς γεωμετρία."""
     if getattr(e, "Representation", None) is None:
         return None
@@ -195,17 +195,17 @@ def _eidos_kai_pigi(stoixeia: list[Any]) -> dict[str, str]:
     }
 
 
-def _tairiazei(pt: str, ot: str, kanonas: str) -> bool:
+def tairiazei(pt: str, ot: str, kanonas: str) -> bool:
     """`SHUTTER` → PredefinedType· `USERDEFINED:ROLLERSHUTTER` → PredefinedType και ObjectType (#414)."""
     k_pt, _, k_ot = kanonas.partition(":")
     return pt == k_pt and (not k_ot or ot == k_ot)
 
 
-def _einai_rolo(e: Any, r: Rythmiseis) -> bool:
+def einai_rolo(e: Any, r: Rythmiseis) -> bool:
     if not e.is_a("IfcShadingDevice"):
         return False
     pt, ot, _ = typos_stoixeiou(e)
-    return any(_tairiazei(pt, ot, k) for k in r.predefined)
+    return any(tairiazei(pt, ot, k) for k in r.predefined)
 
 
 def _real_lista(f: Any, onoma: str, v: Any) -> Any:
@@ -251,7 +251,7 @@ def rolos_merous(m: Any, r: Rythmiseis) -> tuple[str | None, str]:
     return None, f"κανένας ρόλος (ObjectType «{ot}», Name «{onoma}»)"
 
 
-def _bb(v: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
+def bb(v: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
     return np.concatenate([v.min(0), v.max(0)])
 
 
@@ -276,19 +276,19 @@ def kommatia(bbs: list[np.ndarray[Any, Any]], anoxi: float) -> list[list[int]]:
     return sorted(om.values(), key=lambda c: tuple(np.min([bbs[i][:3] for i in c], axis=0)))
 
 
-def _omades(f: Any, r: Rythmiseis) -> tuple[dict[Any, list[Any]], list[Any]]:
+def omades_rolon(f: Any, r: Rythmiseis) -> tuple[dict[Any, list[Any]], list[Any]]:
     """Ρολά-aggregate (ρολό → άμεσα μέρη, κάθε κλάσης, σε σταθερή σειρά) και ρολά ενός σώματος (χωρίς μέρη).
 
-    Ρολό είναι κάθε στοιχείο-ρολό (`_einai_rolo`) που δεν είναι το ίδιο μέρος άλλου ρολού· ο γονέας του μπορεί να
+    Ρολό είναι κάθε στοιχείο-ρολό (`einai_rolo`) που δεν είναι το ίδιο μέρος άλλου ρολού· ο γονέας του μπορεί να
     είναι οτιδήποτε άλλο (όροφος, IfcElementAssembly κ.λπ.). Έτσι κάθε ρολό μετριέται μία φορά και ποτέ δεν χάνεται.
     """
     omades: dict[Any, list[Any]] = {}
     ena: list[Any] = []
     for e in f.by_type("IfcShadingDevice"):
-        if not _einai_rolo(e, r):
+        if not einai_rolo(e, r):
             continue
         g = uel.get_aggregate(e)
-        if g is not None and _einai_rolo(g, r):
+        if g is not None and einai_rolo(g, r):
             continue  # μέρος άλλου ρολού: μετριέται μέσα σε εκείνο
         meri = sorted(uel.get_parts(e) or [], key=lambda m: (m.Name or "", m.GlobalId))
         if meri:
@@ -322,12 +322,12 @@ def efarmose(eisodos: Path, exodos: Path, r: Rythmiseis | None = None, *, antika
     k = float(uun.calculate_unit_scale(f))  # μονάδα μήκους του αρχείου → μέτρα
     rythm = _geom.settings()
     rythm.set("use-world-coords", True)
-    omades, ena = _omades(f, r)
+    omades, ena = omades_rolon(f, r)
     kor: dict[int, np.ndarray[Any, Any] | None] = {}
 
     def korifes(e: Any) -> np.ndarray[Any, Any] | None:
         if e.id() not in kor:
-            kor[e.id()] = _korifes(rythm, e)
+            kor[e.id()] = korifes_stoixeiou(rythm, e)
         return kor[e.id()]
 
     paraleipseis: list[dict[str, Any]] = [
@@ -344,7 +344,7 @@ def efarmose(eisodos: Path, exodos: Path, r: Rythmiseis | None = None, *, antika
     xoris_kommati = 0  # γονείς που όλα τα μέρη-ρολά τους είναι χωρίς γεωμετρία (μετρούν ως ένα ρολό σε παράλειψη)
     for g in sorted(omades, key=lambda x: x.GlobalId):
         kl: dict[str, Any] = {"gid": g.GlobalId, "onoma": g.Name}
-        if _einai_rolo(g, r):
+        if einai_rolo(g, r):
             ergasies.append(({**kl, **_eidos_kai_pigi([g])}, omades[g]))
             continue
         # #409 (β): χύμα μέρη κουφώματος → ένα ρολό ανά συνεκτικό κομμάτι
@@ -358,7 +358,7 @@ def efarmose(eisodos: Path, exodos: Path, r: Rythmiseis | None = None, *, antika
         if not me:
             xoris_kommati += 1
             continue
-        bbs = [_bb(v) for v in (korifes(m) for m in me) if v is not None]
+        bbs = [bb(v) for v in (korifes(m) for m in me) if v is not None]
         for i, c in enumerate(kommatia(bbs, r.anoxi_synoxis), 1):
             meri_k = sorted((me[j] for j in c), key=lambda m: (m.Name or "", m.GlobalId))
             ergasies.append(({**kl, "goneas": g.is_a(), "kommati": i, **_eidos_kai_pigi(meri_k)}, meri_k))

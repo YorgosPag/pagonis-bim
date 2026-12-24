@@ -23,6 +23,10 @@ python -m pagonis_bim rola-domi <μοντέλο.ifc> <νέο.ifc> [--rythmiseis 
 3. κάθε μέρος με ρόλο παίρνει `PredefinedType` = `USERDEFINED` και `ObjectType` = τον ρόλο του από τον πίνακα
    `objecttype` (ΚΟΥΤΙ / ΚΟΥΡΤΙΝΑ / ΟΔΗΓΟΣ / ΑΞΟΝΑΣ). Από εκεί και πέρα ο ρόλος διαβάζεται από το `ObjectType`.
 
+Τα μέρη **κρατούν την κλάση τους** (π.χ. `IfcShadingDevice`, `IfcMember`) και δεν γίνονται `IfcBuildingElementPart`:
+η αλλαγή κλάσης θα έδινε νέο στοιχείο (νέο GlobalId, χαμένα Pset / υλικά / συνδέσεις), ενώ ο ρόλος λέγεται ήδη με
+`USERDEFINED` + `ObjectType` και η σχέση με το ρολό με `IfcRelAggregates`.
+
 Ρολά που είναι ήδη σκίαστρα με μέρη δεν αλλάζουν (`idi_domimena`).
 
 ## Εφεδρική αναγνώριση = εύρημα

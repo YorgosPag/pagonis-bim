@@ -36,13 +36,13 @@ import ifcopenshell.geom
 from ..ifc_koina import guid_apo, sha256_arxeiou
 from ..rola_arthrosi.rola import (
     Rythmiseis,
-    _bb,
-    _einai_rolo,
-    _korifes,
-    _omades,
-    _tairiazei,
+    bb,
+    einai_rolo,
     kommatia,
+    korifes_stoixeiou,
+    omades_rolon,
     rolos_merous,
+    tairiazei,
     typos_stoixeiou,
 )
 from ..toixoi.xorismos import Apotelesma
@@ -66,7 +66,7 @@ def _elegxos(eisodos: Path, exodos: Path, antikatastasi: bool, r: Rythmiseis, ty
     r.elegxos()
     if typos not in TYPOI or typos in ("USERDEFINED", "NOTDEFINED"):
         raise ValueError(f"typos: «{typos}» δεν είναι τιμή του IfcShadingDeviceTypeEnum για ρολό")
-    if not any(_tairiazei(typos, "", k) for k in r.predefined):
+    if not any(tairiazei(typos, "", k) for k in r.predefined):
         raise ValueError(f"typos «{typos}»: δεν το αναγνωρίζει το predefined {list(r.predefined)} (rola-arthrosi)")
     try:
         onoma.format(goneas="Π", i=1)
@@ -129,7 +129,7 @@ def efarmose(
     f = ifcopenshell.open(str(eisodos))
     rythm = ifcopenshell.geom.settings()
     rythm.set("use-world-coords", True)
-    omades, _ = _omades(f, r)
+    omades, _ = omades_rolon(f, r)
 
     rola: list[dict[str, Any]] = []
     evrimata: list[dict[str, Any]] = []
@@ -139,15 +139,15 @@ def efarmose(
         evrimata.append({"gid": e.GlobalId, "onoma": e.Name, "eidos": eidos, "logos": logos})
 
     for g in sorted(omades, key=lambda x: x.GlobalId):
-        if _einai_rolo(g, r):
+        if einai_rolo(g, r):
             idi += 1
             continue
-        kor = {m.id(): _korifes(rythm, m) for m in omades[g]}
+        kor = {m.id(): korifes_stoixeiou(rythm, m) for m in omades[g]}
         me = [m for m in omades[g] if kor[m.id()] is not None]
         for m in omades[g]:
             if kor[m.id()] is None:
                 evrima(m, "xoris_geometria", f"μέρος ρολού του {g.is_a()} χωρίς γεωμετρία: μένει χύμα")
-        bbs = [_bb(v) for v in (kor[m.id()] for m in me) if v is not None]
+        bbs = [bb(v) for v in (kor[m.id()] for m in me) if v is not None]
         kommatia_ = kommatia(bbs, r.anoxi_synoxis)
         for i, c in enumerate(kommatia_, 1):
             meri = sorted((me[j] for j in c), key=lambda m: (m.Name or "", m.GlobalId))

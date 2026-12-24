@@ -1,4 +1,4 @@
-"""ΣΤΗΘ-01 (#343): κάγκελο ή στηθαίο σε κάθε ελεύθερη άκρη πλάκας (συνθετικά IFC σε μέτρα· το IFC μόνο διαβάζεται)."""
+"""ΣΤΗΘ-01 (#343): κάγκελο ή στηθαίο σε κάθε ελεύθερη άκρη πλάκας (συνθετικά IFC σε m ή mm· το IFC μόνο διαβάζεται)."""
 
 from __future__ import annotations
 
@@ -34,14 +34,16 @@ PLAKA = ("IfcSlab", "ΠΛΑΚΑ ΟΡΟΦΟΥ", (0, 0, 3.0, 10, 8, 3.2), "FLOOR",
 EXOSTIS = ("IfcSlab", "ΕΞΩΣΤΗΣ Α", (0, -1.5, 3.0, 4, 0, 3.2), None, None)
 KAGKELO = ("IfcRailing", "ΚΑΓΚΕΛΟ_1", (0, -1.5, 3.2, 4, -1.45, 4.2), "GUARDRAIL", "ΑΛΟΥΜΙΝΙΟ")
 STITHAIO = ("IfcWall", "ΣΤΗΘΑΙΟ_1", (0, -1.5, 3.2, 0.1, 0, 4.1), "PARAPET", None)
-KAGKELO_LATHOS = ("IfcRailing", "ΚΑΓΚΕΛΟ_6_34", (20, 5, 18.0, 30, 5.05, 19.0), "GUARDRAIL", "ΥΔΡ_ΥΔΡΟΡΡΟΕΣ")
+KAGKELO_LATHOS = ("IfcRailing", "ΚΑΓΚΕΛΟ_Χ", (20, 5, 18.0, 30, 5.05, 19.0), "GUARDRAIL", "ΥΛΙΚΟ_ΥΔΡΟΡΡΟΗΣ")
 TOIXOS_OPSIS = ("IfcWall", "ΤΟΙΧΟΣ", (4, -1.5, 3.0, 4.2, 0, 6.0), None, None)
 
 
-def ftiaxe(diadromi: Path, stoixeia: list[Stoixeio], onoma: str = "akres.ifc") -> Path:
+def ftiaxe(diadromi: Path, stoixeia: list[Stoixeio], onoma: str = "akres.ifc", monada: str = "METERS") -> Path:
+    """Συνθετικό IFC· με `monada="MILLIMETERS"` οι συντεταγμένες γράφονται σε χιλιοστά (ίδια γεωμετρία)."""
     f = ifcopenshell.api.project.create_file(version="IFC4X3")
     ergo = ifcopenshell.api.root.create_entity(f, ifc_class="IfcProject", name="STITH")
-    ifcopenshell.api.unit.assign_unit(f, length={"is_metric": True, "raw": "METERS"})
+    ifcopenshell.api.unit.assign_unit(f, length={"is_metric": True, "raw": monada})
+    k = 1000.0 if monada == "MILLIMETERS" else 1.0
     model = ifcopenshell.api.context.add_context(f, context_type="Model")
     soma = ifcopenshell.api.context.add_context(
         f, context_type="Model", context_identifier="Body", target_view="MODEL_VIEW", parent=model
@@ -55,7 +57,7 @@ def ftiaxe(diadromi: Path, stoixeia: list[Stoixeio], onoma: str = "akres.ifc") -
         ifcopenshell.api.spatial.assign_container(f, products=[el], relating_structure=orofos)
         ifcopenshell.api.geometry.edit_object_placement(f, product=el, matrix=np.eye(4), is_si=True)
         simeia = [(x, y, z) for z in (z0, z1) for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y1))]
-        cl = f.create_entity("IfcCartesianPointList3D", CoordList=[tuple(map(float, s)) for s in simeia])
+        cl = f.create_entity("IfcCartesianPointList3D", CoordList=[tuple(float(c) * k for c in s) for s in simeia])
         fs = f.create_entity(
             "IfcTriangulatedFaceSet", Coordinates=cl, CoordIndex=[(a + 1, b + 1, c + 1) for a, b, c in _TRI]
         )
@@ -96,6 +98,16 @@ def test_kagkelo_stithaio_xoris(tmp_path: Path) -> None:
     assert d["sfalmata"] == 1 and d["proeidopoiiseis"] == 0
 
 
+def test_idio_apotelesma_se_xiliosta(tmp_path: Path) -> None:
+    """IFC σε mm: ίδιες άκρες (σε m), ίδια ευρήματα με το αρχείο σε m."""
+    stoixeia = [PLAKA, EXOSTIS, KAGKELO, STITHAIO, TOIXOS_OPSIS, KAGKELO_LATHOS]
+    m = elegxos(ifcopenshell.open(str(ftiaxe(tmp_path, stoixeia))))
+    mm = elegxos(ifcopenshell.open(str(ftiaxe(tmp_path, stoixeia, "akres_mm.ifc", "MILLIMETERS"))))
+    assert _akres(mm) == _akres(m) and _kodikoi(mm) == _kodikoi(m) and len(m["akres"]) == len(mm["akres"])
+    fi = ifcopenshell.open(str(tmp_path / "akres_mm.ifc"))  # φρουρός: το αρχείο είναι πράγματι σε χιλιοστά
+    assert max(abs(c) for pl in fi.by_type("IfcCartesianPointList3D") for c in sum(pl.CoordList, ())) > 1000
+
+
 def test_toixos_opsis_kleinei_akri(tmp_path: Path) -> None:
     d = elegxos(ifcopenshell.open(str(ftiaxe(tmp_path, [PLAKA, EXOSTIS, KAGKELO, STITHAIO, TOIXOS_OPSIS]))))
     assert (4.0, -0.75) not in _akres(d)
@@ -109,9 +121,9 @@ def test_yliko_thesi_kai_parapet(tmp_path: Path) -> None:
     )
     assert _akres(d)[(0.0, -0.75)] == "stithaio"
     assert _kodikoi(d) == [
-        ("STITH-EKTOS", "ΚΑΓΚΕΛΟ_6_34"),
+        ("STITH-EKTOS", "ΚΑΓΚΕΛΟ_Χ"),
         ("STITH-PARAPET", "ΧΑΜΗΛΟΣ"),
-        ("STITH-YLIKO", "ΚΑΓΚΕΛΟ_6_34"),
+        ("STITH-YLIKO", "ΚΑΓΚΕΛΟ_Χ"),
     ]
     assert d["sfalmata"] == 1 and d["proeidopoiiseis"] == 2
 

@@ -17,7 +17,7 @@
 * STITH-XORIS (σφάλμα): ελεύθερη άκρη, ή κομμάτι της ≥ ``elaxisto``, χωρίς κάγκελο ή στηθαίο·
 * STITH-TYPOS (σφάλμα): η άκρη έχει άλλον τύπο από τον αναμενόμενο (``anamenomena``: ανά πλάκα ή ανά άκρη)·
 * STITH-PARAPET (προειδοποίηση): χαμηλός τοίχος χωρίς PredefinedType PARAPET στη θέση στηθαίου·
-* STITH-YLIKO (σφάλμα): ``IfcRailing`` με υλικό που δεν έχει λέξη της λίστας κιγκλιδωμάτων (π.χ. «ΥΔΡ_ΥΔΡΟΡΡΟΕΣ»)·
+* STITH-YLIKO (σφάλμα): ``IfcRailing`` με υλικό που δεν έχει λέξη της λίστας κιγκλιδωμάτων (π.χ. «ΥΛΙΚΟ_ΥΔΡΟΡΡΟΗΣ»)·
 * STITH-XORIS-YLIKO (προειδοποίηση): ``IfcRailing`` χωρίς υλικό·
 * STITH-EKTOS (προειδοποίηση): ``IfcRailing`` που μόνο κατά ``kalypsi_ektos`` ή λιγότερο του μήκους του βρίσκεται
   πάνω σε ελεύθερη άκρη των πλακών (λάθος θέση, π.χ. κλείνει ημιυπαίθριο ή διατρέχει την όψη).
@@ -37,7 +37,6 @@ from typing import Any
 
 import ifcopenshell
 import ifcopenshell.util.element as uel
-import ifcopenshell.util.unit as uun
 import numpy as np
 import shapely
 from numpy.typing import NDArray
@@ -181,7 +180,6 @@ def _enosi(geo: list[Any]) -> Any:
 def elegxos(f: Any, p: Parametroi | None = None) -> dict[str, Any]:
     """Οι άκρες των πλακών, ο τύπος τους και τα ευρήματα (λεξικό για JSON)."""
     p = p or Parametroi()
-    k = float(uun.calculate_unit_scale(f))
     plakes_akris = sorted(
         (e for e in f.by_type("IfcSlab") if e.Representation is not None and einai_plaka_akris(e, p)),
         key=lambda e: str(e.GlobalId),
@@ -199,7 +197,8 @@ def elegxos(f: Any, p: Parametroi | None = None) -> dict[str, Any]:
     )
     toixoi = sorted((e for e in f.by_type("IfcWall") if e.Representation is not None), key=lambda e: str(e.GlobalId))
     pl = plegmata(f, [*plakes_akris, *alles_plakes, *kagkela, *toixoi])
-    g = {i: _geo(f.by_id(i), v * k, t) for i, (v, t) in pl.items()}
+    # το `plegmata` δίνει ήδη μέτρα για κάθε μονάδα αρχείου· καμία δεύτερη μετατροπή (όπως στο #363)
+    g = {i: _geo(f.by_id(i), v, t) for i, (v, t) in pl.items()}
 
     def geo(lista: list[Any]) -> list[Geo]:
         return [g[e.id()] for e in lista if e.id() in g]

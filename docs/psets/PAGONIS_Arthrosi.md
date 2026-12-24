@@ -1,0 +1,47 @@
+# Σύνολο ιδιοτήτων `PAGONIS_Arthrosi` (ΚΙΝ-01-Α, #338)
+
+Μητρώο των δικών μας συνόλων ιδιοτήτων στο IFC. Το όνομα **δεν** έχει πρόθεμα `Pset_`, γιατί το buildingSMART το κρατά για
+τα δικά του σύνολα (IFC 4.3, IfcPropertySet). Η απόφαση είναι στο ADR-0014 του pagonis-elegxoi
+(`docs/adr/0014-arthroseis-kiniton.md`). Αντικαθιστά την πρόταση `Pset_PAGONIS_Katastasi` (pagonis-elegxoi #477 / #478).
+
+## Πότε μπαίνει
+
+Μπαίνει μόνο όπου **δεν** φτάνει ο τυποποιημένος τρόπος λειτουργίας του IFC 4.3:
+
+- πατζούρια, ντουλάπια, συρτάρια, βιβλιοθήκες (φύλλα `ΑΝΟΙΓΟΜΕΝΟ_ΦΥΛΛΟ…` μέσα σε IfcFurniture κ.λπ.)·
+- πόρτες και παράθυρα με `OperationType` / `PartitioningType` = `USERDEFINED` (π.χ. ανάκλιση με μη τυποποιημένη γωνία).
+
+Για τις κοινές πόρτες και τα κοινά παράθυρα αρκούν το `IfcDoor.OperationType` / `IfcWindow.PartitioningType` (και τα
+`IfcWindowPanelProperties` / `IfcDoorPanelProperties` του τύπου), μαζί με το ObjectPlacement: το +Y είναι η φορά ανοίγματος.
+
+## Ιδιότητες
+
+Τα ονόματα ακολουθούν το URDF και το OpenUSD UsdPhysics.
+
+| Ιδιότητα | Τύπος IFC | Υποχρεωτική | Σημασία |
+|---|---|---|---|
+| `JointType` | IfcLabel | ναι | `REVOLUTE` (περιστροφή) · `PRISMATIC` (ολίσθηση) · `ROLL` (τύλιγμα, ρολό) |
+| `AxisLocation` | IfcPropertyListValue 3 × IfcReal | όχι | σημείο του άξονα, στο τοπικό σύστημα του στοιχείου (μονάδα μήκους του αρχείου) |
+| `AxisDirection` | IfcPropertyListValue 3 × IfcReal | όχι | διεύθυνση του άξονα, στο τοπικό σύστημα του στοιχείου |
+| `LowerLimit` | IfcPlaneAngleMeasure / IfcLengthMeasure | ναι | κάτω όριο: μοίρες (REVOLUTE) ή μέτρα (PRISMATIC, ROLL) |
+| `UpperLimit` | ίδιο | ναι | άνω όριο |
+| `DefaultValue` | IfcNormalisedRatioMeasure | ναι | αποθηκευμένη κατάσταση: 0 = κλειστό, 1 = τελείως ανοιχτό |
+| `Mode` | IfcLabel | ναι | τρόπος κίνησης, π.χ. `ANOIGMA` / `ANAKLISI` |
+| `ParentGlobalId` | IfcIdentifier | όχι | το σώμα πάνω στο οποίο κινείται· λείπει ⇒ ο γονέας του aggregate |
+
+Αν το στοιχείο έχει n αρθρώσεις (π.χ. ανοιγόμενο-ανακλινόμενο), κάθε ιδιότητα είναι λίστα (IfcPropertyListValue) μήκους
+n· τα `AxisLocation` / `AxisDirection` έχουν 3·n αριθμούς, ανά τριάδα με τη σειρά των αρθρώσεων (το IfcPropertyListValue
+δεν φωλιάζει). Ιδιότητα με μία τιμή (ή μία τριάδα) ισχύει για όλες. Τα όρια ολίσθησης γράφονται ως IfcLengthMeasure στη
+μονάδα του αρχείου· η εξαγωγή τα δίνει σε μέτρα.
+
+Οι μοίρες ανοίγματος είναι **παράμετρος** (ΠΑΡ-01): τα όρια του κανονισμού και του κατασκευαστή είναι έλεγχος, όχι η ίδια η τιμή.
+
+## Πού διαβάζεται και πού ελέγχεται
+
+- **Εξαγωγή:** `glb-arthroseis` (`docs/entoles/glb-arthroseis.md`). Το σύνολο γράφεται στο πεδίο `arth` του feature, με
+  `AxisLocation` / `AxisDirection` σε συντεταγμένες κόσμου του 3D (Y πάνω).
+- **Έλεγχος IDS:** `ids/ARTHROSEIS.ids`. Κάθε ανοιγόμενο φύλλο έχει OperationType ή `PAGONIS_Arthrosi` (A01–A05), και
+  όπου υπάρχει `PAGONIS_Arthrosi` είναι πλήρες (A06). Το IDS 1.0 δεν έχει «ή» ανάμεσα σε απαιτήσεις, γι' αυτό ο κανόνας
+  μοιράζεται ανά φορέα. Ο τρόπος λειτουργίας ανά φύλλο παραθύρου (IfcWindowPanelProperties) δεν ελέγχεται από το IDS 1.0·
+  τον ελέγχει το τεστ της `glb-arthroseis`.
+- **Ανάγνωση στο 3D:** `public/v3/arthroseis.js` του pagonis-elegxoi.

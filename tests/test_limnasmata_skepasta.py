@@ -154,8 +154,67 @@ def test_cli_plagia(tmp_path: Path) -> None:
 
     p = _ifc(tmp_path, DOMATIO)
     args = ["--xoris-plagia", "--plagia-ypsos", "1.5", "--plagia-apostasi", "30", "--pergola", "ΚΙΟΣΚΙ"]
+    args += ["--plagia-kateythynseis", "4", "--plagia-vima", "0.25"]
     assert main(["limnasmata", str(p), str(tmp_path / "a"), *args]) == 0
     par = json.loads((tmp_path / "a" / "limnasmata.json").read_text(encoding="utf-8"))["parametroi"]
     assert (par["plagia"], par["plagia_ypsos_m"], par["plagia_apostasi_m"]) == (False, 1.5, 30.0)
+    assert (par["plagia_kateythynseis"], par["plagia_vima_m"]) == (4, 0.25)
     assert par["pergola_lexeis"] == ["ΚΙΟΣΚΙ"]
     assert main(["limnasmata", str(p), str(tmp_path / "b"), "--plagia-apostasi", "0"]) == 2
+
+
+def _ktirio(orofoi: int = 10, ana_pleura: int = 20) -> tuple[dict[int, Any], Any]:
+    """Συνθετικό κτίριο: `orofoi` πλάκες και σε κάθε όροφο πλέγμα από τοίχους 0,2 μ. ανά 3 μ. (~100.000 τρίγωνα)."""
+    kouties: list[Kouti] = []
+    for o in range(orofoi):
+        z = 3.2 * o
+        kouties.append((0, 0, z, 3.0 * ana_pleura, 3.0 * ana_pleura, z + 0.2))
+        for i in range(ana_pleura):
+            for j in range(ana_pleura):
+                x, y = 3.0 * i, 3.0 * j
+                kouties.append((x, y, z + 0.2, x + 2.0, y + 0.2, z + 3.0))  # ανοίγματα 1 μ. ανάμεσα
+                kouties.append((x, y + 0.2, z + 0.2, x + 0.2, y + 2.0, z + 3.0))
+    empodia = {i: _trigona(k) for i, k in enumerate(kouties)}
+    rng = np.random.default_rng(88)
+    simeia = np.column_stack(
+        [
+            rng.uniform(0, 3.0 * ana_pleura, 2500),
+            rng.uniform(0, 3.0 * ana_pleura, 2500),
+            3.2 * rng.integers(0, orofoi, 2500) + 0.2,
+        ]
+    )
+    return empodia, simeia
+
+
+def test_anoixta_plagia_klimaka_ktiriou_fragmena_zeygi(monkeypatch: pytest.MonkeyPatch) -> None:
+    """#362: σε πλέγμα κλίμακας κτιρίου (~100.000 τρίγωνα, 2.500 σημεία) ο έλεγχος δεν περνά ποτέ πάνω από
+    `megista_zeygi` ζεύγη τη φορά, και το αποτέλεσμα δεν αλλάζει με τη ζώνη ύψους ή το όριο."""
+    import pagonis_bim.limnasmata.ouranos as ou
+
+    empodia, simeia = _ktirio()
+    assert 90_000 < sum(len(t) for t in empodia.values()) < 110_000
+    megethi: list[int] = []
+    pragmatiko = ou._xtypimata
+
+    def metra(o: Any, d: Any, tri: Any, mikos: float) -> Any:
+        megethi.append(len(o))
+        return pragmatiko(o, d, tri, mikos)
+
+    monkeypatch.setattr(ou, "_xtypimata", metra)
+    orio = 50_000
+    ap = ou.anoixta_plagia(empodia, simeia, megista_zeygi=orio)
+    assert megethi and max(megethi) <= orio
+    assert 0 < ap.sum() < len(ap)  # και ανοιχτά (εξωτερικά) και κλειστά σημεία
+    monkeypatch.setattr(ou, "_xtypimata", pragmatiko)
+    assert (ap == ou.anoixta_plagia(empodia, simeia, zoni=3.0)).all()  # άλλη ζώνη, άλλο όριο ζευγών
+
+
+def test_anoixta_plagia_lathos_oria() -> None:
+    simeia = np.asarray([[2.0, 2.0, 0.2]])
+    with pytest.raises(ValueError):
+        anoixta_plagia(_empodia(), simeia, megista_zeygi=0)
+    with pytest.raises(ValueError):
+        anoixta_plagia(_empodia(), simeia, zoni=0)
+    # η ζώνη δεν αλλάζει το αποτέλεσμα ούτε στο μικρό δωμάτιο
+    dyo = np.asarray([[2.0, 2.0, 0.2], [2.0, 5.2, 0.2]])
+    assert anoixta_plagia(_empodia(), dyo, zoni=0.01, megista_zeygi=1).tolist() == [False, True]

@@ -39,7 +39,7 @@ from jsonschema import Draft202012Validator
 
 from ..plegma import plegmata as plegmata_ifc
 from ..plegma import trigona as trigona_ifc
-from .ouranos import PLAGIA_APOSTASI_M, PLAGIA_KATEYTHYNSEIS, PLAGIA_YPSOS_M
+from .ouranos import PLAGIA_APOSTASI_M, PLAGIA_KATEYTHYNSEIS, PLAGIA_VIMA_M, PLAGIA_YPSOS_M
 
 EKDOSI_SXHMATOS = 4
 PROSARMOGEAS = "pagonis_bim.limnasmata 4.0"
@@ -511,6 +511,7 @@ class Plagia:
     ypsos_m: float = PLAGIA_YPSOS_M
     apostasi_m: float = PLAGIA_APOSTASI_M
     kateythynseis: int = PLAGIA_KATEYTHYNSEIS
+    vima_m: float = PLAGIA_VIMA_M
     pergola_lexeis: tuple[str, ...] = PERGOLA_LEXEIS
 
     def parametroi(self) -> dict[str, Any]:
@@ -519,6 +520,7 @@ class Plagia:
             "plagia_ypsos_m": self.ypsos_m,
             "plagia_apostasi_m": self.apostasi_m,
             "plagia_kateythynseis": self.kateythynseis,
+            "plagia_vima_m": self.vima_m,
             "pergola_lexeis": list(self.pergola_lexeis),
             "pigi_plagias": PIGI_PLAGIAS,
         }
@@ -574,7 +576,7 @@ def _ouranos(
         pk = np.zeros(len(pano))
         if plagia.energo and skepasta.any():
             pk[skepasta] = plagio_klasma(
-                empodia, t[pano[skepasta]], plagia.ypsos_m, plagia.apostasi_m, plagia.kateythynseis
+                empodia, t[pano[skepasta]], plagia.ypsos_m, plagia.apostasi_m, plagia.kateythynseis, plagia.vima_m
             )
         plagio = float((pk * emv).sum())
         if vrexei + plagio < ELAXISTO_EKTETHIMENO_M2:

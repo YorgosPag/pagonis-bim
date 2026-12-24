@@ -557,6 +557,8 @@ def _limnasmata(a: argparse.Namespace) -> int:
             energo=not a.xoris_plagia,
             ypsos_m=a.plagia_ypsos,
             apostasi_m=a.plagia_apostasi,
+            kateythynseis=a.plagia_kateythynseis,
+            vima_m=a.plagia_vima,
             pergola_lexeis=tuple(a.pergola) if a.pergola else LIM_PERGOLA,
         )
         apotelesma = limnasmata_exagogi(Path(a.ifc), a.anatheorisi, a.elaxisti_klisi, a.ektethimena, plagia)
@@ -803,6 +805,18 @@ def kataskevi_parser() -> argparse.ArgumentParser:
     )
     li.add_argument(
         "--plagia-apostasi", type=float, default=LimPlagia.apostasi_m, help="μήκος ακτίνων πλάγιας βροχής σε μ. (20)"
+    )
+    li.add_argument(
+        "--plagia-kateythynseis",
+        type=int,
+        default=LimPlagia.kateythynseis,
+        help="πλήθος οριζόντιων ακτίνων πλάγιας βροχής ανά σημείο, ισοκατανεμημένες (8 = ανά 45°)",
+    )
+    li.add_argument(
+        "--plagia-vima",
+        type=float,
+        default=LimPlagia.vima_m,
+        help="μέγιστη ακμή υποδιαίρεσης των σκεπασμένων τριγώνων για την πλάγια βροχή σε μ. (0.5)",
     )
     li.add_argument(
         "--pergola", action="append", help="λέξη στο όνομα που σημαίνει πέργκολα (επαναλαμβάνεται· ΠΕΡΓΚΟΛ, PERGOL)"

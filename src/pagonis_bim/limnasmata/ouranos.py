@@ -73,7 +73,13 @@ PLAGIA_YPSOS_M = 1.2  # χωρίς πηγή: πάνω από κάγκελο / σ
 PLAGIA_APOSTASI_M = 20.0  # χωρίς πηγή: πέρα από αυτό η ακτίνα λογίζεται ελεύθερη (μεγαλύτερο από κάθε δωμάτιο)
 PLAGIA_KATEYTHYNSEIS = 8  # χωρίς πηγή: ανά 45°
 PLAGIA_VIMA_M = 0.5  # χωρίς πηγή: ακμή υποδιαίρεσης των σκεπασμένων τριγώνων για τον έλεγχο
-_OMADA_AKTINON = 20000
+MEGISTA_ZEYGI = (
+    2_000_000  # χωρίς πηγή: ζεύγη ακτίνας–τριγώνου ανά βήμα (~0,5 GB στο Möller–Trumbore, μνήμη, όχι αποτέλεσμα)
+)
+TMIMA_AKTINAS_M = (
+    2.0  # χωρίς πηγή: η ακτίνα ψάχνεται στο δέντρο σε τμήματα (μικρό ορθογώνιο ⇒ γρήγορο ερώτημα, ίδια ζεύγη)
+)
+ZONI_YPSOUS_M = 0.5  # χωρίς πηγή: οι ακτίνες ομαδοποιούνται ανά ζώνη ύψους· το δέντρο έχει μόνο τα τρίγωνα της ζώνης
 
 
 def _xtypimata(o: NDArray[np.float64], d: NDArray[np.float64], tri: NDArray[np.float64], mikos: float) -> Any:
@@ -99,11 +105,23 @@ def anoixta_plagia(
     ypsos: float = PLAGIA_YPSOS_M,
     apostasi: float = PLAGIA_APOSTASI_M,
     kateythynseis: int = PLAGIA_KATEYTHYNSEIS,
+    *,
+    megista_zeygi: int = MEGISTA_ZEYGI,
+    zoni: float = ZONI_YPSOUS_M,
 ) -> NDArray[np.bool_]:
     """Για κάθε σημείο (N × 3, μέτρα): True όταν έστω μία οριζόντια ακτίνα σε `ypsos` πάνω του φτάνει ως
-    `apostasi` χωρίς εμπόδιο ανάμεσα στα τρίγωνα των `empodia` (κατακόρυφα μαζί)."""
+    `apostasi` χωρίς εμπόδιο ανάμεσα στα τρίγωνα των `empodia` (κατακόρυφα μαζί).
+
+    Μνήμη φραγμένη (#362): οι ακτίνες χωρίζονται σε ζώνες ύψους `zoni` και κάθε ζώνη έχει δικό της δέντρο μόνο με
+    τα τρίγωνα που την αγγίζουν (το φίλτρο ύψους πριν από τα ζεύγη). Το δέντρο κρατά ζεύγη μόνο όταν το ορθογώνιο του
+    τριγώνου αγγίζει την ακτίνα (`intersects`, η ακτίνα σε τμήματα `TMIMA_AKTINAS_M`). Το πλήθος ακτίνων ανά ερώτημα
+    προσαρμόζεται ώστε τα ζεύγη να μένουν ως `megista_zeygi` (εκτός αν μία ακτίνα μόνη της τα ξεπερνά), και ο έλεγχος
+    τρέχει το πολύ `megista_zeygi` ζεύγη τη φορά. Το αποτέλεσμα δεν εξαρτάται από αυτά.
+    """
     if ypsos < 0 or apostasi <= 0 or kateythynseis < 1:
         raise ValueError("πλάγια βροχή: ύψος ≥ 0, απόσταση > 0, κατευθύνσεις ≥ 1")
+    if megista_zeygi < 1 or zoni <= 0:
+        raise ValueError("πλάγια βροχή: μέγιστα ζεύγη ≥ 1, ζώνη ύψους > 0")
     n = len(simeia)
     if not n:
         return np.zeros(0, dtype=bool)
@@ -117,21 +135,40 @@ def anoixta_plagia(
         return np.ones(n, dtype=bool)
     lo = olo.min(axis=1)
     hi = olo.max(axis=1)
-    dentro = shapely.STRtree(shapely.box(lo[:, 0], lo[:, 1], hi[:, 0], hi[:, 1]))
     gonies = 2 * np.pi * np.arange(kateythynseis) / kateythynseis
     dk = np.stack([np.cos(gonies), np.sin(gonies), np.zeros(kateythynseis)], axis=1)
     o = np.repeat(simeia + np.array([0.0, 0.0, ypsos]), kateythynseis, axis=0)
     d = np.tile(dk, (n, 1))
     kleisti = np.zeros(len(o), dtype=bool)
-    for i in range(0, len(o), _OMADA_AKTINON):
-        oo, dd = o[i : i + _OMADA_AKTINON], d[i : i + _OMADA_AKTINON]
-        grammes = shapely.linestrings(np.stack([oo[:, :2], oo[:, :2] + dd[:, :2] * apostasi], axis=1))
-        qi, qt = dentro.query(grammes)
-        z = oo[qi, 2]
-        mesa = (lo[qt, 2] <= z) & (z <= hi[qt, 2])
-        qi, qt = qi[mesa], qt[mesa]
-        xt = _xtypimata(oo[qi], dd[qi], olo[qt], apostasi)
-        kleisti[i + qi[xt]] = True
+    zones = np.floor(o[:, 2] / zoni).astype(np.int64)
+    bimata = np.append(np.arange(0.0, apostasi, TMIMA_AKTINAS_M), apostasi)  # όρια τμημάτων πάνω στην ακτίνα
+    for zn in np.unique(zones):
+        aktines = np.flatnonzero(zones == zn)
+        z0, z1 = zn * zoni, (zn + 1) * zoni
+        tri_z = np.flatnonzero((lo[:, 2] <= z1) & (hi[:, 2] >= z0))  # τρίγωνα που αγγίζουν τη ζώνη
+        if not len(tri_z):
+            continue
+        dentro = shapely.STRtree(shapely.box(lo[tri_z, 0], lo[tri_z, 1], hi[tri_z, 0], hi[tri_z, 1]))
+        i, r = 0, min(len(aktines), megista_zeygi)
+        while i < len(aktines):
+            ak = aktines[i : i + r]
+            arxi = o[ak, None, :2] + d[ak, None, :2] * bimata[None, :-1, None]
+            telos = o[ak, None, :2] + d[ak, None, :2] * bimata[None, 1:, None]
+            grammes = shapely.linestrings(np.stack([arxi, telos], axis=2).reshape(-1, 2, 2))
+            qs, qt = dentro.query(grammes, predicate="intersects")
+            qi, qt = np.unique(np.stack([qs // len(bimata[1:]), qt]), axis=1)  # ζεύγος ακτίνας–τριγώνου μία φορά
+            if len(qi) > megista_zeygi and r > 1:  # πολλά ζεύγη: λιγότερες ακτίνες, ανάλογα με την πυκνότητα
+                r = max(1, r * megista_zeygi // len(qi))
+                continue
+            ri, ti = ak[qi], tri_z[qt]
+            z = o[ri, 2]
+            mesa = (lo[ti, 2] <= z) & (z <= hi[ti, 2])
+            ri, ti = ri[mesa], ti[mesa]
+            for j in range(0, len(ri), megista_zeygi):  # μία ακτίνα με πάνω από το όριο: σε κομμάτια
+                rj, tj = ri[j : j + megista_zeygi], ti[j : j + megista_zeygi]
+                kleisti[rj[_xtypimata(o[rj], d[rj], olo[tj], apostasi)]] = True
+            i += r
+            r = max(1, min(megista_zeygi, r * megista_zeygi // max(len(qi), 1)))
     return np.asarray(~kleisti.reshape(n, kateythynseis).all(axis=1))
 
 

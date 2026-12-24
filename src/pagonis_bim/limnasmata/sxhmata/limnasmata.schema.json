@@ -25,7 +25,7 @@
       "type": "object",
       "additionalProperties": false,
       "required": ["elaxisti_klisi_pct", "orio_gonias_moiron", "pigi_klisis", "pigi_apoxeteusis", "porta_apostasi_m", "ektethimena",
-                   "plagia", "plagia_ypsos_m", "plagia_apostasi_m", "plagia_kateythynseis", "pergola_lexeis", "pigi_plagias"],
+                   "plagia", "plagia_ypsos_m", "plagia_apostasi_m", "plagia_kateythynseis", "plagia_vima_m", "pergola_lexeis", "pigi_plagias"],
       "properties": {
         "elaxisti_klisi_pct": {"type": "number", "minimum": 0},
         "orio_gonias_moiron": {"type": "number"},
@@ -37,6 +37,7 @@
         "plagia_ypsos_m": {"type": "number", "minimum": 0},
         "plagia_apostasi_m": {"type": "number", "exclusiveMinimum": 0},
         "plagia_kateythynseis": {"type": "integer", "minimum": 1},
+        "plagia_vima_m": {"type": "number", "exclusiveMinimum": 0},
         "pergola_lexeis": {"type": "array", "items": {"type": "string"}},
         "pigi_plagias": {"type": "string"}
       }

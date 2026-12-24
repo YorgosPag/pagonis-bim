@@ -19,6 +19,7 @@ from ..plegma import plegmata
 from .perigramma import Perigramma, apo_simeia
 
 KLASEIS_SKALAS = ("IfcStair", "IfcStairFlight")
+ANOXI_ENOSIS_M = 0.001  # κενό ως 1 χιλ. ανάμεσα σε μέρη (σκέλος ↔ πλατύσκαλο) λογίζεται επαφή· χωρίς πηγή
 APLOPOIISI_M = 0.001  # ανοχή απλοποίησης του ορίου (συνευθειακές κορυφές του τριγωνισμού), m· χωρίς πηγή
 _ELAXISTO_EMVADO_M2 = 1e-8  # τρίγωνα σχεδόν κατακόρυφα (μηδενικό ίχνος) δεν μετρούν
 
@@ -33,6 +34,8 @@ class PerigrammaIfc:
     z_elaxisto: float  # κάτω όριο της γεωμετρίας, m
     z_megisto: float  # πάνω όριο, m
     tripes: int  # οπές (φρεάτιο) στην ένωση· το περίγραμμα κρατά μόνο το εξωτερικό όριο
+    kena_enosis: int = 0  # πόσα κομμάτια ενώθηκαν χάρη στην ανοχή ένωσης (μικρά κενά ανάμεσα στα μέρη)
+    anoxi_enosis: float = ANOXI_ENOSIS_M  # η ανοχή που χρησιμοποιήθηκε, m (ΠΑΡ-01)
 
 
 def _meri(e: Any) -> list[Any]:
@@ -61,10 +64,17 @@ def vres_skala(f: Any, skala: str, klaseis: tuple[str, ...] = KLASEIS_SKALAS) ->
     return vrethikan[0]
 
 
-def perigramma_skalas(f: Any, skala: str, aplopoiisi: float = APLOPOIISI_M) -> PerigrammaIfc:
-    """Ίχνος σε κάτοψη της σκάλας `skala` (Name ή GlobalId) του IFC `f`, σε m (για κάθε μονάδα αρχείου)."""
+def perigramma_skalas(
+    f: Any, skala: str, aplopoiisi: float = APLOPOIISI_M, anoxi_enosis: float = ANOXI_ENOSIS_M
+) -> PerigrammaIfc:
+    """Ίχνος σε κάτοψη της σκάλας `skala` (Name ή GlobalId) του IFC `f`, σε m (για κάθε μονάδα αρχείου).
+
+    Κενά ως `anoxi_enosis` ανάμεσα στα μέρη (π.χ. σκέλος και πλατύσκαλο που απέχουν 1 χιλ.) κλείνουν: η ένωση
+    φουσκώνει κατά το μισό της ανοχής και ξεφουσκώνει ξανά (γωνίες mitre, τα ευθύγραμμα όρια δεν αλλάζουν)."""
     if aplopoiisi < 0:
         raise ValueError("η ανοχή απλοποίησης δεν μπορεί να είναι αρνητική")
+    if anoxi_enosis < 0:
+        raise ValueError("η ανοχή ένωσης δεν μπορεί να είναι αρνητική")
     e = vres_skala(f, skala)
     pl = plegmata(f, _meri(e), nimata=1)
     if not pl:
@@ -80,6 +90,10 @@ def perigramma_skalas(f: Any, skala: str, aplopoiisi: float = APLOPOIISI_M) -> P
     if not trigona:
         raise ValueError(f"η σκάλα {skala!r} δεν έχει ίχνος σε κάτοψη (μόνο κατακόρυφες όψεις)")
     enosi = shapely.union_all(trigona)
+    prin = len(getattr(enosi, "geoms", [enosi]))
+    if anoxi_enosis > 0 and enosi.geom_type != "Polygon":
+        r = anoxi_enosis / 2
+        enosi = enosi.buffer(r, join_style="mitre").buffer(-r, join_style="mitre")
     if enosi.geom_type != "Polygon":
         raise ValueError(
             f"το ίχνος της σκάλας {skala!r} δεν είναι ενιαίο ({len(getattr(enosi, 'geoms', []))} κομμάτια)· "
@@ -96,13 +110,17 @@ def perigramma_skalas(f: Any, skala: str, aplopoiisi: float = APLOPOIISI_M) -> P
         z0,
         z1,
         len(enosi.interiors),
+        prin - 1,
+        anoxi_enosis,
     )
 
 
-def diavase_perigramma_ifc(arxeio: Path, skala: str, aplopoiisi: float = APLOPOIISI_M) -> PerigrammaIfc:
+def diavase_perigramma_ifc(
+    arxeio: Path, skala: str, aplopoiisi: float = APLOPOIISI_M, anoxi_enosis: float = ANOXI_ENOSIS_M
+) -> PerigrammaIfc:
     """Ανοίγει το IFC μόνο για ανάγνωση και επιστρέφει το περίγραμμα της σκάλας `skala`."""
     try:
         f = ifcopenshell.open(str(arxeio))
     except (OSError, RuntimeError) as e:
         raise ValueError(f"δεν διαβάζεται το IFC {arxeio}: {e}") from e
-    return perigramma_skalas(f, skala, aplopoiisi)
+    return perigramma_skalas(f, skala, aplopoiisi, anoxi_enosis)

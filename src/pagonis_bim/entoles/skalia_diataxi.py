@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from ..skalia import (
+    ANOXI_ENOSIS_M,
     KANONES,
     PIGI,
     Perigramma,
@@ -38,6 +39,12 @@ def parser(sub: Any) -> argparse.ArgumentParser:
     p.add_argument("--stroma", help="στρώμα του DXF με το περίγραμμα (μαζί με --dxf)")
     p.add_argument(
         "--ifc", help="αντί για --dxf: το περίγραμμα από τη γεωμετρία σκάλας του IFC (μόνο ανάγνωση· θέλει --skala)"
+    )
+    p.add_argument(
+        "--anoxi-enosis",
+        type=float,
+        default=ANOXI_ENOSIS_M,
+        help="με --ifc: κενό ως τόσα m ανάμεσα σε σκέλος και πλατύσκαλο λογίζεται επαφή (0.001· χωρίς πηγή)",
     )
     p.add_argument("--skala", help="Name ή GlobalId της σκάλας στο IFC (IfcStair / IfcStairFlight, μαζί με --ifc)")
     p.add_argument("--monada", choices=("m", "cm", "mm"), default="m", help="μονάδα του DXF (προεπιλογή m)")
@@ -68,7 +75,7 @@ def trexe(a: argparse.Namespace) -> int:
         if a.ifc:
             if not a.skala or a.dxf or mikos is not None or platos is not None:
                 raise ValueError("το --ifc θέλει --skala και δεν συνδυάζεται με --dxf ή --mikos/--platos")
-            apo_ifc = diavase_perigramma_ifc(Path(a.ifc), a.skala)
+            apo_ifc = diavase_perigramma_ifc(Path(a.ifc), a.skala, anoxi_enosis=a.anoxi_enosis)
             perigramma = apo_ifc.perigramma
             mikos, platos = perigramma.mikos, perigramma.platos
             a.ifc_stoixeia = {
@@ -81,6 +88,8 @@ def trexe(a: argparse.Namespace) -> int:
                 "meri": apo_ifc.meri,
                 "z_m": [round(apo_ifc.z_elaxisto, 4), round(apo_ifc.z_megisto, 4)],
                 "tripes": apo_ifc.tripes,
+                "anoxi_enosis_m": apo_ifc.anoxi_enosis,
+                "kena_enosis": apo_ifc.kena_enosis,
             }
         elif a.skala:
             raise ValueError("το --skala θέλει --ifc")

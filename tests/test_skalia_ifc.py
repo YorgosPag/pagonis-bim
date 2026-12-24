@@ -66,6 +66,8 @@ def _ifc(diadromi: Path, monada: str = "METERS") -> Path:
     s2 = stoixeio("IfcStairFlight", "ΣΚΕΛΟΣ_2", [(10, 0.9, 1.5, 10.9, 3, 2.97)])
     ifcopenshell.api.aggregate.assign_object(f, products=[s1, s2], relating_object=gamma)
     stoixeio("IfcStair", "ΣΚΑΛΑ_ΣΠΑΣΜΕΝΗ", [(20, 0, 0, 21, 1, 1), (23, 0, 0, 24, 1, 1)])
+    # κενό 0,5 χιλ. ανάμεσα σε σκέλος και πλατύσκαλο (στρογγύλεμα του μοντέλου) → κλείνει με την ανοχή ένωσης
+    stoixeio("IfcStair", "ΣΚΑΛΑ_ΚΕΝΟ", [(40, 0, 0, 43.6, 0.9, 1.5), (43.6005, 0, 1.5, 44.6, 0.9, 2.97)])
     stoixeio("IfcStair", "ΣΚΑΛΑ_ΚΕΝΗ", [])
     stoixeio("IfcStair", "ΔΙΠΛΗ", [(30, 0, 0, 31, 1, 1)])
     stoixeio("IfcStairFlight", "ΔΙΠΛΗ", [(32, 0, 0, 33, 1, 1)])
@@ -105,6 +107,25 @@ def test_gamma_apo_ta_skeli(tmp_path: Path) -> None:
     assert lysi.diataxi is not None and lysi.eidopoiisi is None
 
 
+def test_anoxi_enosis(tmp_path: Path) -> None:
+    """Σκέλος και πλατύσκαλο σε απόσταση 0,5 χιλ.: με την προεπιλογή (1 χιλ.) ένα ορθογώνιο, χωρίς ανοχή σφάλμα."""
+    for monada in ("METERS", "MILLIMETERS"):
+        f = ifcopenshell.open(str(_ifc(tmp_path, monada)))
+        r = perigramma_skalas(f, "ΣΚΑΛΑ_ΚΕΝΟ")
+        p = r.perigramma
+        assert (p.mikos, p.platos) == pytest.approx((4.6, 0.9), abs=1e-6) and p.orthogonio and len(p.polygono) == 4
+        assert r.kena_enosis == 1 and r.anoxi_enosis == pytest.approx(0.001)
+        with pytest.raises(ValueError, match="ενιαίο"):
+            perigramma_skalas(f, "ΣΚΑΛΑ_ΚΕΝΟ", anoxi_enosis=0)
+        with pytest.raises(ValueError, match="ενιαίο"):
+            perigramma_skalas(f, "ΣΚΑΛΑ_ΚΕΝΟ", anoxi_enosis=0.0004)  # μικρότερη από το κενό
+    # σκάλα που ενώνεται ήδη: ίδιο περίγραμμα, κανένα κενό
+    r = perigramma_skalas(f, "ΣΚΑΛΑ_ΕΥΘΕΙΑ")
+    assert r.kena_enosis == 0 and r.perigramma == perigramma_skalas(f, "ΣΚΑΛΑ_ΕΥΘΕΙΑ", anoxi_enosis=0).perigramma
+    with pytest.raises(ValueError, match="ανοχή ένωσης"):
+        perigramma_skalas(f, "ΣΚΑΛΑ_ΕΥΘΕΙΑ", anoxi_enosis=-1)
+
+
 def test_sfalmata(tmp_path: Path) -> None:
     f = ifcopenshell.open(str(_ifc(tmp_path)))
     with pytest.raises(ValueError, match="δεν βρέθηκε"):
@@ -142,3 +163,9 @@ def test_entoli_ifc(tmp_path: Path) -> None:
     assert main([*base, "--skala", "ΣΚΑΛΑ_ΕΥΘΕΙΑ", "--mikos", "4"]) == 2
     assert main(["skalia-diataxi", "--ypsos", "2.97", "--skala", "Χ", "--mikos", "4", "--platos", "1"]) == 2
     assert main([*base, "--skala", "ΑΓΝΩΣΤΗ"]) == 2
+    # ανοχή ένωσης από το CLI (ΠΑΡ-01): γράφεται στην αναφορά
+    an3 = tmp_path / "k.json"
+    assert main([*base, "--skala", "ΣΚΑΛΑ_ΚΕΝΟ", "--anafora", str(an3)]) == 0
+    apo = json.loads(an3.read_text(encoding="utf-8"))["perigramma"]["apo_ifc"]
+    assert apo["anoxi_enosis_m"] == pytest.approx(0.001) and apo["kena_enosis"] == 1
+    assert main([*base, "--skala", "ΣΚΑΛΑ_ΚΕΝΟ", "--anoxi-enosis", "0"]) == 2

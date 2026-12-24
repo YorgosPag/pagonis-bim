@@ -1,0 +1,98 @@
+<?xml version='1.0' encoding='utf-8'?>
+<ids xmlns="http://standards.buildingsmart.org/IDS" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://standards.buildingsmart.org/IDS http://standards.buildingsmart.org/IDS/1.0/ids.xsd">
+    <info>
+        <title>EPIPLA — έπιπλα στο IFC για την κάτοψη μελέτης: Pagonis_Epiplo (ΜΕΛ-ΕΠΙΠ-IFC, #448)</title>
+        <version>1.0</version>
+        <description>Γενικό, χωρίς δεδομένα έργου. Όταν ένας χώρος έχει IfcFurniture, η meleti-akiniton παίρνει αυτά τα έπιπλα και δεν κάνει αυτόματη πρόταση. E01: κάθε IfcFurniture έχει Pagonis_Epiplo με Kwdikos (τύπος των κανόνων ως πρόθεμα, π.χ. ΝΤΟΥΛΑΠΑ_ΑΝΟΙΓΟΜΕΝΗ_55x140), Anoigma και ύψη Y0_cm / Y1_cm από το δάπεδο. E02: ανοιγόμενο έπιπλο έχει και Fora. Αλλαγή μόνο με PR.</description>
+        <date>2026-12-24</date>
+        <purpose>κάτοψη μελέτης ακινήτου από το IFC (Κ-099)· έλεγχοι φύλλων ντουλάπας και ζωνών χρήσης</purpose>
+    </info>
+    <specifications>
+        <specification name="E01 Έπιπλο: Pagonis_Epiplo" ifcVersion="IFC4 IFC4X3_ADD2" description="Κάθε IfcFurniture έχει Pagonis_Epiplo με Kwdikos, Anoigma, Y0_cm και Y1_cm (#448)">
+            <applicability minOccurs="0" maxOccurs="unbounded">
+                <entity>
+                    <name>
+                        <simpleValue>IFCFURNITURE</simpleValue>
+                    </name>
+                </entity>
+            </applicability>
+            <requirements>
+                <property dataType="IFCIDENTIFIER" cardinality="required" instructions="κωδικός τύπου· πρόθεμα = όνομα επίπλου στο kanones_domation.json">
+                    <propertySet>
+                        <simpleValue>Pagonis_Epiplo</simpleValue>
+                    </propertySet>
+                    <baseName>
+                        <simpleValue>Kwdikos</simpleValue>
+                    </baseName>
+                </property>
+                <property dataType="IFCLABEL" cardinality="required" instructions="τρόπος ανοίγματος του επίπλου">
+                    <propertySet>
+                        <simpleValue>Pagonis_Epiplo</simpleValue>
+                    </propertySet>
+                    <baseName>
+                        <simpleValue>Anoigma</simpleValue>
+                    </baseName>
+                    <value>
+                        <xs:restriction xmlns:xs="http://www.w3.org/2001/XMLSchema" base="xs:string">
+                            <xs:enumeration value="ΑΝΟΙΓΟΜΕΝΗ" />
+                            <xs:enumeration value="ΣΥΡΟΜΕΝΗ" />
+                            <xs:enumeration value="ΚΑΜΙΑ" />
+                        </xs:restriction>
+                    </value>
+                </property>
+                <property dataType="IFCREAL" cardinality="required" instructions="κάτω στάθμη από το δάπεδο, εκ.">
+                    <propertySet>
+                        <simpleValue>Pagonis_Epiplo</simpleValue>
+                    </propertySet>
+                    <baseName>
+                        <simpleValue>Y0_cm</simpleValue>
+                    </baseName>
+                </property>
+                <property dataType="IFCREAL" cardinality="required" instructions="πάνω στάθμη από το δάπεδο, εκ.">
+                    <propertySet>
+                        <simpleValue>Pagonis_Epiplo</simpleValue>
+                    </propertySet>
+                    <baseName>
+                        <simpleValue>Y1_cm</simpleValue>
+                    </baseName>
+                </property>
+            </requirements>
+        </specification>
+        <specification name="E02 Ανοιγόμενο έπιπλο: Fora" ifcVersion="IFC4 IFC4X3_ADD2" description="IfcFurniture με Anoigma ΑΝΟΙΓΟΜΕΝΗ έχει Fora (ΑΡΙΣΤΕΡΗ / ΔΕΞΙΑ) για τα φύλλα στην κάτοψη (#448)">
+            <applicability minOccurs="0" maxOccurs="unbounded">
+                <entity>
+                    <name>
+                        <simpleValue>IFCFURNITURE</simpleValue>
+                    </name>
+                </entity>
+                <property>
+                    <propertySet>
+                        <simpleValue>Pagonis_Epiplo</simpleValue>
+                    </propertySet>
+                    <baseName>
+                        <simpleValue>Anoigma</simpleValue>
+                    </baseName>
+                    <value>
+                        <simpleValue>ΑΝΟΙΓΟΜΕΝΗ</simpleValue>
+                    </value>
+                </property>
+            </applicability>
+            <requirements>
+                <property dataType="IFCLABEL" cardinality="required" instructions="φορά ανοίγματος (από μπροστά)">
+                    <propertySet>
+                        <simpleValue>Pagonis_Epiplo</simpleValue>
+                    </propertySet>
+                    <baseName>
+                        <simpleValue>Fora</simpleValue>
+                    </baseName>
+                    <value>
+                        <xs:restriction xmlns:xs="http://www.w3.org/2001/XMLSchema" base="xs:string">
+                            <xs:enumeration value="ΑΡΙΣΤΕΡΗ" />
+                            <xs:enumeration value="ΔΕΞΙΑ" />
+                        </xs:restriction>
+                    </value>
+                </property>
+            </requirements>
+        </specification>
+    </specifications>
+</ids>

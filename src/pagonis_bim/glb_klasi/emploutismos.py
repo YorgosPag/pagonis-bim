@@ -344,9 +344,12 @@ def _index(
     sha_ifc: str,
     goneis: list[dict[str, Any]],
     koufomata: list[dict[str, Any]],
+    *,
+    pedia: list[str] | None = None,
 ) -> list[Path]:
     """Νέα bytes / sha256 στο index (όροφοι, χώροι, δωμάτια), sha256 του IFC-πηγής στο `pigi` (GLB-SHA-01, #334)
-    οι γονείς χωρίς γεωμετρία στο `goneis` (ΚΟΥΦ-GLB-01, #355) και κούφωμα ↔ οπή ↔ φορέας στο `koufomata` (#357)."""
+    οι γονείς χωρίς γεωμετρία στο `goneis` (ΚΟΥΦ-GLB-01, #355) και κούφωμα ↔ οπή ↔ φορέας στο `koufomata` (#357)·
+    με `pedia`, και τα πεδία των features στο `pedia` (#413)."""
     p = eisodos / INDEX_JSON
     if not p.is_file():
         return []
@@ -363,6 +366,8 @@ def _index(
             x["bytes"], x["sha256"] = nea[x["arxeio"]]
     index["goneis"] = goneis
     index["koufomata"] = koufomata
+    if pedia is not None:  # πεδία των features (glb-arthroseis): ο viewer ξεχωρίζει νέο από παλιό GLB (#413)
+        index["pedia"] = sorted({*(index.get("pedia") or []), *pedia})
     pj, ps = exodos / INDEX_JSON, exodos / INDEX_JS
     pj.write_text(json.dumps(index, ensure_ascii=False, indent=1), encoding="utf-8", newline="\n")
     ps.write_text("ELEGXOI3D.index(" + json.dumps(index, ensure_ascii=False) + ");\n", encoding="utf-8", newline="\n")

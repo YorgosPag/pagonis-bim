@@ -25,7 +25,7 @@ from __future__ import annotations
 
 import json
 import re
-from collections import defaultdict
+import uuid
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
@@ -38,13 +38,16 @@ import ifcopenshell.util.unit as uun
 import numpy as np
 
 from ..glb_arthroseis.arthroseis import PSET
-from ..toixoi.xorismos import Apotelesma, _guid, _sha
+from ..ifc_koina import guid_apo, sha256_arxeiou
+from ..toixoi.xorismos import Apotelesma
 
 _geom: Any = ifcopenshell.geom  # τα stubs δεν ξέρουν το .geometry.verts (όπως στο koufomata.prosthiki)
 
 PROSARMOGEAS = "pagonis_bim.rola_arthrosi 1.0"
 _APAGOREYMENOS_FAKELOS = "public"
 _ANOXI_M = 1e-6  # ανοχή γεωμετρίας (όχι σχεδιαστική τιμή)
+_NS = uuid.UUID("5d2b7a4e-3c61-4f0e-9a8b-0406c0de0406")  # ΚΙΝ-02-Α: χώρος ονομάτων για τα GlobalId
+_AKINITO = "χωρίς πηγή κίνησης: δεν ταιριάζει ούτε στο κουτί ούτε στην κουρτίνα, μένει ακίνητο"
 
 
 @dataclass(frozen=True)
@@ -119,6 +122,10 @@ def _korifes(rythm: Any, e: Any) -> np.ndarray[Any, Any] | None:
     return np.asarray(v, dtype=np.float64).reshape(-1, 3) if v else None
 
 
+def _guid(vasi: str, kleidi: str) -> str:
+    return guid_apo(_NS, vasi, kleidi)
+
+
 def _einai_rolo(e: Any, r: Rythmiseis) -> bool:
     return bool(e.is_a("IfcShadingDevice") and str(getattr(e, "PredefinedType", None) or "") in r.predefined)
 
@@ -154,20 +161,35 @@ def _grapse_pset(f: Any, meros: Any, kouti: Any, simeio: Any, katefthynsi: Any, 
 
 
 def _omades(f: Any, r: Rythmiseis) -> tuple[dict[Any, list[Any]], list[Any]]:
-    """Ρολά-aggregate (γονέας → μέρη, σε σταθερή σειρά) και ρολά ενός σώματος (χωρίς μέρη ή γονέα)."""
-    omades: dict[Any, list[Any]] = defaultdict(list)
+    """Ρολά-aggregate (ρολό → άμεσα μέρη, κάθε κλάσης, σε σταθερή σειρά) και ρολά ενός σώματος (χωρίς μέρη).
+
+    Ρολό είναι κάθε στοιχείο-ρολό (`_einai_rolo`) που δεν είναι το ίδιο μέρος άλλου ρολού· ο γονέας του μπορεί να
+    είναι οτιδήποτε άλλο (όροφος, IfcElementAssembly κ.λπ.). Έτσι κάθε ρολό μετριέται μία φορά και ποτέ δεν χάνεται.
+    """
+    omades: dict[Any, list[Any]] = {}
     ena: list[Any] = []
     for e in f.by_type("IfcShadingDevice"):
         if not _einai_rolo(e, r):
             continue
         g = uel.get_aggregate(e)
-        if g is not None:
-            omades[g].append(e)
-        elif not uel.get_decomposition(e):
+        if g is not None and _einai_rolo(g, r):
+            continue  # μέρος άλλου ρολού: μετριέται μέσα σε εκείνο
+        meri = sorted(uel.get_parts(e) or [], key=lambda m: (m.Name or "", m.GlobalId))
+        if meri:
+            omades[e] = meri
+        else:
             ena.append(e)
-    for meri in omades.values():
-        meri.sort(key=lambda m: (m.Name or "", m.GlobalId))
     return omades, ena
+
+
+def _eidi(meri: list[Any]) -> str:
+    """Κλάση/τύπος των μερών για τον λόγο της παράλειψης, π.χ. «IfcBuildingElementProxy ×2, IfcShadingDevice»."""
+    plithos: dict[str, int] = {}
+    for m in meri:
+        t = getattr(m, "PredefinedType", None)
+        k = m.is_a() + (f"/{t}" if t else "")
+        plithos[k] = plithos.get(k, 0) + 1
+    return ", ".join(k + (f" ×{n}" if n > 1 else "") for k, n in sorted(plithos.items()))
 
 
 def efarmose(eisodos: Path, exodos: Path, r: Rythmiseis | None = None, *, antikatastasi: bool = False) -> Apotelesma:
@@ -196,10 +218,10 @@ def efarmose(eisodos: Path, exodos: Path, r: Rythmiseis | None = None, *, antika
         koutia = [m for m in meri if re_kouti.search(m.Name or "")]
         kourtina = [m for m in meri if re_kourtina.search(m.Name or "") and m not in koutia]
         if len(koutia) != 1:
-            para(g, f"{len(koutia)} κουτιά (θέλει ακριβώς ένα· κριτήριο «{r.kouti}»)")
+            para(g, f"{len(koutia)} κουτιά (θέλει ακριβώς ένα· κριτήριο «{r.kouti}»)· μέρη: {_eidi(meri)}")
             continue
         if not kourtina:
-            para(g, f"χωρίς μέρη κουρτίνας (κριτήριο «{r.kourtina}»)")
+            para(g, f"χωρίς μέρη κουρτίνας (κριτήριο «{r.kourtina}»)· μέρη: {_eidi(meri)}")
             continue
         exoun = [m.Name for m in kourtina if PSET in uel.get_psets(m)]
         if exoun:
@@ -239,7 +261,11 @@ def efarmose(eisodos: Path, exodos: Path, r: Rythmiseis | None = None, *, antika
                 "onoma": g.Name,
                 "kouti": kouti.GlobalId,
                 "kourtina": [m.GlobalId for m in kourtina],
-                "akinita": [m.GlobalId for m in meri if m is not kouti and m not in kourtina],
+                "akinita": [
+                    {"gid": m.GlobalId, "onoma": m.Name, "logos": _AKINITO}
+                    for m in meri
+                    if m is not kouti and m not in kourtina
+                ],
                 "diadromi_m": round(diadromi_m, 6),
             }
         )
@@ -249,8 +275,8 @@ def efarmose(eisodos: Path, exodos: Path, r: Rythmiseis | None = None, *, antika
     anafora: dict[str, Any] = {
         "v": 1,
         "ergaleio": f"{PROSARMOGEAS} (ΚΙΝ-02-Α, #406)",
-        "eisodos": {"arxeio": eisodos.name, "sha256": _sha(eisodos)},
-        "exodos": {"arxeio": exodos.name, "sha256": _sha(exodos)},
+        "eisodos": {"arxeio": eisodos.name, "sha256": sha256_arxeiou(eisodos)},
+        "exodos": {"arxeio": exodos.name, "sha256": sha256_arxeiou(exodos)},
         "rythmiseis": {**asdict(r), "predefined": list(r.predefined)},
         "synopsi": {
             "rola": len(omades) + len(ena),

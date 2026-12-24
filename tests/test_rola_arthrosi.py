@@ -18,9 +18,12 @@ from pagonis_bim.glb_arthroseis import arthroseis_ifc
 from pagonis_bim.rola_arthrosi import Rythmiseis, arxeio_anaforas, efarmose, fortose_rythmiseis
 
 
-def _ifc(p: Path, *, peristrofi: bool = False) -> dict[str, str]:
+def _ifc(
+    p: Path, *, peristrofi: bool = False, klasi_meron: str = "IfcShadingDevice", synolo: bool = False
+) -> dict[str, str]:
     """Αρχείο σε mm. Ρολό πλάτους 1 m: κουτί 2,20–2,40, οδηγοί 0–2,20, 3 φυλλαράκια 1,00–2,20, ένα ρολό ενός
-    σώματος και μία τέντα (δεν είναι ρολό). Με `peristrofi` το ρολό είναι στραμμένο 90° γύρω από το Z."""
+    σώματος και μία τέντα (δεν είναι ρολό). Με `peristrofi` το ρολό είναι στραμμένο 90° γύρω από το Z. Με
+    `klasi_meron` τα μέρη είναι άλλης κλάσης (NOTDEFINED)· με `synolo` το ρολό είναι μέρος IfcElementAssembly."""
     f = ifcopenshell.api.project.create_file(version="IFC4X3")
     ergo = ifcopenshell.api.run("root.create_entity", f, ifc_class="IfcProject", name="Δ")
     ifcopenshell.api.run("unit.assign_unit", f, length={"is_metric": True, "raw": "MILLIMETERS"})
@@ -40,9 +43,11 @@ def _ifc(p: Path, *, peristrofi: bool = False) -> dict[str, str]:
         R[:3, :3] = [[0.0, -1.0, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, 1.0]]
     vasi = np.array([5.0, 3.0, 10.0])  # θέση του ρολού στον κόσμο (μ.)
 
-    def stoixeio(onoma: str, x: float, z: float, dx: float, dz: float, pd: str = "SHUTTER") -> Any:
-        e = ifcopenshell.api.run("root.create_entity", f, ifc_class="IfcShadingDevice", name=onoma)
-        e.PredefinedType = pd
+    def stoixeio(
+        onoma: str, x: float, z: float, dx: float, dz: float, pd: str = "SHUTTER", klasi: str = "IfcShadingDevice"
+    ) -> Any:
+        e = ifcopenshell.api.run("root.create_entity", f, ifc_class=klasi, name=onoma)
+        e.PredefinedType = pd if klasi == "IfcShadingDevice" else "NOTDEFINED"
         rep = ifcopenshell.api.run(
             "geometry.add_wall_representation", f, context=ctx, length=dx, height=dz, thickness=0.02
         )
@@ -54,14 +59,20 @@ def _ifc(p: Path, *, peristrofi: bool = False) -> dict[str, str]:
 
     gon = ifcopenshell.api.run("root.create_entity", f, ifc_class="IfcShadingDevice", name="Ρολό Α")
     gon.PredefinedType = "SHUTTER"
-    ifcopenshell.api.run("spatial.assign_container", f, products=[gon], relating_structure=orofos)
+    if synolo:
+        ss = ifcopenshell.api.run("root.create_entity", f, ifc_class="IfcElementAssembly", name="Κούφωμα με ρολό")
+        ifcopenshell.api.run("spatial.assign_container", f, products=[ss], relating_structure=orofos)
+        ifcopenshell.api.run("aggregate.assign_object", f, products=[gon], relating_object=ss)
+    else:
+        ifcopenshell.api.run("spatial.assign_container", f, products=[gon], relating_structure=orofos)
+    kl = klasi_meron
     meri = [
-        stoixeio("ΚΟΥΤΙ_ΡΟΛΟΥ", 0.0, 2.2, 1.0, 0.2),
-        stoixeio("ΟΔΗΓΟΣ_1", 0.0, 0.0, 0.03, 2.2),
-        stoixeio("ΟΔΗΓΟΣ_2", 0.97, 0.0, 0.03, 2.2),
-        stoixeio("ΦΥΛΛΑΡΑΚΙ_1", 0.03, 1.4, 0.94, 0.8),
-        stoixeio("ΦΥΛΛΑΡΑΚΙ_2", 0.03, 1.2, 0.94, 0.2),
-        stoixeio("ΤΕΛΕΥΤΑΙΟ_ΦΥΛΛΑΡΑΚΙ", 0.03, 1.0, 0.94, 0.2),
+        stoixeio("ΚΟΥΤΙ_ΡΟΛΟΥ", 0.0, 2.2, 1.0, 0.2, klasi=kl),
+        stoixeio("ΟΔΗΓΟΣ_1", 0.0, 0.0, 0.03, 2.2, klasi=kl),
+        stoixeio("ΟΔΗΓΟΣ_2", 0.97, 0.0, 0.03, 2.2, klasi=kl),
+        stoixeio("ΦΥΛΛΑΡΑΚΙ_1", 0.03, 1.4, 0.94, 0.8, klasi=kl),
+        stoixeio("ΦΥΛΛΑΡΑΚΙ_2", 0.03, 1.2, 0.94, 0.2, klasi=kl),
+        stoixeio("ΤΕΛΕΥΤΑΙΟ_ΦΥΛΛΑΡΑΚΙ", 0.03, 1.0, 0.94, 0.2, klasi=kl),
     ]
     ifcopenshell.api.run("aggregate.assign_object", f, products=meri, relating_object=gon)
     monoblok = stoixeio("Ρολό ενός σώματος", 3.0, 0.0, 1.0, 2.4)
@@ -87,7 +98,8 @@ def test_kourtina_pairnei_roll_ta_ypoloipa_tipota(tmp_path: Path) -> None:
     ]
     rolo = ap.anafora["rola"][0]
     assert rolo["kouti"] == ids["ΚΟΥΤΙ_ΡΟΛΟΥ"]
-    assert sorted(rolo["akinita"]) == sorted([ids["ΟΔΗΓΟΣ_1"], ids["ΟΔΗΓΟΣ_2"]])
+    assert sorted(x["gid"] for x in rolo["akinita"]) == sorted([ids["ΟΔΗΓΟΣ_1"], ids["ΟΔΗΓΟΣ_2"]])
+    assert all(x["logos"].startswith("χωρίς πηγή") for x in rolo["akinita"])
     assert rolo["diadromi_m"] == pytest.approx(1.2)
     b = tmp_path / "out" / "b.ifc"
     p = _pset(b, ids["ΦΥΛΛΑΡΑΚΙ_2"])
@@ -135,6 +147,30 @@ def test_paraleipseis_me_logo(tmp_path: Path) -> None:
     ap = efarmose(tmp_path / "d.ifc", tmp_path / "e.ifc")
     assert ap.anafora["synopsi"]["me_arthrosi"] == 0
     assert any("ήδη" in x["logos"] for x in ap.anafora["paraleipseis"])
+
+
+@pytest.mark.parametrize("klasi", ["IfcBuildingElementProxy", "IfcShadingDevice"])
+def test_meri_allis_klasis_den_xanontai(tmp_path: Path, klasi: str) -> None:
+    """#409 ΑΛΛΑΓΕΣ: ρολό SHUTTER με μέρη άλλης κλάσης ή NOTDEFINED μετριέται και επεξεργάζεται κανονικά·
+    όταν τα ονόματα δεν ταιριάζουν, βγαίνει παράλειψη με την κλάση/τύπο των μερών (ποτέ σιωπηλή απώλεια)."""
+    ids = _ifc(tmp_path / "a.ifc", klasi_meron=klasi)
+    ap = efarmose(tmp_path / "a.ifc", tmp_path / "b.ifc")
+    s = ap.anafora["synopsi"]
+    assert (s["rola"], s["me_arthrosi"], s["meri_kourtinas"]) == (2, 1, 3)
+    assert _pset(tmp_path / "b.ifc", ids["ΦΥΛΛΑΡΑΚΙ_1"])["ParentGlobalId"] == ids["ΚΟΥΤΙ_ΡΟΛΟΥ"]
+    ap = efarmose(tmp_path / "a.ifc", tmp_path / "c.ifc", Rythmiseis(kouti="^ΤΙΠΟΤΑ"))
+    (x,) = [x for x in ap.anafora["paraleipseis"] if x["gid"] == ids["gonas"]]
+    eidos = "IfcBuildingElementProxy/NOTDEFINED ×6" if klasi != "IfcShadingDevice" else "IfcShadingDevice/SHUTTER ×6"
+    assert "0 κουτιά" in x["logos"] and eidos in x["logos"]
+
+
+def test_rolo_mesa_se_synolo_metraei_mia_fora(tmp_path: Path) -> None:
+    """#409 ΑΛΛΑΓΕΣ: ρολό μέσα σε IfcElementAssembly δεν γίνεται «μέρος» του συνόλου ούτε βγάζει ψεύτικη παράλειψη."""
+    ids = _ifc(tmp_path / "a.ifc", synolo=True)
+    ap = efarmose(tmp_path / "a.ifc", tmp_path / "b.ifc")
+    assert ap.anafora["synopsi"] == {"rola": 2, "me_arthrosi": 1, "meri_kourtinas": 3, "paraleipsi": 1}
+    assert [x["gid"] for x in ap.anafora["paraleipseis"]] == [ids["monoblok"]]
+    assert ap.anafora["rola"][0]["gid"] == ids["gonas"]
 
 
 def test_exodos_kai_rythmiseis(tmp_path: Path) -> None:

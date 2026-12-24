@@ -117,8 +117,8 @@ def _metopo(g: Polygon, pros: Point) -> tuple[Simeio, Simeio, Simeio]:
 
 def _mprosta_apo_toixo(g: Polygon, xwros: Polygon, anoxi: float) -> tuple[Simeio, Simeio] | None:
     """#458: μπροστινή ακμή κουτιού χωρίς ζώνη = απέναντι από την πλευρά που ακουμπά στον τοίχο (μέσο ακμής ως
-    ``anoxi`` από το περίγραμμα του χώρου)· σε γωνία (δύο πλευρές) η μακριά. ``None`` αν δεν είναι τετράπλευρο ή δεν
-    ακουμπά πουθενά."""
+    ``anoxi`` από το περίγραμμα του χώρου)· σε γωνία (δύο πλευρές) η μακριά· σε ίσα μήκη (1e-6) αυτή με το μέσο πιο
+    κοντά στο κέντρο του χώρου. ``None`` αν δεν είναι τετράπλευρο, δεν ακουμπά πουθενά ή ισοβαθμεί και εκεί."""
     c = list(g.exterior.coords)[:-1]
     if len(c) != 4:
         return None
@@ -130,7 +130,22 @@ def _mprosta_apo_toixo(g: Polygon, xwros: Polygon, anoxi: float) -> tuple[Simeio
     mprosta = [akmes[(i + 2) % 4] for i in piso if (i + 2) % 4 not in piso]
     if not mprosta:
         return None
-    return max(mprosta, key=lambda e: math.hypot(e[1][0] - e[0][0], e[1][1] - e[0][1]))
+
+    def mhkos(e: tuple[Simeio, Simeio]) -> float:
+        return math.hypot(e[1][0] - e[0][0], e[1][1] - e[0][1])
+
+    def pros_kentro(e: tuple[Simeio, Simeio]) -> float:
+        return float(Point((e[0][0] + e[1][0]) / 2, (e[0][1] + e[1][1]) / 2).distance(kentro))
+
+    megisto = max(mhkos(e) for e in mprosta)
+    mprosta = [e for e in mprosta if megisto - mhkos(e) <= 1e-6]
+    if len(mprosta) == 1:
+        return mprosta[0]
+    kentro = xwros.centroid
+    mprosta.sort(key=pros_kentro)
+    if pros_kentro(mprosta[1]) - pros_kentro(mprosta[0]) <= 1e-6:
+        return None
+    return mprosta[0]
 
 
 def _tomeas(kentro: Simeio, pros: Simeio, n: Simeio, r: float, vimata: int = 16) -> Polygon:

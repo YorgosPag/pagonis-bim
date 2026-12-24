@@ -196,3 +196,26 @@ def test_tmimata_toxou_einai_parametros() -> None:
     assert gon4[lopo] < gon[lopo]
     with pytest.raises(ValueError, match="tmimata_toxou"):
         lyse_gamma_lopa(g12, 2.97, 4, tmimata_toxou=0)
+
+
+@pytest.mark.parametrize("schima", ["gamma", "gamma-lopa"])
+def test_platos_stylou_apo_tin_entoli(tmp_path: Path, schima: str) -> None:
+    """#366 ΠΑΡ-01: το πλάτος ορθοστάτη (ήταν 0.05 inline στην εντολή) περνά με --platos-stylou σε θέσεις και DXF."""
+    doc = ezdxf.new()
+    doc.layers.add("SKALA")
+    pts = [(0.0, 0.0), (4.0, 0.0), (4.0, 1.2), (1.2, 1.2), (1.2, 3.0), (0.0, 3.0)]
+    doc.modelspace().add_lwpolyline(pts, close=True, dxfattribs={"layer": "SKALA"})
+    src = tmp_path / "g.dxf"
+    doc.saveas(str(src))
+    base = ["skalia-diataxi", "--ypsos", "2.97", "--dxf", str(src), "--stroma", "SKALA", "--schima", schima]
+    if schima == "gamma-lopa":
+        base += ["--lopa", "4"]
+    aktines = {}
+    for pl in (None, 0.08):
+        out, an = tmp_path / f"p{pl}.dxf", tmp_path / f"a{pl}.json"
+        extra = [] if pl is None else ["--platos-stylou", str(pl)]
+        assert main([*base, *extra, "--kagkelo", "dexia", "--dxf-protasi", str(out), "--anafora", str(an)]) == 0
+        kykloi = [e for e in ezdxf.readfile(str(out)).modelspace() if e.dxftype() == "CIRCLE"]
+        aktines[pl] = {round(k.dxf.radius, 6) for k in kykloi}
+        assert json.loads(an.read_text(encoding="utf-8"))["platos_stylou"] == (0.05 if pl is None else pl)
+    assert aktines == {None: {0.025}, 0.08: {0.04}}

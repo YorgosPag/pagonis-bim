@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import math
 
-from .kagkelo import PLEURES, Stylos, fora_pros, kagkelo
+from .kagkelo import PLATOS_STYLOU, PLEURES, Stylos, fora_pros, kagkelo
 from .kanonismos import KANONES, Kanones
 from .lopa_gamma import DiataxiGammaLopa
 
@@ -20,7 +20,7 @@ def kagkelo_lopa(
     *,
     pleures: tuple[str, ...] = PLEURES,
     kathe: int = 2,
-    platos_stylou: float = 0.05,
+    platos_stylou: float = PLATOS_STYLOU,
     kanones: Kanones = KANONES,
 ) -> list[Stylos]:
     """Θέσεις ορθοστατών για όλη τη σκάλα (ευθέα σκέλη + λοξά), σε σειρά ανόδου."""

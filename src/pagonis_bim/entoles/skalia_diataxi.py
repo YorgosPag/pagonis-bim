@@ -13,6 +13,7 @@ from ..skalia import (
     ANOXI_ENOSIS_M,
     KANONES,
     PIGI,
+    PLATOS_STYLOU,
     Perigramma,
     diavase_perigramma,
     diavase_perigramma_ifc,
@@ -62,6 +63,12 @@ def parser(sub: Any) -> argparse.ArgumentParser:
         "--kagkelo",
         choices=("aristera", "dexia", "kai-oi-dyo"),
         help="ορθοστάτες κάγκελου (Κ-107) στη σκάλα Γ: πλευρά ως προς τη φορά ανόδου (θέλει --dxf-protasi)",
+    )
+    p.add_argument(
+        "--platos-stylou",
+        type=float,
+        default=PLATOS_STYLOU,
+        help=f"πλάτος ορθοστάτη κάγκελου, m (προεπιλογή {PLATOS_STYLOU}· χωρίς πηγή)",
     )
     p.add_argument("--dxf-protasi", help="γράφει ΝΕΟ DXF πρότασης με τα πατήματα (θέλει --dxf· το αρχικό δεν αλλάζει)")
     p.add_argument("--anafora", help="γράφει την αναφορά JSON σε αυτό το αρχείο")
@@ -250,13 +257,14 @@ def _trexe_gamma(a: argparse.Namespace, perigramma: Perigramma) -> int:
         grapse_dxf(Path(a.dxf_protasi), perigramma, list(d.patimata), a.monada)
     if a.kagkelo:
         pleures = ("aristera", "dexia") if a.kagkelo == "kai-oi-dyo" else (a.kagkelo,)
-        stuloi = kagkelo(list(d.patimata), plateia={d.k1}, pleures=pleures)
+        stuloi = kagkelo(list(d.patimata), plateia={d.k1}, pleures=pleures, platos_stylou=a.platos_stylou)
+        anafora["platos_stylou"] = a.platos_stylou
         anafora["kagkelo"] = [
             {"patima": s.patima, "pleura": s.pleura, "thesi": [round(c, 4) for c in s.thesi], "stirixi": s.stirixi}
             for s in stuloi
         ]
         if a.dxf_protasi:
-            prosthes_dxf(Path(a.dxf_protasi), stuloi, 0.05, a.monada)
+            prosthes_dxf(Path(a.dxf_protasi), stuloi, a.platos_stylou, a.monada)
         if a.anafora:
             Path(a.anafora).write_text(json.dumps(anafora, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(
@@ -317,12 +325,13 @@ def _trexe_gamma_lopa(a: argparse.Namespace, perigramma: Perigramma) -> int:
         grapse_dxf(Path(a.dxf_protasi), perigramma, list(d.patimata), a.monada)
     if a.kagkelo:
         pleures = ("aristera", "dexia") if a.kagkelo == "kai-oi-dyo" else (a.kagkelo,)
-        stuloi = kagkelo_lopa(d, pleures=pleures)
+        stuloi = kagkelo_lopa(d, pleures=pleures, platos_stylou=a.platos_stylou)
+        anafora["platos_stylou"] = a.platos_stylou
         anafora["kagkelo"] = [
             {"patima": s.patima, "pleura": s.pleura, "thesi": [round(c, 4) for c in s.thesi], "stirixi": s.stirixi}
             for s in stuloi
         ]
-        prosthes_dxf(Path(a.dxf_protasi), stuloi, 0.05, a.monada)
+        prosthes_dxf(Path(a.dxf_protasi), stuloi, a.platos_stylou, a.monada)
         if a.anafora:
             Path(a.anafora).write_text(json.dumps(anafora, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(

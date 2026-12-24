@@ -26,6 +26,7 @@ from .topothetisi import Patima
 
 STROMA_KAGKELO = "SKALA_KAGKELO"
 PLEURES = ("aristera", "dexia")
+PLATOS_STYLOU = 0.05  # πλάτος (διάμετρος) ορθοστάτη, m· χωρίς πηγή (ΠΑΡ-01, #366)
 _EPIPEDO_DEDOMENO_M = 0.05  # δύο θέσεις πιο κοντά από αυτό θεωρούνται η ίδια
 
 
@@ -108,7 +109,7 @@ def kagkelo(
     plateia: set[int] | None = None,
     pleures: tuple[str, ...] = PLEURES,
     kathe: int = 2,
-    platos_stylou: float = 0.05,
+    platos_stylou: float = PLATOS_STYLOU,
     kanones: Kanones = KANONES,
     fora: tuple[float, float] | None = None,
 ) -> list[Stylos]:

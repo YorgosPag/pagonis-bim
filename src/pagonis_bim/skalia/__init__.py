@@ -1,6 +1,6 @@
 """ΣΚΑΛ-01: κανονισμός σκαλιών (Κτιριοδομικός 2023) και λύτης ευθέος σκέλους μέσα σε δοσμένο περίγραμμα."""
 
-from .kagkelo import Stylos, kagkelo, prosthes_dxf
+from .kagkelo import PLATOS_STYLOU, Stylos, kagkelo, prosthes_dxf
 from .kagkelo_lopa import kagkelo_lopa
 from .kanonismos import KANONES, PIGI, Evrima, Kanones, Skalopati, elegxos
 from .lopa import DiapasonAktinas, diapason_aktinas, skalopatia_lopon
@@ -15,6 +15,7 @@ __all__ = [
     "ANOXI_ENOSIS_M",
     "KANONES",
     "PIGI",
+    "PLATOS_STYLOU",
     "DiapasonAktinas",
     "Diataxi",
     "DiataxiGamma",

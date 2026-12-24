@@ -18,7 +18,8 @@ python -m pagonis_bim anelkystiras-thalamos <μοντέλο.ifc> <ανελκυσ
 |---|---|
 | ανελκυστήρας | `IfcTransportElement` (ELEVATOR) στον όροφο της κατώτερης στάσης, με `IfcTransportElementType` (όνομα = id τύπου) και `Pset_ManufacturerTypeInformation` |
 | θάλαμος | `IfcRelAggregates`: δάπεδο, οροφή, πίσω και δύο πλάγια τοιχώματα, μέτωπο και υπέρθυρο (`IfcBuildingElementProxy`), πόρτα `IfcDoor`, μπουτονιέρα, καθρέφτης· όλα με `PAG_Anelkystiras.Meros = THALAMOS` |
-| ράγες | δύο `IfcMember` από τον πάτο του pit ως την κάτω παρειά της πλάκας, `Meros = RAGA` |
+| ράγες | δύο `IfcMember` από τον πάτο του pit ως την κάτω παρειά της πλάκας, `Meros = RAGA`, **nested** (`IfcRelNests`) στον ανελκυστήρα: δεν είναι μέρη του aggregate, άρα στο 3D δεν κινούνται με τον θάλαμο (ΚΙΝ-06, #435) |
+| άρθρωση | `PAGONIS_Arthrosi` στον ανελκυστήρα (ΚΙΝ-06, #435): `JointType` PRISMATIC, `AxisDirection` (0, 0, 1), `AxisLocation` το κέντρο του δαπέδου του θαλάμου στην κατώτερη στάση, `LowerLimit` 0, `UpperLimit` η διαδρομή ως την ανώτερη στάση, `DefaultValue` 0, `Mode` = `arthrosi_leitourgia`, `Stops` = οι διακριτές στάθμες των στάσεων (IfcLengthMeasure, Z του κόσμου). Με λιγότερες από δύο διακριτές στάθμες δεν γράφεται (εύρημα) |
 | στάσεις | ένας `IfcBuildingStorey` ανά στάση (στάθμη = κάτω πλευρά θύρας) |
 | στοιχεία τύπου / μέτρησης | `PAG_Anelkystiras` στον ανελκυστήρα: τύπος, πηγή κατασκευαστή (URL), φορτίο, θάλαμος, πόρτα, ταχύτητα, τύπος EN 81-70, μέτρηση φρεατίου (W, D, pit, headroom, διαδρομή, πλευρά θύρας) και οι παράμετροι που χρησιμοποιήθηκαν· `Pset_TransportElementElevator` |
 
@@ -26,12 +27,13 @@ python -m pagonis_bim anelkystiras-thalamos <μοντέλο.ifc> <ανελκυσ
 στο πλάτος του φρεατίου· οι ράγες στα πλάγια. Συντεταγμένες αρχείου σε m, τιμές Pset σε mm. Τα `Meros` προετοιμάζουν
 το βήμα GLB (ο θάλαμος ως ένας κόμβος που κινείται κατακόρυφα, όπως οι μεντεσέδες του #338). Ίδια είσοδος ⇒ ίδια bytes.
 
-Ευρήματα (μη θανατηφόρα): πόρτα που δεν χωρά στο μέτωπο, πλάγιο κενό μικρότερο από το βάθος της ράγας.
+Ευρήματα (μη θανατηφόρα): πόρτα που δεν χωρά στο μέτωπο, πλάγιο κενό μικρότερο από το βάθος της ράγας, μία μόνο
+στάθμη στάσης (χωρίς άρθρωση).
 Δεν περιέχει ακόμα: θύρες ορόφου (υπάρχουν στο IFC του έργου), αντίβαρο, μηχανή, ελέγχους pit / headroom με εύρημα (βήμα 6).
 
 ## Παράμετροι (ΠΑΡ-01)
 
 Στο `src/pagonis_bim/anelkystiras/parametroi.json`, καθεμία με πηγή ή «χωρίς πηγή»: `keno_katofliou_mm` 30 (EN 81-20,
 παραπομπή, όριο 35), `reil_platos_mm` 90, `reil_vathos_mm` 62, `thalamos_pachos_toichou_mm` 30, `portas_ypsos_mm` 2000
-(κατάλογος), `mpoutoniera_*` (ύψος 1100, EN 81-70 παραπομπή 900–1200), `kathreftis_*`. Οι τιμές του καταλόγου δεν έχουν
+(κατάλογος), `mpoutoniera_*` (ύψος 1100, EN 81-70 παραπομπή 900–1200), `kathreftis_*`, `arthrosi_leitourgia` «ANELKYSTIRAS» (χωρίς πηγή: το `Mode` της άρθρωσης). Οι τιμές του καταλόγου δεν έχουν
 ακόμα επαληθευτεί με PDF ([ADR-0002](../adr/0002-anelkystiras-katalogos-kataskevasti.md)).

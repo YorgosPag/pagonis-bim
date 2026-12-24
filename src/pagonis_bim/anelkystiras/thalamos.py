@@ -7,7 +7,13 @@
   κατώτερης στάσης· ``PAG_Anelkystiras`` (τύπος, πηγή κατασκευαστή, παράμετροι που χρησιμοποιήθηκαν, μέτρηση φρεατίου).
 - μέρη με ``IfcRelAggregates``: θάλαμος (δάπεδο, οροφή, 3 τοιχώματα, μέτωπο με πόρτα ``IfcDoor`` και υπέρθυρο),
   μπουτονιέρα, καθρέφτης (``PAG_Anelkystiras.Meros`` = ``THALAMOS`` ώστε το GLB να τα μαζέψει σε έναν κόμβο που
-  κινείται κατακόρυφα) και δύο ράγες οδηγοί ``IfcMember`` σε όλο το ύψος του φρεατίου (``Meros`` = ``RAGA``).
+  κινείται κατακόρυφα).
+- δύο ράγες οδηγοί ``IfcMember`` σε όλο το ύψος του φρεατίου (``Meros`` = ``RAGA``), **nested** (``IfcRelNests``) στον
+  ανελκυστήρα, όχι μέρη του aggregate: η σχέση μένει στο IFC, αλλά ο ``goneas`` του GLB (μόνο aggregate) δεν τις βάζει
+  στα κινούμενα μέρη του θαλάμου (ΚΙΝ-06, #435).
+- ``PAGONIS_Arthrosi`` στον ανελκυστήρα (ΚΙΝ-06, #435): ``PRISMATIC`` σε άξονα +Z από το κέντρο του δαπέδου του
+  θαλάμου, όρια από την κατώτερη (0) ως την ανώτερη στάση, ``Stops`` = οι στάθμες των στάσεων (IfcLengthMeasure, Z του
+  κόσμου). Με λιγότερες από δύο διακριτές στάθμες δεν γράφεται (εύρημα με τον λόγο).
 - ένας ``IfcBuildingStorey`` ανά στάση (στάθμη = κάτω πλευρά θύρας)· η στάση του θαλάμου = η κατώτερη.
 
 Η τοποθέτηση είναι παραμετρική από τη μέτρηση: το κέντρο και η πλευρά της θύρας προέρχονται από το ``Freatio``, ο
@@ -26,6 +32,7 @@ import ifcopenshell
 import ifcopenshell.api.aggregate
 import ifcopenshell.api.context
 import ifcopenshell.api.geometry
+import ifcopenshell.api.nest
 import ifcopenshell.api.project
 import ifcopenshell.api.pset
 import ifcopenshell.api.root
@@ -39,6 +46,7 @@ from .freatio import Freatio
 from .katalogos import Typos
 
 PSET = "PAG_Anelkystiras"
+PSET_ARTHROSI = "PAGONIS_Arthrosi"  # docs/psets/PAGONIS_Arthrosi.md
 PROSARMOGEAS = "pagonis_bim.anelkystiras 1.0"
 _ROLOS = {
     "δάπεδο": "CARFLOOR",
@@ -96,6 +104,39 @@ def _pset(f: Any, e: Any, onoma: str, timai: dict[str, Any]) -> None:
 
 def _mm(x: float) -> float:
     return round(x, 1)
+
+
+def _mia(f: Any, onoma: str, v: Any, tp: str) -> Any:
+    return f.create_entity("IfcPropertySingleValue", Name=onoma, NominalValue=f.create_entity(tp, v))
+
+
+def _lista(f: Any, onoma: str, v: list[float], tp: str) -> Any:
+    return f.create_entity("IfcPropertyListValue", Name=onoma, ListValues=[f.create_entity(tp, float(x)) for x in v])
+
+
+def _arthrosi(f: Any, lift: Any, simeio: list[float], staseis_m: list[float], leitourgia: str) -> None:
+    """``PAGONIS_Arthrosi`` του θαλάμου: PRISMATIC σε +Z, LowerLimit 0 (κατώτερη στάση, εκεί χτίζεται ο θάλαμος),
+    UpperLimit = διαδρομή ως την ανώτερη στάση, ``Stops`` = στάθμες κόσμου (μονάδα του αρχείου = m). Ο ανελκυστήρας δεν
+    έχει ObjectPlacement, άρα το τοπικό σύστημα είναι ο κόσμος."""
+    idiotites = [
+        _mia(f, "JointType", "PRISMATIC", "IfcLabel"),
+        _lista(f, "AxisLocation", simeio, "IfcReal"),
+        _lista(f, "AxisDirection", [0.0, 0.0, 1.0], "IfcReal"),
+        _mia(f, "LowerLimit", 0.0, "IfcLengthMeasure"),
+        _mia(f, "UpperLimit", staseis_m[-1] - staseis_m[0], "IfcLengthMeasure"),
+        _mia(f, "DefaultValue", 0.0, "IfcNormalisedRatioMeasure"),
+        _mia(f, "Mode", leitourgia, "IfcLabel"),
+        _lista(f, "Stops", staseis_m, "IfcLengthMeasure"),
+    ]
+    pset = f.create_entity(
+        "IfcPropertySet", GlobalId=ifcopenshell.guid.new(), Name=PSET_ARTHROSI, HasProperties=idiotites
+    )
+    f.create_entity(
+        "IfcRelDefinesByProperties",
+        GlobalId=ifcopenshell.guid.new(),
+        RelatedObjects=[lift],
+        RelatingPropertyDefinition=pset,
+    )
 
 
 def ftiaxe(fr: Freatio, t: Typos, par: dict[str, Any]) -> Apotelesma:
@@ -226,8 +267,10 @@ def ftiaxe(fr: Freatio, t: Typos, par: dict[str, Any]) -> Apotelesma:
     )
     ifcopenshell.api.type.assign_type(f, related_objects=[lift], relating_type=typ)
     lift.PredefinedType = "ELEVATOR"  # assign_type το καθαρίζει
-    for m in (*meri, *ragez):  # ένα-ένα: η assign_object με λίστα περνά από set (τυχαία σειρά)
+    for m in meri:  # ένα-ένα: η assign_object με λίστα περνά από set (τυχαία σειρά)
         ifcopenshell.api.aggregate.assign_object(f, products=[m], relating_object=lift)
+    for r in ragez:  # nested, όχι aggregate: δεν κινούνται με τον θάλαμο (ΚΙΝ-06)
+        ifcopenshell.api.nest.assign_object(f, related_objects=[r], relating_object=lift)
     ifcopenshell.api.spatial.assign_container(f, products=[lift], relating_structure=orofoi[fr.staseis[0].orofos])
     for o in orofoi.values():  # οι υπόλοιποι όροφοι: αναφορά (ο ανελκυστήρας τους εξυπηρετεί)
         if o is not orofoi[fr.staseis[0].orofos]:
@@ -262,7 +305,18 @@ def ftiaxe(fr: Freatio, t: Typos, par: dict[str, Any]) -> Apotelesma:
     _pset(f, lift, PSET, idiotites_pag)
     _pset(f, lift, "Pset_TransportElementCommon", {"CapacityPeople": t.atoma, "CapacityWeight": float(t.fortio_kg)})
     _pset(f, lift, "Pset_TransportElementElevator", {"ClearWidth": wc, "ClearDepth": dc, "ClearHeight": ch})
-    for r in (*f.by_type("IfcRelAggregates"), *f.by_type("IfcRelDefinesByType")):
+    stathmes: list[float] = []
+    for st in fr.staseis:  # διακριτές στάθμες (m), αύξουσες· δύο στάσεις στην ίδια στάθμη = μία
+        z = round(st.stathmi_mm, 1) * k
+        if not stathmes or z - stathmes[-1] > 1e-6:
+            stathmes.append(z)
+    if len(stathmes) >= 2:
+        simeio = [0.0, 0.0, z0]
+        simeio[a], simeio[1 - a] = (front + back) / 2, cb
+        _arthrosi(f, lift, simeio, stathmes, par["arthrosi_leitourgia"])
+    else:
+        evrimata.append(f"μία μόνο στάθμη στάσης: ο θάλαμος δεν κινείται, χωρίς {PSET_ARTHROSI}")
+    for r in (*f.by_type("IfcRelAggregates"), *f.by_type("IfcRelDefinesByType"), *f.by_type("IfcRelNests")):
         r.RelatedObjects = tuple(sorted(r.RelatedObjects, key=lambda e: e.id()))
     for r in f.by_type("IfcRelContainedInSpatialStructure"):
         r.RelatedElements = tuple(sorted(r.RelatedElements, key=lambda e: e.id()))

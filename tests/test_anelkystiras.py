@@ -283,9 +283,10 @@ def test_thalamos_ifc(ifc_165: Path, tmp_path: Path) -> None:
         "Θάλαμος · πόρτα",
         "Θάλαμος · μπουτονιέρα",
         "Θάλαμος · καθρέφτης",
-        "Ράγα οδηγός 1",
-        "Ράγα οδηγός 2",
     } <= onomata
+    # οι ράγες είναι nested, όχι μέρη: δεν κινούνται με τον θάλαμο (ΚΙΝ-06)
+    assert {m.Name for m in ifcopenshell.util.element.get_components(lift)} == {"Ράγα οδηγός 1", "Ράγα οδηγός 2"}
+    assert not any("Ράγα" in str(m.Name) for m in meri)
     assert [m.is_a() for m in meri if "πόρτα" in str(m.Name)] == ["IfcDoor"]
     assert (
         sum(1 for m in meri if ifcopenshell.util.element.get_psets(m)["PAG_Anelkystiras"]["Meros"] == "THALAMOS") >= 8
@@ -339,7 +340,7 @@ def test_thalamos_monades_kai_pset_ifc4x3(ifc_165: Path, tmp_path: Path) -> None
         for pr in pset.HasProperties:
             assert pr.NominalValue.is_a() == ord_[pr.Name]
     assert f.by_type("IfcSite")
-    ragez = [m for m in ifcopenshell.util.element.get_parts(lift) if m.is_a("IfcMember")]
+    ragez = [m for m in ifcopenshell.util.element.get_components(lift) if m.is_a("IfcMember")]
     assert ragez and all(m.PredefinedType == "USERDEFINED" and m.ObjectType == "GUIDERAIL" for m in ragez)
 
 
@@ -383,3 +384,97 @@ def test_thalamos_porta_den_xorei_kai_anafores_orofon() -> None:
     (lift,) = r.ifc.by_type("IfcTransportElement")
     refs = [x for x in r.ifc.by_type("IfcRelReferencedInSpatialStructure") if lift in x.RelatedElements]
     assert {x.RelatingStructure.Name for x in refs} == {"01", "02"}
+
+
+# --- ΚΙΝ-06 (#435): άρθρωση PRISMATIC με Stops ------------------------------------------------------------------------
+
+
+def _thalamos_me_staseis(*stathmes_mm: float) -> Any:
+    from pagonis_bim.anelkystiras.thalamos import ftiaxe as ftiaxe_thalamo
+
+    t = typoi(fortose(), 1.0, 2300)[0]
+    par = {k: v for k, v in parametroi().items() if k != "en81_70_typoi"}
+    par["ypsos_thalamou_mm"] = 2300
+    fr = _freatio(
+        W_mm=float(t.freatio_w),
+        D_mm=float(t.freatio_d),
+        staseis=[Stasi(f"0{i}", z, "Π", 1000.0) for i, z in enumerate(stathmes_mm)],
+    )
+    return ftiaxe_thalamo(fr, t, par)
+
+
+def test_arthrosi_prismatic_me_stops() -> None:
+    r = _thalamos_me_staseis(-1500.0, 1500.0, 4500.0)
+    (lift,) = r.ifc.by_type("IfcTransportElement")
+    assert lift.ObjectPlacement is None  # τοπικό = κόσμος
+    ps = ifcopenshell.util.element.get_psets(lift)["PAGONIS_Arthrosi"]
+    assert ps["JointType"] == "PRISMATIC" and ps["Mode"] == parametroi()["arthrosi_leitourgia"]
+    assert ps["AxisDirection"] == [0.0, 0.0, 1.0]
+    assert ps["LowerLimit"] == 0.0 and ps["UpperLimit"] == pytest.approx(6.0)
+    assert ps["Stops"] == pytest.approx([-1.5, 1.5, 4.5])
+    assert ps["AxisLocation"][2] == pytest.approx(-1.5)  # στη στάθμη της κατώτερης στάσης
+    pset = next(
+        x.RelatingPropertyDefinition
+        for x in lift.IsDefinedBy
+        if x.is_a("IfcRelDefinesByProperties") and x.RelatingPropertyDefinition.Name == "PAGONIS_Arthrosi"
+    )
+    stops = next(p for p in pset.HasProperties if p.Name == "Stops")
+    assert stops.is_a("IfcPropertyListValue") and {v.is_a() for v in stops.ListValues} == {"IfcLengthMeasure"}
+    assert r.evrimata == []
+
+
+def test_arthrosi_mia_stathmi_xoris_arthrosi_me_logo() -> None:
+    r = _thalamos_me_staseis(0.0)
+    (lift,) = r.ifc.by_type("IfcTransportElement")
+    assert "PAGONIS_Arthrosi" not in ifcopenshell.util.element.get_psets(lift)
+    assert any("μία μόνο στάθμη" in e for e in r.evrimata)
+    # δύο στάσεις στην ίδια στάθμη = μία
+    r2 = _thalamos_me_staseis(0.0, 0.0)
+    (lift2,) = r2.ifc.by_type("IfcTransportElement")
+    assert "PAGONIS_Arthrosi" not in ifcopenshell.util.element.get_psets(lift2)
+
+
+def test_glb_arth_stops_se_kosmo_3d() -> None:
+    from pagonis_bim.glb_arthroseis.arthroseis import arthroseis_ifc
+    from pagonis_bim.glb_klasi.emploutismos import pliroforia
+
+    r = _thalamos_me_staseis(0.0, 3000.0, 6000.0)
+    (lift,) = r.ifc.by_type("IfcTransportElement")
+    provlimata: list[dict[str, Any]] = []
+    (ar,) = arthroseis_ifc(r.ifc, provlimata)[lift.GlobalId]["arth"]
+    assert provlimata == []
+    assert ar["JointType"] == "PRISMATIC" and ar["AxisDirection"] == [0.0, 1.0, 0.0]  # +Z του IFC = +Y του 3D
+    assert ar["Stops"] == [0.0, 3.0, 6.0] and ar["UpperLimit"] == pytest.approx(6.0)
+    assert ar["AxisLocation"][1] == pytest.approx(0.0)
+    # γονέας στο GLB: τα μέρη του θαλάμου κινούνται (goneas = ανελκυστήρας), οι ράγες όχι
+    kl = pliroforia(r.ifc)
+    for m in r.ifc.by_type("IfcProduct"):
+        if m.is_a("IfcMember"):
+            assert kl[m.GlobalId][2] is None
+        elif str(m.Name).startswith("Θάλαμος"):
+            assert kl[m.GlobalId][2] == lift.GlobalId
+
+
+@pytest.mark.parametrize("pedio", ["Stops", "JointType", "AxisDirection"])
+def test_metallaxeis_kokkinizoun(pedio: str) -> None:
+    """Μεταλλάξεις: χωρίς Stops ⇒ το 3D πέφτει στους ορόφους· άλλη άρθρωση ή οριζόντιος άξονας ⇒ δεν είναι ανελκυστήρας
+    για το `anelkystiras.js` (katakoryfi)."""
+    from pagonis_bim.glb_arthroseis.arthroseis import arthroseis_ifc
+
+    r = _thalamos_me_staseis(0.0, 3000.0, 6000.0)
+    (lift,) = r.ifc.by_type("IfcTransportElement")
+    pset = next(
+        x.RelatingPropertyDefinition
+        for x in lift.IsDefinedBy
+        if x.is_a("IfcRelDefinesByProperties") and x.RelatingPropertyDefinition.Name == "PAGONIS_Arthrosi"
+    )
+    pr = next(p for p in pset.HasProperties if p.Name == pedio)
+    if pedio == "Stops":
+        pset.HasProperties = [p for p in pset.HasProperties if p.Name != "Stops"]
+    elif pedio == "JointType":
+        pr.NominalValue = r.ifc.create_entity("IfcLabel", "REVOLUTE")
+    else:
+        pr.ListValues = [r.ifc.create_entity("IfcReal", x) for x in (1.0, 0.0, 0.0)]
+    (ar,) = arthroseis_ifc(r.ifc)[lift.GlobalId]["arth"]
+    kalo = ar["JointType"] == "PRISMATIC" and abs(ar["AxisDirection"][1]) == 1.0 and ar.get("Stops") == [0.0, 3.0, 6.0]
+    assert not kalo

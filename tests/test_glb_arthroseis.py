@@ -267,8 +267,9 @@ def _meros(f: Any, goneas: Any, klasi: str, onoma: str, nest: bool = False) -> A
 
 
 def _panel(f: Any, e: Any, op: str) -> None:
+    """Όπως η `koufomata-fora`: λίστα ⇒ IfcPropertyEnumeratedValue (P_ENUMERATEDVALUE του IFC 4.3)."""
     ps = ifcopenshell.api.run("pset.add_pset", f, product=e, name="Pset_WindowPanelProperties")
-    ifcopenshell.api.run("pset.edit_pset", f, pset=ps, properties={"OperationType": op})
+    ifcopenshell.api.run("pset.edit_pset", f, pset=ps, properties={"OperationType": [op]})
 
 
 def _ifc_fylla(p: Path) -> dict[str, str]:
@@ -298,6 +299,11 @@ def _ifc_fylla(p: Path) -> dict[str, str]:
     x = _stoixeio(f, "IfcWindow", "Π2", (0.0, 0.0, 0.0))
     xf = _meros(f, x, "IfcMember", "ΑΝΟΙΓΟΜΕΝΟ_ΦΥΛΛΟ")
     xa = _meros(f, d, "IfcMember", "ΦΥΛΛΟ_ΑΛΛΟ")
+    # παλιό IFC: OperationType ως IfcPropertySingleValue(IfcLabel) στο ίδιο το στοιχείο
+    lb = _stoixeio(f, "IfcWindow", "Π3", (0.0, 0.0, 0.0))
+    ps = ifcopenshell.api.run("pset.add_pset", f, product=lb, name="Pset_WindowPanelProperties")
+    ifcopenshell.api.run("pset.edit_pset", f, pset=ps, properties={"OperationType": "SIDEHUNGRIGHTHAND"})
+    lbf = _meros(f, lb, "IfcMember", "ΑΝΟΙΓΟΜΕΝΟ_ΦΥΛΛΟ")
     f.write(str(p))
     return {
         "a": a.GlobalId,
@@ -308,6 +314,8 @@ def _ifc_fylla(p: Path) -> dict[str, str]:
         "parf": wf.GlobalId,
         "xoris": xf.GlobalId,
         "allo": xa.GlobalId,
+        "label": lb.GlobalId,
+        "labelf": lbf.GlobalId,
     }
 
 
@@ -323,7 +331,8 @@ def test_fora_fyllon(tmp_path: Path) -> None:
     assert _dianysma(f["a"]["fora"])
     # το παράθυρο διαβάζει το Pset_WindowPanelProperties των μερών του (ο πρώτος κατά GlobalId)
     assert f["par"]["operationType"] in {"FIXEDCASEMENT", "SIDEHUNGLEFTHAND"}
-    assert "fora" in a.anafora["pedia"] and a.anafora["glb"][0]["features_me"]["fora"] == 3
+    assert f["label"]["operationType"] == "SIDEHUNGRIGHTHAND" and f["labelf"]["fora"] == [0.0, 0.0, -1.0]
+    assert "fora" in a.anafora["pedia"] and a.anafora["glb"][0]["features_me"]["fora"] == 4
     idx = json.loads((tmp_path / "exo" / "montelo_3d_index.json").read_text(encoding="utf-8"))
     assert "fora" in idx["pedia"] and idx["goneis"] == [{"gid": "Γ"}]
     # παράμετρος `fyllo`: άλλη κανονική έκφραση για τα ονόματα των φύλλων

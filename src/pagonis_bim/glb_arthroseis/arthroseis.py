@@ -80,7 +80,9 @@ def _leitourgies(e: Any) -> list[str]:
         meri = sorted(ifcopenshell.util.element.get_decomposition(e), key=lambda m: str(m.GlobalId))
         for o in [*_tyupoi(e), *meri]:
             ps_ = ifcopenshell.util.element.get_psets(o).get("Pset_WindowPanelProperties") or {}
-            if x := _kanoniko(ps_.get("OperationType")):
+            op = ps_.get("OperationType")
+            # P_ENUMERATEDVALUE (IfcPropertyEnumeratedValue) ⇒ το get_psets δίνει λίστα· IfcLabel ⇒ κείμενο
+            if x := _kanoniko(op[0] if isinstance(op, list | tuple) and op else op):
                 v.append(x)
     return v
 

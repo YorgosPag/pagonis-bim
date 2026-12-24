@@ -99,6 +99,10 @@ class Rythmiseis:
             raise ValueError(f"objecttype: άγνωστοι ρόλοι {sorted(agnostoi)} (επιτρέπονται {list(ROLOI)})")
         if not self.predefined or not self.leitourgia:
             raise ValueError("predefined και leitourgia δεν μπορεί να είναι κενά")
+        for x in self.predefined:
+            k_pt, anw_katw, k_ot = x.partition(":")
+            if anw_katw and (k_pt != "USERDEFINED" or not k_ot.strip()):
+                raise ValueError(f"predefined: «{x}» δεν ισχύει (ObjectType μόνο ως USERDEFINED:<ObjectType>)")
         for onoma in ("kourtina", "kouti", "akinito"):
             try:
                 re.compile(getattr(self, onoma))
@@ -159,16 +163,36 @@ def _guid(vasi: str, kleidi: str) -> str:
 
 
 def typos_stoixeiou(e: Any) -> tuple[str, str, str]:
-    """(PredefinedType, ObjectType, πηγή). Κενό / NOTDEFINED στο στοιχείο → από τον τύπο του (IfcShadingDeviceType:
-    PredefinedType και ElementType), όπως ορίζει το IFC4 για το PredefinedType του στοιχείου (#414)."""
-    pt = str(getattr(e, "PredefinedType", None) or "")
-    if pt not in ("", "NOTDEFINED"):
-        return pt, str(getattr(e, "ObjectType", None) or ""), "στοιχείο"
+    """(PredefinedType, ObjectType, πηγή του PredefinedType). Κενό / NOTDEFINED στο στοιχείο → από τον τύπο του
+    (IfcShadingDeviceType), όπως ορίζει το IFC4 για το PredefinedType του στοιχείου (#414).
+
+    Το ObjectType έχει τιμή μόνο με USERDEFINED: του στοιχείου ή, αν λείπει, το ElementType του USERDEFINED τύπου
+    του (#419)."""
+    pt, pigi = str(getattr(e, "PredefinedType", None) or ""), "στοιχείο"
     t = uel.get_type(e)
-    tpt = str(getattr(t, "PredefinedType", None) or "") if t is not None else ""
-    if tpt not in ("", "NOTDEFINED"):
-        return tpt, str(getattr(t, "ElementType", None) or ""), "τύπος"
-    return pt, str(getattr(e, "ObjectType", None) or ""), "στοιχείο"
+    tpt = str(getattr(t, "PredefinedType", None) or "")
+    if pt in ("", "NOTDEFINED") and tpt not in ("", "NOTDEFINED"):
+        pt, pigi = tpt, "τύπος"
+    if pt != "USERDEFINED":
+        return pt, "", pigi
+    ot = str(getattr(e, "ObjectType", None) or "") if pigi == "στοιχείο" else ""
+    if not ot and tpt == "USERDEFINED":
+        ot = str(getattr(t, "ElementType", None) or "")
+    return pt, ot, pigi
+
+
+def _eidos(e: Any) -> str:
+    """Ο τύπος για την αναφορά: `SHUTTER` ή `USERDEFINED:ROLLERSHUTTER`· κενό όταν δεν υπάρχει."""
+    pt, ot, _ = typos_stoixeiou(e)
+    return f"{pt}:{ot}" if ot else pt
+
+
+def _eidos_kai_pigi(stoixeia: list[Any]) -> dict[str, str]:
+    """`predefined` και `predefined_apo` της αναφοράς· όταν τα στοιχεία διαφέρουν, όλες οι τιμές με κόμμα."""
+    return {
+        "predefined": ", ".join(sorted({_eidos(e) for e in stoixeia})),
+        "predefined_apo": ", ".join(sorted({typos_stoixeiou(e)[2] for e in stoixeia})),
+    }
 
 
 def _tairiazei(pt: str, ot: str, kanonas: str) -> bool:
@@ -282,7 +306,7 @@ def _eidi(meri: list[Any]) -> str:
     """Κλάση/τύπος των μερών για τον λόγο της παράλειψης, π.χ. «IfcBuildingElementProxy ×2, IfcShadingDevice»."""
     plithos: dict[str, int] = {}
     for m in meri:
-        t = getattr(m, "PredefinedType", None)
+        t = _eidos(m)
         k = m.is_a() + (f"/{t}" if t else "")
         plithos[k] = plithos.get(k, 0) + 1
     return ", ".join(k + (f" ×{n}" if n > 1 else "") for k, n in sorted(plithos.items()))
@@ -321,8 +345,7 @@ def efarmose(eisodos: Path, exodos: Path, r: Rythmiseis | None = None, *, antika
     for g in sorted(omades, key=lambda x: x.GlobalId):
         kl: dict[str, Any] = {"gid": g.GlobalId, "onoma": g.Name}
         if _einai_rolo(g, r):
-            pt, ot, pigi = typos_stoixeiou(g)
-            ergasies.append(({**kl, "predefined": f"{pt}:{ot}" if ot else pt, "predefined_apo": pigi}, omades[g]))
+            ergasies.append(({**kl, **_eidos_kai_pigi([g])}, omades[g]))
             continue
         # #409 (β): χύμα μέρη κουφώματος → ένα ρολό ανά συνεκτικό κομμάτι
         me = [m for m in omades[g] if korifes(m) is not None]
@@ -337,12 +360,8 @@ def efarmose(eisodos: Path, exodos: Path, r: Rythmiseis | None = None, *, antika
             continue
         bbs = [_bb(v) for v in (korifes(m) for m in me) if v is not None]
         for i, c in enumerate(kommatia(bbs, r.anoxi_synoxis), 1):
-            ergasies.append(
-                (
-                    {**kl, "goneas": g.is_a(), "kommati": i},
-                    sorted((me[j] for j in c), key=lambda m: (m.Name or "", m.GlobalId)),
-                )
-            )
+            meri_k = sorted((me[j] for j in c), key=lambda m: (m.Name or "", m.GlobalId))
+            ergasies.append(({**kl, "goneas": g.is_a(), "kommati": i, **_eidos_kai_pigi(meri_k)}, meri_k))
 
     for kl, meri in ergasies:
         roloi = {m.id(): rolos_merous(m, r) for m in meri}

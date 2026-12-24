@@ -23,7 +23,7 @@ def parser(sub: Any) -> argparse.ArgumentParser:
     p.add_argument(
         "--predefined",
         nargs="+",
-        help="PredefinedType ή PredefinedType:ObjectType (π.χ. USERDEFINED:ROLLERSHUTTER)· προεπιλογή SHUTTER",
+        help="PredefinedType ή USERDEFINED:<ObjectType> (π.χ. USERDEFINED:ROLLERSHUTTER)· προεπιλογή SHUTTER",
     )
     p.add_argument("--kourtina", help="κανονική έκφραση στο Name για τα μέρη της κουρτίνας")
     p.add_argument("--kouti", help="κανονική έκφραση στο Name για το κουτί")

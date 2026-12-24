@@ -13,7 +13,7 @@ import numpy as np
 import pytest
 
 from pagonis_bim.rola_arthrosi import Rythmiseis, efarmose, fortose_rythmiseis
-from pagonis_bim.rola_arthrosi.rola import kommatia, rolos_merous
+from pagonis_bim.rola_arthrosi.rola import kommatia, rolos_merous, typos_stoixeiou
 
 
 class _Ktirio:
@@ -255,3 +255,71 @@ def test_mi_efarmosimo_grafei_kommati(tmp_path: Path) -> None:
     ap = efarmose(k.grapse(tmp_path / "a.ifc"), tmp_path / "b.ifc")
     (x,) = ap.anafora["mi_efarmosimo"]
     assert x["gid"] == agnosto.GlobalId and x["kommati"] == 2
+
+
+# --- #419: τα πέντε μικρά του ελέγχου του #417
+
+
+def _typos(k: _Ktirio, stoixeia: list[Any], pd: str, et: str | None = None) -> None:
+    """Δίνει στα στοιχεία κοινό IfcShadingDeviceType με αυτό το PredefinedType και ElementType."""
+    t = ifcopenshell.api.run("root.create_entity", k.f, ifc_class="IfcShadingDeviceType", name="Τύπος")
+    t.PredefinedType, t.ElementType = pd, et
+    ifcopenshell.api.run("type.assign_type", k.f, related_objects=stoixeia, relating_type=t)
+
+
+@pytest.mark.parametrize(
+    ("pd", "ot", "typos", "anamenetai"),
+    [
+        # το ObjectType μετρά μόνο με USERDEFINED
+        ("SHUTTER", "ROLLERSHUTTER", None, ("SHUTTER", "", "στοιχείο")),
+        ("NOTDEFINED", "ROLLERSHUTTER", None, ("NOTDEFINED", "", "στοιχείο")),
+        ("NOTDEFINED", None, ("SHUTTER", "Χ"), ("SHUTTER", "", "τύπος")),
+        # USERDEFINED χωρίς ObjectType: το ElementType του USERDEFINED τύπου
+        ("USERDEFINED", None, ("USERDEFINED", "ROLLERSHUTTER"), ("USERDEFINED", "ROLLERSHUTTER", "στοιχείο")),
+        ("USERDEFINED", "ΔΙΚΟ", ("USERDEFINED", "ROLLERSHUTTER"), ("USERDEFINED", "ΔΙΚΟ", "στοιχείο")),
+        ("USERDEFINED", None, ("SHUTTER", "Χ"), ("USERDEFINED", "", "στοιχείο")),
+        ("USERDEFINED", None, None, ("USERDEFINED", "", "στοιχείο")),
+        ("NOTDEFINED", None, ("USERDEFINED", "ROLLERSHUTTER"), ("USERDEFINED", "ROLLERSHUTTER", "τύπος")),
+    ],
+)
+def test_typos_stoixeiou(
+    pd: str, ot: str | None, typos: tuple[str, str] | None, anamenetai: tuple[str, str, str]
+) -> None:
+    k = _Ktirio()
+    e = ifcopenshell.api.run("root.create_entity", k.f, ifc_class="IfcShadingDevice", name="Ρ")
+    if typos:
+        _typos(k, [e], *typos)
+    e.PredefinedType, e.ObjectType = pd, ot  # μετά την ανάθεση τύπου, που μπορεί να αλλάξει τα πεδία
+    assert typos_stoixeiou(e) == anamenetai
+
+
+def test_userdefined_pairnei_to_elementtype(tmp_path: Path) -> None:
+    k = _Ktirio()
+    rolo = _rolo_me_meri(k, "Ρ5", k.rolo(0.0), pd="USERDEFINED")
+    _typos(k, [rolo], "USERDEFINED", "ROLLERSHUTTER")
+    rolo.PredefinedType = "USERDEFINED"
+    r = Rythmiseis(predefined=("USERDEFINED:ROLLERSHUTTER",))
+    ap = efarmose(k.grapse(tmp_path / "a.ifc"), tmp_path / "b.ifc", r)
+    (x,) = ap.anafora["rola"]
+    assert (x["gid"], x["predefined"]) == (rolo.GlobalId, "USERDEFINED:ROLLERSHUTTER")
+
+
+def test_xyma_meri_grafoun_predefined_kai_eidi_apo_ton_typo(tmp_path: Path) -> None:
+    k = _Ktirio()
+    a, b = k.rolo(0.0), k.rolo(1.5, kouti=False)
+    _typos(k, [a[0], *b], "SHUTTER")
+    for m in (a[0], *b):
+        m.PredefinedType = "NOTDEFINED"
+    k.koufoma("IfcWindow", "Π6", [*a, *b])
+    ap = efarmose(k.grapse(tmp_path / "a.ifc"), tmp_path / "b.ifc")
+    (r,) = ap.anafora["rola"]
+    assert (r["kommati"], r["predefined"], r["predefined_apo"]) == (1, "SHUTTER", "στοιχείο, τύπος")
+    (x,) = ap.anafora["paraleipseis"]
+    assert (x["kommati"], x["predefined"], x["predefined_apo"]) == (2, "SHUTTER", "τύπος")
+    assert x["logos"].endswith("μέρη: IfcShadingDevice/SHUTTER ×6")
+
+
+@pytest.mark.parametrize("lathos", ["USERDEFINED:", "USERDEFINED: ", "SHUTTER:ROLLERSHUTTER"])
+def test_akyros_kanonas_predefined(lathos: str) -> None:
+    with pytest.raises(ValueError, match="predefined"):
+        fortose_rythmiseis(None, predefined=["SHUTTER", lathos])

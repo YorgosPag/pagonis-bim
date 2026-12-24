@@ -13,6 +13,8 @@ from ..skalia import (
     ANOXI_ENOSIS_M,
     KANONES,
     PIGI,
+    PLATOS_STYLOU,
+    YPSOS_KEIMENOU,
     Perigramma,
     diavase_perigramma,
     diavase_perigramma_ifc,
@@ -63,8 +65,25 @@ def parser(sub: Any) -> argparse.ArgumentParser:
         choices=("aristera", "dexia", "kai-oi-dyo"),
         help="ορθοστάτες κάγκελου (Κ-107) στη σκάλα Γ: πλευρά ως προς τη φορά ανόδου (θέλει --dxf-protasi)",
     )
+    p.add_argument(
+        "--platos-stylou",
+        type=float,
+        default=PLATOS_STYLOU,
+        help=f"πλάτος ορθοστάτη κάγκελου, m (προεπιλογή {PLATOS_STYLOU}· χωρίς πηγή)",
+    )
     p.add_argument("--dxf-protasi", help="γράφει ΝΕΟ DXF πρότασης με τα πατήματα (θέλει --dxf· το αρχικό δεν αλλάζει)")
+    p.add_argument(
+        "--ypsos-keimenou",
+        type=float,
+        default=YPSOS_KEIMENOU,
+        help=f"ύψος της αρίθμησης πατημάτων στο DXF πρότασης, m (προεπιλογή {YPSOS_KEIMENOU}· χωρίς πηγή)",
+    )
     p.add_argument("--anafora", help="γράφει την αναφορά JSON σε αυτό το αρχείο")
+    p.add_argument(
+        "--dexou-ektos",
+        action="store_true",
+        help="ευθύ σκέλος: δέχεται πατήματα που βγαίνουν εκτός περιγράμματος (αλλιώς σφάλμα, κωδικός 1)",
+    )
     p.add_argument("--force", action="store_true", help="αντικατάσταση αναφοράς που υπάρχει ήδη")
     return p
 
@@ -168,13 +187,18 @@ def trexe(a: argparse.Namespace) -> int:
     if d is None:
         print(f"✗ {lysi.eidopoiisi}")
         return 1
-    if a.dxf_protasi and perigramma is not None:
-        grapse_dxf(Path(a.dxf_protasi), perigramma, patimata, a.monada)
     ektos = [p.arithmos for p in patimata if p.ektos > 0]
-    if ektos:
+    if ektos and not a.dexou_ektos:
+        # τα σκαλιά μπαίνουν πάντα μέσα στο περίγραμμα (#366): σφάλμα, εκτός αν ο μηχανικός το δεχτεί ρητά
         print(
-            f"⚠ τα πατήματα {ektos} βγαίνουν εκτός του περιγράμματος (μη ορθογώνιο)· χρειάζεται απόφαση του μηχανικού"
+            f"✗ τα πατήματα {ektos} βγαίνουν εκτός του περιγράμματος (μη ορθογώνιο)· δεν γράφεται πρόταση· "
+            "--dexou-ektos μόνο με απόφαση του μηχανικού"
         )
+        return 1
+    if a.dxf_protasi and perigramma is not None:
+        grapse_dxf(Path(a.dxf_protasi), perigramma, patimata, a.monada, ypsos_keimenou=a.ypsos_keimenou)
+    if ektos:
+        print(f"⚠ τα πατήματα {ektos} βγαίνουν εκτός του περιγράμματος· γίνεται δεκτό με --dexou-ektos")
     print(
         f"{d.rixtia} ρίχτια × {d.ypsos * 100:.2f} cm · πάτημα {d.patima * 100:.2f} cm · "
         f"2Υ+Π {(2 * d.ypsos + d.patima) * 100:.1f} cm · μήκος σκάλας {d.mikos_skalas:.3f} m ({PIGI})"
@@ -237,16 +261,17 @@ def _trexe_gamma(a: argparse.Namespace, perigramma: Perigramma) -> int:
         print(f"✗ {lysi.eidopoiisi}")
         return 1
     if a.dxf_protasi:
-        grapse_dxf(Path(a.dxf_protasi), perigramma, list(d.patimata), a.monada)
+        grapse_dxf(Path(a.dxf_protasi), perigramma, list(d.patimata), a.monada, ypsos_keimenou=a.ypsos_keimenou)
     if a.kagkelo:
         pleures = ("aristera", "dexia") if a.kagkelo == "kai-oi-dyo" else (a.kagkelo,)
-        stuloi = kagkelo(list(d.patimata), plateia={d.k1}, pleures=pleures)
+        stuloi = kagkelo(list(d.patimata), plateia={d.k1}, pleures=pleures, platos_stylou=a.platos_stylou)
+        anafora["platos_stylou"] = a.platos_stylou
         anafora["kagkelo"] = [
             {"patima": s.patima, "pleura": s.pleura, "thesi": [round(c, 4) for c in s.thesi], "stirixi": s.stirixi}
             for s in stuloi
         ]
         if a.dxf_protasi:
-            prosthes_dxf(Path(a.dxf_protasi), stuloi, 0.05, a.monada)
+            prosthes_dxf(Path(a.dxf_protasi), stuloi, a.platos_stylou, a.monada)
         if a.anafora:
             Path(a.anafora).write_text(json.dumps(anafora, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(
@@ -304,15 +329,16 @@ def _trexe_gamma_lopa(a: argparse.Namespace, perigramma: Perigramma) -> int:
         print(f"✗ {lysi.eidopoiisi}")
         return 1
     if a.dxf_protasi:
-        grapse_dxf(Path(a.dxf_protasi), perigramma, list(d.patimata), a.monada)
+        grapse_dxf(Path(a.dxf_protasi), perigramma, list(d.patimata), a.monada, ypsos_keimenou=a.ypsos_keimenou)
     if a.kagkelo:
         pleures = ("aristera", "dexia") if a.kagkelo == "kai-oi-dyo" else (a.kagkelo,)
-        stuloi = kagkelo_lopa(d, pleures=pleures)
+        stuloi = kagkelo_lopa(d, pleures=pleures, platos_stylou=a.platos_stylou)
+        anafora["platos_stylou"] = a.platos_stylou
         anafora["kagkelo"] = [
             {"patima": s.patima, "pleura": s.pleura, "thesi": [round(c, 4) for c in s.thesi], "stirixi": s.stirixi}
             for s in stuloi
         ]
-        prosthes_dxf(Path(a.dxf_protasi), stuloi, 0.05, a.monada)
+        prosthes_dxf(Path(a.dxf_protasi), stuloi, a.platos_stylou, a.monada)
         if a.anafora:
             Path(a.anafora).write_text(json.dumps(anafora, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(

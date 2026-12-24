@@ -155,6 +155,9 @@ def grapse(ifc: Path, ifc_exodos: Path, anafora: Path | None = None, anoxi: floa
 
 def dimiourgise_oria(f: Any, anoxi: float = ANOXI_M) -> tuple[list[dict[str, str]], list[str]]:
     """Γράφει στο ανοιχτό `f` τα όρια 1ου επιπέδου όλων των χώρων· (εγγραφές, ευρήματα). Κοινό με τη μετακίνηση."""
+    if f.by_type("IfcRelSpaceBoundary"):
+        # τα GlobalId είναι σταθερά (ίδια είσοδος → ίδιο GUID): δεύτερο τρέξιμο θα έδινε διπλά GlobalId (#366)
+        raise ValueError("το IFC έχει ήδη όρια χώρων (IfcRelSpaceBoundary)· τρέξε την εντολή στο αρχικό IFC")
     oria: list[dict[str, str]] = []
     eurimata: list[str] = []
     xoroi: list[Any] = sorted(f.by_type("IfcSpace"), key=lambda s: str(s.GlobalId))

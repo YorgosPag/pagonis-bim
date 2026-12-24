@@ -11,6 +11,10 @@
   οι έλεγχοι οπής / θήκης γίνονται μόνο για ``RECESSED``. Ο φορέας (και από αυτόν ``eidos``, ``ektos``, IP / IK)
   βρίσκεται για κάθε τύπο στήριξης· ``katastasi`` = ``oxi_xoneuto`` (άλλος τύπος) ή ``xoris_typo`` (χωρίς τύπο).
 * ``THIKI_DEN_XWRAEI`` (σφάλμα): η θήκη μπαίνει στην πλάκα βαθύτερα από πάχος − επικάλυψη άνω οπλισμού.
+* ``THIKI_SYGKROUSI_DOKARI`` (σφάλμα, βήμα 9): η θήκη μπαίνει μέσα σε ``IfcBeam`` περισσότερο από την ανοχή σε κάθε
+  άξονα (κοινή παρειά δεν μετρά)· τα δοκάρια στο πεδίο ``dokaria``.
+* ``THYRES_ASYNDETES`` (σφάλμα, βήμα 5): ``IfcDistributionPort`` του φωτιστικού ή της θήκης χωρίς
+  ``IfcRelConnectsPorts``· οι θύρες στο πεδίο ``asyndetes_thyres``. Στοιχείο χωρίς θύρες δεν ελέγχεται.
 * ``IP_LEIPEI`` / ``IP_XAMHLO`` / ``IK_LEIPEI`` (προειδοποίηση): φωτιστικό εξωτερικού χώρου (φορέας εξώστης /
   στέγαστρο ή ``IsExternal``) χωρίς IP, με IP κάτω από IP44 (EN 60529) ή χωρίς IK (EN 62262).
 
@@ -41,7 +45,7 @@ from numpy.typing import NDArray
 
 from ..dedomena3d.stathmes import orofos_tou
 
-EKDOSI_SXHMATOS = 1
+EKDOSI_SXHMATOS = 2
 PROSARMOGEAS = "pagonis_bim.fotistika.xoneuta 1.0"
 ARXEIO = "xoneuta.json"
 ARXEIO_MD = "xoneuta.md"
@@ -51,16 +55,20 @@ EPIKALYPSI_M = 0.040  # XC4, S4: c_min,dur 30 mm + Δc_dev 10 mm
 PIGI_EPIKALYPSIS = "EN 1992-1-1 §4.4.1, πίνακας 4.4N: XC4, S4 (30 mm) + Δc_dev 10 mm"
 ANOXI_Z_M = 0.02  # απόσταση κορυφής φωτιστικού από κάτω παρειά πλάκας που μετρά ως «ακουμπά»
 ELAXISTO_IP = (4, 4)
+# Επικάλυψη θήκης / δοκαριού κάτω από την οποία δεν μετρά ως σύγκρουση (ακρίβεια μοντέλου), χωρίς πηγή (ΠΑΡ-01)
+ANOXI_SYGKROUSIS_M = 0.001
 KODIKOI = (
     "XWNEYTO_XWRIS_ESOXH",
     "XWNEYTO_XWRIS_THIKI",
     "THIKI_DEN_XWRAEI",
+    "THIKI_SYGKROUSI_DOKARI",
+    "THYRES_ASYNDETES",
     "IP_LEIPEI",
     "IP_XAMHLO",
     "IK_LEIPEI",
     "TYPOS_STIRIKSIS_LEIPEI",
 )
-_SFALMATA = frozenset(KODIKOI[:3])
+_SFALMATA = frozenset(KODIKOI[:5])
 _THIKES = ("IfcJunctionBox", "IfcDiscreteAccessory")
 _EIDOS = (("ΕΞΩΣΤ", "exostis"), ("ΣΤΕΓΑΣΤ", "stegastro"))
 _IP = re.compile(r"IP\s*([0-6X])([0-9X])", re.IGNORECASE)
@@ -171,6 +179,23 @@ def _thiki(k: Kouti, pk: Kouti, thikes: list[tuple[Any, Kouti]]) -> tuple[Any, K
     return t, tk
 
 
+def _dokaria(tk: Kouti, dokaria: list[tuple[Any, Kouti]], anoxi_m: float) -> list[Any]:
+    """Τα δοκάρια που η θήκη μπαίνει μέσα τους περισσότερο από ``anoxi_m`` σε κάθε άξονα (ταξινομημένα)."""
+    return [d for d, dk in dokaria if (np.minimum(tk[1], dk[1]) - np.maximum(tk[0], dk[0]) > anoxi_m).all()]
+
+
+def _asyndetes(*stoixeia: Any) -> list[str]:
+    """Οι ``IfcDistributionPort`` (``IfcRelNests``) των στοιχείων χωρίς ``IfcRelConnectsPorts``, ταξινομημένες."""
+    return sorted(
+        str(t.GlobalId)
+        for s in stoixeia
+        if s is not None
+        for r in getattr(s, "IsNestedBy", ()) or ()
+        for t in r.RelatedObjects
+        if t.is_a("IfcDistributionPort") and not (t.ConnectedTo or t.ConnectedFrom)
+    )
+
+
 def _m(x: float) -> float:
     return round(float(x), 4) + 0.0
 
@@ -186,6 +211,8 @@ def _grammi(
     thikes: list[tuple[Any, Kouti]],
     koutia: dict[int, Kouti],
     epikalypsi_m: float,
+    dokaria: list[tuple[Any, Kouti]],
+    anoxi_sygkrousis_m: float,
 ) -> tuple[dict[str, Any], list[tuple[str, str]]]:
     psets = uel.get_psets(fot)
     hl = psets.get("Pset_ElectricalDeviceCommon", {})
@@ -199,6 +226,7 @@ def _grammi(
     xoneuto = typos_k == "RECESSED"
     esoxi = thiki = None
     vathos = None
+    sygkrouseis: list[Any] = []
     ev: list[tuple[str, str]] = []
     eidos = None if f is None else eidos_forea(f[0])
     if typos_k is None and f is not None:
@@ -229,6 +257,18 @@ def _grammi(
                         f"(διαθέσιμο {paxos - epikalypsi_m:.3f} m με επικάλυψη {epikalypsi_m:.3f} m)",
                     )
                 )
+            sygkrouseis = _dokaria(t[1], dokaria, anoxi_sygkrousis_m)
+            if sygkrouseis:
+                ev.append(
+                    (
+                        "THIKI_SYGKROUSI_DOKARI",
+                        f"θήκη {thiki.GlobalId} μέσα σε δοκάρι: " + ", ".join(str(d.GlobalId) for d in sygkrouseis),
+                    )
+                )
+    asyndetes = _asyndetes(fot, thiki)
+    if asyndetes:
+        plithos = "1 ασύνδετη θύρα" if len(asyndetes) == 1 else f"{len(asyndetes)} ασύνδετες θύρες"
+        ev.append(("THYRES_ASYNDETES", f"{plithos} (χωρίς IfcRelConnectsPorts): " + ", ".join(asyndetes)))
     ektos = eidos in ("exostis", "stegastro") or _ektos(fot)
     if ektos:
         vip = vathmos_ip(ip)
@@ -267,6 +307,8 @@ def _grammi(
         "esoxi_klasi": None if esoxi is None else esoxi.is_a(),
         "thiki": None if thiki is None else str(thiki.GlobalId),
         "vathos_thikis_m": None if vathos is None else _m(vathos),
+        "dokaria": [str(d.GlobalId) for d in sygkrouseis],
+        "asyndetes_thyres": asyndetes,
         "ektos": ektos,
         "ip": ip,
         "ik": ik,
@@ -283,8 +325,15 @@ def _md(arxeio: Path, algorithmos: str) -> str:
     return h.hexdigest()
 
 
-def exagogi(ifc: Path, anatheorisi: str | None = None, epikalypsi_m: float = EPIKALYPSI_M) -> Apotelesma:
+def exagogi(
+    ifc: Path,
+    anatheorisi: str | None = None,
+    epikalypsi_m: float = EPIKALYPSI_M,
+    anoxi_sygkrousis_m: float = ANOXI_SYGKROUSIS_M,
+) -> Apotelesma:
     """Διαβάζει το IFC και ετοιμάζει τη διάγνωση. Τίποτα δεν γράφεται εδώ."""
+    if anoxi_sygkrousis_m < 0:
+        raise ValueError(f"anoxi_sygkrousis_m < 0: {anoxi_sygkrousis_m}")
     ifc = Path(ifc)
     if not ifc.is_file():
         raise FileNotFoundError(f"δεν υπάρχει το IFC: {ifc}")
@@ -292,10 +341,12 @@ def exagogi(ifc: Path, anatheorisi: str | None = None, epikalypsi_m: float = EPI
     fotistika: list[Any] = sorted(f.by_type("IfcLightFixture"), key=lambda e: str(e.GlobalId))
     plakes_el: list[Any] = sorted(f.by_type("IfcSlab"), key=lambda e: str(e.GlobalId))
     thikes_el = sorted((e for k in _THIKES for e in f.by_type(k)), key=lambda e: str(e.GlobalId))
+    dokaria_el: list[Any] = sorted(f.by_type("IfcBeam"), key=lambda e: str(e.GlobalId))
     anoigmata = [r.RelatedOpeningElement for p in plakes_el for r in getattr(p, "HasOpenings", ()) or ()]
-    koutia = _koutia(f, [*fotistika, *plakes_el, *thikes_el, *anoigmata])
+    koutia = _koutia(f, [*fotistika, *plakes_el, *thikes_el, *anoigmata, *dokaria_el])
     plakes = [(p, koutia[p.id()]) for p in plakes_el if p.id() in koutia]
     thikes = [(t, koutia[t.id()]) for t in thikes_el if t.id() in koutia]
+    dokaria = [(d, koutia[d.id()]) for d in dokaria_el if d.id() in koutia]
     anafores: list[str] = []
     if not fotistika:
         anafores.append("XWN-XWRIS: το IFC δεν έχει IfcLightFixture")
@@ -305,7 +356,7 @@ def exagogi(ifc: Path, anatheorisi: str | None = None, epikalypsi_m: float = EPI
     lista: list[dict[str, Any]] = []
     evrimata: list[dict[str, Any]] = []
     for fot in fotistika:
-        g, ev = _grammi(fot, koutia.get(fot.id()), plakes, thikes, koutia, epikalypsi_m)
+        g, ev = _grammi(fot, koutia.get(fot.id()), plakes, thikes, koutia, epikalypsi_m, dokaria, anoxi_sygkrousis_m)
         lista.append(g)
         evrimata.extend(
             {
@@ -335,6 +386,7 @@ def exagogi(ifc: Path, anatheorisi: str | None = None, epikalypsi_m: float = EPI
             "epikalypsi_m": epikalypsi_m,
             "pigi_epikalypsis": PIGI_EPIKALYPSIS,
             "anoxi_z_m": ANOXI_Z_M,
+            "anoxi_sygkrousis_m": anoxi_sygkrousis_m,
             "elaxisto_ip": "IP{}{}".format(*ELAXISTO_IP),
         },
         "synopsi": {

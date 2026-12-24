@@ -157,3 +157,36 @@ def test_glb_xoris_sympiesi_opos_1_6(tmp_path: Path) -> None:
     js, bn = _glb(out)
     assert "extensionsRequired" not in js and len(js["buffers"]) == 1
     assert bn[: P.nbytes] == P.astype(np.float32).tobytes()
+
+
+def test_feature_id_sympiesmeno_byte_pros_byte(tmp_path: Path) -> None:
+    """1.9 (#393 βήμα 2): _FEATURE_ID_0 συμπιεσμένο (ATTRIBUTES, uint16 + 2 μηδενικά, byteStride 4), χωρίς απώλεια."""
+    from pagonis_bim.fora.glb import _accessor
+
+    P, T = _fyllo()
+    F = (np.arange(len(P)) * 37 % 65536).astype(np.uint16)
+    F[-1] = 65535
+    out = tmp_path / "fid.glb"
+    GLB.write_glb(str(out), "1", [(0, P, T, F)], [{"name": "Α"}], [{"n": "Φ"}], {}, sympiesi=True)
+    js, bn = _glb(out)
+    acc_i = js["meshes"][0]["primitives"][0]["attributes"]["_FEATURE_ID_0"]
+    acc = js["accessors"][acc_i]
+    bv = js["bufferViews"][acc["bufferView"]]
+    ev = bv["extensions"][EXT]
+    assert acc["componentType"] == 5123 and acc["count"] == len(P)
+    assert bv["byteStride"] == 4 and ev["byteStride"] == 4 and ev["mode"] == "ATTRIBUTES" and ev["buffer"] == 0
+    d = np.asarray(mo.decode_vertex_buffer(ev["count"], 4, bn[ev["byteOffset"] : ev["byteOffset"] + ev["byteLength"]]))
+    Fp = np.zeros((len(F), 2), np.uint16)
+    Fp[:, 0] = F
+    assert d.tobytes() == Fp.tobytes()
+    assert _accessor(js, bn, acc_i).tobytes() == F.tobytes()  # ο αναγνώστης του repository: ίδιο byte προς byte
+    assert not elegxos_glb(out).lathos
+
+
+def test_feature_id_xoris_sympiesi_opos_1_8(tmp_path: Path) -> None:
+    P, T = _fyllo()
+    out = tmp_path / "fid0.glb"
+    GLB.write_glb(str(out), "1", [(0, P, T, np.ones(len(P), np.uint16))], [{"name": "Α"}], [{"n": "Φ"}], {})
+    js, _ = _glb(out)
+    acc = js["accessors"][js["meshes"][0]["primitives"][0]["attributes"]["_FEATURE_ID_0"]]
+    assert "byteStride" not in js["bufferViews"][acc["bufferView"]]

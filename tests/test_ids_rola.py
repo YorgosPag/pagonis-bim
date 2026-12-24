@@ -35,25 +35,39 @@ def _apot(ifc: Path) -> dict[str, tuple[int, int]]:
     return {p["onoma"][:3]: (p["efarmosima"], p["apotyxies"]) for p in r.dedomena["prodiagrafes"]}
 
 
-def test_to_ids_anoigei_kai_exei_treis_prodiagrafes(tmp_path: Path) -> None:
+def test_to_ids_anoigei_kai_exei_tesseris_prodiagrafes(tmp_path: Path) -> None:
     r = elegxos(_montelo(tmp_path), IDS)
-    assert r.dedomena["synopsi"]["prodiagrafes"] == 3
+    assert r.dedomena["synopsi"]["prodiagrafes"] == 4
     assert r.dedomena["pigi_ids"]["ekdosi"] == "1.0"
 
 
 def test_prin_kai_meta(tmp_path: Path) -> None:
     a = _montelo(tmp_path)
     # πριν: τα 14 χύμα μέρη είναι το καθένα «SHUTTER» χωρίς Pset_ShadingDeviceCommon· κανένα ρολό ως σύνολο
-    assert _apot(a) == {"R01": (14, 14), "R02": (0, 0), "R03": (0, 0)}
+    assert _apot(a) == {"R01": (14, 14), "R02": (0, 0), "R03": (0, 0), "R04": (0, 0)}
     b, c = tmp_path / "b.ifc", tmp_path / "c.ifc"
     domi(a, b)
     # μετά το rola-domi: 2 ρολά με το τυπικό Pset· οι κουρτίνες χωρίς άρθρωση ακόμη
+    # 2 κόμβοι κουρτίνας (R02) με 3 φυλλαράκια ο καθένας (R04)
     pr = _apot(b)
-    assert pr["R01"] == (2, 0) and pr["R03"][1] == 0
-    assert pr["R02"][0] > 0 and pr["R02"][1] == pr["R02"][0]
+    assert pr["R01"] == (2, 0) and pr["R03"][1] == 0 and pr["R04"] == (6, 0)
+    assert pr["R02"] == (2, 2)
     arthrosi(b, c)
     meta = _apot(c)
-    assert meta["R02"] == (pr["R02"][0], 0) and meta["R01"] == (2, 0) and meta["R03"] == (pr["R03"][0], 0)
+    assert meta == {"R01": (2, 0), "R02": (2, 0), "R03": (pr["R03"][0], 0), "R04": (6, 0)}
+
+
+def test_arthrosi_se_fyllaraki_kokkinizei_R04(tmp_path: Path) -> None:
+    b, c = tmp_path / "b.ifc", tmp_path / "c.ifc"
+    domi(_montelo(tmp_path), b)
+    arthrosi(b, c)
+    f = ifcopenshell.open(str(c))
+    fyllo: Any = next(x for x in f.by_type("IfcShadingDevice") if x.ObjectType == "ΦΥΛΛΑΡΑΚΙ")
+    ps = ifcopenshell.api.pset.add_pset(f, product=fyllo, name="PAGONIS_Arthrosi")
+    ifcopenshell.api.pset.edit_pset(f, pset=ps, properties={"JointType": "ROLL"})
+    d = tmp_path / "d.ifc"
+    f.write(str(d))
+    assert _apot(d)["R04"] == (6, 1)
 
 
 def test_pset_koino_sto_rolo(tmp_path: Path) -> None:

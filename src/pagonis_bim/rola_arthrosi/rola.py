@@ -12,6 +12,10 @@
   `LowerLimit` 0, `UpperLimit` η απόσταση από το κάτω άκρο της κουρτίνας ως τη γραμμή (IfcLengthMeasure, μονάδα
   του αρχείου), `DefaultValue` και `Mode` από τις ρυθμίσεις, `ParentGlobalId` το κουτί.
   Άξονας και σημείο στο τοπικό σύστημα του μέρους, όπως ορίζει το `docs/psets/PAGONIS_Arthrosi.md`.
+* κόμβος κουρτίνας (#428, από το `rola-domi`): μέρος-κουρτίνα με δικά του μέρη (τα φυλλαράκια) παίρνει την
+  άρθρωση **μία φορά**, στον κόμβο· η γεωμετρία (κάτω άκρο) βγαίνει από τα φυλλαράκια, που δεν παίρνουν τίποτα· το
+  `glb-arthroseis` δίνει σε κάθε φυλλαράκι το `arth` του πλησιέστερου προγόνου. Σύμβαση: γονέας → ρολό → κουρτίνα
+  → φυλλαράκια· μέρος με πρόγονο-ρολό σε οποιοδήποτε βάθος δεν μετριέται ως χωριστό ρολό.
 #409 (β): όταν τα μέρη του ρολού είναι χύμα μέρη ενός κουφώματος (`IfcDoor` / `IfcWindow` με IfcRelAggregates προς
 στοιχεία-ρολά χωρίς δικά τους μέρη), ομαδοποιούνται ανά γονέα και, μέσα σε κάθε γονέα, ανά συνεκτικό κομμάτι
 (κουτιά που αγγίζονται, ανοχή `anoxi_synoxis`): ένα κομμάτι = ένα ρολό. Ο ρόλος κάθε μέρους βγαίνει από ΕΝΑΝ πίνακα
@@ -78,6 +82,7 @@ class Rythmiseis:
         ("ΚΟΥΡΤΙΝΑ", "kourtina"),
         ("ΟΔΗΓΟΣ", "akinito"),
         ("ΑΞΟΝΑΣ", "akinito"),
+        ("ΡΟΛΟ", "akinito"),
     )
     # κλάσεις κουφώματος των οποίων τα χύμα μέρη-ρολά ομαδοποιούνται σε ρολά (#409 β)
     goneis: tuple[str, ...] = ("IfcDoor", "IfcWindow")
@@ -276,6 +281,16 @@ def kommatia(bbs: list[np.ndarray[Any, Any]], anoxi: float) -> list[list[int]]:
     return sorted(om.values(), key=lambda c: tuple(np.min([bbs[i][:3] for i in c], axis=0)))
 
 
+def _progonos_rolo(e: Any, r: Rythmiseis) -> bool:
+    """Κάποιος πρόγονος (IfcRelAggregates προς τα πάνω) είναι ρολό."""
+    x = uel.get_aggregate(e)
+    while x is not None:
+        if _einai_rolo(x, r):
+            return True
+        x = uel.get_aggregate(x)
+    return False
+
+
 def _omades(f: Any, r: Rythmiseis) -> tuple[dict[Any, list[Any]], list[Any]]:
     """Ρολά-aggregate (ρολό → άμεσα μέρη, κάθε κλάσης, σε σταθερή σειρά) και ρολά ενός σώματος (χωρίς μέρη).
 
@@ -288,8 +303,8 @@ def _omades(f: Any, r: Rythmiseis) -> tuple[dict[Any, list[Any]], list[Any]]:
         if not _einai_rolo(e, r):
             continue
         g = uel.get_aggregate(e)
-        if g is not None and _einai_rolo(g, r):
-            continue  # μέρος άλλου ρολού: μετριέται μέσα σε εκείνο
+        if _progonos_rolo(e, r):
+            continue  # μέρος άλλου ρολού (και μέσα σε κόμβο κουρτίνας, #428): μετριέται μέσα σε εκείνο
         meri = sorted(uel.get_parts(e) or [], key=lambda m: (m.Name or "", m.GlobalId))
         if meri:
             omades[e] = meri
@@ -385,13 +400,15 @@ def efarmose(eisodos: Path, exodos: Path, r: Rythmiseis | None = None, *, antika
         if not kourtina:
             para(kl, f"χωρίς μέρη κουρτίνας (κριτήριο «{r.kourtina}»)· μέρη: {_eidi(meri)}")
             continue
-        exoun = [m.Name for m in kourtina if PSET in uel.get_psets(m)]
+        # κόμβος κουρτίνας (#428): η άρθρωση μία φορά στον κόμβο, η γεωμετρία από τα φυλλαράκια του
+        fylla = {m.id(): sorted(uel.get_parts(m) or [], key=lambda x: (x.Name or "", x.GlobalId)) for m in kourtina}
+        exoun = [x.Name for m in kourtina for x in [m, *fylla[m.id()]] if PSET in uel.get_psets(x)]
         if exoun:
             para(kl, f"μέρη με {PSET} ήδη: {', '.join(sorted(set(exoun)))} (δεν αντικαθίστανται)")
             continue
         kouti = koutia[0]
         vk = korifes(kouti)
-        vs = [korifes(m) for m in kourtina]
+        vs = [korifes(x) for m in kourtina for x in (fylla[m.id()] or [m])]
         if vk is None or any(v is None for v in vs):
             para(kl, "κουτί ή μέρος της κουρτίνας χωρίς γεωμετρία")
             continue
@@ -422,6 +439,11 @@ def efarmose(eisodos: Path, exodos: Path, r: Rythmiseis | None = None, *, antika
                 **kl,
                 "kouti": kouti.GlobalId,
                 "kourtina": [m.GlobalId for m in kourtina],
+                **(
+                    {"fyllarakia": {m.GlobalId: [x.GlobalId for x in fylla[m.id()]] for m in kourtina if fylla[m.id()]}}
+                    if any(fylla.values())
+                    else {}
+                ),
                 "akinita": [
                     {"gid": m.GlobalId, "onoma": m.Name, "logos": f"{_AKINITO}· ρόλος από {roloi[m.id()][1]}"}
                     for m in meri

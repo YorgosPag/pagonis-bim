@@ -11,8 +11,8 @@ import ifcopenshell
 
 from ..rola_arthrosi import fortose_rythmiseis
 from ..rola_domi import arxeio_anaforas, efarmose
+from ..rola_domi.domi import FYLLO_OBJECTTYPE, ONOMA_KOURTINAS, TYPOI_SKIASIS, TYPOS, TYPOS_SKIASIS
 from ..rola_domi.domi import ONOMA as ONOMA_ROLOU
-from ..rola_domi.domi import TYPOI_SKIASIS, TYPOS, TYPOS_SKIASIS
 
 ONOMA = "rola-domi"
 PERIGRAFI = "ρολά: IfcShadingDevice SHUTTER με IfcRelAggregates προς τα μέρη τους, σε νέο IFC (ΚΙΝ-02-Γ, #415)"
@@ -36,6 +36,16 @@ def parser(sub: Any) -> argparse.ArgumentParser:
         choices=("nai", "oxi"),
         help="Pset_ShadingDeviceCommon.MechanicalOperated (μοτέρ: nai / oxi)· χωρίς τιμή δεν γράφεται",
     )
+    p.add_argument(
+        "--onoma-kourtinas",
+        default=ONOMA_KOURTINAS,
+        help=f"όνομα του κόμβου κουρτίνας ({{rolo}} = όνομα ρολού· προεπιλογή «{ONOMA_KOURTINAS}», #428)",
+    )
+    p.add_argument(
+        "--fyllo-objecttype",
+        default=FYLLO_OBJECTTYPE,
+        help=f"ObjectType των φυλλαρακιών κάτω από τον κόμβο (προεπιλογή {FYLLO_OBJECTTYPE}, #428)",
+    )
     p.add_argument("--force", action="store_true", help="αντικατάσταση εξόδου (και αναφοράς) που υπάρχει ήδη")
     return p
 
@@ -51,6 +61,8 @@ def trexe(a: argparse.Namespace) -> int:
             onoma=a.onoma,
             typos_skiasis=a.typos_skiasis,
             mixaniko=None if a.mixaniko is None else a.mixaniko == "nai",
+            onoma_kourtinas=a.onoma_kourtinas,
+            fyllo_objecttype=a.fyllo_objecttype,
             antikatastasi=a.force,
         )
         anafora = arxeio_anaforas(ap.arxeio)
@@ -61,6 +73,6 @@ def trexe(a: argparse.Namespace) -> int:
     s = ap.anafora["synopsi"]
     print(
         f"{ap.arxeio.name}: νέα ρολά {s['nea_rola']} · μέρη {s['meri']} · ήδη δομημένα {s['idi_domimena']}"
-        f" · ευρήματα {s['evrimata']} · αναφορά {anafora.name}"
+        f" · κόμβοι κουρτίνας {s['kombi_kourtinas']} · ευρήματα {s['evrimata']} · αναφορά {anafora.name}"
     )
     return 0

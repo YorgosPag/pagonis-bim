@@ -11,6 +11,11 @@ IfcShadingDevice ή έχει το σύνολο `PAGONIS_Arthrosi`:
   άνοιγμα γύρω από άξονα (`ANOIGMA_PORTAS` / `ANOIGMA_PARATHYROU`)· αλλιώς λείπει. Το IFC το γράφει η `koufomata-fora`.
 - `arth` = λίστα αρθρώσεων από το `PAGONIS_Arthrosi`, μία εγγραφή ανά άρθρωση· άξονες σε κόσμο του 3D (μέτρα), όρια
   IfcLengthMeasure σε μέτρα. Ασυνεπές σύνολο ⇒ δεν γράφεται και μπαίνει στα `provlimata` της αναφοράς.
+  Κληρονομιά (#428): στοιχείο χωρίς δικό του `PAGONIS_Arthrosi` παίρνει το `arth` του πλησιέστερου προγόνου
+  (IfcRelAggregates προς τα πάνω) που το έχει, μόνο αν ο πρόγονος είναι κλάσης `klironomia` (προεπιλογή
+  IfcShadingDevice: τα φυλλαράκια κάτω από τον κόμβο κουρτίνας του ρολού). Η αναζήτηση σταματά σε κούφωμα
+  (IfcDoor / IfcWindow) και σε πρόγονο άλλης κλάσης με άρθρωση· έτσι π.χ. τα μέρη του θαλάμου ανελκυστήρα δεν γίνονται
+  χωριστοί θάλαμοι (pagonis-elegxoi `anelkystiras.js`). Οι άξονες είναι ήδη σε κόσμο: το `arth` αντιγράφεται ως έχει.
 Αλλάζει μόνο το JSON chunk· τα υπόλοιπα chunks μένουν ίδια. Η είσοδος δεν αλλάζει ποτέ.
 Βάση: ISO 16739-1:2024 (IFC 4.3) · pagonis-elegxoi `docs/adr/0014-arthroseis-kiniton.md`.
 """
@@ -42,6 +47,8 @@ FYLLO = r"^ΑΝΟΙΓΟΜΕΝΟ_ΦΥΛΛΟ(_|\.|$)"
 # (όλα τα *SWING*) και IfcWindowPanelOperationEnum (SIDEHUNG*, TILTANDTURN*, TOPHUNG, BOTTOMHUNG, PIVOT*).
 ANOIGMA_PORTAS = re.compile(r"SWING")
 ANOIGMA_PARATHYROU = re.compile(r"^(SIDEHUNG|TILTANDTURN|TOPHUNG|BOTTOMHUNG|PIVOT)")
+# Κλάσεις προγόνου από τις οποίες κληρονομείται το `arth` (#428, ΠΑΡ-01 «χωρίς πηγή»)· παράμετρος `klironomia`.
+KLIRONOMIA = ("IfcShadingDevice",)
 
 
 @dataclass(frozen=True)
@@ -220,8 +227,26 @@ def _arth(e: Any, k: float, g: float = 1.0) -> tuple[list[dict[str, Any]] | None
     return lista, None
 
 
+def _klironomia(model: Any, apo: dict[str, dict[str, Any]], klaseis: tuple[str, ...]) -> None:
+    """Το `arth` του πλησιέστερου προγόνου (κλάσης `klaseis`) σε στοιχεία χωρίς δικό τους (#428)."""
+    for e in model.by_type("IfcProduct"):
+        if "arth" in apo.get(e.GlobalId, {}):
+            continue
+        x: Any = ifcopenshell.util.element.get_aggregate(e)
+        while x is not None and not (x.is_a("IfcDoor") or x.is_a("IfcWindow")):
+            arth = apo.get(x.GlobalId, {}).get("arth")
+            if arth is not None:
+                if any(x.is_a(k) for k in klaseis):
+                    apo.setdefault(e.GlobalId, {})["arth"] = arth
+                break
+            x = ifcopenshell.util.element.get_aggregate(x)
+
+
 def arthroseis_ifc(
-    model: Any, provlimata: list[dict[str, Any]] | None = None, fyllo: str = FYLLO
+    model: Any,
+    provlimata: list[dict[str, Any]] | None = None,
+    fyllo: str = FYLLO,
+    klironomia: tuple[str, ...] = KLIRONOMIA,
 ) -> dict[str, dict[str, Any]]:
     """GlobalId → {operationType?, plaisio?, arth?, fora?} για πόρτες, παράθυρα, ρολά, στοιχεία με PAGONIS_Arthrosi
     και ανοιγόμενα φύλλα (`fyllo`: κανονική έκφραση στο Name των IfcMember)."""
@@ -254,10 +279,13 @@ def arthroseis_ifc(
         gon = _goneas_koufoma(e)
         if gon is not None and _anoigei(gon) and (fo := _fora(gon)) is not None:
             apo.setdefault(e.GlobalId, {})["fora"] = fo
+    _klironomia(model, apo, klironomia)
     return apo
 
 
-def efarmose(eisodos: Path, ifc: Path, exodos: Path, *, fyllo: str = FYLLO) -> Apotelesma:
+def efarmose(
+    eisodos: Path, ifc: Path, exodos: Path, *, fyllo: str = FYLLO, klironomia: tuple[str, ...] = KLIRONOMIA
+) -> Apotelesma:
     """Γράφει στα `montelo_3d_*.glb` του `eisodos` τα operationType / plaisio / arth / fora και τα αποθηκεύει στο
     `exodos`."""
     eisodos, exodos = Path(eisodos).resolve(), Path(exodos).resolve()
@@ -272,7 +300,7 @@ def efarmose(eisodos: Path, ifc: Path, exodos: Path, *, fyllo: str = FYLLO) -> A
         raise ValueError(f"κανένα montelo_3d_*.glb στο {eisodos}")
     ifc_bytes = Path(ifc).read_bytes()
     provlimata: list[dict[str, Any]] = []
-    apo = arthroseis_ifc(ifcopenshell.open(str(ifc)), provlimata, fyllo)
+    apo = arthroseis_ifc(ifcopenshell.open(str(ifc)), provlimata, fyllo, klironomia)
     exodos.mkdir(parents=True, exist_ok=True)
     grammena: list[Path] = []
     nea: dict[str, tuple[int, str]] = {}

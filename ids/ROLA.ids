@@ -3,7 +3,7 @@
     <info>
         <title>ROLA — ρολά κατά IFC4: IfcShadingDevice SHUTTER με μέρη, άρθρωση μόνο στην κουρτίνα (ΚΙΝ-05, #428)</title>
         <version>1.0</version>
-        <description>Γενικό, χωρίς δεδομένα έργου. Ρολό = IfcShadingDevice PredefinedType SHUTTER (ISO 16739-1) με τα μέρη του (κουρτίνα, κουτί, οδηγοί, άξονας) μέσω IfcRelAggregates· ο ρόλος του μέρους στο ObjectType (USERDEFINED). R01: τυπικό Pset_ShadingDeviceCommon στο ρολό. R02: η κουρτίνα έχει PAGONIS_Arthrosi με JointType ROLL. R03: κουτί, οδηγοί και άξονας χωρίς PAGONIS_Arthrosi. Το «μία φορά» (όχι σε κάθε φυλλαράκι) δεν εκφράζεται σε IDS 1.0· το ελέγχει το τεστ του rola-arthrosi. Αλλαγή μόνο με PR.</description>
+        <description>Γενικό, χωρίς δεδομένα έργου. Ρολό = IfcShadingDevice PredefinedType SHUTTER (ISO 16739-1) με τα μέρη του (κουρτίνα, κουτί, οδηγοί, άξονας) μέσω IfcRelAggregates· ο ρόλος του μέρους στο ObjectType (USERDEFINED). R01: τυπικό Pset_ShadingDeviceCommon στο ρολό. R02: η κουρτίνα έχει PAGONIS_Arthrosi με JointType ROLL. R03: κουτί, οδηγοί, άξονας και τυλιγμένο ρολό χωρίς PAGONIS_Arthrosi. R04: όταν η κουρτίνα είναι κόμβος (IfcShadingDevice USERDEFINED, ObjectType ΚΟΥΡΤΙΝΑ) με φυλλαράκια, τα φυλλαράκια (ObjectType ΦΥΛΛΑΡΑΚΙ) δεν έχουν PAGONIS_Arthrosi: η άρθρωση γράφεται μία φορά, στον κόμβο. Σύμβαση: γονέας → ρολό → κουρτίνα → φυλλαράκια. Αλλαγή μόνο με PR.</description>
         <date>2026-12-24</date>
         <purpose>μηχανισμός κίνησης (ΚΙΝ-05) και διεθνή πρότυπα για τα ρολά</purpose>
     </info>
@@ -92,7 +92,7 @@
                 </property>
             </requirements>
         </specification>
-        <specification name="R03 Κουτί, οδηγοί, άξονας: χωρίς άρθρωση" ifcVersion="IFC4 IFC4X3_ADD2" description="Τα ακίνητα μέρη του ρολού (ObjectType ΚΟΥΤΙ / ΟΔΗΓΟΣ / ΑΞΟΝΑΣ μέσα σε IfcShadingDevice SHUTTER) δεν έχουν PAGONIS_Arthrosi: η άρθρωση γράφεται μία φορά, στην κουρτίνα (#428)">
+        <specification name="R03 Κουτί, οδηγοί, άξονας, τυλιγμένο ρολό: χωρίς άρθρωση" ifcVersion="IFC4 IFC4X3_ADD2" description="Τα ακίνητα μέρη του ρολού (ObjectType ΚΟΥΤΙ / ΟΔΗΓΟΣ / ΑΞΟΝΑΣ / ΡΟΛΟ μέσα σε IfcShadingDevice SHUTTER) δεν έχουν PAGONIS_Arthrosi: η άρθρωση γράφεται μία φορά, στην κουρτίνα (#428)">
             <applicability minOccurs="0" maxOccurs="unbounded">
                 <partOf relation="IFCRELAGGREGATES">
                     <entity>
@@ -113,12 +113,45 @@
                             <xs:enumeration value="ΚΟΥΤΙ" />
                             <xs:enumeration value="ΟΔΗΓΟΣ" />
                             <xs:enumeration value="ΑΞΟΝΑΣ" />
+                            <xs:enumeration value="ΡΟΛΟ" />
                         </xs:restriction>
                     </value>
                 </attribute>
             </applicability>
             <requirements>
                 <property cardinality="prohibited" instructions="καμία άρθρωση στα ακίνητα μέρη">
+                    <propertySet>
+                        <simpleValue>PAGONIS_Arthrosi</simpleValue>
+                    </propertySet>
+                    <baseName>
+                        <simpleValue>JointType</simpleValue>
+                    </baseName>
+                </property>
+            </requirements>
+        </specification>
+        <specification name="R04 Φυλλαράκια: χωρίς άρθρωση" ifcVersion="IFC4 IFC4X3_ADD2" description="Μέρος με ObjectType ΦΥΛΛΑΡΑΚΙ μέσα στον κόμβο κουρτίνας (IfcShadingDevice USERDEFINED με ObjectType ΚΟΥΡΤΙΝΑ· στο IDS το predefinedType USERDEFINED συγκρίνεται με το ObjectType) δεν έχει PAGONIS_Arthrosi: η άρθρωση μία φορά, στον κόμβο (#428)">
+            <applicability minOccurs="0" maxOccurs="unbounded">
+                <partOf relation="IFCRELAGGREGATES">
+                    <entity>
+                        <name>
+                            <simpleValue>IFCSHADINGDEVICE</simpleValue>
+                        </name>
+                        <predefinedType>
+                            <simpleValue>ΚΟΥΡΤΙΝΑ</simpleValue>
+                        </predefinedType>
+                    </entity>
+                </partOf>
+                <attribute>
+                    <name>
+                        <simpleValue>ObjectType</simpleValue>
+                    </name>
+                    <value>
+                        <simpleValue>ΦΥΛΛΑΡΑΚΙ</simpleValue>
+                    </value>
+                </attribute>
+            </applicability>
+            <requirements>
+                <property cardinality="prohibited" instructions="η άρθρωση μόνο στον κόμβο κουρτίνας, όχι σε κάθε φυλλαράκι">
                     <propertySet>
                         <simpleValue>PAGONIS_Arthrosi</simpleValue>
                     </propertySet>

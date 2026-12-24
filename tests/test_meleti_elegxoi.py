@@ -326,8 +326,41 @@ def test_ragues_syromenwn() -> None:
     # στον τοίχο x = 0 χωρίς ζώνη: μπροστά προς το κέντρο του χώρου, ακμή x = 60, κατακόρυφη
     (r,) = elegxoi.elegxe(_d(room, [_kouti("ΝΤΟΥΛΑΠΑ_ΕΙΣΟΔΟΥ", "Υ", 0, 50, 60, 250, (0, 220))])).ragues
     assert r["phi"] == 90.0 and {p[0] for p in r["fr"]} == {60.0}
+    # #458: γωνία μακρόστενου χώρου χωρίς ζώνη ⇒ η μακριά ακμή y = 60 (όχι η στενή x = 200)
+    stenos = [_r("Σ", "ΔΙΑΔΡΟΜΟΣ", 0, 0, 600, 200)]
+    (r,) = elegxoi.elegxe(_d(stenos, [_kouti("ΝΤΟΥΛΑΠΑ_ΣΥΡΟΜΕΝΗ", "Σ", 0, 0, 200, 60, (0, 240))])).ragues
+    assert r["phi"] == 0.0 and {p[1] for p in r["fr"]} == {60.0} and sorted(p[0] for p in r["fr"]) == [0.0, 200.0]
+    # #458: βαθιά ντουλάπα στον τοίχο y = 0, κοντά στον απέναντι τοίχο ⇒ η ακμή y = 150
+    (r,) = elegxoi.elegxe(_d(stenos, [_kouti("ΝΤΟΥΛΑΠΑ_ΣΥΡΟΜΕΝΗ", "Σ", 200, 0, 400, 150, (0, 240))])).ragues
+    assert r["phi"] == 0.0 and {p[1] for p in r["fr"]} == {150.0}
     # ανοιγόμενη: καμία ράγα
     assert elegxoi.elegxe(_d(room, [_kouti("ΝΤΟΥΛΑΠΑ_ΑΝΟΙΓΟΜΕΝΗ", "Υ", 100, 0, 300, 60)])).ragues == []
+
+
+@pytest.mark.parametrize(
+    "p",
+    [
+        [[0, 0], [100, 0], [100, 100], [0, 100]],  # αριστερόστροφα από (0, 0)
+        [[100, 0], [100, 100], [0, 100], [0, 0]],  # αριστερόστροφα από (100, 0)
+        [[0, 0], [0, 100], [100, 100], [100, 0]],  # δεξιόστροφα από (0, 0)
+        [[100, 100], [100, 0], [0, 0], [0, 100]],  # δεξιόστροφα από (100, 100)
+    ],
+)
+def test_ragua_tetragwno_se_gwnia(p: list[list[float]]) -> None:
+    """#458: τετράγωνο σε γωνία ⇒ ίσα μήκη, μπροστά η ακμή πιο κοντά στο κέντρο του χώρου (x = 100), όποια η σειρά."""
+    stenos = [_r("Σ", "ΔΙΑΔΡΟΜΟΣ", 0, 0, 600, 200)]
+    e = {"n": "ΝΤΟΥΛΑΠΑ_ΣΥΡΟΜΕΝΗ", "xwros": "Σ", "p": p, "y0": 0, "y1": 240}
+    (r,) = elegxoi.elegxe(_d(stenos, [e])).ragues
+    assert r["phi"] == 90.0 and {q[0] for q in r["fr"]} == {100.0}
+
+
+@pytest.mark.parametrize(("keno", "phi"), [(1.0, 0.0), (1.5, 90.0)])
+def test_ragua_anoxi_epafis(keno: float, phi: float) -> None:
+    """#458: ``anoxi_epafis_toixou_cm`` = 1: κενό 1 εκ. ακουμπά (μακριά ακμή y), 1,5 εκ. όχι (προς το κέντρο, x)."""
+    stenos = [_r("Σ", "ΔΙΑΔΡΟΜΟΣ", 0, 0, 600, 200)]
+    k = _kouti("ΝΤΟΥΛΑΠΑ_ΣΥΡΟΜΕΝΗ", "Σ", keno, keno, 200 + keno, 60 + keno, (0, 240))
+    (r,) = elegxoi.elegxe(_d(stenos, [k])).ragues
+    assert r["phi"] == phi
 
 
 def test_ragues_xwris_diplasiasmo_kai_parametros(tmp_path: Path) -> None:

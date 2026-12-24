@@ -37,7 +37,7 @@ Refs YorgosPag/pagonis-elegxoi#454. Βήμα 2 της σειράς: πριν α�
 | diadromh | comps | Γ | 273, 433 | έλεγχος 6b (διάβρωση με `elaxisto_platos_diadromhs_cm`) |
 | anoigmata | OPEN, 1023–1044 | Γ | 288, 392, 522 | IfcDoor / IfcWindow + IfcOpeningElement (φάση 1) |
 | portes_syskeywn | ADOORS | Γ | 289 | **κανόνας**: πεδίο `porta` στο `stasi` |
-| fylla_ntoulapas, ragues | WLEAF, WRAIL | Γ | 290 / — | **κανόνας**: `platos_fyllou_ntoulapas_cm`, ΝΤΟΥΛΑΠΑ_ΣΥΡΟΜΕΝΗ / _ΑΝΟΙΓΟΜΕΝΗ |
+| fylla_ntoulapas, ragues | WLEAF, WRAIL | Γ | 290 / — | **κανόνας**: `platos_fyllou_ntoulapas_cm`, `anoxi_epafis_toixou_cm` (πλευρά της ράγας χωρίς ζώνη), ΝΤΟΥΛΑΠΑ_ΣΥΡΟΜΕΝΗ / _ΑΝΟΙΓΟΜΕΝΗ |
 | metopes, metopes_elegxos | _met 182–237, 273–283 | Γ+Κ | 240, 295, 398, 634 | πίνακας τύπος επίπλου → μέτωπα (§3) |
 | symvola | REC 331–449 | **Α** | 308–334, 565, 688 | **κανόνας**: `hm` (§2) |
 | krisimes | CRIT 495–505 | Α+Γ | 756 | **κανόνας**: `krisimes_apostaseis` ανά ζεύγος |
@@ -87,7 +87,7 @@ Refs YorgosPag/pagonis-elegxoi#454. Βήμα 2 της σειράς: πριν α�
 | 3 | κουτί × ζώνη άλλου επίπλου | ΣΥΓΚΡΟΥΣΗ (χωνευτή ντουζιέρα → ΠΡΟΣΟΧΗ) | `eksaireseis_zwnhs`, `ypsos_anw_epiplwn_cm` |
 | 4 | τόξο φύλλου × κουτί / ζώνη | ΣΥΓΚΡΟΥΣΗ / ΠΡΟΣΟΧΗ | `anoxi_zwnhs_sto_toxo_cm2` |
 | 5 | απόσταση από το πλαίσιο πόρτας | ΠΡΟΣΟΧΗ | `apostasi_apo_plaisio_portas_cm`, `…_syromenh_mpalkonoporta_cm` |
-| 5b | φύλλα / ράγες ντουλάπας | ΣΥΓΚΡΟΥΣΗ | `platos_fyllou_ntoulapas_cm` |
+| 5b | φύλλα / ράγες ντουλάπας | ΣΥΓΚΡΟΥΣΗ | `platos_fyllou_ntoulapas_cm`, `anoxi_epafis_toixou_cm` |
 | 5c | πόρτες συσκευών | ΣΥΓΚΡΟΥΣΗ | `porta` στο `stasi` |
 | — | τρίγωνο κουζίνας | ΠΡΟΣΟΧΗ | `trigono_kouzinas_max_cm` |
 | 6b | διαδρομές από την είσοδο | ΣΥΓΚΡΟΥΣΗ / ΠΡΟΣΟΧΗ | `elaxisto_platos_diadromhs_cm`, `anoxi_shmeiou_diadromhs_cm`, `diadromes` |

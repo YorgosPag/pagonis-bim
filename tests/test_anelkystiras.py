@@ -52,7 +52,7 @@ def _fyllo(f: Any, ctx: Any, porta: Any, metatopisi_y: float) -> None:
     porta.Representation.Representations[0].Items = (*porta.Representation.Representations[0].Items, deftero)
 
 
-def ftiaxe(diadromi: Path, vathos: float = 1.6) -> Path:
+def ftiaxe(diadromi: Path, vathos: float = 1.6, esoxi: float = 0.0) -> Path:
     """Φρεάτιο καθαρό 1,5 (Y) × `vathos` (X), τοίχοι 0,2· θύρες στη δυτική πλευρά (−X), πλάτος 1,0, ύψος 2,15·
     στάσεις 0,1 / 3,1 / 6,1 (όροφοι 0 / 3 / 6, RF 9) με πλάκα πλατύσκαλου· τοιχείο πλατύσκαλου με το πρόθεμα του
     φρεατίου (το κέντρο του κουτιού πέφτει στον τοίχο της θύρας)· δάπεδο pit στο −1,0· πλάκα φρεατίου 9,7–10,0."""
@@ -89,6 +89,8 @@ def ftiaxe(diadromi: Path, vathos: float = 1.6) -> Path:
         porta.OverallWidth, porta.OverallHeight = (1000.0, 2150.0) if i < 2 else (None, None)
         _kouti(f, ctx, "IfcWall", f"ΑΝΕΛΚΥΣΤΗΡΑΣ_ΠΡΕΚΙ_{i}", (-0.2, 0.25, s + 2.15, 0.0, 1.25, s + 3.0))
         _kouti(f, ctx, "IfcSlab", f"ΠΛΑΚΑ_ΠΛΑΤΥΣΚΑΛΟΥ_{i}", (-2.0 - X, -0.2, s - 0.3, -0.2, 1.7, s))
+    if esoxi:  # εσοχή `esoxi` (m) στον απέναντι τοίχο μόνο στο ύψος της στάσης 01: το D αλλάζει ανά στάση (#440)
+        _kouti(f, ctx, "IfcWall", "ΑΝΕΛΚΥΣΤΗΡΑΣ_ΕΣΟΧΗ", (X - esoxi, 0.0, 3.5, X, 1.5, 6.0))
     _kouti(f, ctx, "IfcSlab", "ΠΙΤ", (-0.2, -0.2, -1.3, X + 0.2, 1.7, -1.0))
     _kouti(f, ctx, "IfcSlab", "ΠΛΑΚΑ_ΦΡΕΑΤΙΟΥ", (-0.2, -0.2, 9.7, X + 0.2, 1.7, pano))
     f.write(str(diadromi))
@@ -187,6 +189,34 @@ def test_epilogi_kanenas_en81_xora(ifc_16: Path) -> None:
     assert any("χωρίς EN 81-70" in e for e in ap.evrimata)
 
 
+@pytest.mark.parametrize(("esoxi", "evrima"), [(0.0, False), (0.04, False), (0.06, True)])
+def test_anoxi_D_ana_stasi(tmp_path: Path, esoxi: float, evrima: bool) -> None:
+    """#440 (β): το D μετριέται ανά στάση· διαφορά πάνω από `anoxi_D_mm` (50) ⇒ εύρημα προσοχής, που δεν αλλάζει
+    την επιλογή (ίδιοι τύποι χωρούν με και χωρίς τον έλεγχο)."""
+    fr = _metrisi(ftiaxe(tmp_path / "e.ifc", 1.65, esoxi))
+    assert fr.D_ana_stasi_mm == pytest.approx([1650, 1650 - esoxi * 1000, 1650], abs=1)
+    pa = parametroi()
+    assert pa["anoxi_D_mm"] == 50
+    ts = typoi(fortose(), 1.0, 2100)
+    me = epilogi(fr, ts, ANAFORA, 3800, None, pa["anoxi_D_mm"])
+    xoris = epilogi(fr, ts, ANAFORA, 3800)
+    assert any("ανοχή" in e for e in me.evrimata) is evrima
+    assert (me.xorane, me.proepilogi) == (xoris.xorane, xoris.proepilogi)
+
+
+@pytest.mark.parametrize(("pit", "evrima"), [(None, False), (899.0, True), (900.0, False), (1100.0, False)])
+def test_pit_min_prosoxi(pit: float | None, evrima: bool) -> None:
+    """#440 (α): pit κάτω από `pit_min_mm` (900, χωρίς πηγή) ⇒ εύρημα προσοχής, όχι σφάλμα· χωρίς pit το εύρημα
+    είναι ήδη το «λείπουν mm (pit)» ανά τύπο."""
+    from pagonis_bim.anelkystiras.epilogi import prosoxi
+
+    pa = parametroi()
+    assert pa["pit_min_mm"] == 900
+    ev = prosoxi(_freatio(pit_mm=pit), pa["pit_min_mm"], pa["anoxi_D_mm"])
+    assert any("pit_min_mm" in e for e in ev) is evrima
+    assert prosoxi(_freatio(pit_mm=pit), None, None) == []
+
+
 def test_epilogi_proepilogi_megalyteros_en81(ifc_165: Path) -> None:
     ap = epilogi(_metrisi(ifc_165), typoi(fortose(), 1.0, 2100), ANAFORA, 3800)
     assert ap.proepilogi == ANAFORA
@@ -244,6 +274,8 @@ def test_entoli(ifc_165: Path, ifc_16: Path, tmp_path: Path, capsys: pytest.Capt
     assert anelkystiras_freatio.trexe(_orismata(ifc_165, out)) == 0
     d = json.loads(out.read_text(encoding="utf-8"))
     assert d["epilogi"]["proepilogi"] == ANAFORA and len(d["ifc_sha256"]) == 64
+    assert (d["pit_min_mm"], d["anoxi_D_mm"]) == (900, 50)
+    assert d["freatio"]["D_ana_stasi_mm"] == pytest.approx([1650] * 3, abs=1)
     out2 = tmp_path / "b.json"
     anelkystiras_freatio.trexe(_orismata(ifc_165, out2))
     assert out.read_bytes() == out2.read_bytes()

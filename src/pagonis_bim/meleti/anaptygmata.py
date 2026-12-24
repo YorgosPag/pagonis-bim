@@ -60,7 +60,7 @@ class Simadia(Metopa):
 
     def __init__(self, d: Mapping[str, Any], kan: Mapping[str, Any], ana_metro: float = 100.0) -> None:
         super().__init__(d, kan, ana_metro)
-        self.kat = {str(r["name"]): str(r.get("katigoria", "")) for r in d.get("rooms", []) if r.get("p")}
+        self.kat = {k: str(r.get("katigoria", "")) for k, r in self.xwroi.room.items()}
         self.anoigmata = list(d.get("anoigmata", []))
         self.sa = Anaptygmata()
 
@@ -110,7 +110,9 @@ class Simadia(Metopa):
 
     def elev(self) -> None:
         syntomo = dict(self.t("anaptygmata", "syntomografies"))
-        onomata = {x: str(syntomo.get(self.kat.get(x, "")) or (self.kat.get(x) or x)[:2].upper()) for x in self.rooms}
+        onomata = {
+            x: str(syntomo.get(self.kat.get(x, "")) or (self.kat.get(x) or self.on(x))[:2].upper()) for x in self.rooms
+        }
         plithos: dict[str, int] = {}
         for lab in onomata.values():
             plithos[lab] = plithos.get(lab, 0) + 1
@@ -127,8 +129,8 @@ class Simadia(Metopa):
             if not ok:
                 self.evrima(
                     "anaptygma",
-                    f"{xwros}: κανένα ελεύθερο σημείο για το σημάδι αναπτύγματος {lab} (στο κέντρο του χώρου)",
-                    [xwros],
+                    f"{self.on(xwros)}: κανένα ελεύθερο σημείο για το σημάδι αναπτύγματος {lab} (στο κέντρο του χώρου)",
+                    [self.on(xwros)],
                     [Point(p).buffer(self.cm(10.0))],
                 )
             self.sa.elev.append(
@@ -137,7 +139,7 @@ class Simadia(Metopa):
                     "x": _r(p[0]),
                     "z": _r(p[1]),
                     "lab": lab,
-                    "xwros": xwros,
+                    "xwros": self.on(xwros),
                     "opseis": self.opseis(q),
                     "protasi": self.endeixi,
                 }
@@ -170,7 +172,7 @@ class Simadia(Metopa):
                     "z": _r(p[1]),
                     "lab": f"{kod}\n{diast}" if kod else diast,
                     "code": kod,
-                    "xwros": xwros,
+                    "xwros": self.on(xwros) if xwros else "",
                     "protasi": self.endeixi,
                 }
             )

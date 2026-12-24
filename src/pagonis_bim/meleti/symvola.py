@@ -20,9 +20,11 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from shapely.geometry import LineString, Point, Polygon
+from shapely.geometry.base import BaseGeometry
 
 from . import kanones as kn
 from .topothetisi import _ypsos
+from .xwroi import Xwroi, polygono
 
 Simeio = tuple[float, float]
 Thesi = tuple[Simeio, Simeio, str, LineString]
@@ -44,6 +46,11 @@ class Plati:
     u: Simeio
     n: Simeio
     vathos: float
+
+
+def _kl(r: Mapping[str, Any]) -> str:
+    """Ο κωδικός του χώρου (``Xwroi``)· χωρίς αυτόν, το όνομα."""
+    return str(r.get("_kleidi") or r["name"])
 
 
 def _r(v: float) -> float:
@@ -227,13 +234,13 @@ class Ilektrologos:
                     self._prosoxh(str(r["name"]), f"ο διακόπτης της πόρτας {onoma_an} δεν βρίσκει ελεύθερο τοίχο")
                     continue
                 p, n = thesi
-                if any(math.dist(p, t[0]) < 1e-6 for t in theseis.get(str(rs["name"]), [])):
+                if any(math.dist(p, t[0]) < 1e-6 for t in theseis.get(_kl(rs), [])):
                     p = self.dipla(p, n, qs, g)
                 s = {"t": "switch", "x": _r(p[0]), "z": _r(p[1]), "ang": _gwnia(n)}
                 if rs is not r:
                     s["gia"] = str(r["name"])
                 self._vale(str(rs["name"]), onoma_an, s, ypsos)
-                theseis.setdefault(str(rs["name"]), []).append((p, n, onoma_an, g))
+                theseis.setdefault(_kl(rs), []).append((p, n, onoma_an, g))
         return theseis
 
     def _thesi_diakopti(
@@ -289,7 +296,7 @@ class Ilektrologos:
             xwros = next((str(r["name"]) for r, _ in rooms if r.get("katigoria") == "ΚΥΚΛΟΦΟΡΙΑ"), "ακίνητο")
             self._prosoxh(xwros, f"ο πίνακας (ΗΠ) και οι συλλέκτες δεν έχουν θέση: λείπει το {onoma}")
             return
-        q = next((q for r, q in rooms if str(r["name"]) == ntoulapi["xwros"]), None)
+        q = next((q for r, q in rooms if _kl(r) == ntoulapi.get("_kleidi", ntoulapi["xwros"])), None)
         if q is None:
             return
         g = Polygon(ntoulapi["p"])
@@ -364,7 +371,7 @@ class Ilektrologos:
         ] + [Polygon(e["p"]) for e in epipla if float(e.get("y1", 0)) > kato]
         vale_kati = False
         for r, q in rooms:
-            dika = [e for e in epipla if e["xwros"] == r["name"]]
+            dika = [e for e in epipla if e.get("_kleidi", e["xwros"]) == _kl(r)]
             stoxos = next((e for s in stoxoi for e in dika if str(e["n"]).startswith(s)), None)
             if stoxos is None:
                 continue
@@ -457,7 +464,7 @@ class Ilektrologos:
         ak = str(self.th("anixneftis_kapnou"))
         for r, q in rooms:
             onoma, katig = str(r["name"]), str(r.get("katigoria"))
-            dikoi = diakoptes.get(onoma, [])
+            dikoi = diakoptes.get(_kl(r), [])
             if katig in thermo:
                 if dikoi:
                     p, n, an, g = dikoi[0]
@@ -503,24 +510,31 @@ def symvola(d: Mapping[str, Any], kan: Mapping[str, Any] | None = None, ana_metr
     il = Ilektrologos(kan if kan is not None else kn.diavase(), ana_metro)
     typoi: Mapping[str, Any] = il.kan["typoi"]
     anoigmata = list(d.get("anoigmata", []))
+    # δύο χώροι με ίδιο όνομα μένουν χωριστοί: κλειδί ο κωδικός του χώρου (#444)· η έξοδος γράφει το όνομα
+    xw: Xwroi[BaseGeometry] = Xwroi(
+        d.get("rooms", []), lambda p: Polygon([tuple(v) for v in p]).buffer(0) if p else None
+    )
     rooms = []
-    for r in d.get("rooms", []):
-        q = Polygon([tuple(p) for p in r["p"]]).buffer(0)
+    for kl, r in xw.room.items():
+        q = xw.q[kl]
         parathyro = any(
             len(a.get("line") or []) == 4
             and str(a.get("typos", "")).upper().startswith("ΠΑΡΑΘ")
             and LineString([(a["line"][0], a["line"][1]), (a["line"][2], a["line"][3])]).distance(q) <= il.cm(30.0)
             for a in anoigmata
         )
-        rooms.append(({**r, "_parathyro": parathyro}, q))
+        rooms.append(({**r, "_parathyro": parathyro, "_kleidi": kl}, q))
     me_kanones = [(r, q) for r, q in rooms if str(r.get("katigoria") or "") in typoi]
-    epipla = list(d.get("epipla", []))
+    epipla: list[Mapping[str, Any]] = [
+        {**e, "_kleidi": xw.kleidi(e.get("xwros"), polygono(e.get("p")))} for e in d.get("epipla", [])
+    ]
     psila = [
         Polygon(e["p"]) for e in epipla if float(e.get("y0", 0)) < float(il.ypsos("diakoptis")) < float(e.get("y1", 0))
     ]
     for r, q in me_kanones:
-        il.fwtistiko(r, q, [e for e in epipla if e["xwros"] == r["name"]])
-        il.epipla(q, str(r["name"]), [e for e in epipla if e["xwros"] == r["name"]])
+        dika = [e for e in epipla if e["_kleidi"] == r["_kleidi"]]
+        il.fwtistiko(r, q, dika)
+        il.epipla(q, str(r["name"]), dika)
     diakoptes = il.diakoptes(me_kanones, anoigmata, psila)
     il.asfaleia(me_kanones, diakoptes, _eisodoi(me_kanones, anoigmata, il.cm(30.0)))
     if me_kanones:

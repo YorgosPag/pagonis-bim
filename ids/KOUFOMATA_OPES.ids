@@ -1,9 +1,9 @@
 <?xml version='1.0' encoding='utf-8'?>
 <ids xmlns="http://standards.buildingsmart.org/IDS" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://standards.buildingsmart.org/IDS http://standards.buildingsmart.org/IDS/1.0/ids.xsd">
     <info>
-        <title>KOLEVO — κουφώματα μέσα σε οπή τοίχου ή πλάκας (ΚΟΥΦ-ΟΠΗ-01, #357)</title>
+        <title>Κουφώματα μέσα σε οπή τοίχου ή πλάκας (ΚΟΥΦ-ΟΠΗ-01, #357)</title>
         <version>1.0</version>
-        <description>Κάθε πόρτα και κάθε παράθυρο γεμίζει μια οπή (IfcRelFillsElement) που κόβει φορέα (IfcRelVoidsElement), όπως ο κανόνας «Door/Window must fill an opening». Τα όρια και οι οπές χωρίς φορέα ελέγχονται με την εντολή koufomata-opes. Το IDS 1.0 δεν έχει άρνηση/εξαίρεση στην applicability (το partOf εκεί δεν έχει cardinality, μόνο στα requirements) — γι' αυτό πόρτα/παράθυρο που είναι μέρος άλλου κουφώματος (IfcRelAggregates) δεν εξαιρείται εδώ όπως στο koufomata-opes· η εντολή είναι η πηγή αλήθειας για αυτή την περίπτωση. Αλλαγή μόνο με PR.</description>
+        <description>Κάθε πόρτα και κάθε παράθυρο γεμίζει μια οπή (IfcRelFillsElement) που κόβει φορέα (IfcRelVoidsElement), όπως ο κανόνας «Door/Window must fill an opening». Τα όρια και οι οπές χωρίς φορέα ελέγχονται με την εντολή koufomata-opes. Η λίστα φορέων (IFCWALL, IFCSLAB, IFCROOF, IFCCOVERING, IFCMEMBER) είναι η ίδια με την παράμετρο FOREIS της εντολής· το τεστ ελέγχει ότι συμφωνούν. Το IDS 1.0 δεν έχει άρνηση/εξαίρεση στην applicability (το partOf εκεί δεν έχει cardinality, μόνο στα requirements) — γι' αυτό πόρτα/παράθυρο που είναι μέρος άλλου κουφώματος (IfcRelAggregates) δεν εξαιρείται εδώ όπως στο koufomata-opes· η εντολή είναι η πηγή αλήθειας για αυτή την περίπτωση. Αλλαγή μόνο με PR.</description>
         <date>2026-12-24</date>
         <purpose>σύνδεση κουφώματος ↔ οπής ↔ τοίχου για τον elegxoi, το 3D και τον πίνακα κουφωμάτων</purpose>
     </info>

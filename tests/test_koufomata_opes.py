@@ -1,4 +1,5 @@
-"""ΚΟΥΦ-ΟΠΗ-01 (#357): κούφωμα ↔ οπή ↔ φορέας σε συνθετικό IFC (σωστό, χωρίς fills, χωρίς voids, εκτός ορίων)."""
+"""ΚΟΥΦ-ΟΠΗ-01/02 (#357, #364): κούφωμα ↔ οπή ↔ φορέας σε συνθετικό IFC (σωστό, χωρίς fills, χωρίς voids, εκτός ορίων,
+τοίχος σε γωνία, ορφανές οπές, φορέας εκτός λίστας)."""
 
 from __future__ import annotations
 
@@ -16,25 +17,32 @@ import ifcopenshell.api.project
 import ifcopenshell.api.root
 import ifcopenshell.api.spatial
 import ifcopenshell.api.unit
+import ifcopenshell.geom
 import numpy as np
 import pytest
 from ifctester import ids as ifcopenshell_ids
 
 from pagonis_bim.entoles import koufomata_opes as entoli
 from pagonis_bim.ids.elegxos import elegxos as ids_elegxos
-from pagonis_bim.koufomata.opes import ARXEIO, elegxos, syndesi, yperbasi_xil
+from pagonis_bim.koufomata.opes import ARXEIO, FOREIS, elegxos, orio, syndesi, yperbasi_xil
 
 RIZA = Path(__file__).resolve().parents[1]
 IDS = RIZA / "ids" / "KOUFOMATA_OPES.ids"
 
 
-def ftiaxe(diadromi: Path) -> dict[str, str]:
+def ftiaxe(diadromi: Path, gonia: float = 0.0, orfanes: bool = False) -> dict[str, str]:
     """Τοίχος 6 × 0.2 × 3 μ. με έξι οπές:
     Π1 σωστή πόρτα· Π2 πόρτα 3 εκ. φαρδύτερη από την οπή (εκτός ορίων)· Π3 πόρτα χωρίς οπή·
     οπή Ο4 χωρίς κούφωμα· οπή Ο5 με παράθυρο-σύνολο (χωρίς δική του γεωμετρία, μέρη μέσα στην οπή) χωρίς φορέα·
     Π6 πόρτα που βγαίνει 2 εκ. στον άξονα βάθους (πάχος τοίχου, #364) — εντός ορίων από προεπιλογή, εκτός μόνο
     με `elegxos_vathous=True`.
+    `gonia`: όλο το κτίριο στρέφεται τόσες μοίρες γύρω από τον z (τοίχος λοξός ως προς τους άξονες του κόσμου).
+    `orfanes`: επιπλέον υποστύλωμα Κ7 με οπή Ο7 και πόρτα Π7 (φορέας εκτός λίστας)· ορφανή οπή Ο8 (χωρίς φορέα, χωρίς
+    κούφωμα)· οπή Ο9 χωρίς φορέα που τη γεμίζει IfcBuildingElementProxy (όχι κούφωμα).
     """
+    th = np.radians(gonia)
+    strofi = np.eye(4)
+    strofi[:2, :2] = [[np.cos(th), -np.sin(th)], [np.sin(th), np.cos(th)]]
     f = ifcopenshell.api.project.create_file(version="IFC4X3")
     ergo = ifcopenshell.api.root.create_entity(f, ifc_class="IfcProject", name="ΚΟΥΦ-ΟΠΗ")
     ifcopenshell.api.unit.assign_unit(f, length={"is_metric": True, "raw": "MILLIMETERS"})
@@ -55,7 +63,7 @@ def ftiaxe(diadromi: Path) -> dict[str, str]:
             ifcopenshell.api.geometry.assign_representation(f, product=e, representation=rep)
             m = np.eye(4)
             m[:3, 3] = (x, y, z)
-            ifcopenshell.api.geometry.edit_object_placement(f, product=e, matrix=m)
+            ifcopenshell.api.geometry.edit_object_placement(f, product=e, matrix=strofi @ m)
         return e
 
     toixos = stoixeio("IfcWall", "Τ1", (0.0, 0.0, 0.0, 6.0, 0.2, 3.0))
@@ -84,6 +92,17 @@ def ftiaxe(diadromi: Path) -> dict[str, str]:
     p6 = stoixeio("IfcDoor", "Π6", (1.45, -0.02, 0.0, 0.5, 0.14, 2.1))
     ifcopenshell.api.feature.add_filling(f, opening=o6, element=p6)
     g["opi6"], g["porta6"] = o6.GlobalId, p6.GlobalId
+    if orfanes:
+        k7 = stoixeio("IfcColumn", "Κ7", (7.0, 0.0, 0.0, 1.2, 0.3, 3.0))
+        o7 = stoixeio("IfcOpeningElement", "Ο7", (7.1, 0.0, 0.0, 0.9, 0.3, 2.1))
+        ifcopenshell.api.feature.add_feature(f, feature=o7, element=k7)
+        p7 = stoixeio("IfcDoor", "Π7", (7.1, 0.1, 0.0, 0.9, 0.1, 2.1))
+        ifcopenshell.api.feature.add_filling(f, opening=o7, element=p7)
+        o8 = stoixeio("IfcOpeningElement", "Ο8", (9.0, 0.0, 1.0, 0.5, 0.2, 0.5))
+        o9 = stoixeio("IfcOpeningElement", "Ο9", (10.0, 0.0, 1.0, 0.5, 0.2, 0.5))
+        x9 = stoixeio("IfcBuildingElementProxy", "ΓΕΜΙΣΜΑ_9", (10.0, 0.05, 1.0, 0.5, 0.1, 0.5))
+        ifcopenshell.api.feature.add_filling(f, opening=o9, element=x9)
+        g |= {"opi7": o7.GlobalId, "porta7": p7.GlobalId, "opi8": o8.GlobalId, "opi9": o9.GlobalId}
     f.write(str(diadromi))
     return g
 
@@ -137,9 +156,65 @@ def test_xoris_voids_kai_synolo(periptosi: tuple[Path, dict[str, str], dict[str,
         "ektos_orion": 1,
         "opes": 5,
         "opi_xoris_forea": 1,
+        "foreas_ektos_listas": 0,
         "opi_xoris_koufoma": 1,
         "lathi": 3,
     }
+
+
+def test_toixos_se_gonia(periptosi: tuple[Path, dict[str, str], dict[str, Any]], tmp_path: Path) -> None:
+    """Τοίχος στις 30°: ίδια προβλήματα και υπερβάσεις με τον παράλληλο, γιατί μετράμε στους άξονες της οπής."""
+    _, _, a = periptosi
+    ifc = tmp_path / "gonia.ifc"
+    g = ftiaxe(ifc, gonia=30.0)
+    b = elegxos(ifc)
+
+    def ana_onoma(x: dict[str, Any]) -> dict[str, tuple[list[str], float | None]]:
+        return {k["onoma"]: (k["provlimata"], k["yperbasi_xil"]) for k in x["koufomata"]}
+
+    pa, pb = ana_onoma(a), ana_onoma(b)
+    assert pa.keys() == pb.keys()
+    for onoma, (prov, yp) in pa.items():
+        assert pb[onoma][0] == prov, onoma
+        assert (pb[onoma][1] is None) == (yp is None), onoma
+        if yp is not None:
+            assert pb[onoma][1] == pytest.approx(yp, abs=0.3), onoma
+    assert b["synolo"] == a["synolo"]
+    # φρουρός: με AABB του κόσμου η Π6 (υπέρβαση μόνο στο βάθος) θα έβγαινε εκτός ορίων στις 30°
+    m: Any = ifcopenshell.open(str(ifc))
+    r = ifcopenshell.geom.settings()
+    r.set("use-world-coords", True)
+    kosmos = yperbasi_xil(orio(r, m.by_guid(g["porta6"])), orio(r, m.by_guid(g["opi6"])))  # type: ignore[arg-type]
+    assert kosmos > 5.0
+
+
+def test_orfanes_opes_kai_foreis(tmp_path: Path) -> None:
+    """Ορφανή οπή μετρά 1· οπή χωρίς φορέα με γέμισμα που δεν είναι κούφωμα μετρά 1· οπή σε υποστύλωμα μετρά 1
+    (φορέας εκτός λίστας), εκτός αν η λίστα φορέων το περιέχει."""
+    ifc = tmp_path / "orfanes.ifc"
+    g = ftiaxe(ifc, orfanes=True)
+    a = elegxos(ifc)
+    op = _kata_gid(a["opes"])
+    assert op[g["opi8"]]["provlimata"] == ["opi_xoris_forea", "opi_xoris_koufoma"]
+    assert op[g["opi9"]]["provlimata"] == ["opi_xoris_forea"]
+    assert (op[g["opi7"]]["foreas_ifc"], op[g["opi7"]]["provlimata"]) == ("IfcColumn", ["foreas_ektos_listas"])
+    assert _kata_gid(a["koufomata"])[g["porta7"]]["provlimata"] == []
+    s = a["synolo"]
+    assert (s["opi_xoris_forea"], s["foreas_ektos_listas"], s["lathi"]) == (3, 1, 3 + 3)
+    b = elegxos(ifc, foreis=(*FOREIS, "IfcColumn"))
+    assert (b["synolo"]["foreas_ektos_listas"], b["synolo"]["lathi"]) == (0, 3 + 2)
+    assert "IfcColumn" in b["parametroi"]["foreis"]
+    with pytest.raises(ValueError):
+        elegxos(ifc, foreis=())
+
+
+def test_foreis_idia_me_ids() -> None:
+    """Η προεπιλογή `FOREIS` της εντολής και η λίστα φορέων του IDS (O01, O02) είναι η ίδια."""
+    ids = ifcopenshell_ids.open(str(IDS), validate=True)
+    for spec in ids.specifications:
+        (meros,) = spec.requirements
+        assert set(meros.name.options["enumeration"]) == {x.upper() for x in FOREIS}, spec.name
+    assert "KOLEVO" not in IDS.read_text(encoding="utf-8")
 
 
 def test_elegxos_vathous(periptosi: tuple[Path, dict[str, str], dict[str, Any]]) -> None:
@@ -192,3 +267,4 @@ def test_cli(periptosi: tuple[Path, dict[str, str], dict[str, Any]], tmp_path: P
     assert entoli.trexe(p.parse_args([str(ifc), str(exo), "--force", "--afstiro"])) == 1
     assert entoli.trexe(p.parse_args([str(ifc), str(ifc.parent)])) == 2
     assert entoli.trexe(p.parse_args([str(tmp_path / "den.ifc"), str(exo), "--force"])) == 2
+    assert p.parse_args([str(ifc), str(exo), "--foreis", "IfcWall, IfcColumn"]).foreis == ("IfcWall", "IfcColumn")

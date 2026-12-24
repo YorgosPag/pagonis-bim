@@ -701,7 +701,23 @@ def _neo(f: Any, rythm: Any, toixoi: list[_Toixos], gr: dict[str, Any], anoxi: f
         "foreas": tt.e.GlobalId,
         "meri": len(palia) - 1,
         "klimaka": [round(sx, 4), round(sz, 4)],
+        **_proeidopoiiseis_goneon(palia, gid),
     }
+
+
+def _proeidopoiiseis_goneon(palia: list[Any], gid: dict[str, str]) -> dict[str, Any]:
+    """#385: `ParentGlobalId` του `PAGONIS_Arthrosi` που δεν είναι μέρος του προτύπου κρατά το παλιό GlobalId (ο
+    γονέας δεν αντιγράφεται)· το λέει η αναφορά (`proeidopoiiseis`), αντί να περνά σιωπηλά."""
+    out = []
+    for e in palia:
+        pset = _el.get_psets(e).get(PSET_ARTHROSI) or {}
+        timi = pset.get("ParentGlobalId")
+        for g in timi if isinstance(timi, (list, tuple)) else [timi] if timi is not None else []:
+            if str(g) not in gid:
+                out.append(
+                    f"{e.Name or e.GlobalId}: ParentGlobalId {g} έξω από το κούφωμα-πρότυπο· μένει το παλιό GlobalId"
+                )
+    return {"proeidopoiiseis": out} if out else {}
 
 
 def nea_koufomata(
@@ -768,6 +784,8 @@ def prosthiki(
     """Είσοδος IFC → νέα κουφώματα (λίστα) → οπές → ΝΕΟ IFC + αναφορά JSON δίπλα του. Επιστρέφει την αναφορά."""
     eisodos, exodos = Path(eisodos), Path(exodos)
     _elegxos_diadromon(eisodos, exodos, antikatastasi)
+    if not epikalypsi_preki_podia_xil >= 0:  # και NaN
+        raise ValueError(f"--epikalypsi-preki-podia-xil θέλει ≥ 0 (δόθηκε {epikalypsi_preki_podia_xil:g})")
     grammes: Any = []
     if lista is not None:
         dedomena = json.loads(Path(lista).read_text(encoding="utf-8"))

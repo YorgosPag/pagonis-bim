@@ -13,6 +13,8 @@
 * ``THIKI_DEN_XWRAEI`` (σφάλμα): η θήκη μπαίνει στην πλάκα βαθύτερα από πάχος − επικάλυψη άνω οπλισμού.
 * ``THIKI_SYGKROUSI_DOKARI`` (σφάλμα, βήμα 9): η θήκη μπαίνει μέσα σε ``IfcBeam`` περισσότερο από την ανοχή σε κάθε
   άξονα (κοινή παρειά δεν μετρά)· τα δοκάρια στο πεδίο ``dokaria``.
+* ``THYRES_ASYNDETES`` (σφάλμα, βήμα 5): ``IfcDistributionPort`` του φωτιστικού ή της θήκης χωρίς
+  ``IfcRelConnectsPorts``· οι θύρες στο πεδίο ``asyndetes_thyres``. Στοιχείο χωρίς θύρες δεν ελέγχεται.
 * ``IP_LEIPEI`` / ``IP_XAMHLO`` / ``IK_LEIPEI`` (προειδοποίηση): φωτιστικό εξωτερικού χώρου (φορέας εξώστης /
   στέγαστρο ή ``IsExternal``) χωρίς IP, με IP κάτω από IP44 (EN 60529) ή χωρίς IK (EN 62262).
 
@@ -60,12 +62,13 @@ KODIKOI = (
     "XWNEYTO_XWRIS_THIKI",
     "THIKI_DEN_XWRAEI",
     "THIKI_SYGKROUSI_DOKARI",
+    "THYRES_ASYNDETES",
     "IP_LEIPEI",
     "IP_XAMHLO",
     "IK_LEIPEI",
     "TYPOS_STIRIKSIS_LEIPEI",
 )
-_SFALMATA = frozenset(KODIKOI[:4])
+_SFALMATA = frozenset(KODIKOI[:5])
 _THIKES = ("IfcJunctionBox", "IfcDiscreteAccessory")
 _EIDOS = (("ΕΞΩΣΤ", "exostis"), ("ΣΤΕΓΑΣΤ", "stegastro"))
 _IP = re.compile(r"IP\s*([0-6X])([0-9X])", re.IGNORECASE)
@@ -181,6 +184,18 @@ def _dokaria(tk: Kouti, dokaria: list[tuple[Any, Kouti]], anoxi_m: float) -> lis
     return [d for d, dk in dokaria if (np.minimum(tk[1], dk[1]) - np.maximum(tk[0], dk[0]) > anoxi_m).all()]
 
 
+def _asyndetes(*stoixeia: Any) -> list[str]:
+    """Οι ``IfcDistributionPort`` (``IfcRelNests``) των στοιχείων χωρίς ``IfcRelConnectsPorts``, ταξινομημένες."""
+    return sorted(
+        str(t.GlobalId)
+        for s in stoixeia
+        if s is not None
+        for r in getattr(s, "IsNestedBy", ()) or ()
+        for t in r.RelatedObjects
+        if t.is_a("IfcDistributionPort") and not (t.ConnectedTo or t.ConnectedFrom)
+    )
+
+
 def _m(x: float) -> float:
     return round(float(x), 4) + 0.0
 
@@ -250,6 +265,10 @@ def _grammi(
                         f"θήκη {thiki.GlobalId} μέσα σε δοκάρι: " + ", ".join(str(d.GlobalId) for d in sygkrouseis),
                     )
                 )
+    asyndetes = _asyndetes(fot, thiki)
+    if asyndetes:
+        plithos = "1 ασύνδετη θύρα" if len(asyndetes) == 1 else f"{len(asyndetes)} ασύνδετες θύρες"
+        ev.append(("THYRES_ASYNDETES", f"{plithos} (χωρίς IfcRelConnectsPorts): " + ", ".join(asyndetes)))
     ektos = eidos in ("exostis", "stegastro") or _ektos(fot)
     if ektos:
         vip = vathmos_ip(ip)
@@ -289,6 +308,7 @@ def _grammi(
         "thiki": None if thiki is None else str(thiki.GlobalId),
         "vathos_thikis_m": None if vathos is None else _m(vathos),
         "dokaria": [str(d.GlobalId) for d in sygkrouseis],
+        "asyndetes_thyres": asyndetes,
         "ektos": ektos,
         "ip": ip,
         "ik": ik,

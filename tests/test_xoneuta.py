@@ -15,6 +15,7 @@ import ifcopenshell.api.project
 import ifcopenshell.api.pset
 import ifcopenshell.api.root
 import ifcopenshell.api.spatial
+import ifcopenshell.api.system
 import ifcopenshell.api.unit
 import pytest
 
@@ -378,3 +379,31 @@ def test_thiki_sygkrouetai_me_dokari(tmp_path: Path) -> None:
     assert a.dedomena["parametroi"]["anoxi_sygkrousis_m"] == pytest.approx(0.001)
     # με ανοχή μεγαλύτερη από την επικάλυψη (0,1 m) η σύγκρουση δεν μετρά
     assert _kodikoi(exagogi(m.grapse(tmp_path), anoxi_sygkrousis_m=0.2)) == []
+
+
+def test_asyndetes_thyres_fotistikou_kai_thikis(tmp_path: Path) -> None:
+    """#106 βήμα 5: κάθε IfcDistributionPort του φωτιστικού και της θήκης θέλει IfcRelConnectsPorts."""
+    m = Ifc()
+    plaka = m.stoixeio("IfcSlab", "ΠΛΑΚΑ_ΕΞΩΣΤΗ_1", PLAKA)
+    m.opi(plaka, OPI)
+    thiki = m.stoixeio("IfcJunctionBox", "ΘΗΚΗ_ΣΠΟΤ", OPI)
+    fot = m.stoixeio("IfcLightFixture", "ΣΠΟΤ_1_11_1", SPOT, **IP_IK, **REC)
+    sys_ = ifcopenshell.api.system
+    t_fot = sys_.add_port(m.f, element=fot)
+    t_thiki_kato = sys_.add_port(m.f, element=thiki)
+    t_thiki_pano = sys_.add_port(m.f, element=thiki)
+    a = exagogi(m.grapse(tmp_path))
+    assert _kodikoi(a) == ["THYRES_ASYNDETES"]
+    e = a.dedomena["evrimata"][0]
+    assert e["varytita"] == "sfalma"
+    anamenomenes = sorted(str(t.GlobalId) for t in (t_fot, t_thiki_kato, t_thiki_pano))
+    assert a.dedomena["fotistika"][0]["asyndetes_thyres"] == anamenomenes
+    # φωτιστικό ↔ θήκη συνδεδεμένα, η πάνω θύρα της θήκης ακόμη ασύνδετη (σωλήνας που λείπει)
+    sys_.connect_port(m.f, port1=t_fot, port2=t_thiki_kato)
+    a = exagogi(m.grapse(tmp_path))
+    assert a.dedomena["fotistika"][0]["asyndetes_thyres"] == [str(t_thiki_pano.GlobalId)]
+    assert "1 ασύνδετη" in a.dedomena["evrimata"][0]["perigrafi"]
+    agogos = m.stoixeio("IfcCableCarrierSegment", "ΣΩΛΗΝΑΣ", None)
+    sys_.connect_port(m.f, port1=t_thiki_pano, port2=sys_.add_port(m.f, element=agogos))
+    a = exagogi(m.grapse(tmp_path))
+    assert _kodikoi(a) == [] and a.dedomena["fotistika"][0]["asyndetes_thyres"] == []

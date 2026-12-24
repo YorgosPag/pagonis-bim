@@ -11,7 +11,8 @@ python -m pagonis_bim xoneuta <μοντέλο.ifc> <φάκελος εξόδου>
 - Σφάλματα: `XWNEYTO_XWRIS_ESOXH`, `XWNEYTO_XWRIS_THIKI`, `THIKI_DEN_XWRAEI` (βάθος θήκης > πάχος − επικάλυψη,
   EN 1992-1-1 §4.4.1), `THIKI_SYGKROUSI_DOKARI` (η θήκη μπαίνει μέσα σε `IfcBeam` περισσότερο από
   `--anoxi-sygkrousis-m` σε κάθε άξονα, προεπιλογή 1 mm, χωρίς πηγή· κοινή παρειά δεν μετρά· πεδίο `dokaria`,
-  βήμα 9 του #106). Προειδοποιήσεις στους εξωτερικούς χώρους: `IP_LEIPEI`, `IP_XAMHLO` (< IP44, EN 60529), `IK_LEIPEI`
+  βήμα 9 του #106), `THYRES_ASYNDETES` (`IfcDistributionPort` του φωτιστικού ή της θήκης
+  χωρίς `IfcRelConnectsPorts`· πεδίο `asyndetes_thyres`· στοιχείο χωρίς θύρες δεν ελέγχεται· βήμα 5 του #106). Προειδοποιήσεις στους εξωτερικούς χώρους: `IP_LEIPEI`, `IP_XAMHLO` (< IP44, EN 60529), `IK_LEIPEI`
   (EN 62262).
 - Γράφει `xoneuta.json` (σχήμα, sha256 της πηγής), `xoneuta.md` και `xoneuta.json.sha256` (τελευταίο). Ίδιο IFC ⇒ ίδια
   bytes. Αρνείται φάκελο κάτω από `public` και δεν αντικαθιστά αρχεία που υπάρχουν χωρίς `--force`.

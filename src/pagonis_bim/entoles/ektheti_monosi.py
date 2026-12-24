@@ -8,12 +8,12 @@
 from __future__ import annotations
 
 import argparse
-import hashlib
 import sys
 from pathlib import Path
 from typing import Any
 
 from ..keluphos.ektheti import ARXEIO, ARXEIO_MD, exagogi
+from ..keluphos.elegxos import grapse_arxeia
 
 ONOMA = "ektheti-monosi"
 PERIGRAFI = "μόνωση (EPS, XPS, πετροβάμβακας) χωρίς τελική στρώση και πίνακας εξωστών, από το IFC (ΘΠ-01)"
@@ -27,27 +27,14 @@ def parser(sub: Any) -> argparse.ArgumentParser:
     return p
 
 
-def grapse(fakelos: Path, ifc: Path, arxeia: dict[str, bytes]) -> list[Path]:
-    """Γράφει τα αρχεία και ένα ``.sha256`` για το καθένα· αρνείται «public» και το ίδιο το IFC."""
-    if "public" in {x.lower() for x in fakelos.resolve().parts}:
-        raise ValueError("ο φάκελος εξόδου δεν μπορεί να είναι μέσα σε «public»")
-    fakelos.mkdir(parents=True, exist_ok=True)
-    grammena = []
-    for onoma, periexomeno in arxeia.items():
-        p = fakelos / onoma
-        if p.resolve() == ifc.resolve():
-            raise ValueError("η αναφορά πρέπει να είναι άλλο αρχείο από το IFC (το IFC μόνο διαβάζεται)")
-        p.write_bytes(periexomeno)
-        (fakelos / f"{onoma}.sha256").write_text(f"{hashlib.sha256(periexomeno).hexdigest()}  {onoma}\n", "utf-8")
-        grammena.append(p)
-    return grammena
-
-
 def trexe(a: argparse.Namespace) -> int:
     ifc = Path(a.ifc)
     try:
+        exodos = Path(a.exodos).resolve()
+        if ifc.resolve() in (exodos / ARXEIO, exodos / ARXEIO_MD):
+            raise ValueError("η αναφορά πρέπει να είναι άλλο αρχείο από το IFC (το IFC μόνο διαβάζεται)")
         d, js, md = exagogi(ifc, a.anatheorisi)
-        grapse(Path(a.exodos), ifc, {ARXEIO: js, ARXEIO_MD: md})
+        grapse_arxeia(exodos, {ARXEIO: js, ARXEIO_MD: md}, (ARXEIO, ARXEIO_MD))
     except (OSError, ValueError) as e:
         print(f"✗ {ONOMA}: {e}", file=sys.stderr)
         return 2

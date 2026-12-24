@@ -2,16 +2,17 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 from pathlib import Path
 
 import pytest
 
 from pagonis_bim.keluphos import Stoixeio
-from pagonis_bim.keluphos.ektheti import elegxos, exagogi
+from pagonis_bim.keluphos.ektheti import einai_ylikon_monosis, elegxos, exagogi
 from test_keluphos import Orismos, _tri, ftiaxe
 
-EXOSTIS: Orismos = ("IfcSlab", "ΠΛΑΚΑ_ΕΞΩΣΤΗ_1_11", [(0, 0, 3000, 4000, 2000, 3200)], "FLOOR", None, None, "C25/30")
+EXOSTIS: Orismos = ("IfcSlab", "ΠΛΑΚΑ_ΕΞΩΣΤΗ_Α", [(0, 0, 3000, 4000, 2000, 3200)], "FLOOR", None, None, "C25/30")
 PETROVAMVAKAS: Orismos = (
     "IfcCovering",
     "ΠΕΤΡΟΒΑΜΒΑΚΑΣ_ΕΞΩΣΤΗ",
@@ -46,7 +47,7 @@ def test_gymnos_petrovamvakas_kato_apo_exosti(tmp_path: Path) -> None:
     assert e["orofos"] == "ΠΙΛΟΤΗ"
     assert e["emvado_m2"] == pytest.approx(8.0 + 1.2, abs=0.05)  # κάτω όψη + τα 4 μέτωπα των 10 εκ.
     (x,) = d["exostes"]
-    assert x["onoma"] == "ΠΛΑΚΑ_ΕΞΩΣΤΗ_1_11"
+    assert x["onoma"] == "ΠΛΑΚΑ_ΕΞΩΣΤΗ_Α"
     assert x["kato_m2"] == pytest.approx(8.0, abs=0.01)
     assert x["monosi_kato_m2"] == pytest.approx(8.0, abs=0.01)
     assert x["ektheti_monosi_m2"] == pytest.approx(8.0, abs=0.05)
@@ -108,7 +109,8 @@ def test_entoli_grafei_anafores_kai_kodikos_exodou(tmp_path: Path, capsys: pytes
     assert d["pigi_ifc"]["anatheorisi"] == "P99"
     for onoma in ("ektheti_monosi.json", "ektheti_monosi.md"):
         h = (exodos / f"{onoma}.sha256").read_text("utf-8").split()
-        assert h[1] == onoma and len(h[0]) == 64
+        assert h == [hashlib.sha256((exodos / onoma).read_bytes()).hexdigest(), onoma]
+    assert (exodos / "ektheti_monosi.md").read_text("utf-8").startswith("# Εκτεθειμένη μόνωση")
 
     ftiaxe(tmp_path, [EXOSTIS, PETROVAMVAKAS, TELIKI])
     a = kataskevi_parser().parse_args(["ektheti-monosi", str(ifc), str(exodos)])
@@ -124,3 +126,40 @@ def test_entoli_arneitai_public_kai_elleipon_ifc(tmp_path: Path, capsys: pytest.
     a = kataskevi_parser().parse_args(["ektheti-monosi", str(tmp_path / "den.ifc"), str(tmp_path / "x")])
     assert a.synartisi(a) == 2
     assert "✗ ektheti-monosi" in capsys.readouterr().err
+
+
+def test_teliki_strosi_etics_cladding_den_einai_monosi(tmp_path: Path) -> None:
+    """Τελική στρώση με όνομα ETICS / υλικό «Σοβάς θερμοπρόσοψης»: ονομάζει το σύστημα, όχι γυμνή μόνωση."""
+    etics: Orismos = (TELIKI[0], "ETICS_ΕΞΩΣΤΗ", TELIKI[2], "CLADDING", None, None, "Σοβάς θερμοπρόσοψης")
+    d, _, _ = exagogi(ftiaxe(tmp_path, [EXOSTIS, PETROVAMVAKAS, etics]))
+    assert d["synopsi"]["ektheti"] == 0
+    assert d["synopsi"]["stoixeia_monosis"] == 1
+    (x,) = d["exostes"]
+    assert x["teliki_strosi"] is True
+
+
+@pytest.mark.parametrize(
+    ("klasi", "onoma", "typos", "yliko", "anamenetai"),
+    [
+        ("IfcCovering", "ΦΥΛΛΟ", "INSULATION", None, True),
+        ("IfcCovering", "ΜΟΝΩΣΗ", "CLADDING", None, False),
+        ("IfcCovering", "ΣΟΒΑΣ", "FINISH", "EPS", False),
+        ("IfcBuildingElementProxy", "ETICS_1", None, None, False),
+        ("IfcBuildingElementProxy", "ΘΕΡΜΟΠΡΟΣΟΨΗ_2", None, None, False),
+        ("IfcBuildingElementProxy", "ΖΩΝΗ", None, "Ορυκτοβάμβακας", True),
+        ("IfcBuildingElementProxy", "ΖΩΝΗ", None, "Stone wool 100", True),
+        ("IfcBuildingElementProxy", "ΖΩΝΗ", None, "Mineral wool", True),
+        ("IfcBuildingElementProxy", "ΖΩΝΗ", None, "Διογκωμένη πολυστερίνη", True),
+        ("IfcBuildingElementProxy", "ΖΩΝΗ_XPS", None, None, True),
+        ("IfcBuildingElementProxy", "STEPS", None, None, False),
+        ("IfcBuildingElementProxy", "ΥΓΡΟΜΟΝΩΣΗ", None, None, False),
+    ],
+)
+def test_einai_ylikon_monosis(
+    tmp_path: Path, klasi: str, onoma: str, typos: str | None, yliko: str | None, anamenetai: bool
+) -> None:
+    import ifcopenshell
+
+    f = ifcopenshell.open(str(ftiaxe(tmp_path, [(klasi, onoma, [(0, 0, 0, 10, 10, 10)], typos, None, None, yliko)])))
+    (el,) = [e for e in f.by_type("IfcElement") if e.Name == onoma]
+    assert einai_ylikon_monosis(el) is anamenetai

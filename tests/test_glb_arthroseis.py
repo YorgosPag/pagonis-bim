@@ -216,3 +216,42 @@ def test_entoli_kai_apagoreusi(tmp_path: Path) -> None:
     eis = _fakelos(tmp_path, g)
     assert main(["glb-arthroseis", str(eis), str(ifc), str(tmp_path / "exo")]) == 0
     assert main(["glb-arthroseis", str(eis), str(ifc), str(eis / "ent")]) == 2
+
+
+def _ifc_gonia(monada: str | None, ano: float) -> Any:
+    """Παράθυρο με μία REVOLUTE· όριο IfcPlaneAngleMeasure στη μονάδα γωνίας του έργου (None: χωρίς PLANEANGLEUNIT)."""
+    import ifcopenshell.api.unit
+
+    f = ifcopenshell.api.project.create_file(version="IFC4X3")
+    ifcopenshell.api.run("root.create_entity", f, ifc_class="IfcProject", name="Γ")
+    ifcopenshell.api.unit.assign_unit(f, length={"is_metric": True, "raw": "METERS"})
+    if monada == "RADIAN":
+        ifcopenshell.api.unit.assign_unit(f, units=[ifcopenshell.api.unit.add_si_unit(f, unit_type="PLANEANGLEUNIT")])
+    elif monada == "DEGREE":
+        ifcopenshell.api.unit.assign_unit(f, units=[ifcopenshell.api.unit.add_conversion_based_unit(f, name="degree")])
+    par = _stoixeio(f, "IfcWindow", "Π", (0, 0, 0))
+    _arthrosi(
+        f,
+        par,
+        [
+            _mia(f, "JointType", "REVOLUTE", "IfcLabel"),
+            _lista(f, "AxisLocation", [0.0, 0.0, 0.0]),
+            _lista(f, "AxisDirection", [0.0, 0.0, 1.0]),
+            _mia(f, "LowerLimit", 0.0, "IfcPlaneAngleMeasure"),
+            _mia(f, "UpperLimit", ano, "IfcPlaneAngleMeasure"),
+        ],
+    )
+    return f, par.GlobalId
+
+
+def test_gonies_stis_moires_apo_ti_monada_tou_ergou() -> None:
+    """#365: όρια IfcPlaneAngleMeasure → μοίρες με την PLANEANGLEUNIT του έργου (RADIAN ⇒ ×180/π)."""
+    import math
+
+    from pagonis_bim.glb_arthroseis.arthroseis import arthroseis_ifc, moires_ana_monada
+
+    for monada, ano in (("RADIAN", math.pi / 2), ("DEGREE", 90.0), (None, 90.0)):
+        f, gid = _ifc_gonia(monada, ano)
+        assert math.isclose(moires_ana_monada(f), 180.0 / math.pi if monada == "RADIAN" else 1.0)
+        (a,) = arthroseis_ifc(f)[gid]["arth"]
+        assert a["LowerLimit"] == 0.0 and math.isclose(a["UpperLimit"], 90.0), (monada, a)

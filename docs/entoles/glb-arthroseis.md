@@ -12,7 +12,7 @@ python -m pagonis_bim glb-arthroseis <φάκελος GLB> <μοντέλο.ifc> <
 | `operationType` | κείμενο, π.χ. `"SINGLE_SWING_LEFT"` | πόρτα: `OperationType` του IfcDoor ή του τύπου· παράθυρο: `OperationType` του πρώτου IfcWindowPanelProperties του τύπου, αλλιώς του `Pset_WindowPanelProperties` του στοιχείου, του τύπου ή των μερών του (κατά GlobalId) |
 | `plaisio` | `{arxi, x, y, z: [x,y,z], platos?, ypsos?}` | ObjectPlacement σε κόσμο του 3D (Y πάνω), μέτρα· OverallWidth / OverallHeight |
 | `fora` | `[x, y, z]`, μοναδιαίο, οριζόντιο | μόνο στα ανοιγόμενα φύλλα (IfcMember με Name που ταιριάζει στο `--fyllo`): το +Y του ObjectPlacement του γονέα-κουφώματος (IfcRelAggregates / IfcRelNests) σε κόσμο του 3D (Y πάνω). Γράφεται μόνο όταν ο γονέας έχει τρόπο λειτουργίας με άνοιγμα γύρω από άξονα (πόρτα: `*SWING*`· παράθυρο: `SIDEHUNG*`, `TILTANDTURN*`, `TOPHUNG`, `BOTTOMHUNG`, `PIVOT*`). Αρκεί ένα μέρος του γονέα με τέτοιον τρόπο (π.χ. ένα ανοιγόμενο τζάμι σε πολύφυλλο): τότε το `fora` μπαίνει σε όλα τα ανοιγόμενα φύλλα του, γιατί το GLB δεν ξέρει ποιο τζάμι ανήκει σε ποιο φύλλο (ΚΙΝ-03, #413) |
-| `arth` | λίστα, μία εγγραφή ανά άρθρωση: `[{JointType, AxisLocation:[x,y,z], AxisDirection:[x,y,z], LowerLimit, UpperLimit, DefaultValue, Mode, ParentGlobalId?}]` | `PAGONIS_Arthrosi`· άξονες από το τοπικό σύστημα σε κόσμο του 3D (μέτρα)· όρια IfcLengthMeasure σε μέτρα, γωνίες σε μοίρες |
+| `arth` | λίστα, μία εγγραφή ανά άρθρωση: `[{JointType, AxisLocation:[x,y,z], AxisDirection:[x,y,z], LowerLimit, UpperLimit, DefaultValue, Mode, ParentGlobalId?}]` | `PAGONIS_Arthrosi`· άξονες από το τοπικό σύστημα σε κόσμο του 3D (μέτρα)· όρια IfcLengthMeasure σε μέτρα, γωνίες σε μοίρες· `Stops` (στάσεις ανελκυστήρα, ΚΙΝ-06 #435) = στάθμες Y του 3D σε μέτρα, όλη η λίστα σε κάθε άρθρωση |
 
 Το `PartitioningType` του παραθύρου και το `PredefinedType` του ρολού δεν είναι τρόπος λειτουργίας: δεν γράφονται.
 Λείπει η πηγή ⇒ το πεδίο δεν γράφεται (Κ-099, τίποτα δεν μαντεύεται). Ασυνεπές `PAGONIS_Arthrosi` (π.χ. λίστες με
@@ -43,5 +43,5 @@ viewer να ξεχωρίζει νέο από παλιό GLB. Τη φορά στ�
 JointType (REVOLUTE / PRISMATIC / ROLL) · AxisLocation · AxisDirection (τοπικό σύστημα) · LowerLimit · UpperLimit
 (μοίρες ή μέτρα) · DefaultValue (IfcNormalisedRatioMeasure, 0 = κλειστό) · Mode (ANOIGMA / ANAKLISI) · ParentGlobalId.
 Πολλές αρθρώσεις = λίστες ίδιου μήκους (IfcPropertyListValue). Αντικαθιστά το `Pset_PAGONIS_Katastasi` (elegxoi #477/#478).
-Τεκμηρίωση του συνόλου: `docs/psets/PAGONIS_Arthrosi.md`. Κανόνας IDS: `ids/ARTHROSEIS.ids` (A01–A06).
+Τεκμηρίωση του συνόλου: `docs/psets/PAGONIS_Arthrosi.md`. Κανόνας IDS: `ids/ARTHROSEIS.ids` (A01–A07).
 Εκκρεμεί το βήμα 1 (φύλλα / κουρτίνα ρολού ως χωριστοί κόμβοι στο GLB), που είναι αλλαγή στον παραγωγό (Claude).

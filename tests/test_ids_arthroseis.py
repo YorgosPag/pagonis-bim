@@ -71,9 +71,9 @@ def _apotyxies(tmp_path: Path, **kw: Any) -> dict[str, int]:
     return {p["onoma"][:3]: p["apotyxies"] for p in r.dedomena["prodiagrafes"] if p["apotyxies"]}
 
 
-def test_to_ids_anoigei_kai_exei_exi_prodiagrafes(tmp_path: Path) -> None:
+def test_to_ids_anoigei_kai_exei_epta_prodiagrafes(tmp_path: Path) -> None:
     r = elegxos(_ifc(tmp_path / "m.ifc"), IDS)
-    assert r.dedomena["synopsi"]["prodiagrafes"] == 6
+    assert r.dedomena["synopsi"]["prodiagrafes"] == 7
     assert r.dedomena["pigi_ids"]["ekdosi"] == "1.0"
 
 

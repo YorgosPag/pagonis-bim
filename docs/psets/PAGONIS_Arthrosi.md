@@ -35,6 +35,7 @@
 | `DefaultValue` | IfcNormalisedRatioMeasure | ναι | αποθηκευμένη κατάσταση: 0 = κλειστό, 1 = τελείως ανοιχτό |
 | `Mode` | IfcLabel | ναι | τρόπος κίνησης, π.χ. `ANOIGMA` / `ANAKLISI` |
 | `ParentGlobalId` | IfcIdentifier | όχι | το σώμα πάνω στο οποίο κινείται· λείπει ⇒ ο γονέας του aggregate |
+| `Stops` | IfcPropertyListValue n × IfcLengthMeasure | όχι | μόνο PRISMATIC σε κατακόρυφο άξονα (ανελκυστήρας, ΚΙΝ-06 #435): οι στάθμες των στάσεων, Z του κόσμου του IFC (μονάδα του αρχείου), αύξουσες. **Δεν** μοιράζεται ανά άρθρωση: όλη η λίστα ισχύει για κάθε άρθρωση. Η εξαγωγή τη δίνει ως στάθμες Y του 3D σε μέτρα |
 
 Αν το στοιχείο έχει n αρθρώσεις (π.χ. ανοιγόμενο-ανακλινόμενο), κάθε ιδιότητα είναι λίστα (IfcPropertyListValue) μήκους
 n· τα `AxisLocation` / `AxisDirection` έχουν 3·n αριθμούς, ανά τριάδα με τη σειρά των αρθρώσεων (το IfcPropertyListValue
@@ -47,11 +48,16 @@ n· τα `AxisLocation` / `AxisDirection` έχουν 3·n αριθμούς, αν
 
 - **Εγγραφή (ρολά):** `rola-arthrosi` (`docs/entoles/rola-arthrosi.md`, #406). Γράφει `ROLL` στην κουρτίνα κάθε ρολού,
   με γραμμή τυλίγματος την κάτω έδρα του κουτιού, σε νέο IFC.
+- **Εγγραφή (ανελκυστήρας):** `anelkystiras-thalamos` (`docs/entoles/anelkystiras-thalamos.md`, ΚΙΝ-06 #435). Γράφει
+  `PRISMATIC` σε +Z με `Stops` στο `IfcTransportElement` (ELEVATOR), που έχει θέση (κέντρο του δαπέδου στην
+  κατώτερη στάση, `AxisLocation` = 0) και σώμα, ώστε να γίνει feature στο 3D. Τα μέρη του θαλάμου είναι στο aggregate και
+  κινούνται μαζί του· οι ράγες είναι nested και μένουν ακίνητες.
 - **Εξαγωγή:** `glb-arthroseis` (`docs/entoles/glb-arthroseis.md`). Το σύνολο γράφεται στο πεδίο `arth` του feature, με
   `AxisLocation` / `AxisDirection` σε συντεταγμένες κόσμου του 3D (Y πάνω).
 - **Έλεγχος IDS:** `ids/ARTHROSEIS.ids`. Κάθε ανοιγόμενο φύλλο έχει OperationType ή `PAGONIS_Arthrosi` (A01–A05), και
-  όπου υπάρχει `PAGONIS_Arthrosi` είναι πλήρες (A06). Το IDS 1.0 δεν έχει «ή» ανάμεσα σε απαιτήσεις, γι' αυτό ο κανόνας
+  όπου υπάρχει `PAGONIS_Arthrosi` είναι πλήρες (A06)· κάθε ανελκυστήρας έχει PRISMATIC με άξονα και `Stops` (A07). Το IDS 1.0 δεν έχει «ή» ανάμεσα σε απαιτήσεις, γι' αυτό ο κανόνας
   μοιράζεται ανά φορέα. Ο τρόπος λειτουργίας ανά φύλλο παραθύρου (IfcWindowPanelProperties) δεν ελέγχεται από το IDS 1.0·
   τον ελέγχει το τεστ της `glb-arthroseis`. Για τα ρολά: `ids/ROLA.ids` (#428): η άρθρωση ROLL στην κουρτίνα, ποτέ
   στο κουτί, στους οδηγούς ή στον άξονα.
-- **Ανάγνωση στο 3D:** `public/v3/arthroseis.js` του pagonis-elegxoi.
+- **Ανάγνωση στο 3D:** `public/v3/arthroseis.js` του pagonis-elegxoi· οι στάσεις του ανελκυστήρα από το
+  `public/v3/anelkystiras.js` (`staseisApoArth`).

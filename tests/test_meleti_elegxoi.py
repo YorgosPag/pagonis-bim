@@ -333,3 +333,35 @@ def test_entoli_elegxoi(ifc: Path, tmp_path: Path, capsys: pytest.CaptureFixture
     argv = ["meleti-akiniton", str(ifc), str(exodos), "--parametroi", str(par), "--akinito", AK, "--nimata", "1"]
     assert main([*argv, "--epiplosi"]) == 0
     assert "συγκρούσεις" in capsys.readouterr().out
+
+
+# ------------------------------------------------------------------ ίδιο όνομα σε δύο χώρους (#432)
+
+
+def _dyo_idia_onomata() -> list[dict[str, Any]]:
+    a, b = _r("Δ-1", "ΥΠΝΟΔΩΜΑΤΙΟ", 0, 0, 400, 350), _r("Δ-2", "ΥΠΝΟΔΩΜΑΤΙΟ", 420, 0, 820, 350)
+    a["name"] = b["name"] = "ΔΩΜΑΤΙΟ"
+    return [a, b]
+
+
+def test_idio_onoma_se_dyo_xwrous() -> None:
+    """Κάθε κουτί πάει στον χώρο με το ίδιο όνομα που το περιέχει· όχι στον τελευταίο της λίστας."""
+    rooms = _dyo_idia_onomata()
+    epipla = [
+        _kouti("ΚΡΕΒΑΤΙ_160", "ΔΩΜΑΤΙΟ", 100, 0, 260, 205),
+        _kouti("ΚΡΕΒΑΤΙ_90", "ΔΩΜΑΤΙΟ", 520, 0, 610, 200),
+    ]
+    zwnes = [_zwnh("ΖΩΝΗ_ΚΡΕΒΑΤΙΟΥ", "ΔΩΜΑΤΙΟ", 100, 205, 260, 275)]
+    ap = elegxoi.elegxe(_d(rooms, epipla, zwnes))
+    assert _ev(ap, "1") == []
+    # κουτί που βγαίνει πραγματικά έξω εξακολουθεί να βρίσκεται
+    ap = elegxoi.elegxe(_d(rooms, [_kouti("ΝΤΟΥΛΑΠΑ", "ΔΩΜΑΤΙΟ", 380, 0, 440, 240)]))
+    assert [e.k for e in _ev(ap, "1")] == [S]
+
+
+def test_aftomati_epiplosi_dyo_dwmatia_idio_onoma() -> None:
+    """Δύο υπνοδωμάτια με το ίδιο όνομα: η αυτόματη πρόταση δεν δίνει ψευδή «βγαίνει έξω από τον χώρο»."""
+    d = _d(_dyo_idia_onomata(), [])
+    efarmose(d, kn.diavase())
+    assert {e["xwros"] for e in d["epipla"]} == {"ΔΩΜΑΤΙΟ"}
+    assert _ev(elegxoi.elegxe(d), "1") == []

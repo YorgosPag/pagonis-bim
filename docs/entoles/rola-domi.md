@@ -1,7 +1,7 @@
 # `rola-domi` (ΚΙΝ-02-Γ, #415)
 
 ```powershell
-python -m pagonis_bim rola-domi <μοντέλο.ifc> <νέο.ifc> [--rythmiseis rola.json] [--typos SHUTTER] [--onoma "Ρολό {goneas} {i}"] [--onoma-kourtinas "Κουρτίνα {rolo}"] [--fyllo-objecttype ΦΥΛΛΑΡΑΚΙ] [--force]
+python -m pagonis_bim rola-domi <μοντέλο.ifc> <νέο.ifc> [--rythmiseis rola.json] [--typos SHUTTER] [--onoma "Ρολό {goneas} {i}"] [--onoma-kourtinas "Κουρτίνα {rolo}"] [--fyllo-objecttype ΦΥΛΛΑΡΑΚΙ] [--kourtina-objecttype ΚΟΥΡΤΙΝΑ] [--kouti-objecttype ΚΟΥΤΙ] [--force]
 ```
 
 Γράφει τα ρολά ως **ένα `IfcShadingDevice` ανά ρολό** (PredefinedType `SHUTTER`) με **`IfcRelAggregates`** προς τα
@@ -21,7 +21,9 @@ python -m pagonis_bim rola-domi <μοντέλο.ifc> <νέο.ifc> [--rythmiseis 
    του γεωμετρία), μέρος του κουφώματος με `IfcRelAggregates`· ένα κούφωμα με 2 ρολά παίρνει 2 σκίαστρα·
 2. τα μέρη του κομματιού μεταφέρονται κάτω από το νέο ρολό με `IfcRelAggregates`· η γεωμετρία τους δεν αλλάζει·
 3. κάθε μέρος με ρόλο παίρνει `PredefinedType` = `USERDEFINED` και `ObjectType` = τον ρόλο του από τον πίνακα
-   `objecttype` (ΚΟΥΤΙ / ΚΟΥΡΤΙΝΑ / ΟΔΗΓΟΣ / ΑΞΟΝΑΣ / ΡΟΛΟ). Από εκεί και πέρα ο ρόλος διαβάζεται από το `ObjectType`·
+   `objecttype` (ΚΟΥΤΙ / ΚΟΥΡΤΙΝΑ / ΟΔΗΓΟΣ / ΑΞΟΝΑΣ / ΡΟΛΟ). Από εκεί και πέρα ο ρόλος διαβάζεται από το `ObjectType`.
+   Μέρος που έχει ήδη `ObjectType` του ρόλου του το κρατά. Αλλιώς η κουρτίνα και το κουτί παίρνουν τις ρητές τιμές
+   `--kourtina-objecttype` / `--kouti-objecttype` (#429), και τα ακίνητα το κλειδί με το οποίο αρχίζει το `Name` τους·
 4. **κόμβος κουρτίνας (#428):** όταν τα μέρη με ρόλο κουρτίνα είναι πάνω από ένα (φυλλαράκια), μπαίνει ανάμεσα στο
    ρολό και σε αυτά ένα `IfcShadingDevice` USERDEFINED με `ObjectType` «ΚΟΥΡΤΙΝΑ», χωρίς γεωμετρία, θέση σχετική με
    το ρολό, όνομα `--onoma-kourtinas`, GlobalId ντετερμινιστικό από το ρολό. Τα φυλλαράκια παίρνουν `ObjectType`
@@ -32,7 +34,18 @@ python -m pagonis_bim rola-domi <μοντέλο.ifc> <νέο.ifc> [--rythmiseis 
 η αλλαγή κλάσης θα έδινε νέο στοιχείο (νέο GlobalId, χαμένα Pset / υλικά / συνδέσεις), ενώ ο ρόλος λέγεται ήδη με
 `USERDEFINED` + `ObjectType` και η σχέση με το ρολό με `IfcRelAggregates`.
 
-Ρολά που είναι ήδη σκίαστρα με μέρη δεν αλλάζουν (`idi_domimena`).
+## Ρολά που έχουν ήδη μέρη (#429)
+
+Ρολό που είναι ήδη σκίαστρο με μέρη (`idi_domimena`) δεν ξαναφτιάχνεται και δεν παίρνει `Pset_ShadingDeviceCommon`. Τα
+μέρη του δηλώνονται όπως στα νέα (`ObjectType`, κόμβος κουρτίνας), και ό,τι άλλαξε γράφεται στο `yparxonta`. Δεύτερη
+εκτέλεση στο αποτέλεσμα δεν αλλάζει τίποτα.
+
+## Παράλειψη ασαφών ρολών (#429)
+
+Κομμάτι ή ρολό που δεν έχει **ακριβώς ένα κουτί και κουρτίνα** (π.χ. δύο ρολά που ακουμπούν) δεν αλλάζει καθόλου. Το
+ίδιο και ρολό που τα πολλά φυλλαράκια του έχουν ήδη δικό τους `PAGONIS_Arthrosi`: ένας κόμβος από πάνω θα έγραφε την
+άρθρωση δύο φορές. Ο λόγος γράφεται στο `paraleipseis` και το πλήθος στο `plithos_paraleipseon`. Οι παραλείψεις
+γράφονται ξανά σε κάθε εκτέλεση, μέχρι να διορθωθεί το μοντέλο.
 
 ## Τυπικό Pset (ΚΙΝ-05, #428)
 
@@ -77,6 +90,8 @@ python -m pagonis_bim rola-domi <μοντέλο.ifc> <νέο.ifc> [--rythmiseis 
 | `--mixaniko` | — (δεν γράφεται) | `Pset_ShadingDeviceCommon.MechanicalOperated`: `nai` = μοτέρ, `oxi` = χειροκίνητο (#428) |
 | `--onoma-kourtinas` | `Κουρτίνα {rolo}` | όνομα του κόμβου κουρτίνας (`{rolo}` = όνομα του ρολού, #428) |
 | `--fyllo-objecttype` | `ΦΥΛΛΑΡΑΚΙ` | `ObjectType` των φυλλαρακιών κάτω από τον κόμβο· όχι κενό, όχι κλειδί κουρτίνας (#428) |
+| `--kourtina-objecttype` | `ΚΟΥΡΤΙΝΑ` | `ObjectType` της κουρτίνας (κόμβος ή ένα σώμα)· κλειδί του `objecttype` με ρόλο `kourtina` (#429) |
+| `--kouti-objecttype` | `ΚΟΥΤΙ` | `ObjectType` του κουτιού· κλειδί του `objecttype` με ρόλο `kouti` (#429) |
 | `--rythmiseis` | — | το αρχείο ρυθμίσεων του `rola-arthrosi` (κριτήρια ρόλων, `objecttype`, `goneis`, `anoxi_synoxis`) |
 
 Έξοδος: ποτέ το ίδιο αρχείο με την είσοδο, ποτέ κάτω από `public`, άρνηση αν υπάρχει ήδη έξοδος ή αναφορά (εκτός

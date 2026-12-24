@@ -3,7 +3,7 @@
     <info>
         <title>ARTHROSEIS — κάθε ανοιγόμενο φύλλο έχει OperationType ή PAGONIS_Arthrosi (ΚΙΝ-01-Α, #338)</title>
         <version>1.0</version>
-        <description>Το IDS 1.0 δεν έχει «ή» ανάμεσα σε απαιτήσεις· ο κανόνας μοιράζεται ανά φορέα: πόρτα / παράθυρο με τυποποιημένο τρόπο (A01, A02), USERDEFINED με PAGONIS_Arthrosi (A03, A04), φύλλα επίπλων με PAGONIS_Arthrosi (A05), πλήρες σύνολο όπου υπάρχει (A06). Αλλαγή μόνο με PR.</description>
+        <description>Το IDS 1.0 δεν έχει «ή» ανάμεσα σε απαιτήσεις· ο κανόνας μοιράζεται ανά φορέα: πόρτα / παράθυρο με τυποποιημένο τρόπο (A01, A02), USERDEFINED με PAGONIS_Arthrosi (A03, A04), φύλλα επίπλων με PAGONIS_Arthrosi (A05), πλήρες σύνολο όπου υπάρχει (A06), ανελκυστήρες με ολίσθηση και στάσεις (A07). Αλλαγή μόνο με PR.</description>
         <date>2026-12-24</date>
         <purpose>μηχανισμός κίνησης (ΚΙΝ-01) του 3D</purpose>
     </info>
@@ -346,6 +346,55 @@
                     </propertySet>
                     <baseName>
                         <simpleValue>Mode</simpleValue>
+                    </baseName>
+                </property>
+            </requirements>
+        </specification>
+        <specification name="A07 Ανελκυστήρες" ifcVersion="IFC4X3_ADD2" description="Κάθε IfcTransportElement ELEVATOR έχει PAGONIS_Arthrosi με ολίσθηση (PRISMATIC), άξονα (AxisLocation, AxisDirection) και τις στάσεις (Stops): από αυτά ο θάλαμος κινείται στο 3D και σταματά σε κάθε όροφο (ΚΙΝ-06, #435· anelkystiras.js του pagonis-elegxoi). Το IDS 1.0 δεν ελέγχει τιμές λίστας (κατακόρυφος άξονας): τις ελέγχει το τεστ της anelkystiras-thalamos">
+            <applicability minOccurs="0" maxOccurs="unbounded">
+                <entity>
+                    <name>
+                        <simpleValue>IFCTRANSPORTELEMENT</simpleValue>
+                    </name>
+                    <predefinedType>
+                        <simpleValue>ELEVATOR</simpleValue>
+                    </predefinedType>
+                </entity>
+            </applicability>
+            <requirements>
+                <property dataType="IFCLABEL" cardinality="required" instructions="ολίσθηση κατά τον άξονα του φρεατίου">
+                    <propertySet>
+                        <simpleValue>PAGONIS_Arthrosi</simpleValue>
+                    </propertySet>
+                    <baseName>
+                        <simpleValue>JointType</simpleValue>
+                    </baseName>
+                    <value>
+                        <simpleValue>PRISMATIC</simpleValue>
+                    </value>
+                </property>
+                <property cardinality="required" instructions="σημείο του άξονα, στο τοπικό σύστημα του ανελκυστήρα">
+                    <propertySet>
+                        <simpleValue>PAGONIS_Arthrosi</simpleValue>
+                    </propertySet>
+                    <baseName>
+                        <simpleValue>AxisLocation</simpleValue>
+                    </baseName>
+                </property>
+                <property cardinality="required" instructions="διεύθυνση του άξονα (0, 0, 1)">
+                    <propertySet>
+                        <simpleValue>PAGONIS_Arthrosi</simpleValue>
+                    </propertySet>
+                    <baseName>
+                        <simpleValue>AxisDirection</simpleValue>
+                    </baseName>
+                </property>
+                <property cardinality="required" instructions="στάθμες των στάσεων, IfcLengthMeasure (Z του κόσμου)">
+                    <propertySet>
+                        <simpleValue>PAGONIS_Arthrosi</simpleValue>
+                    </propertySet>
+                    <baseName>
+                        <simpleValue>Stops</simpleValue>
                     </baseName>
                 </property>
             </requirements>

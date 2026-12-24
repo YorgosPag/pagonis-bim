@@ -138,16 +138,17 @@ class Elegktis:
         self.anw = float(self.t("genika", "ypsos_anw_epiplwn_cm"))
         self.ap = Apotelesma()
         self.rooms: dict[str, tuple[Polygon, str]] = {}
-        alias: dict[str, str] = {}
+        # όνομα → χώροι: δύο δωμάτια μπορεί να έχουν το ίδιο όνομα (π.χ. δύο «ΔΩΜΑΤΙΟ» από το IFC)
+        self._onomata: dict[str, list[str]] = {}
         for r in d.get("rooms", []):
             g = _poly(r.get("p"))
             if g is not None:
                 self.rooms[str(r["id"])] = (g, str(r.get("katigoria") or ""))
-                alias[str(r["id"])] = alias[str(r.get("name", r["id"]))] = str(r["id"])
+                self._onomata.setdefault(str(r.get("name", r["id"])), []).append(str(r["id"]))
         self.epipla = [
             Stoixeio(
                 str(e["n"]),
-                alias.get(str(e.get("xwros")), str(e.get("xwros"))),
+                self._xwros(str(e.get("xwros")), g),
                 g,
                 float(e.get("y0") or 0),
                 float(e.get("y1") or 0),
@@ -156,7 +157,7 @@ class Elegktis:
             if (g := _poly(e.get("p"))) is not None
         ]
         self.zwnes = [
-            Stoixeio(str(z["n"]), alias.get(str(z.get("xwros")), str(z.get("xwros"))), g)
+            Stoixeio(str(z["n"]), self._xwros(str(z.get("xwros")), g), g)
             for z in d.get("zwnes", [])
             if (g := _poly(z.get("p"))) is not None
         ]
@@ -201,6 +202,16 @@ class Elegktis:
         bbox = [round(v, 1) for v in olo.bounds] if not olo.is_empty else []
         self.ap.evrimata.append(Evrima(k, t, elegxos, list(refs), bbox))
         self.ap.res.append([k, t])
+
+    def _xwros(self, xwros: str, g: Polygon) -> str:
+        """Ο κωδικός του χώρου ενός στοιχείου: κατευθείαν (id) ή από το όνομα· με ίδιο όνομα σε πολλούς
+        χώρους, εκείνος που καλύπτει το μεγαλύτερο μέρος του στοιχείου."""
+        if xwros in self.rooms:
+            return xwros
+        ids = self._onomata.get(xwros, [])
+        if not ids:
+            return xwros
+        return max(ids, key=lambda i: self.rooms[i][0].intersection(g).area)
 
     def tou_xwrou(self, xwros: str) -> list[Stoixeio]:
         return [e for e in self.epipla if e.xwros == xwros]

@@ -178,6 +178,22 @@ def koryfes_aixmis(P, I, gonia):
     return kl
 
 
+def ypografi_simplify_attrs():
+    """1.8 (#84): δηλώνει argtypes / restype στο meshopt_simplifyWithAttributes (C: size_t για counts και strides,
+    float για το σφάλμα, size_t επιστροφή). Το binding του meshoptimizer (Python 0.2.30a0) δεν τα δηλώνει, άρα τα size_t
+    περνούσαν ως int· στο Linux x86-64 τα πάνω 32 bit έμεναν σκουπίδια → segmentation fault (CI apl01). Μία φορά."""
+    try:
+        from meshoptimizer._loader import lib
+    except ImportError:
+        return False
+    f = lib.meshopt_simplifyWithAttributes
+    if not f.argtypes:
+        P_, u, fl, sz = ctypes.POINTER, ctypes.c_uint, ctypes.c_float, ctypes.c_size_t
+        f.argtypes = [P_(u), P_(u), sz, P_(fl), sz, sz, P_(fl), sz, P_(fl), sz, P_(ctypes.c_ubyte), sz, fl, u, P_(fl)]
+        f.restype = sz
+    return True
+
+
 def simplify(P, I, err_cm, sloppy=False, lock_border=False, kleidoma=None):
     idx = np.ascontiguousarray(I.reshape(-1), dtype=np.uint32)
     dst = np.zeros_like(idx)
@@ -186,12 +202,13 @@ def simplify(P, I, err_cm, sloppy=False, lock_border=False, kleidoma=None):
         ext = float((P.max(0) - P.min(0)).max()) or 1.0
         n = mo.simplify_sloppy(dst, idx, Pc, target_index_count=0, target_error=err_cm / ext)
     elif kleidoma is not None:
-        # 1.8 (#84): κλειδωμένες κορυφές (vertex_lock). Χωρίς χαρακτηριστικά (ένα με βάρος 0)· το binding δεν δηλώνει
-        # argtypes για το meshopt_simplifyWithAttributes, άρα το σφάλμα περνά ρητά ως c_float.
+        # 1.8 (#84): κλειδωμένες κορυφές (vertex_lock). Χωρίς χαρακτηριστικά (ένα με βάρος 0)· οι τύποι C δηλώνονται
+        # ρητά (ypografi_simplify_attrs), αλλιώς τα size_t περνούν ως int.
+        ypografi_simplify_attrs()
         epiloges = mo.SIMPLIFY_ERROR_ABSOLUTE | (mo.SIMPLIFY_LOCK_BORDER if lock_border else 0)
         A, W = np.zeros((len(Pc), 1), dtype=np.float32), np.zeros(1, dtype=np.float32)
         n = mo.simplify_with_attributes(dst, idx, Pc, A, W, vertex_lock=np.ascontiguousarray(kleidoma, dtype=np.uint8),
-                                        target_index_count=0, target_error=ctypes.c_float(err_cm), options=epiloges)
+                                        target_index_count=0, target_error=float(err_cm), options=epiloges)
     else:
         epiloges = mo.SIMPLIFY_ERROR_ABSOLUTE | (mo.SIMPLIFY_LOCK_BORDER if lock_border else 0)   # 1.5: LOCK_BORDER
         n = mo.simplify(dst, idx, Pc, target_index_count=0, target_error=err_cm, options=epiloges)

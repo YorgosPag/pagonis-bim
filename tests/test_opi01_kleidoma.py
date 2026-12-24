@@ -139,3 +139,17 @@ def test_xoris_kleidoma_i_esoxi_kleinei() -> None:
     Tn, cnt = _aplopoiisi(P, T, KLEIDOMA_AIXMIS=False)
     assert "kleidoma" not in cnt
     assert _apoklisi_m(P, T, Tn) > ORIO_ACMHS_M
+
+
+def test_ypografi_simplify_attrs_size_t() -> None:
+    """Τα counts / strides του meshopt_simplifyWithAttributes περνούν ως size_t (segfault στο Linux χωρίς argtypes)."""
+    import ctypes
+
+    m = _fortose()
+    assert m.ypografi_simplify_attrs()
+    from meshoptimizer._loader import lib
+
+    f = lib.meshopt_simplifyWithAttributes
+    assert f.restype is ctypes.c_size_t
+    assert [f.argtypes[i] for i in (2, 4, 5, 7, 9, 11)] == [ctypes.c_size_t] * 6
+    assert f.argtypes[12] is ctypes.c_float and len(f.argtypes) == 15

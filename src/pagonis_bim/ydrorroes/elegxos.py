@@ -52,6 +52,8 @@ from .diorthosi import (
     _analysi,
     _diatrisi,
     _komvos,
+    kykliko_profil,
+    logos_koilou,
 )
 from .koilades import (
     AKTINA_EXODOU_M,
@@ -548,7 +550,8 @@ def elegxos(ifc: Path, klisi: float = ELAXISTI_KLISI, anatheorisi: str | None = 
         if e.id() not in pl:
             parakampsi.append({"global_id": str(e.GlobalId), "onoma": e.Name, "aitia": "XORIS-GEOMETRIA"})
             continue
-        a = _analysi(e, *pl[e.id()])
+        profil = kykliko_profil(e)
+        a = _analysi(e, *pl[e.id()], kykliko=profil is not None, koilo=0.0 if profil is None else logos_koilou(profil))
         if isinstance(a, str):
             parakampsi.append({"global_id": str(e.GlobalId), "onoma": e.Name, "aitia": a})
             continue

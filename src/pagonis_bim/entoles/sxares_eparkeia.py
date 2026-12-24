@@ -42,7 +42,8 @@ def trexe(a: argparse.Namespace) -> int:
         return 2
     s = apotelesma.dedomena["synolo"]
     print(
-        f"{grammena[0].name}: σχάρες {s['sxares']} · ανεπαρκείς {s['aneparkeis']} · εκκρεμούν {s['ekkremoun']} · "
+        f"{grammena[0].name}: σχάρες {s['sxares']} · ανεπαρκείς {s['aneparkeis']} · σφάλματα {s['sfalmata']} · "
+        f"εκκρεμούν {s['ekkremoun']} · "
         f"sha256 {hashlib.sha256(apotelesma.json_bytes).hexdigest()} → {grammena[0].parent}"
     )
-    return 1 if s["aneparkeis"] else 0
+    return 1 if s["aneparkeis"] or s["sfalmata"] else 0

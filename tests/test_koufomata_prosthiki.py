@@ -1,0 +1,337 @@
+"""ΚΟΥΦ-P12-01 (#368): οπές + νέα κουφώματα από πρότυπα, σε ΣΥΝΘΕΤΙΚΟ IFC (κανένα δεδομένο του έργου)."""
+
+from __future__ import annotations
+
+import argparse
+import json
+from pathlib import Path
+from typing import Any
+
+import ifcopenshell
+import ifcopenshell.api.aggregate
+import ifcopenshell.api.context
+import ifcopenshell.api.geometry
+import ifcopenshell.api.material
+import ifcopenshell.api.project
+import ifcopenshell.api.pset
+import ifcopenshell.api.root
+import ifcopenshell.api.spatial
+import ifcopenshell.api.unit
+import ifcopenshell.geom
+import ifcopenshell.util.element
+import numpy as np
+import pytest
+
+from pagonis_bim.entoles import koufomata_prosthiki as entoli
+from pagonis_bim.koufomata.opes import _rythmiseis, elegxos, orio
+from pagonis_bim.koufomata.prosthiki import arxeio_anaforas, guid, prosthiki
+
+_TRIGONA = [
+    (1, 3, 2), (1, 4, 3), (5, 6, 7), (5, 7, 8), (1, 2, 6), (1, 6, 5),
+    (2, 3, 7), (2, 7, 6), (3, 4, 8), (3, 8, 7), (4, 1, 5), (4, 5, 8),
+]  # fmt: skip
+
+
+def ftiaxe(diadromi: Path) -> None:
+    """Δύο όροφοι (01 στο 0, 02 στα 3 μ.). Τοίχοι: Τ_Α κατά X (y 0–0.2), Τ_Β κατά Y (x 10–10.2, στραμμένος 90°),
+    Τ_Γ κατά X στον 02. Κουφώματα ΧΩΡΙΣ οπή: πόρτα Π1.01 (tessellation, pset, υλικό) και παράθυρο Κ1.01 (σύνολο με
+    δύο μέρη) στον Τ_Α· πόρτα Π9.01 μακριά από κάθε τοίχο."""
+    f = ifcopenshell.api.project.create_file(version="IFC4X3")
+    ergo = ifcopenshell.api.root.create_entity(f, ifc_class="IfcProject", name="ΚΟΥΦ-P12")
+    ifcopenshell.api.unit.assign_unit(f, length={"is_metric": True, "raw": "MILLIMETERS"})
+    model = ifcopenshell.api.context.add_context(f, context_type="Model")
+    ctx = ifcopenshell.api.context.add_context(
+        f, context_type="Model", context_identifier="Body", target_view="MODEL_VIEW", parent=model
+    )
+    ktirio = ifcopenshell.api.root.create_entity(f, ifc_class="IfcBuilding", name="Α")
+    ifcopenshell.api.aggregate.assign_object(f, products=[ktirio], relating_object=ergo)
+    orofoi = {}
+    for onoma, z in (("01", 0.0), ("02", 3.0)):
+        s = ifcopenshell.api.root.create_entity(f, ifc_class="IfcBuildingStorey", name=onoma)
+        ifcopenshell.api.aggregate.assign_object(f, products=[s], relating_object=ktirio)
+        m = np.eye(4)
+        m[2, 3] = z
+        ifcopenshell.api.geometry.edit_object_placement(f, product=s, matrix=m)
+        s.Elevation = z * 1000.0
+        orofoi[onoma] = s
+
+    def thesi(e: Any, x: float, y: float, z: float, strofi: bool = False) -> None:
+        m = np.eye(4)
+        if strofi:
+            m[:2, :2] = [[0.0, -1.0], [1.0, 0.0]]
+        m[:3, 3] = (x, y, z)
+        ifcopenshell.api.geometry.edit_object_placement(f, product=e, matrix=m)
+
+    def toixos(onoma: str, orofos: str, x: float, y: float, z: float, mikos: float, strofi: bool = False) -> None:
+        e = ifcopenshell.api.root.create_entity(f, ifc_class="IfcWall", name=onoma)
+        ifcopenshell.api.spatial.assign_container(f, products=[e], relating_structure=orofoi[orofos])
+        rep = ifcopenshell.api.geometry.add_wall_representation(f, context=ctx, length=mikos, height=3.0, thickness=0.2)
+        ifcopenshell.api.geometry.assign_representation(f, product=e, representation=rep)
+        thesi(e, x, y, z, strofi)
+
+    def kouti(klasi: str, onoma: str, x: float, y: float, z: float, d: tuple[float, float, float]) -> Any:
+        """Κουτί tessellation (μονάδες αρχείου = χιλ.), με τοποθέτηση στο (x, y, z) μ."""
+        e = ifcopenshell.api.root.create_entity(f, ifc_class=klasi, name=onoma)
+        a, b, c = (v * 1000.0 for v in d)
+        pts = [(0, 0, 0), (a, 0, 0), (a, b, 0), (0, b, 0), (0, 0, c), (a, 0, c), (a, b, c), (0, b, c)]
+        fs = f.createIfcTriangulatedFaceSet(f.createIfcCartesianPointList3D(pts), None, True, _TRIGONA, None)
+        rep = f.createIfcShapeRepresentation(ctx, "Body", "Tessellation", [fs])
+        e.Representation = f.createIfcProductDefinitionShape(None, None, [rep])
+        thesi(e, x, y, z)
+        return e
+
+    toixos("Τ_Α", "01", 0.0, 0.0, 0.0, 6.0)
+    toixos("Τ_Β", "01", 10.2, 0.0, 0.0, 6.0, strofi=True)  # κατά +Y, πάχος προς −X: x 10.0–10.2
+    toixos("Τ_Γ", "02", 0.0, 0.0, 3.0, 6.0)
+
+    porta = kouti("IfcDoor", "ΠΟΡΤΑ", 3.0, 0.05, 0.0, (0.9, 0.1, 2.1))
+    porta.Tag, porta.PredefinedType, porta.OperationType = "Π1.01", "DOOR", "SINGLE_SWING_LEFT"
+    ifcopenshell.api.spatial.assign_container(f, products=[porta], relating_structure=orofoi["01"])
+    pset = ifcopenshell.api.pset.add_pset(f, product=porta, name="Pset_DoorCommon")
+    ifcopenshell.api.pset.edit_pset(f, pset=pset, properties={"Reference": "Π1.01", "IsExternal": False})
+    yliko = ifcopenshell.api.material.add_material(f, name="ΞΥΛΟ")
+    ifcopenshell.api.material.assign_material(f, products=[porta], material=yliko)
+
+    par = ifcopenshell.api.root.create_entity(f, ifc_class="IfcWindow", name="ΚΟΥΦΩΜΑ")
+    par.Tag = "Κ1.01"
+    ifcopenshell.api.geometry.edit_object_placement(f, product=par)
+    ifcopenshell.api.spatial.assign_container(f, products=[par], relating_structure=orofoi["01"])
+    meri = [
+        kouti("IfcMember", "ΚΑΣΑ", 1.0, 0.05, 0.9, (1.2, 0.1, 1.2)),
+        kouti("IfcPlate", "ΤΖΑΜΙ", 1.05, 0.09, 0.95, (1.1, 0.02, 1.1)),
+    ]
+    ifcopenshell.api.aggregate.assign_object(f, products=meri, relating_object=par)
+
+    monaxi = kouti("IfcDoor", "ΜΟΝΑΧΗ", 20.0, 0.0, 0.0, (0.9, 0.1, 2.1))
+    monaxi.Tag = "Π9.01"
+    ifcopenshell.api.spatial.assign_container(f, products=[monaxi], relating_structure=orofoi["01"])
+    f.write(str(diadromi))
+
+
+LISTA = {
+    "koufomata": [
+        {
+            "kodikos": "Π1.02",
+            "klasi": "IfcDoor",
+            "orofos": "01",
+            "protypo": "Π1.01",
+            "x": 10.1,
+            "y": 3.0,
+            "platos": 1.0,
+        },
+        {"kodikos": "Κ2.01", "klasi": "IfcWindow", "orofos": "02", "protypo": "Κ1.01", "x": 2.0, "y": 0.1},
+        {
+            "kodikos": "Κ2.02",
+            "klasi": "IfcWindow",
+            "orofos": "02",
+            "protypo": "Κ1.01",
+            "x": 0.7,
+            "y": 0.1,
+            "z": 1.0,
+            "ypsos": 1.0,
+        },
+        {
+            "kodikos": "Π2.04",
+            "klasi": "IfcDoor",
+            "orofos": "02",
+            "protypo": "Π1.01",
+            "x": 4.0,
+            "y": 0.1,
+            "anapoda": True,
+        },
+        {
+            "kodikos": "Π2.05",
+            "klasi": "IfcDoor",
+            "orofos": "02",
+            "protypo": "Π1.01",
+            "x": 5.3,
+            "y": 0.1,
+            "katoptro": True,
+        },
+        {"kodikos": "Π1.03", "klasi": "IfcDoor", "orofos": "01", "protypo": "ΧΧ.99", "x": 1.0, "y": 0.1},
+        {"kodikos": "Π0.01", "klasi": "IfcDoor", "orofos": "ΥΠΟΓΕΙΟ", "protypo": "Π1.01", "x": 1.0, "y": 0.1},
+    ]
+}
+
+
+@pytest.fixture(scope="module")
+def periptosi(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Any]:
+    d = tmp_path_factory.mktemp("prosthiki")
+    eisodos, lista = d / "eisodos.ifc", d / "lista.json"
+    ftiaxe(eisodos)
+    lista.write_text(json.dumps(LISTA, ensure_ascii=False), encoding="utf-8")
+    exodos = d / "exodos.ifc"
+    an = prosthiki(eisodos, exodos, lista=lista)
+    return {"d": d, "eisodos": eisodos, "lista": lista, "exodos": exodos, "an": an, "f": ifcopenshell.open(str(exodos))}
+
+
+def _tag(f: Any, tag: str) -> Any:
+    (e,) = [x for k in ("IfcDoor", "IfcWindow") for x in f.by_type(k) if x.Tag == tag]
+    return e
+
+
+def test_synolo_kai_sha(periptosi: dict[str, Any]) -> None:
+    an = periptosi["an"]
+    assert an["synolo"] == {
+        "nea_koufomata": 5,
+        "koufomata_idi": 0,
+        "koufomata_sfalma": 2,
+        "nees_opes": 7,
+        "opes_idi": 0,
+        "xoris_forea": 1,
+        "xoris_geometria": 0,
+    }
+    import hashlib
+
+    for k in ("eisodos", "lista", "exodos"):
+        assert an[k]["sha256"] == hashlib.sha256(periptosi[k].read_bytes()).hexdigest()
+    assert json.loads(arxeio_anaforas(periptosi["exodos"]).read_text(encoding="utf-8")) == an
+    lathi = {g["kodikos"]: g["aitia"] for g in an["nea_koufomata"] if g["energeia"] == "sfalma"}
+    assert "πρότυπο" in lathi["Π1.03"] and "ΥΠΟΓΕΙΟ" in lathi["Π0.01"]
+
+
+def test_elegxos_opon_kathara(periptosi: dict[str, Any], tmp_path: Path) -> None:
+    """Ο έλεγχος ΚΟΥΦ-ΟΠΗ-01 στην έξοδο: όλα με οπή και φορέα, μέσα στα όρια· μόνο η μοναχική πόρτα χωρίς οπή."""
+    a = elegxos(periptosi["exodos"])
+    s = a["synolo"]
+    assert (s["koufomata"], s["me_opi"], s["koufoma_xoris_opi"], s["ektos_orion"], s["opi_xoris_forea"]) == (
+        8,
+        7,
+        1,
+        0,
+        0,
+    )
+    f = periptosi["f"]
+    toixoi = {w.Name: w.GlobalId for w in f.by_type("IfcWall")}
+    forea = {k["tag"]: k["foreas"] for k in a["koufomata"]}
+    assert forea == {
+        "Π1.01": toixoi["Τ_Α"],
+        "Κ1.01": toixoi["Τ_Α"],
+        "Π1.02": toixoi["Τ_Β"],
+        "Κ2.01": toixoi["Τ_Γ"],
+        "Κ2.02": toixoi["Τ_Γ"],
+        "Π2.04": toixoi["Τ_Γ"],
+        "Π2.05": toixoi["Τ_Γ"],
+        "Π9.01": None,
+    }
+
+
+def test_opi_se_olo_to_paxos(periptosi: dict[str, Any]) -> None:
+    f, r = periptosi["f"], _rythmiseis()
+    porta = _tag(f, "Π1.01")
+    (lo, hi) = orio(r, ifcopenshell.util.element.get_filled_void(porta))
+    assert lo == pytest.approx((3.0, -0.01, 0.0), abs=1e-6)
+    assert hi == pytest.approx((3.9, 0.21, 2.1), abs=1e-6)
+
+
+def test_neo_se_strammeno_toixo_me_klimaka(periptosi: dict[str, Any]) -> None:
+    f, r = periptosi["f"], _rythmiseis()
+    p = _tag(f, "Π1.02")
+    (lo, hi) = orio(r, p)
+    # πλάτος 1.0 κατά Y γύρω από το 3.0, βάθος 0.1 στη μέση του πάχους (x 10.0–10.2), ύψος ίδιο
+    assert lo == pytest.approx((10.05, 2.5, 0.0), abs=1e-6)
+    assert hi == pytest.approx((10.15, 3.5, 2.1), abs=1e-6)
+    assert (p.OverallWidth, p.PredefinedType, p.OperationType) == (pytest.approx(1000.0), "DOOR", "SINGLE_SWING_LEFT")
+    assert p.GlobalId == guid("kouf:Π1.02")
+    assert ifcopenshell.util.element.get_container(p).Name == "01"
+    assert ifcopenshell.util.element.get_psets(p)["Pset_DoorCommon"]["Reference"] == "Π1.02"
+    assert ifcopenshell.util.element.get_material(p).Name == "ΞΥΛΟ"
+
+
+def test_neo_synolo_ston_allo_orofo(periptosi: dict[str, Any]) -> None:
+    f, r = periptosi["f"], _rythmiseis()
+    k = _tag(f, "Κ2.01")
+    meri = ifcopenshell.util.element.get_decomposition(k)
+    assert sorted(m.Name for m in meri) == ["ΚΑΣΑ", "ΤΖΑΜΙ"]
+    assert all(m.Tag is None for m in meri)
+    (lo, hi) = orio(r, k)
+    assert lo == pytest.approx((1.4, 0.05, 3.9), abs=1e-6)
+    assert hi == pytest.approx((2.6, 0.15, 5.1), abs=1e-6)
+    assert ifcopenshell.util.element.get_container(k).Name == "02"
+
+
+def test_z_sxetiko_me_ti_stathmi_kai_ypsos(periptosi: dict[str, Any]) -> None:
+    """`z` = κάτω πλευρά από τη στάθμη του ορόφου (02 στα 3 μ.): z 1.0 ⇒ 4.0 απόλυτο· `ypsos` 1.0 από 1.2."""
+    f, r = periptosi["f"], _rythmiseis()
+    k = _tag(f, "Κ2.02")
+    (lo, hi) = orio(r, k)
+    assert lo == pytest.approx((0.1, 0.05, 4.0), abs=1e-6)
+    assert hi == pytest.approx((1.3, 0.15, 5.0), abs=1e-6)
+    assert ifcopenshell.util.element.get_container(k).Name == "02"
+    gr = {g["kodikos"]: g for g in periptosi["an"]["nea_koufomata"]}
+    assert gr["Κ2.02"]["klimaka"] == [1.0, pytest.approx(1.0 / 1.2, abs=1e-4)]
+    assert k.OverallHeight == pytest.approx(1000.0)
+
+
+def _ogkos(r: Any, e: Any) -> float:
+    """Προσημασμένος όγκος (μ³) του πλέγματος: > 0 μόνο αν οι όψεις κοιτούν προς τα έξω."""
+    g = ifcopenshell.geom.create_shape(r, e).geometry
+    V = np.asarray(g.verts, dtype=np.float64).reshape(-1, 3)
+    F = np.asarray(g.faces, dtype=np.int64).reshape(-1, 3)
+    return float(np.einsum("ij,ij->i", V[F[:, 0]], np.cross(V[F[:, 1]], V[F[:, 2]])).sum() / 6.0)
+
+
+@pytest.mark.parametrize(
+    ("tag", "proti_koryfi"),
+    [
+        ("Π2.04", (4450.0, 150.0, 3000.0)),  # anapoda: στροφή 180°, η γωνία (0,0,0) πάει στο απέναντι άκρο
+        ("Π2.05", (5750.0, 50.0, 3000.0)),  # katoptro: κατοπτρισμός μόνο κατά μήκος του τοίχου
+    ],
+)
+def test_anapoda_katoptro(periptosi: dict[str, Any], tag: str, proti_koryfi: tuple[float, float, float]) -> None:
+    """Θέση της πρώτης κορυφής (χιλ.) και φορά όψεων: ίδιος θετικός όγκος με το πρότυπο (κατοπτρισμός ⇒ αντιστροφή)."""
+    f, r = periptosi["f"], _rythmiseis()
+    p = _tag(f, tag)
+    (item,) = p.Representation.Representations[0].Items
+    assert item.Coordinates.CoordList[0] == pytest.approx(proti_koryfi, abs=1e-6)
+    (lo, hi) = orio(r, p)
+    assert hi[0] - lo[0] == pytest.approx(0.9, abs=1e-6) and lo[2] == pytest.approx(3.0, abs=1e-6)
+    assert _ogkos(r, p) == pytest.approx(_ogkos(r, _tag(f, "Π1.01")), abs=1e-9)
+    assert _ogkos(r, p) == pytest.approx(0.9 * 0.1 * 2.1, abs=1e-9)
+
+
+def test_idempotent(periptosi: dict[str, Any], tmp_path: Path) -> None:
+    """Ξανατρέχει πάνω στην έξοδό του: τίποτα νέο, ίδιο πλήθος οντοτήτων."""
+    ek2 = tmp_path / "ek2.ifc"
+    an = prosthiki(periptosi["exodos"], ek2, lista=periptosi["lista"])
+    s = an["synolo"]
+    assert (s["nea_koufomata"], s["koufomata_idi"], s["nees_opes"], s["opes_idi"]) == (0, 5, 0, 7)
+    f1, f2 = periptosi["f"], ifcopenshell.open(str(ek2))
+    for k in (
+        "IfcDoor",
+        "IfcWindow",
+        "IfcOpeningElement",
+        "IfcRelVoidsElement",
+        "IfcRelFillsElement",
+        "IfcPropertySet",
+    ):
+        assert len(f2.by_type(k)) == len(f1.by_type(k)), k
+
+
+def test_ntetermenistiko_globalid(periptosi: dict[str, Any], tmp_path: Path) -> None:
+    ek = tmp_path / "ksana.ifc"
+    prosthiki(periptosi["eisodos"], ek, lista=periptosi["lista"])
+    f1, f2 = periptosi["f"], ifcopenshell.open(str(ek))
+    for k in ("IfcRoot",):
+        assert sorted(x.GlobalId for x in f1.by_type(k)) == sorted(x.GlobalId for x in f2.by_type(k)), k
+    assert ek.read_bytes() == periptosi["exodos"].read_bytes().replace(b"exodos.ifc", b"ksana.ifc")
+
+
+def test_arnisi(periptosi: dict[str, Any], tmp_path: Path) -> None:
+    eis = periptosi["eisodos"]
+    with pytest.raises(ValueError, match="ΝΕΟ"):
+        prosthiki(eis, eis)
+    with pytest.raises(ValueError, match="public"):
+        prosthiki(eis, tmp_path / "public" / "x.ifc")
+    with pytest.raises(ValueError, match="υπάρχει ήδη"):
+        prosthiki(eis, periptosi["exodos"])
+
+
+def test_entoli(periptosi: dict[str, Any], tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    sub = argparse.ArgumentParser().add_subparsers()
+    p = entoli.parser(sub)
+    a = p.parse_args([str(periptosi["eisodos"]), str(tmp_path / "e.ifc"), "--lista", str(periptosi["lista"])])
+    assert entoli.trexe(a) == 1  # δύο γραμμές με λάθος + πόρτα χωρίς φορέα
+    assert "νέα κουφώματα 5" in capsys.readouterr().out
+    a = p.parse_args([str(tmp_path / "den.ifc"), str(tmp_path / "e2.ifc")])
+    assert entoli.trexe(a) == 2

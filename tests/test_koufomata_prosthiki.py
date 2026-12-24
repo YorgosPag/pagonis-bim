@@ -18,6 +18,7 @@ import ifcopenshell.api.root
 import ifcopenshell.api.spatial
 import ifcopenshell.api.unit
 import ifcopenshell.geom
+import ifcopenshell.guid
 import ifcopenshell.util.element
 import numpy as np
 import pytest
@@ -414,3 +415,91 @@ def test_entoli(periptosi: dict[str, Any], tmp_path: Path, capsys: pytest.Captur
     assert "νέα κουφώματα 5" in capsys.readouterr().out
     a = p.parse_args([str(tmp_path / "den.ifc"), str(tmp_path / "e2.ifc")])
     assert entoli.trexe(a) == 2
+
+
+def _arthrosi(f: Any, e: Any, idiotites: list[Any]) -> None:
+    pset = f.createIfcPropertySet(ifcopenshell.guid.new(), None, "PAGONIS_Arthrosi", None, idiotites)
+    f.createIfcRelDefinesByProperties(ifcopenshell.guid.new(), None, None, None, [e], pset)
+
+
+def _tria(f: Any, onoma: str, klasi: str, v: tuple[float, ...]) -> Any:
+    return f.createIfcPropertyListValue(onoma, None, [f.create_entity(klasi, float(x)) for x in v], None)
+
+
+@pytest.fixture(scope="module")
+def me_arthroseis(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Any]:
+    """Το ίδιο συνθετικό IFC, με PAGONIS_Arthrosi (ADR-0014) στην πόρτα-πρότυπο (μεντεσές στη γωνία της, άξονας Z,
+    λίστες και IfcLengthMeasure σε χιλ.) και στο τζάμι του παραθύρου-προτύπου (ParentGlobalId = η κάσα)."""
+    d = tmp_path_factory.mktemp("arthroseis")
+    eisodos, lista = d / "eisodos.ifc", d / "lista.json"
+    ftiaxe(eisodos)
+    f = ifcopenshell.open(str(eisodos))
+    porta = _tag(f, "Π1.01")
+    _arthrosi(
+        f,
+        porta,
+        [
+            f.createIfcPropertySingleValue("JointType", None, f.createIfcLabel("REVOLUTE"), None),
+            _tria(f, "AxisLocation", "IfcLengthMeasure", (0.0, 0.0, 0.0)),
+            _tria(f, "AxisDirection", "IfcReal", (0.0, 0.0, 1.0)),
+            f.createIfcPropertySingleValue("UpperLimit", None, f.createIfcPlaneAngleMeasure(1.5), None),
+        ],
+    )
+    (kasa,) = [m for m in f.by_type("IfcMember") if m.Name == "ΚΑΣΑ"]
+    (tzami,) = [m for m in f.by_type("IfcPlate") if m.Name == "ΤΖΑΜΙ"]
+    _arthrosi(
+        f,
+        tzami,
+        [
+            f.createIfcPropertySingleValue("JointType", None, f.createIfcLabel("PRISMATIC"), None),
+            _tria(f, "AxisLocation", "IfcLengthMeasure", (0.0, 0.0, 0.0)),
+            _tria(f, "AxisDirection", "IfcReal", (1.0, 0.0, 0.0)),
+            f.createIfcPropertySingleValue("ParentGlobalId", None, f.createIfcLabel(kasa.GlobalId), None),
+        ],
+    )
+    f.write(str(eisodos))
+    lista.write_text(json.dumps(LISTA, ensure_ascii=False), encoding="utf-8")
+    prosthiki(eisodos, d / "exodos.ifc", lista=lista)
+    return {"f": ifcopenshell.open(str(d / "exodos.ifc"))}
+
+
+def _arth_tou(f: Any, tag: str) -> dict[str, Any]:
+    from pagonis_bim.glb_arthroseis.arthroseis import arthroseis_ifc
+
+    (a,) = arthroseis_ifc(f)[_tag(f, tag).GlobalId]["arth"]
+    return dict(a)
+
+
+def test_mentesedes_akolouthoun_to_neo_koufoma(me_arthroseis: dict[str, Any]) -> None:
+    """Οι μεντεσέδες (#368, «τα φύλλα ανοίγουν στη σελίδα»): ο άξονας περνά από τον ίδιο μετασχηματισμό με τη
+    γεωμετρία· κόσμος 3D (Y πάνω) όπως τον διαβάζει το glb-arthroseis."""
+    f = me_arthroseis["f"]
+    assert _arth_tou(f, "Π1.01")["AxisLocation"] == pytest.approx([3.0, 0.0, -0.05])
+    # στραμμένος τοίχος, πλάτος 1,0: η γωνία του προτύπου πάει στο y = 3,0 − 0,5
+    a = _arth_tou(f, "Π1.02")
+    assert (a["AxisLocation"], a["AxisDirection"]) == (pytest.approx([10.15, 0.0, -2.5]), pytest.approx([0, 1, 0]))
+    assert a["UpperLimit"] == pytest.approx(1.5)
+    # ανάποδα (180°): η γωνία στην απέναντι παρειά και στον όροφο 02
+    assert _arth_tou(f, "Π2.04")["AxisLocation"] == pytest.approx([4.45, 3.0, -0.15])
+    assert _tag(f, "Π2.04").OperationType == "SINGLE_SWING_LEFT"
+
+
+def test_katoptro_antistrefei_fora_kai_axona(me_arthroseis: dict[str, Any]) -> None:
+    """Κάτοπτρο (det < 0): LEFT → RIGHT και ο άξονας περιστροφής αντίθετος, ώστε τα ίδια όρια να ανοίγουν το φύλλο."""
+    f = me_arthroseis["f"]
+    a = _arth_tou(f, "Π2.05")
+    assert (a["AxisLocation"], a["AxisDirection"]) == (pytest.approx([5.75, 3.0, -0.05]), pytest.approx([0, -1, 0]))
+    assert _tag(f, "Π2.05").OperationType == "SINGLE_SWING_RIGHT"
+
+
+def test_meri_arthrosi_me_neo_gonea(me_arthroseis: dict[str, Any]) -> None:
+    """Το ParentGlobalId του τζαμιού δείχνει στη ΝΕΑ κάσα του ίδιου κουφώματος, όχι στην κάσα του προτύπου."""
+    from pagonis_bim.glb_arthroseis.arthroseis import arthroseis_ifc
+
+    f = me_arthroseis["f"]
+    apo = arthroseis_ifc(f)
+    k2 = _tag(f, "Κ2.01")
+    meri = {m.Name: m for m in ifcopenshell.util.element.get_parts(k2)}
+    (a,) = apo[meri["ΤΖΑΜΙ"].GlobalId]["arth"]
+    assert a["ParentGlobalId"] == meri["ΚΑΣΑ"].GlobalId
+    assert a["AxisDirection"] == pytest.approx([1, 0, 0])

@@ -79,4 +79,7 @@ def trexe(a: argparse.Namespace) -> int:
         f"{s['foreas_podia']}) · χωρίς φορέα {s['xoris_forea']} · "
         f"χωρίς γεωμετρία {s['xoris_geometria']} → {a.exodos} ({arxeio_anaforas(Path(a.exodos)).name})"
     )
+    for g in an["nea_koufomata"]:
+        for m in g.get("proeidopoiiseis", ()):
+            print(f"⚠ {g['kodikos']}: {m}", file=sys.stderr)
     return 1 if s["koufomata_sfalma"] or s["xoris_forea"] else 0

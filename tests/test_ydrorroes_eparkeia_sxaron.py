@@ -186,7 +186,7 @@ def test_qr_pano_apo_olo_ton_pinaka_einai_aneparkis(tmp_path: Path, monkeypatch:
 @pytest.mark.xfail(
     strict=True,
     reason="#366 εύρημα 7: το ydrorroes.elegxos δέχεται μόνο τμήματα-κουτιά (OXI-KOUTI για κύλινδρο), άρα η ΕΔ "
-    "από IfcCircleProfileDef δεν φτάνει ποτέ στον έλεγχο· θέλει απόφαση πριν αλλάξει η ανίχνευση",
+    "από IfcCircleProfileDef δεν φτάνει ποτέ στον έλεγχο· κυκλικές διατομές με το #379 (ΥΔΡ-ΚΥΚΛ-01)",
 )
 def test_apo_akri_se_akri_kykliki_ydrorroi(tmp_path: Path) -> None:
     """Χωρίς monkeypatch: κυκλική υδρορροή ΕΔ 120 ⇒ πίνακας 118 mm, 7,0 l/s στο 1:100, Qr 3 l/s ⇒ ΕΝΤΑΞΕΙ."""

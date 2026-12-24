@@ -13,7 +13,7 @@ from pagonis_bim.cli import main
 from pagonis_bim.entoles_koina import bcf
 from pagonis_bim.meleti import elegxoi, symvola
 from pagonis_bim.meleti import kanones as kn
-from pagonis_bim.meleti.paragogi import ARXEIO_BCF, ektelese, parametroi
+from pagonis_bim.meleti.paragogi import ARXEIO_BCF, ektelese, elegxos_symvolaiou, parametroi
 from pagonis_bim.meleti.topothetisi import efarmose
 from test_meleti_akiniton import AK, ALLAGES, _montelo
 from test_meleti_topothetisi import _diamerisma, _r
@@ -295,6 +295,39 @@ def test_bcf_idio_keimeno_dyo_evrimata_monadiko_guid(tmp_path: Path) -> None:
         elegxoi.grapse_bcf([th[0], th[0]], tmp_path / "x.bcf")
 
 
+def test_ragues_syromenwn() -> None:
+    """#446: συρόμενη ντουλάπα → μία ράγα στη μπροστινή ακμή (προς τη ζώνη)· ανοιγόμενη → καμία."""
+    room = [_r("Υ", "ΥΠΝΟΔΩΜΑΤΙΟ", 0, 0, 400, 300)]
+    # στον τοίχο y = 0, ζώνη από πάνω: ακμή y = 60, οριζόντια
+    d = _d(room, [_kouti("ΝΤΟΥΛΑΠΑ_ΣΥΡΟΜΕΝΗ", "Υ", 100, 0, 300, 60, (0, 240))])
+    d["zwnes"] = [_zwnh("ΖΩΝΗ_ΝΤΟΥΛΑΠΑΣ 70", "Υ", 100, 60, 300, 130)]
+    (r,) = elegxoi.elegxe(d).ragues
+    assert r["n"] == "ΝΤΟΥΛΑΠΑ_ΣΥΡΟΜΕΝΗ" and r["phi"] == 0.0
+    assert {p[1] for p in r["fr"]} == {60.0} and sorted(p[0] for p in r["fr"]) == [100.0, 300.0]
+    # στον τοίχο x = 0 χωρίς ζώνη: μπροστά προς το κέντρο του χώρου, ακμή x = 60, κατακόρυφη
+    (r,) = elegxoi.elegxe(_d(room, [_kouti("ΝΤΟΥΛΑΠΑ_ΕΙΣΟΔΟΥ", "Υ", 0, 50, 60, 250, (0, 220))])).ragues
+    assert r["phi"] == 90.0 and {p[0] for p in r["fr"]} == {60.0}
+    # ανοιγόμενη: καμία ράγα
+    assert elegxoi.elegxe(_d(room, [_kouti("ΝΤΟΥΛΑΠΑ_ΑΝΟΙΓΟΜΕΝΗ", "Υ", 100, 0, 300, 60)])).ragues == []
+
+
+def test_ragues_xwris_diplasiasmo_kai_parametros(tmp_path: Path) -> None:
+    room = [_r("Υ", "ΥΠΝΟΔΩΜΑΤΙΟ", 0, 0, 400, 300)]
+    d = _d(room, [_kouti("ΝΤΟΥΛΑΠΑ_ΣΥΡΟΜΕΝΗ", "Υ", 100, 0, 300, 60, (0, 240))])
+    elegxoi.efarmose(d)
+    elegxoi.efarmose(d)
+    assert len(d["ragues"]) == 1
+    # έτοιμη ράγα της σελίδας μένει
+    d2 = _d(room, [_kouti("ΝΤΟΥΛΑΠΑ_ΣΥΡΟΜΕΝΗ", "Υ", 100, 0, 300, 60, (0, 240))])
+    d2["ragues"] = [{"n": "ΧΕΙΡΟΠΟΙΗΤΗ", "fr": [[0, 0], [10, 0]]}]
+    elegxoi.efarmose(d2)
+    assert [r["n"] for r in d2["ragues"]] == ["ΧΕΙΡΟΠΟΙΗΤΗ", "ΝΤΟΥΛΑΠΑ_ΣΥΡΟΜΕΝΗ"]
+    # η λίστα των επίπλων με ράγα είναι παράμετρος
+    arxeio = tmp_path / "kan.json"
+    arxeio.write_text(json.dumps({"genika": {"epipla_me_ragoua": {"timi": [], "pigi": "έργο"}}}), "utf-8")
+    assert elegxoi.elegxe(_d(room, d["epipla"]), kn.diavase(arxeio)).ragues == []
+
+
 def test_kanones_ergou_allazoun_platos(tmp_path: Path) -> None:
     arxeio = tmp_path / "kan.json"
     arxeio.write_text(json.dumps({"elaxista_plath": {"ΥΠΝΟΔΩΜΑΤΙΟ": {"timi": 200, "pigi": "έργο"}}}), "utf-8")
@@ -316,6 +349,7 @@ def test_ektelese_me_elegxous(ifc: Path, tmp_path: Path) -> None:
     d = ap.meletes[0].dedomena
     x = ap.anafora["akinita"][0]
     assert "evrimata" in d and x["sygkrouseis"] + x["prosoxi"] == len(d["evrimata"])
+    assert elegxos_symvolaiou(d) == []  # και με τις ράγες
     assert ap.anafora["bcf"] == {"arxeio": ARXEIO_BCF, "themata": len(d["evrimata"])}
     assert (tmp_path / "ex" / ARXEIO_BCF).is_file()
     # ξανά στον ίδιο φάκελο: το BCF ξαναγράφεται

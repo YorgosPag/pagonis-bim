@@ -76,6 +76,7 @@ class Apotelesma:
     diadromh: list[list[list[float]]] = field(default_factory=list)
     fylla_ntoulapas: list[dict[str, Any]] = field(default_factory=list)
     portes_syskeywn: list[dict[str, Any]] = field(default_factory=list)
+    ragues: list[dict[str, Any]] = field(default_factory=list)
 
 
 def _simeia(g: BaseGeometry) -> list[list[float]]:
@@ -317,6 +318,25 @@ class Elegktis:
     def zwnh_epiplou(self, e: Stoixeio) -> Stoixeio | None:
         return next((z for z in self.zwnes if z.xwros == e.xwros and e in self.idioktites(z)), None)
 
+    def ragues(self) -> None:
+        """Ράγα στη μπροστινή ακμή κάθε συρόμενου επίπλου (``genika.epipla_me_ragoua``): ``{n, fr, phi}``.
+
+        Μπροστά = η πλευρά προς τη ζώνη του επίπλου ή, χωρίς ζώνη, προς το κέντρο του χώρου. ``phi``: γωνία της
+        ακμής σε μοίρες, [0, 180). Παράγωγο της επίπλωσης, όχι δεδομένο του IFC (#446).
+        """
+        onomata = [str(x) for x in self.t("genika", "epipla_me_ragoua")]
+        for e in self.epipla:
+            if not any(e.n.startswith(o) for o in onomata):
+                continue
+            z = self.zwnh_epiplou(e)
+            pros = z.g.centroid if z is not None else self.rooms.get(e.xwros, (e.g, ""))[0].centroid
+            if pros.distance(e.g.centroid) < 1e-9:
+                continue
+            a, b, _ = _metopo(e.g, pros)
+            phi = math.degrees(math.atan2(b[1] - a[1], b[0] - a[0])) % 180.0
+            fr = [[round(a[0], 1), round(a[1], 1)], [round(b[0], 1), round(b[1], 1)]]
+            self.ap.ragues.append({"n": e.n, "fr": fr, "phi": round(phi, 1) % 180.0})
+
     def fylla_ntoulapas(self) -> None:
         platos = self.cm(self.t("genika", "platos_fyllou_ntoulapas_cm"))
         for e in self.epipla:
@@ -540,6 +560,7 @@ class Elegktis:
         self.kouti_zwnh()
         self.portes_elegxos()
         self.fylla_ntoulapas()
+        self.ragues()
         self.portes_syskeywn()
         self.trigono()
         self.diadromes()
@@ -553,12 +574,16 @@ def elegxe(d: Mapping[str, Any], kan: Mapping[str, Any] | None = None, ana_metro
 
 
 def efarmose(d: dict[str, Any], kan: Mapping[str, Any] | None = None, ana_metro: float = 100.0) -> Apotelesma:
-    """Γράφει στη σελίδα ``evrimata``, ``diadromh``, γραμμές στο ``res`` και τις μετρήσεις του ``summary``."""
+    """Γράφει στη σελίδα ``evrimata``, ``diadromh``, ``ragues``, γραμμές στο ``res`` και τα πλήθη του ``summary``."""
     ap = elegxe(d, kan, ana_metro)
     d["evrimata"] = [e.se_dict() for e in ap.evrimata]
     d["diadromh"] = ap.diadromh
     # τα φύλλα / οι πόρτες που υπολογίστηκαν ζωγραφίζονται στη σελίδα (``o.p``)· όσα υπήρχαν ήδη μένουν
-    for k, nea in (("fylla_ntoulapas", ap.fylla_ntoulapas), ("portes_syskeywn", ap.portes_syskeywn)):
+    for k, nea in (
+        ("fylla_ntoulapas", ap.fylla_ntoulapas),
+        ("portes_syskeywn", ap.portes_syskeywn),
+        ("ragues", ap.ragues),
+    ):
         yparxoun = d.setdefault(k, [])
         yparxoun += [x for x in nea if x not in yparxoun]
     d.setdefault("res", []).extend(ap.res)

@@ -94,3 +94,33 @@ def test_armos_monoseon_den_einai_ektheti() -> None:
     evrimata, _ = elegxos([a, b], set())
     assert [e["global_id"] for e in evrimata] == ["A", "B"]
     assert sum(e["emvado_m2"] for e in evrimata) == pytest.approx(2 * 1.0 + 2 * 1.0 + 0.1 * 6, abs=0.05)
+
+
+def test_entoli_grafei_anafores_kai_kodikos_exodou(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    from pagonis_bim.cli import kataskevi_parser
+
+    ifc = ftiaxe(tmp_path, [EXOSTIS, PETROVAMVAKAS])
+    exodos = tmp_path / "exodos"
+    a = kataskevi_parser().parse_args(["ektheti-monosi", str(ifc), str(exodos), "--anatheorisi", "P99"])
+    assert a.synartisi(a) == 1
+    assert "THP-EKTHETI" in capsys.readouterr().out
+    d = json.loads((exodos / "ektheti_monosi.json").read_text("utf-8"))
+    assert d["pigi_ifc"]["anatheorisi"] == "P99"
+    for onoma in ("ektheti_monosi.json", "ektheti_monosi.md"):
+        h = (exodos / f"{onoma}.sha256").read_text("utf-8").split()
+        assert h[1] == onoma and len(h[0]) == 64
+
+    ftiaxe(tmp_path, [EXOSTIS, PETROVAMVAKAS, TELIKI])
+    a = kataskevi_parser().parse_args(["ektheti-monosi", str(ifc), str(exodos)])
+    assert a.synartisi(a) == 0
+
+
+def test_entoli_arneitai_public_kai_elleipon_ifc(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    from pagonis_bim.cli import kataskevi_parser
+
+    ifc = ftiaxe(tmp_path, [EXOSTIS])
+    a = kataskevi_parser().parse_args(["ektheti-monosi", str(ifc), str(tmp_path / "public" / "x")])
+    assert a.synartisi(a) == 2
+    a = kataskevi_parser().parse_args(["ektheti-monosi", str(tmp_path / "den.ifc"), str(tmp_path / "x")])
+    assert a.synartisi(a) == 2
+    assert "✗ ektheti-monosi" in capsys.readouterr().err

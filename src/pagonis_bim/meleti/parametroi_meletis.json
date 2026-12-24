@@ -201,9 +201,12 @@
    "xoris_epiplosi": "χωρίς επίπλωση ακόμη (φάση 1): έπιπλα, ζώνες, διαδρομές και Η/Μ δεν έχουν σχεδιαστεί",
    "parallagh": "χωρίς επίπλωση ακόμη (φάση 1 · από το IFC)",
    "syntaxe": "Claude (γεννήτρια από το IFC)",
-   "elegxe": "Γ. Παγώνης — εκκρεμεί"
+   "elegxe": "Γ. Παγώνης — εκκρεμεί",
+   "elegxos_etiketa": "Έλεγχος",
+   "elegxos_morfi": "{sygkrouseis} συγκρούσεις · {prosoxh} προσοχή",
+   "kanones_etiketa": "Κανόνες"
   },
-  "pigi": "χωρίς πηγή (εισιτήριο pagonis-elegxoi#454)"
+  "pigi": "χωρίς πηγή (εισιτήριο pagonis-elegxoi#454· γραμμή «Έλεγχος» των fields: #447)"
  },
  "kleidi_thesis": {
   "timi": {

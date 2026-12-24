@@ -81,6 +81,28 @@ def parametroi(allages: Mapping[str, Any] | None = None) -> dict[str, Any]:
     return timi
 
 
+def grammi_elegxou(d: dict[str, Any], kim: Mapping[str, Any], ekdosh_kanonon: str) -> list[str]:
+    """Η γραμμή «Έλεγχος» των ``fields``, από τα πλήθη του ``summary`` (παράγωγο: δεν γράφεται στο IFC, #447).
+
+    Ετικέτες και μορφή από τα ``keimena`` (ΠΑΡ-01)· αν η γραμμή υπάρχει ήδη, αντικαθίσταται (μία, όχι δύο).
+    """
+    s = d.get("summary") or {}
+    grammi = [
+        str(kim["elegxos_etiketa"]),
+        str(kim["elegxos_morfi"]).format(sygkrouseis=int(s.get("SYGKROUSEIS", 0)), prosoxh=int(s.get("PROSOXH", 0))),
+        str(kim["kanones_etiketa"]),
+        ekdosh_kanonon,
+    ]
+    fields = d.setdefault("fields", [])
+    for i, f in enumerate(fields):
+        if f and f[0] == grammi[0]:
+            fields[i] = grammi
+            break
+    else:
+        fields.append(grammi)
+    return grammi
+
+
 def elegxos_symvolaiou(d: Mapping[str, Any], anoxi_L_cm: float = 10.0) -> list[str]:
     """Τα σφάλματα της μελέτης ``d`` απέναντι στο συμβόλαιο της σελίδας (``sxhmata/meleti_selida.schema.json``).
 
@@ -926,6 +948,7 @@ def ektelese(
             elegxoi.efarmose(d, kanones, float(par["plaisio"]["ana_metro"]))
             metopa.efarmose(d, kanones, float(par["plaisio"]["ana_metro"]))
             anaptygmata.efarmose(d, kanones, float(par["plaisio"]["ana_metro"]))
+            grammi_elegxou(d, par["keimena"], str(kanones.get("ekdosh", "")))
     xoris_kleidi: list[str] = []
     if thesi is not None:
         from . import kleidi as kl

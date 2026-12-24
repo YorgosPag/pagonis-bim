@@ -12,6 +12,7 @@ import ifcopenshell
 from ..koufomata.prosthiki import (
     ANOXI_FOREA_XIL,
     ANOXI_PREKI_PODIA_XIL,
+    EPIKALYPSI_PREKI_PODIA_XIL,
     PERITHORIO_XIL,
     arxeio_anaforas,
     prosthiki,
@@ -45,6 +46,13 @@ def parser(sub: Any) -> argparse.ArgumentParser:
         help=f"κατακόρυφο κενό ως το πρέκι / την ποδιά όταν δεν υπάρχει τοίχος, χιλ. (προεπιλογή "
         f"{ANOXI_PREKI_PODIA_XIL:g}, πηγή στο koufomata/parametroi.json· 0 = όχι)",
     )
+    p.add_argument(
+        "--epikalypsi-preki-podia-xil",
+        type=float,
+        default=EPIKALYPSI_PREKI_PODIA_XIL,
+        help=f"πόσο επιτρέπεται το πρέκι / η ποδιά να μπαίνει κατακόρυφα μέσα στο κούφωμα, χιλ. (προεπιλογή "
+        f"{EPIKALYPSI_PREKI_PODIA_XIL:g}, πηγή στο koufomata/parametroi.json)",
+    )
     p.add_argument("--force", action="store_true", help="αντικατάσταση υπάρχουσας εξόδου")
     return p
 
@@ -58,6 +66,7 @@ def trexe(a: argparse.Namespace) -> int:
             perithorio_xil=a.perithorio_xil,
             anoxi_forea_xil=a.anoxi_forea_xil,
             anoxi_preki_podia_xil=a.anoxi_preki_podia_xil,
+            epikalypsi_preki_podia_xil=a.epikalypsi_preki_podia_xil,
             antikatastasi=a.force,
         )
     except (OSError, ValueError, RuntimeError, ifcopenshell.Error) as e:

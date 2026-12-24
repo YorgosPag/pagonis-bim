@@ -224,6 +224,25 @@ def test_diadromes_anoixtes_kai_kleistes() -> None:
     assert _ev(elegxoi.elegxe(_dyo_xwroi([_kouti("ΠΑΝΩ", "ΧΟΛ", 150, 0, 200, 120, (180, 240))])), "6b") == []
 
 
+def test_diadromes_aitia_portas_h_epiplwn() -> None:
+    """Λείπει η πόρτα του λουτρού: «λείπει πόρτα», όχι «στενεύει από έπιπλα»· το υπνοδωμάτιο που κλείνει η
+    παπουτσοθήκη κρατά την αιτία «έπιπλα»."""
+    kan = kn.diavase()
+    kelyfos, epipla = kn.timi(kan, "diadromes", "aitia_kelyfos"), kn.timi(kan, "diadromes", "aitia_epipla")
+    d = _dyo_xwroi([])
+    d["anoigmata"] = [a for a in d["anoigmata"] if a["n"] != "Π_Λ"]
+    ev = _ev(elegxoi.elegxe(d), "6b")
+    assert [e.t.split("«")[1].split("»")[0] for e in ev] == ["Λ: δωμάτιο"]
+    assert kelyfos in ev[0].t and epipla not in ev[0].t
+    d = _dyo_xwroi([_kouti("ΝΤΟΥΛΑΠΑ_ΕΙΣΟΔΟΥ", "ΧΟΛ", 150, 0, 200, 90, (0, 120))])
+    d["anoigmata"] = [a for a in d["anoigmata"] if a["n"] != "Π_Λ"]
+    aities = {e.t.split("«")[1].split("»")[0]: e.t for e in _ev(elegxoi.elegxe(d), "6b")}
+    assert epipla in aities["Υ: δωμάτιο"] and kelyfos in aities["Λ: δωμάτιο"]
+    # όλες οι πόρτες στη θέση τους: μόνο «έπιπλα»
+    ev = _ev(elegxoi.elegxe(_dyo_xwroi([_kouti("ΝΤΟΥΛΑΠΑ_ΕΙΣΟΔΟΥ", "ΧΟΛ", 150, 0, 200, 90, (0, 120))])), "6b")
+    assert ev and all(epipla in e.t and kelyfos not in e.t for e in ev)
+
+
 def test_diadromes_xwris_eisodo() -> None:
     d = _dyo_xwroi([])
     d["anoigmata"] = d["anoigmata"][1:]

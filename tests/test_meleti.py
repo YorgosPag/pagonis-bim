@@ -135,3 +135,50 @@ def test_arxeia_kai_grapse(tmp_path: Path) -> None:
     assert arxeia[1].read_text(encoding="ascii") == f"{a.sha256}  {ARXEIO}\n"
     with pytest.raises(ValueError, match="public"):
         grapse(a, tmp_path / "Public" / "x")
+
+
+def _anoigma(n: str, code: str, x: float, y: float, **kw: Any) -> dict[str, Any]:
+    return {"n": n, "code": code, "sec": [[x, y], [x + 10, y], [x + 10, y + 80], [x, y + 80]], "hl": 210, **kw}
+
+
+def test_anoigmata_tairiazoun_kata_thesi() -> None:
+    """Χωρίς κοινό κλειδί (χειροποίητο «ΜΠ1» ↔ όνομα IFC) τα ανοίγματα ταιριάζουν στο κοντινότερο κέντρο."""
+    xeir = {"anoigmata": [_anoigma("ΜΠΑΛΚΟΝΟΠΟΡΤΑ", "ΜΠ1", 0, 0), _anoigma("ΕΞΩΠΟΡΤΑ", "ΠΟ1", 500, 0)]}
+    # αντίστροφη σειρά, μετατόπιση 5 εκ., άλλα ονόματα και global_id μόνο στο παραγόμενο
+    parag = {
+        "anoigmata": [
+            _anoigma("Door-7", "Door-7", 505, 0, global_id="G2"),
+            _anoigma("Door-3", "Door-3", 5, 0, global_id="G1", hl=220),
+        ]
+    }
+    ana = {d["diadromi"]: d for d in sygkrise(xeir, parag, anoxi=0.01).dedomena["diafores"]}
+    assert ana["$.anoigmata[~ΜΠΑΛΚΟΝΟΠΟΡΤΑ].hl"]["paragomeno"] == 220
+    assert ana["$.anoigmata[~ΕΞΩΠΟΡΤΑ].code"]["paragomeno"] == "Door-7"
+    assert ana["$.anoigmata[~ΕΞΩΠΟΡΤΑ].global_id"]["eidos"] == "mono_paragomeno"
+    assert not any(k.startswith("$.anoigmata[0]") or k.startswith("$.anoigmata[1]") for k in ana)
+    assert sygkrise(xeir, parag).dedomena["apostasi_thesis"] == 30.0
+
+
+def test_anoigmata_mono_sti_mia_pleura_kai_apostasi() -> None:
+    xeir = {"anoigmata": [_anoigma("ΠΟ2", "ΠΟ2", 0, 0), _anoigma("ΠΟ3", "ΠΟ3", 300, 0)]}
+    parag = {"anoigmata": [_anoigma("D", "D", 0, 0), _anoigma("D", "D", 900, 0)]}
+    ana = {(d["diadromi"], d["eidos"]) for d in sygkrise(xeir, parag).dedomena["diafores"]}
+    assert ("$.anoigmata[~ΠΟ3]", "mono_xeiropoiito") in ana
+    assert ("$.anoigmata[~D·2]", "mono_paragomeno") in ana or ("$.anoigmata[~D]", "mono_paragomeno") in ana
+    # απόσταση 0: μόνο τα ακριβώς ίδια κέντρα ταιριάζουν· μετατόπιση 5 εκ. → δύο μοναχικά
+    ena = {"anoigmata": [_anoigma("Α", "Α", 0, 0)]}
+    allo = {"anoigmata": [_anoigma("Β", "Β", 5, 0)]}
+    eidi = sorted(d["eidos"] for d in sygkrise(ena, allo, apostasi_thesis=0.0).dedomena["diafores"])
+    assert eidi == ["mono_paragomeno", "mono_xeiropoiito"]
+    for kaki in (-1.0, float("nan")):
+        with pytest.raises(ValueError, match="απόσταση"):
+            sygkrise(ena, allo, apostasi_thesis=kaki)
+
+
+def test_xwris_sec_menei_i_seira() -> None:
+    xeir = {"anoigmata": [{"n": "Α", "code": "Α"}]}
+    parag = {"anoigmata": [{"n": "Β", "code": "Β"}]}
+    assert {d["diadromi"] for d in sygkrise(xeir, parag).dedomena["diafores"]} == {
+        "$.anoigmata[0].code",
+        "$.anoigmata[0].n",
+    }

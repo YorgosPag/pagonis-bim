@@ -1,0 +1,155 @@
+"""ΣΤΗΘ-01 (#343): κάγκελο ή στηθαίο σε κάθε ελεύθερη άκρη πλάκας (συνθετικά IFC σε μέτρα· το IFC μόνο διαβάζεται)."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from pathlib import Path
+from typing import Any
+
+import ifcopenshell
+import ifcopenshell.api.aggregate
+import ifcopenshell.api.context
+import ifcopenshell.api.geometry
+import ifcopenshell.api.material
+import ifcopenshell.api.project
+import ifcopenshell.api.root
+import ifcopenshell.api.spatial
+import ifcopenshell.api.unit
+import numpy as np
+import pytest
+
+from pagonis_bim.cli import main
+from pagonis_bim.stithaia import Parametroi, anamenomena, elegxos, elegxos_arxeiou
+
+_TRI = [
+    (0, 2, 1), (0, 3, 2), (4, 5, 6), (4, 6, 7), (0, 1, 5), (0, 5, 4),
+    (1, 2, 6), (1, 6, 5), (2, 3, 7), (2, 7, 6), (3, 0, 4), (3, 4, 7),
+]  # fmt: skip
+
+# (κλάση, όνομα, κουτί (x0, y0, z0, x1, y1, z1) σε μέτρα, PredefinedType, υλικό)
+Stoixeio = tuple[str, str, tuple[float, ...], str | None, str | None]
+
+PLAKA = ("IfcSlab", "ΠΛΑΚΑ ΟΡΟΦΟΥ", (0, 0, 3.0, 10, 8, 3.2), "FLOOR", None)
+EXOSTIS = ("IfcSlab", "ΕΞΩΣΤΗΣ Α", (0, -1.5, 3.0, 4, 0, 3.2), None, None)
+KAGKELO = ("IfcRailing", "ΚΑΓΚΕΛΟ_1", (0, -1.5, 3.2, 4, -1.45, 4.2), "GUARDRAIL", "ΑΛΟΥΜΙΝΙΟ")
+STITHAIO = ("IfcWall", "ΣΤΗΘΑΙΟ_1", (0, -1.5, 3.2, 0.1, 0, 4.1), "PARAPET", None)
+KAGKELO_LATHOS = ("IfcRailing", "ΚΑΓΚΕΛΟ_6_34", (20, 5, 18.0, 30, 5.05, 19.0), "GUARDRAIL", "ΥΔΡ_ΥΔΡΟΡΡΟΕΣ")
+TOIXOS_OPSIS = ("IfcWall", "ΤΟΙΧΟΣ", (4, -1.5, 3.0, 4.2, 0, 6.0), None, None)
+
+
+def ftiaxe(diadromi: Path, stoixeia: list[Stoixeio], onoma: str = "akres.ifc") -> Path:
+    f = ifcopenshell.api.project.create_file(version="IFC4X3")
+    ergo = ifcopenshell.api.root.create_entity(f, ifc_class="IfcProject", name="STITH")
+    ifcopenshell.api.unit.assign_unit(f, length={"is_metric": True, "raw": "METERS"})
+    model = ifcopenshell.api.context.add_context(f, context_type="Model")
+    soma = ifcopenshell.api.context.add_context(
+        f, context_type="Model", context_identifier="Body", target_view="MODEL_VIEW", parent=model
+    )
+    ktirio = ifcopenshell.api.root.create_entity(f, ifc_class="IfcBuilding", name="K")
+    orofos = ifcopenshell.api.root.create_entity(f, ifc_class="IfcBuildingStorey", name="Α ΟΡΟΦΟΣ")
+    ifcopenshell.api.aggregate.assign_object(f, products=[ktirio], relating_object=ergo)
+    ifcopenshell.api.aggregate.assign_object(f, products=[orofos], relating_object=ktirio)
+    for klasi, onoma_el, (x0, y0, z0, x1, y1, z1), typos, yliko in stoixeia:
+        el = ifcopenshell.api.root.create_entity(f, ifc_class=klasi, name=onoma_el, predefined_type=typos)
+        ifcopenshell.api.spatial.assign_container(f, products=[el], relating_structure=orofos)
+        ifcopenshell.api.geometry.edit_object_placement(f, product=el, matrix=np.eye(4), is_si=True)
+        simeia = [(x, y, z) for z in (z0, z1) for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y1))]
+        cl = f.create_entity("IfcCartesianPointList3D", CoordList=[tuple(map(float, s)) for s in simeia])
+        fs = f.create_entity(
+            "IfcTriangulatedFaceSet", Coordinates=cl, CoordIndex=[(a + 1, b + 1, c + 1) for a, b, c in _TRI]
+        )
+        sr = f.create_entity(
+            "IfcShapeRepresentation",
+            ContextOfItems=soma,
+            RepresentationIdentifier="Body",
+            RepresentationType="Tessellation",
+            Items=[fs],
+        )
+        el.Representation = f.create_entity("IfcProductDefinitionShape", Representations=[sr])
+        if yliko is not None:
+            m = ifcopenshell.api.material.add_material(f, name=yliko)
+            ifcopenshell.api.material.assign_material(f, products=[el], material=m)
+    p = diadromi / onoma
+    f.write(str(p))
+    return p
+
+
+def _kodikoi(d: dict[str, Any]) -> list[tuple[str, str | None]]:
+    return [(e["kodikos"], e["onoma"]) for e in d["evrimata"]]
+
+
+def _akres(d: dict[str, Any]) -> dict[tuple[float, ...], Any]:
+    """Τύπος ανά άκρη, με κλειδί το μέσο της (x, y) — ανεξάρτητο από τη σειρά των πλευρών."""
+    return {
+        tuple(round((a + b) / 2, 2) for a, b in zip(x["apo_m"], x["eos_m"], strict=True)): x["typos"]
+        for x in d["akres"]
+    }
+
+
+def test_kagkelo_stithaio_xoris(tmp_path: Path) -> None:
+    d = elegxos(ifcopenshell.open(str(ftiaxe(tmp_path, [PLAKA, EXOSTIS, KAGKELO, STITHAIO]))))
+    assert d["plakes"] == 1 and d["kagkela"] == 1
+    # βόρεια άκρη ακουμπά την πλάκα του ορόφου (κλειστή)· νότια κάγκελο, δυτική στηθαίο, ανατολική τίποτα
+    assert _akres(d) == {(2.0, -1.5): "kagkelo", (0.0, -0.75): "stithaio", (4.0, -0.75): None}
+    assert _kodikoi(d) == [("STITH-XORIS", "ΕΞΩΣΤΗΣ Α")]
+    assert d["sfalmata"] == 1 and d["proeidopoiiseis"] == 0
+
+
+def test_toixos_opsis_kleinei_akri(tmp_path: Path) -> None:
+    d = elegxos(ifcopenshell.open(str(ftiaxe(tmp_path, [PLAKA, EXOSTIS, KAGKELO, STITHAIO, TOIXOS_OPSIS]))))
+    assert (4.0, -0.75) not in _akres(d)
+    assert d["evrimata"] == []
+
+
+def test_yliko_thesi_kai_parapet(tmp_path: Path) -> None:
+    xamilos = ("IfcWall", "ΧΑΜΗΛΟΣ", STITHAIO[2], None, None)
+    d = elegxos(
+        ifcopenshell.open(str(ftiaxe(tmp_path, [PLAKA, EXOSTIS, KAGKELO, xamilos, TOIXOS_OPSIS, KAGKELO_LATHOS])))
+    )
+    assert _akres(d)[(0.0, -0.75)] == "stithaio"
+    assert _kodikoi(d) == [
+        ("STITH-EKTOS", "ΚΑΓΚΕΛΟ_6_34"),
+        ("STITH-PARAPET", "ΧΑΜΗΛΟΣ"),
+        ("STITH-YLIKO", "ΚΑΓΚΕΛΟ_6_34"),
+    ]
+    assert d["sfalmata"] == 1 and d["proeidopoiiseis"] == 2
+
+
+def test_anamenomeno_typos(tmp_path: Path) -> None:
+    f = ifcopenshell.open(str(ftiaxe(tmp_path, [PLAKA, EXOSTIS, KAGKELO, STITHAIO, TOIXOS_OPSIS])))
+    gid = next(s.GlobalId for s in f.by_type("IfcSlab") if s.Name == "ΕΞΩΣΤΗΣ Α")
+    d = elegxos(f, Parametroi(anamenomena={gid: "kagkelo"}))
+    # η δυτική άκρη έχει στηθαίο ενώ όλη η πλάκα αναμένεται με κάγκελο
+    assert _kodikoi(d) == [("STITH-TYPOS", "ΕΞΩΣΤΗΣ Α")]
+    akri = next(x["akri"] for x in d["akres"] if x["typos"] == "stithaio")
+    d = elegxos(f, Parametroi(anamenomena={gid: "kagkelo", f"{gid}:{akri}": "stithaio"}))
+    assert d["evrimata"] == []
+
+
+def test_parametroi_kai_anamenomena() -> None:
+    assert anamenomena(["A=kagkelo", "B:3=stithaio"]) == {"A": "kagkelo", "B:3": "stithaio"}
+    with pytest.raises(ValueError, match="GID"):
+        anamenomena(["A3"])
+    with pytest.raises(ValueError, match="αναμενόμενος"):
+        Parametroi(anamenomena={"A": "tzami"})
+    with pytest.raises(ValueError, match="θετικές"):
+        Parametroi(zoni=0)
+
+
+def test_cli(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    ifc = ftiaxe(tmp_path, [PLAKA, EXOSTIS, KAGKELO, STITHAIO])
+    prin = hashlib.sha256(ifc.read_bytes()).hexdigest()
+    anafora = tmp_path / "akres.json"
+    assert main(["akres-plakon", str(ifc), "--anafora", str(anafora)]) == 1
+    assert "STITH-XORIS" in capsys.readouterr().out
+    d = json.loads(anafora.read_text(encoding="utf-8"))
+    assert d["pigi_ifc"]["sha256"] == prin == hashlib.sha256(ifc.read_bytes()).hexdigest()
+    assert d["parametroi"]["pigi"].startswith("χωρίς πηγή")
+    assert d["akres"] == elegxos_arxeiou(ifc)["akres"]  # ίδιο IFC ⇒ ίδιο αποτέλεσμα
+    assert main(["akres-plakon", str(ifc), "--anafora", str(anafora)]) == 2  # υπάρχει ήδη
+    assert main(["akres-plakon", str(ifc), "--anafora", str(ifc), "--force"]) == 2  # ποτέ πάνω στο IFC
+    assert main(["akres-plakon", str(ifc), "--anafora", str(tmp_path / "public" / "a.json")]) == 2
+    ok = ftiaxe(tmp_path, [PLAKA, EXOSTIS, KAGKELO, STITHAIO, TOIXOS_OPSIS], "ok.ifc")
+    assert main(["akres-plakon", str(ok)]) == 0
+    assert main(["akres-plakon", str(tmp_path / "den_yparxei.ifc")]) == 2

@@ -9,7 +9,7 @@ from typing import Any
 
 import ifcopenshell
 
-from ..fyllo import ARXEIO_ANAFORAS, XARTIA, Parametroi, Pinakida, exagage
+from ..fyllo import ARXEIO_ANAFORAS, PROSANATOLISMOI, XARTIA, Parametroi, Pinakida, exagage
 from ..katopseis.sxedio import YPSI_TOMIS
 from .katopseis_dxf import _mesa_se_git, _ypsi
 
@@ -30,7 +30,13 @@ def parser(sub: Any) -> argparse.ArgumentParser:
         "--xarti",
         choices=["auto", *XARTIA],
         default=Parametroi.xarti,
-        help="μέγεθος χαρτιού ISO 216 (οριζόντιο)· auto = το μικρότερο που χωρά",
+        help="μέγεθος χαρτιού ISO 216· auto = το μικρότερο που χωρά",
+    )
+    p.add_argument(
+        "--prosanatolismos",
+        choices=PROSANATOLISMOI,
+        default=Parametroi.prosanatolismos,
+        help="auto = A4 όρθιο, A3–A0 οριζόντια (ISO 5457)· ή orthios / orizontios για όλα",
     )
     p.add_argument("--ergo", default=Pinakida.ergo, help="τίτλος έργου στην πινακίδα")
     p.add_argument("--anatheorisi", default=Pinakida.anatheorisi, help="αναθεώρηση στην πινακίδα (προεπιλογή A)")
@@ -57,13 +63,16 @@ def trexe(a: argparse.Namespace) -> int:
             raise ValueError("η έξοδος δεν γράφεται σε φάκελο «public»")
         if _mesa_se_git(fakelos):
             raise ValueError("τα φύλλα δεν γράφονται μέσα σε repository git (μόνο στον φάκελο αναφορών)")
-        par = Parametroi(klimaka=a.klimaka, xarti=a.xarti)
+        par = Parametroi(klimaka=a.klimaka, xarti=a.xarti, prosanatolismos=a.prosanatolismos)
         pin = Pinakida(ergo=a.ergo, anatheorisi=a.anatheorisi, imerominia=a.imerominia)
         ap = exagage(ifc, fakelos, a.orofos, par, pin, ypsi=tuple(a.ypsi), nimata=a.nimata, force=a.force)
     except (OSError, ValueError, RuntimeError, ifcopenshell.Error) as e:
         print(f"✗ {e}", file=sys.stderr)
         return 2
     an = ap.anafora
-    print(f"όροφος {an['orofos']} → {ap.svg.name} ({an['klimaka']}, {an['xarti']}, {an['fyllo']['megethos_mb']} MB)")
+    print(
+        f"όροφος {an['orofos']} → {ap.svg.name} ({an['klimaka']}, {an['xarti']} {an['prosanatolismos']},"
+        f" {an['fyllo']['megethos_mb']} MB)"
+    )
     print(f"αναφορά → {fakelos / ARXEIO_ANAFORAS}")
     return 0

@@ -359,8 +359,9 @@ class Topothetis:
     def _teleftaio(self, x: Xoros, n: str) -> tuple[Polygon, Toixos] | None:
         """Το κουτί του τελευταίου επίπλου ``n…`` και ο τοίχος του."""
         for ep in reversed(self.ap.epipla):
-            if ep["xwros"] == x.onoma and str(ep["n"]).startswith(n):
-                g = Polygon(ep["p"])
+            g = Polygon(ep["p"])
+            # ίδιο όνομα σε δύο χώρους: μόνο ό,τι μπήκε σε αυτόν τον χώρο
+            if ep["xwros"] == x.onoma and str(ep["n"]).startswith(n) and g.intersection(x.q).area > g.area / 2:
                 t = min(
                     x.toixoi,
                     key=lambda t: LineString([t.a, (t.a[0] + t.u[0] * t.mhkos, t.a[1] + t.u[1] * t.mhkos)]).distance(g),

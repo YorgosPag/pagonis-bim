@@ -29,10 +29,9 @@ GlobalId ντετερμινιστικά (uuid5 από το GlobalId του μέ�
 
 from __future__ import annotations
 
-import json
 import re
 import uuid
-from dataclasses import asdict, dataclass, field, fields
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -43,14 +42,14 @@ import ifcopenshell.util.placement as upl
 import ifcopenshell.util.unit as uun
 import numpy as np
 
+from .. import arthrosi_koina as ak
 from ..glb_arthroseis.arthroseis import PSET
-from ..ifc_koina import guid_apo, sha256_arxeiou
+from ..ifc_koina import sha256_arxeiou
 from ..toixoi.xorismos import Apotelesma
 
 _geom: Any = ifcopenshell.geom  # τα stubs δεν ξέρουν το .geometry.verts (όπως στο koufomata.prosthiki)
 
 PROSARMOGEAS = "pagonis_bim.rola_arthrosi 1.0"
-_APAGOREYMENOS_FAKELOS = "public"
 _ANOXI_M = 1e-6  # ανοχή γεωμετρίας (όχι σχεδιαστική τιμή)
 _NS = uuid.UUID("5d2b7a4e-3c61-4f0e-9a8b-0406c0de0406")  # ΚΙΝ-02-Α: χώρος ονομάτων για τα GlobalId
 _AKINITO = "χωρίς πηγή κίνησης: μένει ακίνητο"
@@ -112,13 +111,7 @@ class Rythmiseis:
 
 def fortose_rythmiseis(p: Path | None, **allages: Any) -> Rythmiseis:
     """Προεπιλογές ← αρχείο ρυθμίσεων (JSON, προαιρετικό) ← ορίσματα CLI (όσα δεν είναι None)."""
-    d: dict[str, Any] = {}
-    if p is not None:
-        d = dict(json.loads(Path(p).read_text(encoding="utf-8")))
-        agnosta = set(d) - {f.name for f in fields(Rythmiseis)} - {"pigi"}
-        if agnosta:
-            raise ValueError(f"άγνωστα κλειδιά στις ρυθμίσεις: {sorted(agnosta)}")
-    d.update({k: v for k, v in allages.items() if v is not None})
+    d = ak.dedomena_rythmiseon(p, Rythmiseis, allages, epipleon=("pigi",))
     for k in ("predefined", "goneis"):
         if k in d:
             d[k] = tuple(str(x) for x in d[k])
@@ -132,19 +125,7 @@ def fortose_rythmiseis(p: Path | None, **allages: Any) -> Rythmiseis:
 
 def arxeio_anaforas(exodos: Path) -> Path:
     """Η αναφορά γράφεται δίπλα στο νέο IFC: `<όνομα>.rola_arthrosi.json`."""
-    return exodos.with_name(exodos.name + ".rola_arthrosi.json")
-
-
-def _elegxos_exodou(eisodos: Path, exodos: Path, antikatastasi: bool) -> None:
-    pliris = exodos.resolve()
-    if any(meros.lower() == _APAGOREYMENOS_FAKELOS for meros in pliris.parts):
-        raise ValueError(f"η έξοδος δεν γράφεται κάτω από «{_APAGOREYMENOS_FAKELOS}»: {pliris}")
-    if eisodos.resolve() == pliris or (exodos.exists() and eisodos.samefile(exodos)):
-        raise ValueError("η έξοδος πρέπει να είναι νέο αρχείο: το IFC εισόδου μόνο διαβάζεται")
-    if not antikatastasi:
-        for p in (exodos, arxeio_anaforas(exodos)):
-            if p.exists():
-                raise ValueError(f"υπάρχει ήδη: {p} (για αντικατάσταση: --force)")
+    return ak.arxeio_anaforas(exodos, "rola_arthrosi")
 
 
 def _korifes(rythm: Any, e: Any) -> np.ndarray[Any, Any] | None:
@@ -156,10 +137,6 @@ def _korifes(rythm: Any, e: Any) -> np.ndarray[Any, Any] | None:
     except RuntimeError:
         return None
     return np.asarray(v, dtype=np.float64).reshape(-1, 3) if v else None
-
-
-def _guid(vasi: str, kleidi: str) -> str:
-    return guid_apo(_NS, vasi, kleidi)
 
 
 def typos_stoixeiou(e: Any) -> tuple[str, str, str]:
@@ -214,28 +191,18 @@ def _real_lista(f: Any, onoma: str, v: Any) -> Any:
     )
 
 
-def _mia(f: Any, onoma: str, v: Any, tp: str) -> Any:
-    return f.create_entity("IfcPropertySingleValue", Name=onoma, NominalValue=f.create_entity(tp, v))
-
-
 def _grapse_pset(f: Any, meros: Any, kouti: Any, simeio: Any, katefthynsi: Any, pano: float, r: Rythmiseis) -> None:
     idiotites = [
-        _mia(f, "JointType", "ROLL", "IfcLabel"),
+        ak.mia(f, "JointType", "ROLL", "IfcLabel"),
         _real_lista(f, "AxisLocation", simeio),
         _real_lista(f, "AxisDirection", katefthynsi),
-        _mia(f, "LowerLimit", 0.0, "IfcLengthMeasure"),
-        _mia(f, "UpperLimit", float(pano), "IfcLengthMeasure"),
-        _mia(f, "DefaultValue", float(r.proepilogi), "IfcNormalisedRatioMeasure"),
-        _mia(f, "Mode", r.leitourgia, "IfcLabel"),
-        _mia(f, "ParentGlobalId", kouti.GlobalId, "IfcIdentifier"),
+        ak.mia(f, "LowerLimit", 0.0, "IfcLengthMeasure"),
+        ak.mia(f, "UpperLimit", float(pano), "IfcLengthMeasure"),
+        ak.mia(f, "DefaultValue", float(r.proepilogi), "IfcNormalisedRatioMeasure"),
+        ak.mia(f, "Mode", r.leitourgia, "IfcLabel"),
+        ak.mia(f, "ParentGlobalId", kouti.GlobalId, "IfcIdentifier"),
     ]
-    pset = f.create_entity("IfcPropertySet", GlobalId=_guid(meros.GlobalId, "pset"), Name=PSET, HasProperties=idiotites)
-    f.create_entity(
-        "IfcRelDefinesByProperties",
-        GlobalId=_guid(meros.GlobalId, "rel"),
-        RelatedObjects=[meros],
-        RelatingPropertyDefinition=pset,
-    )
+    ak.grapse_arthrosi(f, _NS, meros, idiotites)
 
 
 def rolos_merous(m: Any, r: Rythmiseis) -> tuple[str | None, str]:
@@ -317,7 +284,7 @@ def efarmose(eisodos: Path, exodos: Path, r: Rythmiseis | None = None, *, antika
     r = r or Rythmiseis()
     r.elegxos()
     eisodos, exodos = Path(eisodos), Path(exodos)
-    _elegxos_exodou(eisodos, exodos, antikatastasi)
+    ak.elegxos_exodou(eisodos, exodos, arxeio_anaforas(exodos), antikatastasi)
     f = ifcopenshell.open(str(eisodos))
     k = float(uun.calculate_unit_scale(f))  # μονάδα μήκους του αρχείου → μέτρα
     rythm = _geom.settings()

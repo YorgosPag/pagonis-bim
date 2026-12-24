@@ -19,7 +19,7 @@ import math
 import tempfile
 import uuid
 import zipfile
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -30,6 +30,7 @@ from shapely.ops import unary_union
 
 from ..entoles_koina import bcf
 from . import kanones as kn
+from .prothema import typos_onomatos as _typos
 from .xwroi import Xwroi
 
 SYGKROUSI, PROSOXI, INFO, OK = "ΣΥΓΚΡΟΥΣΗ", "ΠΡΟΣΟΧΗ", "INFO", "OK"
@@ -78,11 +79,6 @@ class Apotelesma:
     fylla_ntoulapas: list[dict[str, Any]] = field(default_factory=list)
     portes_syskeywn: list[dict[str, Any]] = field(default_factory=list)
     ragues: list[dict[str, Any]] = field(default_factory=list)
-
-
-def _typos(n: str, onomata: Iterable[str]) -> str | None:
-    """Ο τύπος με το μακρύτερο όνομα-πρόθεμα του ``n`` (Kwdikos του IFC: ``ΨΥΓΕΙΟ_60x65`` → ``ΨΥΓΕΙΟ``, #448)."""
-    return max((o for o in onomata if n.startswith(o)), key=len, default=None)
 
 
 def _simeia(g: BaseGeometry) -> list[list[float]]:

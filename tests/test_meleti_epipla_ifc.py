@@ -22,8 +22,10 @@ from pagonis_bim.meleti.paragogi import (
     ektelese,
     meleti_akinitou,
     parametroi,
+    typos_kanonon,
     zwnes_epiplon_ifc,
 )
+from pagonis_bim.meleti.prothema import typos_onomatos
 from test_meleti_akiniton import AK, ALLAGES, Z, _montelo, _pset
 
 IDS = Path(__file__).resolve().parents[1] / "ids" / "EPIPLA.ids"
@@ -214,3 +216,33 @@ def test_ids_epipla(ifc: Path, tmp_path: Path) -> None:
     r2 = elegxos(leipsi, IDS).dedomena
     apot2 = {p["onoma"][:3]: (p["efarmosima"], p["apotyxies"]) for p in r2["prodiagrafes"]}
     assert apot2 == {"E01": (2, 1), "E02": (1, 1)}
+
+
+@pytest.mark.parametrize(
+    ("n", "anamenetai"),
+    [
+        ("ΨΥΓΕΙΟ_60x65", "ΨΥΓΕΙΟ"),
+        ("ΨΥΓΕΙΟ", "ΨΥΓΕΙΟ"),
+        ("ΚΑΝΑΠΕΣ_2_ΘΕΣΙΟΣ", "ΚΑΝΑΠΕΣ_2"),
+        ("ΚΑΝΑΠΕΣ_210", "ΚΑΝΑΠΕΣ"),
+        ("ΨΥΓΕΙΟΘΗΚΗ_X", None),
+        ("ΨΥΓΕΙΟΘΗΚΗ", None),
+    ],
+)
+def test_typos_onomatos_olokliri_lexi(n: str, anamenetai: str | None) -> None:
+    """#448: το όνομα τύπου ταιριάζει ως ολόκληρη λέξη (ως το ``_``), το μακρύτερο κερδίζει."""
+    assert typos_onomatos(n, ["ΨΥΓΕΙΟ", "ΚΑΝΑΠΕΣ", "ΚΑΝΑΠΕΣ_2"]) == anamenetai
+
+
+def test_typos_kanonon_oxi_psygeiothiki() -> None:
+    """#448: ``ΨΥΓΕΙΟΘΗΚΗ_X`` δεν παίρνει τη ζώνη του ψυγείου· ``ΨΥΓΕΙΟ_60x65`` την παίρνει."""
+    typoi = [{"n": "ΨΥΓΕΙΟ", "zwnh": 90}, {"n": "ΚΑΝΑΠΕΣ_2"}]
+    assert typos_kanonon("ΨΥΓΕΙΟΘΗΚΗ_X", typoi) is None
+    assert typos_kanonon("ΚΑΝΑΠΕΣ_210", typoi) is None
+    assert typos_kanonon("ΨΥΓΕΙΟ_60x65", typoi) == typoi[0]
+
+
+def test_anoxi_epafis_stous_kanones() -> None:
+    """#448 / ΠΑΡ-01: η ανοχή επαφής με τον τοίχο είναι παράμετρος των κανόνων, με πηγή."""
+    a = kn.diavase()["genika"]["anoxi_epafis_toixou_cm"]
+    assert a["timi"] == 1.0 and a["pigi"]

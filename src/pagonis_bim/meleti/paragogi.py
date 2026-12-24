@@ -42,6 +42,7 @@ from ..entoles_koina import bcf
 from ..plegma import plegmata
 from ..symfiliosi.geometria import Plegma, apotyposa, enosi, kommatia, orthogonio, tomi
 from . import themata as thm
+from .prothema import typos_onomatos
 from .xwroi import Xwroi, polygono
 
 ARXEIO_PARAMETRON = "parametroi_meletis.json"
@@ -666,9 +667,10 @@ def _zwnh_mprosta(
 
 
 def typos_kanonon(n: str, typoi: Iterable[Mapping[str, Any]]) -> Mapping[str, Any] | None:
-    """Ο τύπος των κανόνων με το μακρύτερο όνομα που είναι πρόθεμα του ``n`` (π.χ. ``ΨΥΓΕΙΟ`` για ``ΨΥΓΕΙΟ_60x65``)."""
-    tyxon = [t for t in typoi if n.startswith(str(t["n"]))]
-    return max(tyxon, key=lambda t: len(str(t["n"]))) if tyxon else None
+    """Ο τύπος των κανόνων για το ``n`` (κοινή ``typos_onomatos``: ``ΨΥΓΕΙΟ`` για ``ΨΥΓΕΙΟ_60x65``)."""
+    typoi = list(typoi)
+    o = typos_onomatos(n, (str(t["n"]) for t in typoi))
+    return next(t for t in typoi if str(t["n"]) == o) if o is not None else None
 
 
 def zwnes_epiplon_ifc(d: dict[str, Any], kanones: Mapping[str, Any], ana_metro: float) -> list[dict[str, Any]]:
@@ -681,7 +683,7 @@ def zwnes_epiplon_ifc(d: dict[str, Any], kanones: Mapping[str, Any], ana_metro: 
     """
     typoi = [e for t in kanones.get("typoi", {}).values() for k in ("epipla", "stasi") for e in t.get(k, [])]
     genika = kanones.get("genika", {})
-    anoxi_cm = genika.get("anoxi_epafis_toixou_cm", {}).get("timi", 1.0)
+    anoxi_cm = genika["anoxi_epafis_toixou_cm"]["timi"]
     ana_cm = ana_metro / 100.0
     xwroi = Xwroi(d.get("rooms", []), polygono)
     ap: list[dict[str, Any]] = []

@@ -12,6 +12,12 @@
   `LowerLimit` 0, `UpperLimit` η απόσταση από το κάτω άκρο της κουρτίνας ως τη γραμμή (IfcLengthMeasure, μονάδα
   του αρχείου), `DefaultValue` και `Mode` από τις ρυθμίσεις, `ParentGlobalId` το κουτί.
   Άξονας και σημείο στο τοπικό σύστημα του μέρους, όπως ορίζει το `docs/psets/PAGONIS_Arthrosi.md`.
+#409 (β): όταν τα μέρη του ρολού είναι χύμα μέρη ενός κουφώματος (`IfcDoor` / `IfcWindow` με IfcRelAggregates προς
+στοιχεία-ρολά χωρίς δικά τους μέρη), ομαδοποιούνται ανά γονέα και, μέσα σε κάθε γονέα, ανά συνεκτικό κομμάτι
+(κουτιά που αγγίζονται, ανοχή `anoxi_synoxis`): ένα κομμάτι = ένα ρολό. Ο ρόλος κάθε μέρους βγαίνει από ΕΝΑΝ πίνακα
+(`rolos_merous`): πρώτα `ObjectType` → ρόλος (`objecttype`), αλλιώς `Name` → ρόλος (κανονικές εκφράσεις, «χωρίς πηγή
+(Name)»). Μέρος χωρίς ρόλο δεν αλλάζει και γράφεται στο `mi_efarmosimo` με τον λόγο (IDS 1.0: not applicable).
+
 Ό,τι δεν ταιριάζει (ένα σώμα χωρίς χωριστή κουρτίνα, κανένα ή πολλά κουτιά, κουρτίνα πάνω από το κουτί, μέρος που
 έχει ήδη άρθρωση, χωρίς γεωμετρία) δεν αλλάζει και γράφεται στην αναφορά με τον λόγο: τίποτα δεν μαντεύεται.
 
@@ -26,7 +32,7 @@ from __future__ import annotations
 import json
 import re
 import uuid
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
 from typing import Any
 
@@ -47,7 +53,11 @@ PROSARMOGEAS = "pagonis_bim.rola_arthrosi 1.0"
 _APAGOREYMENOS_FAKELOS = "public"
 _ANOXI_M = 1e-6  # ανοχή γεωμετρίας (όχι σχεδιαστική τιμή)
 _NS = uuid.UUID("5d2b7a4e-3c61-4f0e-9a8b-0406c0de0406")  # ΚΙΝ-02-Α: χώρος ονομάτων για τα GlobalId
-_AKINITO = "χωρίς πηγή κίνησης: δεν ταιριάζει ούτε στο κουτί ούτε στην κουρτίνα, μένει ακίνητο"
+_AKINITO = "χωρίς πηγή κίνησης: μένει ακίνητο"
+_PIGI_NAME = "χωρίς πηγή (Name)"
+
+
+ROLOI = ("kouti", "kourtina", "akinito")
 
 
 @dataclass(frozen=True)
@@ -60,6 +70,19 @@ class Rythmiseis:
     kourtina: str = r"^(ΤΕΛΕΥΤΑΙΟ_)?ΦΥΛΛΑΡΑΚΙ"
     # κανονική έκφραση στο Name: το κουτί του ρολού (η γραμμή τυλίγματος είναι η κάτω έδρα του)
     kouti: str = r"^ΚΟΥΤΙ"
+    # κανονική έκφραση στο Name: μέρη που μένουν ακίνητα (οδηγοί, άξονας, τυλιγμένο ρολό μέσα στο κουτί)
+    akinito: str = r"^(ΟΔΗΓΟΣ|ΑΞΟΝΑΣ|ΡΟΛΟ)"
+    # ObjectType → ρόλος (προηγείται του Name)· ρόλοι: kouti, kourtina, akinito
+    objecttype: tuple[tuple[str, str], ...] = (
+        ("ΚΟΥΤΙ", "kouti"),
+        ("ΚΟΥΡΤΙΝΑ", "kourtina"),
+        ("ΟΔΗΓΟΣ", "akinito"),
+        ("ΑΞΟΝΑΣ", "akinito"),
+    )
+    # κλάσεις κουφώματος των οποίων τα χύμα μέρη-ρολά ομαδοποιούνται σε ρολά (#409 β)
+    goneis: tuple[str, ...] = ("IfcDoor", "IfcWindow")
+    # ανοχή (μ.) για να θεωρηθούν δύο μέρη συνεχόμενα (κουτιά που αγγίζονται)
+    anoxi_synoxis: float = 0.005
     # αποθηκευμένη κατάσταση (DefaultValue, 0..1): 0 = όπως είναι σχεδιασμένη η κουρτίνα, 1 = όλη τυλιγμένη
     proepilogi: float = 0.0
     # Mode του PAGONIS_Arthrosi
@@ -69,9 +92,14 @@ class Rythmiseis:
     def elegxos(self) -> None:
         if not 0.0 <= self.proepilogi <= 1.0:
             raise ValueError(f"proepilogi εκτός [0, 1]: {self.proepilogi}")
+        if not 0.0 <= self.anoxi_synoxis <= 0.5:
+            raise ValueError(f"anoxi_synoxis εκτός [0, 0,5] μ.: {self.anoxi_synoxis}")
+        agnostoi = {v for _, v in self.objecttype} - set(ROLOI)
+        if agnostoi:
+            raise ValueError(f"objecttype: άγνωστοι ρόλοι {sorted(agnostoi)} (επιτρέπονται {list(ROLOI)})")
         if not self.predefined or not self.leitourgia:
             raise ValueError("predefined και leitourgia δεν μπορεί να είναι κενά")
-        for onoma in ("kourtina", "kouti"):
+        for onoma in ("kourtina", "kouti", "akinito"):
             try:
                 re.compile(getattr(self, onoma))
             except re.error as e:
@@ -83,12 +111,16 @@ def fortose_rythmiseis(p: Path | None, **allages: Any) -> Rythmiseis:
     d: dict[str, Any] = {}
     if p is not None:
         d = dict(json.loads(Path(p).read_text(encoding="utf-8")))
-        agnosta = set(d) - {"predefined", "kourtina", "kouti", "proepilogi", "leitourgia"}
+        agnosta = set(d) - {f.name for f in fields(Rythmiseis)} - {"pigi"}
         if agnosta:
             raise ValueError(f"άγνωστα κλειδιά στις ρυθμίσεις: {sorted(agnosta)}")
     d.update({k: v for k, v in allages.items() if v is not None})
-    if "predefined" in d:
-        d["predefined"] = tuple(str(x) for x in d["predefined"])
+    for k in ("predefined", "goneis"):
+        if k in d:
+            d[k] = tuple(str(x) for x in d[k])
+    if "objecttype" in d:
+        ot = d["objecttype"]
+        d["objecttype"] = tuple((str(k), str(v)) for k, v in (ot.items() if isinstance(ot, dict) else ot))
     r = Rythmiseis(**d)
     r.elegxos()
     return r
@@ -160,6 +192,44 @@ def _grapse_pset(f: Any, meros: Any, kouti: Any, simeio: Any, katefthynsi: Any, 
     )
 
 
+def rolos_merous(m: Any, r: Rythmiseis) -> tuple[str | None, str]:
+    """Ο ΕΝΑΣ πίνακας ρόλων: (ρόλος ή None, πηγή / λόγος). Πρώτα `ObjectType` → ρόλος, αλλιώς `Name` → ρόλος."""
+    ot = str(getattr(m, "ObjectType", None) or "").strip()
+    for k, v in r.objecttype:
+        if ot == k:
+            return v, f"ObjectType «{ot}»"
+    onoma = m.Name or ""
+    for v, rx in (("kouti", r.kouti), ("kourtina", r.kourtina), ("akinito", r.akinito)):
+        if re.search(rx, onoma):
+            return v, _PIGI_NAME
+    return None, f"κανένας ρόλος (ObjectType «{ot}», Name «{onoma}»)"
+
+
+def _bb(v: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
+    return np.concatenate([v.min(0), v.max(0)])
+
+
+def kommatia(bbs: list[np.ndarray[Any, Any]], anoxi: float) -> list[list[int]]:
+    """Συνεκτικά κομμάτια (δείκτες) από κουτιά [x0,y0,z0,x1,y1,z1] που αγγίζονται με ανοχή· σταθερή σειρά."""
+    gon = list(range(len(bbs)))
+
+    def riza(i: int) -> int:
+        while gon[i] != i:
+            gon[i] = gon[gon[i]]
+            i = gon[i]
+        return i
+
+    for i in range(len(bbs)):
+        for j in range(i + 1, len(bbs)):
+            a, b = bbs[i], bbs[j]
+            if np.all(a[:3] <= b[3:] + anoxi) and np.all(b[:3] <= a[3:] + anoxi):
+                gon[riza(i)] = riza(j)
+    om: dict[int, list[int]] = {}
+    for i in range(len(bbs)):
+        om.setdefault(riza(i), []).append(i)
+    return sorted(om.values(), key=lambda c: tuple(np.min([bbs[i][:3] for i in c], axis=0)))
+
+
 def _omades(f: Any, r: Rythmiseis) -> tuple[dict[Any, list[Any]], list[Any]]:
     """Ρολά-aggregate (ρολό → άμεσα μέρη, κάθε κλάσης, σε σταθερή σειρά) και ρολά ενός σώματος (χωρίς μέρη).
 
@@ -177,8 +247,12 @@ def _omades(f: Any, r: Rythmiseis) -> tuple[dict[Any, list[Any]], list[Any]]:
         meri = sorted(uel.get_parts(e) or [], key=lambda m: (m.Name or "", m.GlobalId))
         if meri:
             omades[e] = meri
+        elif g is not None and any(g.is_a(k) for k in r.goneis):
+            omades.setdefault(g, []).append(e)  # χύμα μέρος ρολού κουφώματος (#409 β): ομάδα ανά γονέα
         else:
             ena.append(e)
+    for meri in omades.values():
+        meri.sort(key=lambda m: (m.Name or "", m.GlobalId))
     return omades, ena
 
 
@@ -202,42 +276,80 @@ def efarmose(eisodos: Path, exodos: Path, r: Rythmiseis | None = None, *, antika
     k = float(uun.calculate_unit_scale(f))  # μονάδα μήκους του αρχείου → μέτρα
     rythm = _geom.settings()
     rythm.set("use-world-coords", True)
-    re_kourtina, re_kouti = re.compile(r.kourtina), re.compile(r.kouti)
     omades, ena = _omades(f, r)
+    kor: dict[int, np.ndarray[Any, Any] | None] = {}
+
+    def korifes(e: Any) -> np.ndarray[Any, Any] | None:
+        if e.id() not in kor:
+            kor[e.id()] = _korifes(rythm, e)
+        return kor[e.id()]
 
     paraleipseis: list[dict[str, Any]] = [
         {"gid": e.GlobalId, "onoma": e.Name, "logos": "ρολό ενός σώματος, χωρίς χωριστή κουρτίνα"} for e in ena
     ]
     rola: list[dict[str, Any]] = []
+    mi_efarmosimo: list[dict[str, Any]] = []
 
-    def para(g: Any, logos: str) -> None:
-        paraleipseis.append({"gid": g.GlobalId, "onoma": g.Name, "logos": logos})
+    def para(kl: dict[str, Any], logos: str) -> None:
+        paraleipseis.append({**kl, "logos": logos})
 
+    # κάθε ομάδα → ένα ή περισσότερα ρολά: (κλειδί αναφοράς, μέρη)
+    ergasies: list[tuple[dict[str, Any], list[Any]]] = []
+    xoris_kommati = 0  # γονείς που όλα τα μέρη-ρολά τους είναι χωρίς γεωμετρία (μετρούν ως ένα ρολό σε παράλειψη)
     for g in sorted(omades, key=lambda x: x.GlobalId):
-        meri = omades[g]
-        koutia = [m for m in meri if re_kouti.search(m.Name or "")]
-        kourtina = [m for m in meri if re_kourtina.search(m.Name or "") and m not in koutia]
+        kl: dict[str, Any] = {"gid": g.GlobalId, "onoma": g.Name}
+        if _einai_rolo(g, r):
+            ergasies.append((kl, omades[g]))
+            continue
+        # #409 (β): χύμα μέρη κουφώματος → ένα ρολό ανά συνεκτικό κομμάτι
+        me = [m for m in omades[g] if korifes(m) is not None]
+        xoris = [m for m in omades[g] if korifes(m) is None]
+        if xoris:
+            para(
+                {**kl, "goneas": g.is_a()},
+                f"μέρη ρολού χωρίς γεωμετρία: {', '.join(sorted(m.Name or '' for m in xoris))}",
+            )
+        if not me:
+            xoris_kommati += 1
+            continue
+        bbs = [_bb(v) for v in (korifes(m) for m in me) if v is not None]
+        for i, c in enumerate(kommatia(bbs, r.anoxi_synoxis), 1):
+            ergasies.append(
+                (
+                    {**kl, "goneas": g.is_a(), "kommati": i},
+                    sorted((me[j] for j in c), key=lambda m: (m.Name or "", m.GlobalId)),
+                )
+            )
+
+    for kl, meri in ergasies:
+        roloi = {m.id(): rolos_merous(m, r) for m in meri}
+        for m in meri:
+            rl, logos = roloi[m.id()]
+            if rl is None:
+                mi_efarmosimo.append({"gid": m.GlobalId, "onoma": m.Name, "rolo": kl["gid"], "logos": logos})
+        koutia = [m for m in meri if roloi[m.id()][0] == "kouti"]
+        kourtina = [m for m in meri if roloi[m.id()][0] == "kourtina"]
         if len(koutia) != 1:
-            para(g, f"{len(koutia)} κουτιά (θέλει ακριβώς ένα· κριτήριο «{r.kouti}»)· μέρη: {_eidi(meri)}")
+            para(kl, f"{len(koutia)} κουτιά (θέλει ακριβώς ένα· κριτήριο «{r.kouti}»)· μέρη: {_eidi(meri)}")
             continue
         if not kourtina:
-            para(g, f"χωρίς μέρη κουρτίνας (κριτήριο «{r.kourtina}»)· μέρη: {_eidi(meri)}")
+            para(kl, f"χωρίς μέρη κουρτίνας (κριτήριο «{r.kourtina}»)· μέρη: {_eidi(meri)}")
             continue
         exoun = [m.Name for m in kourtina if PSET in uel.get_psets(m)]
         if exoun:
-            para(g, f"μέρη με {PSET} ήδη: {', '.join(sorted(set(exoun)))} (δεν αντικαθίστανται)")
+            para(kl, f"μέρη με {PSET} ήδη: {', '.join(sorted(set(exoun)))} (δεν αντικαθίστανται)")
             continue
         kouti = koutia[0]
-        vk = _korifes(rythm, kouti)
-        vs = [_korifes(rythm, m) for m in kourtina]
+        vk = korifes(kouti)
+        vs = [korifes(m) for m in kourtina]
         if vk is None or any(v is None for v in vs):
-            para(g, "κουτί ή μέρος της κουρτίνας χωρίς γεωμετρία")
+            para(kl, "κουτί ή μέρος της κουρτίνας χωρίς γεωμετρία")
             continue
         z_grammi = float(vk[:, 2].min())
         z_kato = float(min(float(v[:, 2].min()) for v in vs if v is not None))
         diadromi_m = z_grammi - z_kato
         if diadromi_m <= _ANOXI_M:
-            para(g, "η κουρτίνα δεν είναι κάτω από το κουτί")
+            para(kl, "η κουρτίνα δεν είναι κάτω από το κουτί")
             continue
         grammi_m = np.array([*((vk[:, :2].min(0) + vk[:, :2].max(0)) / 2.0), z_grammi])
         for m in kourtina:
@@ -257,15 +369,15 @@ def efarmose(eisodos: Path, exodos: Path, r: Rythmiseis | None = None, *, antika
             )
         rola.append(
             {
-                "gid": g.GlobalId,
-                "onoma": g.Name,
+                **kl,
                 "kouti": kouti.GlobalId,
                 "kourtina": [m.GlobalId for m in kourtina],
                 "akinita": [
-                    {"gid": m.GlobalId, "onoma": m.Name, "logos": _AKINITO}
+                    {"gid": m.GlobalId, "onoma": m.Name, "logos": f"{_AKINITO}· ρόλος από {roloi[m.id()][1]}"}
                     for m in meri
-                    if m is not kouti and m not in kourtina
+                    if roloi[m.id()][0] == "akinito"
                 ],
+                "pigi_rolon": sorted({roloi[m.id()][1] for m in meri if roloi[m.id()][0] is not None}),
                 "diadromi_m": round(diadromi_m, 6),
             }
         )
@@ -277,14 +389,21 @@ def efarmose(eisodos: Path, exodos: Path, r: Rythmiseis | None = None, *, antika
         "ergaleio": f"{PROSARMOGEAS} (ΚΙΝ-02-Α, #406)",
         "eisodos": {"arxeio": eisodos.name, "sha256": sha256_arxeiou(eisodos)},
         "exodos": {"arxeio": exodos.name, "sha256": sha256_arxeiou(exodos)},
-        "rythmiseis": {**asdict(r), "predefined": list(r.predefined)},
+        "rythmiseis": {
+            **asdict(r),
+            "predefined": list(r.predefined),
+            "goneis": list(r.goneis),
+            "objecttype": dict(r.objecttype),
+        },
         "synopsi": {
-            "rola": len(omades) + len(ena),
+            "rola": len(ergasies) + len(ena) + xoris_kommati,
             "me_arthrosi": len(rola),
             "meri_kourtinas": sum(len(x["kourtina"]) for x in rola),
             "paraleipsi": len(paraleipseis),
+            "mi_efarmosimo": len(mi_efarmosimo),
         },
         "rola": rola,
         "paraleipseis": paraleipseis,
+        "mi_efarmosimo": mi_efarmosimo,
     }
     return Apotelesma(exodos, anafora)

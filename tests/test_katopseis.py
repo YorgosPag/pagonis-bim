@@ -14,7 +14,7 @@ import numpy as np
 import pytest
 
 from pagonis_bim.cli import main
-from pagonis_bim.katopseis import ARXEIO_ANAFORAS, exagage, onoma_arxeiou
+from pagonis_bim.katopseis import ARXEIO_ANAFORAS, exagage, latinika, onoma_arxeiou
 from pagonis_bim.katopseis import sxedio as sx
 from pagonis_bim.katopseis.ifc import Orofos, diavase
 from pagonis_bim.symfiliosi import dxf as dxf_anagnosi
@@ -209,19 +209,16 @@ def _stoixeio(
 
 
 def test_onomata_arxeion() -> None:
-    assert onoma_arxeiou(Orofos("5", 12.0), Path("Μοντέλο.ifc")) == "A-FP05_ifc.dxf"
+    assert onoma_arxeiou(Orofos("5", 12.0), Path("Μοντέλο.ifc")) == "A-FP05_Montelo.dxf"
     assert onoma_arxeiou(Orofos("05", 12.0), Path("KOLEVO A.ifc")) == "A-FP05_KOLEVO_A.dxf"
+    # ελληνικά ονόματα → λατινικά (#405): δύο ελληνικοί όροφοι δεν δίνουν πια το ίδιο αρχείο
     assert onoma_arxeiou(Orofos("Δώμα", 18.0), Path("m.ifc")) == "A-FP-Doma_m.dxf"
+    assert onoma_arxeiou(Orofos("Υπόγειο", -3.0), Path("m.ifc")) == "A-FP-Ypogeio_m.dxf"
+    assert onoma_arxeiou(Orofos("Ισόγειο", 3.0), Path("m.ifc")) == "A-FP-Isogeio_m.dxf"
+    assert onoma_arxeiou(Orofos("Ευρύχωρο 1ος", 3.0), Path("m.ifc")) == "A-FP-Evrychoro-1os_m.dxf"
+    assert onoma_arxeiou(Orofos("★", 3.0), Path("m.ifc")) == "A-FP-X_m.dxf"
+    assert latinika("Πιλοτή γγ ΟΥ") == "Piloti ng Ou"
     assert onoma_arxeiou(Orofos("Level 2", 3.0), Path("m.ifc")) == "A-FP-Level-2_m.dxf"
-
-
-def test_onomata_arxeion_elliniko_de_sygkroyetai() -> None:
-    """Δύο όροφοι με διαφορετικό ελληνικό όνομα δεν έδιναν το ίδιο αρχείο (#405)."""
-    onoma1 = onoma_arxeiou(Orofos("Υπόγειο", 0.0), Path("m.ifc"))
-    onoma2 = onoma_arxeiou(Orofos("Ισόγειο", 3.0), Path("m.ifc"))
-    assert onoma1 != onoma2
-    assert onoma1 == "A-FP-Ypogeio_m.dxf"
-    assert onoma2 == "A-FP-Isogeio_m.dxf"
 
 
 def test_diavasi_montelou(exodos: tuple[Path, Path, Any]) -> None:

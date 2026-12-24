@@ -9,6 +9,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -22,56 +23,6 @@ from .ifc import Montelo, Orofos, diavase
 ARXEIO_ANAFORAS = "katopseis.json"
 EKDOSI = 1
 
-# Απλή μεταγραφή Ελληνικών σε λατινικά, μόνο για να διακρίνονται τα ονόματα αρχείων (όχι επίσημη μεταγραφή
-# ΕΛΟΤ 743, που είναι πρότυπο επί πληρωμής· χωρίς πηγή — αρκεί ένα γράμμα προς ένα/δύο λατινικά, όχι ακρίβεια).
-_METAGRAFI = {
-    "α": "a",
-    "ά": "a",
-    "β": "b",
-    "γ": "g",
-    "δ": "d",
-    "ε": "e",
-    "έ": "e",
-    "ζ": "z",
-    "η": "i",
-    "ή": "i",
-    "θ": "th",
-    "ι": "i",
-    "ί": "i",
-    "ϊ": "i",
-    "ΐ": "i",
-    "κ": "k",
-    "λ": "l",
-    "μ": "m",
-    "ν": "n",
-    "ξ": "x",
-    "ο": "o",
-    "ό": "o",
-    "π": "p",
-    "ρ": "r",
-    "σ": "s",
-    "ς": "s",
-    "τ": "t",
-    "υ": "y",
-    "ύ": "y",
-    "ϋ": "y",
-    "ΰ": "y",
-    "φ": "f",
-    "χ": "ch",
-    "ψ": "ps",
-    "ω": "o",
-    "ώ": "o",
-}
-
-
-def _metagrafi(s: str) -> str:
-    """Λατινικά για το `s` (μόνο για μοναδικά ονόματα αρχείων, όχι επίσημη μεταγραφή)."""
-    ap = []
-    for c in s:
-        lat = _METAGRAFI.get(c.lower())
-        ap.append(c if lat is None else (lat.upper() if c.isupper() else lat))
-    return "".join(ap)
-
 
 @dataclass
 class Apotelesma:
@@ -79,18 +30,71 @@ class Apotelesma:
     arxeia: list[Path]
 
 
+# Μεταγραφή ελληνικών σε λατινικά για ονόματα αρχείων (απλοποιημένο ΕΛΟΤ 743· πρότυπο επί πληρωμής, μόνο
+# παραπομπή): δίψηφα πρώτα, τόνοι και διαλυτικά αφαιρούνται πριν.
+_DIPSIFA = {"ου": "ou", "αυ": "av", "ευ": "ev", "ηυ": "iv", "γγ": "ng", "γκ": "gk", "γξ": "nx", "γχ": "nch"}
+_GRAMMATA = dict(
+    zip(
+        "αβγδεζηθικλμνξοπρσςτυφχψω",
+        [
+            "a",
+            "v",
+            "g",
+            "d",
+            "e",
+            "z",
+            "i",
+            "th",
+            "i",
+            "k",
+            "l",
+            "m",
+            "n",
+            "x",
+            "o",
+            "p",
+            "r",
+            "s",
+            "s",
+            "t",
+            "y",
+            "f",
+            "ch",
+            "ps",
+            "o",
+        ],
+        strict=True,
+    )
+)
+
+
+def latinika(keimeno: str) -> str:
+    """Ελληνικά → λατινικά (απλοποιημένο ΕΛΟΤ 743)· ό,τι άλλο μένει ως έχει. Κεφαλαίο πρώτο γράμμα διατηρείται."""
+    xoris_tonous = "".join(c for c in unicodedata.normalize("NFD", keimeno) if unicodedata.category(c) != "Mn")
+    ap: list[str] = []
+    i = 0
+    while i < len(xoris_tonous):
+        c = xoris_tonous[i]
+        diplo = xoris_tonous[i : i + 2].lower()
+        if diplo in _DIPSIFA:
+            lat, i = _DIPSIFA[diplo], i + 2
+        else:
+            lat, i = _GRAMMATA.get(c.lower(), c), i + 1
+        ap.append(lat[:1].upper() + lat[1:] if c.isupper() and c.lower() != c else lat)
+    return "".join(ap)
+
+
 def onoma_arxeiou(o: Orofos, ifc: Path) -> str:
     """`A-FPnn_<IFC>.dxf` για όροφο με όνομα αριθμό 0..99 (το διαβάζει η `symfiliosi`), αλλιώς `A-FP-<όνομα>_…`.
 
-    Ελληνικό όνομα ορόφου μεταγράφεται σε λατινικά (`_metagrafi`) αντί να πέφτει πάντα σε «X»· αλλιώς δύο όροφοι
-    με διαφορετικό ελληνικό όνομα έβγαιναν στο ίδιο αρχείο (#405)."""
-    stelexos = ifc.stem if ifc.stem.isascii() else "ifc"
-    stelexos = re.sub(r"[^A-Za-z0-9._-]+", "_", stelexos).strip("_") or "ifc"
+    Ελληνικά ονόματα (ορόφου ή IFC) μεταγράφονται σε λατινικά (`latinika`), ώστε δύο όροφοι με διαφορετικό ελληνικό
+    όνομα να μη δίνουν το ίδιο αρχείο (#405)· ό,τι δεν γίνεται λατινικό γίνεται «-» / «_».
+    """
+    stelexos = re.sub(r"[^A-Za-z0-9._-]+", "_", latinika(ifc.stem)).strip("_") or "ifc"
     onoma = o.onoma.strip()
     if re.fullmatch(r"\d{1,2}", onoma):
         return f"A-FP{int(onoma):02d}_{stelexos}.dxf"
-    pigi_onomatos = onoma if onoma.isascii() else _metagrafi(onoma)
-    asfales = re.sub(r"[^A-Za-z0-9]+", "-", pigi_onomatos).strip("-")
+    asfales = re.sub(r"[^A-Za-z0-9]+", "-", latinika(onoma)).strip("-")
     return f"A-FP-{asfales or 'X'}_{stelexos}.dxf"
 
 

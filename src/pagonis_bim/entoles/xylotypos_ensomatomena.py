@@ -56,6 +56,9 @@ def trexe(a: argparse.Namespace) -> int:
     s = apotelesma.dedomena["synopsi"]
     print(
         f"{grammena[0].name}: γραμμές {s['grammes']} · συγκρούσεις {s['sygkrouseis']} · λείπουν {s['leipoun']} · "
+        f"λείπουν είδη {s['leipousa_eidi']} · δεν ελέγχθηκαν {s['den_elegxthikan']} · "
+        f"χωρίς γεωμετρία {s['xoris_geometria']} · διελεύσεις {s['dieleuseis']} · "
         f"sha256 {apotelesma.sha256} → {grammena[0].parent}"
     )
-    return 1 if s["sygkrouseis"] or s["leipoun"] else 0
+    elleipseis = ("sygkrouseis", "leipoun", "leipousa_eidi", "den_elegxthikan", "xoris_geometria")
+    return 1 if any(s[k] for k in elleipseis) else 0

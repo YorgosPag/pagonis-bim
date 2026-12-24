@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 import zipfile
 from pathlib import Path
 from typing import Any
@@ -361,6 +362,35 @@ def test_ragua_anoxi_epafis(keno: float, phi: float) -> None:
     k = _kouti("ΝΤΟΥΛΑΠΑ_ΣΥΡΟΜΕΝΗ", "Σ", keno, keno, 200 + keno, 60 + keno, (0, 240))
     (r,) = elegxoi.elegxe(_d(stenos, [k])).ragues
     assert r["phi"] == phi
+
+
+def _strofi(p: list[list[float]], moires: float) -> list[list[float]]:
+    c, s = math.cos(math.radians(moires)), math.sin(math.radians(moires))
+    return [[x * c - y * s, x * s + y * c] for x, y in p]
+
+
+@pytest.mark.parametrize("seira", [0, 1, 2, 3])
+@pytest.mark.parametrize("moires", [30.0, 210.0])
+def test_ragua_tetragwno_se_gwnia_me_strofi(seira: int, moires: float) -> None:
+    """#461 (από #460): τετράγωνο σε γωνία, όλα στραμμένα: τα «ίσα» μήκη διαφέρουν ~1e-14 ⇒ η ανοχή 1e-6 τα κρατά
+    ίσα και αποφασίζει το κέντρο του χώρου· η ράγα στραμμένη κατά ``moires`` από την περίπτωση χωρίς στροφή."""
+    xwros = _strofi([[0, 0], [600, 0], [600, 200], [0, 200]], moires)
+    p = [[0.0, 0.0], [100.0, 0.0], [100.0, 100.0], [0.0, 100.0]]
+    e = {"n": "ΝΤΟΥΛΑΠΑ_ΣΥΡΟΜΕΝΗ", "xwros": "Σ", "p": _strofi(p[seira:] + p[:seira], moires), "y0": 0, "y1": 240}
+    (r,) = elegxoi.elegxe(_d([{"id": "Σ", "name": "Σ", "katigoria": "ΔΙΑΔΡΟΜΟΣ", "p": xwros}], [e])).ragues
+    assert r["phi"] == pytest.approx((90.0 + moires) % 180.0)
+    anamenetai = [c for q in sorted(map(tuple, _strofi([[100, 0], [100, 100]], moires))) for c in q]
+    assert [c for q in sorted(map(tuple, r["fr"])) for c in q] == pytest.approx(anamenetai, abs=0.06)
+
+
+def test_ragua_xwros_P_isovathmia_me_kentro_varous() -> None:
+    """#461 (από #460): χώρος σχήματος Π (ανοιχτός προς τα πάνω), τετράγωνο στη γωνία (0, 0). Το κέντρο βάρους
+    (250, ~230) είναι πιο κοντά στην ακμή x = 100· το κέντρο του περιγράμματος (250, 260) ή ένα εσωτερικό σημείο θα
+    διάλεγαν την y = 100. Κλειδώνει ότι η ισοβαθμία λύνεται με το centroid του χώρου."""
+    P = [[0, 0], [500, 0], [500, 520], [350, 520], [350, 100], [150, 100], [150, 520], [0, 520]]
+    k = _kouti("ΝΤΟΥΛΑΠΑ_ΣΥΡΟΜΕΝΗ", "Π", 0, 0, 100, 100, (0, 240))
+    (r,) = elegxoi.elegxe(_d([{"id": "Π", "name": "Π", "katigoria": "ΔΙΑΔΡΟΜΟΣ", "p": P}], [k])).ragues
+    assert r["phi"] == 90.0 and {q[0] for q in r["fr"]} == {100.0}
 
 
 def test_ragues_xwris_diplasiasmo_kai_parametros(tmp_path: Path) -> None:

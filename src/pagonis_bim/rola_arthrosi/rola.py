@@ -158,8 +158,30 @@ def _guid(vasi: str, kleidi: str) -> str:
     return guid_apo(_NS, vasi, kleidi)
 
 
+def typos_stoixeiou(e: Any) -> tuple[str, str, str]:
+    """(PredefinedType, ObjectType, πηγή). Κενό / NOTDEFINED στο στοιχείο → από τον τύπο του (IfcShadingDeviceType:
+    PredefinedType και ElementType), όπως ορίζει το IFC4 για το PredefinedType του στοιχείου (#414)."""
+    pt = str(getattr(e, "PredefinedType", None) or "")
+    if pt not in ("", "NOTDEFINED"):
+        return pt, str(getattr(e, "ObjectType", None) or ""), "στοιχείο"
+    t = uel.get_type(e)
+    tpt = str(getattr(t, "PredefinedType", None) or "") if t is not None else ""
+    if tpt not in ("", "NOTDEFINED"):
+        return tpt, str(getattr(t, "ElementType", None) or ""), "τύπος"
+    return pt, str(getattr(e, "ObjectType", None) or ""), "στοιχείο"
+
+
+def _tairiazei(pt: str, ot: str, kanonas: str) -> bool:
+    """`SHUTTER` → PredefinedType· `USERDEFINED:ROLLERSHUTTER` → PredefinedType και ObjectType (#414)."""
+    k_pt, _, k_ot = kanonas.partition(":")
+    return pt == k_pt and (not k_ot or ot == k_ot)
+
+
 def _einai_rolo(e: Any, r: Rythmiseis) -> bool:
-    return bool(e.is_a("IfcShadingDevice") and str(getattr(e, "PredefinedType", None) or "") in r.predefined)
+    if not e.is_a("IfcShadingDevice"):
+        return False
+    pt, ot, _ = typos_stoixeiou(e)
+    return any(_tairiazei(pt, ot, k) for k in r.predefined)
 
 
 def _real_lista(f: Any, onoma: str, v: Any) -> Any:
@@ -299,7 +321,8 @@ def efarmose(eisodos: Path, exodos: Path, r: Rythmiseis | None = None, *, antika
     for g in sorted(omades, key=lambda x: x.GlobalId):
         kl: dict[str, Any] = {"gid": g.GlobalId, "onoma": g.Name}
         if _einai_rolo(g, r):
-            ergasies.append((kl, omades[g]))
+            pt, ot, pigi = typos_stoixeiou(g)
+            ergasies.append(({**kl, "predefined": f"{pt}:{ot}" if ot else pt, "predefined_apo": pigi}, omades[g]))
             continue
         # #409 (β): χύμα μέρη κουφώματος → ένα ρολό ανά συνεκτικό κομμάτι
         me = [m for m in omades[g] if korifes(m) is not None]
@@ -326,7 +349,15 @@ def efarmose(eisodos: Path, exodos: Path, r: Rythmiseis | None = None, *, antika
         for m in meri:
             rl, logos = roloi[m.id()]
             if rl is None:
-                mi_efarmosimo.append({"gid": m.GlobalId, "onoma": m.Name, "rolo": kl["gid"], "logos": logos})
+                mi_efarmosimo.append(
+                    {
+                        "gid": m.GlobalId,
+                        "onoma": m.Name,
+                        "rolo": kl["gid"],
+                        **({"kommati": kl["kommati"]} if "kommati" in kl else {}),
+                        "logos": logos,
+                    }
+                )
         koutia = [m for m in meri if roloi[m.id()][0] == "kouti"]
         kourtina = [m for m in meri if roloi[m.id()][0] == "kourtina"]
         if len(koutia) != 1:

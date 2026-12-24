@@ -185,3 +185,73 @@ def test_rythmiseis_neon_kleidion(tmp_path: Path) -> None:
         Rythmiseis(objecttype=(("Χ", "lathos"),)).elegxos()
     with pytest.raises(ValueError, match="anoxi_synoxis"):
         Rythmiseis(anoxi_synoxis=-1.0).elegxos()
+
+
+# --- #414: USERDEFINED με ObjectType, τύπος από το IfcShadingDeviceType, κουρτίνα πάνω από το κουτί, χωρίς γεωμετρία
+
+
+def _rolo_me_meri(k: _Ktirio, onoma: str, meri: list[Any], *, pd: str = "SHUTTER", ot: str = "") -> Any:
+    """Ρολό-aggregate: IfcShadingDevice (χωρίς δική του γεωμετρία) με τα μέρη του μέσω IfcRelAggregates."""
+    e = ifcopenshell.api.run("root.create_entity", k.f, ifc_class="IfcShadingDevice", name=onoma)
+    e.PredefinedType = pd
+    if ot:
+        e.ObjectType = ot
+    ifcopenshell.api.run("spatial.assign_container", k.f, products=[e], relating_structure=k.orofos)
+    ifcopenshell.api.run("aggregate.assign_object", k.f, products=meri, relating_object=e)
+    return e
+
+
+def test_userdefined_me_objecttype(tmp_path: Path) -> None:
+    k = _Ktirio()
+    rolo = _rolo_me_meri(k, "Ρ1", k.rolo(0.0), pd="USERDEFINED", ot="ROLLERSHUTTER")
+    _rolo_me_meri(k, "Τ1", k.rolo(3.0), pd="USERDEFINED", ot="AWNING")
+    a = k.grapse(tmp_path / "a.ifc")
+    ap = efarmose(a, tmp_path / "b.ifc", Rythmiseis(predefined=("USERDEFINED:ROLLERSHUTTER",)))
+    assert ap.anafora["synopsi"]["rola"] == 1 and ap.anafora["synopsi"]["me_arthrosi"] == 1
+    (r,) = ap.anafora["rola"]
+    assert (r["gid"], r["predefined"], r["predefined_apo"]) == (rolo.GlobalId, "USERDEFINED:ROLLERSHUTTER", "στοιχείο")
+    # σκέτο USERDEFINED πιάνει κάθε USERDEFINED σκίαστρο (η παλιά συμπεριφορά)
+    ap2 = efarmose(a, tmp_path / "c.ifc", Rythmiseis(predefined=("USERDEFINED",)))
+    assert ap2.anafora["synopsi"]["me_arthrosi"] == 2
+
+
+def test_predefined_apo_ton_typo(tmp_path: Path) -> None:
+    k = _Ktirio()
+    rolo = _rolo_me_meri(k, "Ρ2", k.rolo(0.0), pd="NOTDEFINED")
+    t = ifcopenshell.api.run("root.create_entity", k.f, ifc_class="IfcShadingDeviceType", name="Τύπος ρολού")
+    t.PredefinedType = "SHUTTER"
+    ifcopenshell.api.run("type.assign_type", k.f, related_objects=[rolo], relating_type=t)
+    ap = efarmose(k.grapse(tmp_path / "a.ifc"), tmp_path / "b.ifc")
+    assert ap.anafora["synopsi"]["me_arthrosi"] == 1
+    (r,) = ap.anafora["rola"]
+    assert (r["gid"], r["predefined"], r["predefined_apo"]) == (rolo.GlobalId, "SHUTTER", "τύπος")
+
+
+def test_kourtina_pano_apo_to_kouti(tmp_path: Path) -> None:
+    k = _Ktirio()
+    kouti_kato = k.stoixeio("IfcShadingDevice", "ΚΟΥΤΙ_ΡΟΛΟΥ", 0.0, 0.0, 1.0, 0.2)  # κουτί κάτω από την κουρτίνα
+    _rolo_me_meri(k, "Ρ3", [*k.rolo(0.0, kouti=False), kouti_kato])
+    ap = efarmose(k.grapse(tmp_path / "a.ifc"), tmp_path / "b.ifc")
+    assert ap.anafora["synopsi"]["me_arthrosi"] == 0
+    (x,) = ap.anafora["paraleipseis"]
+    assert x["logos"] == "η κουρτίνα δεν είναι κάτω από το κουτί"
+
+
+def test_meros_xoris_geometria(tmp_path: Path) -> None:
+    k = _Ktirio()
+    xoris = ifcopenshell.api.run("root.create_entity", k.f, ifc_class="IfcShadingDevice", name="ΦΥΛΛΑΡΑΚΙ_9")
+    xoris.PredefinedType = "SHUTTER"
+    _rolo_me_meri(k, "Ρ4", [*k.rolo(0.0), xoris])
+    ap = efarmose(k.grapse(tmp_path / "a.ifc"), tmp_path / "b.ifc")
+    assert ap.anafora["synopsi"]["me_arthrosi"] == 0
+    (x,) = ap.anafora["paraleipseis"]
+    assert x["logos"] == "κουτί ή μέρος της κουρτίνας χωρίς γεωμετρία"
+
+
+def test_mi_efarmosimo_grafei_kommati(tmp_path: Path) -> None:
+    k = _Ktirio()
+    agnosto = k.stoixeio("IfcShadingDevice", "ΒΙΔΑ", 1.6, 2.2, 0.05, 0.05)
+    k.koufoma("IfcWindow", "Π5", [*k.rolo(0.0), *k.rolo(1.5), agnosto])
+    ap = efarmose(k.grapse(tmp_path / "a.ifc"), tmp_path / "b.ifc")
+    (x,) = ap.anafora["mi_efarmosimo"]
+    assert x["gid"] == agnosto.GlobalId and x["kommati"] == 2

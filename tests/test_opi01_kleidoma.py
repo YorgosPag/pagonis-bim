@@ -104,7 +104,7 @@ def _apoklisi_m(P: Any, T: Any, Tn: Any) -> float:
 
 def test_rythmiseis_opi01() -> None:
     S = GLB.SETTINGS
-    assert GLB.EKDOSI.startswith("1.8")
+    assert tuple(int(x) for x in GLB.EKDOSI.split()[0].split(".")) >= (1, 8)
     assert S["KLEIDOMA_AIXMIS"] is True
     assert S["GONIA_AIXMIS_MOIRES"] == 30.0
 

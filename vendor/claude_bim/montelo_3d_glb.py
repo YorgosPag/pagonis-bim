@@ -58,8 +58,12 @@
     σφάλμα 1/4 του πάχους (πλακάκι 1 εκ. → 2,5 χιλ.) η απλοποίηση έκλεινε μικρές εσοχές στην ακμή μιας οπής και τα
     στρώματα δεν ευθυγραμμίζονταν (λεπτά τρίγωνα στις διελεύσεις υδρορροών, «Γ» στο πλακάκι). Συνθετική πλάκα με
     οπή 14x8 και εσοχή 2 χιλ.: απόκλιση ακμών 2,83 χιλ. → 0. KLEIDOMA_AIXMIS = False → όπως η 1.7.
+  • 1.9 (24/12/2026, pagonis-bim#393 βήμα 2): με τη συμπίεση ενεργή το _FEATURE_ID_0 συμπιέζεται κι αυτό (mode
+    ATTRIBUTES, χωρίς απώλεια): uint16 + 2 μηδενικά bytes, byteStride 4 (η προδιαγραφή του EXT_meshopt_compression
+    θέλει byteStride πολλαπλάσιο του 4, και το glTF 2.0 §3.6.2.4 στοιχεία κορυφών ευθυγραμμισμένα στα 4 bytes).
+    Χωρίς συμπίεση: όπως η 1.8 (uint16, βήμα 2).
 """
-EKDOSI = '1.8 (24/12/2026)'
+EKDOSI = '1.9 (24/12/2026)'
 # 1.3: τα είδη χωριστών GLB χώρων (ίδιος κώδικας, άλλη είσοδος / έξοδος). Το «xoroi» μένει ακριβώς όπως στην 1.2.
 STROMATA_XORON = {
     'xoroi': {'json': 'montelo_3d_xoroi.json', 'eidos': 'xoroi_akiniton', 'js': 'xoroi', 'stroma': None, 'kleisto': False},
@@ -476,7 +480,13 @@ def write_glb(path, floor_key, prims, materials, features, extras, onoma=None, s
         accessors.append({'bufferView': pv, 'componentType': 5126, 'count': len(P), 'type': 'VEC3',
                           'min': [float(x) for x in P.min(0)], 'max': [float(x) for x in P.max(0)]})
         pa = len(accessors) - 1
-        fv = add(F.astype(np.uint16), 34962)
+        if sympiesi:   # 1.9: uint16 + 2 μηδενικά → βήμα 4, συμπιέζεται (ATTRIBUTES, χωρίς απώλεια)
+            Fp = np.zeros((len(F), 2), dtype=np.uint16)
+            Fp[:, 0] = F
+            fv = add(Fp, 34962, 'ATTRIBUTES')
+            views[fv]['byteStride'] = 4
+        else:
+            fv = add(F.astype(np.uint16), 34962)
         accessors.append({'bufferView': fv, 'componentType': 5123, 'count': len(F), 'type': 'SCALAR'})
         fa = len(accessors) - 1
         big = len(P) > 65535

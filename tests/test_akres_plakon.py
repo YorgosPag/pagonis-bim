@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
@@ -40,7 +41,7 @@ TOIXOS_YPSOMENOS = ("IfcWall", "ΤΟΙΧΟΣ ΨΗΛΑ", (4, -1.5, 3.23, 4.2, 0, 
 PLAKA_PANO = ("IfcSlab", "ΠΛΑΚΑ ΠΑΝΩ", (0, 0, 3.2, 10, 8, 3.4), "FLOOR", None)  # άγγιγμα στάθμης
 
 
-def ftiaxe(diadromi: Path, stoixeia: list[Stoixeio], onoma: str = "akres.ifc", monada: str = "METERS") -> Path:
+def ftiaxe(diadromi: Path, stoixeia: Sequence[Stoixeio], onoma: str = "akres.ifc", monada: str = "METERS") -> Path:
     """Συνθετικό IFC· με `monada="MILLIMETERS"` οι συντεταγμένες γράφονται σε χιλιοστά (ίδια γεωμετρία)."""
     f = ifcopenshell.api.project.create_file(version="IFC4X3")
     ergo = ifcopenshell.api.root.create_entity(f, ifc_class="IfcProject", name="STITH")
@@ -59,9 +60,12 @@ def ftiaxe(diadromi: Path, stoixeia: list[Stoixeio], onoma: str = "akres.ifc", m
         ifcopenshell.api.spatial.assign_container(f, products=[el], relating_structure=orofos)
         ifcopenshell.api.geometry.edit_object_placement(f, product=el, matrix=np.eye(4), is_si=True)
         simeia = [(x, y, z) for z in (z0, z1) for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y1))]
+        if x0 == x1 or y0 == y1:  # επίπεδο στοιχείο (μηδενικό πάχος): δύο τρίγωνα κατακόρυφα
+            simeia = [(x0, y0, z0), (x1, y1, z0), (x1, y1, z1), (x0, y0, z1)]
         cl = f.create_entity("IfcCartesianPointList3D", CoordList=[tuple(float(c) * k for c in s) for s in simeia])
+        tri = _TRI if len(simeia) == 8 else [(0, 1, 2), (0, 2, 3)]
         fs = f.create_entity(
-            "IfcTriangulatedFaceSet", Coordinates=cl, CoordIndex=[(a + 1, b + 1, c + 1) for a, b, c in _TRI]
+            "IfcTriangulatedFaceSet", Coordinates=cl, CoordIndex=[(a + 1, b + 1, c + 1) for a, b, c in tri]
         )
         sr = f.create_entity(
             "IfcShapeRepresentation",
@@ -130,6 +134,42 @@ def test_yliko_thesi_kai_parapet(tmp_path: Path) -> None:
     assert d["sfalmata"] == 1 and d["proeidopoiiseis"] == 2
 
 
+def test_toixos_katou_orofou_den_einai_stithaio(tmp_path: Path) -> None:
+    """Τοίχος του κάτω ορόφου κάτω από την ανατολική άκρη: τελειώνει στην πλάκα, δεν είναι στηθαίο της."""
+    katw = ("IfcWall", "ΤΟΙΧΟΣ ΚΑΤΩ", (4, -1.5, 0.0, 4.2, 0, 3.0), "PARAPET", None)
+    d = elegxos(ifcopenshell.open(str(ftiaxe(tmp_path, [PLAKA, EXOSTIS, KAGKELO, STITHAIO, katw]))))
+    assert _akres(d)[(4.0, -0.75)] is None
+    assert _kodikoi(d) == [("STITH-XORIS", "ΕΞΩΣΤΗΣ Α")]
+    # με μεγαλύτερη ανοχή βάσης (παράμετρος) μετρά ξανά ως στηθαίο
+    d = elegxos(ifcopenshell.open(str(tmp_path / "akres.ifc")), Parametroi(anoxi_vasis=3.5))
+    assert _akres(d)[(4.0, -0.75)] == "stithaio"
+
+
+@pytest.mark.parametrize(
+    ("onoma", "elegxetai"),
+    [("ΔΩΜΑ", True), ("ΔΩΜΑ_Β", True), ("Πλάκα δώματος", True), ("ΔΩΜΑΤΙΟ 2", False), ("δωμάτια", False)],
+)
+def test_doma_olokliri_lexi(tmp_path: Path, onoma: str, elegxetai: bool) -> None:
+    plaka = ("IfcSlab", onoma, (0, -1.5, 3.0, 4, 0, 3.2), None, None)
+    d = elegxos(ifcopenshell.open(str(ftiaxe(tmp_path, [PLAKA, plaka]))))
+    assert d["plakes"] == (1 if elegxetai else 0)
+
+
+def test_kagkelo_allou_ypsous_ektos(tmp_path: Path) -> None:
+    """Κάγκελο ακριβώς πάνω από τη νότια άκρη σε κάτοψη αλλά 6 m ψηλότερα (άλλος όροφος): STITH-EKTOS."""
+    psilo = ("IfcRailing", "ΚΑΓΚΕΛΟ_Ψ", (0, -1.5, 9.2, 4, -1.45, 10.2), "GUARDRAIL", "ΑΛΟΥΜΙΝΙΟ")
+    d = elegxos(ifcopenshell.open(str(ftiaxe(tmp_path, [PLAKA, EXOSTIS, KAGKELO, STITHAIO, TOIXOS_OPSIS, psilo]))))
+    assert _kodikoi(d) == [("STITH-EKTOS", "ΚΑΓΚΕΛΟ_Ψ")]
+    assert _akres(d)[(2.0, -1.5)] == "kagkelo"
+
+
+def test_kagkelo_xoris_paxos(tmp_path: Path) -> None:
+    epipedo = ("IfcRailing", "ΚΑΓΚΕΛΟ_0", (4.0, -1.5, 3.2, 4.0, 0, 4.2), "GUARDRAIL", "ΑΛΟΥΜΙΝΙΟ")
+    d = elegxos(ifcopenshell.open(str(ftiaxe(tmp_path, [PLAKA, EXOSTIS, KAGKELO, STITHAIO, epipedo]))))
+    assert _kodikoi(d) == [("STITH-PAXOS", "ΚΑΓΚΕΛΟ_0"), ("STITH-XORIS", "ΕΞΩΣΤΗΣ Α")]
+    assert d["kagkela"] == 2
+
+
 def test_anamenomeno_typos(tmp_path: Path) -> None:
     f = ifcopenshell.open(str(ftiaxe(tmp_path, [PLAKA, EXOSTIS, KAGKELO, STITHAIO, TOIXOS_OPSIS])))
     gid = next(s.GlobalId for s in f.by_type("IfcSlab") if s.Name == "ΕΞΩΣΤΗΣ Α")
@@ -169,6 +209,8 @@ def test_parametroi_kai_anamenomena() -> None:
         Parametroi(anamenomena={"A": "tzami"})
     with pytest.raises(ValueError, match="θετικές"):
         Parametroi(zoni=0)
+    with pytest.raises(ValueError, match="θετικές"):
+        Parametroi(anoxi_vasis=-0.1)
 
 
 def test_cli(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:

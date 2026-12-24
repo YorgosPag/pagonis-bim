@@ -111,15 +111,28 @@ class Apotelesma:
 
 
 def _kanonika(x: NDArray[np.float64]) -> NDArray[np.float64]:
-    """Μοναδιαίες κατευθύνσεις χωρίς διπλές ή αντίθετες, στρογγυλεμένες στο ``_ANOXI_KATEYTHYNSIS``."""
+    """Μοναδιαίες κατευθύνσεις χωρίς διπλές ή αντίθετες, στρογγυλεμένες στο ``_ANOXI_KATEYTHYNSIS``.
+
+    Πρώτα η στρογγύλευση και μετά το πρόσημο (πρώτη μη μηδενική συνιστώσα θετική): θόρυβος κάτω από την ανοχή δεν
+    αλλάζει το πρόσημο, άρα δεν βγάζει διπλή διεύθυνση.
+    """
     n = np.linalg.norm(x, axis=1)
     x = x[n > 1e-9] / n[n > 1e-9, None]
+    x = np.round(x / _ANOXI_KATEYTHYNSIS) * _ANOXI_KATEYTHYNSIS
+    mi_midenika = np.abs(x) > _ANOXI_KATEYTHYNSIS / 2
+    x, mi_midenika = x[mi_midenika.any(axis=1)], mi_midenika[mi_midenika.any(axis=1)]
     if not len(x):
         return x.reshape(0, 3)
-    proto = np.argmax(np.abs(x) > 1e-9, axis=1)
-    x = x * np.sign(x[np.arange(len(x)), proto])[:, None]
-    x = np.round(x / _ANOXI_KATEYTHYNSIS) * _ANOXI_KATEYTHYNSIS
+    proto = np.argmax(mi_midenika, axis=1)
+    x = x * np.sign(x[np.arange(len(x)), proto])[:, None] + 0.0  # + 0.0: χωρίς -0.0
     return np.unique(x, axis=0)
+
+
+def _akra(v: NDArray[np.float64], axones: NDArray[np.float64]) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
+    """Ελάχιστη και μέγιστη προβολή των κορυφών σε κάθε άξονα (σε κομμάτια, για τη μνήμη)."""
+    vima = max(1, _MEGISTA_STOIXEIA // max(1, len(v)))
+    kommatia = [v @ axones[i : i + vima].T for i in range(0, len(axones), vima)]
+    return np.concatenate([k.min(axis=0) for k in kommatia]), np.concatenate([k.max(axis=0) for k in kommatia])
 
 
 class Plegma:
@@ -224,18 +237,31 @@ def _kopse(a: NDArray[np.float64], b: NDArray[np.float64], k: Kouti) -> tuple[An
 
 
 def _dieuthynsi(pl: Plegma) -> NDArray[np.float64]:
-    """Διεύθυνση του άξονα: από τις κύριες διευθύνσεις (PCA), πρώτα όσες είναι άξονας εξώθησης (όλες οι κορυφές στα δύο
-    άκρα: ευθύ τμήμα με σταθερή διατομή, όσο κοντό κι αν είναι) και από αυτές η μακρύτερη· αλλιώς η κύρια (καμπύλο)."""
+    """Διεύθυνση του άξονα.
+
+    Υποψήφιες: οι κάθετες των εδρών και οι διευθύνσεις των ακμών του πλέγματος (εκεί βρίσκεται ο άξονας εξώθησης:
+    κάθετος των βάσεων, παράλληλος στις γενέτειρες), όχι η PCA, που γίνεται ασταθής όταν οι ιδιοτιμές είναι ίσες
+    (κύλινδρος με L ≈ r·√2). Άξονας εξώθησης = όλες οι κορυφές στα δύο άκρα της προβολής (ευθύ τμήμα με σταθερή
+    διατομή, όσο κοντό κι αν είναι)· από αυτούς ο μακρύτερος. Χωρίς άξονα εξώθησης (καμπύλο τμήμα): η διεύθυνση της
+    μεγαλύτερης ιδιοτιμής της PCA.
+    """
+    na, ea = pl.kateuthynseis
+    ypopsifioi = _kanonika(np.vstack([na, ea]))
+    if len(ypopsifioi):
+        elaxista, megista = _akra(pl.v, ypopsifioi)
+        exothisi = []
+        vima = max(1, _MEGISTA_STOIXEIA // max(1, len(pl.v)))
+        for i in range(0, len(ypopsifioi), vima):
+            t = pl.v @ ypopsifioi[i : i + vima].T
+            mesa = np.minimum(t - elaxista[i : i + vima], megista[i : i + vima] - t) > _ANOXI_KATEYTHYNSIS
+            exothisi.append(~mesa.any(axis=0))
+        exothisi_ola = np.concatenate(exothisi)
+        if exothisi_ola.any():
+            mikos = np.where(exothisi_ola, np.round(megista - elaxista, 9), -1.0)
+            return np.asarray(ypopsifioi[int(np.argmax(mikos))], dtype=np.float64)
     c = pl.v.mean(axis=0)
     _, idiodianysmata = np.linalg.eigh(np.cov((pl.v - c).T))
-
-    def vathmos(i: int) -> tuple[bool, float, int]:
-        t = (pl.v - c) @ idiodianysmata[:, i]
-        akra = np.minimum(t - t.min(), t.max() - t) <= _ANOXI_KATEYTHYNSIS
-        return bool(akra.all()), float(np.ptp(t)), i
-
-    d: NDArray[np.float64] = idiodianysmata[:, max(range(3), key=vathmos)]
-    return d
+    return np.asarray(idiodianysmata[:, 2], dtype=np.float64)
 
 
 def _axonas(pl: Plegma, plaka: Kouti) -> dict[str, Any]:
@@ -261,12 +287,23 @@ def _axonas(pl: Plegma, plaka: Kouti) -> dict[str, Any]:
     }
 
 
-def _dieleusi(pl: Plegma, plaka: Kouti, anoxi_m: float, gonia_moires: float) -> bool:
-    """Καλύπτει όλο το πάχος της πλάκας (ως την ανοχή) με άξονα κοντά στην κάθετο (ως τη γωνία)."""
-    k = pl.kouti
-    if not (k[0][2] <= plaka[0][2] + anoxi_m and k[1][2] >= plaka[1][2] - anoxi_m):
+def _kathetos(plaka: Plegma) -> NDArray[np.float64]:
+    """Κάθετος της πλάκας: η κάθετος έδρας με το μικρότερο πλάτος προβολής (το πάχος· σωστό και σε κεκλιμένη πλάκα)."""
+    na, _ = plaka.kateuthynseis
+    if not len(na):
+        return np.array([0.0, 0.0, 1.0])
+    elaxista, megista = _akra(plaka.v, na)
+    return np.asarray(na[int(np.argmin(np.round(megista - elaxista, 9)))], dtype=np.float64)
+
+
+def _dieleusi(pl: Plegma, plaka: Plegma, anoxi_m: float, gonia_moires: float) -> bool:
+    """Καλύπτει όλο το πάχος της πλάκας κατά την κάθετό της (ως την ανοχή), με άξονα κοντά στην κάθετο της πλάκας
+    (ως τη γωνία). Η κάθετος είναι της πλάκας, όχι ο Z του κόσμου, ώστε να ισχύει και σε κεκλιμένη πλάκα."""
+    n = _kathetos(plaka)
+    ps, pp = plaka.v @ n, pl.v @ n
+    if not (pp.min() <= ps.min() + anoxi_m and pp.max() >= ps.max() - anoxi_m):
         return False
-    return bool(abs(_dieuthynsi(pl)[2]) >= np.cos(np.radians(gonia_moires)) - 1e-12)
+    return bool(abs(float(_dieuthynsi(pl) @ n)) >= np.cos(np.radians(gonia_moires)) - 1e-12)
 
 
 def _eggrafi(el: Any) -> dict[str, Any]:
@@ -348,8 +385,12 @@ def exagogi(
     plakes_k = [(p, pp.kouti) for p, pp in plakes]
     thikes_k = [(t, tp.kouti) for t, tp in thikes]
 
+    mnimi_sygkrousewn: dict[int, list[Any]] = {}
+
     def sygkrouseis(pl: Plegma) -> list[Any]:
-        return [d for d, dp in dokaria if _temnontai(pl, dp, anoxi_sygkrousis_m)]
+        if id(pl) not in mnimi_sygkrousewn:
+            mnimi_sygkrousewn[id(pl)] = [d for d, dp in dokaria if _temnontai(pl, dp, anoxi_sygkrousis_m)]
+        return mnimi_sygkrousewn[id(pl)]
 
     grammes: list[dict[str, Any]] = []
     dieleuseis: list[dict[str, Any]] = []
@@ -378,7 +419,7 @@ def exagogi(
             if not _temnontai(pl, pp, anoxi_sygkrousis_m):
                 continue
             pk = pp.kouti
-            if el.is_a() in _SOLINES and _dieleusi(pl, pk, anoxi_dieleusis_m, gonia_dieleusis_moires):
+            if el.is_a() in _SOLINES and _dieleusi(pl, pp, anoxi_dieleusis_m, gonia_dieleusis_moires):
                 d_sygkr = sygkrouseis(pl)
                 dieleuseis.append(
                     {
@@ -433,7 +474,8 @@ def exagogi(
         "synopsi": {
             "grammes": len(grammes),
             "ana_eidos": dict(sorted(ana_eidos.items())),
-            "sygkrouseis": sum(1 for g in [*grammes, *dieleuseis] if g["katastasi"] == "sygkrousi_dokari"),
+            # ζεύγη στοιχείο–δοκάρι: σωλήνας σε δύο πλάκες έχει δύο γραμμές, αλλά η σύγκρουση μετρά μία φορά
+            "sygkrouseis": len({(g["global_id"], d) for g in [*grammes, *dieleuseis] for d in g["dokaria"]}),
             "leipoun": sum(1 for g in grammes if g["katastasi"] == "leipei"),
             "leipousa_eidi": len(leipousa_eidi),
             "den_elegxthikan": len(den_elegxthikan),

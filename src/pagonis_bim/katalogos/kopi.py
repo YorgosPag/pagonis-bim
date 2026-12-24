@@ -37,12 +37,12 @@ import ifcopenshell.util.unit
 import numpy as np
 
 from ..dedomena3d.stathmes import orofoi_kosmou, orofos_tou
+from ..kagkela.kampti import KAMPTI_PLATOS_M
 from ..plegma import plegmata as plegmata_ifc
 
 PROSARMOGEAS = "pagonis_bim.katalogos.kopi 1.0"
 ARXEIO = "katalogos_kopis.json"
 _APAGOREYMENOS_FAKELOS = "public"
-_KAMPTI_PLATOS_M = 0.10
 STILES: tuple[str, ...] = (
     "orofos",
     "kommati",
@@ -213,7 +213,7 @@ def _diastaseis(v: np.ndarray) -> tuple[int, int, int, tuple[float, float]]:
 def _kampti(v: np.ndarray) -> bool:
     """ΚΑΤ-01 Κ2α: οριζόντια ράβδος (μέλος) με πλάτος κάτοψης > 10 εκ. = καμπτή (Γ, Π, τόξο)."""
     a, b, _ = _orthogonio(_kyrto(v[:, :2]))
-    return b > _KAMPTI_PLATOS_M and a >= float(np.ptp(v[:, 2]))
+    return b > KAMPTI_PLATOS_M and a >= float(np.ptp(v[:, 2]))
 
 
 def _qto_mikos(el: Any, kl_m: float) -> float | None:

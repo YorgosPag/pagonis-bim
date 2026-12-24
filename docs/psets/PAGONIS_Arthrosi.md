@@ -23,7 +23,7 @@
 | `JointType` | IfcLabel | ναι | `REVOLUTE` (περιστροφή) · `PRISMATIC` (ολίσθηση) · `ROLL` (τύλιγμα, ρολό) |
 | `AxisLocation` | IfcPropertyListValue 3 × IfcReal | όχι | σημείο του άξονα, στο τοπικό σύστημα του στοιχείου (μονάδα μήκους του αρχείου) |
 | `AxisDirection` | IfcPropertyListValue 3 × IfcReal | όχι | διεύθυνση του άξονα, στο τοπικό σύστημα του στοιχείου |
-| `LowerLimit` | IfcPlaneAngleMeasure / IfcLengthMeasure | ναι | κάτω όριο: μοίρες (REVOLUTE) ή μέτρα (PRISMATIC, ROLL) |
+| `LowerLimit` | IfcPlaneAngleMeasure / IfcLengthMeasure | ναι | κάτω όριο: γωνία στη μονάδα γωνίας του έργου (PLANEANGLEUNIT· χωρίς αυτήν, μοίρες) για REVOLUTE, ή μήκος για PRISMATIC, ROLL· το `glb-arthroseis` τα γράφει σε μοίρες και μέτρα (#365) |
 | `UpperLimit` | ίδιο | ναι | άνω όριο |
 | `DefaultValue` | IfcNormalisedRatioMeasure | ναι | αποθηκευμένη κατάσταση: 0 = κλειστό, 1 = τελείως ανοιχτό |
 | `Mode` | IfcLabel | ναι | τρόπος κίνησης, π.χ. `ANOIGMA` / `ANAKLISI` |

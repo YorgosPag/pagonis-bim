@@ -15,6 +15,7 @@ IfcShadingDevice ή έχει το σύνολο `PAGONIS_Arthrosi`:
 from __future__ import annotations
 
 import json
+import math
 import shutil
 from dataclasses import dataclass
 from pathlib import Path
@@ -90,30 +91,47 @@ def _plaisio(e: Any, k: float) -> dict[str, Any] | None:
     return p
 
 
-def _times(prop: Any, k: float) -> list[Any]:
-    """Οι τιμές μιας ιδιότητας ως λίστα· IfcLengthMeasure (μονάδα του αρχείου) → μέτρα."""
+def moires_ana_monada(model: Any) -> float:
+    """Μοίρες ανά μονάδα γωνίας του έργου (#365): RADIAN → 57,29…, DEGREE → 1. Χωρίς PLANEANGLEUNIT στο
+    IfcUnitAssignment: 1, γιατί το `PAGONIS_Arthrosi` ορίζει τις γωνίες σε μοίρες (docs/psets/PAGONIS_Arthrosi.md)."""
+    if ifcopenshell.util.unit.get_project_unit(model, "PLANEANGLEUNIT") is None:
+        return 1.0
+    return float(ifcopenshell.util.unit.calculate_unit_scale(model, "PLANEANGLEUNIT")) * 180.0 / math.pi
+
+
+def _times(prop: Any, k: float, g: float = 1.0) -> list[Any]:
+    """Οι τιμές μιας ιδιότητας ως λίστα· IfcLengthMeasure (μονάδα του αρχείου) → μέτρα (×k)· IfcPlaneAngleMeasure
+    (μονάδα γωνίας του έργου) → μοίρες (×g)."""
     if prop.is_a("IfcPropertySingleValue"):
         vals = [prop.NominalValue] if prop.NominalValue is not None else []
     elif prop.is_a("IfcPropertyListValue"):
         vals = list(prop.ListValues or [])
     else:
         return []
-    return [float(v.wrappedValue) * k if v.is_a("IfcLengthMeasure") else v.wrappedValue for v in vals]
+    return [
+        float(v.wrappedValue) * k
+        if v.is_a("IfcLengthMeasure")
+        else float(v.wrappedValue) * g
+        if v.is_a("IfcPlaneAngleMeasure")
+        else v.wrappedValue
+        for v in vals
+    ]
 
 
-def _arth(e: Any, k: float) -> tuple[list[dict[str, Any]] | None, str | None]:
+def _arth(e: Any, k: float, g: float = 1.0) -> tuple[list[dict[str, Any]] | None, str | None]:
     """Το `PAGONIS_Arthrosi` ως λίστα αρθρώσεων (μία εγγραφή ανά άρθρωση), όπως το διαβάζει το `arthroseis.js`:
     [{JointType, AxisLocation:[x,y,z], AxisDirection:[x,y,z], LowerLimit, UpperLimit, DefaultValue, Mode,
     ParentGlobalId?}]. Πολλές αρθρώσεις: κάθε ιδιότητα λίστα μήκους n (AxisLocation / AxisDirection: 3·n αριθμοί, ανά
     τριάδα)· τιμή μήκους 1 ισχύει για όλες. AxisLocation / AxisDirection: από το τοπικό σύστημα του στοιχείου σε
     κόσμο του 3D (Y πάνω, μέτρα).
-    Όρια IfcLengthMeasure → μέτρα· γωνίες σε μοίρες όπως είναι. Επιστρέφει (αρθρώσεις, πρόβλημα)."""
+    Όρια IfcLengthMeasure → μέτρα· IfcPlaneAngleMeasure → μοίρες με τη μονάδα γωνίας του έργου (g, #365).
+    Επιστρέφει (αρθρώσεις, πρόβλημα)."""
     pset = ifcopenshell.util.element.get_psets(e).get(PSET)
     if not pset:
         return None, None
     # οι άξονες μετατρέπονται μία φορά, με τον πίνακα της τοποθέτησης (μονάδα του αρχείου → μέτρα)
     idiotites = {
-        p.Name: _times(p, 1.0 if p.Name in ("AxisLocation", "AxisDirection") else k)
+        p.Name: _times(p, 1.0, 1.0) if p.Name in ("AxisLocation", "AxisDirection") else _times(p, k, g)
         for p in e.file.by_id(pset["id"]).HasProperties
     }
     n = len(idiotites.get("JointType") or [])
@@ -149,6 +167,7 @@ def arthroseis_ifc(model: Any, provlimata: list[dict[str, Any]] | None = None) -
     apo: dict[str, dict[str, Any]] = {}
     provlimata = [] if provlimata is None else provlimata
     k = float(ifcopenshell.util.unit.calculate_unit_scale(model))  # μονάδα μήκους του IFC → μέτρα
+    g = moires_ana_monada(model)  # μονάδα γωνίας του IFC → μοίρες
     for e in model.by_type("IfcProduct"):
         eixe = ifcopenshell.util.element.get_psets(e).get(PSET) is not None
         if not (eixe or e.is_a("IfcDoor") or e.is_a("IfcWindow") or e.is_a("IfcShadingDevice")):
@@ -160,7 +179,7 @@ def arthroseis_ifc(model: Any, provlimata: list[dict[str, Any]] | None = None) -
         pl = _plaisio(e, k)
         if pl is not None:
             d["plaisio"] = pl
-        ar, provlima = _arth(e, k)
+        ar, provlima = _arth(e, k, g)
         if ar is not None:
             d["arth"] = ar
         if provlima is not None:

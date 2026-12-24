@@ -11,6 +11,7 @@ import ifcopenshell.util.element as uel
 import pytest
 
 from pagonis_bim.cli import main
+from pagonis_bim.glb_arthroseis import arthroseis_ifc
 from pagonis_bim.rola_arthrosi import Rythmiseis
 from pagonis_bim.rola_arthrosi import efarmose as arthrosi
 from pagonis_bim.rola_domi import arxeio_anaforas, efarmose
@@ -32,11 +33,11 @@ def test_dyo_rola_dyo_skiastra_me_aggregates(tmp_path: Path) -> None:
         "nea_rola": 2,
         "meri": 14,
         "idi_domimena": 0,
-        "evrimata": 22,  # 14 rolos_apo_name, 6 xoris_objecttype, 2 omada_apo_thesi
+        "kombi_kourtinas": 2,
+        "evrimata": 16,  # 14 rolos_apo_name, 2 omada_apo_thesi (τα φυλλαράκια παίρνουν ObjectType από τον κόμβο, #428)
     }
     assert Counter(e["eidos"] for e in ap.anafora["evrimata"]) == {
         "rolos_apo_name": 14,
-        "xoris_objecttype": 6,
         "omada_apo_thesi": 2,
     }
     f = ifcopenshell.open(str(tmp_path / "b.ifc"))
@@ -44,11 +45,12 @@ def test_dyo_rola_dyo_skiastra_me_aggregates(tmp_path: Path) -> None:
     rola = [x for x in uel.get_parts(pg) if x.is_a("IfcShadingDevice")]
     assert len(rola) == 2 and all(r.PredefinedType == "SHUTTER" for r in rola)
     assert {x.is_a() for x in uel.get_parts(pg)} == {"IfcShadingDevice", "IfcMember"}  # το τελάρο μένει στο κούφωμα
-    meri = {r.Name: {m.GlobalId for m in uel.get_parts(r)} for r in rola}
-    assert meri == {"Ρολό Π1 1": {m.GlobalId for m in a}, "Ρολό Π1 2": {m.GlobalId for m in b}}
+    # γονέας → ρολό → κουρτίνα → φυλλαράκια (#428): τα φυλλαράκια (a[3:6]) κάτω από τον κόμβο κουρτίνας
+    meri = {r.Name: {m.GlobalId for m in uel.get_parts(r) if m.ObjectType != "ΚΟΥΡΤΙΝΑ"} for r in rola}
+    assert meri == {"Ρολό Π1 1": {m.GlobalId for m in a[:3] + a[6:]}, "Ρολό Π1 2": {m.GlobalId for m in b[:3] + b[6:]}}
     kouti = f.by_guid(a[-1].GlobalId)
     assert (kouti.PredefinedType, kouti.ObjectType) == ("USERDEFINED", "ΚΟΥΤΙ")
-    assert {f.by_guid(m.GlobalId).ObjectType for m in a} == {"ΚΟΥΤΙ", "ΟΔΗΓΟΣ", "ΑΞΟΝΑΣ"} | {None}
+    assert {f.by_guid(m.GlobalId).ObjectType for m in a} == {"ΚΟΥΤΙ", "ΟΔΗΓΟΣ", "ΑΞΟΝΑΣ", "ΦΥΛΛΑΡΑΚΙ"}
     # το αρχικό δεν άλλαξε
     assert ifcopenshell.open(str(eis)).by_guid(a[-1].GlobalId).PredefinedType == "SHUTTER"
 
@@ -57,10 +59,10 @@ def test_efedriki_anagnorisi_grafei_evrimata(tmp_path: Path) -> None:
     eis, _, a, _ = _dyo_rola(tmp_path)
     ev = efarmose(eis, tmp_path / "b.ifc").anafora["evrimata"]
     eidi = {e["eidos"] for e in ev}
-    assert {"omada_apo_thesi", "rolos_apo_name", "xoris_objecttype"} <= eidi
-    # τα φυλλαράκια: ρόλος κουρτίνα από Name, χωρίς ΚΟΥΡΤΙΝΑ στην αρχή του ονόματος → ObjectType δεν γράφεται
+    assert {"omada_apo_thesi", "rolos_apo_name"} <= eidi and "xoris_objecttype" not in eidi
+    # τα φυλλαράκια: ρόλος κουρτίνα από Name· ObjectType ΦΥΛΛΑΡΑΚΙ κάτω από τον κόμβο κουρτίνας (#428)
     fyllo = a[3].GlobalId
-    assert {e["eidos"] for e in ev if e["gid"] == fyllo} == {"rolos_apo_name", "xoris_objecttype"}
+    assert {e["eidos"] for e in ev if e["gid"] == fyllo} == {"rolos_apo_name"}
 
 
 def test_me_objecttype_xoris_evrimata_rolon(tmp_path: Path) -> None:
@@ -93,7 +95,7 @@ def test_xoris_objecttype_rola_domi_kai_meta_rola_arthrosi(tmp_path: Path) -> No
     efarmose(eis, tmp_path / "b.ifc")
     ap = arthrosi(tmp_path / "b.ifc", tmp_path / "c.ifc")
     s = ap.anafora["synopsi"]
-    assert (s["rola"], s["me_arthrosi"], s["meri_kourtinas"], s["paraleipsi"]) == (2, 2, 6, 0)
+    assert (s["rola"], s["me_arthrosi"], s["meri_kourtinas"], s["paraleipsi"]) == (2, 2, 2, 0)  # ανά κόμβο (#428)
     assert all("goneas" not in r and r["predefined"] == "SHUTTER" for r in ap.anafora["rola"])
 
 
@@ -125,6 +127,9 @@ def test_xoris_geometria_menei_xyma(tmp_path: Path) -> None:
         ({"typos": "USERDEFINED"}, "IfcShadingDeviceTypeEnum"),
         ({"typos": "AWNING"}, "predefined"),
         ({"onoma": "{x}"}, "onoma"),
+        ({"onoma_kourtinas": "{x}"}, "onoma_kourtinas"),
+        ({"fyllo_objecttype": "ΚΟΥΡΤΙΝΑ"}, "fyllo_objecttype"),
+        ({"fyllo_objecttype": " "}, "fyllo_objecttype"),
     ],
 )
 def test_elegxoi_parametron(tmp_path: Path, kl: dict[str, str], match: str) -> None:
@@ -149,3 +154,86 @@ def test_cli(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     assert main(["rola-domi", str(eis), str(tmp_path / "b.ifc")]) == 0
     assert "νέα ρολά 2" in capsys.readouterr().out and arxeio_anaforas(tmp_path / "b.ifc").exists()
     assert main(["rola-domi", str(eis), str(tmp_path / "b.ifc")]) == 2
+
+
+# --- #428: κόμβος κουρτίνας ---------------------------------------------------------------------------------------
+
+
+def _komvos(f: Any) -> list[Any]:
+    return sorted((x for x in f.by_type("IfcShadingDevice") if x.ObjectType == "ΚΟΥΡΤΙΝΑ"), key=lambda x: str(x.Name))
+
+
+def test_komvos_kourtinas(tmp_path: Path) -> None:
+    eis, _, a, _ = _dyo_rola(tmp_path)
+    ap = efarmose(eis, tmp_path / "b.ifc")
+    f = ifcopenshell.open(str(tmp_path / "b.ifc"))
+    k1, k2 = _komvos(f)
+    assert (k1.Name, k1.PredefinedType, k1.Representation) == ("Κουρτίνα Ρολό Π1 1", "USERDEFINED", None)
+    rolo = uel.get_aggregate(k1)
+    assert rolo.PredefinedType == "SHUTTER" and k1.ObjectPlacement.PlacementRelTo == rolo.ObjectPlacement
+    assert {m.GlobalId for m in uel.get_parts(k1)} == {m.GlobalId for m in a[3:6]}
+    fyllo = f.by_guid(a[3].GlobalId)
+    assert (fyllo.PredefinedType, fyllo.ObjectType) == ("USERDEFINED", "ΦΥΛΛΑΡΑΚΙ")
+    (r1, _) = ap.anafora["rola"]
+    assert r1["kourtina"] == {"gid": k1.GlobalId, "fylla": 3} and len(r1["meri"]) == 7
+    # ντετερμινιστικά και χωρίς νέο κόμβο σε δεύτερη εκτέλεση
+    efarmose(eis, tmp_path / "c.ifc")
+    assert [x.GlobalId for x in _komvos(ifcopenshell.open(str(tmp_path / "c.ifc")))] == [k1.GlobalId, k2.GlobalId]
+    efarmose(tmp_path / "b.ifc", tmp_path / "d.ifc")
+    assert len(_komvos(ifcopenshell.open(str(tmp_path / "d.ifc")))) == 2
+
+
+def test_kourtina_ena_stoixeio_xoris_komvo(tmp_path: Path) -> None:
+    k = _Ktirio()
+    meri = k.rolo(0.0, ot=True)
+    del meri[4:6]  # μένει ένα φυλλαράκι
+    k.koufoma("IfcWindow", "Π5", meri)
+    ap = efarmose(k.grapse(tmp_path / "a.ifc"), tmp_path / "b.ifc")
+    assert ap.anafora["synopsi"]["kombi_kourtinas"] == 0 and ap.anafora["rola"][0]["kourtina"] is None
+    f = ifcopenshell.open(str(tmp_path / "b.ifc"))
+    assert f.by_guid(meri[3].GlobalId).ObjectType == "ΚΟΥΡΤΙΝΑ"
+    c = arthrosi(tmp_path / "b.ifc", tmp_path / "c.ifc").anafora
+    assert c["synopsi"]["me_arthrosi"] == 1 and "fyllarakia" not in c["rola"][0]
+
+
+def test_arthrosi_mia_fora_ston_komvo(tmp_path: Path) -> None:
+    eis, _, a, _ = _dyo_rola(tmp_path)
+    efarmose(eis, tmp_path / "b.ifc")
+    ap = arthrosi(tmp_path / "b.ifc", tmp_path / "c.ifc").anafora
+    assert ap["synopsi"]["me_arthrosi"] == 2 and ap["paraleipseis"] == []
+    f = ifcopenshell.open(str(tmp_path / "c.ifc"))
+    k1, _ = _komvos(f)
+    r1 = next(r for r in ap["rola"] if r["kourtina"] == [k1.GlobalId])
+    assert r1["fyllarakia"] == {k1.GlobalId: sorted((m.GlobalId for m in a[3:6]), key=lambda g: f.by_guid(g).Name)}
+    me = [x for x in f.by_type("IfcShadingDevice") if "PAGONIS_Arthrosi" in uel.get_psets(x)]
+    assert sorted(x.ObjectType for x in me) == ["ΚΟΥΡΤΙΝΑ", "ΚΟΥΡΤΙΝΑ"]  # μία φορά ανά ρολό, όχι στα φυλλαράκια
+    ps = uel.get_psets(k1)["PAGONIS_Arthrosi"]
+    assert ps["JointType"] == "ROLL" and ps["UpperLimit"] == pytest.approx(1200.0)  # 2,20 − 1,00 μ. σε mm
+    # δεύτερο πέρασμα: ο κόμβος έχει ήδη άρθρωση ⇒ παράλειψη, τίποτα νέο
+    p2 = arthrosi(tmp_path / "c.ifc", tmp_path / "d.ifc").anafora
+    assert p2["synopsi"]["me_arthrosi"] == 0 and len(p2["paraleipseis"]) == 2
+
+
+def test_glb_fyllarakia_klironomoun_arth(tmp_path: Path) -> None:
+    eis, _, a, _ = _dyo_rola(tmp_path)
+    efarmose(eis, tmp_path / "b.ifc")
+    arthrosi(tmp_path / "b.ifc", tmp_path / "c.ifc")
+    f = ifcopenshell.open(str(tmp_path / "c.ifc"))
+    k1, _ = _komvos(f)
+    apo = arthroseis_ifc(f)
+    arth = apo[k1.GlobalId]["arth"]
+    assert arth[0]["JointType"] == "ROLL"
+    assert all(apo[m.GlobalId]["arth"] == arth for m in a[3:6])
+    assert all("arth" not in apo.get(m.GlobalId, {}) for m in a[:3] + a[6:])  # οδηγοί, άξονας, κουτί: ακίνητα
+    xoris = arthroseis_ifc(f, klironomia=())
+    assert all("arth" not in xoris.get(m.GlobalId, {}) for m in a[3:6])
+
+
+def test_glb_den_klironomei_apo_alli_klasi(tmp_path: Path) -> None:
+    """Τα μέρη ενός θαλάμου ανελκυστήρα (άλλη κλάση με άρθρωση) δεν γίνονται χωριστοί θάλαμοι."""
+    eis, _, a, _ = _dyo_rola(tmp_path)
+    efarmose(eis, tmp_path / "b.ifc")
+    arthrosi(tmp_path / "b.ifc", tmp_path / "c.ifc")
+    f = ifcopenshell.open(str(tmp_path / "c.ifc"))
+    apo = arthroseis_ifc(f, klironomia=("IfcTransportElement",))
+    assert all("arth" not in apo.get(m.GlobalId, {}) for m in a[3:6])

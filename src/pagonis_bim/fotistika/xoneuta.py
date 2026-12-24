@@ -57,6 +57,8 @@ ANOXI_Z_M = 0.02  # απόσταση κορυφής φωτιστικού από 
 ELAXISTO_IP = (4, 4)
 # Επικάλυψη θήκης / δοκαριού κάτω από την οποία δεν μετρά ως σύγκρουση (ακρίβεια μοντέλου), χωρίς πηγή (ΠΑΡ-01)
 ANOXI_SYGKROUSIS_M = 0.001
+# Αριθμητική ανοχή στις συγκρίσεις στάθμης (όχι σχεδιαστική τιμή)
+ANOXI_M = 1e-6
 KODIKOI = (
     "XWNEYTO_XWRIS_ESOXH",
     "XWNEYTO_XWRIS_THIKI",
@@ -171,7 +173,7 @@ def _thiki(k: Kouti, pk: Kouti, thikes: list[tuple[Any, Kouti]]) -> tuple[Any, K
     mesa = [
         (-_epikalypsi_xy(k, tk), str(t.GlobalId), t, tk)
         for t, tk in thikes
-        if _epikalypsi_xy(k, tk) > 0 and tk[1][2] > pk[0][2] + 1e-6 and tk[0][2] < pk[1][2]
+        if _epikalypsi_xy(k, tk) > 0 and tk[1][2] > pk[0][2] + ANOXI_M and tk[0][2] < pk[1][2]
     ]
     if not mesa:
         return None
@@ -249,7 +251,7 @@ def _grammi(
         else:
             thiki = t[0]
             vathos = float(t[1][1][2] - pk[0][2])
-            if vathos > paxos - epikalypsi_m + 1e-6:
+            if vathos > paxos - epikalypsi_m + ANOXI_M:
                 ev.append(
                     (
                         "THIKI_DEN_XWRAEI",

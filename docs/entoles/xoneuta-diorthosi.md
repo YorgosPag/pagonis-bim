@@ -1,25 +1,28 @@
 # `xoneuta-diorthosi` — οπή και θήκη για χωνευτά φωτιστικά (ΦΩΤ-ΧΩΝ-01, #106)
 
 ```
-pagonis-bim xoneuta-diorthosi <μοντέλο.ifc> <νέο.ifc> [--vathos-m 0.10] [--perithorio-m 0.01] [--epikalypsi-m 0.040] [--force]
+pagonis-bim xoneuta-diorthosi <μοντέλο.ifc> <νέο.ifc> [--vathos-m 0.10] [--perithorio-m 0.01] [--epikalypsi-m 0.040] [--anoxi-sygkrousis-m 0.001] [--force]
 ```
 
 Για κάθε χωνευτό φωτιστικό κάτω από πλάκα που η διάγνωση `xoneuta` βρίσκει χωρίς εσοχή ή χωρίς θήκη
 (`katastasi` `xoris_esoxi` / `me_esoxi`), γράφει σε **νέο** IFC:
 
-- `IfcOpeningElement` + `IfcRelVoidsElement` στην πλάκα (η πλάκα χάνει όγκο), αν λείπει·
+- `IfcOpeningElement` + `IfcRelVoidsElement` στην πλάκα (η πλάκα χάνει όγκο), αν λείπει· η τοποθέτησή της είναι
+  σχετική με την πλάκα (`PlacementRelTo`)·
 - θήκη σκυροδέτησης `IfcJunctionBox` (`POWER`) με γεωμετρία, `IfcRelFillsElement` στην οπή, όροφο του φωτιστικού και
-  Pset `Pagonis_XwneytoThiki` (`VathosM`, `PerithorioM`, `EpikalypsiM`), αν λείπει.
+  Pset `Pagonis_XwneytoThiki` (`VathosM`, `PerithorioM`, `EpikalypsiM`, ως `IfcLengthMeasure`), αν λείπει.
 
 Θέση: το κουτί της εσοχής που υπάρχει, αλλιώς της θήκης που υπάρχει, αλλιώς το αποτύπωμα του φωτιστικού
-± `--perithorio-m` από την κάτω παρειά ως `--vathos-m`. Νέα θήκη που δεν χωρά στο πάχος − επικάλυψη → παράκαμψη
-`den_xwraei`.
+± `--perithorio-m` από την κάτω παρειά ως `--vathos-m`. Πριν από κάθε αλλαγή, για νέα θήκη (όποια κι αν είναι η πηγή
+της θέσης): αν δεν χωρά στο πάχος − επικάλυψη → παράκαμψη `den_xwraei`· αν μπαίνει μέσα σε `IfcBeam` πάνω από
+`--anoxi-sygkrousis-m` → παράκαμψη `sygkrousi_dokari` (τα δοκάρια στο πεδίο `dokaria` της αναφοράς).
 
 | Παράμετρος | Προεπιλογή | Πηγή |
 |---|---|---|
 | `--vathos-m` | 0,10 μ. | χωρίς πηγή |
 | `--perithorio-m` | 0,01 μ. | χωρίς πηγή |
 | `--epikalypsi-m` | 0,040 μ. | EN 1992-1-1 §4.4.1 (XC4/S4) |
+| `--anoxi-sygkrousis-m` | 0,001 μ. | χωρίς πηγή (ακρίβεια μοντέλου) |
 
 - **Ασφάλεια:** το IFC εισόδου μόνο διαβάζεται. Η έξοδος ποτέ το ίδιο αρχείο, ποτέ κάτω από `public`. Άρνηση αν
   υπάρχει ήδη έξοδος ή αναφορά, εκτός με `--force`.

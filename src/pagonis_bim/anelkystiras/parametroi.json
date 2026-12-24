@@ -169,5 +169,9 @@
  "arthrosi_leitourgia": {
   "timi": "ANELKYSTIRAS",
   "pigi": "χωρίς πηγή: ετικέτα του PAGONIS_Arthrosi.Mode για τον θάλαμο (ΚΙΝ-06, #435· docs/psets/PAGONIS_Arthrosi.md)"
+ },
+ "porta_leitourgia": {
+  "timi": "DOUBLE_DOOR_SLIDING",
+  "pigi": "επιλογή γραφείου (χωρίς πηγή)· τρόπος λειτουργίας της πόρτας του θαλάμου (IfcDoorTypeOperationEnum του IFC 4.3, όχι USERDEFINED / NOTDEFINED): κεντρική συρόμενη, όπως οι τυπικές αυτόματες πόρτες θαλάμου· ο έλεγχος A01 του ARTHROSEIS.ids (#440)"
  }
 }

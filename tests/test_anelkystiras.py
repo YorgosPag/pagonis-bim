@@ -415,6 +415,7 @@ def test_arthrosi_prismatic_me_stops() -> None:
     assert min(z for _, _, z in rep_.Items[0].Coordinates.CoordList) == pytest.approx(0.0)
     ps = ifcopenshell.util.element.get_psets(lift)["PAGONIS_Arthrosi"]
     assert ps["JointType"] == "PRISMATIC" and ps["Mode"] == parametroi()["arthrosi_leitourgia"]
+    assert ps["DefaultValue"] == 0.0  # ο θάλαμος χτίζεται στην κατώτερη στάση (#440)
     assert ps["AxisDirection"] == [0.0, 0.0, 1.0]
     assert ps["LowerLimit"] == 0.0 and ps["UpperLimit"] == pytest.approx(6.0)
     assert ps["Stops"] == pytest.approx([-1.5, 1.5, 4.5])
@@ -466,14 +467,48 @@ def _apotyxies_ids(ifc: Any, tmp_path: Path) -> dict[str, int]:
 
     ifc.write(str(tmp_path / "anel.ifc"))
     r = elegxos(tmp_path / "anel.ifc", Path(__file__).resolve().parents[1] / "ids" / "ARTHROSEIS.ids")
-    # μόνο ο κανόνας του ανελκυστήρα (A07)· η πόρτα του θαλάμου χωρίς OperationType (A01) είναι άλλο θέμα
-    return {
-        p["onoma"][:3]: p["apotyxies"] for p in r.dedomena["prodiagrafes"] if p["apotyxies"] and "Ανελκ" in p["onoma"]
-    }
+    # όλο το ARTHROSEIS.ids: και η πόρτα του θαλάμου (A01), όχι μόνο ο ανελκυστήρας (A07) (#440)
+    return {p["onoma"][:3]: p["apotyxies"] for p in r.dedomena["prodiagrafes"] if p["apotyxies"]}
 
 
 def test_ids_anelkystiras_perna(tmp_path: Path) -> None:
-    assert _apotyxies_ids(_thalamos_me_staseis(0.0, 3000.0, 6000.0).ifc, tmp_path) == {}
+    r = _thalamos_me_staseis(0.0, 3000.0, 6000.0)
+    assert _apotyxies_ids(r.ifc, tmp_path) == {}
+    (porta,) = r.ifc.by_type("IfcDoor")
+    assert porta.OperationType == parametroi()["porta_leitourgia"] == "DOUBLE_DOOR_SLIDING"
+
+
+@pytest.mark.parametrize("tropos", ["NOTDEFINED", None])
+def test_porta_xoris_tropo_kokkinizei_a01(tropos: str | None, tmp_path: Path) -> None:
+    """Μετάλλαξη: πόρτα θαλάμου χωρίς τυποποιημένο τρόπο λειτουργίας ⇒ κοκκινίζει το A01 (#440)."""
+    r = _thalamos_me_staseis(0.0, 3000.0, 6000.0)
+    (porta,) = r.ifc.by_type("IfcDoor")
+    porta.OperationType = tropos
+    assert _apotyxies_ids(r.ifc, tmp_path) == {"A01": 1}
+
+
+@pytest.mark.parametrize("tropos", ["USERDEFINED", "NOTDEFINED", "SLIDING"])
+def test_porta_leitourgia_akyri_parametros(tropos: str) -> None:
+    from pagonis_bim.anelkystiras.thalamos import ftiaxe as ftiaxe_thalamo
+
+    t = typoi(fortose(), 1.0, 2300)[0]
+    par = {k: v for k, v in parametroi().items() if k != "en81_70_typoi"}
+    par["porta_leitourgia"] = tropos
+    fr = _freatio(W_mm=float(t.freatio_w), D_mm=float(t.freatio_d))
+    with pytest.raises(ValueError, match="porta_leitourgia"):
+        ftiaxe_thalamo(fr, t, par)
+
+
+def test_porta_leitourgia_parametros_allazei() -> None:
+    """ΠΑΡ-01: άλλη τιμή της παραμέτρου ⇒ άλλος τρόπος στο IFC (όχι σταθερά στον κώδικα)."""
+    from pagonis_bim.anelkystiras.thalamos import ftiaxe as ftiaxe_thalamo
+
+    t = typoi(fortose(), 1.0, 2300)[0]
+    par = {k: v for k, v in parametroi().items() if k != "en81_70_typoi"}
+    par["porta_leitourgia"] = "SLIDING_TO_LEFT"
+    fr = _freatio(W_mm=float(t.freatio_w), D_mm=float(t.freatio_d))
+    (porta,) = ftiaxe_thalamo(fr, t, par).ifc.by_type("IfcDoor")
+    assert porta.OperationType == "SLIDING_TO_LEFT"
 
 
 @pytest.mark.parametrize("pedio", ["Stops", "JointType", "AxisDirection"])
@@ -494,6 +529,54 @@ def test_metallaxeis_kokkinizoun(pedio: str, tmp_path: Path) -> None:
     else:
         pset.HasProperties = [p for p in pset.HasProperties if p.Name != pedio]
     assert _apotyxies_ids(r.ifc, tmp_path) == {"A07": 1}
+
+
+def _pset_arthrosis(lift: Any) -> Any:
+    return next(
+        x.RelatingPropertyDefinition
+        for x in lift.IsDefinedBy
+        if x.is_a("IfcRelDefinesByProperties") and x.RelatingPropertyDefinition.Name == "PAGONIS_Arthrosi"
+    )
+
+
+@pytest.mark.parametrize(
+    ("pedio", "timi", "minima"),
+    [
+        ("AxisDirection", [0.0, 1.0, 0.0], "κατακόρυφο"),
+        ("AxisDirection", [0.0, 0.0, -1.0], "κατακόρυφο"),
+        ("DefaultValue", 0.5, "DefaultValue"),
+        ("LowerLimit", 1.0, "LowerLimit"),
+        ("UpperLimit", 5.0, "UpperLimit"),
+        ("Stops", [0.0, 6.0, 3.0], "αύξουσα"),
+        ("JointType", "REVOLUTE", "PRISMATIC"),
+    ],
+)
+def test_elegxos_arthrosis_metallaxeis(pedio: str, timi: Any, minima: str, tmp_path: Path) -> None:
+    """Μεταλλάξεις τιμών που το IDS (A07) **δεν** βλέπει, γιατί το IDS 1.0 δεν ελέγχει τιμές λίστας (π.χ. άξονας
+    (0, 1, 0) = οριζόντια ολίσθηση): τις πιάνει ο `elegxos_arthrosis` (#440)."""
+    from pagonis_bim.anelkystiras.thalamos import elegxos_arthrosis
+
+    r = _thalamos_me_staseis(0.0, 3000.0, 6000.0)
+    (lift,) = r.ifc.by_type("IfcTransportElement")
+    assert elegxos_arthrosis(lift) == []
+    p = next(x for x in _pset_arthrosis(lift).HasProperties if x.Name == pedio)
+    if p.is_a("IfcPropertyListValue"):
+        tp = p.ListValues[0].is_a()
+        p.ListValues = [r.ifc.create_entity(tp, float(v)) for v in timi]
+    else:
+        p.NominalValue = r.ifc.create_entity(p.NominalValue.is_a(), timi)
+    lathi = elegxos_arthrosis(lift)
+    assert len(lathi) == 1 and minima in lathi[0]
+    if pedio == "AxisDirection":  # το όριο του IDS, γραμμένο στην περιγραφή του A07
+        assert _apotyxies_ids(r.ifc, tmp_path) == {}
+
+
+def test_elegxos_arthrosis_xoris_pset() -> None:
+    from pagonis_bim.anelkystiras.thalamos import elegxos_arthrosis
+
+    r = _thalamos_me_staseis(0.0)  # κρατάμε το αρχείο ζωντανό όσο ζει το στοιχείο
+    (lift,) = r.ifc.by_type("IfcTransportElement")
+    assert elegxos_arthrosis(lift) == ["χωρίς PAGONIS_Arthrosi"]
 
 
 def test_staseis_xoris_seira_idio_apotelesma() -> None:
@@ -537,9 +620,13 @@ def test_arxeio_se_mm_stops_se_metra() -> None:
     assert ar["Stops"] == pytest.approx([0.0, 3.0, 6.0]) and ar["UpperLimit"] == pytest.approx(6.0)
 
 
-def test_apo_akri_se_akri_ifc_glb_feature(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize("stathmes", [(0.0, 3000.0, 6000.0), (-1500.0, 1500.0, 4500.0)])
+def test_apo_akri_se_akri_ifc_glb_feature(
+    stathmes: tuple[float, ...], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """Συνθετικό IFC → vendor ifc_se_montelo3d → GLB ορόφων → κλάση / γονέας → άρθρωση: ο ανελκυστήρας είναι feature
-    με `arth.Stops` και `bb` (ό,τι ζητά το `anelkystiras.js`), και τα μέρη του θαλάμου έχουν goneas = ανελκυστήρας."""
+    με `arth.Stops` και `bb` (ό,τι ζητά το `anelkystiras.js`), και τα μέρη του θαλάμου έχουν goneas = ανελκυστήρας.
+    Και με κατώτερη στάση κάτω από το 0 (υπόγειο, #440): `bb[1]` = `Stops[0]` = −1,5."""
     import importlib.util
     import sys
     import types
@@ -549,7 +636,7 @@ def test_apo_akri_se_akri_ifc_glb_feature(tmp_path: Path, monkeypatch: pytest.Mo
     from pagonis_bim.glb_klasi import emploutise
     from pagonis_bim.glb_orofon import orofoi as pg
 
-    r = _thalamos_me_staseis(0.0, 3000.0, 6000.0)
+    r = _thalamos_me_staseis(*stathmes)
     (lift,) = r.ifc.by_type("IfcTransportElement")
     ifc = tmp_path / "anel.ifc"
     r.ifc.write(str(ifc))
@@ -572,10 +659,11 @@ def test_apo_akri_se_akri_ifc_glb_feature(tmp_path: Path, monkeypatch: pytest.Mo
     (ft,) = [x for x in fts if x["gid"] == lift.GlobalId]
     (ar,) = ft["arth"]
     assert ar["JointType"] == "PRISMATIC" and ar["AxisDirection"] == [0.0, 1.0, 0.0]
-    assert ar["Stops"] == [0.0, 3.0, 6.0]
+    assert ar["Stops"] == pytest.approx([z / 1000.0 for z in stathmes])
+    assert ar["LowerLimit"] == 0.0 and ar["UpperLimit"] == pytest.approx(6.0)
     bb = ft["bb"]
     assert len(bb) == 6 and bb[3] > bb[0] and bb[5] > bb[2]
-    assert bb[1] == pytest.approx(0.0, abs=1e-3)  # vasi του anelkystiras.js = στάθμη της κατώτερης στάσης
+    assert bb[1] == pytest.approx(stathmes[0] / 1000.0, abs=1e-3)  # vasi του anelkystiras.js = κατώτερη στάση
     meri = [x for x in fts if x.get("goneas") == lift.GlobalId]
     assert len(meri) >= 5
     ragez = {m.GlobalId for m in r.ifc.by_type("IfcMember")}

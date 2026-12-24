@@ -27,6 +27,7 @@
 
 from __future__ import annotations
 
+import itertools
 import uuid
 from dataclasses import dataclass, field
 from typing import Any
@@ -43,6 +44,8 @@ import ifcopenshell.api.spatial
 import ifcopenshell.api.type
 import ifcopenshell.api.unit
 import ifcopenshell.guid
+import ifcopenshell.ifcopenshell_wrapper
+import ifcopenshell.util.element
 import numpy as np
 
 from .freatio import Freatio, Stasi
@@ -175,6 +178,41 @@ def _arthrosi(f: Any, lift: Any, staseis_m: list[float], leitourgia: str) -> Non
     )
 
 
+def _tropoi_portas(schema: str) -> set[str]:
+    """Οι τυποποιημένοι τρόποι λειτουργίας πόρτας του σχήματος (``IfcDoorTypeOperationEnum`` χωρίς USERDEFINED /
+    NOTDEFINED): μόνο αυτοί περνούν το A01 του ``ids/ARTHROSEIS.ids`` χωρίς ``PAGONIS_Arthrosi``."""
+    enum = ifcopenshell.ifcopenshell_wrapper.schema_by_name(schema).declaration_by_name("IfcDoorTypeOperationEnum")
+    tropoi = enum.as_enumeration_type()
+    if tropoi is None:  # pragma: no cover - το σχήμα του IFC 4.3 το έχει πάντα
+        raise RuntimeError(f"το σχήμα {schema} δεν έχει IfcDoorTypeOperationEnum")
+    return set(tropoi.enumeration_items()) - {"USERDEFINED", "NOTDEFINED"}
+
+
+def elegxos_arthrosis(lift: Any) -> list[str]:
+    """Τα σφάλματα της ``PAGONIS_Arthrosi`` ενός ανελκυστήρα που **δεν** πιάνει το IDS (A07: το IDS 1.0 δεν ελέγχει
+    τιμές λίστας): κατακόρυφος άξονας +Z, ``Stops`` αύξουσες, ``LowerLimit`` 0, ``UpperLimit`` = διαδρομή,
+    ``DefaultValue`` 0 (ο θάλαμος χτίζεται στην κατώτερη στάση, ``anelkystiras.js`` του pagonis-elegxoi)."""
+    ps = ifcopenshell.util.element.get_psets(lift).get(PSET_ARTHROSI)
+    if ps is None:
+        return [f"χωρίς {PSET_ARTHROSI}"]
+    lathi: list[str] = []
+    if ps.get("JointType") != "PRISMATIC":
+        lathi.append(f"JointType {ps.get('JointType')!r}: θέλει PRISMATIC")
+    axonas = ps.get("AxisDirection")
+    if axonas is None or len(axonas) != 3 or any(abs(a - b) > 1e-9 for a, b in zip(axonas, (0, 0, 1), strict=True)):
+        lathi.append(f"AxisDirection {axonas}: θέλει κατακόρυφο (0, 0, 1)")
+    stops = ps.get("Stops") or []
+    if len(stops) < 2 or any(b <= a for a, b in itertools.pairwise(stops)):
+        lathi.append(f"Stops {stops}: θέλει τουλάχιστον δύο στάθμες σε αύξουσα σειρά")
+    elif abs(ps.get("UpperLimit", -1.0) - (stops[-1] - stops[0])) > 1e-6:
+        lathi.append(f"UpperLimit {ps.get('UpperLimit')}: θέλει τη διαδρομή {stops[-1] - stops[0]}")
+    if ps.get("LowerLimit") != 0.0:
+        lathi.append(f"LowerLimit {ps.get('LowerLimit')}: θέλει 0 (κατώτερη στάση)")
+    if ps.get("DefaultValue") != 0.0:
+        lathi.append(f"DefaultValue {ps.get('DefaultValue')}: θέλει 0 (ο θάλαμος είναι χτισμένος στην κατώτερη στάση)")
+    return [f"{PSET_ARTHROSI}: {x}" for x in lathi]
+
+
 def ftiaxe(fr: Freatio, t: Typos, par: dict[str, Any]) -> Apotelesma:
     """Νέο IFC με τον ανελκυστήρα τύπου ``t`` στο φρεάτιο ``fr``· ``par`` = τιμές του ``parametroi.json``.
     ValueError αν το φρεάτιο δεν έχει στάσεις ή ο τύπος δεν χωρά στη μέτρηση (W, D)."""
@@ -186,6 +224,11 @@ def ftiaxe(fr: Freatio, t: Typos, par: dict[str, Any]) -> Apotelesma:
             f"ο τύπος {t.id} ({t.freatio_w}×{t.freatio_d}) δεν χωρά στο φρεάτιο {fr.W_mm:.0f}×{fr.D_mm:.0f} mm"
         )
     f = ifcopenshell.api.project.create_file(version="IFC4X3")
+    if par["porta_leitourgia"] not in _tropoi_portas(f.schema_identifier):
+        raise ValueError(
+            f"porta_leitourgia {par['porta_leitourgia']!r}: θέλει τυποποιημένο IfcDoorTypeOperationEnum του IFC 4.3"
+            " (όχι USERDEFINED / NOTDEFINED, A01 του ARTHROSEIS.ids)"
+        )
     f.header.file_name.time_stamp = "2026-01-01T00:00:00"
     f.header.file_name.preprocessor_version = PROSARMOGEAS
     ergo = ifcopenshell.api.root.create_entity(f, ifc_class="IfcProject", name="Ανελκυστήρας")
@@ -251,7 +294,7 @@ def ftiaxe(fr: Freatio, t: Typos, par: dict[str, Any]) -> Apotelesma:
     z_p = (z_dap[1], z_dap[1] + ph)
     porta = thalamos("IfcDoor", "Θάλαμος · πόρτα", ia_met, (cb - pw / 2, cb + pw / 2), z_p)
     porta.OverallWidth, porta.OverallHeight = pw, ph  # μονάδα μήκους αρχείου = m
-    porta.PredefinedType = "DOOR"
+    porta.PredefinedType, porta.OperationType = "DOOR", par["porta_leitourgia"]  # A01 του ARTHROSEIS.ids (#440)
     if (wc - pw) / 2 - pax > 0:
         for i, (lo, hi) in enumerate(((ib_full[0], cb - pw / 2), (cb + pw / 2, ib_full[1]))):
             thalamos("IfcBuildingElementProxy", f"Θάλαμος · μέτωπο {i + 1}", ia_met, (lo, hi), (z_dap[1], z_oro[0]))
@@ -358,6 +401,7 @@ def ftiaxe(fr: Freatio, t: Typos, par: dict[str, Any]) -> Apotelesma:
             stathmes.append(z)
     if len(stathmes) >= 2:
         _arthrosi(f, lift, stathmes, par["arthrosi_leitourgia"])
+        evrimata += elegxos_arthrosis(lift)  # αυτοέλεγχος: ό,τι δεν ελέγχει το IDS (τιμές λίστας)
     else:
         evrimata.append(f"μία μόνο στάθμη στάσης: ο θάλαμος δεν κινείται, χωρίς {PSET_ARTHROSI}")
     for r in (*f.by_type("IfcRelAggregates"), *f.by_type("IfcRelDefinesByType"), *f.by_type("IfcRelNests")):

@@ -49,12 +49,13 @@ n· τα `AxisLocation` / `AxisDirection` έχουν 3·n αριθμούς, αν
 - **Εγγραφή (ρολά):** `rola-arthrosi` (`docs/entoles/rola-arthrosi.md`, #406). Γράφει `ROLL` στην κουρτίνα κάθε ρολού,
   με γραμμή τυλίγματος την κάτω έδρα του κουτιού, σε νέο IFC.
 - **Εγγραφή (ανελκυστήρας):** `anelkystiras-thalamos` (`docs/entoles/anelkystiras-thalamos.md`, ΚΙΝ-06 #435). Γράφει
-  `PRISMATIC` σε +Z με `Stops` στο `IfcTransportElement` (ELEVATOR). Τα μέρη του θαλάμου είναι στο aggregate και
+  `PRISMATIC` σε +Z με `Stops` στο `IfcTransportElement` (ELEVATOR), που έχει θέση (κέντρο του δαπέδου στην
+  κατώτερη στάση, `AxisLocation` = 0) και σώμα, ώστε να γίνει feature στο 3D. Τα μέρη του θαλάμου είναι στο aggregate και
   κινούνται μαζί του· οι ράγες είναι nested και μένουν ακίνητες.
 - **Εξαγωγή:** `glb-arthroseis` (`docs/entoles/glb-arthroseis.md`). Το σύνολο γράφεται στο πεδίο `arth` του feature, με
   `AxisLocation` / `AxisDirection` σε συντεταγμένες κόσμου του 3D (Y πάνω).
 - **Έλεγχος IDS:** `ids/ARTHROSEIS.ids`. Κάθε ανοιγόμενο φύλλο έχει OperationType ή `PAGONIS_Arthrosi` (A01–A05), και
-  όπου υπάρχει `PAGONIS_Arthrosi` είναι πλήρες (A06). Το IDS 1.0 δεν έχει «ή» ανάμεσα σε απαιτήσεις, γι' αυτό ο κανόνας
+  όπου υπάρχει `PAGONIS_Arthrosi` είναι πλήρες (A06)· κάθε ανελκυστήρας έχει PRISMATIC με άξονα και `Stops` (A07). Το IDS 1.0 δεν έχει «ή» ανάμεσα σε απαιτήσεις, γι' αυτό ο κανόνας
   μοιράζεται ανά φορέα. Ο τρόπος λειτουργίας ανά φύλλο παραθύρου (IfcWindowPanelProperties) δεν ελέγχεται από το IDS 1.0·
   τον ελέγχει το τεστ της `glb-arthroseis`.
 - **Ανάγνωση στο 3D:** `public/v3/arthroseis.js` του pagonis-elegxoi· οι στάσεις του ανελκυστήρα από το

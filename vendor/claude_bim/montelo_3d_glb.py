@@ -35,8 +35,18 @@
     ρίχνει κάτω από έναν όγκο (< 12 τρίγωνα) γίνεται ΕΝΑ κουτί ανά κομμάτι (όχι ένα κουτί σε όλο το bbox). Αιτία: ο
     ΟΔΗΓΟΣ_2 του ρολού (2 οδηγοί, 8 λεπτά προφίλ 4–9 mm) γινόταν αδιαφανής πλάκα σε όλο το πλάτος μπροστά στο τζάμι
     («πέπλο»). Στοιχεία ενός κομματιού: ακριβώς όπως στην 1.3. Παράμετροι BOX_ANA_KOMMATI / BOX_KOMMATIA_MAX.
+  • 1.5 (24/12/2026, pagonis-bim#214 ΑΠΛ-01 · απόφαση συντονιστή ΠΡΟΤ-01): κάθε απλοποίηση (απλή και sloppy) γίνεται
+    δεκτή μόνο αν η απόκλιση Hausdorff από το αρχικό πλέγμα (apoklisi_cm) είναι ≤ APOKLISI_KOUF_CM = 0,1 εκ. (1 χιλ.)
+    στα κουφώματα και ≤ APOKLISI_KELYFOS_CM = 0,5 εκ. (5 χιλ.) σε όλα τα άλλα (κέλυφος). Αλλιώς: δεύτερη δοκιμή με
+    SIMPLIFY_LOCK_BORDER και σφάλμα = όριο· αν πάλι περνά το όριο, μένει το αρχικό πλέγμα. Αιτία: καμπύλες επιφάνειες
+    με «λοξότητα» (ημικύκλιο νότιας όψης, ΕΠΙΣΤΡΩΣΗ_ΕΞΩΣΤΩΝ_6 8824 → 228 τρίγωνα). Η αναφορά γράφει πόσες απλοποιήσεις
+    απορρίφθηκαν και τη μέγιστη απόκλιση που κρατήθηκε ανά κατηγορία. APOKLISI_ELEGXOS = False → συμπεριφορά 1.4.
+  • 1.6 (24/12/2026, pagonis-bim#214 ΑΠΛ-02 · απόφαση συντονιστή): ίδιος έλεγχος Hausdorff με την 1.5 σε ΟΛΑ τα
+    στοιχεία (ίδια όρια, δοκιμές και δείγματα), αλλά η μέτρηση χρησιμοποιεί κελιά 1 εκ. αντί για max(4·όριο, 5 εκ.).
+    Η αποκοπή είναι ακριβής (bbox ± όριο), άρα ίδιο ακριβώς αποτέλεσμα (150 πλέγματα του P11, 0 διαφορές), ~2,6×
+    ταχύτερη στα κουφώματα (λεπτά μακριά τρίγωνα). Αιτία: χρόνος glb-orofon στο P11 ~2 ώρες με την 1.5.
 """
-EKDOSI = '1.4 (23/12/2026)'
+EKDOSI = '1.6 (24/12/2026)'
 # 1.3: τα είδη χωριστών GLB χώρων (ίδιος κώδικας, άλλη είσοδος / έξοδος). Το «xoroi» μένει ακριβώς όπως στην 1.2.
 STROMATA_XORON = {
     'xoroi': {'json': 'montelo_3d_xoroi.json', 'eidos': 'xoroi_akiniton', 'js': 'xoroi', 'stroma': None, 'kleisto': False},
@@ -64,6 +74,12 @@ SETTINGS = {
     # 1.4 (#467): κουτί ανά συνεκτικό κομμάτι όταν η απλοποίηση αφήνει < 12 τρίγωνα (χωρίς πηγή· False = συμπεριφορά 1.3).
     # Πάνω από BOX_KOMMATIA_MAX κομμάτια → ένα κουτί σε όλο το bbox, όπως πριν (όριο τριγώνων, χωρίς πηγή).
     'BOX_ANA_KOMMATI': True, 'BOX_KOMMATIA_MAX': 64,
+    # 1.5 (#214 ΑΠΛ-01, ΠΡΟΤ-01): μέγιστη απόκλιση Hausdorff της απλοποίησης (εκ.)· κούφωμα = layer SLOPPY_LAYERS ή
+    # ομάδα KOUF_OMADA στη διαδρομή. APOKLISI_DEIGMATA: σημεία ανά ακμή τριγώνου για τη μέτρηση (βαρυκεντρικό πλέγμα).
+    'APOKLISI_ELEGXOS': True, 'APOKLISI_KOUF_CM': 0.1, 'APOKLISI_KELYFOS_CM': 0.5, 'APOKLISI_DEIGMATA': 4,
+    # 1.6 (ΑΠΛ-02): πλευρά κελιού (εκ.) του χωρικού καταμερισμού στη μέτρηση· η αποκοπή είναι ακριβής (bbox ± orio),
+    # οπότε η τιμή αλλάζει μόνο τον χρόνο, όχι το αποτέλεσμα (χωρίς πηγή· 1.5: max(4·orio, 5 εκ.)).
+    'APOKLISI_KELLI_CM': 1.0,
 }
 KOD_RE = re.compile(r'(?<![0-9A-Za-zΑ-Ωα-ω])((?:[A-ZΑ-Ω]{1,4}\d{0,2})(?:-[A-ZΑ-Ω0-9]{1,4})*-\d{1,3}(?:\.\d{1,3})?[A-ZΑ-Ω]?)(?![0-9A-Za-zΑ-Ωα-ω])')
 UD_KOD = ('ΚΩΔΙΚΟΣ_ΣΤΟΙΧΕΙΟΥ', 'KWDIKOS_STOIXEIOY')
@@ -119,7 +135,7 @@ def compact(P, I):
     return P[used], inv.reshape(-1, 3).astype(np.uint32)
 
 
-def simplify(P, I, err_cm, sloppy=False):
+def simplify(P, I, err_cm, sloppy=False, lock_border=False):
     idx = np.ascontiguousarray(I.reshape(-1), dtype=np.uint32)
     dst = np.zeros_like(idx)
     Pc = np.ascontiguousarray(P, dtype=np.float32)
@@ -127,10 +143,145 @@ def simplify(P, I, err_cm, sloppy=False):
         ext = float((P.max(0) - P.min(0)).max()) or 1.0
         n = mo.simplify_sloppy(dst, idx, Pc, target_index_count=0, target_error=err_cm / ext)
     else:
-        n = mo.simplify(dst, idx, Pc, target_index_count=0, target_error=err_cm, options=mo.SIMPLIFY_ERROR_ABSOLUTE)
+        epiloges = mo.SIMPLIFY_ERROR_ABSOLUTE | (mo.SIMPLIFY_LOCK_BORDER if lock_border else 0)   # 1.5: LOCK_BORDER
+        n = mo.simplify(dst, idx, Pc, target_index_count=0, target_error=err_cm, options=epiloges)
     if n < 3:
         return I
     return dst[:n].reshape(-1, 3)
+
+
+def _deigmata(T, k):
+    """1.5: κορυφές + βαρυκεντρικό πλέγμα k × k ανά τρίγωνο (T: τρίγωνα × 3 × 3)."""
+    w = [(i / k, j / k) for i in range(k + 1) for j in range(k + 1 - i)]
+    W = np.array([(1 - a - b, a, b) for a, b in w], dtype=np.float64)
+    return np.einsum('wk,tkd->twd', W, T).reshape(-1, 3)
+
+
+def _apostaseis2(p, T):
+    """1.5: (σημεία, τρίγωνα) τετράγωνα αποστάσεων από το κοντινότερο σημείο τριγώνου (Ericson, RTCD §5.1.5)."""
+    a, b, c = T[None, :, 0], T[None, :, 1], T[None, :, 2]
+    pp = p[:, None, :]
+    ab, ac, ap = b - a, c - a, pp - a
+    d1, d2 = (ab * ap).sum(-1), (ac * ap).sum(-1)
+    bp, cp = pp - b, pp - c
+    d3, d4 = (ab * bp).sum(-1), (ac * bp).sum(-1)
+    d5, d6 = (ab * cp).sum(-1), (ac * cp).sum(-1)
+    va, vb, vc = d3 * d6 - d5 * d4, d5 * d2 - d1 * d6, d1 * d4 - d3 * d2
+    with np.errstate(divide='ignore', invalid='ignore'):
+        den = va + vb + vc
+        v = np.where(den != 0, vb / den, 0.0)
+        w = np.where(den != 0, vc / den, 0.0)
+        q = a + v[..., None] * ab + w[..., None] * ac
+        t_ab = np.clip(d1 / np.where(d1 - d3 != 0, d1 - d3, 1.0), 0, 1)
+        t_ac = np.clip(d2 / np.where(d2 - d6 != 0, d2 - d6, 1.0), 0, 1)
+        e = (d4 - d3) + (d5 - d6)
+        t_bc = np.clip((d4 - d3) / np.where(e != 0, e, 1.0), 0, 1)
+    perioxes = [(d1 <= 0) & (d2 <= 0), (d3 >= 0) & (d4 <= d3), (d6 >= 0) & (d5 <= d6),
+                (vc <= 0) & (d1 >= 0) & (d3 <= 0), (vb <= 0) & (d2 >= 0) & (d6 <= 0),
+                (va <= 0) & ((d4 - d3) >= 0) & ((d5 - d6) >= 0)]
+    times = [a, b, c, a + t_ab[..., None] * ab, a + t_ac[..., None] * ac, b + t_bc[..., None] * (c - b)]
+    for m, x in zip(reversed(perioxes), reversed(times)):      # η πρώτη περιοχή έχει προτεραιότητα
+        q = np.where(m[..., None], x, q)
+    d = pp - q
+    return (d * d).sum(-1)
+
+
+def _monopleuri(p, T, orio, kelli):
+    """1.5: max απόσταση σημείων p από τα τρίγωνα T, ακριβής ως το orio (πάνω από αυτό: > orio ή inf).
+
+    Τα σημεία μπαίνουν σε κελιά πλευράς kelli· για κάθε κελί μετρούν μόνο τα τρίγωνα που το bbox τους (± orio)
+    τέμνει το κελί (± orio). Τρίγωνο πιο μακριά από orio δεν αλλάζει την απόφαση «≤ orio»."""
+    lo_t, hi_t = T.min(1) - orio, T.max(1) + orio
+    kl = np.floor(p / kelli).astype(np.int64)
+    _, inv = np.unique(kl, axis=0, return_inverse=True)
+    inv = inv.reshape(-1)
+    seira = np.argsort(inv, kind='stable')
+    oria = np.flatnonzero(np.diff(inv[seira])) + 1
+    mx = 0.0
+    for omada in np.split(seira, oria):
+        q = p[omada]
+        lo, hi = q.min(0), q.max(0)
+        m = np.all(lo_t <= hi, axis=1) & np.all(hi_t >= lo, axis=1)
+        if not m.any():
+            return float('inf')
+        Tm = T[m]
+        vima = max(1, 200_000 // len(Tm))
+        for i in range(0, len(q), vima):
+            mx = max(mx, float(_apostaseis2(q[i:i + vima], Tm).min(1).max()))
+        if mx > orio * orio:
+            return math.sqrt(mx)
+    return math.sqrt(mx)
+
+
+def apoklisi_cm(P, I, In, orio, k=4, kelli=1.0):
+    """1.5 (#214 ΑΠΛ-01): συμμετρική απόκλιση Hausdorff (εκ.) ανάμεσα στο αρχικό (P, I) και στο απλοποιημένο (P, In)
+    πλέγμα, με δείγματα κορυφές + βαρυκεντρικό πλέγμα k × k ανά τρίγωνο και στις δύο επιφάνειες. Ακριβής ως το orio:
+    πάνω από αυτό επιστρέφει τιμή > orio (ή inf), αρκετή για την απόφαση «δεκτή / όχι»."""
+    if len(In) == 0:
+        return float('inf')
+    P = np.asarray(P, dtype=np.float64)
+    T0, T1 = P[np.asarray(I, dtype=np.int64)], P[np.asarray(In, dtype=np.int64)]
+    # 1.6 (ΑΠΛ-02): κελιά kelli εκ. (SETTINGS['APOKLISI_KELLI_CM']) αντί για max(4·orio, 5 εκ.)· η αποκοπή είναι
+    # ακριβής (bbox ± orio), οπότε το αποτέλεσμα μένει ίδιο, αλλά κάθε κελί συγκρίνεται με λιγότερα τρίγωνα
+    h = _monopleuri(_deigmata(T0, k), T1, orio, kelli)
+    if h > orio:
+        return h
+    return max(h, _monopleuri(_deigmata(T1, k), T0, orio, kelli))
+
+
+def aplopoiisi(P, I, S, cnt, orio, kouf=False, sloppy_layer=False):
+    """Απλοποίηση ενός πλέγματος (P εκ., I τρίγωνα) όπως στην 1.4, με τον έλεγχο Hausdorff της 1.5 (#214 ΑΠΛ-01).
+
+    Κάθε υποψήφιο πλέγμα γίνεται δεκτό μόνο αν (α) σε κλειστό στερεό ο όγκος δεν αλλάζει πρόσημο ούτε πάνω από ένα
+    ποσοστό και (β) η απόκλιση Hausdorff από το ΑΡΧΙΚΟ πλέγμα είναι ≤ orio (εκ.). Αλλιώς μένει το προηγούμενο."""
+    I_orig, t0 = I, len(I)
+    # το σφάλμα απλοποίησης δεν ξεπερνά το 1/4 του λεπτότερου μεγέθους (π.χ. πλακάκι 1 εκ. → 0,25 εκ.),
+    # αλλιώς οι δύο όψεις ενός λεπτού στοιχείου «κλείνουν» και τα τρίγωνα αναποδογυρίζουν
+    thin = float((P.max(0) - P.min(0)).min())
+    v0 = signed_volume(P, I_orig) if kleisto_kelyfos(I_orig) else 0.0   # όγκος έχει νόημα μόνο σε κλειστό κέλυφος
+
+    def kratisi(Inew, max_rel):
+        # έλεγχος (κλειστά στερεά): ο όγκος δεν αλλάζει πρόσημο ούτε πάνω από max_rel, αλλιώς μένει το προηγούμενο
+        v1 = signed_volume(P, Inew)
+        if abs(v0) > 1e-6 and (v1 * v0 < 0 or abs(v1 - v0) > max_rel * abs(v0)):
+            cnt['apl_aporripsi'] = cnt.get('apl_aporripsi', 0) + 1
+            return False
+        return True
+
+    def entos_oriou(Inew, eidos):
+        # 1.5 (#214 ΑΠΛ-01): απόκλιση Hausdorff από το ΑΡΧΙΚΟ πλέγμα ≤ orio (κούφωμα 1 χιλ., κέλυφος 5 χιλ.)
+        if not S['APOKLISI_ELEGXOS'] or len(Inew) == t0:
+            return True
+        h = apoklisi_cm(P, I_orig, Inew, orio, S['APOKLISI_DEIGMATA'], S['APOKLISI_KELLI_CM'])
+        if h > orio:
+            cnt['haus_' + eidos] = cnt.get('haus_' + eidos, 0) + 1
+            return False
+        kl = 'haus_max_' + ('kouf' if kouf else 'kelyfos')
+        cnt[kl] = max(cnt.get(kl, 0.0), h)
+        return True
+
+    if t0 > S['SIMPL_MIN_TRIS']:
+        e0 = min(S['SIMPL_ERR_CM'], 0.25 * thin)
+        # 1.5: το σφάλμα-στόχος του meshoptimizer είναι εκτίμηση (quadric), όχι όριο Hausdorff· η μετρημένη απόκλιση
+        # βγήκε ως ~6× του στόχου σε στρογγυλεμένες γωνίες (fixture τοξωτού τελάρου). Αν η πρώτη δοκιμή ξεπεράσει το
+        # όριο, ξαναδοκιμάζει με όριο/2, /4, /8, /16 και στο τέλος με LOCK_BORDER (ανοιχτά άκρα, καμπύλες με ελεύθερο
+        # σύνορο). Κρατά την πρώτη που μένει μέσα στο όριο· αν καμία, μένει το αρχικό πλέγμα.
+        dokimes = [(e0, False, 'simpl')]
+        if S['APOKLISI_ELEGXOS']:
+            dokimes += [(min(e0, orio / f), False, 'mikr') for f in (2, 4, 8, 16)] + [(min(e0, orio / 8), True, 'lock')]
+        cnt['simpl'] = cnt.get('simpl', 0) + 1
+        for err, lb, eidos in dokimes:
+            In = simplify(P, I_orig, err, lock_border=lb)
+            if eidos != 'simpl':
+                cnt['dokimi_' + eidos] = cnt.get('dokimi_' + eidos, 0) + 1
+            if kratisi(In, 0.15) and entos_oriou(In, eidos):
+                I = In
+                break
+    if sloppy_layer and len(I) > S['SLOPPY_MIN_TRIS']:
+        In = simplify(P, I, min(S['SLOPPY_ERR_CM'], 0.3 * thin), sloppy=True); cnt['sloppy'] = cnt.get('sloppy', 0) + 1
+        if kratisi(In, 0.6) and entos_oriou(In, 'sloppy'):
+            I = In
+    return I
 
 
 def box(bb):
@@ -420,6 +571,8 @@ def main():
         if o.get('gid'):                     # 1.1 (C-07): ταυτότητα IFC (ISO 16739-1 GlobalId) — κλειδί για BCF / σύγκριση
             info['gid'] = o['gid']
         fk = orofos_key(o, S)
+        kouf = o['ly'] in S['SLOPPY_LAYERS'] or any(S['KOUF_OMADA'].match(x) for x in parts[:-1])   # 1.5 (#214)
+        orio = S['APOKLISI_KOUF_CM'] if kouf else S['APOKLISI_KELYFOS_CM']
         if any(n.startswith(b) for b in S['BOX_GLASS']):
             P, I = box(o['bb'])
             info['apl'] = 'όγκος τζαμιού (§77.4)'
@@ -437,26 +590,7 @@ def main():
                 continue
             t0 = len(I)
             I_orig = I
-            # το σφάλμα απλοποίησης δεν ξεπερνά το 1/4 του λεπτότερου μεγέθους (π.χ. πλακάκι 1 εκ. → 0,25 εκ.),
-            # αλλιώς οι δύο όψεις ενός λεπτού στοιχείου «κλείνουν» και τα τρίγωνα αναποδογυρίζουν
-            thin = float((P.max(0) - P.min(0)).min())
-            v0 = signed_volume(P, I_orig) if kleisto_kelyfos(I_orig) else 0.0   # όγκος έχει νόημα μόνο σε κλειστό κέλυφος
-
-            def kratisi(Inew, max_rel):
-                # έλεγχος (κλειστά στερεά): ο όγκος δεν αλλάζει πρόσημο ούτε πάνω από max_rel, αλλιώς μένει το προηγούμενο
-                v1 = signed_volume(P, Inew)
-                if abs(v0) > 1e-6 and (v1 * v0 < 0 or abs(v1 - v0) > max_rel * abs(v0)):
-                    cnt['apl_aporripsi'] = cnt.get('apl_aporripsi', 0) + 1
-                    return False
-                return True
-            if t0 > S['SIMPL_MIN_TRIS']:
-                In = simplify(P, I, min(S['SIMPL_ERR_CM'], 0.25 * thin)); cnt['simpl'] += 1
-                if kratisi(In, 0.15):
-                    I = In
-            if o['ly'] in S['SLOPPY_LAYERS'] and len(I) > S['SLOPPY_MIN_TRIS']:
-                In = simplify(P, I, min(S['SLOPPY_ERR_CM'], 0.3 * thin), sloppy=True); cnt['sloppy'] += 1
-                if kratisi(In, 0.6):
-                    I = In
+            I = aplopoiisi(P, I, S, cnt, orio, kouf, o['ly'] in S['SLOPPY_LAYERS'])
             P_orig, nkout = P, 0
             P, I = compact(P, I)
             if t0 >= 12 and len(I) < 12:          # λιγότερα από έναν όγκο (π.χ. οδηγός ρολού) → ο όγκος του (§77.4)
@@ -604,6 +738,14 @@ def main():
     rep.append('τρίγωνα: είσοδος %d → έξοδος %d (%.1f %%)' % (tris_in, tris_out, 100.0 * tris_out / max(1, tris_in)))
     rep.append('φορά τριγώνων: διορθώθηκαν %d στερεά με κάθετα προς τα μέσα (από το C4D)' % cnt['fora'])
     rep.append('απλοποιήσεις κλειστών στερεών που απορρίφθηκαν (άλλαζε ο όγκος): %d' % cnt.get('apl_aporripsi', 0))
+    if S['APOKLISI_ELEGXOS']:
+        rep.append('1.5 (#214 ΑΠΛ-01) απόκλιση Hausdorff: όριο κουφώματα %.1f χιλ. / κέλυφος %.1f χιλ. · απορρίφθηκαν: '
+                   'πρώτη δοκιμή %d, με όριο/2 ή /4 %d (δοκιμές %d), με LOCK_BORDER %d (δοκιμές %d), sloppy %d · '
+                   'μέγιστη που κρατήθηκε: κουφώματα %.2f χιλ., κέλυφος %.2f χιλ.'
+                   % (10 * S['APOKLISI_KOUF_CM'], 10 * S['APOKLISI_KELYFOS_CM'], cnt.get('haus_simpl', 0),
+                      cnt.get('haus_mikr', 0), cnt.get('dokimi_mikr', 0), cnt.get('haus_lock', 0),
+                      cnt.get('dokimi_lock', 0), cnt.get('haus_sloppy', 0),
+                      10 * cnt.get('haus_max_kouf', 0.0), 10 * cnt.get('haus_max_kelyfos', 0.0)))
     rep.append('κόπηκαν: μικροεξαρτήματα §82.6 %d · κρυμμένα μέσα σε κουτί §77.1 %d · σύνολο %d τρίγωνα · όγκοι τζαμιών %d · '
                'ρολά ως ένας όγκος %d · απλοποιήσεις (0,5 εκ.) %d · προφίλ κουφωμάτων (%.1f εκ.) %d'
                % (cnt['drop'], cnt['krymmeno'], cnt['drop_tris'], cnt['box_glass'], cnt['box_group'], cnt['simpl'],

@@ -188,7 +188,7 @@ def test_entoli(
 
 # GLB-ΜΕΝΤ-02 (pagonis-elegxoi#528): οι παραγωγοί του vendor δεν γυρίζουν πίσω (Κ-108, #467).
 # 1.4 = στρώση Δωμάτια + όγκοι ανά κομμάτι· 1.3 = οπές αφαιρούνται από τους φορείς (ΟΠΗ-GLB-01, #335).
-ELAXISTES_EKDOSEIS = {"montelo_3d_glb.py": (1, 4), "ifc_se_montelo3d.py": (1, 3)}
+ELAXISTES_EKDOSEIS = {"montelo_3d_glb.py": (1, 6), "ifc_se_montelo3d.py": (1, 3)}
 
 
 def _ekdosi(arxeio: Path) -> tuple[int, ...]:

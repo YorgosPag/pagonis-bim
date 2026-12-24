@@ -3,16 +3,19 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import sys
 from pathlib import Path
 from typing import Any
 
 from ..skalia import (
+    ANOXI_ENOSIS_M,
     KANONES,
     PIGI,
     Perigramma,
     diavase_perigramma,
+    diavase_perigramma_ifc,
     grapse_dxf,
     kagkelo,
     kagkelo_lopa,
@@ -34,6 +37,16 @@ def parser(sub: Any) -> argparse.ArgumentParser:
     p.add_argument("--platos", type=float, help="πλάτος περιγράμματος σκάλας, m")
     p.add_argument("--dxf", help="αντί για --mikos/--platos: DXF με το περίγραμμα (μία κλειστή πολυγραμμή)")
     p.add_argument("--stroma", help="στρώμα του DXF με το περίγραμμα (μαζί με --dxf)")
+    p.add_argument(
+        "--ifc", help="αντί για --dxf: το περίγραμμα από τη γεωμετρία σκάλας του IFC (μόνο ανάγνωση· θέλει --skala)"
+    )
+    p.add_argument(
+        "--anoxi-enosis",
+        type=float,
+        default=ANOXI_ENOSIS_M,
+        help="με --ifc: κενό ως τόσα m ανάμεσα σε σκέλος και πλατύσκαλο λογίζεται επαφή (0.001· χωρίς πηγή)",
+    )
+    p.add_argument("--skala", help="Name ή GlobalId της σκάλας στο IFC (IfcStair / IfcStairFlight, μαζί με --ifc)")
     p.add_argument("--monada", choices=("m", "cm", "mm"), default="m", help="μονάδα του DXF (προεπιλογή m)")
     p.add_argument(
         "--schima",
@@ -59,16 +72,39 @@ def parser(sub: Any) -> argparse.ArgumentParser:
 def trexe(a: argparse.Namespace) -> int:
     mikos, platos, perigramma = a.mikos, a.platos, None
     try:
-        if a.dxf:
+        if a.ifc:
+            if not a.skala or a.dxf or mikos is not None or platos is not None:
+                raise ValueError("το --ifc θέλει --skala και δεν συνδυάζεται με --dxf ή --mikos/--platos")
+            apo_ifc = diavase_perigramma_ifc(Path(a.ifc), a.skala, anoxi_enosis=a.anoxi_enosis)
+            perigramma = apo_ifc.perigramma
+            mikos, platos = perigramma.mikos, perigramma.platos
+            a.ifc_stoixeia = {
+                "ifc": a.ifc,
+                "sha256": hashlib.sha256(Path(a.ifc).read_bytes()).hexdigest(),  # Κ-099: ίχνος της πηγής
+                "skala": a.skala,
+                "global_id": apo_ifc.global_id,
+                "onoma": apo_ifc.onoma,
+                "klasi": apo_ifc.klasi,
+                "meri": apo_ifc.meri,
+                "z_m": [round(apo_ifc.z_elaxisto, 4), round(apo_ifc.z_megisto, 4)],
+                "tripes": apo_ifc.tripes,
+                "anoxi_enosis_m": apo_ifc.anoxi_enosis,
+                "kena_enosis": apo_ifc.kena_enosis,
+            }
+        elif a.skala:
+            raise ValueError("το --skala θέλει --ifc")
+        elif a.dxf:
             if not a.stroma or mikos is not None or platos is not None:
                 raise ValueError("το --dxf θέλει --stroma και δεν συνδυάζεται με --mikos/--platos")
             perigramma = diavase_perigramma(Path(a.dxf), a.stroma, a.monada)
             mikos, platos = perigramma.mikos, perigramma.platos
         elif mikos is None or platos is None:
-            raise ValueError("δώσε είτε --mikos και --platos είτε --dxf με --stroma")
+            raise ValueError("δώσε είτε --mikos και --platos είτε --dxf με --stroma είτε --ifc με --skala")
         if a.dxf_protasi and perigramma is None:
-            raise ValueError("το --dxf-protasi θέλει --dxf και --stroma")
-        if a.dxf_protasi and Path(a.dxf_protasi).resolve() == Path(a.dxf).resolve():
+            raise ValueError("το --dxf-protasi θέλει --dxf και --stroma ή --ifc και --skala")
+        if a.dxf_protasi and a.ifc and Path(a.dxf_protasi).resolve() == Path(a.ifc).resolve():
+            raise ValueError("το --dxf-protasi πρέπει να είναι άλλο αρχείο από το --ifc (το IFC μόνο διαβάζεται)")
+        if a.dxf_protasi and a.dxf and Path(a.dxf_protasi).resolve() == Path(a.dxf).resolve():
             raise ValueError(
                 "το --dxf-protasi πρέπει να είναι άλλο αρχείο από το --dxf (το σχέδιο του μηχανικού δεν αλλάζει)"
             )
@@ -77,11 +113,11 @@ def trexe(a: argparse.Namespace) -> int:
         _elegxos_kagkelo(a)
         if a.schima == "gamma":
             if perigramma is None:
-                raise ValueError("το --schima gamma θέλει --dxf και --stroma")
+                raise ValueError("το --schima gamma θέλει --dxf και --stroma ή --ifc και --skala")
             return _trexe_gamma(a, perigramma)
         if a.schima == "gamma-lopa":
             if perigramma is None:
-                raise ValueError("το --schima gamma-lopa θέλει --dxf και --stroma")
+                raise ValueError("το --schima gamma-lopa θέλει --dxf και --stroma ή --ifc και --skala")
             return _trexe_gamma_lopa(a, perigramma)
         lysi = lyse(ypsos_orofou=a.ypsos, mikos=mikos, platos=platos)
     except ValueError as e:
@@ -100,6 +136,7 @@ def trexe(a: argparse.Namespace) -> int:
             "monada": a.monada,
             "emvado": round(perigramma.emvado, 4),
             "orthogonio": perigramma.orthogonio,
+            **_ifc(a),
         },
         "kanones": {k: v for k, v in vars(KANONES).items()},
         "lysi": None
@@ -145,6 +182,12 @@ def trexe(a: argparse.Namespace) -> int:
     return 0
 
 
+def _ifc(a: argparse.Namespace) -> dict[str, Any]:
+    """Τα στοιχεία της σκάλας του IFC για την αναφορά (κενό όταν το περίγραμμα ήρθε από DXF)."""
+    stoixeia: dict[str, Any] = getattr(a, "ifc_stoixeia", None) or {}
+    return {"apo_ifc": stoixeia} if stoixeia else {}
+
+
 def _elegxos_kagkelo(a: argparse.Namespace) -> None:
     if a.kagkelo and (a.schima not in ("gamma", "gamma-lopa") or not a.dxf_protasi):
         raise ValueError("το --kagkelo θέλει --schima gamma ή gamma-lopa και --dxf-protasi")
@@ -157,7 +200,7 @@ def _trexe_gamma(a: argparse.Namespace, perigramma: Perigramma) -> int:
     anafora: dict[str, Any] = {
         "pigi": PIGI,
         "schima": "gamma",
-        "eisodos": {"ypsos": a.ypsos, "dxf": a.dxf, "stroma": a.stroma, "monada": a.monada},
+        "eisodos": {"ypsos": a.ypsos, "dxf": a.dxf, "stroma": a.stroma, "monada": a.monada, **_ifc(a)},
         "kanones": {k: v for k, v in vars(KANONES).items()},
         "lysi": None
         if d is None
@@ -221,7 +264,7 @@ def _trexe_gamma_lopa(a: argparse.Namespace, perigramma: Perigramma) -> int:
     anafora: dict[str, Any] = {
         "pigi": PIGI,
         "schima": "gamma-lopa",
-        "eisodos": {"ypsos": a.ypsos, "dxf": a.dxf, "stroma": a.stroma, "monada": a.monada},
+        "eisodos": {"ypsos": a.ypsos, "dxf": a.dxf, "stroma": a.stroma, "monada": a.monada, **_ifc(a)},
         "kanones": {k: v for k, v in vars(KANONES).items()},
         "lysi": None
         if d is None

@@ -1,0 +1,253 @@
+"""ΚΙΝ-01-Α (#338): `operationType`, `plaisio`, `arth` στα features των GLB, από το IFC (Κ-099, ADR-0014).
+
+Για κάθε feature με `gid` (μόνο string· οι σύνθετοι όγκοι με λίστα gid αγνοούνται) που είναι πόρτα, παράθυρο ή
+IfcShadingDevice ή έχει το σύνολο `PAGONIS_Arthrosi`:
+- `operationType` = ΚΕΙΜΕΝΟ: IfcDoor / IfcDoorType `OperationType` ή, για παράθυρο, το `OperationType` του πρώτου
+  IfcWindowPanelProperties του τύπου· λείπει ⇒ δεν γράφεται (τίποτα δεν μαντεύεται).
+- `plaisio` = αρχή και άξονες x / y / z του ObjectPlacement σε συντεταγμένες κόσμου του 3D (Y πάνω: (x,y,z)→(x,z,−y)),
+  μέτρα, + `platos` / `ypsos` (OverallWidth / OverallHeight) όταν υπάρχουν.
+- `arth` = λίστα αρθρώσεων από το `PAGONIS_Arthrosi`, μία εγγραφή ανά άρθρωση· άξονες σε κόσμο του 3D (μέτρα), όρια
+  IfcLengthMeasure σε μέτρα. Ασυνεπές σύνολο ⇒ δεν γράφεται και μπαίνει στα `provlimata` της αναφοράς.
+Αλλάζει μόνο το JSON chunk· τα υπόλοιπα chunks μένουν ίδια. Η είσοδος δεν αλλάζει ποτέ.
+Βάση: ISO 16739-1:2024 (IFC 4.3) · pagonis-elegxoi `docs/adr/0014-arthroseis-kiniton.md`.
+"""
+
+from __future__ import annotations
+
+import json
+import math
+import shutil
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+import ifcopenshell
+import ifcopenshell.util.element
+import ifcopenshell.util.placement
+import ifcopenshell.util.unit
+import numpy as np
+
+from ..glb_klasi import emploutismos as _k
+
+ANAFORA = "glb_arthroseis.json"
+PSET = "PAGONIS_Arthrosi"
+
+
+@dataclass(frozen=True)
+class Apotelesma:
+    anafora: dict[str, Any]
+    arxeia: list[Path]
+
+
+def _y_pano(v: Any) -> list[float]:
+    """Z πάνω (IFC) → Y πάνω (3D): (x, y, z) → (x, z, −y)."""
+    return [round(float(v[0]), 6), round(float(v[2]), 6), round(-float(v[1]), 6)]
+
+
+def _tyupoi(e: Any) -> list[Any]:
+    t = ifcopenshell.util.element.get_type(e)
+    return [e] + ([t] if t is not None else [])
+
+
+def _kanoniko(v: Any) -> str | None:
+    return str(v) if v and str(v) not in ("NOTDEFINED", "USERDEFINED") else None
+
+
+def _operation(e: Any) -> str | None:
+    """Ο τρόπος λειτουργίας ως ΚΕΙΜΕΝΟ, όπως το διαβάζει το `arthroseis.js` (`PROTYPA_POREIAS`):
+    πόρτα → `OperationType` του IfcDoor, αλλιώς του τύπου του (IfcDoorTypeOperationEnum)·
+    παράθυρο → `OperationType` του πρώτου IfcWindowPanelProperties του τύπου (IfcWindowPanelOperationEnum).
+    Το `PartitioningType` του παραθύρου και το `PredefinedType` του ρολού δεν είναι τρόπος λειτουργίας: δεν γράφονται.
+    Λείπει ⇒ None (τίποτα δεν μαντεύεται)."""
+    if e.is_a("IfcDoor"):
+        for o in _tyupoi(e):
+            v = _kanoniko(getattr(o, "OperationType", None))
+            if v:
+                return v
+    elif e.is_a("IfcWindow"):
+        for o in _tyupoi(e):
+            for ps in getattr(o, "HasPropertySets", None) or []:
+                if ps.is_a("IfcWindowPanelProperties"):
+                    v = _kanoniko(getattr(ps, "OperationType", None))
+                    if v:
+                        return v
+    return None
+
+
+def _plaisio(e: Any, k: float) -> dict[str, Any] | None:
+    if getattr(e, "ObjectPlacement", None) is None:
+        return None
+    m = np.array(ifcopenshell.util.placement.get_local_placement(e.ObjectPlacement), dtype=float)
+    p: dict[str, Any] = {
+        "arxi": _y_pano(m[:3, 3] * k),
+        "x": _y_pano(m[:3, 0]),
+        "y": _y_pano(m[:3, 1]),
+        "z": _y_pano(m[:3, 2]),
+    }
+    for kleidi, pedio in (("platos", "OverallWidth"), ("ypsos", "OverallHeight")):
+        v = getattr(e, pedio, None)
+        if v:
+            p[kleidi] = round(float(v) * k, 6)
+    return p
+
+
+def moires_ana_monada(model: Any) -> float:
+    """Μοίρες ανά μονάδα γωνίας του έργου (#365): RADIAN → 57,29…, DEGREE → 1. Χωρίς PLANEANGLEUNIT στο
+    IfcUnitAssignment: 1, γιατί το `PAGONIS_Arthrosi` ορίζει τις γωνίες σε μοίρες (docs/psets/PAGONIS_Arthrosi.md)."""
+    if ifcopenshell.util.unit.get_project_unit(model, "PLANEANGLEUNIT") is None:
+        return 1.0
+    return float(ifcopenshell.util.unit.calculate_unit_scale(model, "PLANEANGLEUNIT")) * 180.0 / math.pi
+
+
+def _times(prop: Any, k: float, g: float = 1.0) -> list[Any]:
+    """Οι τιμές μιας ιδιότητας ως λίστα· IfcLengthMeasure (μονάδα του αρχείου) → μέτρα (×k)· IfcPlaneAngleMeasure
+    (μονάδα γωνίας του έργου) → μοίρες (×g)."""
+    if prop.is_a("IfcPropertySingleValue"):
+        vals = [prop.NominalValue] if prop.NominalValue is not None else []
+    elif prop.is_a("IfcPropertyListValue"):
+        vals = list(prop.ListValues or [])
+    else:
+        return []
+    return [
+        float(v.wrappedValue) * k
+        if v.is_a("IfcLengthMeasure")
+        else float(v.wrappedValue) * g
+        if v.is_a("IfcPlaneAngleMeasure")
+        else v.wrappedValue
+        for v in vals
+    ]
+
+
+def _arth(e: Any, k: float, g: float = 1.0) -> tuple[list[dict[str, Any]] | None, str | None]:
+    """Το `PAGONIS_Arthrosi` ως λίστα αρθρώσεων (μία εγγραφή ανά άρθρωση), όπως το διαβάζει το `arthroseis.js`:
+    [{JointType, AxisLocation:[x,y,z], AxisDirection:[x,y,z], LowerLimit, UpperLimit, DefaultValue, Mode,
+    ParentGlobalId?}]. Πολλές αρθρώσεις: κάθε ιδιότητα λίστα μήκους n (AxisLocation / AxisDirection: 3·n αριθμοί, ανά
+    τριάδα)· τιμή μήκους 1 ισχύει για όλες. AxisLocation / AxisDirection: από το τοπικό σύστημα του στοιχείου σε
+    κόσμο του 3D (Y πάνω, μέτρα).
+    Όρια IfcLengthMeasure → μέτρα· IfcPlaneAngleMeasure → μοίρες με τη μονάδα γωνίας του έργου (g, #365).
+    Επιστρέφει (αρθρώσεις, πρόβλημα)."""
+    pset = ifcopenshell.util.element.get_psets(e).get(PSET)
+    if not pset:
+        return None, None
+    # οι άξονες μετατρέπονται μία φορά, με τον πίνακα της τοποθέτησης (μονάδα του αρχείου → μέτρα)
+    idiotites = {
+        p.Name: _times(p, 1.0, 1.0) if p.Name in ("AxisLocation", "AxisDirection") else _times(p, k, g)
+        for p in e.file.by_id(pset["id"]).HasProperties
+    }
+    n = len(idiotites.get("JointType") or [])
+    if n == 0:
+        return None, "λείπει το JointType"
+    m = (
+        np.array(ifcopenshell.util.placement.get_local_placement(e.ObjectPlacement), dtype=float)
+        if getattr(e, "ObjectPlacement", None) is not None
+        else np.eye(4)  # χωρίς τοποθέτηση το τοπικό σύστημα είναι ο κόσμος
+    )
+
+    def _kosmos(v: list[Any], thesi: bool) -> list[float]:
+        a = np.array([*map(float, v), 1.0 if thesi else 0.0])
+        return _y_pano((m @ a)[:3] * (k if thesi else 1.0))
+
+    lista: list[dict[str, Any]] = [{} for _ in range(n)]
+    for onoma, times in idiotites.items():
+        dianysma = onoma in ("AxisLocation", "AxisDirection")
+        bima = 3 if dianysma else 1
+        if len(times) == bima:
+            ana = [times] * n
+        elif len(times) == bima * n:
+            ana = [times[i * bima : (i + 1) * bima] for i in range(n)]
+        else:
+            return None, f"{onoma}: {len(times)} τιμές για {n} αρθρώσεις"
+        for d, t in zip(lista, ana, strict=True):
+            d[onoma] = _kosmos(t, onoma == "AxisLocation") if dianysma else t[0]
+    return lista, None
+
+
+def arthroseis_ifc(model: Any, provlimata: list[dict[str, Any]] | None = None) -> dict[str, dict[str, Any]]:
+    """GlobalId → {operationType?, plaisio?, arth?} για πόρτες, παράθυρα, ρολά και στοιχεία με PAGONIS_Arthrosi."""
+    apo: dict[str, dict[str, Any]] = {}
+    provlimata = [] if provlimata is None else provlimata
+    k = float(ifcopenshell.util.unit.calculate_unit_scale(model))  # μονάδα μήκους του IFC → μέτρα
+    g = moires_ana_monada(model)  # μονάδα γωνίας του IFC → μοίρες
+    for e in model.by_type("IfcProduct"):
+        eixe = ifcopenshell.util.element.get_psets(e).get(PSET) is not None
+        if not (eixe or e.is_a("IfcDoor") or e.is_a("IfcWindow") or e.is_a("IfcShadingDevice")):
+            continue
+        d: dict[str, Any] = {}
+        op = _operation(e)
+        if op:
+            d["operationType"] = op
+        pl = _plaisio(e, k)
+        if pl is not None:
+            d["plaisio"] = pl
+        ar, provlima = _arth(e, k, g)
+        if ar is not None:
+            d["arth"] = ar
+        if provlima is not None:
+            provlimata.append({"gid": e.GlobalId, "onoma": e.Name, "provlima": provlima})
+        if d:
+            apo[e.GlobalId] = d
+    return apo
+
+
+def efarmose(eisodos: Path, ifc: Path, exodos: Path) -> Apotelesma:
+    """Γράφει στα `montelo_3d_*.glb` του `eisodos` τα operationType / plaisio / arth και τα αποθηκεύει στο `exodos`."""
+    eisodos, exodos = Path(eisodos).resolve(), Path(exodos).resolve()
+    if not eisodos.is_dir():
+        raise ValueError(f"δεν υπάρχει ο φάκελος GLB: {eisodos}")
+    if exodos == eisodos or eisodos in exodos.parents:
+        raise ValueError("η έξοδος πρέπει να είναι άλλος φάκελος, έξω από την είσοδο (η είσοδος δεν αλλάζει ποτέ)")
+    if any(m.lower() == _k._APAGOREYMENOS_FAKELOS for m in exodos.parts):
+        raise ValueError(f"η έξοδος δεν γράφεται κάτω από «{_k._APAGOREYMENOS_FAKELOS}»: {exodos}")
+    glb = sorted(p for p in eisodos.iterdir() if p.is_file() and _k._GLB.match(p.name))
+    if not glb:
+        raise ValueError(f"κανένα montelo_3d_*.glb στο {eisodos}")
+    ifc_bytes = Path(ifc).read_bytes()
+    provlimata: list[dict[str, Any]] = []
+    apo = arthroseis_ifc(ifcopenshell.open(str(ifc)), provlimata)
+    exodos.mkdir(parents=True, exist_ok=True)
+    grammena: list[Path] = []
+    nea: dict[str, tuple[int, str]] = {}
+    ana: list[dict[str, Any]] = []
+    for p in glb:
+        fk = _k._GLB.match(p.name)["fk"]  # type: ignore[index]
+        palio = p.read_bytes()
+        js, chunks = _k.diavase_glb(palio)
+        n = {"operationType": 0, "plaisio": 0, "arth": 0}
+        for ft in _k._features(js):
+            gid = ft.get("gid")
+            for kleidi, timi in (apo.get(gid, {}) if isinstance(gid, str) else {}).items():
+                ft[kleidi] = timi
+                n[kleidi] += 1
+        neo = _k.grapse_glb(js, chunks)
+        sha = _k._sha(neo)
+        (exodos / p.name).write_bytes(neo)
+        pj = exodos / f"montelo_3d_{fk}.js"
+        pj.write_text(_k._perityligma(fk, sha, neo), encoding="ascii", newline="\n")
+        grammena += [exodos / p.name, pj]
+        nea[p.name] = (len(neo), sha)
+        ana.append({"arxeio": p.name, "features_me": n, "sha256_prin": _k._sha(palio), "sha256_meta": sha})
+    # το βήμα τρέχει πάνω στην έξοδο του glb-klasi: γονείς και κουφώματα του index μένουν όπως είναι
+    pi = eisodos / _k.INDEX_JSON
+    idx = json.loads(pi.read_text(encoding="utf-8")) if pi.is_file() else {}
+    grammena += _k._index(
+        eisodos, exodos, nea, _k._sha(ifc_bytes), list(idx.get("goneis") or []), list(idx.get("koufomata") or [])
+    )
+    skip = {p.name for p in glb} | {f"montelo_3d_{_k._GLB.match(p.name)['fk']}.js" for p in glb}  # type: ignore[index]
+    skip |= {_k.INDEX_JSON, _k.INDEX_JS, ANAFORA}
+    for p in sorted(eisodos.iterdir()):
+        if p.is_file() and p.name not in skip and not p.name.startswith("_raw_"):
+            shutil.copyfile(p, exodos / p.name)
+            grammena.append(exodos / p.name)
+    anafora: dict[str, Any] = {
+        "v": 1,
+        "ergaleio": "pagonis_bim glb-arthroseis (ΚΙΝ-01-Α, #338)",
+        "pigi_ifc": {"arxeio": Path(ifc).name, "sha256": _k._sha(ifc_bytes)},
+        "pedia": ["operationType", "plaisio", "arth"],
+        "glb": ana,
+        "stoixeia_ifc": len(apo),
+        "provlimata": provlimata,
+    }
+    pa = exodos / ANAFORA
+    pa.write_text(json.dumps(anafora, ensure_ascii=False, indent=1) + "\n", encoding="utf-8", newline="\n")
+    grammena.append(pa)
+    return Apotelesma(anafora, grammena)

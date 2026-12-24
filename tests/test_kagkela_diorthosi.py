@@ -567,3 +567,58 @@ def test_keno_parametros_mia_piyi_kai_pset(tmp_path: Path) -> None:
     assert uel.get_psets(r)[parametroi.PSET][parametroi.IDIOTITA_KENO] == pytest.approx(0.05)
     with pytest.raises(ValueError, match="κενό"):
         diorthosi(eis, tmp_path / "neo2.ifc", keno=0.15)
+
+
+def _qto(f: Any) -> dict[str, dict[str, float]]:
+    """GlobalId του μέρους → {όνομα ποσότητας: τιμή στις μονάδες του αρχείου}."""
+    d: dict[str, dict[str, float]] = {}
+    for eq in f.by_type("IfcElementQuantity"):
+        if not eq.Name.startswith("Qto_"):
+            continue
+        for rel in eq.DefinesOccurrence:
+            for e in rel.RelatedObjects:
+                d[e.GlobalId] = {x.Name: float(x[3]) for x in eq.Quantities}
+    return d
+
+
+def test_qto_stis_monades_tou_ergou(tmp_path: Path) -> None:
+    """#365: σε IFC με mm / mm² / mm³ οι ποσότητες γράφονται στις μονάδες του έργου (όχι σε m)· η αναφορά σε m."""
+    k = [*kagkelo(z_kato=0.055)[:2], (0.5, 1.946, 0.085, 2.5, 1.954, 1.03)]  # με πλήρωση IfcPlate
+    (tmp_path / "m").mkdir()
+    (tmp_path / "mm").mkdir()
+    m = diorthosi(ftiaxe(tmp_path / "m", {"K1": k}), tmp_path / "m" / "neo.ifc", ola_se_meri=True)
+    p = ftiaxe(tmp_path / "mm", {"K1": k}, mm=True)
+    f = ifcopenshell.open(str(p))
+    for u in f.by_type("IfcSIUnit"):
+        if u.UnitType in ("AREAUNIT", "VOLUMEUNIT"):
+            u.Prefix = "MILLI"  # mm², mm³
+    f.write(str(p))
+    mm = diorthosi(p, tmp_path / "mm" / "neo.ifc", ola_se_meri=True)
+    meri_m, meri_mm = m.anafora["kagkela"][0]["meri"], mm.anafora["kagkela"][0]["meri"]
+    assert [x["global_id"] for x in meri_mm] == [x["global_id"] for x in meri_m]
+    for a, b in zip(meri_m, meri_mm, strict=True):
+        assert b["posotites"] == pytest.approx(a["posotites"], abs=1e-6)  # αναφορά: πάντα m / m² / m³
+    qm, qmm = _qto(ifcopenshell.open(str(m.arxeio))), _qto(ifcopenshell.open(str(mm.arxeio)))
+    assert qm.keys() == qmm.keys() and qm
+    klimaka = {"Length": 1e3, "Width": 1e3, "GrossArea": 1e6, "GrossVolume": 1e9}
+    onomata = set()
+    for gid, q in qm.items():
+        for n, v in q.items():
+            assert qmm[gid][n] == pytest.approx(v * klimaka[n], rel=1e-6, abs=1e-3), (gid, n)
+            onomata.add(n)
+    assert onomata == set(klimaka)
+    # ο κατάλογος κοπής διαβάζει το Length με τη μονάδα του αρχείου: κανένα KOPI-QTO-DIAFORA
+    from pagonis_bim.katalogos import exagogi
+
+    assert not any(a.startswith("KOPI-QTO-DIAFORA") for a in exagogi(mm.arxeio).dedomena["anafores"])
+
+
+def test_statheres_mia_piyi() -> None:
+    """#365: τα όρια κοπής / καμπτής ράβδου ζουν μόνο στο kagkela.kampti."""
+    from pagonis_bim.kagkela import diorthosi as dio
+    from pagonis_bim.kagkela import kampti
+    from pagonis_bim.katalogos import kopi
+
+    assert dio._ELAXISTO_M is kampti.ELAXISTO_SKELOS_M and dio._GONIA_SIN_MIN is kampti.GONIA_SIN_MIN
+    assert kopi.KAMPTI_PLATOS_M is kampti.KAMPTI_PLATOS_M
+    assert not hasattr(dio, "_KAMPTI_PLATOS_M") and not hasattr(kopi, "_KAMPTI_PLATOS_M")

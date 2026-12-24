@@ -20,7 +20,11 @@ def parser(sub: Any) -> argparse.ArgumentParser:
     p.add_argument("ifc", help="το μοντέλο (.ifc, μόνο ανάγνωση)")
     p.add_argument("exodos", help="το νέο IFC (+ αναφορά <όνομα>.rola_arthrosi.json δίπλα)")
     p.add_argument("--rythmiseis", type=Path, help="αρχείο ρυθμίσεων έργου (JSON· κλειδιά όπως τα ορίσματα)")
-    p.add_argument("--predefined", nargs="+", help="PredefinedType του ρολού (προεπιλογή SHUTTER)")
+    p.add_argument(
+        "--predefined",
+        nargs="+",
+        help="PredefinedType ή PredefinedType:ObjectType (π.χ. USERDEFINED:ROLLERSHUTTER)· προεπιλογή SHUTTER",
+    )
     p.add_argument("--kourtina", help="κανονική έκφραση στο Name για τα μέρη της κουρτίνας")
     p.add_argument("--kouti", help="κανονική έκφραση στο Name για το κουτί")
     p.add_argument("--proepilogi", type=float, help="DefaultValue 0..1 (προεπιλογή 0 = όπως είναι σχεδιασμένο)")

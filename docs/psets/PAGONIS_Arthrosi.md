@@ -14,6 +14,13 @@
 Για τις κοινές πόρτες και τα κοινά παράθυρα αρκούν το `IfcDoor.OperationType` / `IfcWindow.PartitioningType` (και τα
 `IfcWindowPanelProperties` / `IfcDoorPanelProperties` του τύπου), μαζί με το ObjectPlacement: το +Y είναι η φορά ανοίγματος.
 
+**Ανοιγόμενα φύλλα κουφωμάτων (ΚΙΝ-01-Β, #427):** η εντολή `fylla-arthrosi` (docs/entoles/fylla-arthrosi.md) γράφει
+`PAGONIS_Arthrosi` στο IfcMember κάθε ανοιγόμενου φύλλου πόρτας / παραθύρου, **υπολογισμένο** από τα παραπάνω
+(ObjectPlacement του κουφώματος + τρόπος λειτουργίας) και την έκταση του φύλλου, όχι από βοηθητική γεωμετρία. Έτσι η
+σελίδα παίρνει έτοιμο τον άξονα κάθε φύλλου (`arth`) και σε πολύφυλλα κουφώματα. `REVOLUTE`, όρια σε μονάδα γωνίας,
+`Mode` `ANOIGMA` / `ANAKLISI`, `ParentGlobalId` = το κούφωμα· το ανοιγόμενο-ανακλινόμενο έχει δύο αρθρώσεις (λίστες).
+Φύλλο που έχει ήδη `PAGONIS_Arthrosi` δεν αλλάζει.
+
 ## Ιδιότητες
 
 Τα ονόματα ακολουθούν το URDF και το OpenUSD UsdPhysics.

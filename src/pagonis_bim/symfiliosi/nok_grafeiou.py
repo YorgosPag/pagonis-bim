@@ -1,10 +1,12 @@
 """Ο αλγόριθμος ΝΟΚ του γραφείου (`nok_fylla.py`) για τη συμφιλίωση (ΣΥΜΦ-02, #256): πιστή μεταφορά, ίδια κατώφλια.
 
-Ό,τι υπολογίζει το `nok_fylla.py` για τα έρκερ, τους εξώστες, τους ημιυπαίθριους (ποσοστό ανοιχτής πλευράς 35 %,
-Τεχνικές Οδηγίες ΝΟΚ 2012) και το κοινόχρηστο κλιμακοστάσιο, το υπολογίζει και αυτό το module, με τις ίδιες
+Ό,τι υπολογίζει το `nok_fylla.py` για τα έρκερ, τους εξώστες, τους ημιυπαίθριους (ποσοστό ανοιχτής πλευράς 35 %:
+ν. 4067/2012, ΦΕΚ Α' 79/2012, άρθρο 2 ορισμός 6 και άρθρο 11 παρ. 5β· εγγραφή `mitroo/piges/FEK-A-79-2012.json`)
+και το κοινόχρηστο κλιμακοστάσιο, το υπολογίζει και αυτό το module, με τις ίδιες
 συναρτήσεις γραμμή προς γραμμή· άλλαξαν μόνο οι είσοδοι (DXF από διαδρομή, μοντέλο από κείμενο στη μνήμη) και
 οι τύποι (`Any`, για mypy). Οι αριθμοί και τα κατώφλια ΔΕΝ αλλάζουν εδώ: αλλάζουν μόνο στην πηγή του γραφείου και
-μεταφέρονται μετά.
+μεταφέρονται μετά. Μόνη απόκλιση (#366): όπου το `nok_fylla.py` γράφει το κτίριο «Α», εδώ ισχύει η παράμετρος
+`MODEL_BLD` (τα ονόματα των κτιρίων μόνο από το `KTIRIA`).
 
 Δύο εκδοχές, όπως στο γραφείο:
 - **DWG**: όλα από τις κατόψεις DXF (`SRC = {'Α': 'dxf', 'Β': 'dxf'}`)·
@@ -29,6 +31,7 @@ from pathlib import Path
 from typing import Any
 
 from ezdxf.filemanagement import readfile
+from shapely.errors import GEOSException
 from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import nearest_points, polygonize, unary_union
 from shapely.validation import make_valid
@@ -50,7 +53,7 @@ PROEPILOGES: dict[str, Any] = {
     "MODEL_BEAM_STUB": 0.20,
     "MODEL_WALL_REACH": 0.30,
     "MODEL_COVER_MIN_H": 200,
-    "AHX_ANOIGMA_MIN": 0.35,
+    "AHX_ANOIGMA_MIN": 0.35,  # ν. 4067/2012 (ΦΕΚ Α' 79) άρθρο 2 ορ. 6, άρθρο 11 παρ. 5β (FEK-A-79-2012)
     "AHX_NOTCH_MAX": 1.0,
     "AHX_NOTCH_GU": 0.6,
     "AHX_EL_MAX_DIM": 0.70,
@@ -164,7 +167,7 @@ def load_dwg(path: Path) -> tuple[dict[int, list[Any]], list[Any]]:
 def fixt(t: Any) -> Any:
     try:
         return t.encode("latin-1").decode("cp1253")
-    except Exception:
+    except UnicodeError:  # ήδη σωστό κείμενο (όχι cp1253 διαβασμένο ως latin-1)
         return t
 
 
@@ -714,7 +717,8 @@ def ahx(q: Any, Gu: Any, line: Any, sthq: Any = None, cols: Any = None) -> Any:
     # pernaei
     #    eythia apo tin ejwteriki tous pareia, xwris zigk-zagk, kai to platos tous metra KLEISTO (par. 3, 4, 5, 7)
     #  - kleistes plevres: ferwn h plirwsi, kai me koufwmata (orismos 6)
-    #  - anoixto = oti menei stin anoixti grammi. Synthiki: anoixto >= 35% olou tou perigrammatos (orismos 6, 11 par.5b)
+    #  - anoixto = oti menei stin anoixti grammi. Synthiki: anoixto >= 35% olou tou perigrammatos
+    #    (n. 4067/2012 arthro 2 orismos 6, arthro 11 par.5b)
     els = []
     # 16/12/2026 (Η-05): οι κολόνες (φέρων οργανισμός) μετρούν κλειστές με το πλάτος τους ακόμη κι όταν στέκονται
     # ελεύθερες, χωρίς
@@ -800,13 +804,13 @@ def ahx(q: Any, Gu: Any, line: Any, sthq: Any = None, cols: Any = None) -> Any:
 
 def xwris_kerajes(g: Any, e: Any = 0.005) -> Any:
     # afairei 'kerajes' mideniko platous pou afinoun oi praxeis (tomes/diafores) - allios to perigramma tou
-    # hmiypaiqriou metraei kai to mikos tous (1os A: 9,20 -> 10,01 m)
+    # hmiypaiqriou metraei kai to mikos tous (π.χ. αλλοιώνει το μήκος του περιγράμματος)
     if g is None or g.is_empty:
         return g
     try:
         g2 = g.buffer(-e, join_style=2).buffer(e, join_style=2)
         return g2 if not g2.is_empty else g
-    except Exception:
+    except GEOSException:  # μόνο σφάλμα γεωμετρίας του GEOS κρατά την αρχική· κάθε άλλο σφάλμα φαίνεται
         return g
 
 
@@ -907,8 +911,13 @@ def plt_polys(L: Any, Gu: Any, f: Any) -> Any:
 def analyse(katopseis: dict[int, tuple[Any, Any]], src: dict[str, str], MP: Any, MC: Any) -> dict[int, dict[str, Any]]:
     """Το analyse() του nok_fylla.py χωρίς ό,τι δεν χρειάζεται η συμφιλίωση (ακίνητα, πατάρια, ιδιωτικές σκάλες).
 
-    `katopseis`: {όροφος: (L, T)}· `MP`: model_plan, `MC`: model_cover (κενά λεξικά χωρίς μοντέλο)."""
+    `katopseis`: {όροφος: (L, T)}· `MP`: model_plan, `MC`: model_cover (κενά λεξικά χωρίς μοντέλο).
+    `src`: το κλειδί «Α» είναι το κτίριο του μοντέλου (`MODEL_BLD`), το «Β» τα υπόλοιπα (όπως στο `nok_fylla.py`)·
+    τα ονόματα των κτιρίων έρχονται μόνο από τις παραμέτρους `KTIRIA` / `MODEL_BLD` (#366)."""
     SRC = dict(src)
+    mb = S["MODEL_BLD"]
+    if (MP or MC) and mb not in S["KTIRIA"]:
+        raise ValueError(f"MODEL_BLD {mb!r} δεν είναι στα KTIRIA {S['KTIRIA']!r}")
     if SRC.get("Α") != "model":
         MP = {}
     F: dict[int, dict[str, Any]] = {}
@@ -926,14 +935,14 @@ def analyse(katopseis: dict[int, tuple[Any, Any]], src: dict[str, str], MP: Any,
                 OO = [q for o in OO for q in polys(o.difference(CUd)) if q.area > 1e-4]
         srcA = "dxf"
         if f in MP:
-            G = [g for g in G if bld(g) != "Α"] + MP[f]["G"]
+            G = [g for g in G if bld(g) != mb] + MP[f]["G"]
             Gu = unary_union(G)
-            OO = [o for o in OO if bld(o) != "Α"] + MP[f]["O"]
-            left = [s_ for s_ in left if s_.centroid.x > S["ARMOS_X"]]
+            OO = [o for o in OO if bld(o) != mb] + MP[f]["O"]
+            left = [s_ for s_ in left if bld(s_) != mb]
             srcA = "model"
         COL = columns(L)
         if srcA == "model":
-            COL = [c for c in COL if bld(c) != "Α"] + MP[f]["COL"]
+            COL = [c for c in COL if bld(c) != mb] + MP[f]["COL"]
         E = [e for g in G for e in erkers(g)] if f > 0 else []
         # και ό,τι κλειστό βγαίνει πέρα από την οικοδομική γραμμή (COLOR_120) είναι έρκερ
         if f > 0 and L.get(120):
@@ -994,16 +1003,16 @@ def analyse(katopseis: dict[int, tuple[Any, Any]], src: dict[str, str], MP: Any,
         if f == 1:
             REF = [h for h in ST if any(lb.distance(h) < 2.0 for lb in LB)]
         if SRC.get("Β") == "none":
-            # μόνο το κτίριο Α (εκδοχή «μόνο μοντέλο»)
-            G = [g for g in G if bld(g) == "Α"]
+            # μόνο το κτίριο του μοντέλου (εκδοχή «μόνο μοντέλο»)
+            G = [g for g in G if bld(g) == mb]
             Gu = unary_union(G) if G else Polygon()
-            OO = [o for o in OO if bld(o) == "Α"]
-            left = [s_ for s_ in left if s_.centroid.x < S["ARMOS_X"]]
-            E = [e for e in E if bld(e[0]) == "Α"]
-            COL = [c for c in COL if bld(c) == "Α"]
-            LB = [lb for lb in LB if bld(lb) == "Α"]
-            cores = [c for c in cores if bld(c) == "Α"]
-            private = [p_ for p_ in private if bld(p_) == "Α"]
+            OO = [o for o in OO if bld(o) == mb]
+            left = [s_ for s_ in left if bld(s_) == mb]
+            E = [e for e in E if bld(e[0]) == mb]
+            COL = [c for c in COL if bld(c) == mb]
+            LB = [lb for lb in LB if bld(lb) == mb]
+            cores = [c for c in cores if bld(c) == mb]
+            private = [p_ for p_ in private if bld(p_) == mb]
         F[f] = {
             "T": T,
             "G": G,
@@ -1086,7 +1095,7 @@ def analyse(katopseis: dict[int, tuple[Any, Any]], src: dict[str, str], MP: Any,
         res = []
         for q in D.get("SEMI", []):
             line = MC[f]["facade"].boundary if D.get("MODEL") and bld(q) == S["MODEL_BLD"] else D["ENV"].boundary
-            gu = D.get("GS", D["Gu"]) if bld(q) == "Α" else D["Gu"]
+            gu = D.get("GS", D["Gu"]) if bld(q) == mb else D["Gu"]
             res.append(ahx(q, gu, line, S["AHX_STHQAIA"].get(f), D.get("COL")))
         D["AHX"] = res
     return F

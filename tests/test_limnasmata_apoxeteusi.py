@@ -113,7 +113,7 @@ def _exostis_ifc(basi: Path, onoma: Path, yperx_z: float | None) -> Path:
 def test_ifc_sxara_yperxeilistis_porta(tmp_path: Path) -> None:
     basi = ftiaxe(tmp_path / "b.ifc")
     d = exagogi(_exostis_ifc(basi, tmp_path / "mono.ifc", None)).dedomena
-    assert d["ekdosi_sxhmatos"] == EKDOSI_SXHMATOS == 3 and epikyrosi(d) == []
+    assert d["ekdosi_sxhmatos"] == EKDOSI_SXHMATOS == 4 and epikyrosi(d) == []
     ap = [e for e in d["evrimata"] if e["eidos"] == "apoxeteusi"]
     assert len(ap) == 1 and ap[0]["plithos_sxaron"] == 1 and ap[0]["klasi"] == "IfcSlab"
     assert any(a.startswith("LIM-PORTA-XORIS-SXHMA") for a in d["anafores"])

@@ -37,6 +37,8 @@ KAGKELO = ("IfcRailing", "ΚΑΓΚΕΛΟ_1", (0, -1.5, 3.2, 4, -1.45, 4.2), "GUA
 STITHAIO = ("IfcWall", "ΣΤΗΘΑΙΟ_1", (0, -1.5, 3.2, 0.1, 0, 4.1), "PARAPET", None)
 KAGKELO_LATHOS = ("IfcRailing", "ΚΑΓΚΕΛΟ_Χ", (20, 5, 18.0, 30, 5.05, 19.0), "GUARDRAIL", "ΥΛΙΚΟ_ΥΔΡΟΡΡΟΗΣ")
 TOIXOS_OPSIS = ("IfcWall", "ΤΟΙΧΟΣ", (4, -1.5, 3.0, 4.2, 0, 6.0), None, None)
+TOIXOS_YPSOMENOS = ("IfcWall", "ΤΟΙΧΟΣ ΨΗΛΑ", (4, -1.5, 3.23, 4.2, 0, 4.8), None, None)  # βάση 3εκ πάνω απ' την πλάκα
+PLAKA_PANO = ("IfcSlab", "ΠΛΑΚΑ ΠΑΝΩ", (0, 0, 3.2, 10, 8, 3.4), "FLOOR", None)  # άγγιγμα στάθμης
 
 
 def ftiaxe(diadromi: Path, stoixeia: Sequence[Stoixeio], onoma: str = "akres.ifc", monada: str = "METERS") -> Path:
@@ -177,6 +179,26 @@ def test_anamenomeno_typos(tmp_path: Path) -> None:
     akri = next(x["akri"] for x in d["akres"] if x["typos"] == "stithaio")
     d = elegxos(f, Parametroi(anamenomena={gid: "kagkelo", f"{gid}:{akri}": "stithaio"}))
     assert d["evrimata"] == []
+
+
+def test_anoxi_vasis_toixou_parametros(tmp_path: Path) -> None:
+    """ΑΛΛΑΓΕΣ #369 επόμενο βήμα: anoxi_vasis_toixou (πρώην 0.05) είναι παράμετρος, όχι σταθερά."""
+    f = ifcopenshell.open(str(ftiaxe(tmp_path, [PLAKA, EXOSTIS, KAGKELO, STITHAIO, TOIXOS_YPSOMENOS])))
+    me_anoxi = elegxos(f, Parametroi(anoxi_vasis_toixou=0.05))
+    assert (4.0, -0.75) not in _akres(me_anoxi) and me_anoxi["evrimata"] == []  # η βάση μέσα στην ανοχή: κλείνει
+    xoris_anoxi = elegxos(f, Parametroi(anoxi_vasis_toixou=0))
+    assert _akres(xoris_anoxi)[(4.0, -0.75)] is None  # εκτός ανοχής: η άκρη μένει ελεύθερη, χωρίς κάγκελο/στηθαίο
+    assert ("STITH-XORIS", "ΕΞΩΣΤΗΣ Α") in _kodikoi(xoris_anoxi)
+
+
+def test_anoxi_ypsous_parametros(tmp_path: Path) -> None:
+    """ΑΛΛΑΓΕΣ #369 επόμενο βήμα: anoxi_ypsous (πρώην 1e-3) είναι παράμετρος, όχι σταθερά."""
+    f = ifcopenshell.open(str(ftiaxe(tmp_path, [PLAKA_PANO, EXOSTIS, KAGKELO, STITHAIO])))
+    me_anoxi = elegxos(f, Parametroi(anoxi_ypsous=1e-3))
+    assert (2.0, 0.0) not in _akres(me_anoxi)  # επαφή στάθμης μέσα στην ανοχή: κοινό ύψος, κλείνει
+    xoris_anoxi = elegxos(f, Parametroi(anoxi_ypsous=0))
+    assert _akres(xoris_anoxi)[(2.0, 0.0)] is None  # καμία ανοχή: δεν θεωρείται πια κοινό ύψος, η άκρη μένει ελεύθερη
+    assert ("STITH-XORIS", "ΕΞΩΣΤΗΣ Α") in _kodikoi(xoris_anoxi)
 
 
 def test_parametroi_kai_anamenomena() -> None:

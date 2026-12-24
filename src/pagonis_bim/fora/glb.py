@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import hashlib
+import importlib
 import json
 import struct
 from collections import defaultdict
@@ -43,9 +44,34 @@ def _diavase(data: bytes) -> tuple[dict[str, Any], bytes]:
     return js, bn
 
 
+def _meshopt(ext: dict[str, Any], bn: bytes) -> bytes:
+    """bufferView με ``EXT_meshopt_compression`` (Khronos)· το συμπιεσμένο κομμάτι είναι στο BIN (buffer 0).
+
+    Το γράφει έτσι το ``montelo_3d_glb`` από την 1.7 (#105, χωρίς απώλειες). Θέλει το meshoptimizer, που δεν είναι
+    εξάρτηση του repository: χωρίς αυτό ο έλεγχος σταματά με σαφές μήνυμα αντί να διαβάσει λάθος δεδομένα."""
+    if int(ext.get("buffer", 0)) != 0:
+        raise ValueError("EXT_meshopt_compression: τα συμπιεσμένα δεδομένα δεν είναι στο BIN του GLB")
+    try:
+        mo = importlib.import_module("meshoptimizer")
+    except ModuleNotFoundError as e:
+        raise ValueError("το GLB είναι συμπιεσμένο (EXT_meshopt_compression)· χρειάζεται το meshoptimizer") from e
+    arxi = int(ext.get("byteOffset", 0))
+    kommati = bn[arxi : arxi + int(ext["byteLength"])]
+    vima, plithos, eidos = int(ext["byteStride"]), int(ext["count"]), ext.get("mode", "ATTRIBUTES")
+    if eidos == "ATTRIBUTES":
+        return bytes(np.asarray(mo.decode_vertex_buffer(plithos, vima, kommati)).tobytes())
+    if eidos == "TRIANGLES":
+        # το meshoptimizer (Python) γράφει τους δείκτες με μέγεθος vima στην αρχή ενός πίνακα uint32
+        return bytes(np.asarray(mo.decode_index_buffer(plithos, vima, kommati)).tobytes()[: plithos * vima])
+    raise ValueError(f"EXT_meshopt_compression: δεν υποστηρίζεται mode {eidos}")
+
+
 def _accessor(js: dict[str, Any], bn: bytes, i: int) -> np.ndarray[Any, Any]:
     acc = js["accessors"][i]
     bv = js["bufferViews"][acc["bufferView"]]
+    ext = bv.get("extensions", {}).get("EXT_meshopt_compression")
+    if ext is not None:  # 1.7 (#105): το bufferView αποσυμπιέζεται και διαβάζεται από την αρχή του
+        bn, bv = _meshopt(ext, bn), {"byteStride": ext["byteStride"]}
     typos = np.dtype(_TYPOS[acc["componentType"]])
     plithos = _PLITHOS[acc["type"]]
     arxi = int(bv.get("byteOffset", 0)) + int(acc.get("byteOffset", 0))

@@ -88,7 +88,7 @@ class Parametroi:
     zoni_ypsous: tuple[float, float] = (-0.30, 1.50)  # m γύρω από την πάνω στάθμη της πλάκας
     anoxi_vasis: float = 0.50  # m: κάγκελο / στηθαίο ξεκινά το πολύ τόσο κάτω από την πάνω στάθμη της πλάκας
     anoxi_vasis_toixou: float = 0.05  # m: τοίχος που κλείνει την άκρη ξεκινά το πολύ τόσο πάνω από την πλάκα
-    anoxi_koinou_ypsous: float = 1e-3  # m: δύο πλάκες «σε κοινό ύψος» όταν τα ύψη τους επικαλύπτονται τόσο
+    anoxi_ypsous: float = 1e-3  # m: δύο πλάκες «σε κοινό ύψος» όταν τα ύψη τους επικαλύπτονται τόσο
     elaxisto: float = 0.10  # m, μικρότερα κομμάτια (γωνίες, αρμοί) δεν μετρούν
     aplopoiisi: float = 0.01  # m, απλοποίηση του ορίου της πλάκας πριν από τον χωρισμό σε άκρες
     kalypsi: float = 0.90  # κλάσμα του ελεύθερου μήκους για «η άκρη έχει κάγκελο / στηθαίο»
@@ -103,7 +103,7 @@ class Parametroi:
             raise ValueError("τα κλάσματα κάλυψης είναι μεταξύ 0 και 1")
         if (
             min(self.zoni, self.anoxi_epafis, self.ypsos_toixou, self.elaxisto) <= 0
-            or min(self.aplopoiisi, self.anoxi_vasis, self.anoxi_vasis_toixou, self.anoxi_koinou_ypsous) < 0
+            or min(self.aplopoiisi, self.anoxi_vasis, self.anoxi_vasis_toixou, self.anoxi_ypsous) < 0
         ):
             raise ValueError("οι αποστάσεις είναι θετικές")
 
@@ -235,7 +235,7 @@ def elegxos(f: Any, p: Parametroi | None = None) -> dict[str, Any]:
             [
                 o.kato.buffer(p.anoxi_epafis)
                 for o in oles_plakes
-                if o.el is not pg.el and min(pg.z1, o.z1) > max(pg.z0, o.z0) - p.anoxi_koinou_ypsous
+                if o.el is not pg.el and min(pg.z1, o.z1) > max(pg.z0, o.z0) - p.anoxi_ypsous
             ]
             + [
                 t.kato.buffer(p.anoxi_epafis)
@@ -371,7 +371,7 @@ def elegxos_arxeiou(arxeio: Path, p: Parametroi | None = None) -> dict[str, Any]
             "zoni_ypsous_m": list(p.zoni_ypsous),
             "anoxi_vasis_m": p.anoxi_vasis,
             "anoxi_vasis_toixou_m": p.anoxi_vasis_toixou,
-            "anoxi_koinou_ypsous_m": p.anoxi_koinou_ypsous,
+            "anoxi_ypsous_m": p.anoxi_ypsous,
             "elaxisto_m": p.elaxisto,
             "kalypsi": p.kalypsi,
             "kalypsi_ektos": p.kalypsi_ektos,

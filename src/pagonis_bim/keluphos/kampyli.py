@@ -46,6 +46,9 @@ _MIN_DEIGMATA = 12
 _ELAXISTO_PAXOS_M = 0.01
 _KOLLISI_M = 0.012  # η μόνωση ξεκινά ως τόσο από το υπόστρωμα (επίπεδη λαμέλα σε καμπύλη: ως το βέλος)
 _MEGISTO_PAXOS_M = 0.5
+# Μέτρηση πάχους μόνωσης (`_paxos`): βήμα κατά την ακτίνα και πλήθος γωνιών· ανάλυση μέτρησης, χωρίς πηγή (ΠΑΡ-01, #366)
+PAXOS_VIMA_M = 0.001
+PAXOS_GONIES = 40
 
 
 def _kyklos(xy: Pinakas) -> tuple[Pinakas, float] | None:
@@ -88,14 +91,18 @@ def _paxos(
     anoigma: float,
     zz: tuple[float, float],
     monoseis: list[Stoixeio],
+    vima: float = PAXOS_VIMA_M,
+    gonies: int = PAXOS_GONIES,
 ) -> float:
     """Πάχος t: διάμεσος του μήκους της συνεχόμενης μόνωσης κατά την ακτίνα, από το υπόστρωμα προς τα έξω."""
-    fi = f0 + anoigma * (np.arange(40) + 0.5) / 40
+    if vima <= 0 or gonies < 1:
+        raise ValueError("paxos_vima_m > 0 και paxos_gonies ≥ 1")
+    fi = f0 + anoigma * (np.arange(gonies) + 0.5) / gonies
     zs = np.linspace(zz[0], zz[1], 5)[1:-1]
-    dd = np.arange(0.0005, _MEGISTO_PAXOS_M, 0.001)
+    dd = np.arange(vima / 2, _MEGISTO_PAXOS_M, vima)
     p = np.concatenate([_simeia(kentro, r + pr * d, fi, float(z)) for z in zs for d in dd])
     mes = _mesa(p, monoseis).reshape(len(zs), len(dd), len(fi))
-    arxi = int(_KOLLISI_M / 0.001) + 1
+    arxi = int(_KOLLISI_M / vima) + 1
     timi: list[float] = []
     for iz in range(len(zs)):
         for j in range(len(fi)):
@@ -106,7 +113,7 @@ def _paxos(
             i0 = int(mp[0])
             ex = np.nonzero(~col[i0:])[0]
             i1 = i0 + (int(ex[0]) if len(ex) else len(col) - i0)
-            timi.append((i1 - i0) * 0.001)
+            timi.append((i1 - i0) * vima)
     return float(np.median(timi)) if timi else 0.0
 
 
@@ -188,7 +195,11 @@ def _kampyli_apo_omada(
 
 
 def kampyles(
-    st: list[Stoixeio], monoseis: list[Stoixeio]
+    st: list[Stoixeio],
+    monoseis: list[Stoixeio],
+    *,
+    paxos_vima_m: float = PAXOS_VIMA_M,
+    paxos_gonies: int = PAXOS_GONIES,
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]]]:
     """(kampyles, lameles, evrimata THKE-LAMELA-ARMOS). Μόνο έλεγχος, καμία διόρθωση."""
     ypostromata = sorted((s for s in st if s.ypostroma and not s.monosi and not s.provolos), key=lambda x: x.kleidi)
@@ -215,7 +226,7 @@ def kampyles(
             if apo is None:
                 continue
             kentro, r, rms, f0, an, z0, z1, pr = apo
-            t = _paxos(kentro, r, pr, f0, an, (z0, z1), monoseis)
+            t = _paxos(kentro, r, pr, f0, an, (z0, z1), monoseis, paxos_vima_m, paxos_gonies)
             kd: dict[str, Any] = {
                 "global_ids": [s.kleidi],
                 "R_m": round(r, 3),

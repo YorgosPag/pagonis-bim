@@ -20,6 +20,7 @@ import pytest
 
 from pagonis_bim.cli import main
 from pagonis_bim.fora import elegxos, elegxos_glb, prosanatolismos, proshmasmenos_ogkos
+from pagonis_bim.fora import glb as _glb
 
 # κύβος με κάθετες προς τα έξω (ίδια σειρά με test_toixoi)
 _TRI = [
@@ -340,6 +341,43 @@ def test_glb_lathi(tmp_path: Path) -> None:
             elegxos_glb(p)
     with pytest.raises(ValueError, match="δεν υπάρχει"):
         elegxos_glb(tmp_path / "leipei.glb")
+
+
+# ---------- GLB: κλάδοι σφάλματος του _meshopt (#393) ----------
+
+
+def test_meshopt_buffer_allo_apo_miden() -> None:
+    """Το συμπιεσμένο κομμάτι (EXT_meshopt_compression) πρέπει να είναι στο BIN (buffer 0) του GLB."""
+    with pytest.raises(ValueError, match="BIN"):
+        _glb._meshopt({"buffer": 1}, b"")
+
+
+def test_meshopt_leipei_to_meshoptimizer(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Χωρίς το (προαιρετικό) πακέτο meshoptimizer: σαφές μήνυμα αντί για ModuleNotFoundError."""
+
+    pragmatiko = _glb.importlib.import_module
+
+    def pseftiki_eisagogi(onoma: str, *a: Any, **k: Any) -> Any:
+        if onoma != "meshoptimizer":  # πλαστογράφηση μόνο του meshoptimizer
+            return pragmatiko(onoma, *a, **k)
+        raise ModuleNotFoundError(f"No module named {onoma!r}", name=onoma)
+
+    monkeypatch.setattr(_glb.importlib, "import_module", pseftiki_eisagogi)
+    with pytest.raises(ValueError, match="meshoptimizer") as e:
+        _glb._meshopt({}, b"")
+    assert isinstance(e.value.__cause__, ModuleNotFoundError)  # αλυσίδα «raise … from»
+
+
+def test_meshopt_agnosto_mode(monkeypatch: pytest.MonkeyPatch) -> None:
+    """mode έξω από {ATTRIBUTES, TRIANGLES}: σαφές μήνυμα, όχι KeyError/σιωπηλή αγνόηση."""
+    pragmatiko = _glb.importlib.import_module
+    monkeypatch.setattr(
+        _glb.importlib,
+        "import_module",
+        lambda onoma, *a, **k: object() if onoma == "meshoptimizer" else pragmatiko(onoma, *a, **k),
+    )
+    with pytest.raises(ValueError, match="FOO"):
+        _glb._meshopt({"byteLength": 0, "byteStride": 4, "count": 0, "mode": "FOO"}, b"")
 
 
 # ---------- CLI ----------

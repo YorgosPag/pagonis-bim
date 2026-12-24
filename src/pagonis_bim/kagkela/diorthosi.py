@@ -9,8 +9,9 @@
   ``IfcMember`` (κουπαστή, κάτω ράβδος, ενδιάμεσες ράβδοι, κάγκελα / ορθοστάτες) και ``IfcPlate`` (πλήρωση):
   ίδιο GlobalId, όνομα, ιδιότητες και όροφος για το ``IfcRailing``· GlobalId των μερών ντετερμινιστικό από το
   κάγκελο και το κέντρο του αρχικού κομματιού (στο εκατοστό)·
-* η κάτω ράβδος μετακινείται κατακόρυφα ώστε το καθαρό κενό να γίνει ``keno`` (προεπιλογή 2,5 εκ.)· τα κομμάτια
-  που πατούν πάνω της (κάγκελα) ή τη στηρίζουν από κάτω αλλάζουν μόνο στην άκρη που την ακουμπά (κονταίνουν ή
+* η κάτω ράβδος μετακινείται κατακόρυφα ώστε το καθαρό κενό να γίνει ``keno`` (προεπιλογή 4 εκ.,
+  παράμετρος έργου #151)· τα κομμάτια που πατούν πάνω της (κάγκελα) ή τη στηρίζουν από κάτω αλλάζουν μόνο
+  στην άκρη που την ακουμπά (κονταίνουν ή
   μακραίνουν), όπως τα κάγκελα όταν αλλάζει το ύψος της κάτω ράβδου στον τύπο. Κουπαστή και ύψος δεν αλλάζουν
   (Κ-060)·
 * **γωνία** (ΚΑΤ-01 #151): δύο κάγκελα που οι οριζόντιες ράβδοι τους (κουπαστή, κάτω ράβδος, ενδιάμεσες) συναντιούνται
@@ -60,20 +61,19 @@ from .elegxos import (
     _meri,
 )
 from .elegxos import elegxos as kagkela_elegxos
-from .kampti import Skelos, kopse
+from .kampti import ELAXISTO_SKELOS_M, GONIA_SIN_MIN, KAMPTI_PLATOS_M, Skelos, kopse
 from .parametroi import IDIOTITA_KENO, PSET
 
 PROSARMOGEAS = "pagonis_bim.kagkela.diorthosi 1.2"
 KENO_STOXOS_M = KENO_KATO_STOXOS_M  # ΚΑΓ-01: ενιαία τιμή στόχος 4 εκ. (απόφαση συντονιστή 21/12/2026)
 KENO_ORIA_M = KATO_SYSTASI_M
 _EPAFI_M = 0.002  # κομμάτια σε απόσταση έως 2 χιλ. ακουμπούν
-_ELAXISTO_M = 0.01  # κανένα κομμάτι δεν κονταίνει κάτω από 1 εκ.
+_ELAXISTO_M = ELAXISTO_SKELOS_M  # κανένα κομμάτι δεν κονταίνει κάτω από 1 εκ. (μία πηγή: kampti)
 _SYGKOLLISI_M = 1e-4
 _GONIA_ANOXI_M = 0.10  # η άκρη της ράβδου έως 10 εκ. από το σημείο τομής των αξόνων
-_GONIA_SIN_MIN = 0.5  # γωνία μεταξύ των ράβδων 30°–150°
+_GONIA_SIN_MIN = GONIA_SIN_MIN  # γωνία μεταξύ των ράβδων 30°–150° (μία πηγή: kampti)
 _KOINO_EMBADO_M2 = 1e-6  # ορθοστάτες που επικαλύπτονται σε κάτοψη
 _APAGOREYMENOS_FAKELOS = "public"
-_KAMPTI_PLATOS_M = 0.10  # ΚΑΤ-01 Κ2α: οριζόντια ράβδος με πλάτος κάτοψης > 10 εκ. είναι καμπτή (Γ, Π, τόξο)
 _PEDIO = {"IfcQuantityLength": "LengthValue", "IfcQuantityArea": "AreaValue", "IfcQuantityVolume": "VolumeValue"}
 
 
@@ -224,14 +224,19 @@ def _posotites(me: _Meros, kl_m: float) -> dict[str, float]:
     return {n: v + 0.0 for n, v in q.items()}
 
 
+_MONADA = {"IfcQuantityLength": "LENGTHUNIT", "IfcQuantityArea": "AREAUNIT", "IfcQuantityVolume": "VOLUMEUNIT"}
+
+
 def _grapse_posotites(f: Any, r: Any, meros: Any, me: _Meros, kl_m: float) -> dict[str, float]:
+    """Γράφει τις ποσότητες στις μονάδες του έργου (LENGTHUNIT / AREAUNIT / VOLUMEUNIT του IfcUnitAssignment, #365)·
+    επιστρέφει τις ίδιες σε m / m² / m³ για την αναφορά."""
     q = _posotites(me, kl_m)
     onoma = "Qto_PlateBaseQuantities" if meros.is_a("IfcPlate") else "Qto_MemberBaseQuantities"
     typoi = {"Length": "IfcQuantityLength", "Width": "IfcQuantityLength", "GrossArea": "IfcQuantityArea"}
-    pos = [
-        f.create_entity(typoi.get(n, "IfcQuantityVolume"), Name=n, **{_PEDIO[typoi.get(n, "IfcQuantityVolume")]: v})
-        for n, v in q.items()
-    ]
+    pos = []
+    for n, v in q.items():
+        t = typoi.get(n, "IfcQuantityVolume")
+        pos.append(f.create_entity(t, Name=n, **{_PEDIO[t]: v / float(uun.calculate_unit_scale(f, _MONADA[t]))}))
     eq = f.create_entity(
         "IfcElementQuantity",
         GlobalId=_guid(meros.GlobalId, "kag/qto"),
@@ -368,7 +373,7 @@ def _kagkelo(r: Any, aktines: _Aktines, kl_m: float, keno: float) -> tuple[dict[
     if len(meri) < 2 or len(oriz) < 2:
         g["aitia"] = "ENIAIO"
         return g, None
-    kampti = [me for me in oriz if me.k.platos > _KAMPTI_PLATOS_M]
+    kampti = [me for me in oriz if me.k.platos > KAMPTI_PLATOS_M]
     kopes = 0
     if kampti:  # ΚΑΤ-01 Κ2β: κοπή στη διχοτόμο όταν αναλύεται σε σκέλη· αλλιώς μόνο αναφορά (ποτέ εικασία)
         anafores: list[str] = []

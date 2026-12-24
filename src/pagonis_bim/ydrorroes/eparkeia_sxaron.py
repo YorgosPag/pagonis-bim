@@ -12,14 +12,16 @@
 
 Qr = ψ·F·r/10000 με r = 300 l/s·ha (ελάχιστη βροχόπτωση σχεδιασμού, §6.2.8.1). Η Qr συγκρίνεται με την επιτρεπόμενη
 Qr του πίνακα 19 για την εσωτερική διάμετρο (ΕΔ) της κατακόρυφης υδρορροής στην οποία καταλήγει η σχάρα (αλυσίδα
-θυρών του ``ydrorroes.elegxos``). ΕΔ διαβάζεται μόνο από ``IfcCircleProfileDef`` (διάμετρος προφίλ = ΕΔ· δεν υπάρχει
-άλλη πηγή ΕΔ στο IFC). Καταστάσεις ανά σχάρα:
+θυρών του ``ydrorroes.elegxos``). ΕΔ διαβάζεται μόνο από το προφίλ: ``IfcCircleProfileDef`` (ΕΔ = 2·Radius) ή
+``IfcCircleHollowProfileDef`` (ΕΔ = 2·(Radius − WallThickness), #379)· δεν υπάρχει άλλη πηγή ΕΔ στο IFC. Καταστάσεις
+ανά σχάρα:
 
 * ``ΕΝΤΑΞΕΙ``: Qr ≤ επιτρεπόμενη Qr.
-* ``ΑΝΕΠΑΡΚΗΣ`` (σφάλμα): Qr > επιτρεπόμενη Qr.
+* ``ΑΝΕΠΑΡΚΗΣ`` (σφάλμα): Qr > επιτρεπόμενη Qr (και όταν η Qr ξεπερνά κάθε τιμή του πίνακα).
+* ``ΣΦΑΛΜΑ ΔΙΑΤΟΜΗΣ`` (σφάλμα): κοίλο προφίλ με ΕΔ ≤ 0 (πάχος τοιχώματος ≥ ακτίνα).
 * ``ΧΩΡΙΣ ΔΕΔΟΜΕΝΑ``: λείπει ή δεν ισχύει F / ψ / κλίση, ή η σχάρα δεν καταλήγει σε υδρορροή· καμία τιμή δεν μαντεύεται.
 * ``ΕΚΤΟΣ ΠΙΝΑΚΑ 19``: η υδρορροή δεν έχει κυκλικό προφίλ (π.χ. ορθογωνική b×h, που δεν μετατρέπεται σε «ισοδύναμη
-  ΕΔ») ή η ΕΔ είναι μικρότερη από 50 mm ή η Qr ξεπερνά τον πίνακα· πάει για απόφαση του Γιώργου.
+  ΕΔ») ή η ΕΔ είναι μικρότερη από 50 mm· πάει για απόφαση του Γιώργου.
 """
 
 from __future__ import annotations
@@ -35,6 +37,7 @@ import ifcopenshell.util.element
 import ifcopenshell.util.unit
 
 from ..moufes.totee import qr_l_s, totee, vrochoptosi_l_s_ha
+from .diorthosi import kykliko_profil
 from .elegxos import elegxos as _elegxos_ydrorroon
 
 PROSARMOGEAS = "pagonis_bim.ydrorroes.eparkeia_sxaron 1.0"
@@ -43,6 +46,7 @@ ARXEIO_MD = "sxares_eparkeia.md"
 PSET = "Pagonis_Sxara"
 KLISEIS = {"1:50": "1:50", "1:66,7": "1:66.7", "1:66.7": "1:66.7", "1:100": "1:100"}
 ANEPARKHS = "ΑΝΕΠΑΡΚΗΣ"
+SFALMA_DIATOMIS = "ΣΦΑΛΜΑ ΔΙΑΤΟΜΗΣ"
 _APAGOREYMENOS_FAKELOS = "public"
 
 
@@ -60,15 +64,24 @@ def _arithmos(x: Any) -> float | None:
 
 
 def _diametros_mm(f: Any, e: Any) -> float | None:
-    """Διάμετρος κυκλικού προφίλ (mm) αν το στοιχείο είναι εξώθηση ``IfcCircleProfileDef``, αλλιώς ``None``."""
-    if e.Representation is None:
+    """ΕΔ (mm) αν το στοιχείο είναι εξώθηση κυκλικού προφίλ, αλλιώς ``None`` (#379).
+
+    ``IfcCircleProfileDef``: ΕΔ = 2·Radius. ``IfcCircleHollowProfileDef``: ΕΔ = 2·(Radius − WallThickness)·
+    ``ValueError`` όταν ΕΔ ≤ 0."""
+    profil = kykliko_profil(e)
+    if profil is None:
         return None
     klimaka = float(ifcopenshell.util.unit.calculate_unit_scale(f)) * 1000.0
-    for r in e.Representation.Representations:
-        for it in r.Items:
-            if it.is_a("IfcExtrudedAreaSolid") and it.SweptArea.is_a("IfcCircleProfileDef"):
-                return round(2.0 * float(it.SweptArea.Radius) * klimaka, 3)
-    return None
+    aktina = float(profil.Radius)
+    if profil.is_a("IfcCircleHollowProfileDef"):
+        aktina -= float(profil.WallThickness)
+    ed = round(2.0 * aktina * klimaka, 3)
+    if ed <= 0:
+        raise ValueError(
+            f"ΕΔ {ed:g} mm ≤ 0: πάχος τοιχώματος {float(profil.WallThickness) * klimaka:g} mm ≥ ακτίνα "
+            f"{float(profil.Radius) * klimaka:g} mm"
+        )
+    return ed
 
 
 def _grammi(f: Any, s: Any, d: dict[str, Any], stoixeia: dict[str, Any]) -> dict[str, Any]:
@@ -109,7 +122,12 @@ def _grammi(f: Any, s: Any, d: dict[str, Any], stoixeia: dict[str, Any]) -> dict
         return grammi
     gid = d["diadromi"][-1]
     grammi["ydrorroi"] = gid
-    ed = _diametros_mm(f, stoixeia[gid])
+    try:
+        ed = _diametros_mm(f, stoixeia[gid])
+    except ValueError as ex:
+        grammi["katastasi"] = SFALMA_DIATOMIS
+        grammi["aitia"] = f"κοίλο κυκλικό προφίλ χωρίς ΕΔ: {ex}"
+        return grammi
     grammi["ed_mm"] = ed
     if ed is None:
         grammi["katastasi"] = "ΕΚΤΟΣ ΠΙΝΑΚΑ 19"
@@ -166,6 +184,7 @@ def eparkeia(ifc: Path, anatheorisi: str | None = None) -> Apotelesma:
             "sxares": len(grammes),
             "ana_katastasi": dict(sorted(ana.items())),
             "aneparkeis": ana.get(ANEPARKHS, 0),
+            "sfalmata": ana.get(SFALMA_DIATOMIS, 0),
             "ekkremoun": ana.get("ΧΩΡΙΣ ΔΕΔΟΜΕΝΑ", 0) + ana.get("ΕΚΤΟΣ ΠΙΝΑΚΑ 19", 0),
         },
     }
@@ -180,8 +199,8 @@ def md_bytes(a: Apotelesma) -> bytes:
         "",
         f"Πηγή: `{p['arxeio']}` · sha256 `{p['sha256']}` · αναθεώρηση {p['anatheorisi'] or '—'}",
         "",
-        f"Σχάρες {s['sxares']} · ανεπαρκείς {s['aneparkeis']} · εκκρεμούν (χωρίς δεδομένα / εκτός πίνακα) "
-        f"{s['ekkremoun']}",
+        f"Σχάρες {s['sxares']} · ανεπαρκείς {s['aneparkeis']} · σφάλματα διατομής {s['sfalmata']} · "
+        f"εκκρεμούν (χωρίς δεδομένα / εκτός πίνακα) {s['ekkremoun']}",
         "",
         "| Σχάρα | Όροφος | F m² | ψ | Κλίση | ΕΔ mm | Qr l/s | Επιτρ. Qr l/s | Κατάσταση | Αιτία |",
         "|---|---|---:|---:|---|---:|---:|---:|---|---|",

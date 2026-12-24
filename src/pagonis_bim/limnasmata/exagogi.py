@@ -11,7 +11,9 @@
 Όριο: στηθαία που είναι ξεχωριστά στοιχεία δεν φαίνονται από το στοιχείο της πλάκας (ελεύθερη ακμή).
 «Εκτεθειμένο» (σχήμα 3): `IsExternal = TRUE`, ή, όταν το μοντέλο δεν έχει καθόλου IsExternal (ή με «ouranos»),
 τα πάνω τρίγωνα που βρέχονται έστω και εν μέρει (`ouranos.py`, δείγματα ≤ 0,25 μ.), μαζί με τα μη πάνω τρίγωνα
-του στοιχείου. Η άκρη προς εντελώς σκεπασμένο τρίγωνο λογίζεται ελεύθερη· η σκίαση ανά στοιχείο γράφεται στο «skiasi».
+του στοιχείου. Σκεπασμένο τρίγωνο ανοιχτό προς τα έξω (σκεπαστός εξώστης) μένει (πλάγια βροχή, σχήμα 4)· η πέργκολα
+δεν σκεπάζει (απόφαση 21/12/2026, #88). Η άκρη προς εντελώς σκεπασμένο και κλειστό τρίγωνο λογίζεται ελεύθερη· η σκίαση
+ανά στοιχείο γράφεται στο «skiasi».
 Ίδιο IFC ⇒ ίδια bytes (σταθερή σειρά, καμία ώρα εκτέλεσης).
 """
 
@@ -37,9 +39,10 @@ from jsonschema import Draft202012Validator
 
 from ..plegma import plegmata as plegmata_ifc
 from ..plegma import trigona as trigona_ifc
+from .ouranos import PLAGIA_APOSTASI_M, PLAGIA_KATEYTHYNSEIS, PLAGIA_VIMA_M, PLAGIA_YPSOS_M
 
-EKDOSI_SXHMATOS = 3
-PROSARMOGEAS = "pagonis_bim.limnasmata 3.0"
+EKDOSI_SXHMATOS = 4
+PROSARMOGEAS = "pagonis_bim.limnasmata 4.0"
 ARXEIO = "limnasmata.json"
 SXHMA = "limnasmata.schema.json"
 ANOXI_KLISIS_PCT = 1e-6  # ανοχή κινητής υποδιαστολής: κλίση ακριβώς στο όριο (π.χ. 2,0 %) δεν είναι εύρημα
@@ -67,6 +70,13 @@ YPERX_APOSTASI = 0.40  # και ως 0,40 m έξω από αυτήν σε κάτ
 PORTA_APOSTASI = 0.30  # τρίγωνα ως 0,30 m από την πόρτα (κάτοψη) πρέπει να κατηφορίζουν μακριά της
 PORTA_KATO = 0.05  # κατώφλι από 5 εκ. κάτω ως 30 εκ. πάνω από την επιφάνεια = η πόρτα βγαίνει σε αυτήν
 PORTA_PANO = 0.30
+# ΛΙΜ-01 (#88, απόφαση Γιώργου 21/12/2026): σκεπαστοί εξώστες αυτόματα από τη γεωμετρία (πλάγια βροχή, `ouranos.py`)·
+# η πέργκολα είναι μερική κάλυψη: δεν σταματά τη βροχή, άρα δεν σκεπάζει. Αναγνώριση από Name / ObjectType / τύπο.
+PERGOLA_LEXEIS = ("ΠΕΡΓΚΟΛ", "PERGOL")  # χωρίς πηγή: τμήμα λέξης, χωρίς τόνους, κεφαλαία
+PIGI_PLAGIAS = (
+    "Απόφαση Γιώργου 21/12/2026 (#88): σκεπαστοί εξώστες αυτόματα από τη γεωμετρία· πέργκολα = μερική κάλυψη· "
+    "ύψος, απόσταση και κατευθύνσεις των ακτίνων χωρίς πηγή"
+)
 _KENA: dict[str, Any] = {"plithos_sxaron": None, "plithos_yperxeiliston": None, "porta": None, "ypsos_mm": None}
 Trigono = tuple[tuple[float, float, float], tuple[float, float, float], tuple[float, float, float]]
 
@@ -480,18 +490,63 @@ def _oxi_empodio(e: Any) -> bool:
     return bool(e.is_a("IfcFurnishingElement") or e.is_a("IfcGeographicElement") or e.is_a("IfcVirtualElement"))
 
 
-def _ouranos(f: Any, stoixeia: list[Any]) -> tuple[list[Any], dict[int, list[Trigono]], float, list[dict[str, Any]]]:
+def _xoris_tonous(keimeno: str) -> str:
+    kefalaia = unicodedata.normalize("NFD", keimeno.strip().upper())
+    return "".join(c for c in kefalaia if not unicodedata.combining(c))
+
+
+def einai_pergola(e: Any, lexeis: tuple[str, ...] = PERGOLA_LEXEIS) -> bool:
+    """Πέργκολα: Name, ObjectType ή όνομα τύπου περιέχει μία από τις `lexeis` (χωρίς τόνους, κεφαλαία)."""
+    typos = uel.get_type(e)
+    keimena = [getattr(e, "Name", None), getattr(e, "ObjectType", None), getattr(typos, "Name", None)]
+    oles = " ".join(_xoris_tonous(str(k)) for k in keimena if k)
+    return any(_xoris_tonous(lx) in oles for lx in lexeis if lx.strip())
+
+
+@dataclass(frozen=True)
+class Plagia:
+    """Παράμετροι για τους σκεπαστούς εξώστες (πλάγια βροχή) και την πέργκολα."""
+
+    energo: bool = True
+    ypsos_m: float = PLAGIA_YPSOS_M
+    apostasi_m: float = PLAGIA_APOSTASI_M
+    kateythynseis: int = PLAGIA_KATEYTHYNSEIS
+    vima_m: float = PLAGIA_VIMA_M
+    pergola_lexeis: tuple[str, ...] = PERGOLA_LEXEIS
+
+    def parametroi(self) -> dict[str, Any]:
+        return {
+            "plagia": self.energo,
+            "plagia_ypsos_m": self.ypsos_m,
+            "plagia_apostasi_m": self.apostasi_m,
+            "plagia_kateythynseis": self.kateythynseis,
+            "plagia_vima_m": self.vima_m,
+            "pergola_lexeis": list(self.pergola_lexeis),
+            "pigi_plagias": PIGI_PLAGIAS,
+        }
+
+
+def _ouranos(
+    f: Any, stoixeia: list[Any], plagia: Plagia | None = None, anafores: list[str] | None = None
+) -> tuple[list[Any], dict[int, list[Trigono]], float, list[dict[str, Any]]]:
     """«ouranos»: (στοιχεία με βρεγμένη πάνω επιφάνεια, τρίγωνα προς ανάλυση ανά id, βρεγμένα m², σκίαση ανά στοιχείο).
 
-    Σκιάζουν όλα εκτός από έπιπλα / γεωγραφικά (`_oxi_empodio`)· ελέγχονται όλα εκτός από κάγκελα και δίκτυα
-    (`_oxi_epifaneia`). Στην ανάλυση μένει κάθε πάνω τρίγωνο που βρέχεται έστω και εν μέρει· τα εντελώς σκεπασμένα
-    βγαίνουν, και η άκρη τους λογίζεται ελεύθερη (ερώτηση 4 στο #88)· γι' αυτό γράφεται η σκίαση ανά στοιχείο."""
+    Σκιάζουν όλα εκτός από έπιπλα / γεωγραφικά (`_oxi_empodio`) και πέργκολες (μερική κάλυψη, #88)· ελέγχονται όλα
+    εκτός από κάγκελα και δίκτυα (`_oxi_epifaneia`). Στην ανάλυση μένει κάθε πάνω τρίγωνο που βρέχεται έστω και εν
+    μέρει, από πάνω ή (με `plagia.energo`) πλάγια όταν είναι σκεπασμένο αλλά ανοιχτό προς τα έξω (σκεπαστός εξώστης,
+    ημιυπαίθριος)· τα εντελώς σκεπασμένα και κλειστά βγαίνουν, και η άκρη τους λογίζεται ελεύθερη (ερώτηση 4 στο
+    #88)· γι' αυτό γράφεται η σκίαση ανά στοιχείο."""
     import numpy as np
 
-    from .ouranos import vrexomeno_klasma
+    from .ouranos import etoimasia, plagio_klasma, vrexomeno_klasma
 
+    plagia = plagia or Plagia()
     pl = plegmata_ifc(f, [e for e in stoixeia if not _oxi_empodio(e)])
     tri = {k: v[t] for k, (v, t) in pl.items()}
+    pergoles = {e.id() for e in stoixeia if e.id() in tri and einai_pergola(e, plagia.pergola_lexeis)}
+    empodia = {k: v for k, v in tri.items() if k not in pergoles}
+    if pergoles and anafores is not None:
+        anafores.append(f"LIM-PERGOLA: {len(pergoles)} στοιχεία πέργκολας δεν σκεπάζουν (μερική κάλυψη, #88)")
     cos_orio = math.cos(math.radians(ORIO_GONIAS))
     ypopsifia: dict[int, Any] = {}
     for e in stoixeia:
@@ -504,7 +559,8 @@ def _ouranos(f: Any, stoixeia: list[Any]) -> tuple[list[Any], dict[int, list[Tri
         pano = np.flatnonzero((m > 1e-12) & (n[:, 2] >= cos_orio * np.where(m > 1e-12, m, 1.0)))
         if len(pano):
             ypopsifia[k] = (t, pano)
-    klasmata = vrexomeno_klasma(tri, ypopsifia)
+    em = etoimasia(empodia)  # τα δέντρα των εμποδίων μία φορά για όλα τα στοιχεία (#362)
+    klasmata = vrexomeno_klasma(em, ypopsifia)
     epilegmena: list[Any] = []
     analysi: dict[int, list[Trigono]] = {}
     skiasi: list[dict[str, Any]] = []
@@ -517,11 +573,18 @@ def _ouranos(f: Any, stoixeia: list[Any]) -> tuple[list[Any], dict[int, list[Tri
         kl = klasmata[k]
         emv = np.linalg.norm(np.cross(t[pano, 1] - t[pano, 0], t[pano, 2] - t[pano, 0]), axis=1) / 2
         vrexei = float((kl * emv).sum())
-        if vrexei < ELAXISTO_EKTETHIMENO_M2:
+        skepasta = kl <= 0.0
+        pk = np.zeros(len(pano))
+        if plagia.energo and skepasta.any():
+            pk[skepasta] = plagio_klasma(
+                em, t[pano[skepasta]], plagia.ypsos_m, plagia.apostasi_m, plagia.kateythynseis, plagia.vima_m
+            )
+        plagio = float((pk * emv).sum())
+        if vrexei + plagio < ELAXISTO_EKTETHIMENO_M2:
             continue
-        synolo += vrexei
+        synolo += vrexei + plagio
         krata = np.ones(len(t), dtype=bool)
-        krata[pano[kl <= 0.0]] = False
+        krata[pano[skepasta & (pk <= 0.0)]] = False
         epilegmena.append(e)
         analysi[k] = [tuple(tuple(float(c) for c in q) for q in tr) for tr in t[krata]]  # type: ignore[misc]
         skiasi.append(
@@ -533,7 +596,9 @@ def _ouranos(f: Any, stoixeia: list[Any]) -> tuple[list[Any], dict[int, list[Tri
                 "skiasmeno_m2": round(float(((1 - kl) * emv).sum()), 3) + 0.0,
                 "trigona_pano": len(pano),
                 "trigona_merikos": int(((kl > 0) & (kl < 1)).sum()),
-                "trigona_skiasmena": int((kl <= 0).sum()),
+                "trigona_skiasmena": int(skepasta.sum()),
+                "plagia_m2": round(plagio, 3) + 0.0,
+                "trigona_plagia": int((pk > 0).sum()),
             }
         )
     skiasi.sort(key=lambda x: x["global_id"])
@@ -545,11 +610,16 @@ def exagogi(
     anatheorisi: str | None = None,
     elaxisti_klisi_pct: float = ELAXISTI_KLISI_PCT,
     ektethimena: str = "auto",
+    plagia: Plagia | None = None,
 ) -> Apotelesma:
     """Διαβάζει το IFC και ετοιμάζει το αποτέλεσμα. Τίποτα δεν γράφεται εδώ.
 
     `ektethimena`: «isexternal» (IsExternal = TRUE), «ouranos» (τρίγωνα που βλέπουν τον ουρανό) ή «auto»
-    (IsExternal όταν το μοντέλο το έχει σε κάποιο στοιχείο, αλλιώς ουρανός)."""
+    (IsExternal όταν το μοντέλο το έχει σε κάποιο στοιχείο, αλλιώς ουρανός). `plagia`: σκεπαστοί εξώστες
+    (πλάγια βροχή) και πέργκολα στον «ouranos» (απόφαση 21/12/2026, #88)."""
+    plagia = plagia or Plagia()
+    if plagia.ypsos_m < 0 or plagia.apostasi_m <= 0 or plagia.kateythynseis < 1:
+        raise ValueError("πλάγια βροχή: ύψος ≥ 0, απόσταση > 0, κατευθύνσεις ≥ 1")
     if ektethimena not in TROPOI_EKTETHIMENON:
         raise ValueError(f"άγνωστος τρόπος εκτεθειμένων: {ektethimena} (ένα από {', '.join(TROPOI_EKTETHIMENON)})")
     ifc = Path(ifc)
@@ -577,11 +647,17 @@ def exagogi(
     if tropos == "auto":
         tropos = "isexternal" if xoris < len(stoixeia) else "ouranos"
     if tropos == "ouranos":
-        epilegmena, trig, vrexei, skiasi = _ouranos(f, stoixeia)
+        epilegmena, trig, vrexei, skiasi = _ouranos(f, stoixeia, plagia, anafores)
         anafores.append(
             f"LIM-OURANOS: εκτεθειμένα = πάνω τρίγωνα που βλέπουν τον ουρανό ({len(epilegmena)} στοιχεία, "
             f"{vrexei:.1f} m²)· το IsExternal δεν χρησιμοποιήθηκε"
         )
+        plagia_m2 = sum(x["plagia_m2"] for x in skiasi)
+        if plagia_m2 > 0:
+            anafores.append(
+                f"LIM-SKEPASTA: {sum(1 for x in skiasi if x['plagia_m2'] > 0)} στοιχεία με σκεπασμένη αλλά ανοιχτή "
+                f"επιφάνεια ({plagia_m2:.1f} m², πλάγια βροχή) ελέγχονται κι αυτά"
+            )
     else:
         if xoris:
             anafores.append(f"LIM-XORIS-ISEXTERNAL: {xoris} στοιχεία χωρίς IsExternal δεν ελέγχθηκαν")
@@ -628,6 +704,7 @@ def exagogi(
             "pigi_apoxeteusis": PIGI_APOXETEUSIS,
             "porta_apostasi_m": PORTA_APOSTASI,
             "ektethimena": tropos,
+            **plagia.parametroi(),
         },
         "elegxthikan": elegxthikan,
         "evrimata": evrimata,

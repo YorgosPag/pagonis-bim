@@ -108,3 +108,53 @@ def test_diafores_apo_nok_grafeiou(katopseis: dict[int, Path]) -> None:
     assert [(d.dwg, d.montelo) for d in imi] == [(sygkrisi._imiyp_keimeno(nd.imiypaithrioi[0]), "δεν υπάρχει")]
     assert len(sygkrisi._erker(1, nd, nm)) == 1
     assert sygkrisi._imiypaithrioi(1, nd, nd) == [] and sygkrisi._erker(1, nd, nd) == []
+
+
+def _montelo(katopseis: dict[int, Path], params: dict[str, Any]) -> dict[int, list[float]]:
+    """Η εκδοχή «μοντέλο» με κενό αποτύπωμα μοντέλου στον 1ο: εμβαδά μικτού ανά όροφο."""
+    from shapely.geometry import Polygon
+
+    with nok_grafeiou.parametroi(params):
+        dxf = {f: nok_grafeiou.load_dwg(p) for f, p in katopseis.items()}
+        mp = {1: {"G": [], "O": [], "COL": [], "SOLID": Polygon()}}
+        F = nok_grafeiou.analyse(dxf, {"Α": "model", "Β": "none"}, mp, {})
+    return {f: sorted(round(g.area, 2) for g in D["G"]) for f, D in F.items()}
+
+
+def test_onoma_ktiriou_einai_parametros(katopseis: dict[int, Path]) -> None:
+    """#366 εύρημα 8: το κτίριο του μοντέλου είναι το `MODEL_BLD`, όχι το γράμμα «Α» μέσα στον κώδικα· η μετονομασία
+    των κτιρίων δεν αλλάζει το αποτέλεσμα."""
+    proepilogi = _montelo(katopseis, {})
+    assert proepilogi == {1: [], 2: [102.4]}  # 1ος από το (κενό) μοντέλο, 2ος από το DXF
+    assert _montelo(katopseis, {"KTIRIA": ["Χ"], "MODEL_BLD": "Χ"}) == proepilogi
+    dyo = {"ARMOS_X": 100.0, "KTIRIA": ["Χ", "Ψ"], "MODEL_BLD": "Χ"}
+    assert _montelo(katopseis, dyo) == proepilogi  # όλα αριστερά του αρμού = κτίριο Χ
+
+
+def test_model_bld_ektos_ktirion(katopseis: dict[int, Path]) -> None:
+    with pytest.raises(ValueError, match="MODEL_BLD"):
+        _montelo(katopseis, {"KTIRIA": ["Χ"], "MODEL_BLD": "Α"})
+
+
+def test_sfalmata_den_kryvontai() -> None:
+    """#366 εύρημα 8: μόνο το αναμενόμενο σφάλμα επιστρέφει την είσοδο αμετάβλητη· κάθε άλλο δεν κρύβεται."""
+    from shapely.errors import GEOSException
+
+    assert nok_grafeiou.fixt("Ά") == "Ά"  # δεν κωδικοποιείται σε latin-1 ⇒ μένει ως έχει
+    assert nok_grafeiou.fixt("Ά".encode("cp1253").decode("latin-1")) == "Ά"  # cp1253 ως latin-1 ⇒ διορθώνεται
+    with pytest.raises(AttributeError):
+        nok_grafeiou.fixt(None)
+
+    class Geom:
+        is_empty = False
+
+        def __init__(self, sfalma: Exception) -> None:
+            self.sfalma = sfalma
+
+        def buffer(self, *a: Any, **k: Any) -> Any:
+            raise self.sfalma
+
+    g = Geom(GEOSException("x"))
+    assert nok_grafeiou.xwris_kerajes(g) is g
+    with pytest.raises(TypeError):
+        nok_grafeiou.xwris_kerajes(Geom(TypeError("x")))

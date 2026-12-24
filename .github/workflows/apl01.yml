@@ -1,7 +1,7 @@
 # ΑΠΛ-01 (#214): μέτρηση της απλοποίησης του GLB (meshoptimizer) σε καμπύλη επιφάνεια. Χωριστή από τους «Έλεγχοι PR»:
 # το meshoptimizer δεν είναι εξάρτηση του πακέτου και τοπικά δεν εγκαθίσταται (Python 3.13 στα Windows: χωρίς wheel).
 # Εδώ χτίζεται από το sdist του PyPI με το gcc του ubuntu-latest. Έκδοση καρφωμένη και hash στο ci/apl01-*.txt.
-# Μόνο ανάγνωση, κανένα μυστικό, κανένα pull_request_target. Τρέχει μόνο τα τεστ του #214.
+# Μόνο ανάγνωση, κανένα μυστικό, κανένα pull_request_target. Τρέχει μόνο τα τεστ του #214, του #105 (3D-ΚΟΥΦ-02) του #84 (3D-ΟΠΗ-01) και του #107 (3D-ΕΠΙΚ-01).
 name: ΑΠΛ-01 απλοποίηση
 
 on:
@@ -10,6 +10,10 @@ on:
       - "vendor/claude_bim/montelo_3d_glb.py"
       - "src/pagonis_bim/apoklisi/**"
       - "tests/test_apl01_*.py"
+      - "tests/test_opi01_kleidoma.py"
+      - "tests/test_epik01_kelyfos.py"
+      - "src/pagonis_bim/akmes/**"
+      - "src/pagonis_bim/opseis/geometria.py"
       - "ci/apl01-*.txt"
       - ".github/workflows/apl01.yml"
   workflow_dispatch:
@@ -47,6 +51,6 @@ jobs:
       - name: Τεστ ΑΠΛ-01 (πρέπει να τρέξουν, όχι να παραλειφθούν)
         shell: bash
         run: |
-          python -m pytest tests/test_apl01_aplopoiisi.py -v -s -rs 2>&1 | tee apl01.log
-          grep -q "10 passed" apl01.log
-          { echo '```'; grep "ΑΠΛ-01" apl01.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          python -m pytest tests/test_apl01_aplopoiisi.py tests/test_apl01_kouf02.py tests/test_opi01_kleidoma.py tests/test_epik01_kelyfos.py -v -s -rs 2>&1 | tee apl01.log
+          grep -q "28 passed" apl01.log
+          { echo '```'; grep "ΑΠΛ-01\|ΚΟΥΦ-02\|ΟΠΗ-01\|ΕΠΙΚ-01" apl01.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

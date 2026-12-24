@@ -27,6 +27,12 @@ def parser(sub: Any) -> argparse.ArgumentParser:
     p.add_argument(
         "--epikalypsi-m", type=float, default=0.040, help="ελάχιστη επικάλυψη οπλισμού σε μ. (προεπιλογή 0,040)"
     )
+    p.add_argument(
+        "--anoxi-sygkrousis-m",
+        type=float,
+        default=0.001,
+        help="επικάλυψη θήκης / δοκαριού που δεν μετρά ως σύγκρουση, σε μ. (προεπιλογή 0,001, χωρίς πηγή)",
+    )
     p.add_argument("--force", action="store_true", help="αντικατάσταση αρχείων που υπάρχουν ήδη στον φάκελο")
     return p
 
@@ -44,7 +50,7 @@ def trexe(a: argparse.Namespace) -> int:
         yparxoun = [e for e in exodoi if e.exists()]
         if yparxoun and not a.force:
             raise ValueError(f"υπάρχει ήδη {yparxoun[0]} (--force για αντικατάσταση)")
-        apotelesma = x.exagogi(Path(a.ifc), a.anatheorisi, a.epikalypsi_m)
+        apotelesma = x.exagogi(Path(a.ifc), a.anatheorisi, a.epikalypsi_m, a.anoxi_sygkrousis_m)
         grammena = x.grapse(apotelesma, fakelos)
     except (OSError, ValueError, RuntimeError, ifcopenshell.Error) as e:  # όχι IFC ⇒ 2, όχι traceback
         print(f"✗ {ONOMA}: {e}", file=sys.stderr)

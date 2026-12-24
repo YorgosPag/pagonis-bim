@@ -55,6 +55,11 @@ IFC 4.3. Το IFC εισόδου μόνο διαβάζεται (Κ-099: η αλ�
   - κούφωμα με πολλά φύλλα: στα `IfcPlate` (τζάμια) κάθε φύλλου, που βρίσκονται κατά μήκος του τοίχου με ανοχή
     `anoxi_fyllou`. Φύλλο χωρίς `IfcPlate` δεν παίρνει Pset και η αναφορά γράφει τον λόγο.
   - Τιμή που υπάρχει ήδη δεν αντικαθίσταται.
+  - Χέρι παραθύρου (`SIDEHUNGLEFTHAND` / `SIDEHUNGRIGHTHAND`): το IfcWindowPanelOperationEnum το ορίζει όπως φαίνεται
+    **από μέσα**, ενώ το DIN 107 όπως φαίνεται από την πλευρά προς την οποία ανοίγει το φύλλο. Σε φύλλο που ανοίγει
+    προς τα μέσα τα δύο συμπίπτουν (DIN «links» = `SIDEHUNGLEFTHAND`)· σε φύλλο που ανοίγει **προς τα έξω**
+    (`fora_exoterikon` = `exo` ή εξαίρεση) το χέρι αντιστρέφεται (DIN «links» = `SIDEHUNGRIGHTHAND`). Έτσι το χέρι
+    μένει ίδιο για το ίδιο κούφωμα, όποια φορά κι αν επιλεγεί.
   - Τα `PanelOperation`, `PanelPosition` (πόρτα) και `OperationType`, `PanelPosition` (παράθυρο) είναι
     `P_ENUMERATEDVALUE` στο πρότυπο IFC 4.3, άρα γράφονται ως `IfcPropertyEnumeratedValue` (έλεγχος PSE001 του
     buildingSMART). Το `PanelWidth` είναι `IfcPropertySingleValue`. Γράφονται με το `pset.edit_pset`· το Pset και η

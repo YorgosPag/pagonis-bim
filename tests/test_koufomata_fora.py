@@ -8,6 +8,7 @@ from typing import Any
 
 import ifcopenshell
 import ifcopenshell.geom
+import ifcopenshell.guid
 import ifcopenshell.util.element as uel
 import ifcopenshell.util.placement as upl
 import numpy as np
@@ -33,6 +34,7 @@ def _ergo(
     sk: float = 1.0,
     xoroi: bool = True,
     onoma: str = "m.ifc",
+    plagio: bool = False,
 ) -> Path:
     """Τοίχος κατά x, δίφυλλη μπαλκονόπορτα με χερούλια / μεντεσέδες προς `xeroulia`·y, ανακλινόμενο παράθυρο,
     εσωτερική πόρτα (χερούλι προς +y) σε δεύτερο τοίχο. Το σαλόνι είναι προς `mesa_pros`·y. `sk` = μονάδα (1000: mm)."""
@@ -64,6 +66,12 @@ def _ergo(
     m.stoixeio("IfcMember", "ΑΝΟΙΓΟΜΕΝΟ_ΦΥΛΛΟ_1", _k(sk, (7.0, 0.05, 1.0, 8.0, 0.15, 2.2)), gonios=w)
     m.stoixeio("IfcDiscreteAccessory", "ΜΕΝΤΕΣΕΣ_Α", _k(sk, (7.1, 0.15, 1.0, 7.15, 0.18, 1.05)), gonios=w)
     m.stoixeio("IfcDiscreteAccessory", "ΜΕΝΤΕΣΕΣ_Β", _k(sk, (7.85, 0.15, 1.0, 7.9, 0.18, 1.05)), gonios=w)
+    if plagio:  # ανοιγόμενο παράθυρο με μεντεσέδες στο άκρο x = 1.0 και χερούλι στο x = 1.9
+        w = m.stoixeio("IfcWindow", "ΠΑΡΑΘΥΡΟ_Π", _k(sk, (0.96, 0, 1.0, 1.0, 0.2, 2.2), (2.0, 0, 1.0, 2.04, 0.2, 2.2)))
+        m.stoixeio("IfcMember", "ΑΝΟΙΓΟΜΕΝΟ_ΦΥΛΛΟ_1", _k(sk, (1.0, 0.05, 1.0, 2.0, 0.15, 2.2)), gonios=w)
+        m.stoixeio("IfcDiscreteAccessory", "ΜΕΝΤΕΣΕΣ_Π1", _k(sk, (1.0, y0, 1.2, 1.03, y1, 1.3)), gonios=w)
+        m.stoixeio("IfcDiscreteAccessory", "ΜΕΝΤΕΣΕΣ_Π2", _k(sk, (1.0, y0, 1.9, 1.03, y1, 2.0)), gonios=w)
+        m.stoixeio("IfcDiscreteAccessory", "ΧΕΡΟΥΛΙ_ΠΑΡ", _k(sk, (1.9, y0, 1.5, 1.95, y1, 1.6)), gonios=w)
     # δεύτερος τοίχος (εσωτερικός, σαλόνι ↔ υπνοδωμάτιο): πόρτα με χερούλι προς +y
     m.stoixeio("IfcWall", "ΤΟΙΧΟΣ_ΕΣΩ", _k(sk, (0, 5.0, 0, 10, 5.2, 3)))
     p = m.stoixeio("IfcDoor", "ΠΟΡΤΑ_ΕΣΩ", _k(sk, (1.96, 5.0, 0, 2.0, 5.2, 2.1), (2.84, 5.0, 0, 2.88, 5.2, 2.1)))
@@ -300,3 +308,34 @@ def test_stripsimo_2d_anaparastasi(tmp_path: Path) -> None:
     assert telestes["FootPrint"].is_a("IfcCartesianTransformationOperator2D")
     assert len(telestes["FootPrint"].LocalOrigin.Coordinates) == 2
     assert telestes["Body"].is_a("IfcCartesianTransformationOperator3D")
+
+
+@pytest.mark.parametrize(("mesa_pros", "xeri"), [(1, "SIDEHUNGRIGHTHAND"), (-1, "SIDEHUNGLEFTHAND")])
+def test_xeri_parathyrou_apo_mesa(tmp_path: Path, mesa_pros: int, xeri: str) -> None:
+    """Το χέρι του IfcWindowPanelOperationEnum φαίνεται από μέσα: ίδιο είτε το φύλλο ανοίγει μέσα είτε έξω
+    (DIN «links» προς τα έξω = SIDEHUNGRIGHTHAND)."""
+    ifc = _ergo(tmp_path, plagio=True, mesa_pros=mesa_pros)
+    for fe in ("mesa", "exo"):
+        g = _ana_onoma(efarmose(ifc, tmp_path / f"{fe}.ifc", Rythmiseis(fora_exoterikon=fe)))["ΠΑΡΑΘΥΡΟ_Π"]
+        assert g["fora"] == [0.0, mesa_pros * (1.0 if fe == "mesa" else -1.0), 0.0]
+        assert [x["leitourgia"] for x in g["fylla"]] == [xeri]
+        f = ifcopenshell.open(str(tmp_path / f"{fe}.ifc"))
+        w = next(x for x in f.by_type("IfcWindow") if x.Name == "ΠΑΡΑΘΥΡΟ_Π")
+        assert uel.get_psets(w)["Pset_WindowPanelProperties"]["OperationType"] == [xeri]
+
+
+def test_paidi_xoris_localplacement(tmp_path: Path) -> None:
+    """Παιδί του κουφώματος με άλλο IfcObjectPlacement (εδώ IfcGridPlacement, IFC4X3): δεν στρέφεται, γράφεται."""
+    ifc = _ergo(tmp_path, mesa_pros=-1, xeroulia=-1)
+    f = ifcopenshell.open(str(ifc))
+    d = next(x for x in f.by_type("IfcDoor") if x.Name == "ΜΠΑΛΚΟΝΟΠΟΡΤΑ")
+    gp = f.create_entity("IfcGridPlacement", PlacementRelTo=d.ObjectPlacement)
+    paidi = f.create_entity(
+        "IfcDiscreteAccessory", GlobalId=ifcopenshell.guid.new(), Name="ΠΑΙΔΙ_GRID", ObjectPlacement=gp
+    )
+    f.write(str(ifc))
+    g = _ana_onoma(efarmose(ifc, tmp_path / "n.ifc"))["ΜΠΑΛΚΟΝΟΠΟΡΤΑ"]
+    assert g["strofi"] is True
+    assert g["paraleipseis"] == [
+        {"gid": paidi.GlobalId, "logos": "παιδί με IfcGridPlacement αντί για IfcLocalPlacement: δεν στράφηκε"}
+    ]

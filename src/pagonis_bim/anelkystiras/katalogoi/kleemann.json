@@ -1,0 +1,983 @@
+{
+ "schema": "anelkystiras-katalogos/1",
+ "kataskevastis": "KLEEMANN",
+ "pigis": {
+  "city300_2026_12": {
+   "url": "https://kleemannlifts.com/system/files/2026-12/products-city_300-en-202601211.pdf",
+   "url_simeiosi": "το όνομα αρχείου μοιάζει λάθος (…-202601211 αντί …-20261211 του City 100)· να διορθωθεί στην επαλήθευση",
+   "titlos": "KLEEMANN City 300 – planning data",
+   "imerominia": "2026-12",
+   "eidos": "katalogos-kataskevasti",
+   "sha256": null,
+   "epalithefsi": "den-egine",
+   "simeioseis": "ΔΕΝ ΕΧΕΙ ΕΠΑΛΗΘΕΥΤΕΙ: ούτε το URL ούτε οι τιμές έχουν ελεγχθεί με το PDF (το PDF δεν κατέβηκε, ο host δεν είναι στις εγκεκριμένες πηγές ΠΗΓ-01· sha256 null). Η επαλήθευση γίνεται πριν από τη φάση 2 του ΑΝΕΛ-01 (#348). Τιμές από την έρευνα ΑΝΕΛ-01."
+  },
+  "city100_2026_12": {
+   "url": "https://kleemannlifts.com/system/files/2026-12/products-city_100-en-20261211.pdf",
+   "titlos": "KLEEMANN City 100 – planning data",
+   "imerominia": "2026-12",
+   "eidos": "katalogos-kataskevasti",
+   "sha256": null,
+   "epalithefsi": "den-egine",
+   "simeioseis": "ΔΕΝ ΕΧΕΙ ΕΠΑΛΗΘΕΥΤΕΙ: ούτε το URL ούτε οι τιμές έχουν ελεγχθεί με το PDF (το PDF δεν κατέβηκε, ο host δεν είναι στις εγκεκριμένες πηγές ΠΗΓ-01· sha256 null). Η επαλήθευση γίνεται πριν από τη φάση 2 του ΑΝΕΛ-01 (#348). Τιμές από την έρευνα ΑΝΕΛ-01."
+  }
+ },
+ "oikogeneies": {
+  "city300": {
+   "onoma": "City 300",
+   "kinisi": "traction-MRL",
+   "portes_epitreptes": [
+    "2P-Side",
+    "2P-Central"
+   ],
+   "pigi": "city300_2026_12"
+  },
+  "city100": {
+   "onoma": "City 100",
+   "kinisi": "traction-MRL",
+   "portes_epitreptes": [
+    "2P-Side"
+   ],
+   "pigi": "city100_2026_12"
+  }
+ },
+ "typoi": [
+  {
+   "id": "kleemann.city300.320.800x1100.d650.f1250x1450",
+   "oikogeneia": "city300",
+   "fortio_kg": 320,
+   "atoma": 4,
+   "thalamos_mm": {
+    "W": 800,
+    "D": 1100,
+    "H": [
+     2100,
+     2200,
+     2300
+    ]
+   },
+   "porta": {
+    "typos": "2P-Side",
+    "anoigma_mm": 650,
+    "ypsos_mm": [
+     2000,
+     2100,
+     2200
+    ]
+   },
+   "freatio_mm": {
+    "W": 1250,
+    "D": 1450
+   },
+   "taxytites": [
+    {
+     "ms": 1.0,
+     "pit_min_mm": 900,
+     "headroom_min_mm": {
+      "2100": 3300,
+      "2200": 3400,
+      "2300": 3500
+     }
+    },
+    {
+     "ms": 1.6,
+     "pit_min_mm": 1030,
+     "headroom_min_mm": {
+      "2100": 3500,
+      "2200": 3600,
+      "2300": 3700
+     }
+    }
+   ],
+   "pigi": "city300_2026_12"
+  },
+  {
+   "id": "kleemann.city300.320.800x1100.d700.f1300x1450",
+   "oikogeneia": "city300",
+   "fortio_kg": 320,
+   "atoma": 4,
+   "thalamos_mm": {
+    "W": 800,
+    "D": 1100,
+    "H": [
+     2100,
+     2200,
+     2300
+    ]
+   },
+   "porta": {
+    "typos": "2P-Side",
+    "anoigma_mm": 700,
+    "ypsos_mm": [
+     2000,
+     2100,
+     2200
+    ]
+   },
+   "freatio_mm": {
+    "W": 1300,
+    "D": 1450
+   },
+   "taxytites": [
+    {
+     "ms": 1.0,
+     "pit_min_mm": 900,
+     "headroom_min_mm": {
+      "2100": 3300,
+      "2200": 3400,
+      "2300": 3500
+     }
+    },
+    {
+     "ms": 1.6,
+     "pit_min_mm": 1030,
+     "headroom_min_mm": {
+      "2100": 3500,
+      "2200": 3600,
+      "2300": 3700
+     }
+    }
+   ],
+   "pigi": "city300_2026_12"
+  },
+  {
+   "id": "kleemann.city300.400.800x1200.d650.f1250x1550",
+   "oikogeneia": "city300",
+   "fortio_kg": 400,
+   "atoma": 5,
+   "thalamos_mm": {
+    "W": 800,
+    "D": 1200,
+    "H": [
+     2100,
+     2200,
+     2300
+    ]
+   },
+   "porta": {
+    "typos": "2P-Side",
+    "anoigma_mm": 650,
+    "ypsos_mm": [
+     2000,
+     2100,
+     2200
+    ]
+   },
+   "freatio_mm": {
+    "W": 1250,
+    "D": 1550
+   },
+   "taxytites": [
+    {
+     "ms": 1.0,
+     "pit_min_mm": 900,
+     "headroom_min_mm": {
+      "2100": 3300,
+      "2200": 3400,
+      "2300": 3500
+     }
+    },
+    {
+     "ms": 1.6,
+     "pit_min_mm": 1030,
+     "headroom_min_mm": {
+      "2100": 3500,
+      "2200": 3600,
+      "2300": 3700
+     }
+    }
+   ],
+   "pigi": "city300_2026_12"
+  },
+  {
+   "id": "kleemann.city300.400.800x1200.d700.f1300x1550",
+   "oikogeneia": "city300",
+   "fortio_kg": 400,
+   "atoma": 5,
+   "thalamos_mm": {
+    "W": 800,
+    "D": 1200,
+    "H": [
+     2100,
+     2200,
+     2300
+    ]
+   },
+   "porta": {
+    "typos": "2P-Side",
+    "anoigma_mm": 700,
+    "ypsos_mm": [
+     2000,
+     2100,
+     2200
+    ]
+   },
+   "freatio_mm": {
+    "W": 1300,
+    "D": 1550
+   },
+   "taxytites": [
+    {
+     "ms": 1.0,
+     "pit_min_mm": 900,
+     "headroom_min_mm": {
+      "2100": 3300,
+      "2200": 3400,
+      "2300": 3500
+     }
+    },
+    {
+     "ms": 1.6,
+     "pit_min_mm": 1030,
+     "headroom_min_mm": {
+      "2100": 3500,
+      "2200": 3600,
+      "2300": 3700
+     }
+    }
+   ],
+   "pigi": "city300_2026_12"
+  },
+  {
+   "id": "kleemann.city300.450.1000x1250.d800.f1450x1600",
+   "oikogeneia": "city300",
+   "fortio_kg": 450,
+   "atoma": 6,
+   "thalamos_mm": {
+    "W": 1000,
+    "D": 1250,
+    "H": [
+     2100,
+     2200,
+     2300
+    ]
+   },
+   "porta": {
+    "typos": "2P-Side",
+    "anoigma_mm": 800,
+    "ypsos_mm": [
+     2000,
+     2100,
+     2200
+    ]
+   },
+   "freatio_mm": {
+    "W": 1450,
+    "D": 1600
+   },
+   "taxytites": [
+    {
+     "ms": 1.0,
+     "pit_min_mm": 900,
+     "headroom_min_mm": {
+      "2100": 3300,
+      "2200": 3400,
+      "2300": 3500
+     }
+    },
+    {
+     "ms": 1.6,
+     "pit_min_mm": 1030,
+     "headroom_min_mm": {
+      "2100": 3500,
+      "2200": 3600,
+      "2300": 3700
+     }
+    }
+   ],
+   "pigi": "city300_2026_12"
+  },
+  {
+   "id": "kleemann.city300.450.1000x1300.d800.f1450x1650",
+   "oikogeneia": "city300",
+   "fortio_kg": 450,
+   "atoma": 6,
+   "thalamos_mm": {
+    "W": 1000,
+    "D": 1300,
+    "H": [
+     2100,
+     2200,
+     2300
+    ]
+   },
+   "porta": {
+    "typos": "2P-Side",
+    "anoigma_mm": 800,
+    "ypsos_mm": [
+     2000,
+     2100,
+     2200
+    ]
+   },
+   "freatio_mm": {
+    "W": 1450,
+    "D": 1650
+   },
+   "taxytites": [
+    {
+     "ms": 1.0,
+     "pit_min_mm": 900,
+     "headroom_min_mm": {
+      "2100": 3300,
+      "2200": 3400,
+      "2300": 3500
+     }
+    },
+    {
+     "ms": 1.6,
+     "pit_min_mm": 1030,
+     "headroom_min_mm": {
+      "2100": 3500,
+      "2200": 3600,
+      "2300": 3700
+     }
+    }
+   ],
+   "pigi": "city300_2026_12"
+  },
+  {
+   "id": "kleemann.city300.630.1100x1400.d850.f1550x1750",
+   "oikogeneia": "city300",
+   "fortio_kg": 630,
+   "atoma": 8,
+   "thalamos_mm": {
+    "W": 1100,
+    "D": 1400,
+    "H": [
+     2100,
+     2200,
+     2300
+    ]
+   },
+   "porta": {
+    "typos": "2P-Side",
+    "anoigma_mm": 850,
+    "ypsos_mm": [
+     2000,
+     2100,
+     2200
+    ]
+   },
+   "freatio_mm": {
+    "W": 1550,
+    "D": 1750
+   },
+   "taxytites": [
+    {
+     "ms": 1.0,
+     "pit_min_mm": 900,
+     "headroom_min_mm": {
+      "2100": 3300,
+      "2200": 3400,
+      "2300": 3500
+     }
+    },
+    {
+     "ms": 1.6,
+     "pit_min_mm": 1030,
+     "headroom_min_mm": {
+      "2100": 3500,
+      "2200": 3600,
+      "2300": 3700
+     }
+    }
+   ],
+   "pigi": "city300_2026_12"
+  },
+  {
+   "id": "kleemann.city300.630.1100x1400.d900.f1600x1750",
+   "oikogeneia": "city300",
+   "fortio_kg": 630,
+   "atoma": 8,
+   "thalamos_mm": {
+    "W": 1100,
+    "D": 1400,
+    "H": [
+     2100,
+     2200,
+     2300
+    ]
+   },
+   "porta": {
+    "typos": "2P-Side",
+    "anoigma_mm": 900,
+    "ypsos_mm": [
+     2000,
+     2100,
+     2200
+    ]
+   },
+   "freatio_mm": {
+    "W": 1600,
+    "D": 1750
+   },
+   "taxytites": [
+    {
+     "ms": 1.0,
+     "pit_min_mm": 900,
+     "headroom_min_mm": {
+      "2100": 3300,
+      "2200": 3400,
+      "2300": 3500
+     }
+    },
+    {
+     "ms": 1.6,
+     "pit_min_mm": 1030,
+     "headroom_min_mm": {
+      "2100": 3500,
+      "2200": 3600,
+      "2300": 3700
+     }
+    }
+   ],
+   "pigi": "city300_2026_12"
+  },
+  {
+   "id": "kleemann.city300.675.1150x1400.d900.f1600x1750",
+   "oikogeneia": "city300",
+   "fortio_kg": 675,
+   "atoma": 9,
+   "thalamos_mm": {
+    "W": 1150,
+    "D": 1400,
+    "H": [
+     2100,
+     2200,
+     2300
+    ]
+   },
+   "porta": {
+    "typos": "2P-Side",
+    "anoigma_mm": 900,
+    "ypsos_mm": [
+     2000,
+     2100,
+     2200
+    ]
+   },
+   "freatio_mm": {
+    "W": 1600,
+    "D": 1750
+   },
+   "taxytites": [
+    {
+     "ms": 1.0,
+     "pit_min_mm": 950,
+     "headroom_min_mm": {
+      "2100": 3300,
+      "2200": 3400,
+      "2300": 3500
+     }
+    },
+    {
+     "ms": 1.6,
+     "pit_min_mm": 1030,
+     "headroom_min_mm": {
+      "2100": 3500,
+      "2200": 3600,
+      "2300": 3700
+     }
+    }
+   ],
+   "pigi": "city300_2026_12"
+  },
+  {
+   "id": "kleemann.city300.800.1350x1400.d1000.f1800x1750",
+   "oikogeneia": "city300",
+   "fortio_kg": 800,
+   "atoma": 10,
+   "thalamos_mm": {
+    "W": 1350,
+    "D": 1400,
+    "H": [
+     2100,
+     2200,
+     2300
+    ]
+   },
+   "porta": {
+    "typos": "2P-Side",
+    "anoigma_mm": 1000,
+    "ypsos_mm": [
+     2000,
+     2100,
+     2200
+    ]
+   },
+   "freatio_mm": {
+    "W": 1800,
+    "D": 1750
+   },
+   "taxytites": [
+    {
+     "ms": 1.0,
+     "pit_min_mm": 950,
+     "headroom_min_mm": {
+      "2100": 3300,
+      "2200": 3400,
+      "2300": 3500
+     }
+    },
+    {
+     "ms": 1.6,
+     "pit_min_mm": 1030,
+     "headroom_min_mm": {
+      "2100": 3500,
+      "2200": 3600,
+      "2300": 3700
+     }
+    }
+   ],
+   "pigi": "city300_2026_12"
+  },
+  {
+   "id": "kleemann.city300.1000.1100x2100.d850.f1550x2450",
+   "oikogeneia": "city300",
+   "fortio_kg": 1000,
+   "atoma": 13,
+   "thalamos_mm": {
+    "W": 1100,
+    "D": 2100,
+    "H": [
+     2100,
+     2200,
+     2300
+    ]
+   },
+   "porta": {
+    "typos": "2P-Side",
+    "anoigma_mm": 850,
+    "ypsos_mm": [
+     2000,
+     2100,
+     2200
+    ]
+   },
+   "freatio_mm": {
+    "W": 1550,
+    "D": 2450
+   },
+   "taxytites": [
+    {
+     "ms": 1.0,
+     "pit_min_mm": 950,
+     "headroom_min_mm": {
+      "2100": 3300,
+      "2200": 3400,
+      "2300": 3500
+     }
+    },
+    {
+     "ms": 1.6,
+     "pit_min_mm": 1030,
+     "headroom_min_mm": {
+      "2100": 3500,
+      "2200": 3600,
+      "2300": 3700
+     }
+    }
+   ],
+   "pigi": "city300_2026_12",
+   "simeioseis": "ο πίνακας γράφει 13–14 άτομα· κρατιέται το 13 (EN 81-20: φορτίο / 75 kg)"
+  },
+  {
+   "id": "kleemann.city300.1000.1100x2100.d900.f1600x2450",
+   "oikogeneia": "city300",
+   "fortio_kg": 1000,
+   "atoma": 13,
+   "thalamos_mm": {
+    "W": 1100,
+    "D": 2100,
+    "H": [
+     2100,
+     2200,
+     2300
+    ]
+   },
+   "porta": {
+    "typos": "2P-Side",
+    "anoigma_mm": 900,
+    "ypsos_mm": [
+     2000,
+     2100,
+     2200
+    ]
+   },
+   "freatio_mm": {
+    "W": 1600,
+    "D": 2450
+   },
+   "taxytites": [
+    {
+     "ms": 1.0,
+     "pit_min_mm": 950,
+     "headroom_min_mm": {
+      "2100": 3300,
+      "2200": 3400,
+      "2300": 3500
+     }
+    },
+    {
+     "ms": 1.6,
+     "pit_min_mm": 1030,
+     "headroom_min_mm": {
+      "2100": 3500,
+      "2200": 3600,
+      "2300": 3700
+     }
+    }
+   ],
+   "pigi": "city300_2026_12",
+   "simeioseis": "ο πίνακας γράφει 13–14 άτομα· κρατιέται το 13 (EN 81-20: φορτίο / 75 kg)"
+  },
+  {
+   "id": "kleemann.city300.1000.1400x1600.d1000.f1900x1950",
+   "oikogeneia": "city300",
+   "fortio_kg": 1000,
+   "atoma": 13,
+   "thalamos_mm": {
+    "W": 1400,
+    "D": 1600,
+    "H": [
+     2100,
+     2200,
+     2300
+    ]
+   },
+   "porta": {
+    "typos": "2P-Side",
+    "anoigma_mm": 1000,
+    "ypsos_mm": [
+     2000,
+     2100,
+     2200
+    ]
+   },
+   "freatio_mm": {
+    "W": 1900,
+    "D": 1950
+   },
+   "taxytites": [
+    {
+     "ms": 1.0,
+     "pit_min_mm": 950,
+     "headroom_min_mm": {
+      "2100": 3300,
+      "2200": 3400,
+      "2300": 3500
+     }
+    },
+    {
+     "ms": 1.6,
+     "pit_min_mm": 1030,
+     "headroom_min_mm": {
+      "2100": 3500,
+      "2200": 3600,
+      "2300": 3700
+     }
+    }
+   ],
+   "pigi": "city300_2026_12",
+   "simeioseis": "ο πίνακας γράφει 13–14 άτομα· κρατιέται το 13 (EN 81-20: φορτίο / 75 kg)"
+  },
+  {
+   "id": "kleemann.city100.320.800x1100.d700.f1300x1500",
+   "oikogeneia": "city100",
+   "fortio_kg": 320,
+   "atoma": 4,
+   "thalamos_mm": {
+    "W": 800,
+    "D": 1100,
+    "H": [
+     2100,
+     2200
+    ]
+   },
+   "porta": {
+    "typos": "2P-Side",
+    "anoigma_mm": 700
+   },
+   "freatio_mm": {
+    "W": 1300,
+    "D": 1500
+   },
+   "taxytites": [
+    {
+     "ms": 1.0,
+     "pit_min_mm": 1000,
+     "headroom_min_mm": {
+      "2100": 3300,
+      "2200": 3400
+     }
+    }
+   ],
+   "pigi": "city100_2026_12"
+  },
+  {
+   "id": "kleemann.city100.400.800x1200.d700.f1300x1600",
+   "oikogeneia": "city100",
+   "fortio_kg": 400,
+   "atoma": 5,
+   "thalamos_mm": {
+    "W": 800,
+    "D": 1200,
+    "H": [
+     2100,
+     2200
+    ]
+   },
+   "porta": {
+    "typos": "2P-Side",
+    "anoigma_mm": 700
+   },
+   "freatio_mm": {
+    "W": 1300,
+    "D": 1600
+   },
+   "taxytites": [
+    {
+     "ms": 1.0,
+     "pit_min_mm": 1000,
+     "headroom_min_mm": {
+      "2100": 3300,
+      "2200": 3400
+     }
+    }
+   ],
+   "pigi": "city100_2026_12"
+  },
+  {
+   "id": "kleemann.city100.450.1000x1250.d800.f1450x1650",
+   "oikogeneia": "city100",
+   "fortio_kg": 450,
+   "atoma": 6,
+   "thalamos_mm": {
+    "W": 1000,
+    "D": 1250,
+    "H": [
+     2100,
+     2200
+    ]
+   },
+   "porta": {
+    "typos": "2P-Side",
+    "anoigma_mm": 800
+   },
+   "freatio_mm": {
+    "W": 1450,
+    "D": 1650
+   },
+   "taxytites": [
+    {
+     "ms": 1.0,
+     "pit_min_mm": 1000,
+     "headroom_min_mm": {
+      "2100": 3300,
+      "2200": 3400
+     }
+    }
+   ],
+   "pigi": "city100_2026_12"
+  },
+  {
+   "id": "kleemann.city100.450.1000x1250.d800.f1500x1700",
+   "oikogeneia": "city100",
+   "fortio_kg": 450,
+   "atoma": 6,
+   "thalamos_mm": {
+    "W": 1000,
+    "D": 1250,
+    "H": [
+     2100,
+     2200
+    ]
+   },
+   "porta": {
+    "typos": "2P-Side",
+    "anoigma_mm": 800
+   },
+   "freatio_mm": {
+    "W": 1500,
+    "D": 1700
+   },
+   "taxytites": [
+    {
+     "ms": 1.0,
+     "pit_min_mm": 1000,
+     "headroom_min_mm": {
+      "2100": 3300,
+      "2200": 3400
+     }
+    }
+   ],
+   "pigi": "city100_2026_12"
+  },
+  {
+   "id": "kleemann.city100.630.1100x1400.d800.f1550x1800",
+   "oikogeneia": "city100",
+   "fortio_kg": 630,
+   "atoma": 8,
+   "thalamos_mm": {
+    "W": 1100,
+    "D": 1400,
+    "H": [
+     2100,
+     2200
+    ]
+   },
+   "porta": {
+    "typos": "2P-Side",
+    "anoigma_mm": 800
+   },
+   "freatio_mm": {
+    "W": 1550,
+    "D": 1800
+   },
+   "taxytites": [
+    {
+     "ms": 1.0,
+     "pit_min_mm": 1000,
+     "headroom_min_mm": {
+      "2100": 3300,
+      "2200": 3400
+     }
+    }
+   ],
+   "pigi": "city100_2026_12"
+  },
+  {
+   "id": "kleemann.city100.630.1100x1400.d900.f1600x1800",
+   "oikogeneia": "city100",
+   "fortio_kg": 630,
+   "atoma": 8,
+   "thalamos_mm": {
+    "W": 1100,
+    "D": 1400,
+    "H": [
+     2100,
+     2200
+    ]
+   },
+   "porta": {
+    "typos": "2P-Side",
+    "anoigma_mm": 900
+   },
+   "freatio_mm": {
+    "W": 1600,
+    "D": 1800
+   },
+   "taxytites": [
+    {
+     "ms": 1.0,
+     "pit_min_mm": 1000,
+     "headroom_min_mm": {
+      "2100": 3300,
+      "2200": 3400
+     }
+    }
+   ],
+   "pigi": "city100_2026_12"
+  },
+  {
+   "id": "kleemann.city100.1000.1100x2100.d800.f1550x2450",
+   "oikogeneia": "city100",
+   "fortio_kg": 1000,
+   "atoma": 13,
+   "thalamos_mm": {
+    "W": 1100,
+    "D": 2100,
+    "H": [
+     2100,
+     2200
+    ]
+   },
+   "porta": {
+    "typos": "2P-Side",
+    "anoigma_mm": 800
+   },
+   "freatio_mm": {
+    "W": 1550,
+    "D": 2450
+   },
+   "taxytites": [
+    {
+     "ms": 1.0,
+     "pit_min_mm": 1000,
+     "headroom_min_mm": {
+      "2100": 3300,
+      "2200": 3400
+     }
+    }
+   ],
+   "pigi": "city100_2026_12"
+  },
+  {
+   "id": "kleemann.city100.1000.1100x2100.d900.f1600x2450",
+   "oikogeneia": "city100",
+   "fortio_kg": 1000,
+   "atoma": 13,
+   "thalamos_mm": {
+    "W": 1100,
+    "D": 2100,
+    "H": [
+     2100,
+     2200
+    ]
+   },
+   "porta": {
+    "typos": "2P-Side",
+    "anoigma_mm": 900
+   },
+   "freatio_mm": {
+    "W": 1600,
+    "D": 2450
+   },
+   "taxytites": [
+    {
+     "ms": 1.0,
+     "pit_min_mm": 1000,
+     "headroom_min_mm": {
+      "2100": 3300,
+      "2200": 3400
+     }
+    }
+   ],
+   "pigi": "city100_2026_12"
+  },
+  {
+   "id": "kleemann.city100.1000.1400x1600.d1000.f2000x2000",
+   "oikogeneia": "city100",
+   "fortio_kg": 1000,
+   "atoma": 13,
+   "thalamos_mm": {
+    "W": 1400,
+    "D": 1600,
+    "H": [
+     2100,
+     2200
+    ]
+   },
+   "porta": {
+    "typos": "2P-Side",
+    "anoigma_mm": 1000
+   },
+   "freatio_mm": {
+    "W": 2000,
+    "D": 2000
+   },
+   "taxytites": [
+    {
+     "ms": 1.0,
+     "pit_min_mm": 1000,
+     "headroom_min_mm": {
+      "2100": 3300,
+      "2200": 3400
+     }
+    }
+   ],
+   "pigi": "city100_2026_12"
+  }
+ ]
+}

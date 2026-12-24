@@ -161,3 +161,14 @@ def test_sxhma_v4_kai_ntetermenismos(tmp_path: Path) -> None:
     assert set(a.dedomena["synopsi"]["gonia_m_ana_tomea"]) == {"B", "BA", "A", "NA", "N", "ND", "D", "BD"}
     assert exagogi(ifc).periexomeno == a.periexomeno
     assert "THKE-LAMELA-ARMOS" in a.dedomena["synopsi"]["ana_kodiko"]
+
+
+def test_vimata_paxous_einai_parametroi() -> None:
+    """#366 ΠΑΡ-01: βήμα (0,001 m) και γωνίες (40) της μέτρησης πάχους δεν είναι πια inline στο `_paxos`."""
+    from pagonis_bim.keluphos import kampyli
+
+    assert (kampyli.PAXOS_VIMA_M, kampyli.PAXOS_GONIES) == (0.001, 40)
+    mon = _lameles()
+    kamp, _lam, _evr = kampyles([_ypostroma(), *mon], mon, paxos_vima_m=0.03, paxos_gonies=8)
+    t = kamp[0]["paxos_monosis_m"]
+    assert abs(t / 0.03 - round(t / 0.03)) < 1e-6 and abs(t - T) > 0.002  # κβαντισμένο στο νέο βήμα

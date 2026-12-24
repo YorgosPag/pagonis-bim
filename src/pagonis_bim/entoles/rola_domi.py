@@ -11,7 +11,15 @@ import ifcopenshell
 
 from ..rola_arthrosi import fortose_rythmiseis
 from ..rola_domi import arxeio_anaforas, efarmose
-from ..rola_domi.domi import FYLLO_OBJECTTYPE, ONOMA_KOURTINAS, TYPOI_SKIASIS, TYPOS, TYPOS_SKIASIS
+from ..rola_domi.domi import (
+    FYLLO_OBJECTTYPE,
+    KOURTINA_OBJECTTYPE,
+    KOUTI_OBJECTTYPE,
+    ONOMA_KOURTINAS,
+    TYPOI_SKIASIS,
+    TYPOS,
+    TYPOS_SKIASIS,
+)
 from ..rola_domi.domi import ONOMA as ONOMA_ROLOU
 
 ONOMA = "rola-domi"
@@ -46,6 +54,16 @@ def parser(sub: Any) -> argparse.ArgumentParser:
         default=FYLLO_OBJECTTYPE,
         help=f"ObjectType των φυλλαρακιών κάτω από τον κόμβο (προεπιλογή {FYLLO_OBJECTTYPE}, #428)",
     )
+    p.add_argument(
+        "--kourtina-objecttype",
+        default=KOURTINA_OBJECTTYPE,
+        help=f"ObjectType της κουρτίνας (κόμβος ή ένα σώμα· προεπιλογή {KOURTINA_OBJECTTYPE}, #429)",
+    )
+    p.add_argument(
+        "--kouti-objecttype",
+        default=KOUTI_OBJECTTYPE,
+        help=f"ObjectType του κουτιού (προεπιλογή {KOUTI_OBJECTTYPE}, #429)",
+    )
     p.add_argument("--force", action="store_true", help="αντικατάσταση εξόδου (και αναφοράς) που υπάρχει ήδη")
     return p
 
@@ -63,6 +81,8 @@ def trexe(a: argparse.Namespace) -> int:
             mixaniko=None if a.mixaniko is None else a.mixaniko == "nai",
             onoma_kourtinas=a.onoma_kourtinas,
             fyllo_objecttype=a.fyllo_objecttype,
+            kourtina_objecttype=a.kourtina_objecttype,
+            kouti_objecttype=a.kouti_objecttype,
             antikatastasi=a.force,
         )
         anafora = arxeio_anaforas(ap.arxeio)
@@ -73,6 +93,7 @@ def trexe(a: argparse.Namespace) -> int:
     s = ap.anafora["synopsi"]
     print(
         f"{ap.arxeio.name}: νέα ρολά {s['nea_rola']} · μέρη {s['meri']} · ήδη δομημένα {s['idi_domimena']}"
-        f" · κόμβοι κουρτίνας {s['kombi_kourtinas']} · ευρήματα {s['evrimata']} · αναφορά {anafora.name}"
+        f" · κόμβοι κουρτίνας {s['kombi_kourtinas']} · δηλώθηκε ρόλος σε {s['meri_dilothikan']}"
+        f" · ευρήματα {s['evrimata']} · παράκαμψη {s['plithos_paraleipseon']} · αναφορά {anafora.name}"
     )
     return 0

@@ -285,7 +285,7 @@ def omades_rolon(f: Any, r: Rythmiseis) -> tuple[dict[Any, list[Any]], list[Any]
     return omades, ena
 
 
-def _eidi(meri: list[Any]) -> str:
+def eidi_meron(meri: list[Any]) -> str:
     """Κλάση/τύπος των μερών για τον λόγο της παράλειψης, π.χ. «IfcBuildingElementProxy ×2, IfcShadingDevice»."""
     plithos: dict[str, int] = {}
     for m in meri:
@@ -363,10 +363,10 @@ def efarmose(eisodos: Path, exodos: Path, r: Rythmiseis | None = None, *, antika
         koutia = [m for m in meri if roloi[m.id()][0] == "kouti"]
         kourtina = [m for m in meri if roloi[m.id()][0] == "kourtina"]
         if len(koutia) != 1:
-            para(kl, f"{len(koutia)} κουτιά (θέλει ακριβώς ένα· κριτήριο «{r.kouti}»)· μέρη: {_eidi(meri)}")
+            para(kl, f"{len(koutia)} κουτιά (θέλει ακριβώς ένα· κριτήριο «{r.kouti}»)· μέρη: {eidi_meron(meri)}")
             continue
         if not kourtina:
-            para(kl, f"χωρίς μέρη κουρτίνας (κριτήριο «{r.kourtina}»)· μέρη: {_eidi(meri)}")
+            para(kl, f"χωρίς μέρη κουρτίνας (κριτήριο «{r.kourtina}»)· μέρη: {eidi_meron(meri)}")
             continue
         # κόμβος κουρτίνας (#428): η άρθρωση μία φορά στον κόμβο, η γεωμετρία από τα φυλλαράκια του
         fylla = {m.id(): sorted(uel.get_parts(m) or [], key=lambda x: (x.Name or "", x.GlobalId)) for m in kourtina}

@@ -64,13 +64,17 @@ ANOXI_SXARAS = 0.10  # σχάρα πάνω από τον άξονα, σε κάτ
 _KATAKORYFO = 0.995  # |συνημίτονο| με τον z
 _ORIZONTIO = 0.10  # |z| του άξονα (ως ~6°)
 _KOUTI = 0.03  # σχετική διαφορά όγκου από ορθογώνιο κουτί
+_KYLINDROS = 0.03  # σχετική διαφορά όγκου από κύλινδρο (τεσσελωμένη κυκλική διατομή IFC, #379)
 _PARALLHLA = math.cos(math.radians(5.0))
 _EZ = np.array([0.0, 0.0, 1.0])
 
 
 @dataclass
 class Tmima:
-    """Κομμάτι σωλήνα σε συντεταγμένες κόσμου (μέτρα): άξονας αρχή → τέλος κατά τη ροή, διατομή b (κατά w) × h."""
+    """Κομμάτι σωλήνα σε συντεταγμένες κόσμου (μέτρα): άξονας αρχή → τέλος κατά τη ροή, διατομή b (κατά w) × h.
+
+    Για κυκλική διατομή (``kykliko``), ``b == h == διάμετρος``· βλ. ``_analysi``.
+    """
 
     stoixeio: Any  # None ως τη δημιουργία (νέα κάθοδος)
     arxi: NDArray[np.float64]
@@ -81,6 +85,7 @@ class Tmima:
     katakoryfo: bool
     neo: bool = False
     prin: dict[str, Any] = field(default_factory=dict)
+    kykliko: bool = False
 
     @property
     def u(self) -> NDArray[np.float64]:
@@ -101,8 +106,9 @@ def _ogkos(v: NDArray[np.float64], t: NDArray[np.int64]) -> float:
     return float(abs(np.einsum("ij,ij->i", a, np.cross(b, c)).sum()) / 6.0)
 
 
-def _analysi(e: Any, v: NDArray[np.float64], t: NDArray[np.int64]) -> Tmima | str:
-    """Κουτί → άξονας και διατομή· αλλιώς η αιτία."""
+def _analysi(e: Any, v: NDArray[np.float64], t: NDArray[np.int64], *, kykliko: bool = False) -> Tmima | str:
+    """Κουτί → άξονας και διατομή· αν ``kykliko``, και κύλινδρος (IfcCircleProfileDef/Hollow, #379) → άξονας και
+    διάμετρος (``b == h``)· αλλιώς η αιτία."""
     c = v.mean(axis=0)
     _, _, vt = np.linalg.svd(v - c, full_matrices=False)
     u = vt[0] / np.linalg.norm(vt[0])
@@ -123,12 +129,20 @@ def _analysi(e: Any, v: NDArray[np.float64], t: NDArray[np.int64]) -> Tmima | st
     n = np.cross(u, w)
     pu, pw, pn = (v - c) @ u, (v - c) @ w, (v - c) @ n
     L, b, h = float(np.ptp(pu)), float(np.ptp(pw)), float(np.ptp(pn))
-    if min(L, b, h) <= 1e-4 or abs(_ogkos(v, t) - L * b * h) > _KOUTI * L * b * h:
+    if min(L, b, h) <= 1e-4:
         return "OXI-KOUTI"
+    ogkos = _ogkos(v, t)
     mesi = (
         c + u * float(pu.max() + pu.min()) / 2 + w * float(pw.max() + pw.min()) / 2 + n * float(pn.max() + pn.min()) / 2
     )
-    return Tmima(e, mesi - u * L / 2, mesi + u * L / 2, w, b, h, katakoryfo)
+    if abs(ogkos - L * b * h) <= _KOUTI * L * b * h:
+        return Tmima(e, mesi - u * L / 2, mesi + u * L / 2, w, b, h, katakoryfo)
+    if kykliko:
+        d = (b + h) / 2
+        ogkos_kylindrou = math.pi / 4 * d * d * L
+        if abs(ogkos - ogkos_kylindrou) <= _KYLINDROS * ogkos_kylindrou:
+            return Tmima(e, mesi - u * L / 2, mesi + u * L / 2, w, d, d, katakoryfo, kykliko=True)
+    return "OXI-KOUTI"
 
 
 def _aggizoun(a: NDArray[np.float64], b: NDArray[np.float64]) -> bool:

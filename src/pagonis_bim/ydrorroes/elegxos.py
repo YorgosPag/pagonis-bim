@@ -548,7 +548,7 @@ def elegxos(ifc: Path, klisi: float = ELAXISTI_KLISI, anatheorisi: str | None = 
         if e.id() not in pl:
             parakampsi.append({"global_id": str(e.GlobalId), "onoma": e.Name, "aitia": "XORIS-GEOMETRIA"})
             continue
-        a = _analysi(e, *pl[e.id()])
+        a = _analysi(e, *pl[e.id()], kykliko=True)
         if isinstance(a, str):
             parakampsi.append({"global_id": str(e.GlobalId), "onoma": e.Name, "aitia": a})
             continue

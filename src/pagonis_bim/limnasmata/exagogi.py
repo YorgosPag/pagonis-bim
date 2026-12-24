@@ -538,7 +538,7 @@ def _ouranos(
     #88)· γι' αυτό γράφεται η σκίαση ανά στοιχείο."""
     import numpy as np
 
-    from .ouranos import plagio_klasma, vrexomeno_klasma
+    from .ouranos import etoimasia, plagio_klasma, vrexomeno_klasma
 
     plagia = plagia or Plagia()
     pl = plegmata_ifc(f, [e for e in stoixeia if not _oxi_empodio(e)])
@@ -559,7 +559,8 @@ def _ouranos(
         pano = np.flatnonzero((m > 1e-12) & (n[:, 2] >= cos_orio * np.where(m > 1e-12, m, 1.0)))
         if len(pano):
             ypopsifia[k] = (t, pano)
-    klasmata = vrexomeno_klasma(empodia, ypopsifia)
+    em = etoimasia(empodia)  # τα δέντρα των εμποδίων μία φορά για όλα τα στοιχεία (#362)
+    klasmata = vrexomeno_klasma(em, ypopsifia)
     epilegmena: list[Any] = []
     analysi: dict[int, list[Trigono]] = {}
     skiasi: list[dict[str, Any]] = []
@@ -576,7 +577,7 @@ def _ouranos(
         pk = np.zeros(len(pano))
         if plagia.energo and skepasta.any():
             pk[skepasta] = plagio_klasma(
-                empodia, t[pano[skepasta]], plagia.ypsos_m, plagia.apostasi_m, plagia.kateythynseis, plagia.vima_m
+                em, t[pano[skepasta]], plagia.ypsos_m, plagia.apostasi_m, plagia.kateythynseis, plagia.vima_m
             )
         plagio = float((pk * emv).sum())
         if vrexei + plagio < ELAXISTO_EKTETHIMENO_M2:

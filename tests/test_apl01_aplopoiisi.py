@@ -91,3 +91,119 @@ def test_imikylindros_apoklisi_mesa_sto_orio(kleistos: bool, capsys: pytest.Capt
         assert meta >= 2
         assert h <= 2 * err, f"απόκλιση {h:.3f} εκ. > {2 * err} εκ."
     assert simera[1] < simera[0], "το meshoptimizer απλοποίησε (η μέτρηση δεν είναι κενή)"
+
+
+# ---- 1.5 (ΠΡΟΤ-01, 24/12): όριο Hausdorff της απλοποίησης — κουφώματα ≤ 1 χιλ., κέλυφος ≤ 5 χιλ. ----
+
+ORIO_KOUF_CM, ORIO_KELYFOS_CM = 0.1, 0.5
+DEIGMATA_ELEGXOU = 8  # ο έλεγχος του τεστ: 8 × 8 δείγματα ανά τρίγωνο (ο παραγωγός 4 × 4) και ακρίβεια ως 2 × όριο
+
+
+def _plaisio_kampylo() -> tuple[np.ndarray, np.ndarray]:
+    """Καμπύλο τελάρο κουφώματος (τοξωτό πρέκι): τόξο 180°, ακτίνα 60 εκ., διατομή 6 × 8 εκ. με στρογγυλεμένες
+    γωνίες ακτίνας 3 χιλ. (8 τμήματα ανά γωνία), 96 τμήματα τόξου. Κλειστό στερεό, κορυφές ενωμένες."""
+    r, b, h, rg = 0.3, 6.0, 8.0, 8
+    dia = []
+    for kx, ky, g0 in ((b / 2 - r, h / 2 - r, 0.0), (-b / 2 + r, h / 2 - r, 90.0), (-b / 2 + r, -h / 2 + r, 180.0),
+                       (b / 2 - r, -h / 2 + r, 270.0)):  # fmt: skip
+        for i in range(rg + 1):
+            g = math.radians(g0 + 90.0 * i / rg)
+            dia.append((kx + r * math.cos(g), ky + r * math.sin(g)))
+    m, tm = len(dia), 96
+    P = []
+    for j in range(tm + 1):
+        f = math.pi * j / tm
+        for u, v in dia:
+            R = 60.0 + u
+            P.append([R * math.cos(f), R * math.sin(f), v])
+    T = []
+    for j in range(tm):
+        for i in range(m):
+            a, b2 = j * m + i, j * m + (i + 1) % m
+            c, d = a + m, b2 + m
+            T += [[a, b2, c], [b2, d, c]]
+    for j, fora in ((0, 1), (tm, -1)):  # καπάκια στα δύο άκρα (κεντρικό σημείο)
+        P.append(list(np.mean(np.asarray(P[j * m : (j + 1) * m]), axis=0)))
+        k = len(P) - 1
+        for i in range(m):
+            a, b2 = j * m + i, j * m + (i + 1) % m
+            T.append([k, a, b2] if fora > 0 else [k, b2, a])
+    return np.asarray(P, dtype=np.float32), np.asarray(T, dtype=np.uint32)
+
+
+def test_oria_protypou() -> None:
+    """ΠΡΟΤ-01: τα όρια του παραγωγού είναι αυτά της απόφασης (1 χιλ. / 5 χιλ.) και ο έλεγχος είναι ενεργός."""
+    S = GLB.SETTINGS
+    assert S["APOKLISI_ELEGXOS"] is True
+    assert S["APOKLISI_KOUF_CM"] == ORIO_KOUF_CM
+    assert S["APOKLISI_KELYFOS_CM"] == ORIO_KELYFOS_CM
+
+
+FIXTURES = {
+    "kelyfos-imikylindros-kleistos": (lambda: _imikylindros(True), ORIO_KELYFOS_CM, False),
+    "kelyfos-imikylindros-anoiktos": (lambda: _imikylindros(False), ORIO_KELYFOS_CM, False),
+    "koufoma-toxoto-plaisio": (_plaisio_kampylo, ORIO_KOUF_CM, True),
+}
+
+
+@pytest.mark.parametrize("onoma", list(FIXTURES))
+def test_aplopoiisi_mesa_sto_orio_hausdorff(onoma: str, capsys: pytest.CaptureFixture[str]) -> None:
+    """Η απλοποίηση του παραγωγού (aplopoiisi, απλή + LOCK_BORDER + sloppy) μένει μέσα στο όριο, με πυκνή μέτρηση."""
+    ftiaxe, orio, kouf = FIXTURES[onoma]
+    P, T = ftiaxe()
+    S = dict(GLB.SETTINGS, SIMPL_MIN_TRIS=50, SLOPPY_MIN_TRIS=50)  # τα fixtures είναι μικρά: να απλοποιηθούν σίγουρα
+    cnt: dict[str, float] = {}
+    T2 = GLB.aplopoiisi(P, T, S, cnt, orio, kouf=kouf, sloppy_layer=kouf)
+    prin, meta, h = _metrisi_pykni(P, T, T2, orio)
+    with capsys.disabled():
+        print(f"\nΑΠΛ-01 1.5 {onoma}: {prin}→{meta} τρίγωνα, Hausdorff {10 * h:.3f} χιλ. (όριο {10 * orio:.1f}) {cnt}")
+    assert meta <= prin
+    assert h <= orio, f"{onoma}: απόκλιση {10 * h:.3f} χιλ. > {10 * orio:.1f} χιλ."
+
+
+def test_xoris_elegxo_to_toxo_xalaei() -> None:
+    """Χωρίς τον έλεγχο (συμπεριφορά 1.4, sloppy 1,5 εκ.) το τοξωτό τελάρο ξεπερνά το 1 χιλ.: το fixture το πιάνει."""
+    P, T = _plaisio_kampylo()
+    S = dict(GLB.SETTINGS, APOKLISI_ELEGXOS=False, SIMPL_MIN_TRIS=50, SLOPPY_MIN_TRIS=50)
+    T2 = GLB.aplopoiisi(P, T, S, {}, ORIO_KOUF_CM, kouf=True, sloppy_layer=True)
+    assert _metrisi_pykni(P, T, T2, ORIO_KOUF_CM)[2] > ORIO_KOUF_CM
+
+
+def _epipedo(n: int = 6, pleura: float = 30.0) -> tuple[np.ndarray, np.ndarray]:
+    """Τετράγωνο πλέγμα n × n σε εκ. (ανοιχτή επιφάνεια) για τη σύγκριση των δύο μετρήσεων."""
+    xs = np.linspace(0.0, pleura, n + 1)
+    P = np.array([[x, y, 0.0] for y in xs for x in xs], dtype=np.float32)
+    T = []
+    for j in range(n):
+        for i in range(n):
+            a = j * (n + 1) + i
+            T += [[a, a + 1, a + n + 1], [a + 1, a + n + 2, a + n + 1]]
+    return P, np.asarray(T, dtype=np.uint32)
+
+
+@pytest.mark.parametrize("metatopisi_cm", [0.05, 0.3, 0.8])
+def test_apoklisi_cm_symfonei_me_pykni(metatopisi_cm: float) -> None:
+    """Η γρήγορη μέτρηση του παραγωγού (apoklisi_cm) συμφωνεί με την πυκνή του pagonis_bim (ίδια απόφαση «≤ όριο»)."""
+    P, T = _epipedo()
+    P2 = P.copy()
+    P2[:, 2] += np.float32(metatopisi_cm)  # κάθετη μετατόπιση: απόκλιση = metatopisi
+    Pall = np.vstack([P, P2])
+    T2 = T + len(P)
+    h = GLB.apoklisi_cm(Pall, T, T2, ORIO_KELYFOS_CM)
+    pykni = _metrisi_pykni_dyo(Pall, T, T2)
+    assert abs(pykni - metatopisi_cm) <= 1e-3
+    assert (h <= ORIO_KELYFOS_CM) == (pykni <= ORIO_KELYFOS_CM)
+    if pykni <= ORIO_KELYFOS_CM:
+        assert abs(h - pykni) <= 1e-3
+
+
+def _metrisi_pykni(P: np.ndarray, T: np.ndarray, T2: np.ndarray, orio: float) -> tuple[int, int, float]:
+    """(τρίγωνα πριν, μετά, Hausdorff εκ.) με διπλάσια πυκνότητα δειγμάτων από τον παραγωγό, ακριβές ως 2 × όριο."""
+    return len(T), len(T2), GLB.apoklisi_cm(P, T, T2, 2 * orio, DEIGMATA_ELEGXOU)
+
+
+def _metrisi_pykni_dyo(P: np.ndarray, T: np.ndarray, T2: np.ndarray) -> float:
+    """Ανεξάρτητη πυκνή μέτρηση (pagonis_bim.apoklisi, δείγματα ανά 1 εκ.), σε εκ."""
+    h = apoklisi_epifaneion(_trigona_m(P, T), _trigona_m(P, T2), vima=0.01)
+    assert h is not None
+    return h * 100.0

@@ -43,6 +43,13 @@ python -m pagonis_bim glb-klasi  <φάκελος εξόδου> <μοντέλο.i
 
 ## Εκδόσεις του vendor (GLB-ΜΕΝΤ-02, pagonis-elegxoi#528)
 
+- `montelo_3d_glb.py` **1.5** (md5 `5b1e46aa…`, ΑΠΛ-01 #214, ΠΡΟΤ-01): κάθε απλοποίηση γίνεται δεκτή μόνο αν η
+  απόκλιση Hausdorff από το αρχικό πλέγμα είναι ≤ **1 mm στα κουφώματα** και ≤ **5 mm στο κέλυφος**
+  (`APOKLISI_KOUF_CM` / `APOKLISI_KELYFOS_CM`, μέτρηση `apoklisi_cm`: κορυφές + 4 × 4 δείγματα ανά τρίγωνο, ακριβής
+  απόσταση σημείου-τριγώνου). Το σφάλμα-στόχος του meshoptimizer δεν είναι όριο Hausdorff (στο τοξωτό fixture βγήκε
+  ~6× του στόχου), γι' αυτό η απλοποίηση ξαναδοκιμάζεται με όριο/2, /4, /8, /16 και στο τέλος με `LOCK_BORDER`· αν
+  καμία δεν χωρά, μένει το αρχικό. Η αναφορά γράφει απορρίψεις και μέγιστη απόκλιση. Τεστ σε fixtures:
+  `tests/test_apl01_aplopoiisi.py` (workflow `apl01.yml`).
 - `montelo_3d_glb.py` **1.4** (md5 `29660c47…`): + στρώση Δωμάτια (`montelo_3d_domatia.glb`, κλειδί `domatia` στο index)
   και όγκοι ανά κομμάτι.
 - `ifc_se_montelo3d.py` **1.3** (md5 `bf304788…`, ΟΠΗ-GLB-01 #335): οι οπές αφαιρούνται από τους φορείς.
@@ -56,6 +63,23 @@ python vendor/claude_bim/ifc_se_montelo3d.py <μοντέλο.ifc> <φάκελο�
 python -m pagonis_bim glb-orofon <φάκελος montelo> <φάκελος glb> --gltf-transform gltf-transform.cmd
 python -m pagonis_bim glb-klasi <φάκελος glb> <μοντέλο.ifc> <τελικός φάκελος>
 ```
+
+## Γονείς χωρίς γεωμετρία στο `glb-klasi` (ΚΟΥΦ-GLB-01, #355 · pagonis-elegxoi #550 / #561)
+
+- Τα «σύνολα» του `c4d_se_ifc.py` (IfcWindow / IfcDoor / IfcStair χωρίς δική τους γεωμετρία) δεν είναι features·
+  τα μέρη τους έχουν μόνο `goneas`. Για κάθε γονέα με μέρη σε GLB, το index (`goneis`) και το `glb_klasi.json`
+  γράφουν `{gid, ifc, onoma, tag, operationType, meri, glb}`: το παράθυρο / η πόρτα ως μονάδα.
+- `operationType` = `OperationType` (IfcDoor) / `PartitioningType` (IfcWindow) του γονέα ή του τύπου του, όπως είναι
+  στο IFC, αλλιώς null. Στα features το ίδιο πεδίο το γράφει το `glb-arthroseis` (ΚΙΝ-01-Α, #338)· στο IFC του
+  έργου μπαίνει με το #350.
+- Η ρίζα και το BIN του GLB δεν αλλάζουν (`sygkrisi_glb.py --epitrepetai ifc,typos,goneas` περνά).
+
+## Κούφωμα ↔ οπή ↔ φορέας στο `glb-klasi` (ΚΟΥΦ-ΟΠΗ-01, #357)
+
+- Για κάθε κούφωμα («σύνολο» IfcDoor / IfcWindow, όχι τα μέρη του) που υπάρχει σε GLB ως feature ή ως γονέας, το
+  index και το `glb_klasi.json` γράφουν `koufomata`: `{gid, opi, foreas}`. `opi` = GlobalId της IfcOpeningElement
+  (IfcRelFillsElement), `foreas` = GlobalId του τοίχου / πλάκας (IfcRelVoidsElement)· null όπου λείπει. Πλήθη στο
+  `synolo.koufomata` / `synolo.koufomata_xoris_opi`. Ο πλήρης έλεγχος (και όρια): `koufomata-opes`.
 
 ## Μόνιμη λύση (πρόταση)
 

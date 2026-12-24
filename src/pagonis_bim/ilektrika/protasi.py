@@ -4,9 +4,14 @@
 Οι προεπιλογές είναι «χωρίς πηγή» και προσχέδιο: τις επιβεβαιώνει αδειούχος ηλεκτρολόγος μελετητής.
 Η πρόταση δεν γράφει στο IFC· η εφαρμογή (νέο IFC εξόδου, πριν/μετά, sha256) είναι επόμενο βήμα.
 
-Ζώνες λουτρού: πρίζα (``IfcOutlet``) σε δωμάτιο με μπανιέρα ή ντουζιέρα (``IfcSanitaryTerminal``, ``PredefinedType``
+Ζώνες λουτρού: πρίζα (``IfcOutlet``) σε δωμάτιο με μπανιέρα ή ντουζιέρα (``IfcSanitaryTerminal``, τύπος
 ``BATH``/``SHOWER``) παίρνει πάντα τη σημείωση ``SHMEIOSI_LOUTROU`` (ΕΛΟΤ 60364-7-701) και ``telikh_thesi: False``·
-δεν προτείνεται ποτέ ως τελική/τοποθετημένη θέση χωρίς τον έλεγχο ζωνών του μελετητή.
+δεν προτείνεται ποτέ ως τελική/τοποθετημένη θέση χωρίς τον έλεγχο ζωνών του μελετητή. Έπιπλο χωρίς ``IfcSpace``: κανένα
+σημείο του δεν είναι τελική θέση (``SHMEIOSI_XORIS_XORO``), γιατί ο έλεγχος ζωνών είναι αδύνατος.
+
+Ο τύπος (επίπλου ή είδους υγιεινής) διαβάζεται με ``ifcopenshell.util.element.get_predefined_type``: πρώτα το type
+object (π.χ. ``IfcFurnitureType`` = BED), για USERDEFINED το ``ObjectType``. Οι συντεταγμένες σε μέτρα
+(``calculate_unit_scale``).
 """
 
 from __future__ import annotations
@@ -18,7 +23,9 @@ from pathlib import Path
 from typing import Any
 
 import ifcopenshell
+import ifcopenshell.util.element
 import ifcopenshell.util.placement
+import ifcopenshell.util.unit
 
 from .elegxos import _xoros
 
@@ -27,6 +34,7 @@ KLASEIS_EPIPLON = ("IfcFurniture", "IfcFurnishingElement", "IfcSanitaryTerminal"
 EIDI = ("IfcOutlet", "IfcLightFixture", "IfcSwitchingDevice")
 LOUTRO_PREDEFINEDTYPES = ("BATH", "SHOWER")
 SHMEIOSI_LOUTROU = "έλεγχος ζωνών λουτρού, ΕΛΟΤ 60364-7-701, από τον μελετητή"
+SHMEIOSI_XORIS_XORO = "χωρίς IfcSpace, έλεγχος ζωνών αδύνατος"
 
 
 @dataclass(frozen=True)
@@ -56,38 +64,55 @@ def kanones_apo_arxeio(arxeio: Path) -> dict[str, tuple[Simeio, ...]]:
         raise ValueError("ο πίνακας κανόνων πρέπει να είναι αντικείμενο JSON")
     out: dict[str, tuple[Simeio, ...]] = {}
     for kleidi, lista in raw.items():
+        if not isinstance(lista, list) or not all(isinstance(s, dict) for s in lista):
+            raise ValueError(f"{kleidi}: περίμενα λίστα αντικειμένων {{klasi, plithos, ypsos_m}}")
         simeia = []
         for s in lista:
             if s.get("klasi") not in EIDI:
                 raise ValueError(f"{kleidi}: άγνωστη κλάση {s.get('klasi')!r} (επιτρέπονται {', '.join(EIDI)})")
-            if int(s["plithos"]) < 0 or float(s["ypsos_m"]) < 0:
+            try:
+                plithos, ypsos = int(s["plithos"]), float(s["ypsos_m"])
+            except (KeyError, TypeError, ValueError) as e:
+                raise ValueError(f"{kleidi}: λείπει ή είναι λάθος το plithos / ypsos_m ({e})") from e
+            if plithos < 0 or ypsos < 0:
                 raise ValueError(f"{kleidi}: αρνητική τιμή")
-            simeia.append(Simeio(s["klasi"], int(s["plithos"]), float(s["ypsos_m"]), str(s.get("sxolio", ""))))
+            simeia.append(Simeio(s["klasi"], plithos, ypsos, str(s.get("sxolio", ""))))
         out[str(kleidi).upper()] = tuple(simeia)
     return out
 
 
+def _typos(e: Any) -> str:
+    """Τύπος στοιχείου: type object πρώτα, για USERDEFINED το ObjectType (κεφαλαία, χωρίς κενά άκρων)."""
+    return str(ifcopenshell.util.element.get_predefined_type(e) or "").strip().upper()
+
+
 def _exei_loutro(xoros: Any | None) -> bool:
-    """True αν ο χώρος (``IfcSpace``) περιέχει μπανιέρα ή ντουζιέρα (``IfcSanitaryTerminal`` BATH/SHOWER)."""
+    """True αν ο χώρος (``IfcSpace``) περιέχει ή αναφέρει μπανιέρα ή ντουζιέρα (``IfcSanitaryTerminal`` BATH/SHOWER)."""
     if xoros is None:
         return False
-    for rel in getattr(xoros, "ContainsElements", ()) or ():
+    for rel in [*(getattr(xoros, "ContainsElements", ()) or ()), *(getattr(xoros, "ReferencesElements", ()) or ())]:
         for el in rel.RelatedElements:
-            typos = str(getattr(el, "PredefinedType", "")).upper()
-            if el.is_a("IfcSanitaryTerminal") and typos in LOUTRO_PREDEFINEDTYPES:
+            if el.is_a("IfcSanitaryTerminal") and _typos(el) in LOUTRO_PREDEFINEDTYPES:
                 return True
     return False
 
 
 def _kleidi(e: Any, kanones: dict[str, tuple[Simeio, ...]]) -> str | None:
-    for k in (getattr(e, "PredefinedType", None), getattr(e, "ObjectType", None)):
-        if k and str(k).upper() in kanones:
-            return str(k).upper()
+    for k in (_typos(e), str(getattr(e, "ObjectType", None) or "").strip().upper()):
+        if k and k in kanones:
+            return k
     return None
 
 
-def protasi(f: Any, kanones: dict[str, tuple[Simeio, ...]] | None = None) -> dict[str, Any]:
-    kanones = KANONES_PROEPILOGIS if kanones is None else kanones
+def protasi(
+    f: Any, kanones: dict[str, tuple[Simeio, ...]] | None = None, *, pigi_kanonon: str | None = None
+) -> dict[str, Any]:
+    """``pigi_kanonon``: από πού ήρθαν οι κανόνες όταν δεν είναι οι προεπιλογές (π.χ. το αρχείο ``--kanones``)."""
+    if kanones is None:
+        kanones, pigi = KANONES_PROEPILOGIS, PIGI
+    else:
+        pigi = pigi_kanonon or "κανόνες του καλούντος (όχι οι προεπιλογές)"
+    klimaka = float(ifcopenshell.util.unit.calculate_unit_scale(f))
     epipla: list[dict[str, Any]] = []
     xoris_kanona: dict[str, int] = {}
     synolo: dict[str, int] = {}
@@ -95,7 +120,7 @@ def protasi(f: Any, kanones: dict[str, tuple[Simeio, ...]] | None = None) -> dic
         for e in f.by_type(klasi, include_subtypes=False):
             k = _kleidi(e, kanones)
             if k is None:
-                tag = str(getattr(e, "PredefinedType", None) or getattr(e, "ObjectType", None) or klasi)
+                tag = _typos(e) or klasi
                 xoris_kanona[tag] = xoris_kanona.get(tag, 0) + 1
                 continue
             m = ifcopenshell.util.placement.get_local_placement(e.ObjectPlacement) if e.ObjectPlacement else None
@@ -104,10 +129,14 @@ def protasi(f: Any, kanones: dict[str, tuple[Simeio, ...]] | None = None) -> dic
             simeia = []
             for s in kanones[k]:
                 telikh_thesi = True
-                sxolio = s.sxolio
-                if s.klasi == "IfcOutlet" and loutro:
+                shmeioseis = [s.sxolio] if s.sxolio else []
+                if xoros is None:
                     telikh_thesi = False
-                    sxolio = f"{sxolio} · {SHMEIOSI_LOUTROU}" if sxolio else SHMEIOSI_LOUTROU
+                    shmeioseis.append(SHMEIOSI_XORIS_XORO)
+                elif s.klasi == "IfcOutlet" and loutro:
+                    telikh_thesi = False
+                    shmeioseis.append(SHMEIOSI_LOUTROU)
+                sxolio = " · ".join(shmeioseis)
                 simeia.append(
                     {
                         "klasi": s.klasi,
@@ -125,21 +154,28 @@ def protasi(f: Any, kanones: dict[str, tuple[Simeio, ...]] | None = None) -> dic
                     "onoma": e.Name,
                     "kanonas": k,
                     "xoros": xoros.Name if xoros is not None else None,
-                    "x_m": round(float(m[0][3]), 3) if m is not None else None,
-                    "y_m": round(float(m[1][3]), 3) if m is not None else None,
+                    "x_m": round(float(m[0][3]) * klimaka, 3) if m is not None else None,
+                    "y_m": round(float(m[1][3]) * klimaka, 3) if m is not None else None,
                     "simeia": simeia,
                 }
             )
+    epipla.sort(key=lambda x: str(x["global_id"]))
     return {
         "ekdosi_sxhmatos": 1,
-        "pigi_timon": PIGI,
+        "pigi_timon": {k: pigi for k in sorted(kanones)},
         "epipla": epipla,
         "synolo_simeion": dict(sorted(synolo.items())),
         "epipla_xoris_kanona": dict(sorted(xoris_kanona.items())),
     }
 
 
-def protasi_arxeiou(arxeio: Path, kanones: dict[str, tuple[Simeio, ...]] | None = None) -> dict[str, Any]:
-    d = protasi(ifcopenshell.open(str(arxeio)), kanones)
+def protasi_arxeiou(
+    arxeio: Path, kanones: dict[str, tuple[Simeio, ...]] | None = None, *, pigi_kanonon: str | None = None
+) -> dict[str, Any]:
+    try:
+        f = ifcopenshell.open(str(arxeio))
+    except (OSError, RuntimeError) as e:
+        raise ValueError(f"δεν διαβάζεται το IFC {arxeio}: {e}") from e
+    d = protasi(f, kanones, pigi_kanonon=pigi_kanonon)
     d["pigi_ifc"] = {"arxeio": arxeio.name, "sha256": hashlib.sha256(arxeio.read_bytes()).hexdigest()}
     return d

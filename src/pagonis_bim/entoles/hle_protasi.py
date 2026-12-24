@@ -38,7 +38,8 @@ def trexe(a: argparse.Namespace) -> int:
             if out.exists() and not a.force:
                 raise ValueError(f"η αναφορά υπάρχει ήδη: {out} (--force για αντικατάσταση)")
         kanones = kanones_apo_arxeio(Path(a.kanones)) if a.kanones else None
-        d = protasi_arxeiou(ifc, kanones)
+        pigi = f"αρχείο --kanones {Path(a.kanones).name} (ρητή τιμή του μελετητή)" if a.kanones else None
+        d = protasi_arxeiou(ifc, kanones, pigi_kanonon=pigi)
     except (OSError, ValueError, KeyError, TypeError) as e:
         print(f"✗ {ONOMA}: {e}", file=sys.stderr)
         return 2

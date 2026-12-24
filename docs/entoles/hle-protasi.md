@@ -11,23 +11,31 @@ pagonis-bim hle-protasi montelo.ifc --kanones dikoi_mou_kanones.json --anafora p
 
 ## Παραμετροποίηση (ΠΑΡ-01)
 Ο πίνακας είναι παράμετρος: αλλάζεις αριθμό ή ύψος στο αρχείο JSON και ξανατρέχεις, χωρίς αλλαγή κώδικα.
-Κλειδί = `PredefinedType` ή `ObjectType` του επίπλου (π.χ. `BED`, `SOFA`, `ΚΟΥΖΙΝΑ`):
+Κλειδί = ο τύπος του επίπλου (π.χ. `BED`, `SOFA`, `ΚΟΥΖΙΝΑ`), με `get_predefined_type`: πρώτα το type object
+(π.χ. `IfcFurnitureType` = `BED`), μετά το `PredefinedType` του στοιχείου, για `USERDEFINED` το `ObjectType`:
 
 ```json
 {"BED": [{"klasi": "IfcOutlet", "plithos": 2, "ypsos_m": 0.30, "sxolio": "δίπλα στο κρεβάτι"}]}
 ```
 
-Επιτρεπόμενες κλάσεις: `IfcOutlet`, `IfcLightFixture`, `IfcSwitchingDevice`.
+Επιτρεπόμενες κλάσεις: `IfcOutlet`, `IfcLightFixture`, `IfcSwitchingDevice`. Αρχείο με λάθος σχήμα → κωδικός 2 με
+μήνυμα. Η αναφορά γράφει στο `pigi_timon` την πηγή ανά κλειδί: «χωρίς πηγή» για τις προεπιλογές, το αρχείο
+`--kanones` όταν δίνεται.
 
 ## Πηγή
 Οι προεπιλογές είναι **«χωρίς πηγή»**: προσχέδιο προς επιβεβαίωση από αδειούχο ηλεκτρολόγο μελετητή. Η πρόταση δεν
 γράφει στο IFC· η εφαρμογή (νέο IFC εξόδου, αναφορά πριν/μετά, sha256) είναι επόμενο βήμα. Έπιπλα χωρίς κανόνα
-αναφέρονται στο `epipla_xoris_kanona`, ποτέ σιωπηλά.
+αναφέρονται στο `epipla_xoris_kanona`, ποτέ σιωπηλά. Τα `x_m` / `y_m` είναι σε μέτρα, ανεξάρτητα από τις μονάδες του
+IFC (`calculate_unit_scale`). Τα έπιπλα είναι ταξινομημένα κατά `GlobalId`.
 
 ## Ζώνες λουτρού
 Κάθε σημείο (`simeia`) έχει πεδίο `telikh_thesi` (bool). Για πρίζα (`IfcOutlet`) σε δωμάτιο (`IfcSpace`) που περιέχει
-μπανιέρα ή ντουζιέρα (`IfcSanitaryTerminal` με `PredefinedType` `BATH` ή `SHOWER`): `telikh_thesi: false` και το
+μπανιέρα ή ντουζιέρα (`IfcSanitaryTerminal` τύπου `BATH` ή `SHOWER`, και από το type object· ένταξη ή αναφορά στον
+χώρο): `telikh_thesi: false` και το
 `sxolio` παίρνει πάντα τη σημείωση «έλεγχος ζωνών λουτρού, ΕΛΟΤ 60364-7-701, από τον μελετητή». Τέτοιο σημείο δεν
 προτείνεται ποτέ ως τελική/τοποθετημένη θέση χωρίς τον έλεγχο ζωνών του μελετητή.
+
+Έπιπλο **χωρίς `IfcSpace`**: όλα του τα σημεία έχουν `telikh_thesi: false` με σημείωση «χωρίς IfcSpace, έλεγχος ζωνών
+αδύνατος» (ασφαλής προεπιλογή).
 
 Κωδικοί εξόδου: 0 επιτυχία · 2 σφάλμα εισόδου.

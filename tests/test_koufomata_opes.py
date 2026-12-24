@@ -29,9 +29,11 @@ IDS = RIZA / "ids" / "KOUFOMATA_OPES.ids"
 
 
 def ftiaxe(diadromi: Path) -> dict[str, str]:
-    """Τοίχος 6 × 0.2 × 3 μ. με τέσσερις οπές:
+    """Τοίχος 6 × 0.2 × 3 μ. με έξι οπές:
     Π1 σωστή πόρτα· Π2 πόρτα 3 εκ. φαρδύτερη από την οπή (εκτός ορίων)· Π3 πόρτα χωρίς οπή·
-    οπή Ο4 χωρίς κούφωμα· οπή Ο5 με παράθυρο-σύνολο (χωρίς δική του γεωμετρία, μέρη μέσα στην οπή) χωρίς φορέα.
+    οπή Ο4 χωρίς κούφωμα· οπή Ο5 με παράθυρο-σύνολο (χωρίς δική του γεωμετρία, μέρη μέσα στην οπή) χωρίς φορέα·
+    Π6 πόρτα που βγαίνει 2 εκ. στον άξονα βάθους (πάχος τοίχου, #364) — εντός ορίων από προεπιλογή, εκτός μόνο
+    με `elegxos_vathous=True`.
     """
     f = ifcopenshell.api.project.create_file(version="IFC4X3")
     ergo = ifcopenshell.api.root.create_entity(f, ifc_class="IfcProject", name="ΚΟΥΦ-ΟΠΗ")
@@ -77,6 +79,11 @@ def ftiaxe(diadromi: Path) -> dict[str, str]:
     ifcopenshell.api.aggregate.assign_object(f, products=meri, relating_object=par)
     ifcopenshell.api.feature.add_filling(f, opening=o5, element=par)
     g["opi5"], g["parathyro"], g["meros"] = o5.GlobalId, par.GlobalId, meri[0].GlobalId
+    o6 = stoixeio("IfcOpeningElement", "Ο6", (1.45, 0.0, 0.0, 0.5, 0.2, 2.1))
+    ifcopenshell.api.feature.add_feature(f, feature=o6, element=toixos)
+    p6 = stoixeio("IfcDoor", "Π6", (1.45, -0.02, 0.0, 0.5, 0.14, 2.1))
+    ifcopenshell.api.feature.add_filling(f, opening=o6, element=p6)
+    g["opi6"], g["porta6"] = o6.GlobalId, p6.GlobalId
     f.write(str(diadromi))
     return g
 
@@ -124,15 +131,27 @@ def test_xoris_voids_kai_synolo(periptosi: tuple[Path, dict[str, str], dict[str,
     assert k["yperbasi_xil"] == 0.0
     assert _kata_gid(a["opes"])[g["opi5"]]["provlimata"] == ["opi_xoris_forea"]
     assert a["synolo"] == {
-        "koufomata": 4,
-        "me_opi": 3,
+        "koufomata": 5,
+        "me_opi": 4,
         "koufoma_xoris_opi": 1,
         "ektos_orion": 1,
-        "opes": 4,
+        "opes": 5,
         "opi_xoris_forea": 1,
         "opi_xoris_koufoma": 1,
-        "lathi": 4,
+        "lathi": 3,
     }
+
+
+def test_elegxos_vathous(periptosi: tuple[Path, dict[str, str], dict[str, Any]]) -> None:
+    """Π6 βγαίνει 2 εκ. μόνο στον άξονα βάθους (πάχος τοίχου): εντός ορίων από προεπιλογή, εκτός με elegxos_vathous."""
+    ifc, g, a = periptosi
+    k = _kata_gid(a["koufomata"])[g["porta6"]]
+    assert (k["provlimata"], k["yperbasi_xil"]) == ([], 0.0)
+    b = elegxos(ifc, elegxos_vathous=True)
+    kb = _kata_gid(b["koufomata"])[g["porta6"]]
+    assert kb["provlimata"] == ["ektos_orion"]
+    assert kb["yperbasi_xil"] == pytest.approx(20.0, abs=0.2)
+    assert b["parametroi"]["elegxos_vathous"] is True
 
 
 def test_anoxi_parametros_kai_sha(periptosi: tuple[Path, dict[str, str], dict[str, Any]]) -> None:

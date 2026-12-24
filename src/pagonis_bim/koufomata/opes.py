@@ -8,7 +8,11 @@
 - `koufoma_xoris_opi`: κούφωμα χωρίς IfcRelFillsElement·
 - `opi_xoris_forea`: οπή χωρίς IfcRelVoidsElement·
 - `opi_xoris_koufoma`: οπή που δεν τη γεμίζει τίποτα (πληροφορία: οι διελεύσεις σωλήνων είναι τέτοιες)·
-- `ektos_orion`: κούφωμα που βγαίνει από το ορθογώνιο (AABB) της οπής του πάνω από την ανοχή.
+- `ektos_orion`: κούφωμα που βγαίνει από το ορθογώνιο (AABB) της οπής του πάνω από την ανοχή, εκτός του άξονα
+  βάθους (πάχος φορέα, #364)· προαιρετικά και σε αυτόν, με `elegxos_vathous=True`.
+
+`lathi` μετράει κάθε πρόβλημα μία φορά: μια οπή χωρίς φορέα που τη γεμίζει κούφωμα μετράει μέσα στο δικό του
+`provlimata`, όχι ξανά ως οπή (#364).
 
 Κούφωμα είναι το «σύνολο»: ένα IfcDoor / IfcWindow που μαζεύει μέρη (IfcRelAggregates) ελέγχεται ως ένα, με τη
 γεωμετρία των μερών του· IfcDoor / IfcWindow που είναι μέρος άλλου κουφώματος δεν ελέγχεται χωριστά.
@@ -94,15 +98,27 @@ def orio(rythm: Any, e: Any) -> Orio | None:
     )
 
 
-def yperbasi_xil(koufoma: Orio, opi: Orio) -> float:
-    """Πόσο (χιλ.) βγαίνει το AABB του κουφώματος έξω από της οπής, στη χειρότερη πλευρά· 0 αν είναι μέσα."""
+def _axonas_vathous(opi: Orio) -> int:
+    """Άξονας βάθους (πάχος φορέα): ο άξονας όπου η οπή έχει τη μικρότερη διάσταση."""
+    return min(range(3), key=lambda i: opi[1][i] - opi[0][i])
+
+
+def yperbasi_xil(koufoma: Orio, opi: Orio, *, elegxos_vathous: bool = False) -> float:
+    """Πόσο (χιλ.) βγαίνει το AABB του κουφώματος έξω από της οπής, στη χειρότερη πλευρά· 0 αν είναι μέσα.
+
+    Ο άξονας βάθους (πάχος φορέα· τυπικά η μικρότερη διάσταση της οπής) εξαιρείται από προεπιλογή: κάσες και
+    περβάζια βγαίνουν συχνά βαθύτερα από τον φορέα χωρίς αυτό να είναι λάθος τοποθέτησης.
+    """
+    axonas_vathous = _axonas_vathous(opi)
     d = 0.0
     for i in range(3):
+        if not elegxos_vathous and i == axonas_vathous:
+            continue
         d = max(d, opi[0][i] - koufoma[0][i], koufoma[1][i] - opi[1][i])
     return round(d * 1000.0, 1)
 
 
-def elegxos(ifc: Path, *, anoxi_xil: float = ANOXI_XIL) -> dict[str, Any]:
+def elegxos(ifc: Path, *, anoxi_xil: float = ANOXI_XIL, elegxos_vathous: bool = False) -> dict[str, Any]:
     """Ο έλεγχος σε ένα IFC· επιστρέφει το αποτέλεσμα (dict, έτοιμο για JSON)."""
     if anoxi_xil < 0:
         raise ValueError("η ανοχή πρέπει να είναι ≥ 0 χιλ.")
@@ -124,7 +140,7 @@ def elegxos(ifc: Path, *, anoxi_xil: float = ANOXI_XIL) -> dict[str, Any]:
                 provlimata.append(OPI_XORIS_FOREA)
             ok, oo = orio(rythm, e), orio(rythm, model.by_guid(opi_gid))
             if ok is not None and oo is not None:
-                yperbasi = yperbasi_xil(ok, oo)
+                yperbasi = yperbasi_xil(ok, oo, elegxos_vathous=elegxos_vathous)
                 if yperbasi > anoxi_xil:
                     provlimata.append(EKTOS_ORION)
         koufomata.append(
@@ -161,13 +177,20 @@ def elegxos(ifc: Path, *, anoxi_xil: float = ANOXI_XIL) -> dict[str, Any]:
     def plithos(lista: list[dict[str, Any]], p: str) -> int:
         return sum(p in x["provlimata"] for x in lista)
 
-    lathi = sum(bool(k["provlimata"]) for k in koufomata) + plithos(opes, OPI_XORIS_FOREA)
+    # οπή χωρίς φορέα που τη γεμίζει κούφωμα μετράει ήδη μέσα στο δικό του provlimata (#364)· εδώ μόνο οι ορφανές.
+    opes_xoris_koufoma_kai_forea = sum(OPI_XORIS_FOREA in o["provlimata"] and not o["gemizei"] for o in opes)
+    lathi = sum(bool(k["provlimata"]) for k in koufomata) + opes_xoris_koufoma_kai_forea
     return {
         "v": 1,
         "ergaleio": "pagonis_bim koufomata-opes (ΚΟΥΦ-ΟΠΗ-01, #357)",
         "protypo": "ISO 16739-1:2024 (IFC 4.3): IfcRelFillsElement, IfcRelVoidsElement",
         "pigi_ifc": {"arxeio": Path(ifc).name, "sha256": hashlib.sha256(data).hexdigest()},
-        "parametroi": {"anoxi_xil": anoxi_xil, "pigi_anoxis": "χωρίς πηγή (εισιτήριο #357)"},
+        "parametroi": {
+            "anoxi_xil": anoxi_xil,
+            "pigi_anoxis": "χωρίς πηγή (εισιτήριο #357)",
+            "elegxos_vathous": elegxos_vathous,
+            "pigi_elegxou_vathous": "χωρίς πηγή (εισιτήριο #364)",
+        },
         "synolo": {
             "koufomata": len(koufomata),
             "me_opi": sum(k["opi"] is not None for k in koufomata),

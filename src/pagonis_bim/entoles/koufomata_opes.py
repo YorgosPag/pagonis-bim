@@ -25,6 +25,11 @@ def parser(sub: Any) -> argparse.ArgumentParser:
         default=ANOXI_XIL,
         help=f"ανοχή ορίων κουφώματος ↔ οπής σε χιλ. (προεπιλογή {ANOXI_XIL:g}, χωρίς πηγή)",
     )
+    p.add_argument(
+        "--elegxos-vathous",
+        action="store_true",
+        help="έλεγχος υπέρβασης και στον άξονα βάθους (πάχος φορέα)· προεπιλογή εξαίρεση, χωρίς πηγή",
+    )
     p.add_argument("--afstiro", action="store_true", help="κωδικός εξόδου 1 όταν βρεθεί λάθος")
     p.add_argument("--force", action="store_true", help="αντικατάσταση υπάρχουσας εξόδου")
     return p
@@ -42,7 +47,7 @@ def trexe(a: argparse.Namespace) -> int:
             raise ValueError("ο φάκελος εξόδου πρέπει να είναι άλλος από τον φάκελο του IFC")
         if (fakelos / ARXEIO).exists() and not a.force:
             raise ValueError(f"υπάρχει ήδη {fakelos / ARXEIO} (--force για αντικατάσταση)")
-        apot = elegxos(ifc, anoxi_xil=a.anoxi_xil)
+        apot = elegxos(ifc, anoxi_xil=a.anoxi_xil, elegxos_vathous=a.elegxos_vathous)
         grapse(apot, fakelos)
     except (OSError, ValueError, RuntimeError, ifcopenshell.Error) as e:
         print(f"✗ {ONOMA}: {e}", file=sys.stderr)

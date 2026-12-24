@@ -19,7 +19,7 @@ import math
 import tempfile
 import uuid
 import zipfile
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -78,6 +78,11 @@ class Apotelesma:
     fylla_ntoulapas: list[dict[str, Any]] = field(default_factory=list)
     portes_syskeywn: list[dict[str, Any]] = field(default_factory=list)
     ragues: list[dict[str, Any]] = field(default_factory=list)
+
+
+def _typos(n: str, onomata: Iterable[str]) -> str | None:
+    """Ο τύπος με το μακρύτερο όνομα-πρόθεμα του ``n`` (Kwdikos του IFC: ``ΨΥΓΕΙΟ_60x65`` → ``ΨΥΓΕΙΟ``, #448)."""
+    return max((o for o in onomata if n.startswith(o)), key=len, default=None)
 
 
 def _simeia(g: BaseGeometry) -> list[list[float]]:
@@ -381,11 +386,12 @@ class Elegktis:
                     (n, g) for n, g in self.syskeyes if g.intersects(self.rooms[xwros][0])
                 ]
                 for e in self.tou_xwrou(xwros):
-                    z = self.zwnh_epiplou(e) if e.n in stasi else None
-                    if z is None:
+                    t = _typos(e.n, stasi)
+                    z = self.zwnh_epiplou(e) if t is not None else None
+                    if t is None or z is None:
                         continue
                     a, b, nn = _metopo(e.g, z.g.centroid)
-                    bathos = self.cm(stasi[e.n])
+                    bathos = self.cm(stasi[t])
                     p = Polygon(
                         [
                             a,
@@ -399,12 +405,12 @@ class Elegktis:
                 for pn, pg in portes:
                     for m in self.tou_xwrou(xwros):
                         ov = m.g.intersection(pg)
-                        if m.n not in omada and not pn.endswith(m.n) and self.kato(m) and ov.area > self.tol:
+                        if _typos(m.n, omada) is None and not pn.endswith(m.n) and self.kato(m) and ov.area > self.tol:
                             self.evrima(
                                 SYGKROUSI, "5c", f"{pn} χτυπά στο {m.n} ({self.ek2(ov.area)} εκ.²)", [pn, m.n], [ov]
                             )
                     for z in self.zwnes:
-                        if z.xwros != xwros or any(o.n in omada for o in self.idioktites(z)):
+                        if z.xwros != xwros or any(_typos(o.n, omada) is not None for o in self.idioktites(z)):
                             continue
                         ov = z.g.intersection(pg)
                         if ov.area > self.tol_toxo:

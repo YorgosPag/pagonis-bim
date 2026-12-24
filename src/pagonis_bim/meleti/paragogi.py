@@ -42,6 +42,7 @@ from ..entoles_koina import bcf
 from ..plegma import plegmata
 from ..symfiliosi.geometria import Plegma, apotyposa, enosi, kommatia, orthogonio, tomi
 from . import themata as thm
+from .xwroi import Xwroi, polygono
 
 ARXEIO_PARAMETRON = "parametroi_meletis.json"
 ARXEIO_ANAFORAS = "anafora_meletis.json"
@@ -604,60 +605,99 @@ def _epipla_ifc(
     return epipla, elleipsi, dwmatia
 
 
-def _zwnh_mprosta(g: Polygon, q: Polygon, vathos: float) -> Polygon | None:
-    """Η ζώνη χρήσης μπροστά από την ελεύθερη μακριά πλευρά ενός επίπλου (όχι από την πλευρά του τοίχου)."""
+def _zwnh_mprosta(
+    g: Polygon, q: Polygon, typos: Mapping[str, Any], ana_cm: float, anoxi: float
+) -> tuple[Polygon, str] | None:
+    """Η ζώνη χρήσης ενός επίπλου (``zwnh`` του τύπου: πλάτος × βάθος ή μόνο βάθος), κεντραρισμένη μπροστά του.
+
+    Πλάτη = η πλευρά που ακουμπά στον τοίχο (μέσο ως ``anoxi`` από το περίγραμμα· αλλιώς η πιο κοντινή), μπροστά =
+    η απέναντι, όποιο μήκος κι αν έχει. Σε γωνία (δύο πλευρές στον τοίχο) διαλέγουν τα ``platos`` / ``vathos`` του
+    τύπου· σε ισοπαλία, κλειδί από τη γεωμετρία (όχι από τη σειρά των κορυφών). Όπως το ``sto_toixo`` (#448).
+    """
     r = g.minimum_rotated_rectangle
     if not isinstance(r, Polygon):
         return None
     c = list(r.exterior.coords)[:4]
-    pleures = sorted(((c[i], c[(i + 1) % 4]) for i in range(4)), key=lambda e: -math.dist(*e))[:2]
+    akmes = [(c[i], c[(i + 1) % 4]) for i in range(4)]
     orio = q.exterior
 
-    def apostasi(e: tuple[Any, Any]) -> float:
-        return float(orio.distance(Point((e[0][0] + e[1][0]) / 2, (e[0][1] + e[1][1]) / 2)))
+    def meso(e: tuple[Any, Any]) -> Point:
+        return Point((e[0][0] + e[1][0]) / 2, (e[0][1] + e[1][1]) / 2)
 
-    a, b = max(pleures, key=apostasi)
+    apost = [float(orio.distance(meso(e))) for e in akmes]
+    orio_epafis = max(anoxi, min(apost) + 1e-9)
+    piso = [i for i in range(4) if apost[i] <= orio_epafis]
+    platos = float(typos.get("platos", 0)) * ana_cm
+    vathos = float(typos.get("vathos", 0)) * ana_cm
+
+    def kleidi(i: int) -> tuple[float, ...]:
+        mhkos, vathos_akmis = math.dist(*akmes[i]), math.dist(*akmes[(i + 1) % 4])
+        m = meso(akmes[i])
+        return (
+            round((abs(vathos_akmis - vathos) if vathos else 0.0) + (abs(mhkos - platos) if platos else 0.0), 6),
+            round(-apost[(i + 2) % 4], 6),
+            round(m.x, 6),
+            round(m.y, 6),
+        )
+
+    pisw = min(piso, key=kleidi)
+    a, b = akmes[(pisw + 2) % 4]
     mhkos = math.dist(a, b)
     if mhkos == 0:
+        return None
+    z = typos.get("zwnh", 0)
+    if isinstance(z, list):
+        zw, zd, onoma = float(z[0]) * ana_cm, float(z[1]) * ana_cm, f"{z[0]}×{z[1]}"
+    else:
+        zw, zd, onoma = mhkos, float(z) * ana_cm, f"{z}"
+    if zd <= 0 or zw <= 0:
         return None
     ux, uy = (b[0] - a[0]) / mhkos, (b[1] - a[1]) / mhkos
     nx, ny = -uy, ux
     k = r.centroid
     if (k.x - a[0]) * nx + (k.y - a[1]) * ny > 0:
         nx, ny = -nx, -ny
-    zwnh = Polygon([a, b, (b[0] + nx * vathos, b[1] + ny * vathos), (a[0] + nx * vathos, a[1] + ny * vathos)])
+    mx, my = (a[0] + b[0]) / 2, (a[1] + b[1]) / 2
+    a0 = (mx - ux * zw / 2, my - uy * zw / 2)
+    b0 = (mx + ux * zw / 2, my + uy * zw / 2)
+    zwnh = Polygon([a0, b0, (b0[0] + nx * zd, b0[1] + ny * zd), (a0[0] + nx * zd, a0[1] + ny * zd)])
     ap = zwnh.intersection(q)
-    return ap if isinstance(ap, Polygon) and not ap.is_empty else None
+    return (ap, onoma) if isinstance(ap, Polygon) and not ap.is_empty else None
+
+
+def typos_kanonon(n: str, typoi: Iterable[Mapping[str, Any]]) -> Mapping[str, Any] | None:
+    """Ο τύπος των κανόνων με το μακρύτερο όνομα που είναι πρόθεμα του ``n`` (π.χ. ``ΨΥΓΕΙΟ`` για ``ΨΥΓΕΙΟ_60x65``)."""
+    tyxon = [t for t in typoi if n.startswith(str(t["n"]))]
+    return max(tyxon, key=lambda t: len(str(t["n"]))) if tyxon else None
 
 
 def zwnes_epiplon_ifc(d: dict[str, Any], kanones: Mapping[str, Any], ana_metro: float) -> list[dict[str, Any]]:
-    """#448: ζώνες χρήσης για τα έπιπλα από το IFC, με το βάθος ``zwnh`` του τύπου τους στους κανόνες.
+    """#448: ζώνες χρήσης για τα έπιπλα από το IFC, με τη ``zwnh`` του τύπου τους στους κανόνες.
 
-    Τύπος = το έπιπλο των κανόνων με το μακρύτερο όνομα που είναι πρόθεμα του Kwdikos (π.χ.
-    ``ΝΤΟΥΛΑΠΑ_ΑΝΟΙΓΟΜΕΝΗ`` για ``ΝΤΟΥΛΑΠΑ_ΑΝΟΙΓΟΜΕΝΗ_55x140``). Έτσι οι κοινοί έλεγχοι βρίσκουν τη ζώνη του επίπλου
-    (φύλλα ντουλάπας, πόρτες συσκευών).
+    Τύπος = το έπιπλο ή η συσκευή (``typoi.*.epipla`` / ``typoi.*.stasi``) των κανόνων με το μακρύτερο όνομα που
+    είναι πρόθεμα του Kwdikos (π.χ. ``ΝΤΟΥΛΑΠΑ_ΑΝΟΙΓΟΜΕΝΗ`` για ``ΝΤΟΥΛΑΠΑ_ΑΝΟΙΓΟΜΕΝΗ_55x140``). Ο χώρος βρίσκεται με
+    την κοινή ``Xwroi`` (κωδικός ή, με ίδιο όνομα, επικάλυψη, #444). Έτσι οι κοινοί έλεγχοι βρίσκουν τη ζώνη του
+    επίπλου (φύλλα ντουλάπας, πόρτες συσκευών).
     """
-    typoi = [e for t in kanones.get("typoi", {}).values() for e in t.get("epipla", [])]
-    rooms = {r["name"]: r for r in d.get("rooms", [])}
+    typoi = [e for t in kanones.get("typoi", {}).values() for k in ("epipla", "stasi") for e in t.get(k, [])]
+    genika = kanones.get("genika", {})
+    anoxi_cm = genika.get("anoxi_epafis_toixou_cm", {}).get("timi", 1.0)
+    ana_cm = ana_metro / 100.0
+    xwroi = Xwroi(d.get("rooms", []), polygono)
     ap: list[dict[str, Any]] = []
     for e in d.get("epipla", []):
-        r = rooms.get(e.get("xwros", ""))
-        tyxon = [t for t in typoi if str(e["n"]).startswith(str(t["n"]))]
-        if r is None or not tyxon:
+        g = polygono(e.get("p"))
+        kl = xwroi.kleidi(e.get("xwros", ""), g)
+        t = typos_kanonon(str(e["n"]), typoi)
+        if g is None or kl not in xwroi.q or t is None:
             continue
-        t = max(tyxon, key=lambda t: len(str(t["n"])))
-        z = t.get("zwnh", 0)
-        vathos = float(z[1] if isinstance(z, list) else z)
-        if vathos <= 0:
-            continue
-        q = Polygon([tuple(p) for p in r["p"]]).buffer(0)
-        g = _zwnh_mprosta(Polygon([tuple(p) for p in e["p"]]), q, vathos * ana_metro / 100.0)
-        if g is not None:
+        z = _zwnh_mprosta(Polygon([tuple(p) for p in e["p"]]), xwroi.q[kl], t, ana_cm, float(anoxi_cm) * ana_cm)
+        if z is not None:
             ap.append(
                 {
-                    "n": f"ΖΩΝΗ_{t['n']} {z}",
-                    "xwros": r["id"],
-                    "p": [list(p) for p in g.exterior.coords[:-1]],
+                    "n": f"ΖΩΝΗ_{t['n']} {z[1]}",
+                    "xwros": str(xwroi.room[kl].get("id") or kl),
+                    "p": [list(p) for p in z[0].exterior.coords[:-1]],
                     "protasi": e.get("protasi", ""),
                 }
             )
@@ -932,7 +972,8 @@ def meleti_akinitou(
                 f" ({len(epipla_ifc)} στοιχεία, {', '.join(dwmatia_ifc)})",
             ]
         )
-    res.append(["INFO", kim["xoris_epiplosi"]])
+    if not epipla_ifc:
+        res.append(["INFO", kim["xoris_epiplosi"]])
     res += [["ΠΡΟΣΟΧΗ", f"από το IFC: {x}"] for x in elleipsi]
     mat = copy.deepcopy(par["mat"])
     mat.update(copy.deepcopy(pr.get("mat", {})))
@@ -978,7 +1019,7 @@ def meleti_akinitou(
         "apofash": [
             f"Παράγεται από το IFC ({pigi.get('arxeio', '')}, sha256 {pigi.get('sha256', '')}):"
             " καμία αλλαγή με το χέρι.",
-            kim["xoris_epiplosi"],
+            *([] if epipla_ifc else [kim["xoris_epiplosi"]]),
             *[f"Λείπει: {x}" for x in elleipsi],
         ],
         "walls3d": walls3d,

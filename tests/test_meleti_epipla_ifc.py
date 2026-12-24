@@ -14,6 +14,7 @@ import pytest
 from shapely.geometry import Polygon
 
 from pagonis_bim.ids import elegxos
+from pagonis_bim.meleti import elegxoi
 from pagonis_bim.meleti import kanones as kn
 from pagonis_bim.meleti.paragogi import (
     PSET_EPIPLOU,
@@ -76,6 +77,8 @@ def test_ta_dyo_epipla_tou_ifc(ifc: Path) -> None:
     assert Polygon(nt["p"]).area == pytest.approx(55 * 140, rel=0.01)
     assert d["paragogi"]["epipla_ifc"] == [r["id"] for r in d["rooms"] if r["name"] == "ΥΠΝΟΔΩΜΑΤΙΟ"]
     assert not [r for r in d["res"] if r[0] == "ΠΡΟΣΟΧΗ" and "έπιπλο" in r[1]]
+    xoris = parametroi(ALLAGES)["keimena"]["xoris_epiplosi"]
+    assert [r for r in d["res"] if r[1] == xoris] == [] and xoris not in d["apofash"]
 
 
 def test_me_kanones_mono_ta_epipla_tou_ifc_sto_ypnodwmatio(ifc: Path, tmp_path: Path) -> None:
@@ -120,6 +123,86 @@ def test_zwnes_mono_gia_typous_me_zwnh() -> None:
     zw = zwnes_epiplon_ifc(d, kn.diavase(), 100.0)
     assert len(zw) == 1 and zw[0]["xwros"] == "Υ1"
     assert Polygon(zw[0]["p"]).bounds == pytest.approx((155.0, 50.0, 245.0, 190.0))
+
+
+def _orth(x0: float, y0: float, x1: float, y1: float) -> list[list[float]]:
+    return [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]
+
+
+def _zwnes(rooms: list[dict[str, Any]], epipla: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    return zwnes_epiplon_ifc({"rooms": rooms, "epipla": epipla}, kn.diavase(), 100.0)
+
+
+def test_lekanh_zwnh_mprosta_75x75_xwris_pseftikh_sygkroush() -> None:
+    """Λεκάνη 40×70 με πλάτη στον τοίχο y=0: ζώνη 75×75 μπροστά (όχι στο πλάι), ο νιπτήρας δίπλα δεν συγκρούεται."""
+    rooms = [{"id": "W1", "name": "WC", "katigoria": "ΛΟΥΤΡΟ/WC", "p": _orth(0, 0, 250, 200)}]
+    epipla = [
+        {"n": "ΛΕΚΑΝΗ_ΚΡΕΜΑΣΤΗ_40x70", "xwros": "WC", "p": _orth(100, 0, 140, 70), "y0": 0, "y1": 40},
+        {"n": "ΝΙΠΤΗΡΑΣ_50x40", "xwros": "WC", "p": _orth(10, 0, 60, 40), "y0": 0, "y1": 85},
+    ]
+    zw = _zwnes(rooms, epipla)
+    lek = next(z for z in zw if z["n"].startswith("ΖΩΝΗ_ΛΕΚΑΝΗ"))
+    assert lek["n"] == "ΖΩΝΗ_ΛΕΚΑΝΗ_ΚΡΕΜΑΣΤΗ 75×75"
+    assert Polygon(lek["p"]).bounds == pytest.approx((82.5, 70.0, 157.5, 145.0))
+    d = {"rooms": rooms, "epipla": epipla, "zwnes": zw, "anoigmata": [], "portes_syskeywn": [], "res": []}
+    d["summary"] = {"SYGKROUSEIS": 0, "PROSOXH": 0}
+    assert not [e for e in elegxoi.elegxe(d).evrimata if e.k == elegxoi.SYGKROUSI]
+
+
+def test_psygeio_porta_syskeyhs() -> None:
+    """Ψυγείο 60×65 (Kwdikos με διαστάσεις): ζώνη από τα ``stasi`` και μία πόρτα στα ``portes_syskeywn``."""
+    rooms = [{"id": "K1", "name": "ΚΟΥΖΙΝΑ", "katigoria": "ΚΟΥΖΙΝΑ", "p": _orth(0, 0, 300, 300)}]
+    epipla = [{"n": "ΨΥΓΕΙΟ_60x65", "xwros": "ΚΟΥΖΙΝΑ", "p": _orth(100, 0, 160, 65), "y0": 0, "y1": 200}]
+    zw = _zwnes(rooms, epipla)
+    assert [z["n"] for z in zw] == ["ΖΩΝΗ_ΨΥΓΕΙΟ 90"]
+    assert Polygon(zw[0]["p"]).bounds == pytest.approx((100.0, 65.0, 160.0, 155.0))
+    d = {"rooms": rooms, "epipla": epipla, "zwnes": zw, "anoigmata": [], "portes_syskeywn": [], "res": []}
+    d["summary"] = {"SYGKROUSEIS": 0, "PROSOXH": 0}
+    assert [p["n"] for p in elegxoi.elegxe(d).portes_syskeywn] == ["πόρτα ΨΥΓΕΙΟ_60x65"]
+
+
+def test_dwmatia_me_idio_onoma() -> None:
+    """Δύο υπνοδωμάτια με το ίδιο όνομα: η ζώνη πάει στο δωμάτιο που περιέχει το έπιπλο (#444), όχι στο τελευταίο."""
+    rooms = [
+        {"id": "Y1", "name": "Υ", "p": _orth(0, 0, 300, 400)},
+        {"id": "Y2", "name": "Υ", "p": _orth(400, 0, 700, 400)},
+    ]
+    epipla = [{"n": NTOULAPA, "xwros": "Υ", "p": [[245, 50], [300, 50], [300, 190], [245, 190]]}]
+    zw = _zwnes(rooms, epipla)
+    assert len(zw) == 1 and zw[0]["xwros"] == "Y1"
+    assert Polygon(zw[0]["p"]).bounds == pytest.approx((155.0, 50.0, 245.0, 190.0))
+
+
+@pytest.mark.parametrize("seira", [0, 1, 2, 3])
+def test_ntoulapa_se_gwnia(seira: int) -> None:
+    """Ντουλάπα 55×140 στη γωνία (x=300, y=0): πλάτη ο μακρύς τοίχος (βάθος 55 του τύπου), όποια κι αν είναι η σειρά."""
+    rooms = [{"id": "Y1", "name": "Υ", "p": _orth(0, 0, 300, 400)}]
+    p = [[245, 0], [300, 0], [300, 140], [245, 140]]
+    zw = _zwnes(rooms, [{"n": NTOULAPA, "xwros": "Υ", "p": p[seira:] + p[:seira]}])
+    assert Polygon(zw[0]["p"]).bounds == pytest.approx((155.0, 0.0, 245.0, 140.0))
+
+
+@pytest.mark.parametrize("seira", [0, 1, 2, 3])
+def test_lekanh_se_gwnia(seira: int) -> None:
+    """Λεκάνη 40×70 στη γωνία (0, 0): δύο πλευρές στον τοίχο· πλάτη η 40άρα (``platos`` του τύπου), ζώνη μπροστά."""
+    rooms = [{"id": "W1", "name": "WC", "p": _orth(0, 0, 250, 200)}]
+    p = _orth(0, 0, 40, 70)
+    zw = _zwnes(rooms, [{"n": "ΛΕΚΑΝΗ_ΚΡΕΜΑΣΤΗ_40x70", "xwros": "WC", "p": p[seira:] + p[:seira]}])
+    assert Polygon(zw[0]["p"]).bounds == pytest.approx((0.0, 70.0, 57.5, 145.0))
+
+
+def test_tetragwno_anexartito_apo_seira() -> None:
+    """Τετράγωνο έπιπλο σε γωνία: ίδια ζώνη για κάθε σειρά κορυφών."""
+    rooms = [{"id": "Y1", "name": "Υ", "p": _orth(0, 0, 300, 400)}]
+    p = [[240, 0], [300, 0], [300, 60], [240, 60]]
+    oria = {
+        tuple(
+            round(v, 3)
+            for v in Polygon(_zwnes(rooms, [{"n": NTOULAPA, "xwros": "Υ", "p": p[i:] + p[:i]}])[0]["p"]).bounds
+        )
+        for i in range(4)
+    }
+    assert len(oria) == 1
 
 
 def test_ids_epipla(ifc: Path, tmp_path: Path) -> None:

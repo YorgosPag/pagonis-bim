@@ -1,0 +1,113 @@
+"""ΗΛΕ-02 (#373, φάση 2α): πρόταση ηλεκτρολογικών σημείων ΑΠΟ ΤΑ ΕΠΙΠΛΑ του IFC (μόνο ανάγνωση).
+
+Ο πίνακας κανόνων (έπιπλο → σημεία) είναι ΠΑΡΑΜΕΤΡΟΣ (ΠΑΡ-01): προεπιλογή εδώ, αντικατάσταση με αρχείο JSON.
+Οι προεπιλογές είναι «χωρίς πηγή» και προσχέδιο: τις επιβεβαιώνει αδειούχος ηλεκτρολόγος μελετητής.
+Η πρόταση δεν γράφει στο IFC· η εφαρμογή (νέο IFC εξόδου, πριν/μετά, sha256) είναι επόμενο βήμα.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+import ifcopenshell
+import ifcopenshell.util.placement
+
+from .elegxos import _xoros
+
+PIGI = "χωρίς πηγή: προσχέδιο προς επιβεβαίωση από αδειούχο ηλεκτρολόγο μελετητή"
+KLASEIS_EPIPLON = ("IfcFurniture", "IfcFurnishingElement", "IfcSanitaryTerminal")
+EIDI = ("IfcOutlet", "IfcLightFixture", "IfcSwitchingDevice")
+
+
+@dataclass(frozen=True)
+class Simeio:
+    klasi: str
+    plithos: int
+    ypsos_m: float
+    sxolio: str = ""
+
+
+# κλειδί: PredefinedType ή ObjectType του επίπλου (κεφαλαία)
+KANONES_PROEPILOGIS: dict[str, tuple[Simeio, ...]] = {
+    "BED": (Simeio("IfcOutlet", 2, 0.30, "δίπλα στο κρεβάτι, μία ανά πλευρά"), Simeio("IfcSwitchingDevice", 2, 0.90)),
+    "SOFA": (Simeio("IfcOutlet", 2, 0.30, "δίπλα στον καναπέ"),),
+    "TABLE": (Simeio("IfcLightFixture", 1, 2.30, "πάνω από το τραπέζι"),),
+    "DESK": (Simeio("IfcOutlet", 3, 0.30, "θέση εργασίας"),),
+    "ΚΟΥΖΙΝΑ": (Simeio("IfcOutlet", 4, 1.10, "πάγκος κουζίνας"), Simeio("IfcLightFixture", 1, 2.30)),
+    "SINK": (Simeio("IfcOutlet", 1, 1.10, "κοντά στον νεροχύτη"),),
+    "WASHHANDBASIN": (Simeio("IfcOutlet", 1, 1.10, "δίπλα στον νιπτήρα"), Simeio("IfcLightFixture", 1, 2.00)),
+}
+
+
+def kanones_apo_arxeio(arxeio: Path) -> dict[str, tuple[Simeio, ...]]:
+    """JSON: {"BED": [{"klasi": "IfcOutlet", "plithos": 2, "ypsos_m": 0.3, "sxolio": ""}], …}"""
+    raw = json.loads(arxeio.read_text(encoding="utf-8"))
+    if not isinstance(raw, dict):
+        raise ValueError("ο πίνακας κανόνων πρέπει να είναι αντικείμενο JSON")
+    out: dict[str, tuple[Simeio, ...]] = {}
+    for kleidi, lista in raw.items():
+        simeia = []
+        for s in lista:
+            if s.get("klasi") not in EIDI:
+                raise ValueError(f"{kleidi}: άγνωστη κλάση {s.get('klasi')!r} (επιτρέπονται {', '.join(EIDI)})")
+            if int(s["plithos"]) < 0 or float(s["ypsos_m"]) < 0:
+                raise ValueError(f"{kleidi}: αρνητική τιμή")
+            simeia.append(Simeio(s["klasi"], int(s["plithos"]), float(s["ypsos_m"]), str(s.get("sxolio", ""))))
+        out[str(kleidi).upper()] = tuple(simeia)
+    return out
+
+
+def _kleidi(e: Any, kanones: dict[str, tuple[Simeio, ...]]) -> str | None:
+    for k in (getattr(e, "PredefinedType", None), getattr(e, "ObjectType", None)):
+        if k and str(k).upper() in kanones:
+            return str(k).upper()
+    return None
+
+
+def protasi(f: Any, kanones: dict[str, tuple[Simeio, ...]] | None = None) -> dict[str, Any]:
+    kanones = KANONES_PROEPILOGIS if kanones is None else kanones
+    epipla: list[dict[str, Any]] = []
+    xoris_kanona: dict[str, int] = {}
+    synolo: dict[str, int] = {}
+    for klasi in KLASEIS_EPIPLON:
+        for e in f.by_type(klasi, include_subtypes=False):
+            k = _kleidi(e, kanones)
+            if k is None:
+                tag = str(getattr(e, "PredefinedType", None) or getattr(e, "ObjectType", None) or klasi)
+                xoris_kanona[tag] = xoris_kanona.get(tag, 0) + 1
+                continue
+            m = ifcopenshell.util.placement.get_local_placement(e.ObjectPlacement) if e.ObjectPlacement else None
+            xoros = _xoros(e)
+            simeia = [
+                {"klasi": s.klasi, "plithos": s.plithos, "ypsos_m": s.ypsos_m, "sxolio": s.sxolio} for s in kanones[k]
+            ]
+            for s in kanones[k]:
+                synolo[s.klasi] = synolo.get(s.klasi, 0) + s.plithos
+            epipla.append(
+                {
+                    "global_id": e.GlobalId,
+                    "onoma": e.Name,
+                    "kanonas": k,
+                    "xoros": xoros.Name if xoros is not None else None,
+                    "x_m": round(float(m[0][3]), 3) if m is not None else None,
+                    "y_m": round(float(m[1][3]), 3) if m is not None else None,
+                    "simeia": simeia,
+                }
+            )
+    return {
+        "ekdosi_sxhmatos": 1,
+        "pigi_timon": PIGI,
+        "epipla": epipla,
+        "synolo_simeion": dict(sorted(synolo.items())),
+        "epipla_xoris_kanona": dict(sorted(xoris_kanona.items())),
+    }
+
+
+def protasi_arxeiou(arxeio: Path, kanones: dict[str, tuple[Simeio, ...]] | None = None) -> dict[str, Any]:
+    d = protasi(ifcopenshell.open(str(arxeio)), kanones)
+    d["pigi_ifc"] = {"arxeio": arxeio.name, "sha256": hashlib.sha256(arxeio.read_bytes()).hexdigest()}
+    return d

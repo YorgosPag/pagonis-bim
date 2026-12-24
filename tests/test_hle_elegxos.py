@@ -1,0 +1,109 @@
+"""ΗΛΕ-01 (#373): έλεγχος ηλεκτρολογικών από το IFC (συνθετικά IFC· το IFC μόνο διαβάζεται)."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from pathlib import Path
+from typing import Any
+
+import ifcopenshell
+import ifcopenshell.api.group
+import ifcopenshell.api.project
+import ifcopenshell.api.root
+import ifcopenshell.api.spatial
+
+from pagonis_bim.cli import main
+from pagonis_bim.ilektrika import Parametroi, elaxista, elegxos, elegxos_arxeiou
+
+
+def _montelo(
+    *, pinakas: bool = True, sxeseis: bool = True, kykloma: bool = True, phota: bool = True
+) -> ifcopenshell.file:
+    f = ifcopenshell.api.project.create_file(version="IFC4")
+    ifcopenshell.api.root.create_entity(f, ifc_class="IfcProject", name="p")
+    zoni = ifcopenshell.api.root.create_entity(f, ifc_class="IfcZone", name="ΔΩΜΑΤΙΑ Α1")
+    zoni.ObjectType = "ΔΩΜΑΤΙΑ_ΑΚΙΝΗΤΟΥ"
+    sistima = ifcopenshell.api.root.create_entity(f, ifc_class="IfcDistributionSystem", name="Κύκλωμα 1")
+    domatia: list[Any] = []
+    for onoma in ("Α1-01", "Α1-02"):
+        d = ifcopenshell.api.root.create_entity(f, ifc_class="IfcSpace", name=onoma)
+        d.ObjectType = "ΔΩΜΑΤΙΟ"
+        domatia.append(d)
+    ifcopenshell.api.group.assign_group(f, products=domatia, group=zoni)
+
+    def stoixeio(klasi: str, onoma: str, xoros: Any) -> Any:
+        e = ifcopenshell.api.root.create_entity(f, ifc_class=klasi, name=onoma)
+        if sxeseis:
+            ifcopenshell.api.spatial.assign_container(f, products=[e], relating_structure=xoros)
+        if kykloma:
+            ifcopenshell.api.group.assign_group(f, products=[e], group=sistima)
+        return e
+
+    if phota:
+        stoixeio("IfcLightFixture", "Φ1", domatia[0])
+        stoixeio("IfcLightFixture", "Φ2", domatia[1])
+    stoixeio("IfcOutlet", "Π1", domatia[0])
+    if pinakas:
+        stoixeio("IfcElectricDistributionBoard", "ΓΠ", domatia[0])
+    return f
+
+
+def _kodikoi(d: dict[str, Any]) -> list[str]:
+    return [e["kodikos"] for e in d["evrimata"]]
+
+
+def test_ola_kala_ektos_prizas_sto_domatio_2() -> None:
+    d = elegxos(_montelo())
+    assert _kodikoi(d) == ["HLE-ELLEIPSI"]  # το Α1-02 δεν έχει πρίζα
+    assert d["sfalmata"] == 1
+    assert d["stoixeia"] == {"IfcElectricDistributionBoard": 1, "IfcLightFixture": 2, "IfcOutlet": 1}
+    assert d["akinita"][0]["pinakes"] == 1
+
+
+def test_elaxisto_parametros_xoris_sfalma() -> None:
+    d = elegxos(_montelo(), Parametroi(elaxista_ana_domatio={"IfcLightFixture": 1}))
+    assert d["evrimata"] == []
+
+
+def test_xoris_pinaka() -> None:
+    d = elegxos(_montelo(pinakas=False))
+    assert "HLE-PINAKAS" in _kodikoi(d)
+    assert "HLE-PINAKAS-AKINITO" in _kodikoi(d)
+
+
+def test_xoris_sxeseis_xoron_mia_prosoxi() -> None:
+    d = elegxos(_montelo(sxeseis=False))
+    assert _kodikoi(d).count("HLE-SXESEIS") == 1
+    assert "HLE-ELLEIPSI" not in _kodikoi(d)
+
+
+def test_xoris_kykloma() -> None:
+    d = elegxos(_montelo(kykloma=False))
+    assert _kodikoi(d).count("HLE-KYKLOMA") == 3  # 2 φωτιστικά + 1 πρίζα (ο πίνακας δεν ζητά κύκλωμα)
+
+
+def test_elaxista_parsing() -> None:
+    assert elaxista(["IfcOutlet=2"]) == {"IfcOutlet": 2}
+    try:
+        elaxista(["foo"])
+    except ValueError as e:
+        assert "ΚΛΑΣΗ=πλήθος" in str(e)
+    else:  # pragma: no cover
+        raise AssertionError
+
+
+def test_entoli_anafora_sha256_kai_prostasies(tmp_path: Path) -> None:
+    ifc = tmp_path / "m.ifc"
+    _montelo().write(str(ifc))
+    prin = hashlib.sha256(ifc.read_bytes()).hexdigest()
+    out = tmp_path / "a.json"
+    assert main(["hle-elegxos", str(ifc), "--anafora", str(out)]) == 1
+    d = json.loads(out.read_text(encoding="utf-8"))
+    assert d["pigi_ifc"]["sha256"] == prin == hashlib.sha256(ifc.read_bytes()).hexdigest()
+    assert d["parametroi"]["pigi"].startswith("χωρίς πηγή")
+    assert main(["hle-elegxos", str(ifc), "--anafora", str(out)]) == 2  # δεν αντικαθιστά
+    assert main(["hle-elegxos", str(ifc), "--anafora", str(out), "--force", "--elaxisto", "IfcOutlet=0"]) == 0
+    assert main(["hle-elegxos", str(ifc), "--anafora", str(ifc), "--force"]) == 2
+    assert main(["hle-elegxos", str(tmp_path / "x.ifc")]) == 2
+    assert elegxos_arxeiou(ifc)["sfalmata"] == 1

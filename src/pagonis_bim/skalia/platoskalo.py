@@ -17,7 +17,7 @@ from dataclasses import dataclass
 
 from shapely.geometry import Point, Polygon
 
-from .kanonismos import KANONES, Kanones, Skalopati, elegxos
+from .kanonismos import KANONES, Kanones, Skalopati, apaitise_entaxei
 from .perigramma import Perigramma
 from .topothetisi import Patima
 
@@ -152,7 +152,7 @@ def lyse_gamma(perigramma: Perigramma, ypsos_orofou: float, kanones: Kanones = K
     _vathmos, foros, (_b, k1, k2, h, gp) = min(epiloges, key=lambda e: (e[0], e[1]))
     patimata = _patimata(g, foros, k1, k2, gp)
     skalia = tuple(Skalopati(h, gp) for _ in range(k1 + k2 - 1))
-    assert not elegxos(list(skalia), kanones)
+    apaitise_entaxei(list(skalia), kanones)
     return LysiGamma(DiataxiGamma(k1 + k2, k1, k2, h, gp, _plat_diastaseis(g, foros, k1, gp), patimata, skalia), None)
 
 

@@ -16,7 +16,7 @@ from dataclasses import dataclass
 
 from shapely.geometry import MultiPolygon, Polygon, box
 
-from .kanonismos import KANONES, Kanones, Skalopati, elegxos
+from .kanonismos import KANONES, Kanones, Skalopati, apaitise_entaxei
 from .lopa import diapason_aktinas
 from .perigramma import Perigramma
 from .platoskalo import _gamma
@@ -186,7 +186,7 @@ def lyse_gamma_lopa(
     skalia = tuple(
         [Skalopati(h, gp)] * a + [Skalopati(h, pl, r * theta)] * n + [Skalopati(h, gp)] * b,
     )
-    assert not elegxos(list(skalia), kanones)
+    apaitise_entaxei(list(skalia), kanones)
     return LysiGammaLopa(
         DiataxiGammaLopa(n_rix, a, n, b, h, gp, r, pl, tuple(patimata), skalia, kentro, tuple(aktines)), None
     )

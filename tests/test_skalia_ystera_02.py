@@ -114,3 +114,41 @@ def test_4_ena_patima_me_rhti_fora() -> None:
     assert sorted(round(s.thesi[1], 3) for s in st) == [0.025, 0.875]
     with pytest.raises(ValueError, match="ένα μόνο πάτημα"):
         kagkelo([p])
+
+
+_ME_O = """
+import sys
+from pagonis_bim.skalia import apo_simeia, kanonismos, lyse_gamma, lysi, lopa_gamma, platoskalo
+from pagonis_bim.skalia.lopa_gamma import lyse_gamma_lopa
+from pagonis_bim.skalia.lysi import lyse
+
+def psevdis(skalia, kanones=None):
+    return [kanonismos.Evrima(0, "ypsos", "ψεύτικη παράβαση")]
+
+for m in (kanonismos, lysi, lopa_gamma, platoskalo):
+    m.elegxos = psevdis
+G = apo_simeia([(0.0, 0.0), (4.0, 0.0), (4.0, 0.9), (0.9, 0.9), (0.9, 3.0), (0.0, 3.0)])
+G12 = apo_simeia([(0.0, 0.0), (4.0, 0.0), (4.0, 1.2), (1.2, 1.2), (1.2, 3.0), (0.0, 3.0)])
+siopi = []
+for onoma, f in (
+    ("lyse", lambda: lyse(ypsos_orofou=2.97, mikos=5.0, platos=1.0)),
+    ("lyse_gamma", lambda: lyse_gamma(G, 2.97)),
+    ("lyse_gamma_lopa", lambda: lyse_gamma_lopa(G12, 2.97, 4)),
+):
+    try:
+        f()
+        siopi.append(onoma)
+    except RuntimeError:
+        pass
+print(",".join(siopi))
+sys.exit(1 if siopi else 0)
+"""
+
+
+def test_asynepeia_lysis_kai_me_python_O() -> None:
+    """#366 εύρημα 9: ο έλεγχος «η λύση τηρεί τους κανόνες» δεν είναι `assert` (εξαφανίζεται με `python -O`)."""
+    import subprocess
+    import sys
+
+    r = subprocess.run([sys.executable, "-O", "-c", _ME_O], capture_output=True, text=True, encoding="utf-8")
+    assert r.returncode == 0, f"σιωπηλά με -O: {r.stdout.strip()} {r.stderr[-500:]}"

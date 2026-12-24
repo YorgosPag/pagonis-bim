@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from .kanonismos import KANONES, Kanones, Skalopati, elegxos
+from .kanonismos import KANONES, Kanones, Skalopati, apaitise_entaxei
 
 _IDEAL_SYNOLO = 0.63  # μέσο του 2Υ+Π 0,60–0,66
 
@@ -58,7 +58,7 @@ def lyse(*, ypsos_orofou: float, mikos: float, platos: float, kanones: Kanones =
         if kalyteri is None or vathmos < kalyteri[0]:
             kalyteri = (vathmos, d)
     if kalyteri is not None:
-        assert not elegxos(list(kalyteri[1].skalia), kanones)
+        apaitise_entaxei(list(kalyteri[1].skalia), kanones)
         return Lysi(kalyteri[1], None, None)
     if ypoloipo_mikos is None:
         return Lysi(None, None, "δεν υπάρχει αριθμός ριχτιών που να τηρεί ύψος και 2Υ+Π για αυτό το ύψος ορόφου")

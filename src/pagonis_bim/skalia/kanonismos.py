@@ -71,3 +71,16 @@ def elegxos(skalia: list[Skalopati], kanones: Kanones = KANONES) -> list[Evrima]
                 )
             )
     return ev
+
+
+class AsynepisLysi(RuntimeError):
+    """Εσωτερική ασυνέπεια: η λύση που βρέθηκε παραβιάζει τους κανόνες (σφάλμα κώδικα, όχι των δεδομένων)."""
+
+
+def apaitise_entaxei(skalia: list[Skalopati], kanones: Kanones = KANONES) -> None:
+    """Ρητός έλεγχος της λύσης (όχι `assert`, που εξαφανίζεται με `python -O`, #366)."""
+    ev = elegxos(skalia, kanones)
+    if ev:
+        raise AsynepisLysi(
+            "η λύση παραβιάζει τους κανόνες: " + "· ".join(f"σκαλί {e.skalopati + 1}: {e.minima}" for e in ev)
+        )

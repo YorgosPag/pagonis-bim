@@ -454,7 +454,8 @@ def efarmose(eisodos: Path, exodos: Path, r: Rythmiseis | None = None, *, antika
         else:
             e.PartitioningType = geo_op
             g["leitourgia"] = geo_op
-        g["fylla"] = _pset_fyllon(f, e, k2, fora, _kentra_plakon(e, k, pl), r)
+        exo = mesa is not None and s == -mesa
+        g["fylla"] = _pset_fyllon(f, e, k2, fora, _kentra_plakon(e, k, pl), r, exo=exo)
         g["katastasi"] = "grafike"
 
     exodos.parent.mkdir(parents=True, exist_ok=True)
@@ -482,6 +483,9 @@ def efarmose(eisodos: Path, exodos: Path, r: Rythmiseis | None = None, *, antika
     return Apotelesma(exodos, anafora)
 
 
+_XERI_ANTISTROFI = {"SIDEHUNGLEFTHAND": "SIDEHUNGRIGHTHAND", "SIDEHUNGRIGHTHAND": "SIDEHUNGLEFTHAND"}
+
+
 def _pset_fyllon(
     f: Any,
     e: Any,
@@ -489,16 +493,24 @@ def _pset_fyllon(
     fora: tuple[float, float],
     kentra_plakon: list[tuple[Any, float]],
     r: Rythmiseis,
+    *,
+    exo: bool = False,
 ) -> list[dict[str, Any]]:
     """Pset_DoorPanelProperties / Pset_WindowPanelProperties ανά φύλλο· στο κούφωμα αν έχει ένα φύλλο, αλλιώς στα
     IfcPlate (τζάμια) του φύλλου (`kentra_plakon`: IfcPlate → κέντρο κατά u). Φύλλο χωρίς τρόπο ή χωρίς IfcPlate
-    δεν παίρνει Pset (γράφεται ο λόγος)."""
+    δεν παίρνει Pset (γράφεται ο λόγος).
+
+    Παράθυρο που ανοίγει προς τα έξω (`exo`): το `leitourgia_fyllon` δίνει το χέρι κατά DIN 107, δηλαδή όπως φαίνεται
+    από την πλευρά της φοράς (έξω). Το IfcWindowPanelOperationEnum ορίζει το χέρι όπως φαίνεται από μέσα, άρα το χέρι
+    αντιστρέφεται: DIN «links» προς τα έξω = SIDEHUNGRIGHTHAND."""
     porta = e.is_a("IfcDoor")
     onoma = "Pset_DoorPanelProperties" if porta else "Pset_WindowPanelProperties"
     aristera = (-fora[1], fora[0])
     ua = k.u[0] * aristera[0] + k.u[1] * aristera[1]
     theseis = _theseis([ua * (x.u0 + x.u1) / 2 for x in k.fylla])
     ops = leitourgia_fyllon(k)
+    if exo and not porta:
+        ops = [_XERI_ANTISTROFI.get(op, op) for op in ops]
     res: list[dict[str, Any]] = []
     for x, thesi, op in zip(k.fylla, theseis, ops, strict=True):
         gr: dict[str, Any] = {"thesi": thesi, "leitourgia": op}

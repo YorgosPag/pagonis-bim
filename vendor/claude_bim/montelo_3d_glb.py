@@ -45,8 +45,15 @@
     στοιχεία (ίδια όρια, δοκιμές και δείγματα), αλλά η μέτρηση χρησιμοποιεί κελιά 1 εκ. αντί για max(4·όριο, 5 εκ.).
     Η αποκοπή είναι ακριβής (bbox ± όριο), άρα ίδιο ακριβώς αποτέλεσμα (150 πλέγματα του P11, 0 διαφορές), ~2,6×
     ταχύτερη στα κουφώματα (λεπτά μακριά τρίγωνα). Αιτία: χρόνος glb-orofon στο P11 ~2 ώρες με την 1.5.
+  • 1.7 (24/12/2026, pagonis-bim#105 3D-ΚΟΥΦ-02 · απόφαση συντονιστή 24/12): (α) καμία sloppy απλοποίηση στα κουφώματα
+    (SLOPPY_LAYERS = []): το simplify_sloppy δεν κρατά την τοπολογία και έδινε «δόντι» στις τραβέρσες και μακριές
+    διαγώνιες στα προφίλ. Το «κούφωμα» για το όριο Hausdorff ορίζεται πλέον από το KOUF_LAYERS (πριν: SLOPPY_LAYERS).
+    (β) MESHOPT_SYMPIESI = True: το GLB γράφεται με EXT_meshopt_compression (Khronos) ΧΩΡΙΣ κβάντιση: θέσεις float32
+    (κωδικοποίηση κορυφών, έκδοση 0) και δείκτες (κωδικοποίηση τριγώνων), byte-προς-byte ίδια γεωμετρία μετά την
+    αποκωδικοποίηση (τα τρίγωνα μπορεί να «περιστραφούν», ίδια φορά). Το _FEATURE_ID_0 (uint16, βήμα 2) μένει ως έχει.
+    Με τη συμπίεση ενεργή ΔΕΝ τρέχει το «gltf-transform meshopt» (κβαντίζει θέσεις = απώλεια). False → όπως η 1.6.
 """
-EKDOSI = '1.6 (24/12/2026)'
+EKDOSI = '1.7 (24/12/2026)'
 # 1.3: τα είδη χωριστών GLB χώρων (ίδιος κώδικας, άλλη είσοδος / έξοδος). Το «xoroi» μένει ακριβώς όπως στην 1.2.
 STROMATA_XORON = {
     'xoroi': {'json': 'montelo_3d_xoroi.json', 'eidos': 'xoroi_akiniton', 'js': 'xoroi', 'stroma': None, 'kleisto': False},
@@ -68,13 +75,17 @@ SETTINGS = {
     'GLASS_MAT': 'ΤΖΑΜΙ_ΚΟΥΦΩΜΑΤΟΣ',
     'WELD_CM': 0.01,
     'SIMPL_MIN_TRIS': 200, 'SIMPL_ERR_CM': 0.5,                    # απλοποίηση που κρατά την τοπολογία
-    'SLOPPY_LAYERS': ['ΚΟΥΦΩΜΑΤΑ'], 'SLOPPY_MIN_TRIS': 300, 'SLOPPY_ERR_CM': 1.5,   # προφίλ κουφωμάτων
+    # 1.7 (#105): καμία sloppy απλοποίηση (σπάει την τοπολογία των προφίλ)· ['ΚΟΥΦΩΜΑΤΑ'] = συμπεριφορά 1.6.
+    'SLOPPY_LAYERS': [], 'SLOPPY_MIN_TRIS': 300, 'SLOPPY_ERR_CM': 1.5,
+    'KOUF_LAYERS': ['ΚΟΥΦΩΜΑΤΑ'],     # 1.7: layers «κουφώματα» για το όριο Hausdorff APOKLISI_KOUF_CM
+    # 1.7 (#105): EXT_meshopt_compression χωρίς απώλειες (πηγή: Khronos glTF EXT_meshopt_compression)· False = 1.6.
+    'MESHOPT_SYMPIESI': True,
     'KOUF_OMADA': re.compile(r'^(ΚΟΥΦΩΜΑ|ΘΥΡΑ|ΠΟΡΤΑ|ΕΞΩΠΟΡΤΑ)_'),     # «συναρμολόγημα» για το όριο §77.11
     'KOUF_ORIO': 1000,
     # 1.4 (#467): κουτί ανά συνεκτικό κομμάτι όταν η απλοποίηση αφήνει < 12 τρίγωνα (χωρίς πηγή· False = συμπεριφορά 1.3).
     # Πάνω από BOX_KOMMATIA_MAX κομμάτια → ένα κουτί σε όλο το bbox, όπως πριν (όριο τριγώνων, χωρίς πηγή).
     'BOX_ANA_KOMMATI': True, 'BOX_KOMMATIA_MAX': 64,
-    # 1.5 (#214 ΑΠΛ-01, ΠΡΟΤ-01): μέγιστη απόκλιση Hausdorff της απλοποίησης (εκ.)· κούφωμα = layer SLOPPY_LAYERS ή
+    # 1.5 (#214 ΑΠΛ-01, ΠΡΟΤ-01): μέγιστη απόκλιση Hausdorff της απλοποίησης (εκ.)· κούφωμα = layer KOUF_LAYERS ή
     # ομάδα KOUF_OMADA στη διαδρομή. APOKLISI_DEIGMATA: σημεία ανά ακμή τριγώνου για τη μέτρηση (βαρυκεντρικό πλέγμα).
     'APOKLISI_ELEGXOS': True, 'APOKLISI_KOUF_CM': 0.1, 'APOKLISI_KELYFOS_CM': 0.5, 'APOKLISI_DEIGMATA': 4,
     # 1.6 (ΑΠΛ-02): πλευρά κελιού (εκ.) του χωρικού καταμερισμού στη μέτρηση· η αποκοπή είναι ακριβής (bbox ± orio),
@@ -354,25 +365,54 @@ def hexcol(c):
     return '#%02x%02x%02x' % tuple(int(round(max(0, min(1, v)) * 255)) for v in c)
 
 
-def write_glb(path, floor_key, prims, materials, features, extras, onoma=None):
-    """prims: λίστα (mat_index, P float32 Nx3, I uint32 Mx3, F uint16 N)."""
-    bin_parts, views, accessors, gprims = [], [], [], []
-    off = 0
+def meshopt_kodikopoiisi():
+    """1.7: υπάρχουν οι κωδικοποιητές του meshoptimizer (όχι το κενό module των τεστ χωρίς meshoptimizer)."""
+    return all(hasattr(mo, x) for x in ('encode_vertex_buffer', 'encode_index_buffer', 'encode_vertex_version'))
 
-    def add(data, target=None):
+
+def write_glb(path, floor_key, prims, materials, features, extras, onoma=None, sympiesi=False):
+    """prims: λίστα (mat_index, P float32 Nx3, I uint32 Mx3, F uint16 N).
+    1.7: sympiesi → EXT_meshopt_compression χωρίς κβάντιση (buffer 0 = συμπιεσμένα δεδομένα στο BIN, buffer 1 = fallback
+    χωρίς δεδομένα, όπως ορίζει η προδιαγραφή)· θέσεις με τον κωδικοποιητή κορυφών (έκδοση 0), δείκτες με τον κωδικοποιητή
+    τριγώνων. Χωρίς κωδικοποιητές (meshoptimizer λείπει) γράφει όπως η 1.6."""
+    sympiesi = bool(sympiesi) and meshopt_kodikopoiisi()
+    if sympiesi:
+        mo.encode_vertex_version(0)   # EXT_meshopt_compression: μόνο η έκδοση 0 του κωδικοποιητή κορυφών
+    bin_parts, views, accessors, gprims = [], [], [], []
+    off, off_fb = 0, 0
+
+    def grapse(b):
         nonlocal off
-        b = data.tobytes()
         pad = (-len(b)) % 4
         bin_parts.append(b + b'\x00' * pad)
-        v = {'buffer': 0, 'byteOffset': off, 'byteLength': len(b)}
+        thesi = off
+        off += len(b) + pad
+        return thesi
+
+    def add(data, target=None, mode=None, n_vertices=0):
+        nonlocal off_fb
+        b = data.tobytes()
+        if not (sympiesi and mode):
+            v = {'buffer': 0, 'byteOffset': grapse(b), 'byteLength': len(b)}
+        else:
+            stride = data.itemsize * (data.shape[1] if data.ndim == 2 else 1)
+            if mode == 'ATTRIBUTES':
+                count = data.shape[0]
+                c = mo.encode_vertex_buffer(np.ascontiguousarray(data), count, stride)
+            else:   # TRIANGLES: ο κωδικοποιητής δέχεται uint32· το byteStride λέει το μέγεθος του αποκωδικοποιημένου δείκτη
+                count = int(data.size)
+                c = mo.encode_index_buffer(np.ascontiguousarray(data, dtype=np.uint32).reshape(-1), count, n_vertices)
+            v = {'buffer': 1, 'byteOffset': off_fb, 'byteLength': len(b),
+                 'extensions': {'EXT_meshopt_compression': {'buffer': 0, 'byteOffset': grapse(c), 'byteLength': len(c),
+                                                            'byteStride': stride, 'count': count, 'mode': mode}}}
+            off_fb += len(b) + (-len(b)) % 4
         if target:
             v['target'] = target
         views.append(v)
-        off += len(b) + pad
         return len(views) - 1
 
     for mi, P, I, F in prims:
-        pv = add(P.astype(np.float32), 34962)
+        pv = add(P.astype(np.float32), 34962, 'ATTRIBUTES')
         accessors.append({'bufferView': pv, 'componentType': 5126, 'count': len(P), 'type': 'VEC3',
                           'min': [float(x) for x in P.min(0)], 'max': [float(x) for x in P.max(0)]})
         pa = len(accessors) - 1
@@ -380,7 +420,7 @@ def write_glb(path, floor_key, prims, materials, features, extras, onoma=None):
         accessors.append({'bufferView': fv, 'componentType': 5123, 'count': len(F), 'type': 'SCALAR'})
         fa = len(accessors) - 1
         big = len(P) > 65535
-        iv = add(I.reshape(-1).astype(np.uint32 if big else np.uint16), 34963)
+        iv = add(I.reshape(-1).astype(np.uint32 if big else np.uint16), 34963, 'TRIANGLES', len(P))
         accessors.append({'bufferView': iv, 'componentType': 5125 if big else 5123, 'count': int(I.size), 'type': 'SCALAR'})
         gprims.append({'attributes': {'POSITION': pa, '_FEATURE_ID_0': fa}, 'indices': len(accessors) - 1, 'material': mi, 'mode': 4})
     binb = b''.join(bin_parts)
@@ -397,6 +437,9 @@ def write_glb(path, floor_key, prims, materials, features, extras, onoma=None):
         'bufferViews': views,
         'accessors': accessors,
     }
+    if sympiesi:
+        gl['buffers'].append({'byteLength': off_fb, 'extensions': {'EXT_meshopt_compression': {'fallback': True}}})
+        gl['extensionsUsed'] = gl['extensionsRequired'] = ['EXT_meshopt_compression']
     js = json.dumps(gl, ensure_ascii=False, separators=(',', ':')).encode('utf-8')
     js += b' ' * ((-len(js)) % 4)
     total = 12 + 8 + len(js) + 8 + len(binb)
@@ -455,9 +498,9 @@ def xoroi_glb(src, out, gt, S, rep, eidos='xoroi'):
     if K['stroma']:
         extras['stroma'] = K['stroma']
     raw = os.path.join(out, '_raw_montelo_3d_%s.glb' % eidos)
-    write_glb(raw, eidos, prims, materials, feats, extras, onoma=K['eidos'])
+    write_glb(raw, eidos, prims, materials, feats, extras, onoma=K['eidos'], sympiesi=S['MESHOPT_SYMPIESI'])
     final = os.path.join(out, 'montelo_3d_%s.glb' % eidos)
-    if gt:
+    if gt and not (S['MESHOPT_SYMPIESI'] and meshopt_kodikopoiisi()):   # 1.7: όχι κβάντιση πάνω στη χωρίς απώλειες
         r = subprocess.run(gt.split() + ['meshopt', raw, final, '--level', 'medium'], capture_output=True, text=True)
         if r.returncode != 0:
             raise SystemExit('gltf-transform: ' + r.stderr[-2000:])
@@ -571,7 +614,7 @@ def main():
         if o.get('gid'):                     # 1.1 (C-07): ταυτότητα IFC (ISO 16739-1 GlobalId) — κλειδί για BCF / σύγκριση
             info['gid'] = o['gid']
         fk = orofos_key(o, S)
-        kouf = o['ly'] in S['SLOPPY_LAYERS'] or any(S['KOUF_OMADA'].match(x) for x in parts[:-1])   # 1.5 (#214)
+        kouf = o['ly'] in S['KOUF_LAYERS'] or any(S['KOUF_OMADA'].match(x) for x in parts[:-1])   # 1.5 (#214)
         orio = S['APOKLISI_KOUF_CM'] if kouf else S['APOKLISI_KELYFOS_CM']
         if any(n.startswith(b) for b in S['BOX_GLASS']):
             P, I = box(o['bb'])
@@ -702,9 +745,9 @@ def main():
         bbox = [float(allb[:, i].min()) for i in range(3)] + [float(allb[:, i].max()) for i in range(3, 6)]
         extras = {'orofos': fk, 'stathmes': lev, 'bbox': bbox, 'pigi': M['eggrafo'] + ' ' + M['xronos']}
         raw = os.path.join(out, '_raw_montelo_3d_%s.glb' % fk)
-        write_glb(raw, fk, prims, materials, feats, extras)
+        write_glb(raw, fk, prims, materials, feats, extras, sympiesi=S['MESHOPT_SYMPIESI'])
         final = os.path.join(out, 'montelo_3d_%s.glb' % fk)
-        if gt:
+        if gt and not (S['MESHOPT_SYMPIESI'] and meshopt_kodikopoiisi()):   # 1.7: όχι κβάντιση πάνω στη χωρίς απώλειες
             r = subprocess.run(gt.split() + ['meshopt', raw, final, '--level', 'medium'], capture_output=True, text=True)
             if r.returncode != 0:
                 raise SystemExit('gltf-transform: ' + r.stderr[-2000:])
@@ -736,6 +779,9 @@ def main():
         f.write('ELEGXOI3D.index(' + json.dumps(index, ensure_ascii=False) + ');\n')
     over = sorted([(v[0], max(1, v[1]), k) for k, v in kouf_tris.items() if v[0] > S['KOUF_ORIO'] * max(1, v[1])], reverse=True)
     rep.append('τρίγωνα: είσοδος %d → έξοδος %d (%.1f %%)' % (tris_in, tris_out, 100.0 * tris_out / max(1, tris_in)))
+    rep.append('1.7 (#105) συμπίεση GLB: %s · sloppy απλοποίηση στα layers: %s'
+               % ('EXT_meshopt_compression χωρίς απώλειες' if S['MESHOPT_SYMPIESI'] and meshopt_kodikopoiisi()
+                  else ('gltf-transform meshopt (κβάντιση)' if gt else 'καμία'), ', '.join(S['SLOPPY_LAYERS']) or 'κανένα'))
     rep.append('φορά τριγώνων: διορθώθηκαν %d στερεά με κάθετα προς τα μέσα (από το C4D)' % cnt['fora'])
     rep.append('απλοποιήσεις κλειστών στερεών που απορρίφθηκαν (άλλαζε ο όγκος): %d' % cnt.get('apl_aporripsi', 0))
     if S['APOKLISI_ELEGXOS']:

@@ -81,7 +81,12 @@ def _ifc(diadromi: Path) -> Path:
         rep = ifcopenshell.api.geometry.add_mesh_representation(f, context=soma, vertices=[_korifes(k)], faces=[fa])
         ifcopenshell.api.geometry.assign_representation(f, product=e, representation=rep)
 
-    stoixeio("IfcSlab", "ΔΑΠΕΔΟ_ΜΕΣΑ", (0, 0, 0, 4, 4, 0.2))  # κάτω από τη στέγη: δεν ελέγχεται
+    stoixeio("IfcSlab", "ΔΑΠΕΔΟ_ΜΕΣΑ", (0, 0, 0, 4, 4, 0.2))  # κάτω από τη στέγη, κλειστό: δεν ελέγχεται
+    # τοίχοι ως 2,9 μ. (0,1 κάτω από τη στέγη): το δάπεδο δεν βλέπει έξω πλάγια (#88)
+    for n, k in (("Δ", (0, 0, 0.2, 0.2, 4, 2.9)), ("Α", (3.8, 0, 0.2, 4, 4, 2.9))):
+        stoixeio("IfcWall", f"ΤΟΙΧΟΣ_{n}", k)
+    for n, k in (("Ν", (0.2, 0, 0.2, 3.8, 0.2, 2.9)), ("Β", (0.2, 3.8, 0.2, 3.8, 4, 2.9))):
+        stoixeio("IfcWall", f"ΤΟΙΧΟΣ_{n}", k)
     stoixeio("IfcSlab", "ΕΞΩΣΤΗΣ", (0, 4, 0, 4, 6, 0.2))  # επίπεδος, βρέχεται ⇒ klisi
     stoixeio("IfcSlab", "ΣΤΕΓΗ", (0, 0, 3, 4, 4, 3.2))  # επίπεδη, βρέχεται ⇒ klisi
     p = diadromi / "ouranos.ifc"

@@ -6,7 +6,7 @@
   "additionalProperties": false,
   "required": ["ekdosi_sxhmatos", "prosarmogeas", "pigi_ifc", "parametroi", "elegxthikan", "evrimata", "skiasi", "anafores"],
   "properties": {
-    "ekdosi_sxhmatos": {"const": 3},
+    "ekdosi_sxhmatos": {"const": 4},
     "prosarmogeas": {"type": "string"},
     "pigi_ifc": {
       "type": "object",
@@ -24,14 +24,22 @@
     "parametroi": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["elaxisti_klisi_pct", "orio_gonias_moiron", "pigi_klisis", "pigi_apoxeteusis", "porta_apostasi_m", "ektethimena"],
+      "required": ["elaxisti_klisi_pct", "orio_gonias_moiron", "pigi_klisis", "pigi_apoxeteusis", "porta_apostasi_m", "ektethimena",
+                   "plagia", "plagia_ypsos_m", "plagia_apostasi_m", "plagia_kateythynseis", "plagia_vima_m", "pergola_lexeis", "pigi_plagias"],
       "properties": {
         "elaxisti_klisi_pct": {"type": "number", "minimum": 0},
         "orio_gonias_moiron": {"type": "number"},
         "pigi_klisis": {"type": "string"},
         "pigi_apoxeteusis": {"type": "string"},
         "porta_apostasi_m": {"type": "number", "minimum": 0},
-        "ektethimena": {"enum": ["isexternal", "ouranos"]}
+        "ektethimena": {"enum": ["isexternal", "ouranos"]},
+        "plagia": {"type": "boolean", "description": "σκεπαστοί εξώστες: σκεπασμένα τρίγωνα ανοιχτά προς τα έξω ελέγχονται (#88, 21/12/2026)"},
+        "plagia_ypsos_m": {"type": "number", "minimum": 0},
+        "plagia_apostasi_m": {"type": "number", "exclusiveMinimum": 0},
+        "plagia_kateythynseis": {"type": "integer", "minimum": 1},
+        "plagia_vima_m": {"type": "number", "exclusiveMinimum": 0},
+        "pergola_lexeis": {"type": "array", "items": {"type": "string"}},
+        "pigi_plagias": {"type": "string"}
       }
     },
     "elegxthikan": {"type": "integer", "minimum": 0},
@@ -66,7 +74,7 @@
         "type": "object",
         "additionalProperties": false,
         "required": ["global_id", "onoma", "orofos", "vrexomeno_m2", "skiasmeno_m2", "trigona_pano", "trigona_merikos",
-                     "trigona_skiasmena"],
+                     "trigona_skiasmena", "plagia_m2", "trigona_plagia"],
         "properties": {
           "global_id": {"type": "string"},
           "onoma": {"type": ["string", "null"]},
@@ -75,7 +83,9 @@
           "skiasmeno_m2": {"type": "number", "minimum": 0},
           "trigona_pano": {"type": "integer", "minimum": 0},
           "trigona_merikos": {"type": "integer", "minimum": 0},
-          "trigona_skiasmena": {"type": "integer", "minimum": 0}
+          "trigona_skiasmena": {"type": "integer", "minimum": 0},
+          "plagia_m2": {"type": "number", "minimum": 0, "description": "σκεπασμένο εμβαδό που βρέχεται πλάγια (ανοιχτό προς τα έξω)"},
+          "trigona_plagia": {"type": "integer", "minimum": 0}
         }
       }
     },

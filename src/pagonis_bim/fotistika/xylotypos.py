@@ -269,7 +269,7 @@ def _dieuthynsi(pl: Plegma) -> NDArray[np.float64]:
     """
     axones = _axones_exothisis(pl)
     if len(axones):
-        return axones[0]
+        return np.asarray(axones[0], dtype=np.float64)
     c = pl.v.mean(axis=0)
     _, idiodianysmata = np.linalg.eigh(np.cov((pl.v - c).T))
     return np.asarray(idiodianysmata[:, 2], dtype=np.float64)

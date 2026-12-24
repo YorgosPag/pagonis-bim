@@ -329,8 +329,8 @@ def test_fora_fyllon(tmp_path: Path) -> None:
     for n in ("kasa", "syr", "xoris", "allo"):
         assert "fora" not in f[n], n
     assert _dianysma(f["a"]["fora"])
-    # το παράθυρο διαβάζει το Pset_WindowPanelProperties των μερών του (ο πρώτος κατά GlobalId)
-    assert f["par"]["operationType"] in {"FIXEDCASEMENT", "SIDEHUNGLEFTHAND"}
+    # το παράθυρο διαβάζει το Pset_WindowPanelProperties των μερών του (πρώτα όποιο ανοίγει)
+    assert f["par"]["operationType"] == "SIDEHUNGLEFTHAND"  # προτιμάται ο τρόπος με άνοιγμα
     assert f["label"]["operationType"] == "SIDEHUNGRIGHTHAND" and f["labelf"]["fora"] == [0.0, 0.0, -1.0]
     assert "fora" in a.anafora["pedia"] and a.anafora["glb"][0]["features_me"]["fora"] == 4
     idx = json.loads((tmp_path / "exo" / "montelo_3d_index.json").read_text(encoding="utf-8"))

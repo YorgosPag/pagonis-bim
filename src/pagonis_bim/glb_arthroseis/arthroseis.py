@@ -89,15 +89,23 @@ def _leitourgies(e: Any) -> list[str]:
 
 def _operation(e: Any) -> str | None:
     """Ο τρόπος λειτουργίας ως ΚΕΙΜΕΝΟ, όπως το διαβάζει το `arthroseis.js` (`PROTYPA_POREIAS`): ο πρώτος του
-    `_leitourgies`. Το `PartitioningType` του παραθύρου και το `PredefinedType` του ρολού δεν είναι τρόπος λειτουργίας:
-    δεν γράφονται. Λείπει ⇒ None (τίποτα δεν μαντεύεται)."""
+    `_leitourgies` με άνοιγμα γύρω από άξονα (σε πολύφυλλο παράθυρο ένα σταθερό τζάμι δεν κρύβει το ανοιγόμενο),
+    αλλιώς ο πρώτος. Το `PartitioningType` του παραθύρου και το `PredefinedType` του ρολού δεν είναι τρόπος
+    λειτουργίας: δεν γράφονται. Λείπει ⇒ None (τίποτα δεν μαντεύεται)."""
     v = _leitourgies(e)
-    return v[0] if v else None
+    ta = _anoigma(e)
+    return next((x for x in v if ta.search(x)), v[0] if v else None)
+
+
+def _anoigma(e: Any) -> re.Pattern[str]:
+    return ANOIGMA_PORTAS if e.is_a("IfcDoor") else ANOIGMA_PARATHYROU
 
 
 def _anoigei(e: Any) -> bool:
-    """Ο γονέας έχει τρόπο λειτουργίας με άνοιγμα γύρω από άξονα (εκεί μετράει η φορά)."""
-    ta = ANOIGMA_PORTAS if e.is_a("IfcDoor") else ANOIGMA_PARATHYROU
+    """Ο γονέας έχει τρόπο λειτουργίας με άνοιγμα γύρω από άξονα (εκεί μετράει η φορά). Αρκεί ΕΝΑ μέρος του με
+    άνοιγμα: το `fora` γράφεται τότε σε όλα τα ανοιγόμενα φύλλα του γονέα (το GLB δεν ξέρει ποιο τζάμι ανήκει σε
+    ποιο φύλλο)."""
+    ta = _anoigma(e)
     return any(ta.search(x) for x in _leitourgies(e))
 
 

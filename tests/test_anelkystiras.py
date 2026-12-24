@@ -1,0 +1,251 @@
+"""ΑΝΕΛ-01 (#348): κατάλογος KLEEMANN, μέτρηση φρεατίου σε συνθετικό IFC, επιλογή τύπου (χωρίς αρχείο μοντέλου)."""
+
+from __future__ import annotations
+
+import argparse
+import copy
+import json
+from pathlib import Path
+from typing import Any
+
+import ifcopenshell
+import ifcopenshell.api.aggregate
+import ifcopenshell.api.context
+import ifcopenshell.api.geometry
+import ifcopenshell.api.project
+import ifcopenshell.api.root
+import ifcopenshell.api.spatial
+import ifcopenshell.api.unit
+import ifcopenshell.util.element
+import numpy as np
+import pytest
+
+from pagonis_bim.anelkystiras.epilogi import epilogi
+from pagonis_bim.anelkystiras.freatio import Freatio, Stasi, metrisi
+from pagonis_bim.anelkystiras.katalogos import en81_70_typos, epikyrosi, fortose, parametroi, typoi
+from pagonis_bim.entoles import anelkystiras_freatio
+
+ANAFORA = "kleemann.city300.450.1000x1300.d800.f1450x1650"
+
+
+def _kouti(f: Any, ctx: Any, cls: str, onoma: str, b: tuple[float, ...], orofos: Any = None) -> Any:
+    x0, y0, z0, x1, y1, z1 = b
+    e = ifcopenshell.api.root.create_entity(f, ifc_class=cls, name=onoma)
+    rep = ifcopenshell.api.geometry.add_wall_representation(
+        f, context=ctx, length=x1 - x0, height=z1 - z0, thickness=y1 - y0
+    )
+    ifcopenshell.api.geometry.assign_representation(f, product=e, representation=rep)
+    m = np.eye(4)
+    m[0, 3], m[1, 3], m[2, 3] = x0, y0, z0
+    ifcopenshell.api.geometry.edit_object_placement(f, product=e, matrix=m)
+    if orofos is not None:
+        ifcopenshell.api.spatial.assign_container(f, products=[e], relating_structure=orofos)
+    return e
+
+
+def _fyllo(f: Any, ctx: Any, porta: Any, metatopisi_y: float) -> None:
+    """Δεύτερο φύλλο: αντίγραφο της στερεάς του πρώτου, μετατοπισμένο κατά `metatopisi_y` (m) στο Y."""
+    stereo = porta.Representation.Representations[0].Items[0]
+    deftero = ifcopenshell.util.element.copy_deep(f, stereo)
+    deftero.Position = f.createIfcAxis2Placement3D(f.createIfcCartesianPoint((0.0, metatopisi_y * 1000.0, 0.0)))
+    porta.Representation.Representations[0].Items = (*porta.Representation.Representations[0].Items, deftero)
+
+
+def ftiaxe(diadromi: Path, vathos: float = 1.6) -> Path:
+    """Φρεάτιο καθαρό 1,5 (Y) × `vathos` (X), τοίχοι 0,2· θύρες στη δυτική πλευρά (−X), πλάτος 1,0, ύψος 2,15·
+    στάσεις 0,1 / 3,1 / 6,1 (όροφοι 0 / 3 / 6, RF 9) με πλάκα πλατύσκαλου· τοιχείο πλατύσκαλου με το πρόθεμα του
+    φρεατίου (το κέντρο του κουτιού πέφτει στον τοίχο της θύρας)· δάπεδο pit στο −1,0· πλάκα φρεατίου 9,7–10,0."""
+    f = ifcopenshell.api.project.create_file(version="IFC4X3")
+    ergo = ifcopenshell.api.root.create_entity(f, ifc_class="IfcProject", name="AN")
+    ifcopenshell.api.unit.assign_unit(f)
+    model = ifcopenshell.api.context.add_context(f, context_type="Model")
+    ctx = ifcopenshell.api.context.add_context(
+        f, context_type="Model", context_identifier="Body", target_view="MODEL_VIEW", parent=model
+    )
+    ktirio = ifcopenshell.api.root.create_entity(f, ifc_class="IfcBuilding", name="K")
+    ifcopenshell.api.aggregate.assign_object(f, products=[ktirio], relating_object=ergo)
+    orofoi = []
+    for onoma, z in (("00", 0.0), ("01", 3.0), ("02", 6.0), ("RF", 9.0)):
+        o = ifcopenshell.api.root.create_entity(f, ifc_class="IfcBuildingStorey", name=onoma)
+        o.Elevation = z * 1000.0  # η μονάδα του αρχείου είναι mm
+        ifcopenshell.api.aggregate.assign_object(f, products=[o], relating_object=ktirio)
+        orofoi.append(o)
+    X = vathos
+    pano = 10.0
+    _kouti(f, ctx, "IfcWall", "ΑΝΕΛΚΥΣΤΗΡΑΣ_ΤΟΙΧΟΣ_Α", (X, -0.2, -1.0, X + 0.2, 1.7, pano))
+    _kouti(f, ctx, "IfcWall", "ΑΝΕΛΚΥΣΤΗΡΑΣ_ΤΟΙΧΟΣ_Β", (-0.2, 1.5, -1.0, X, 1.7, pano))
+    _kouti(f, ctx, "IfcWall", "ΑΝΕΛΚΥΣΤΗΡΑΣ_ΤΟΙΧΟΣ_Ν", (-0.2, -0.2, -1.0, X, 0.0, pano))
+    _kouti(f, ctx, "IfcWall", "ΑΝΕΛΚΥΣΤΗΡΑΣ_ΤΟΙΧΟΣ_Δ1", (-0.2, 0.0, -1.0, 0.0, 0.25, pano))
+    _kouti(f, ctx, "IfcWall", "ΑΝΕΛΚΥΣΤΗΡΑΣ_ΤΟΙΧΟΣ_Δ2", (-0.2, 1.25, -1.0, 0.0, 1.5, pano))
+    _kouti(f, ctx, "IfcWall", "ΑΝΕΛΚΥΣΤΗΡΑΣ_ΤΟΙΧΟΣ_Δ0", (-0.2, 0.25, -1.0, 0.0, 1.25, 0.1))
+    # τοιχείο του πλατύσκαλου με το ίδιο πρόθεμα: το κέντρο του κουτιού πέφτει πάνω στον τοίχο της θύρας (όπως στο έργο)
+    _kouti(f, ctx, "IfcWall", "ΑΝΕΛΚΥΣΤΗΡΑΣ_ΤΟΙΧΕΙΟ_Π", (-2.0 - X, -0.2, -1.0, -0.2, 0.0, pano))
+    for i, (o, s) in enumerate(zip(orofoi[:3], (0.1, 3.1, 6.1), strict=True)):
+        # θύρα 2 φύλλων με αρμό 2 mm στη μέση (όπως στο έργο): η ακτίνα στον άξονά της περνά από το άνοιγμα
+        porta = _kouti(f, ctx, "IfcDoor", f"ΑΝΕΛΚΥΣΤΗΡΑΣ_ΠΟΡΤΑ_{i}", (-0.15, 0.25, s, -0.05, 0.749, s + 2.15), o)
+        _fyllo(f, ctx, porta, 0.501)
+        # η τελευταία χωρίς OverallWidth (όπως στο έργο): πλάτος από τη γεωμετρία
+        porta.OverallWidth, porta.OverallHeight = (1000.0, 2150.0) if i < 2 else (None, None)
+        _kouti(f, ctx, "IfcWall", f"ΑΝΕΛΚΥΣΤΗΡΑΣ_ΠΡΕΚΙ_{i}", (-0.2, 0.25, s + 2.15, 0.0, 1.25, s + 3.0))
+        _kouti(f, ctx, "IfcSlab", f"ΠΛΑΚΑ_ΠΛΑΤΥΣΚΑΛΟΥ_{i}", (-2.0 - X, -0.2, s - 0.3, -0.2, 1.7, s))
+    _kouti(f, ctx, "IfcSlab", "ΠΙΤ", (-0.2, -0.2, -1.3, X + 0.2, 1.7, -1.0))
+    _kouti(f, ctx, "IfcSlab", "ΠΛΑΚΑ_ΦΡΕΑΤΙΟΥ", (-0.2, -0.2, 9.7, X + 0.2, 1.7, pano))
+    f.write(str(diadromi))
+    return diadromi
+
+
+@pytest.fixture(scope="module")
+def ifc_16(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    return ftiaxe(tmp_path_factory.mktemp("an") / "f16.ifc", 1.6)
+
+
+@pytest.fixture(scope="module")
+def ifc_165(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    return ftiaxe(tmp_path_factory.mktemp("an") / "f165.ifc", 1.65)
+
+
+def _metrisi(p: Path) -> Freatio:
+    pa = parametroi()
+    return metrisi(ifcopenshell.open(str(p)), pa["prothemata_freatiou"], pa["prothema_portas"], 150.0)
+
+
+# --- κατάλογος -----------------------------------------------------------------------------------------------------
+
+
+def test_katalogos_kleemann_egkyros() -> None:
+    d = fortose()
+    assert d["kataskevastis"] == "KLEEMANN"
+    assert {t["oikogeneia"] for t in d["typoi"]} == {"city300", "city100"}
+    assert any(t["id"] == ANAFORA for t in d["typoi"])
+
+
+def test_typos_xoris_pigi_aporriptetai() -> None:
+    d = copy.deepcopy(fortose())
+    del d["typoi"][0]["pigi"]
+    assert any("pigi" in e for e in epikyrosi(d))
+
+
+def test_agnosti_pigi_diplo_id_kai_porta() -> None:
+    d = copy.deepcopy(fortose())
+    d["typoi"][0]["pigi"] = "den_yparxei"
+    d["typoi"][1]["id"] = d["typoi"][2]["id"]
+    d["typoi"][3]["porta"]["typos"] = "4P-Central"
+    d["oikogeneies"]["city100"]["pigi"] = "oute_auti"
+    d["typoi"][4]["oikogeneia"] = "agnosti"
+    lathi = "\n".join(epikyrosi(d))
+    for k in ("den_yparxei", "διπλό id", "4P-Central", "oute_auti", "agnosti"):
+        assert k in lathi
+
+
+def test_fortose_akyro_arxeio(tmp_path: Path) -> None:
+    p = tmp_path / "k.json"
+    p.write_text(json.dumps({"schema": "anelkystiras-katalogos/1"}), encoding="utf-8")
+    with pytest.raises(ValueError, match="άκυρος κατάλογος"):
+        fortose(p)
+
+
+@pytest.mark.parametrize(
+    ("w", "d", "porta", "anamenomeno"),
+    [(1000, 1250, 800, None), (1000, 1300, 800, 1), (1100, 1400, 850, 1), (1100, 1400, 900, 2), (1400, 1600, 1000, 4)],
+)
+def test_en81_70(w: int, d: int, porta: int, anamenomeno: int | None) -> None:
+    assert en81_70_typos(w, d, porta) == anamenomeno
+
+
+def test_typoi_ana_taxytita() -> None:
+    d = fortose()
+    assert all(t.pit_min == 1030 for t in typoi(d, 1.6, 2100))
+    assert {t.oikogeneia for t in typoi(d, 1.6, 2100)} == {"City 300"}
+    assert typoi(d, 1.0, 2300) and all(t.oikogeneia == "City 300" for t in typoi(d, 1.0, 2300))
+
+
+# --- μέτρηση και επιλογή --------------------------------------------------------------------------------------------
+
+
+def test_metrisi_synthetikou(ifc_16: Path) -> None:
+    fr = _metrisi(ifc_16)
+    assert fr.pleura_portas == "-X"
+    assert fr.W_mm == pytest.approx(1500, abs=1)
+    assert fr.D_mm == pytest.approx(1600, abs=1)
+    assert [s.stathmi_mm for s in fr.staseis] == pytest.approx([100, 3100, 6100], abs=1)
+    assert [s.orofos for s in fr.staseis] == ["00", "01", "02"]
+    assert [s.platos_portas_mm for s in fr.staseis] == pytest.approx([1000, 1000, 1000])
+    assert fr.diadromi_mm == pytest.approx(6000, abs=1)
+    assert fr.pit_mm == pytest.approx(1100, abs=1)
+    assert fr.headroom_mm == pytest.approx(3600, abs=1)
+    assert fr.headroom_stoixeio == "ΠΛΑΚΑ_ΦΡΕΑΤΙΟΥ"
+    assert fr.apolixi_mm == pytest.approx(1000, abs=1)
+    assert fr.orofos_apolixis == "RF"
+
+
+def test_epilogi_kanenas_en81_xora(ifc_16: Path) -> None:
+    """1500×1600: χωρούν μικροί τύποι, κανένας EN 81-70 ⇒ καμία προεπιλογή· στον τύπο αναφοράς λείπουν 50 mm D."""
+    ap = epilogi(_metrisi(ifc_16), typoi(fortose(), 1.0, 2100), ANAFORA, 3800)
+    assert ap.xorane and ap.proepilogi is None
+    assert ap.anafora["leipoun_mm"] == {"D": pytest.approx(50, abs=1)}
+    assert any("χωρίς EN 81-70" in e for e in ap.evrimata)
+
+
+def test_epilogi_proepilogi_megalyteros_en81(ifc_165: Path) -> None:
+    ap = epilogi(_metrisi(ifc_165), typoi(fortose(), 1.0, 2100), ANAFORA, 3800)
+    assert ap.proepilogi == ANAFORA
+    assert ap.anafora["xora"] is True
+
+
+def _freatio(**kw: Any) -> Freatio:
+    b: dict[str, Any] = dict(
+        kentro_mm=(0.0, 0.0),
+        pleura_portas="-X",
+        W_mm=1500.0,
+        D_mm=1600.0,
+        staseis=[Stasi("00", 100.0, "Π", 1000.0)],
+        diadromi_mm=18000.0,
+        pit_mm=100.0,
+        pit_stoixeio="Π",
+        headroom_mm=3600.0,
+        headroom_stoixeio="Π",
+        apolixi_mm=3800.0,
+        orofos_apolixis="RF",
+    )
+    b.update(kw)
+    return Freatio(**b)
+
+
+def test_epilogi_kanenas_xora_pit_kai_apolixi() -> None:
+    """Συνθετικό ρηχό pit 100 ⇒ κανένας τύπος· χωρίς pit (όπως στο IFC του έργου) λείπει όλο το pit· στον 1,6 m/s το
+    headroom ανεβάζει την απόληξη πάνω από 3,80."""
+    ap = epilogi(_freatio(), typoi(fortose(), 1.0, 2100), ANAFORA, 3800)
+    assert ap.xorane == [] and ap.proepilogi is None
+    assert ap.anafora["leipoun_mm"] == {"D": 50.0, "pit": 800.0}
+    assert "δεν τοποθετείται" in ap.evrimata[0]
+    ap16 = epilogi(_freatio(pit_mm=None), typoi(fortose(), 1.6, 2100), "δεν.υπαρχει", 3800)
+    assert any("δεν υπάρχει" in e for e in ap16.evrimata)
+    e = next(x for x in ap16.elegxoi if x["typos"]["id"] == ANAFORA)["leipoun_mm"]
+    assert e == {"D": 50.0, "pit": 1030.0}
+    ap_h = epilogi(_freatio(headroom_mm=3400.0), typoi(fortose(), 1.6, 2100), ANAFORA, 3800)
+    assert ap_h.anafora["leipoun_mm"] == {"D": 50.0, "pit": 930.0, "headroom": 100.0, "apolixi_pano_apo_orio": 100.0}
+
+
+# --- εντολή ----------------------------------------------------------------------------------------------------------
+
+
+def _orismata(ifc: Path, json_: Path | None) -> argparse.Namespace:
+    import argparse as ap
+
+    sub = ap.ArgumentParser().add_subparsers()
+    anelkystiras_freatio.parser(sub)
+    p = sub.choices[anelkystiras_freatio.ONOMA]
+    return p.parse_args([str(ifc)] + (["--json", str(json_)] if json_ else []))
+
+
+def test_entoli(ifc_165: Path, ifc_16: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    out = tmp_path / "a.json"
+    assert anelkystiras_freatio.trexe(_orismata(ifc_165, out)) == 0
+    d = json.loads(out.read_text(encoding="utf-8"))
+    assert d["epilogi"]["proepilogi"] == ANAFORA and len(d["ifc_sha256"]) == 64
+    out2 = tmp_path / "b.json"
+    anelkystiras_freatio.trexe(_orismata(ifc_165, out2))
+    assert out.read_bytes() == out2.read_bytes()
+    assert anelkystiras_freatio.trexe(_orismata(ifc_16, None)) == 1
+    assert "προεπιλογή: —" in capsys.readouterr().out
+    assert anelkystiras_freatio.trexe(_orismata(tmp_path / "den.ifc", None)) == 2

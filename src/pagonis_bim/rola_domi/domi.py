@@ -15,7 +15,8 @@
 
 Η αναγνώριση από όνομα / θέση είναι **μόνο εφεδρική**: κάθε φορά που χρησιμοποιείται γράφεται **εύρημα** στην αναφορά
 (ομαδοποίηση από θέση· ρόλος από Name· ρόλος χωρίς ObjectType του πίνακα). Μέρη χωρίς γεωμετρία μένουν όπως είναι,
-με εύρημα. Ρολά που είναι ήδη σκίαστρα με μέρη δεν αλλάζουν.
+με εύρημα. Ρολό που είναι ήδη σκίαστρο με μέρη δεν ξαναφτιάχνεται· δηλώνονται μόνο οι ρόλοι των μερών του (#429).
+Ασαφές ρολό (όχι ακριβώς ένα κουτί, ή χωρίς κουρτίνα· π.χ. δύο ρολά που ακουμπούν) δεν αλλάζει: παράλειψη με λόγο.
 
 Έξοδος: ποτέ το ίδιο αρχείο με την είσοδο (η είσοδος μόνο διαβάζεται), ποτέ κάτω από `public`, άρνηση αν υπάρχει ήδη
 έξοδος ή αναφορά (`<όνομα>.rola_domi.json`), εκτός με `antikatastasi=True`. GlobalId ντετερμινιστικά (uuid5).
@@ -37,6 +38,7 @@ from ..ifc_koina import guid_apo, sha256_arxeiou
 from ..rola_arthrosi.rola import (
     Rythmiseis,
     _bb,
+    _eidi,
     _einai_rolo,
     _korifes,
     _omades,
@@ -84,14 +86,29 @@ def _elegxos(eisodos: Path, exodos: Path, antikatastasi: bool, r: Rythmiseis, ty
 
 
 def _objecttype(m: Any, rolos: str, r: Rythmiseis) -> str | None:
-    """Το ObjectType του ρόλου: το δικό του, αν είναι ήδη στον πίνακα· αλλιώς το κλειδί του πίνακα με τον ίδιο ρόλο
-    που ξεκινά το Name (π.χ. «ΟΔΗΓΟΣ_2» → ΟΔΗΓΟΣ). Τίποτα δεν μαντεύεται: χωρίς τέτοιο κλειδί → None."""
+    """Το ObjectType του ρόλου: το δικό του, αν είναι ήδη στον πίνακα· αλλιώς το μοναδικό κλειδί του ρόλου (κουρτίνα →
+    ΚΟΥΡΤΙΝΑ, #429)· αν ο ρόλος έχει πολλά, εκείνο που ξεκινά το Name (π.χ. «ΟΔΗΓΟΣ_2» → ΟΔΗΓΟΣ). Αλλιώς None."""
     pinakas = dict(r.objecttype)
     ot = str(getattr(m, "ObjectType", None) or "").strip()
     if pinakas.get(ot) == rolos:
         return ot
+    kleidia = [k for k, v in r.objecttype if v == rolos]
+    if len(kleidia) == 1:
+        return kleidia[0]
     onoma = str(m.Name or "").strip()
-    return next((k for k, v in r.objecttype if v == rolos and onoma.startswith(k)), None)
+    return next((k for k in kleidia if onoma.startswith(k)), None)
+
+
+def _asafes(meri: list[Any], r: Rythmiseis) -> str | None:
+    """Ο λόγος που τα μέρη δεν είναι σίγουρα ΕΝΑ ρολό (όπως στο `rola-arthrosi`)· None όταν είναι."""
+    roloi = [rolos_merous(m, r)[0] for m in meri]
+    koutia, kourtina = roloi.count("kouti"), roloi.count("kourtina")
+    if koutia == 1 and kourtina:
+        return None
+    return (
+        f"{koutia} κουτιά και {kourtina} μέρη κουρτίνας (θέλει ακριβώς ένα κουτί και κουρτίνα): δεν άλλαξε τίποτα·"
+        f" μέρη: {_eidi(meri)}"
+    )
 
 
 def _neo_rolo(f: Any, g: Any, i: int, typos: str, onoma: str) -> Any:
@@ -133,14 +150,47 @@ def efarmose(
 
     rola: list[dict[str, Any]] = []
     evrimata: list[dict[str, Any]] = []
-    idi = 0  # ρολά που είναι ήδη σκίαστρα με μέρη: δεν αλλάζουν
+    paraleipseis: list[dict[str, Any]] = []
+    idi = 0  # ρολά που είναι ήδη σκίαστρα με μέρη: δηλώνονται μόνο οι ρόλοι των μερών
+    dilothikan = 0  # μέρη που άλλαξε το PredefinedType ή το ObjectType τους
 
     def evrima(e: Any, eidos: str, logos: str) -> None:
         evrimata.append({"gid": e.GlobalId, "onoma": e.Name, "eidos": eidos, "logos": logos})
 
+    def dilose_rolous(meri: list[Any]) -> list[str]:
+        """Γράφει PredefinedType USERDEFINED και ObjectType σε κάθε μέρος με ρόλο· επιστρέφει τις πηγές των ρόλων."""
+        nonlocal dilothikan
+        piges: set[str] = set()
+        for m in meri:
+            rl, pigi = rolos_merous(m, r)
+            if rl is None:
+                evrima(m, "xoris_rolo", f"{pigi}: μένει ως έχει")
+                continue
+            piges.add(pigi)
+            ot, palio = _objecttype(m, rl, r), str(m.ObjectType or "")
+            if not pigi.startswith("ObjectType"):
+                prin = f" (πριν: ObjectType «{palio}»)" if palio and ot else ""
+                evrima(m, "rolos_apo_name", f"εφεδρικά: ρόλος {rl} από {pigi}{prin}")
+            if ot is None:
+                evrima(m, "xoris_objecttype", f"ρόλος {rl}: κανένα ObjectType του πίνακα στο Name· δεν γράφτηκε")
+                continue
+            userdefined = getattr(m, "PredefinedType", "USERDEFINED") == "USERDEFINED"  # κλάση χωρίς το πεδίο: εντάξει
+            if userdefined and m.ObjectType == ot:
+                continue
+            if not userdefined:
+                m.PredefinedType = "USERDEFINED"
+            m.ObjectType = ot
+            dilothikan += 1
+        return sorted(piges)
+
     for g in sorted(omades, key=lambda x: x.GlobalId):
         if _einai_rolo(g, r):
             idi += 1
+            logos = _asafes(omades[g], r)
+            if logos is None:
+                dilose_rolous(omades[g])
+            else:
+                paraleipseis.append({"gid": g.GlobalId, "onoma": g.Name, "logos": logos})
             continue
         kor = {m.id(): _korifes(rythm, m) for m in omades[g]}
         me = [m for m in omades[g] if kor[m.id()] is not None]
@@ -151,27 +201,18 @@ def efarmose(
         kommatia_ = kommatia(bbs, r.anoxi_synoxis)
         for i, c in enumerate(kommatia_, 1):
             meri = sorted((me[j] for j in c), key=lambda m: (m.Name or "", m.GlobalId))
+            logos = _asafes(meri, r)
+            if logos is not None:
+                paraleipseis.append(
+                    {"gid": g.GlobalId, "onoma": g.Name, "goneas": g.is_a(), "kommati": i, "logos": logos}
+                )
+                continue
             rolo = _neo_rolo(f, g, i, typos, onoma)
             _syndese(f, meri, rolo, f"meri/{i}")
             _syndese(f, [rolo], g, "rola")
             if len(kommatia_) > 1:
                 evrima(rolo, "omada_apo_thesi", f"κομμάτι {i}/{len(kommatia_)} του {g.is_a()}: ομάδα από τη θέση")
-            pigi_rolon: set[str] = set()
-            for m in meri:
-                rl, pigi = rolos_merous(m, r)
-                if rl is None:
-                    evrima(m, "xoris_rolo", f"{pigi}: μένει ως έχει")
-                    continue
-                pigi_rolon.add(pigi)
-                if not pigi.startswith("ObjectType"):
-                    evrima(m, "rolos_apo_name", f"εφεδρικά: ρόλος {rl} από {pigi}")
-                ot = _objecttype(m, rl, r)
-                if ot is None:
-                    evrima(m, "xoris_objecttype", f"ρόλος {rl}: κανένα ObjectType του πίνακα στο Name· δεν γράφτηκε")
-                    continue
-                if hasattr(m, "PredefinedType"):
-                    m.PredefinedType = "USERDEFINED"
-                m.ObjectType = ot
+            pigi_rolon = dilose_rolous(meri)
             pt, _, _ = typos_stoixeiou(rolo)
             rola.append(
                 {
@@ -181,7 +222,7 @@ def efarmose(
                     "goneas": {"gid": g.GlobalId, "klasi": g.is_a(), "onoma": g.Name},
                     "kommati": i,
                     "meri": [m.GlobalId for m in meri],
-                    "pigi_rolon": sorted(pigi_rolon),
+                    "pigi_rolon": pigi_rolon,
                 }
             )
 
@@ -204,9 +245,12 @@ def efarmose(
             "nea_rola": len(rola),
             "meri": sum(len(x["meri"]) for x in rola),
             "idi_domimena": idi,
+            "meri_dilothikan": dilothikan,
             "evrimata": len(evrimata),
+            "paraleipsi": len(paraleipseis),
         },
         "rola": rola,
         "evrimata": evrimata,
+        "paraleipseis": paraleipseis,
     }
     return Apotelesma(exodos, anafora)

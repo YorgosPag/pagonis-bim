@@ -41,6 +41,7 @@ def trexe(a: argparse.Namespace) -> int:
     s = ap.anafora["synopsi"]
     print(
         f"{ap.arxeio.name}: νέα ρολά {s['nea_rola']} · μέρη {s['meri']} · ήδη δομημένα {s['idi_domimena']}"
-        f" · ευρήματα {s['evrimata']} · αναφορά {anafora.name}"
+        f" · δηλώθηκε ρόλος σε {s['meri_dilothikan']} · ευρήματα {s['evrimata']} · παράκαμψη {s['paraleipsi']}"
+        f" · αναφορά {anafora.name}"
     )
     return 0

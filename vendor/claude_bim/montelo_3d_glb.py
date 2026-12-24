@@ -41,8 +41,15 @@
     SIMPLIFY_LOCK_BORDER και σφάλμα = όριο· αν πάλι περνά το όριο, μένει το αρχικό πλέγμα. Αιτία: καμπύλες επιφάνειες
     με «λοξότητα» (ημικύκλιο νότιας όψης, ΕΠΙΣΤΡΩΣΗ_ΕΞΩΣΤΩΝ_6 8824 → 228 τρίγωνα). Η αναφορά γράφει πόσες απλοποιήσεις
     απορρίφθηκαν και τη μέγιστη απόκλιση που κρατήθηκε ανά κατηγορία. APOKLISI_ELEGXOS = False → συμπεριφορά 1.4.
+  • 1.6 (24/12/2026, pagonis-bim#214 ΑΠΛ-02 · απόφαση συντονιστή): ο ακριβής έλεγχος Hausdorff της 1.5 τρέχει μόνο σε
+    στοιχεία με καμπύλες. Επίπεδο στοιχείο = το αρχικό πλέγμα έχει ≤ APOKLISI_EPIPEDA_MAX διευθύνσεις καθέτων (κουτί 6,
+    τοίχος με ανοίγματα 6, κεκλιμένη πλάκα 8). Σε αυτό το απλοποιημένο πλέγμα γίνεται δεκτό χωρίς μέτρηση όταν ΚΑΘΕ
+    τρίγωνό του βρίσκεται σε ένα από τα επίπεδα του αρχικού (κάθετη ± 0,1°, απόσταση ± APOKLISI_EPIPEDO_TOL_CM)· αλλιώς
+    (π.χ. η απλοποίηση «έκοψε» γωνία) περνά από τον πλήρη έλεγχο. Ίδια όρια (1 / 5 χιλ.), ίδιες δοκιμές και δείγματα.
+    Η αναφορά γράφει πόσα στοιχεία ελέγχθηκαν πλήρως (καμπύλα), πόσα παραλείφθηκαν (επίπεδα) και πόσα επίπεδα πήγαν
+    σε πλήρη έλεγχο. Αιτία: χρόνος glb-orofon στο P11 ~2 ώρες με την 1.5.
 """
-EKDOSI = '1.5 (24/12/2026)'
+EKDOSI = '1.6 (24/12/2026)'
 # 1.3: τα είδη χωριστών GLB χώρων (ίδιος κώδικας, άλλη είσοδος / έξοδος). Το «xoroi» μένει ακριβώς όπως στην 1.2.
 STROMATA_XORON = {
     'xoroi': {'json': 'montelo_3d_xoroi.json', 'eidos': 'xoroi_akiniton', 'js': 'xoroi', 'stroma': None, 'kleisto': False},
@@ -73,6 +80,8 @@ SETTINGS = {
     # 1.5 (#214 ΑΠΛ-01, ΠΡΟΤ-01): μέγιστη απόκλιση Hausdorff της απλοποίησης (εκ.)· κούφωμα = layer SLOPPY_LAYERS ή
     # ομάδα KOUF_OMADA στη διαδρομή. APOKLISI_DEIGMATA: σημεία ανά ακμή τριγώνου για τη μέτρηση (βαρυκεντρικό πλέγμα).
     'APOKLISI_ELEGXOS': True, 'APOKLISI_KOUF_CM': 0.1, 'APOKLISI_KELYFOS_CM': 0.5, 'APOKLISI_DEIGMATA': 4,
+    # 1.6 (ΑΠΛ-02): στοιχείο με ≤ APOKLISI_EPIPEDA_MAX διευθύνσεις καθέτων = επίπεδο (χωρίς μέτρηση αν μένει στα επίπεδά του)
+    'APOKLISI_EPIPEDA_MAX': 12, 'APOKLISI_EPIPEDO_TOL_CM': 0.01,
 }
 KOD_RE = re.compile(r'(?<![0-9A-Za-zΑ-Ωα-ω])((?:[A-ZΑ-Ω]{1,4}\d{0,2})(?:-[A-ZΑ-Ω0-9]{1,4})*-\d{1,3}(?:\.\d{1,3})?[A-ZΑ-Ω]?)(?![0-9A-Za-zΑ-Ωα-ω])')
 UD_KOD = ('ΚΩΔΙΚΟΣ_ΣΤΟΙΧΕΙΟΥ', 'KWDIKOS_STOIXEIOY')
@@ -206,6 +215,38 @@ def _monopleuri(p, T, orio, kelli):
     return math.sqrt(mx)
 
 
+def _epipeda_trigonon(P, I):
+    """1.6: (κάθετες, αποστάσεις) των μη εκφυλισμένων τριγώνων (P εκ.)."""
+    T = np.asarray(P, dtype=np.float64)[np.asarray(I, dtype=np.int64)]
+    n = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0])
+    m = np.linalg.norm(n, axis=1)
+    k = m > 1e-9
+    n = n[k] / m[k, None]
+    return n, (n * T[k, 0]).sum(1)
+
+
+def epipeda_stoixeiou(P, I, max_dieythynseis):
+    """1.6 (ΑΠΛ-02): τα επίπεδα (κάθετες, αποστάσεις) ενός ΕΠΙΠΕΔΟΥ στοιχείου, ή None αν έχει καμπύλες
+    (> max_dieythynseis διευθύνσεις καθέτων, στρογγυλεμένες στο 0,001 ≈ 0,06°)."""
+    n, d = _epipeda_trigonon(P, I)
+    if len(n) == 0:
+        return None
+    if len(np.unique(np.round(n, 3), axis=0)) > max_dieythynseis:
+        return None
+    ep = np.unique(np.round(np.column_stack([n, d]), 3), axis=0)
+    return ep[:, :3] / np.linalg.norm(ep[:, :3], axis=1)[:, None], ep[:, 3]
+
+
+def sta_epipeda(P, In, epipeda, tol_cm):
+    """1.6: True αν κάθε (μη εκφυλισμένο) τρίγωνο του In βρίσκεται σε ένα από τα επίπεδα του αρχικού στοιχείου."""
+    N, D = epipeda
+    n, d = _epipeda_trigonon(P, In)
+    if len(n) == 0:
+        return False
+    M = (n @ N.T >= math.cos(math.radians(0.1))) & (np.abs(d[:, None] - D[None, :]) <= tol_cm + 1e-3)
+    return bool(M.any(1).all())
+
+
 def apoklisi_cm(P, I, In, orio, k=4):
     """1.5 (#214 ΑΠΛ-01): συμμετρική απόκλιση Hausdorff (εκ.) ανάμεσα στο αρχικό (P, I) και στο απλοποιημένο (P, In)
     πλέγμα, με δείγματα κορυφές + βαρυκεντρικό πλέγμα k × k ανά τρίγωνο και στις δύο επιφάνειες. Ακριβής ως το orio:
@@ -231,6 +272,13 @@ def aplopoiisi(P, I, S, cnt, orio, kouf=False, sloppy_layer=False):
     # αλλιώς οι δύο όψεις ενός λεπτού στοιχείου «κλείνουν» και τα τρίγωνα αναποδογυρίζουν
     thin = float((P.max(0) - P.min(0)).min())
     v0 = signed_volume(P, I_orig) if kleisto_kelyfos(I_orig) else 0.0   # όγκος έχει νόημα μόνο σε κλειστό κέλυφος
+    epipeda = None
+    if S['APOKLISI_ELEGXOS'] and (t0 > S['SIMPL_MIN_TRIS'] or (sloppy_layer and t0 > S['SLOPPY_MIN_TRIS'])):
+        # 1.6 (ΑΠΛ-02): επίπεδο στοιχείο → χωρίς μέτρηση όσο τα τρίγωνα μένουν στα αρχικά επίπεδα· αλλιώς πλήρης έλεγχος
+        epipeda = epipeda_stoixeiou(P, I_orig, S['APOKLISI_EPIPEDA_MAX'])
+        cnt['stoixeia_epipeda' if epipeda is not None else 'stoixeia_kampyla'] = \
+            cnt.get('stoixeia_epipeda' if epipeda is not None else 'stoixeia_kampyla', 0) + 1
+    ektos_epipedon = []
 
     def kratisi(Inew, max_rel):
         # έλεγχος (κλειστά στερεά): ο όγκος δεν αλλάζει πρόσημο ούτε πάνω από max_rel, αλλιώς μένει το προηγούμενο
@@ -244,6 +292,13 @@ def aplopoiisi(P, I, S, cnt, orio, kouf=False, sloppy_layer=False):
         # 1.5 (#214 ΑΠΛ-01): απόκλιση Hausdorff από το ΑΡΧΙΚΟ πλέγμα ≤ orio (κούφωμα 1 χιλ., κέλυφος 5 χιλ.)
         if not S['APOKLISI_ELEGXOS'] or len(Inew) == t0:
             return True
+        if epipeda is not None:
+            if sta_epipeda(P, Inew, epipeda, S['APOKLISI_EPIPEDO_TOL_CM']):
+                cnt['epipeda_xoris_metrisi'] = cnt.get('epipeda_xoris_metrisi', 0) + 1
+                return True
+            if not ektos_epipedon:               # επίπεδο στοιχείο που η απλοποίηση το έβγαλε από τα επίπεδά του
+                ektos_epipedon.append(1)
+                cnt['epipeda_pliris'] = cnt.get('epipeda_pliris', 0) + 1
         h = apoklisi_cm(P, I_orig, Inew, orio, S['APOKLISI_DEIGMATA'])
         if h > orio:
             cnt['haus_' + eidos] = cnt.get('haus_' + eidos, 0) + 1
@@ -738,6 +793,11 @@ def main():
                       cnt.get('haus_mikr', 0), cnt.get('dokimi_mikr', 0), cnt.get('haus_lock', 0),
                       cnt.get('dokimi_lock', 0), cnt.get('haus_sloppy', 0),
                       10 * cnt.get('haus_max_kouf', 0.0), 10 * cnt.get('haus_max_kelyfos', 0.0)))
+        rep.append('1.6 (ΑΠΛ-02) στοιχεία (πλέγματα ανά υλικό) με απλοποίηση: με καμπύλες %d → πλήρης έλεγχος · επίπεδα '
+                   '(≤ %d διευθύνσεις καθέτων) %d → χωρίς μέτρηση, γιατί τα τρίγωνα μένουν στα αρχικά επίπεδα (%d '
+                   'απλοποιήσεις)· από αυτά %d βγήκαν από τα επίπεδά τους → πλήρης έλεγχος'
+                   % (cnt.get('stoixeia_kampyla', 0), S['APOKLISI_EPIPEDA_MAX'], cnt.get('stoixeia_epipeda', 0),
+                      cnt.get('epipeda_xoris_metrisi', 0), cnt.get('epipeda_pliris', 0)))
     rep.append('κόπηκαν: μικροεξαρτήματα §82.6 %d · κρυμμένα μέσα σε κουτί §77.1 %d · σύνολο %d τρίγωνα · όγκοι τζαμιών %d · '
                'ρολά ως ένας όγκος %d · απλοποιήσεις (0,5 εκ.) %d · προφίλ κουφωμάτων (%.1f εκ.) %d'
                % (cnt['drop'], cnt['krymmeno'], cnt['drop_tris'], cnt['box_glass'], cnt['box_group'], cnt['simpl'],

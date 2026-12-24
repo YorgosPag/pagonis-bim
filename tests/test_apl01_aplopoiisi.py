@@ -207,3 +207,68 @@ def _metrisi_pykni_dyo(P: np.ndarray, T: np.ndarray, T2: np.ndarray) -> float:
     h = apoklisi_epifaneion(_trigona_m(P, T), _trigona_m(P, T2), vima=0.01)
     assert h is not None
     return h * 100.0
+
+
+def _kouti_pykno(n: int = 8, a: float = 40.0, b: float = 25.0, c: float = 20.0) -> tuple[np.ndarray, np.ndarray]:
+    """Κουτί a × b × c εκ. με κάθε έδρα σε πλέγμα n × n (πολλά τρίγωνα, 6 επίπεδα), κορυφές ενωμένες."""
+    P: list[list[float]] = []
+    T: list[list[int]] = []
+    edres = [  # (αρχή, άξονας u, άξονας v): κάθετη u × v προς τα έξω
+        ((0, 0, 0), (0, b, 0), (a, 0, 0)),
+        ((0, 0, c), (a, 0, 0), (0, b, 0)),
+        ((0, 0, 0), (a, 0, 0), (0, 0, c)),
+        ((0, b, 0), (0, 0, c), (a, 0, 0)),
+        ((0, 0, 0), (0, 0, c), (0, b, 0)),
+        ((a, 0, 0), (0, b, 0), (0, 0, c)),
+    ]
+    for o, u, v in edres:
+        base = len(P)
+        for j in range(n + 1):
+            for i in range(n + 1):
+                P.append([o[k] + u[k] * i / n + v[k] * j / n for k in range(3)])
+        for j in range(n):
+            for i in range(n):
+                q = base + j * (n + 1) + i
+                T += [[q, q + 1, q + n + 1], [q + 1, q + n + 2, q + n + 1]]
+    return GLB.weld(np.asarray(P, dtype=np.float32), np.asarray(T, dtype=np.uint32), 0.01)
+
+
+def test_epipeda_stoixeiou_kouti_kai_kylindros() -> None:
+    """1.6 (ΑΠΛ-02): το κουτί είναι επίπεδο στοιχείο (6 επίπεδα), ο ημικύλινδρος έχει καμπύλες."""
+    P, T = _kouti_pykno()
+    ep = GLB.epipeda_stoixeiou(P, T, GLB.SETTINGS["APOKLISI_EPIPEDA_MAX"])
+    assert ep is not None and len(ep[0]) == 6
+    assert GLB.epipeda_stoixeiou(*_imikylindros(True), GLB.SETTINGS["APOKLISI_EPIPEDA_MAX"]) is None
+
+
+def test_sta_epipeda_piani_komeni_gonia() -> None:
+    """1.6: τρίγωνο που «κόβει» τη γωνία του κουτιού δεν είναι σε κανένα επίπεδο → πλήρης έλεγχος."""
+    P, T = _kouti_pykno()
+    ep = GLB.epipeda_stoixeiou(P, T, 12)
+    assert GLB.sta_epipeda(P, T, ep, 0.01)
+    gonia = np.vstack([P, np.array([[5, 0, 0], [0, 5, 0], [0, 0, 5]], dtype=np.float32)])
+    assert not GLB.sta_epipeda(gonia, np.vstack([T, [[len(P), len(P) + 1, len(P) + 2]]]).astype(np.uint32), ep, 0.01)
+
+
+def test_epipedo_stoixeio_xoris_metrisi(capsys: pytest.CaptureFixture[str]) -> None:
+    """1.6: το πυκνό κουτί απλοποιείται χωρίς μέτρηση Hausdorff, μένει στα επίπεδά του και η απόκλιση είναι ~0."""
+    P, T = _kouti_pykno()
+    S = dict(GLB.SETTINGS, SIMPL_MIN_TRIS=50)
+    cnt: dict[str, float] = {}
+    T2 = GLB.aplopoiisi(P, T, S, cnt, ORIO_KELYFOS_CM)
+    prin, meta, h = _metrisi_pykni(P, T, T2, ORIO_KELYFOS_CM)
+    with capsys.disabled():
+        print(f"\nΑΠΛ-02 1.6 κουτί: {prin}→{meta} τρίγωνα, Hausdorff {10 * h:.3f} χιλ. {cnt}")
+    assert cnt.get("stoixeia_epipeda") == 1 and not cnt.get("stoixeia_kampyla")
+    assert cnt.get("epipeda_xoris_metrisi", 0) >= 1 and "haus_max_kelyfos" not in cnt
+    assert meta < prin
+    assert h <= 0.01
+
+
+def test_kampylo_stoixeio_pliris_elegxos() -> None:
+    """1.6: ο ημικύλινδρος (καμπύλη) περνά από τον πλήρη έλεγχο της 1.5."""
+    P, T = _imikylindros(True)
+    cnt: dict[str, float] = {}
+    GLB.aplopoiisi(P, T, dict(GLB.SETTINGS, SIMPL_MIN_TRIS=50), cnt, ORIO_KELYFOS_CM)
+    assert cnt.get("stoixeia_kampyla") == 1 and not cnt.get("stoixeia_epipeda")
+    assert "epipeda_xoris_metrisi" not in cnt

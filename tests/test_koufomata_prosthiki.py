@@ -20,6 +20,7 @@ import ifcopenshell.api.unit
 import ifcopenshell.geom
 import ifcopenshell.guid
 import ifcopenshell.util.element
+import ifcopenshell.util.placement
 import numpy as np
 import pytest
 
@@ -307,18 +308,22 @@ def _ogkos(r: Any, e: Any) -> float:
 
 
 @pytest.mark.parametrize(
-    ("tag", "proti_koryfi"),
+    ("tag", "proti_koryfi", "topiki"),
     [
-        ("Π2.04", (4450.0, 150.0, 3000.0)),  # anapoda: στροφή 180°, η γωνία (0,0,0) πάει στο απέναντι άκρο
-        ("Π2.05", (5750.0, 50.0, 3000.0)),  # katoptro: κατοπτρισμός μόνο κατά μήκος του τοίχου
+        ("Π2.04", (4450.0, 150.0, 3000.0), (0.0, 0.0, 0.0)),  # anapoda: στροφή 180°, η γωνία στο απέναντι άκρο
+        ("Π2.05", (5750.0, 50.0, 3000.0), (900.0, 0.0, 0.0)),  # katoptro: η αρχή στην απέναντι πλευρά κατά x
     ],
 )
-def test_anapoda_katoptro(periptosi: dict[str, Any], tag: str, proti_koryfi: tuple[float, float, float]) -> None:
-    """Θέση της πρώτης κορυφής (χιλ.) και φορά όψεων: ίδιος θετικός όγκος με το πρότυπο (κατοπτρισμός ⇒ αντιστροφή)."""
+def test_anapoda_katoptro(
+    periptosi: dict[str, Any], tag: str, proti_koryfi: tuple[float, float, float], topiki: tuple[float, float, float]
+) -> None:
+    """Θέση της πρώτης κορυφής (χιλ., κόσμος και τοπικά) και φορά όψεων: ίδιος θετικός όγκος με το πρότυπο."""
     f, r = periptosi["f"], _rythmiseis()
     p = _tag(f, tag)
     (item,) = p.Representation.Representations[0].Items
-    assert item.Coordinates.CoordList[0] == pytest.approx(proti_koryfi, abs=1e-6)
+    assert item.Coordinates.CoordList[0] == pytest.approx(topiki, abs=1e-6)
+    M = ifcopenshell.util.placement.get_local_placement(p.ObjectPlacement)
+    assert (M @ [*item.Coordinates.CoordList[0], 1.0])[:3] == pytest.approx(proti_koryfi, abs=1e-6)
     (lo, hi) = orio(r, p)
     assert hi[0] - lo[0] == pytest.approx(0.9, abs=1e-6) and lo[2] == pytest.approx(3.0, abs=1e-6)
     assert _ogkos(r, p) == pytest.approx(_ogkos(r, _tag(f, "Π1.01")), abs=1e-9)
@@ -435,6 +440,7 @@ def me_arthroseis(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Any]:
     ftiaxe(eisodos)
     f = ifcopenshell.open(str(eisodos))
     porta = _tag(f, "Π1.01")
+    porta.OverallWidth, porta.OverallHeight = 900.0, 2100.0  # το πλαίσιο της σελίδας θέλει πλάτος / ύψος
     _arthrosi(
         f,
         porta,
@@ -455,12 +461,42 @@ def me_arthroseis(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Any]:
             _tria(f, "AxisLocation", "IfcLengthMeasure", (0.0, 0.0, 0.0)),
             _tria(f, "AxisDirection", "IfcReal", (1.0, 0.0, 0.0)),
             f.createIfcPropertySingleValue("ParentGlobalId", None, f.createIfcLabel(kasa.GlobalId), None),
+            f.createIfcPropertySingleValue("UpperLimit", None, f.createIfcLengthMeasure(800.0), None),
         ],
     )
+    typos = ifcopenshell.api.root.create_entity(f, ifc_class="IfcWindowType", name="ΤΥΠΟΣ Κ")
+    typos.PartitioningType = "SINGLE_PANEL"
+    typos.HasPropertySets = [
+        f.createIfcWindowPanelProperties(
+            ifcopenshell.guid.new(), None, None, None, "SIDEHUNGLEFTHAND", "LEFT", None, None, None
+        )
+    ]
+    f.createIfcRelDefinesByType(ifcopenshell.guid.new(), None, None, None, [_tag(f, "Κ1.01")], typos)
     f.write(str(eisodos))
-    lista.write_text(json.dumps(LISTA, ensure_ascii=False), encoding="utf-8")
-    prosthiki(eisodos, d / "exodos.ifc", lista=lista)
-    return {"f": ifcopenshell.open(str(d / "exodos.ifc"))}
+    epipleon = [
+        # πλάτος 1,8 από 1,2 (κλίμακα 1,5) στον Τ_Α: η διαδρομή του συρόμενου τζαμιού 0,8 → 1,2
+        {
+            "kodikos": "Κ1.03",
+            "klasi": "IfcWindow",
+            "orofos": "01",
+            "protypo": "Κ1.01",
+            "x": 5.0,
+            "y": 0.1,
+            "platos": 1.8,
+        },
+        {
+            "kodikos": "Κ1.04",
+            "klasi": "IfcWindow",
+            "orofos": "01",
+            "protypo": "Κ1.01",
+            "x": 10.1,
+            "y": 5.0,
+            "katoptro": True,
+        },
+    ]
+    lista.write_text(json.dumps({"koufomata": LISTA["koufomata"] + epipleon}, ensure_ascii=False), encoding="utf-8")
+    an = prosthiki(eisodos, d / "exodos.ifc", lista=lista)
+    return {"f": ifcopenshell.open(str(d / "exodos.ifc")), "an": an, "d": d, "lista": lista}
 
 
 def _arth_tou(f: Any, tag: str) -> dict[str, Any]:
@@ -503,3 +539,80 @@ def test_meri_arthrosi_me_neo_gonea(me_arthroseis: dict[str, Any]) -> None:
     (a,) = apo[meri["ΤΖΑΜΙ"].GlobalId]["arth"]
     assert a["ParentGlobalId"] == meri["ΚΑΣΑ"].GlobalId
     assert a["AxisDirection"] == pytest.approx([1, 0, 0])
+
+
+def _plaisio(f: Any, tag: str) -> dict[str, Any]:
+    from pagonis_bim.glb_arthroseis.arthroseis import arthroseis_ifc
+
+    return dict(arthroseis_ifc(f)[_tag(f, tag).GlobalId])
+
+
+@pytest.mark.parametrize(
+    ("tag", "y"),
+    [("Π1.02", [-1, 0, 0]), ("Π2.04", [0, 0, 1]), ("Π2.05", [0, 0, -1])],
+)
+def test_plaisio_neas_portas_sti_gonia(me_arthroseis: dict[str, Any], tag: str, y: list[int]) -> None:
+    """#385: νέα πόρτα (στραμμένος τοίχος με κλίμακα, ανάποδα, κάτοπτρο) έχει πλαίσιο στη γωνία της, δεξιόστροφο,
+    +x κατά το πλάτος, +y η φορά ανοίγματος. Ο μεντεσές που βγάζει το OperationType (όπως το `protypaApoOperationType`:
+    LEFT → x0, RIGHT → x1) πέφτει ακριβώς στον άξονα του `PAGONIS_Arthrosi`."""
+    f = me_arthroseis["f"]
+    d = _plaisio(f, tag)
+    pl, op = d["plaisio"], d["operationType"]
+    x, yy, z = (np.array(pl[k]) for k in ("x", "y", "z"))
+    assert np.linalg.det(np.c_[x, yy, z]) == pytest.approx(1.0)
+    assert list(yy) == pytest.approx(y) and list(z) == pytest.approx([0, 1, 0])
+    mentesés = np.array(pl["arxi"]) + (x * pl["platos"] if op.endswith("RIGHT") else 0.0)
+    assert list(mentesés) == pytest.approx(_arth_tou(f, tag)["AxisLocation"], abs=1e-6)
+
+
+def test_syromeno_klimakonetai(me_arthroseis: dict[str, Any]) -> None:
+    """Πλάτος × 1,5: η διαδρομή του συρόμενου (PRISMATIC, IfcLengthMeasure) × 1,5· η γωνία της πόρτας (Π1.02,
+    πλάτος × 1,11) μένει ίδια."""
+    from pagonis_bim.glb_arthroseis.arthroseis import arthroseis_ifc
+
+    f = me_arthroseis["f"]
+    apo = arthroseis_ifc(f)
+    for tag, diadromi in (("Κ1.01", 0.8), ("Κ1.03", 1.2), ("Κ2.01", 0.8)):
+        meri = {m.Name: m for m in ifcopenshell.util.element.get_parts(_tag(f, tag))}
+        (a,) = apo[meri["ΤΖΑΜΙ"].GlobalId]["arth"]
+        assert a["UpperLimit"] == pytest.approx(diadromi), tag
+    assert _arth_tou(f, "Π1.02")["UpperLimit"] == pytest.approx(1.5)
+
+
+def test_katoptro_allazei_ton_typo(me_arthroseis: dict[str, Any], tmp_path: Path) -> None:
+    """Κάτοπτρο: ο τύπος γίνεται κατοπτρισμένο αντίγραφο (SIDEHUNGLEFTHAND → RIGHTHAND, PanelPosition LEFT → RIGHT)·
+    χωρίς κάτοπτρο ο ίδιος τύπος. Δεύτερη εκτέλεση: κανένας νέος τύπος."""
+    f = me_arthroseis["f"]
+    assert _plaisio(f, "Κ1.03")["operationType"] == "SIDEHUNGLEFTHAND"
+    assert ifcopenshell.util.element.get_type(_tag(f, "Κ1.03")).Name == "ΤΥΠΟΣ Κ"
+    t = ifcopenshell.util.element.get_type(_tag(f, "Κ1.04"))
+    assert (t.Name, t.RepresentationMaps) == ("ΤΥΠΟΣ Κ (κάτοπτρο)", None)
+    (pan,) = [p for p in t.HasPropertySets if p.is_a("IfcWindowPanelProperties")]
+    assert (pan.OperationType, pan.PanelPosition) == ("SIDEHUNGRIGHTHAND", "RIGHT")
+    assert _plaisio(f, "Κ1.04")["operationType"] == "SIDEHUNGRIGHTHAND"
+    assert ifcopenshell.util.element.get_type(_tag(f, "Κ1.01")).HasPropertySets[0].OperationType == "SIDEHUNGLEFTHAND"
+    ek = tmp_path / "ksana.ifc"
+    prosthiki(me_arthroseis["d"] / "exodos.ifc", ek, lista=me_arthroseis["lista"])
+    assert len(ifcopenshell.open(str(ek)).by_type("IfcWindowType")) == 2
+
+
+def test_axislocation_monadiki_timi_sfalma(tmp_path: Path) -> None:
+    """AxisLocation ως IfcPropertySingleValue δεν χωρά τριάδα: ρητό σφάλμα στη γραμμή, τίποτα μισό στο αρχείο."""
+    eis = tmp_path / "e.ifc"
+    ftiaxe(eis)
+    f = ifcopenshell.open(str(eis))
+    _arthrosi(
+        f,
+        _tag(f, "Π1.01"),
+        [
+            f.createIfcPropertySingleValue("JointType", None, f.createIfcLabel("REVOLUTE"), None),
+            f.createIfcPropertySingleValue("AxisLocation", None, f.createIfcLengthMeasure(0.0), None),
+        ],
+    )
+    f.write(str(eis))
+    lista = tmp_path / "l.json"
+    lista.write_text(json.dumps({"koufomata": [LISTA["koufomata"][0]]}, ensure_ascii=False), encoding="utf-8")
+    an = prosthiki(eis, tmp_path / "x.ifc", lista=lista)
+    (g,) = an["nea_koufomata"]
+    assert g["energeia"] == "sfalma" and "AxisLocation" in g["aitia"] and "IfcPropertyListValue" in g["aitia"]
+    assert len(ifcopenshell.open(str(tmp_path / "x.ifc")).by_type("IfcDoor")) == len(f.by_type("IfcDoor"))

@@ -3,6 +3,10 @@
 Ο πίνακας κανόνων (έπιπλο → σημεία) είναι ΠΑΡΑΜΕΤΡΟΣ (ΠΑΡ-01): προεπιλογή εδώ, αντικατάσταση με αρχείο JSON.
 Οι προεπιλογές είναι «χωρίς πηγή» και προσχέδιο: τις επιβεβαιώνει αδειούχος ηλεκτρολόγος μελετητής.
 Η πρόταση δεν γράφει στο IFC· η εφαρμογή (νέο IFC εξόδου, πριν/μετά, sha256) είναι επόμενο βήμα.
+
+Ζώνες λουτρού: πρίζα (``IfcOutlet``) σε δωμάτιο με μπανιέρα ή ντουζιέρα (``IfcSanitaryTerminal``, ``PredefinedType``
+``BATH``/``SHOWER``) παίρνει πάντα τη σημείωση ``SHMEIOSI_LOUTROU`` (ΕΛΟΤ 60364-7-701) και ``telikh_thesi: False``·
+δεν προτείνεται ποτέ ως τελική/τοποθετημένη θέση χωρίς τον έλεγχο ζωνών του μελετητή.
 """
 
 from __future__ import annotations
@@ -21,6 +25,8 @@ from .elegxos import _xoros
 PIGI = "χωρίς πηγή: προσχέδιο προς επιβεβαίωση από αδειούχο ηλεκτρολόγο μελετητή"
 KLASEIS_EPIPLON = ("IfcFurniture", "IfcFurnishingElement", "IfcSanitaryTerminal")
 EIDI = ("IfcOutlet", "IfcLightFixture", "IfcSwitchingDevice")
+LOUTRO_PREDEFINEDTYPES = ("BATH", "SHOWER")
+SHMEIOSI_LOUTROU = "έλεγχος ζωνών λουτρού, ΕΛΟΤ 60364-7-701, από τον μελετητή"
 
 
 @dataclass(frozen=True)
@@ -61,6 +67,18 @@ def kanones_apo_arxeio(arxeio: Path) -> dict[str, tuple[Simeio, ...]]:
     return out
 
 
+def _exei_loutro(xoros: Any | None) -> bool:
+    """True αν ο χώρος (``IfcSpace``) περιέχει μπανιέρα ή ντουζιέρα (``IfcSanitaryTerminal`` BATH/SHOWER)."""
+    if xoros is None:
+        return False
+    for rel in getattr(xoros, "ContainsElements", ()) or ():
+        for el in rel.RelatedElements:
+            typos = str(getattr(el, "PredefinedType", "")).upper()
+            if el.is_a("IfcSanitaryTerminal") and typos in LOUTRO_PREDEFINEDTYPES:
+                return True
+    return False
+
+
 def _kleidi(e: Any, kanones: dict[str, tuple[Simeio, ...]]) -> str | None:
     for k in (getattr(e, "PredefinedType", None), getattr(e, "ObjectType", None)):
         if k and str(k).upper() in kanones:
@@ -82,9 +100,23 @@ def protasi(f: Any, kanones: dict[str, tuple[Simeio, ...]] | None = None) -> dic
                 continue
             m = ifcopenshell.util.placement.get_local_placement(e.ObjectPlacement) if e.ObjectPlacement else None
             xoros = _xoros(e)
-            simeia = [
-                {"klasi": s.klasi, "plithos": s.plithos, "ypsos_m": s.ypsos_m, "sxolio": s.sxolio} for s in kanones[k]
-            ]
+            loutro = _exei_loutro(xoros)
+            simeia = []
+            for s in kanones[k]:
+                telikh_thesi = True
+                sxolio = s.sxolio
+                if s.klasi == "IfcOutlet" and loutro:
+                    telikh_thesi = False
+                    sxolio = f"{sxolio} · {SHMEIOSI_LOUTROU}" if sxolio else SHMEIOSI_LOUTROU
+                simeia.append(
+                    {
+                        "klasi": s.klasi,
+                        "plithos": s.plithos,
+                        "ypsos_m": s.ypsos_m,
+                        "sxolio": sxolio,
+                        "telikh_thesi": telikh_thesi,
+                    }
+                )
             for s in kanones[k]:
                 synolo[s.klasi] = synolo.get(s.klasi, 0) + s.plithos
             epipla.append(

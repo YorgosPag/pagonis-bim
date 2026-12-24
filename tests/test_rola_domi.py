@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections import Counter
 from pathlib import Path
 from typing import Any
 
@@ -32,8 +33,12 @@ def test_dyo_rola_dyo_skiastra_me_aggregates(tmp_path: Path) -> None:
         "meri": 14,
         "idi_domimena": 0,
         "meri_dilothikan": 14,
-        "evrimata": 16,  # 2 ομάδες από τη θέση και 14 ρόλοι από το Name
+        "evrimata": 16,  # 14 rolos_apo_name, 2 omada_apo_thesi
         "paraleipsi": 0,
+    }
+    assert Counter(e["eidos"] for e in ap.anafora["evrimata"]) == {
+        "rolos_apo_name": 14,
+        "omada_apo_thesi": 2,
     }
     f = ifcopenshell.open(str(tmp_path / "b.ifc"))
     pg = f.by_guid(g.GlobalId)
@@ -92,6 +97,15 @@ def test_rola_arthrosi_diavazei_ti_domi(tmp_path: Path) -> None:
     assert ap.anafora["synopsi"]["me_arthrosi"] == 1
     (r,) = ap.anafora["rola"]
     assert "goneas" not in r and r["predefined"] == "SHUTTER"  # ρολό με μέρη, όχι ομάδα από χύμα μέρη
+
+
+def test_xoris_objecttype_rola_domi_kai_meta_rola_arthrosi(tmp_path: Path) -> None:
+    eis, _, _, _ = _dyo_rola(tmp_path)  # ot=False: ρόλοι μόνο από το Name
+    efarmose(eis, tmp_path / "b.ifc")
+    ap = arthrosi(tmp_path / "b.ifc", tmp_path / "c.ifc")
+    s = ap.anafora["synopsi"]
+    assert (s["rola"], s["me_arthrosi"], s["meri_kourtinas"], s["paraleipsi"]) == (2, 2, 6, 0)
+    assert all("goneas" not in r and r["predefined"] == "SHUTTER" for r in ap.anafora["rola"])
 
 
 def test_ntetermenistika_kai_idi_domimena(tmp_path: Path) -> None:

@@ -19,7 +19,8 @@ python -m pagonis_bim glb-arthroseis <φάκελος GLB> <μοντέλο.ifc> <
 διαφορετικό μήκος) ⇒ το `arth` δεν γράφεται και το στοιχείο μπαίνει στα `provlimata` της αναφοράς `glb_arthroseis.json`
 (με sha256 του IFC).
 Η λίστα `pedia` της αναφοράς και του `montelo_3d_index.json` περιέχει τα πεδία που γράφει η εντολή (και το `fora`), ώστε ο
-viewer να ξεχωρίζει νέο από παλιό GLB. Τη φορά στο IFC τη γράφει η `koufomata-fora` (#413).
+viewer να ξεχωρίζει νέο από παλιό GLB. Τη φορά στο IFC τη γράφει η `koufomata-fora` (#413). Τον άξονα κάθε ανοιγόμενου
+φύλλου (`arth` στο φύλλο) τον γράφει στο IFC η `fylla-arthrosi` (#427).
 
 ## Παράμετροι (ΠΑΡ-01)
 

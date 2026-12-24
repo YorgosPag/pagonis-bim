@@ -921,16 +921,25 @@ def exagogi(ifc: Path, anatheorisi: str | None = None) -> Apotelesma:
     return Apotelesma(dedomena=dedomena, periexomeno=_se_bytes(dedomena), md=se_md(dedomena).encode("utf-8"))
 
 
-def grapse(a: Apotelesma, fakelos: Path) -> list[Path]:
-    """Γράφει JSON, Markdown και το .sha256 του JSON (τελευταίο). Αρνείται φάκελο «public»."""
+def grapse_arxeia(fakelos: Path, arxeia: dict[str, bytes], me_athroisma: tuple[str, ...]) -> list[Path]:
+    """Γράφει τα αρχεία και μετά (τελευταία) ένα ``.sha256`` για καθένα από τα ``me_athroisma``.
+
+    Αρνείται φάκελο «public». Κοινό για τις αναφορές του κελύφους (ΘΚΕ-01, ΘΠ-01)."""
     fakelos = Path(fakelos).resolve()
     if any(meros.lower() == _APAGOREYMENOS_FAKELOS for meros in fakelos.parts):
         raise ValueError(f"η έξοδος δεν γράφεται κάτω από «{_APAGOREYMENOS_FAKELOS}»: {fakelos}")
     fakelos.mkdir(parents=True, exist_ok=True)
-    p = fakelos / ARXEIO
-    p.write_bytes(a.periexomeno)
-    md = fakelos / ARXEIO_MD
-    md.write_bytes(a.md)
-    athroisma = fakelos / f"{ARXEIO}.sha256"
-    athroisma.write_bytes(f"{a.sha256}  {ARXEIO}\n".encode("ascii"))
-    return [p, md, athroisma]
+    grammena = []
+    for onoma, periexomeno in arxeia.items():
+        (fakelos / onoma).write_bytes(periexomeno)
+        grammena.append(fakelos / onoma)
+    for onoma in me_athroisma:
+        athroisma = fakelos / f"{onoma}.sha256"
+        athroisma.write_bytes(f"{hashlib.sha256(arxeia[onoma]).hexdigest()}  {onoma}\n".encode("ascii"))
+        grammena.append(athroisma)
+    return grammena
+
+
+def grapse(a: Apotelesma, fakelos: Path) -> list[Path]:
+    """Γράφει JSON, Markdown και το .sha256 του JSON (τελευταίο). Αρνείται φάκελο «public»."""
+    return grapse_arxeia(fakelos, {ARXEIO: a.periexomeno, ARXEIO_MD: a.md}, (ARXEIO,))

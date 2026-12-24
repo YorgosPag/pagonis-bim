@@ -496,10 +496,13 @@ class Elegktis:
             return xamena, ent
 
         xamena, ent = ftanei(free)
+        # ό,τι δεν φτάνεται ούτε χωρίς έπιπλα: η αιτία είναι το κέλυφος (λείπει πόρτα / άνοιγμα), όχι η επίπλωση
+        xoris_epipla = set(ftanei(unary_union([q for q, _ in self.rooms.values()] + gefyres))[0]) if xamena else set()
         for kl in xamena:
             etik = kl.split(": ", 1)[-1].rstrip(" 0123456789")
             k = SYGKROUSI if etik in ypoxr else PROSOXI
-            t = f"διαδρομή ≥ {self.ek(2 * r) + 1} εκ. από την είσοδο ως «{kl}» δεν υπάρχει (στενεύει από έπιπλα)"
+            aitia = self.t("diadromes", "aitia_kelyfos" if kl in xoris_epipla else "aitia_epipla")
+            t = f"διαδρομή ≥ {self.ek(2 * r) + 1} εκ. από την είσοδο ως «{kl}» δεν υπάρχει ({aitia})"
             self.evrima(k, "6b", t, stasi[kl][1], [stasi[kl][0].buffer(anoxi)])
         if not xamena:
             self.ap.res.append(

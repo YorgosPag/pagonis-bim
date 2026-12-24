@@ -7,8 +7,10 @@
 Κανόνες:
   αριθμοί      ίσοι όταν |α − β| ≤ ανοχή (προεπιλογή 0,01: 1 εκ. στα μέτρα, 0,01 τ.μ. στα εμβαδά)· το bool δεν
                είναι αριθμός
-  λίστες       ταίριασμα ανά κλειδί (`KLEIDIA`, το πρώτο που υπάρχει και είναι μοναδικό και στις δύο πλευρές),
-               αλλιώς ανά θέση
+  λίστες       ταίριασμα ανά κλειδί (`KLEIDIA`, το πρώτο που υπάρχει και είναι μοναδικό και στις δύο πλευρές)·
+               αλλιώς, όταν κάθε στοιχείο έχει πολύγωνο `KLEIDI_THESIS` (π.χ. `anoigmata.sec`, όπου ο κωδικός του
+               χειροποίητου «ΜΠ1» δεν υπάρχει στο IFC), ανά κοντινότερο κέντρο ως `apostasi_thesis` (μονάδες της
+               σελίδας)· διαδρομή `[~<n του χειροποίητου>]`· αλλιώς ανά σειρά
   αντικείμενα  ανά όνομα πεδίου· πεδίο μόνο στη μία πλευρά = διαφορά
 Είδη διαφοράς: `timi`, `typos`, `mono_xeiropoiito`, `mono_paragomeno`.
 Ίδια είσοδος ⇒ ίδια bytes (σταθερή σειρά, καμία ώρα εκτέλεσης). Τα αρχεία εισόδου μένουν μόνο για ανάγνωση.
@@ -33,6 +35,8 @@ ARXEIO = "meleti_sygkrisi.json"
 SXHMA = "meleti_sygkrisi.schema.json"
 ANOXI = 0.01
 KLEIDIA = ("global_id", "GlobalId", "id", "kodikos", "name")
+KLEIDI_THESIS = "sec"
+APOSTASI_THESIS = 30.0  # μονάδες της σελίδας (εκ.)· «χωρίς πηγή»: μισό φύλλο της στενότερης πόρτας
 _APAGOREYMENOS_FAKELOS = "public"
 _RIZA = "$"
 
@@ -113,7 +117,9 @@ def _diafora(
     }
 
 
-def _sygkrine(a: object, b: object, diadromi: str, anoxi: float, exodos: list[dict[str, Any]]) -> int:
+def _sygkrine(
+    a: object, b: object, diadromi: str, anoxi: float, exodos: list[dict[str, Any]], thesi: float = APOSTASI_THESIS
+) -> int:
     """Γεμίζει τις διαφορές και επιστρέφει πόσα φύλλα (τιμές) βρέθηκαν ίδια."""
     if _arithmos(a) and _arithmos(b):
         assert isinstance(a, int | float) and isinstance(b, int | float)
@@ -134,18 +140,90 @@ def _sygkrine(a: object, b: object, diadromi: str, anoxi: float, exodos: list[di
             elif k not in a:
                 exodos.append(_diafora(ypo, "mono_paragomeno", None, _typos(b[k])))
             else:
-                idia += _sygkrine(a[k], b[k], ypo, anoxi, exodos)
+                idia += _sygkrine(a[k], b[k], ypo, anoxi, exodos, thesi)
         return idia
     if isinstance(a, list) and isinstance(b, list):
-        return _sygkrine_listes(a, b, diadromi, anoxi, exodos)
+        return _sygkrine_listes(a, b, diadromi, anoxi, exodos, thesi)
     if a != b:
         exodos.append(_diafora(diadromi, "timi", a, b))
         return 0
     return 1
 
 
-def _sygkrine_listes(a: list[Any], b: list[Any], diadromi: str, anoxi: float, exodos: list[dict[str, Any]]) -> int:
+def _kentro(s: object) -> tuple[float, float] | None:
+    """Μέσος όρος των κορυφών του πολυγώνου `KLEIDI_THESIS` ενός στοιχείου, ή None."""
+    if not isinstance(s, dict):
+        return None
+    p = s.get(KLEIDI_THESIS)
+    if not isinstance(p, list) or not p:
+        return None
+    if not all(isinstance(v, list) and len(v) >= 2 and _arithmos(v[0]) and _arithmos(v[1]) for v in p):
+        return None
+    return (sum(float(v[0]) for v in p) / len(p), sum(float(v[1]) for v in p) / len(p))
+
+
+def _etiketa(s: dict[str, Any], i: int) -> str:
+    n = s.get("n")
+    return f"~{n}" if isinstance(n, str) and n else f"~#{i}"
+
+
+def _zeygi_thesis(a: list[Any], b: list[Any], thesi: float) -> list[tuple[str, Any, Any]] | None:
+    """Ζευγάρια (ετικέτα, χειροποίητο ή None, παραγόμενο ή None) κατά κοντινότερο κέντρο· None αν δεν εφαρμόζεται."""
+    ka, kb = [_kentro(s) for s in a], [_kentro(s) for s in b]
+    if not a or not b or any(k is None for k in ka + kb):
+        return None
+    zeygi = sorted(
+        (math.dist(p, q), i, j)
+        for i, p in enumerate(ka)
+        for j, q in enumerate(kb)
+        if p is not None and q is not None and math.dist(p, q) <= thesi + 1e-9
+    )
+    pianei_a: dict[int, int] = {}
+    pianei_b: set[int] = set()
+    for _d, i, j in zeygi:
+        if i not in pianei_a and j not in pianei_b:
+            pianei_a[i] = j
+            pianei_b.add(j)
+    exodos: list[tuple[str, Any, Any]] = []
+    etiketes: set[str] = set()
+
+    def monadiki(e: str) -> str:
+        k, n = e, 2
+        while k in etiketes:
+            k, n = f"{e}·{n}", n + 1
+        etiketes.add(k)
+        return k
+
+    for i, s in enumerate(a):
+        zeygari = pianei_a.get(i)
+        exodos.append((monadiki(_etiketa(s, i)), s, b[zeygari] if zeygari is not None else None))
+    for j, s in enumerate(b):
+        if j not in pianei_b:
+            exodos.append((monadiki(_etiketa(s, j)), None, s))
+    return exodos
+
+
+def _sygkrine_listes(
+    a: list[Any],
+    b: list[Any],
+    diadromi: str,
+    anoxi: float,
+    exodos: list[dict[str, Any]],
+    thesi: float = APOSTASI_THESIS,
+) -> int:
     kleidi = _kleidi_listas(a, b)
+    zeygi = _zeygi_thesis(a, b, thesi) if kleidi is None else None
+    if zeygi is not None:
+        idia = 0
+        for et, sa, sb in zeygi:
+            ypo = f"{diadromi}[{et}]"
+            if sb is None:
+                exodos.append(_diafora(ypo, "mono_xeiropoiito", _typos(sa), None))
+            elif sa is None:
+                exodos.append(_diafora(ypo, "mono_paragomeno", None, _typos(sb)))
+            else:
+                idia += _sygkrine(sa, sb, ypo, anoxi, exodos, thesi)
+        return idia
     if kleidi is None:
         zeygi_a = {str(i): s for i, s in enumerate(a)}
         zeygi_b = {str(i): s for i, s in enumerate(b)}
@@ -164,7 +242,7 @@ def _sygkrine_listes(a: list[Any], b: list[Any], diadromi: str, anoxi: float, ex
         elif k not in zeygi_a:
             exodos.append(_diafora(ypo, "mono_paragomeno", None, _typos(zeygi_b[k])))
         else:
-            idia += _sygkrine(zeygi_a[k], zeygi_b[k], ypo, anoxi, exodos)
+            idia += _sygkrine(zeygi_a[k], zeygi_b[k], ypo, anoxi, exodos, thesi)
     return idia
 
 
@@ -181,12 +259,16 @@ def _sha256(x: object) -> str:
     return hashlib.sha256(_se_bytes(x)).hexdigest()
 
 
-def sygkrise(xeiropoiito: object, paragomeno: object, anoxi: float = ANOXI) -> Anafora:
+def sygkrise(
+    xeiropoiito: object, paragomeno: object, anoxi: float = ANOXI, apostasi_thesis: float = APOSTASI_THESIS
+) -> Anafora:
     """Συγκρίνει δύο αρχεία μελέτης (ήδη φορτωμένα) και επιστρέφει επικυρωμένη αναφορά διαφορών."""
     if not math.isfinite(anoxi) or anoxi < 0:
         raise ValueError(f"η ανοχή πρέπει να είναι πεπερασμένη και ≥ 0: {anoxi}")
+    if not math.isfinite(apostasi_thesis) or apostasi_thesis < 0:
+        raise ValueError(f"η απόσταση ταιριάσματος πρέπει να είναι πεπερασμένη και ≥ 0: {apostasi_thesis}")
     diafores: list[dict[str, Any]] = []
-    idia = _sygkrine(xeiropoiito, paragomeno, _RIZA, anoxi, diafores)
+    idia = _sygkrine(xeiropoiito, paragomeno, _RIZA, anoxi, diafores, apostasi_thesis)
     diafores.sort(key=lambda d: (d["diadromi"], d["eidos"]))
     ana_pedio: dict[str, dict[str, int]] = {}
     for d in diafores:
@@ -196,6 +278,7 @@ def sygkrise(xeiropoiito: object, paragomeno: object, anoxi: float = ANOXI) -> A
         "ekdosi_sxhmatos": EKDOSI_SXHMATOS,
         "prosarmogeas": PROSARMOGEAS,
         "anoxi": anoxi,
+        "apostasi_thesis": apostasi_thesis,
         "sha256_xeiropoiitou": _sha256(xeiropoiito),
         "sha256_paragomenou": _sha256(paragomeno),
         "idia_fylla": idia,
@@ -208,11 +291,13 @@ def sygkrise(xeiropoiito: object, paragomeno: object, anoxi: float = ANOXI) -> A
     return Anafora(dedomena, _se_bytes(dedomena))
 
 
-def sygkrise_arxeia(xeiropoiito: Path, paragomeno: Path, anoxi: float = ANOXI) -> Anafora:
+def sygkrise_arxeia(
+    xeiropoiito: Path, paragomeno: Path, anoxi: float = ANOXI, apostasi_thesis: float = APOSTASI_THESIS
+) -> Anafora:
     """Όπως η `sygkrise`, από αρχεία JSON (UTF-8)."""
     a = json.loads(Path(xeiropoiito).read_text(encoding="utf-8"))
     b = json.loads(Path(paragomeno).read_text(encoding="utf-8"))
-    return sygkrise(a, b, anoxi)
+    return sygkrise(a, b, anoxi, apostasi_thesis)
 
 
 def grapse(anafora: Anafora, fakelos: Path) -> list[Path]:

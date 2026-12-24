@@ -16,7 +16,9 @@ python -m pagonis_bim rola-arthrosi <μοντέλο.ifc> <νέο.ifc> [--rythmis
 
 1. **Ρολό με μέρη:** `IfcShadingDevice` με PredefinedType στο `predefined` που δεν είναι το ίδιο μέρος άλλου ρολού.
    Όταν το στοιχείο έχει κενό ή `NOTDEFINED` PredefinedType, μετρά ο τύπος του (`IfcShadingDeviceType`:
-   PredefinedType και ElementType· #414). Η αναφορά γράφει `predefined` και `predefined_apo` (`στοιχείο` / `τύπος`). Ο
+   PredefinedType και ElementType· #414). Κατά IFC4 το `ObjectType` (ή το `ElementType` του τύπου) μετράει **μόνο** με
+   `USERDEFINED`· στοιχείο `USERDEFINED` χωρίς `ObjectType` παίρνει το `ElementType` του τύπου του. Η αναφορά γράφει
+   `predefined` και `predefined_apo` (`στοιχείο` / `τύπος`), και για τα χύμα μέρη κουφώματος (ανά κομμάτι). Ο
    γονέας του μπορεί να είναι οτιδήποτε, π.χ. όροφος ή `IfcElementAssembly`. Τα άμεσα μέρη του (IfcRelAggregates)
    μετρούν όποια κλάση ή PredefinedType κι αν έχουν.
 2. **Χύμα μέρη κουφώματος (#409 β):** `IfcShadingDevice` του `predefined` χωρίς δικά τους μέρη, με γονέα κλάσης
@@ -64,7 +66,7 @@ python -m pagonis_bim rola-arthrosi <μοντέλο.ifc> <νέο.ifc> [--rythmis
 
 | Κλειδί / όρισμα | Προεπιλογή | Σημασία |
 |---|---|---|
-| `predefined` | `["SHUTTER"]` | PredefinedType του IfcShadingDevice που είναι ρολό· `PredefinedType:ObjectType` για όρο και στο ObjectType (π.χ. `USERDEFINED:ROLLERSHUTTER`· σκέτο `USERDEFINED` πιάνει κάθε USERDEFINED σκίαστρο) |
+| `predefined` | `["SHUTTER"]` | PredefinedType του IfcShadingDevice που είναι ρολό· `PredefinedType:ObjectType` για όρο και στο ObjectType (π.χ. `USERDEFINED:ROLLERSHUTTER`· σκέτο `USERDEFINED` πιάνει κάθε USERDEFINED σκίαστρο· `USERDEFINED:` χωρίς ObjectType ή `SHUTTER:…` = σφάλμα) |
 | `kourtina` | `^(ΤΕΛΕΥΤΑΙΟ_)?ΦΥΛΛΑΡΑΚΙ` | κανονική έκφραση στο Name των μερών της κουρτίνας |
 | `kouti` | `^ΚΟΥΤΙ` | κανονική έκφραση στο Name του κουτιού |
 | `akinito` | `^(ΟΔΗΓΟΣ\|ΑΞΟΝΑΣ\|ΡΟΛΟ)` | κανονική έκφραση στο Name των ακίνητων μερών |

@@ -41,8 +41,12 @@
     SIMPLIFY_LOCK_BORDER και σφάλμα = όριο· αν πάλι περνά το όριο, μένει το αρχικό πλέγμα. Αιτία: καμπύλες επιφάνειες
     με «λοξότητα» (ημικύκλιο νότιας όψης, ΕΠΙΣΤΡΩΣΗ_ΕΞΩΣΤΩΝ_6 8824 → 228 τρίγωνα). Η αναφορά γράφει πόσες απλοποιήσεις
     απορρίφθηκαν και τη μέγιστη απόκλιση που κρατήθηκε ανά κατηγορία. APOKLISI_ELEGXOS = False → συμπεριφορά 1.4.
+  • 1.6 (24/12/2026, pagonis-bim#214 ΑΠΛ-02 · απόφαση συντονιστή): ίδιος έλεγχος Hausdorff με την 1.5 σε ΟΛΑ τα
+    στοιχεία (ίδια όρια, δοκιμές και δείγματα), αλλά η μέτρηση χρησιμοποιεί κελιά 1 εκ. αντί για max(4·όριο, 5 εκ.).
+    Η αποκοπή είναι ακριβής (bbox ± όριο), άρα ίδιο ακριβώς αποτέλεσμα (150 πλέγματα του P11, 0 διαφορές), ~2,6×
+    ταχύτερη στα κουφώματα (λεπτά μακριά τρίγωνα). Αιτία: χρόνος glb-orofon στο P11 ~2 ώρες με την 1.5.
 """
-EKDOSI = '1.5 (24/12/2026)'
+EKDOSI = '1.6 (24/12/2026)'
 # 1.3: τα είδη χωριστών GLB χώρων (ίδιος κώδικας, άλλη είσοδος / έξοδος). Το «xoroi» μένει ακριβώς όπως στην 1.2.
 STROMATA_XORON = {
     'xoroi': {'json': 'montelo_3d_xoroi.json', 'eidos': 'xoroi_akiniton', 'js': 'xoroi', 'stroma': None, 'kleisto': False},
@@ -73,6 +77,9 @@ SETTINGS = {
     # 1.5 (#214 ΑΠΛ-01, ΠΡΟΤ-01): μέγιστη απόκλιση Hausdorff της απλοποίησης (εκ.)· κούφωμα = layer SLOPPY_LAYERS ή
     # ομάδα KOUF_OMADA στη διαδρομή. APOKLISI_DEIGMATA: σημεία ανά ακμή τριγώνου για τη μέτρηση (βαρυκεντρικό πλέγμα).
     'APOKLISI_ELEGXOS': True, 'APOKLISI_KOUF_CM': 0.1, 'APOKLISI_KELYFOS_CM': 0.5, 'APOKLISI_DEIGMATA': 4,
+    # 1.6 (ΑΠΛ-02): πλευρά κελιού (εκ.) του χωρικού καταμερισμού στη μέτρηση· η αποκοπή είναι ακριβής (bbox ± orio),
+    # οπότε η τιμή αλλάζει μόνο τον χρόνο, όχι το αποτέλεσμα (χωρίς πηγή· 1.5: max(4·orio, 5 εκ.)).
+    'APOKLISI_KELLI_CM': 1.0,
 }
 KOD_RE = re.compile(r'(?<![0-9A-Za-zΑ-Ωα-ω])((?:[A-ZΑ-Ω]{1,4}\d{0,2})(?:-[A-ZΑ-Ω0-9]{1,4})*-\d{1,3}(?:\.\d{1,3})?[A-ZΑ-Ω]?)(?![0-9A-Za-zΑ-Ωα-ω])')
 UD_KOD = ('ΚΩΔΙΚΟΣ_ΣΤΟΙΧΕΙΟΥ', 'KWDIKOS_STOIXEIOY')
@@ -206,7 +213,7 @@ def _monopleuri(p, T, orio, kelli):
     return math.sqrt(mx)
 
 
-def apoklisi_cm(P, I, In, orio, k=4):
+def apoklisi_cm(P, I, In, orio, k=4, kelli=1.0):
     """1.5 (#214 ΑΠΛ-01): συμμετρική απόκλιση Hausdorff (εκ.) ανάμεσα στο αρχικό (P, I) και στο απλοποιημένο (P, In)
     πλέγμα, με δείγματα κορυφές + βαρυκεντρικό πλέγμα k × k ανά τρίγωνο και στις δύο επιφάνειες. Ακριβής ως το orio:
     πάνω από αυτό επιστρέφει τιμή > orio (ή inf), αρκετή για την απόφαση «δεκτή / όχι»."""
@@ -214,7 +221,8 @@ def apoklisi_cm(P, I, In, orio, k=4):
         return float('inf')
     P = np.asarray(P, dtype=np.float64)
     T0, T1 = P[np.asarray(I, dtype=np.int64)], P[np.asarray(In, dtype=np.int64)]
-    kelli = max(4.0 * orio, 5.0)
+    # 1.6 (ΑΠΛ-02): κελιά kelli εκ. (SETTINGS['APOKLISI_KELLI_CM']) αντί για max(4·orio, 5 εκ.)· η αποκοπή είναι
+    # ακριβής (bbox ± orio), οπότε το αποτέλεσμα μένει ίδιο, αλλά κάθε κελί συγκρίνεται με λιγότερα τρίγωνα
     h = _monopleuri(_deigmata(T0, k), T1, orio, kelli)
     if h > orio:
         return h
@@ -244,7 +252,7 @@ def aplopoiisi(P, I, S, cnt, orio, kouf=False, sloppy_layer=False):
         # 1.5 (#214 ΑΠΛ-01): απόκλιση Hausdorff από το ΑΡΧΙΚΟ πλέγμα ≤ orio (κούφωμα 1 χιλ., κέλυφος 5 χιλ.)
         if not S['APOKLISI_ELEGXOS'] or len(Inew) == t0:
             return True
-        h = apoklisi_cm(P, I_orig, Inew, orio, S['APOKLISI_DEIGMATA'])
+        h = apoklisi_cm(P, I_orig, Inew, orio, S['APOKLISI_DEIGMATA'], S['APOKLISI_KELLI_CM'])
         if h > orio:
             cnt['haus_' + eidos] = cnt.get('haus_' + eidos, 0) + 1
             return False

@@ -1,0 +1,132 @@
+<?xml version='1.0' encoding='utf-8'?>
+<ids xmlns="http://standards.buildingsmart.org/IDS" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://standards.buildingsmart.org/IDS http://standards.buildingsmart.org/IDS/1.0/ids.xsd">
+    <info>
+        <title>ROLA — ρολά κατά IFC4: IfcShadingDevice SHUTTER με μέρη, άρθρωση μόνο στην κουρτίνα (ΚΙΝ-05, #428)</title>
+        <version>1.0</version>
+        <description>Γενικό, χωρίς δεδομένα έργου. Ρολό = IfcShadingDevice PredefinedType SHUTTER (ISO 16739-1) με τα μέρη του (κουρτίνα, κουτί, οδηγοί, άξονας) μέσω IfcRelAggregates· ο ρόλος του μέρους στο ObjectType (USERDEFINED). R01: τυπικό Pset_ShadingDeviceCommon στο ρολό. R02: η κουρτίνα έχει PAGONIS_Arthrosi με JointType ROLL. R03: κουτί, οδηγοί και άξονας χωρίς PAGONIS_Arthrosi. Το «μία φορά» (όχι σε κάθε φυλλαράκι) δεν εκφράζεται σε IDS 1.0· το ελέγχει το τεστ του rola-arthrosi. Αλλαγή μόνο με PR.</description>
+        <date>2026-12-24</date>
+        <purpose>μηχανισμός κίνησης (ΚΙΝ-05) και διεθνή πρότυπα για τα ρολά</purpose>
+    </info>
+    <specifications>
+        <specification name="R01 Ρολό: Pset_ShadingDeviceCommon" ifcVersion="IFC4 IFC4X3_ADD2" description="Κάθε IfcShadingDevice SHUTTER έχει το τυπικό Pset_ShadingDeviceCommon με ShadingDeviceType (PEnum_ShadingDeviceType)· το ρολό είναι κινητό σκίαστρο (MOVABLE). Το MechanicalOperated γράφεται μόνο όπου είναι γνωστό (#428)">
+            <applicability minOccurs="0" maxOccurs="unbounded">
+                <entity>
+                    <name>
+                        <simpleValue>IFCSHADINGDEVICE</simpleValue>
+                    </name>
+                    <predefinedType>
+                        <simpleValue>SHUTTER</simpleValue>
+                    </predefinedType>
+                </entity>
+            </applicability>
+            <requirements>
+                <property dataType="IFCLABEL" cardinality="required" instructions="τύπος σκιάστρου κατά buildingSMART (PEnum_ShadingDeviceType)">
+                    <propertySet>
+                        <simpleValue>Pset_ShadingDeviceCommon</simpleValue>
+                    </propertySet>
+                    <baseName>
+                        <simpleValue>ShadingDeviceType</simpleValue>
+                    </baseName>
+                    <value>
+                        <xs:restriction xmlns:xs="http://www.w3.org/2001/XMLSchema" base="xs:string">
+                            <xs:enumeration value="FIXED" />
+                            <xs:enumeration value="MOVABLE" />
+                            <xs:enumeration value="OVERHANG" />
+                            <xs:enumeration value="SIDEFIN" />
+                            <xs:enumeration value="OTHER" />
+                            <xs:enumeration value="NOTKNOWN" />
+                            <xs:enumeration value="UNSET" />
+                        </xs:restriction>
+                    </value>
+                </property>
+            </requirements>
+        </specification>
+        <specification name="R02 Κουρτίνα ρολού: άρθρωση ROLL" ifcVersion="IFC4 IFC4X3_ADD2" description="Μέρος με ObjectType ΚΟΥΡΤΙΝΑ μέσα σε IfcShadingDevice SHUTTER (IfcRelAggregates) έχει PAGONIS_Arthrosi με JointType ROLL και όρια κίνησης (#428)">
+            <applicability minOccurs="0" maxOccurs="unbounded">
+                <partOf relation="IFCRELAGGREGATES">
+                    <entity>
+                        <name>
+                            <simpleValue>IFCSHADINGDEVICE</simpleValue>
+                        </name>
+                        <predefinedType>
+                            <simpleValue>SHUTTER</simpleValue>
+                        </predefinedType>
+                    </entity>
+                </partOf>
+                <attribute>
+                    <name>
+                        <simpleValue>ObjectType</simpleValue>
+                    </name>
+                    <value>
+                        <simpleValue>ΚΟΥΡΤΙΝΑ</simpleValue>
+                    </value>
+                </attribute>
+            </applicability>
+            <requirements>
+                <property dataType="IFCLABEL" cardinality="required" instructions="τύλιγμα της κουρτίνας (URDF / OpenUSD: ROLL)">
+                    <propertySet>
+                        <simpleValue>PAGONIS_Arthrosi</simpleValue>
+                    </propertySet>
+                    <baseName>
+                        <simpleValue>JointType</simpleValue>
+                    </baseName>
+                    <value>
+                        <simpleValue>ROLL</simpleValue>
+                    </value>
+                </property>
+                <property cardinality="required" instructions="κάτω όριο κίνησης (μέτρα)">
+                    <propertySet>
+                        <simpleValue>PAGONIS_Arthrosi</simpleValue>
+                    </propertySet>
+                    <baseName>
+                        <simpleValue>LowerLimit</simpleValue>
+                    </baseName>
+                </property>
+                <property cardinality="required" instructions="άνω όριο κίνησης = διαδρομή της κουρτίνας (μέτρα)">
+                    <propertySet>
+                        <simpleValue>PAGONIS_Arthrosi</simpleValue>
+                    </propertySet>
+                    <baseName>
+                        <simpleValue>UpperLimit</simpleValue>
+                    </baseName>
+                </property>
+            </requirements>
+        </specification>
+        <specification name="R03 Κουτί, οδηγοί, άξονας: χωρίς άρθρωση" ifcVersion="IFC4 IFC4X3_ADD2" description="Τα ακίνητα μέρη του ρολού (ObjectType ΚΟΥΤΙ / ΟΔΗΓΟΣ / ΑΞΟΝΑΣ μέσα σε IfcShadingDevice SHUTTER) δεν έχουν PAGONIS_Arthrosi: η άρθρωση γράφεται μία φορά, στην κουρτίνα (#428)">
+            <applicability minOccurs="0" maxOccurs="unbounded">
+                <partOf relation="IFCRELAGGREGATES">
+                    <entity>
+                        <name>
+                            <simpleValue>IFCSHADINGDEVICE</simpleValue>
+                        </name>
+                        <predefinedType>
+                            <simpleValue>SHUTTER</simpleValue>
+                        </predefinedType>
+                    </entity>
+                </partOf>
+                <attribute>
+                    <name>
+                        <simpleValue>ObjectType</simpleValue>
+                    </name>
+                    <value>
+                        <xs:restriction xmlns:xs="http://www.w3.org/2001/XMLSchema" base="xs:string">
+                            <xs:enumeration value="ΚΟΥΤΙ" />
+                            <xs:enumeration value="ΟΔΗΓΟΣ" />
+                            <xs:enumeration value="ΑΞΟΝΑΣ" />
+                        </xs:restriction>
+                    </value>
+                </attribute>
+            </applicability>
+            <requirements>
+                <property cardinality="prohibited" instructions="καμία άρθρωση στα ακίνητα μέρη">
+                    <propertySet>
+                        <simpleValue>PAGONIS_Arthrosi</simpleValue>
+                    </propertySet>
+                    <baseName>
+                        <simpleValue>JointType</simpleValue>
+                    </baseName>
+                </property>
+            </requirements>
+        </specification>
+    </specifications>
+</ids>

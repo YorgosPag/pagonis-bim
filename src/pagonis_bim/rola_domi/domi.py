@@ -11,7 +11,9 @@
   κούφωμα (χωρίς δική του γεωμετρία), μέρος του κουφώματος με `IfcRelAggregates`·
 * τα μέρη του κομματιού μεταφέρονται κάτω από το νέο ρολό με `IfcRelAggregates` (η γεωμετρία τους δεν αλλάζει)·
 * κάθε μέρος με ρόλο παίρνει `PredefinedType` USERDEFINED και `ObjectType` τον ρόλο του (π.χ. ΚΟΥΤΙ / ΚΟΥΡΤΙΝΑ /
-  ΟΔΗΓΟΣ / ΑΞΟΝΑΣ, από τον πίνακα `objecttype`).
+  ΟΔΗΓΟΣ / ΑΞΟΝΑΣ, από τον πίνακα `objecttype`)·
+* το νέο ρολό παίρνει το τυπικό `Pset_ShadingDeviceCommon` (buildingSMART, #428): `ShadingDeviceType` (προεπιλογή
+  MOVABLE) και, μόνο αν δοθεί, `MechanicalOperated` (μηχανοκίνητο ή όχι: δεν φαίνεται από τη γεωμετρία).
 
 Η αναγνώριση από όνομα / θέση είναι **μόνο εφεδρική**: κάθε φορά που χρησιμοποιείται γράφεται **εύρημα** στην αναφορά
 (ομαδοποίηση από θέση· ρόλος από Name· ρόλος χωρίς ObjectType του πίνακα). Μέρη χωρίς γεωμετρία μένουν όπως είναι,
@@ -30,6 +32,7 @@ from typing import Any
 
 import ifcopenshell
 import ifcopenshell.api.aggregate
+import ifcopenshell.api.pset
 import ifcopenshell.api.root
 import ifcopenshell.geom
 
@@ -55,6 +58,12 @@ TYPOI = ("JALOUSIE", "SHUTTER", "AWNING", "USERDEFINED", "NOTDEFINED")
 # παράμετροι (ΠΑΡ-01, «χωρίς πηγή»): όνομα του νέου ρολού ({goneas} = Name του κουφώματος, {i} = αύξων αριθμός)
 ONOMA = "Ρολό {goneas} {i}"
 TYPOS = "SHUTTER"
+# Pset_ShadingDeviceCommon (buildingSMART IFC4 / IFC4X3, #428): ShadingDeviceType από PEnum_ShadingDeviceType.
+# Το ρολό είναι κινητό σκίαστρο κατά τον ορισμό του (MOVABLE)· το MechanicalOperated δεν γράφεται χωρίς τιμή
+# (ΠΑΡ-01: «χωρίς πηγή», δεν ξέρουμε αν έχει μοτέρ).
+PSET_KOINO = "Pset_ShadingDeviceCommon"
+TYPOI_SKIASIS = ("FIXED", "MOVABLE", "OVERHANG", "SIDEFIN", "OTHER", "NOTKNOWN", "UNSET")
+TYPOS_SKIASIS = "MOVABLE"
 
 
 def arxeio_anaforas(exodos: Path) -> Path:
@@ -62,8 +71,12 @@ def arxeio_anaforas(exodos: Path) -> Path:
     return exodos.with_name(exodos.name + ".rola_domi.json")
 
 
-def _elegxos(eisodos: Path, exodos: Path, antikatastasi: bool, r: Rythmiseis, typos: str, onoma: str) -> None:
+def _elegxos(
+    eisodos: Path, exodos: Path, antikatastasi: bool, r: Rythmiseis, typos: str, onoma: str, typos_skiasis: str
+) -> None:
     r.elegxos()
+    if typos_skiasis not in TYPOI_SKIASIS:
+        raise ValueError(f"typos_skiasis: «{typos_skiasis}» δεν είναι τιμή του ShadingDeviceType {list(TYPOI_SKIASIS)}")
     if typos not in TYPOI or typos in ("USERDEFINED", "NOTDEFINED"):
         raise ValueError(f"typos: «{typos}» δεν είναι τιμή του IfcShadingDeviceTypeEnum για ρολό")
     if not any(_tairiazei(typos, "", k) for k in r.predefined):
@@ -105,6 +118,18 @@ def _neo_rolo(f: Any, g: Any, i: int, typos: str, onoma: str) -> Any:
     return rolo
 
 
+def _pset_koino(f: Any, rolo: Any, typos_skiasis: str, mixaniko: bool | None) -> None:
+    """Το τυπικό Pset_ShadingDeviceCommon στο ρολό (μόνο οι τιμές που ξέρουμε), με ντετερμινιστικά GlobalId."""
+    idiotites: dict[str, Any] = {"ShadingDeviceType": typos_skiasis}
+    if mixaniko is not None:
+        idiotites["MechanicalOperated"] = mixaniko
+    pset = ifcopenshell.api.pset.add_pset(f, product=rolo, name=PSET_KOINO)
+    ifcopenshell.api.pset.edit_pset(f, pset=pset, properties=idiotites)
+    pset.GlobalId = guid_apo(_NS, rolo.GlobalId, "pset_koino")
+    for rel in getattr(pset, "DefinesOccurrence", None) or []:
+        rel.GlobalId = guid_apo(_NS, rolo.GlobalId, "pset_koino/rel")
+
+
 def _syndese(f: Any, meri: list[Any], goneas: Any, kleidi: str) -> None:
     """IfcRelAggregates γονέας → μέρη· μόνο μια ΝΕΑ σχέση παίρνει ντετερμινιστικό GlobalId (οι υπάρχουσες μένουν)."""
     prin = {x.id() for x in getattr(goneas, "IsDecomposedBy", None) or []}
@@ -120,12 +145,14 @@ def efarmose(
     *,
     typos: str = TYPOS,
     onoma: str = ONOMA,
+    typos_skiasis: str = TYPOS_SKIASIS,
+    mixaniko: bool | None = None,
     antikatastasi: bool = False,
 ) -> Apotelesma:
     """Γράφει τα ρολά ως σκίαστρα-aggregate σε νέο IFC· επιστρέφει την αναφορά."""
     r = r or Rythmiseis()
     eisodos, exodos = Path(eisodos), Path(exodos)
-    _elegxos(eisodos, exodos, antikatastasi, r, typos, onoma)
+    _elegxos(eisodos, exodos, antikatastasi, r, typos, onoma, typos_skiasis)
     f = ifcopenshell.open(str(eisodos))
     rythm = ifcopenshell.geom.settings()
     rythm.set("use-world-coords", True)
@@ -152,6 +179,7 @@ def efarmose(
         for i, c in enumerate(kommatia_, 1):
             meri = sorted((me[j] for j in c), key=lambda m: (m.Name or "", m.GlobalId))
             rolo = _neo_rolo(f, g, i, typos, onoma)
+            _pset_koino(f, rolo, typos_skiasis, mixaniko)
             _syndese(f, meri, rolo, f"meri/{i}")
             _syndese(f, [rolo], g, "rola")
             if len(kommatia_) > 1:
@@ -199,6 +227,8 @@ def efarmose(
             "objecttype": dict(r.objecttype),
             "typos": typos,
             "onoma": onoma,
+            "typos_skiasis": typos_skiasis,
+            "mixaniko": mixaniko,
         },
         "synopsi": {
             "nea_rola": len(rola),

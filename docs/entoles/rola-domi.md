@@ -25,6 +25,25 @@ python -m pagonis_bim rola-domi <μοντέλο.ifc> <νέο.ifc> [--rythmiseis 
 
 Ρολά που είναι ήδη σκίαστρα με μέρη δεν αλλάζουν (`idi_domimena`).
 
+## Τυπικό Pset (ΚΙΝ-05, #428)
+
+Κάθε νέο ρολό παίρνει το τυπικό **`Pset_ShadingDeviceCommon`** του buildingSMART (IFC4 / IFC4X3) με:
+
+- `ShadingDeviceType` = `--typos-skiasis` (προεπιλογή `MOVABLE`, από το PEnum_ShadingDeviceType). Το ρολό είναι κινητό
+  σκίαστρο κατά τον ορισμό του.
+- `MechanicalOperated` = `--mixaniko nai|oxi`, **μόνο αν δοθεί**. Από τη γεωμετρία δεν φαίνεται αν το ρολό έχει μοτέρ,
+  και μια προεπιλογή θα ήταν τιμή χωρίς πηγή που μοιάζει με γνώση.
+
+Έλεγχος: `ids/ROLA.ids` (IDS 1.0, γενικό, χωρίς δεδομένα έργου):
+
+- **R01:** κάθε `IfcShadingDevice` SHUTTER έχει `Pset_ShadingDeviceCommon.ShadingDeviceType`.
+- **R02:** η κουρτίνα (ObjectType `ΚΟΥΡΤΙΝΑ`, μέρος ρολού SHUTTER με IfcRelAggregates) έχει `PAGONIS_Arthrosi` με
+  JointType `ROLL` και όρια.
+- **R03:** το κουτί, οι οδηγοί και ο άξονας **δεν** έχουν `PAGONIS_Arthrosi`.
+
+Τρέχει με `ifctester` (IfcOpenShell, LGPL), όπως τα άλλα IDS. Πριν από το `rola-domi`, τα χύμα μέρη που είναι
+σημειωμένα SHUTTER κοκκινίζουν στο R01: δεν είναι ρολά, είναι μέρη ρολού.
+
 ## Εφεδρική αναγνώριση = εύρημα
 
 Η αναγνώριση από όνομα ή θέση είναι **μόνο εφεδρική**. Όποτε χρησιμοποιείται γράφεται εύρημα στο `evrimata` της
@@ -44,6 +63,8 @@ python -m pagonis_bim rola-domi <μοντέλο.ifc> <νέο.ifc> [--rythmiseis 
 |---|---|---|
 | `--typos` | `SHUTTER` | PredefinedType του νέου ρολού (IfcShadingDeviceTypeEnum)· πρέπει να το αναγνωρίζει το `predefined` |
 | `--onoma` | `Ρολό {goneas} {i}` | όνομα του νέου ρολού (`{goneas}` = Name του κουφώματος, `{i}` = αύξων αριθμός) |
+| `--typos-skiasis` | `MOVABLE` | `Pset_ShadingDeviceCommon.ShadingDeviceType` του νέου ρολού (#428) |
+| `--mixaniko` | — (δεν γράφεται) | `Pset_ShadingDeviceCommon.MechanicalOperated`: `nai` = μοτέρ, `oxi` = χειροκίνητο (#428) |
 | `--rythmiseis` | — | το αρχείο ρυθμίσεων του `rola-arthrosi` (κριτήρια ρόλων, `objecttype`, `goneis`, `anoxi_synoxis`) |
 
 Έξοδος: ποτέ το ίδιο αρχείο με την είσοδο, ποτέ κάτω από `public`, άρνηση αν υπάρχει ήδη έξοδος ή αναφορά (εκτός

@@ -266,3 +266,156 @@ def test_entoli_xylotypos(tmp_path: Path, capsys: pytest.CaptureFixture[str]) ->
     assert "γραμμές 4 · συγκρούσεις 1 · λείπουν 1" in capsys.readouterr().out
     assert main(["xylotypos-ensomatomena", str(ifc), str(exodos)]) == 2
     assert "υπάρχει ήδη" in capsys.readouterr().err
+
+
+def _kylindros(m: Ifc, klasi: str, onoma: str, a: tuple[float, ...], b: tuple[float, ...], aktina: float) -> Any:
+    """Κύλινδρος (πολύγωνο 24 πλευρών) από το a στο b, σε χιλιοστά."""
+    n = 24
+    pa, pb = np.asarray(a, dtype=float), np.asarray(b, dtype=float)
+    d = (pb - pa) / np.linalg.norm(pb - pa)
+    e1 = np.cross(d, [0.0, 0.0, 1.0]) if abs(d[2]) < 0.9 else np.cross(d, [1.0, 0.0, 0.0])
+    e1 /= np.linalg.norm(e1)
+    e2 = np.cross(d, e1)
+    kyklos = [aktina * (np.cos(u) * e1 + np.sin(u) * e2) for u in np.linspace(0, 2 * np.pi, n, endpoint=False)]
+    simeia = [tuple(float(x) for x in kentro + r) for kentro in (pa, pb) for r in kyklos]
+    trigona = [(0, i + 1, i) for i in range(1, n - 1)] + [(n, n + i, n + i + 1) for i in range(1, n - 1)]
+    for i in range(n):
+        j = (i + 1) % n
+        trigona += [(i, j, n + j), (i, n + j, n + i)]
+    el = m.stoixeio(klasi, onoma, None)
+    cl = m.f.create_entity("IfcCartesianPointList3D", CoordList=simeia)
+    fs = m.f.create_entity(
+        "IfcTriangulatedFaceSet", Coordinates=cl, Closed=True, CoordIndex=[(x + 1, y + 1, z + 1) for x, y, z in trigona]
+    )
+    sr = m.f.create_entity(
+        "IfcShapeRepresentation",
+        ContextOfItems=m.soma,
+        RepresentationIdentifier="Body",
+        RepresentationType="Tessellation",
+        Items=[fs],
+    )
+    el.Representation = m.f.create_entity("IfcProductDefinitionShape", Representations=[sr])
+    return el
+
+
+def _vasiko(m: Ifc) -> Any:
+    """Πλάκα και ένα στοιχείο κάθε είδους, ώστε να μη λείπει κανένα είδος."""
+    plaka = m.stoixeio("IfcSlab", "ΠΛΑΚΑ", PLAKA)
+    m.stoixeio("IfcJunctionBox", "ΘΗΚΗ_ΣΠΟΤ", OPI)
+    m.stoixeio("IfcLightFixture", "ΣΠΟΤ", SPOT, **REC)
+    m.stoixeio("IfcJunctionBox", "ΚΟΥΤΙ", (300, 1500, 2800, 400, 1600, 2880))
+    m.stoixeio("IfcCableCarrierSegment", "ΣΩΛΗΝΑΣ", (1100, 1000, 2820, 1500, 1020, 2840))
+    return plaka
+
+
+def test_dieleysi_mesa_apo_dokari(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Σοβαρό 1: διέλευση που περνά μέσα από δοκάρι ⇒ σύγκρουση (Κ-090), κωδικός 1."""
+    m = Ifc()
+    _vasiko(m)
+    dieleysi = _kylindros(m, "IfcPipeSegment", "ΥΔΡΟΡΡΟΗ", (530, 1800, 2700), (530, 1800, 3100), 30)
+    dokari = m.stoixeio("IfcBeam", "Δ", (400, 0, 2500, 700, 2000, 3000))
+    ifc = m.grapse(tmp_path)
+    a = exagogi(ifc)
+    d = a.dedomena
+    x = next(x for x in d["dieleuseis"] if x["global_id"] == dieleysi.GlobalId)
+    assert (x["katastasi"], x["dokaria"]) == ("sygkrousi_dokari", [dokari.GlobalId])
+    assert d["synopsi"]["sygkrouseis"] == 1
+    seira = next(s for s in _csv(a)[1:] if s[6] == dieleysi.GlobalId)
+    assert (seira[-3], seira[-2]) == ("sygkrousi_dokari", dokari.GlobalId)
+    kodikos, exodos = _cli(ifc, tmp_path / "out", capsys)
+    assert kodikos == 1
+    assert "συγκρούσεις 1" in exodos
+
+
+def test_orizontios_xontros_solinas_den_einai_dieleysi(tmp_path: Path) -> None:
+    """Σοβαρό 2: οριζόντιος σωλήνας με διάμετρο > πάχος πλάκας ⇒ γραμμή, όχι διέλευση (γωνία άξονα)."""
+    m = Ifc()
+    _vasiko(m)
+    xontros = _kylindros(m, "IfcPipeSegment", "ΧΟΝΤΡΟΣ", (200, 600, 2900), (1800, 600, 2900), 110)
+    d = exagogi(m.grapse(tmp_path)).dedomena
+    assert d["dieleuseis"] == []
+    g = next(g for g in d["grammes"] if g["global_id"] == xontros.GlobalId)
+    assert g["axonas_m"]["arxi"] == pytest.approx([0.2, 0.6, 2.9], abs=1e-3)
+    assert g["axonas_m"]["mikos"] == pytest.approx(1.6, abs=1e-3)
+
+
+@pytest.mark.parametrize(
+    ("kato_mm", "klisi_moires", "dieleysi"),
+    [
+        (2700.0, 0.0, True),
+        (2800.5, 0.0, True),  # μέσα στην ανοχή 1 mm
+        (2802.0, 0.0, False),  # έξω από την ανοχή ⇒ ενσωματωμένο
+        (2600.0, 10.0, True),  # κλίση μέσα στο όριο 15°
+        (2600.0, 20.0, False),  # κλίση έξω από το όριο
+    ],
+)
+def test_oria_dieleysis(tmp_path: Path, kato_mm: float, klisi_moires: float, dieleysi: bool) -> None:
+    """Όρια της διέλευσης: ανοχή στάθμης (ανοxi_dieleusis_m) και γωνία άξονα με την κάθετο (gonia_dieleusis_moires)."""
+    m = Ifc()
+    _vasiko(m)
+    pano = 3200.0 if klisi_moires else 3000.0
+    dx = (pano - kato_mm) * float(np.tan(np.radians(klisi_moires)))
+    solinas = _kylindros(
+        m, "IfcPipeSegment", "ΚΑΤΑΚΟΡΥΦΟΣ", (1500 - dx / 2, 300, kato_mm), (1500 + dx / 2, 300, pano), 20
+    )
+    d = exagogi(m.grapse(tmp_path)).dedomena
+    assert any(x["global_id"] == solinas.GlobalId for x in d["dieleuseis"]) is dieleysi
+    assert any(g["global_id"] == solinas.GlobalId for g in d["grammes"]) is not dieleysi
+    assert d["parametroi"]["anoxi_dieleusis_m"] == 0.001
+    assert d["parametroi"]["gonia_dieleusis_moires"] == 15.0
+
+
+def test_mi_kyrti_plaka_syntiritiko(tmp_path: Path) -> None:
+    """Σοβαρό 3: κουτί μέσα σε φρεάτιο της πλάκας — ο έλεγχος στο κυρτό περίβλημα το κρατά (συντηρητικά)."""
+    m = Ifc()
+    plaka = _vasiko(m)
+    m.opi(plaka, (1500, 200, 2800, 1900, 600, 3000))
+    sto_freatio = m.stoixeio("IfcJunctionBox", "ΚΟΥΤΙ_ΦΡΕΑΤΙΟΥ", (1600, 300, 2850, 1700, 400, 2950))
+    d = exagogi(m.grapse(tmp_path)).dedomena
+    g = next(g for g in d["grammes"] if g["global_id"] == sto_freatio.GlobalId)
+    assert g["eidos"] == "kouti_orofis"
+    assert "συντηρητικ" in d["parametroi"]["elegxos_geometrias"]
+
+
+def test_kontos_kylindros_kai_axonas_ektos_plakas(tmp_path: Path) -> None:
+    """Μικρά: κοντός χοντρός κύλινδρος ⇒ σωστός άξονας· άξονας έξω από την πλάκα ⇒ όλο το μήκος με σημείωση."""
+    m = Ifc()
+    _vasiko(m)
+    kontos = _kylindros(m, "IfcPipeSegment", "ΚΟΝΤΟΣ", (500, 1000, 2900), (540, 1000, 2900), 60)
+    apo_kato = _kylindros(m, "IfcPipeSegment", "ΑΠΟ_ΚΑΤΩ", (200, 1800, 2790), (1200, 1800, 2790), 20)
+    d = exagogi(m.grapse(tmp_path)).dedomena
+    g = next(g for g in d["grammes"] if g["global_id"] == kontos.GlobalId)
+    assert g["axonas_m"]["mikos"] == pytest.approx(0.04, abs=1e-3)
+    assert g["axonas_m"]["diatomi"] == pytest.approx([0.12, 0.12], abs=2e-3)
+    assert g["axonas_m"]["simeiosi"] is None
+    k = next(g for g in d["grammes"] if g["global_id"] == apo_kato.GlobalId)
+    assert k["axonas_m"]["mikos"] == pytest.approx(1.0, abs=1e-3)
+    assert "δεν κόβει" in k["axonas_m"]["simeiosi"]
+
+
+def test_elegxos_se_kommatia_idio_apotelesma(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Σοβαρό 4: διπλές διευθύνσεις ακμών ⇒ μία· ο έλεγχος σε μικρά κομμάτια δίνει ίδιο αποτέλεσμα με τον ολόκληρο."""
+    from pagonis_bim.fotistika import xylotypos as xy
+
+    def kylindros(a: tuple[float, ...], b: tuple[float, ...], r: float, n: int = 48) -> xy.Plegma:
+        pa, pb = np.asarray(a), np.asarray(b)
+        d = (pb - pa) / np.linalg.norm(pb - pa)
+        e1 = np.cross(d, [0.0, 0.0, 1.0]) if abs(d[2]) < 0.9 else np.cross(d, [1.0, 0.0, 0.0])
+        e1 /= np.linalg.norm(e1)
+        e2 = np.cross(d, e1)
+        kyklos = [r * (np.cos(u) * e1 + np.sin(u) * e2) for u in np.linspace(0, 2 * np.pi, n, endpoint=False)]
+        v = np.array([k + q for k in (pa, pb) for q in kyklos])
+        tri = [(i, (i + 1) % n, n + (i + 1) % n) for i in range(n)] + [(i, n + (i + 1) % n, n + i) for i in range(n)]
+        return xy.Plegma(v, np.array(tri))
+
+    loxos = kylindros((0.0, 0.0, 0.0), (1.0, 1.0, 0.2), 0.05)
+    _, akmes = loxos.kateuthynseis
+    assert len(akmes) <= 2 * 48 + 1  # οι 48 γενέτειρες είναι παράλληλες ⇒ μία διεύθυνση
+    zevgi = [
+        kylindros((0.5, 0.5, -0.5), (0.5, 0.5, 0.5), 0.05),  # τον κόβει
+        kylindros((0.9, 0.1, -0.5), (0.9, 0.1, 0.5), 0.05),  # μόνο μέσα στο AABB
+    ]
+    olokliro = [xy._temnontai(loxos, z, 0.001) for z in zevgi]
+    assert olokliro == [True, False]
+    monkeypatch.setattr(xy, "_MEGISTA_STOIXEIA", 1)
+    assert [xy._temnontai(loxos, z, 0.001) for z in zevgi] == olokliro

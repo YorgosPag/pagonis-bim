@@ -33,6 +33,18 @@ def parser(sub: Any) -> argparse.ArgumentParser:
         default=0.001,
         help="επικάλυψη που δεν μετρά ως «μέσα» / σύγκρουση, σε μ. (προεπιλογή 0,001, χωρίς πηγή)",
     )
+    p.add_argument(
+        "--anoxi-dieleusis-m",
+        type=float,
+        default=0.001,
+        help="πόσο λιγότερο από το πάχος της πλάκας μπορεί να καλύπτει μια διέλευση, σε μ. (0,001, χωρίς πηγή)",
+    )
+    p.add_argument(
+        "--gonia-dieleusis-moires",
+        type=float,
+        default=15.0,
+        help="μέγιστη γωνία του άξονα της διέλευσης με την κάθετο, σε μοίρες (15, χωρίς πηγή)",
+    )
     p.add_argument("--force", action="store_true", help="αντικατάσταση αρχείων που υπάρχουν ήδη στον φάκελο")
     return p
 
@@ -48,7 +60,7 @@ def trexe(a: argparse.Namespace) -> int:
         yparxoun = [e for e in exodoi if e.exists()]
         if yparxoun and not a.force:
             raise ValueError(f"υπάρχει ήδη {yparxoun[0]} (--force για αντικατάσταση)")
-        apotelesma = x.exagogi(ifc, a.anatheorisi, a.anoxi_sygkrousis_m)
+        apotelesma = x.exagogi(ifc, a.anatheorisi, a.anoxi_sygkrousis_m, a.anoxi_dieleusis_m, a.gonia_dieleusis_moires)
         grammena = x.grapse(apotelesma, fakelos)
     except (OSError, ValueError, RuntimeError, ifcopenshell.Error) as e:  # όχι IFC ⇒ 2, όχι traceback
         print(f"✗ {ONOMA}: {e}", file=sys.stderr)

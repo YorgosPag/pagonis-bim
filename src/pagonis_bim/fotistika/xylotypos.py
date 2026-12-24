@@ -11,17 +11,21 @@
   με άξονα (αρχή / τέλος X, Y, Z μέσα στη σκυροδέτηση), μήκος και διατομή αντί για κέντρο και κουτί· μία γραμμή ανά
   πλάκα (σκυροδέτηση). Εξάρτημα σχάρας (``IfcCableCarrierFitting``) γράφεται με το κουτί του.
 
-«Μέσα» και «σύγκρουση» = πρώτα φίλτρο με τα ορθογώνια κουτιά (AABB, συντεταγμένες κόσμου) και μετά ακριβής έλεγχος
-στη γεωμετρία (θεώρημα διαχωριστικού άξονα στα κυρτά περιβλήματα των πλεγμάτων): επικάλυψη πάνω από την ανοχή σε κάθε
-άξονα. Έτσι ο λοξός σωλήνας δεν «συγκρούεται» με δοκάρι που αγγίζει μόνο το κουτί του. Θήκη / κουτί: φορέας η πλάκα
+«Μέσα» και «σύγκρουση» = πρώτα φίλτρο με τα ορθογώνια κουτιά (AABB, συντεταγμένες κόσμου) και μετά έλεγχος στη
+γεωμετρία (θεώρημα διαχωριστικού άξονα στα κυρτά περιβλήματα των πλεγμάτων): επικάλυψη πάνω από την ανοχή σε κάθε
+άξονα. Έτσι ο λοξός σωλήνας δεν «συγκρούεται» με δοκάρι που αγγίζει μόνο το κουτί του. Ο έλεγχος είναι ακριβής για
+κυρτά σχήματα (ευθύ τμήμα σωλήνα, δοκάρι, ορθογωνική πλάκα) και **συντηρητικός** για μη κυρτά (πλάκα σε σχήμα Γ ή με
+φρεάτιο, καμπύλο τμήμα): το κυρτό περίβλημα καλύπτει και το κενό, άρα μπορεί να δώσει ψευδή σύγκρουση, ποτέ να κρύψει
+πραγματική. Θήκη / κουτί: φορέας η πλάκα
 με τη μεγαλύτερη επικάλυψη. Κάθε γραμμή ελέγχεται για σύγκρουση με ``IfcBeam`` (Κ-090): κριτήριο αποδοχής του #106
 «0 συγκρούσεις με δοκάρια». Ο οπλισμός δεν υπάρχει στο μοντέλο· ο έλεγχος με τον οπλισμό μένει στη στατική μελέτη.
 
 Τίποτα δεν χάνεται σιωπηλά (Κ-064): είδος χωρίς γραμμή ⇒ γραμμή «ΛΕΙΠΕΙ — από Η/Μ / στατική μελέτη»· χωνευτό
 φωτιστικό χωρίς γεωμετρία ή χωρίς πλάκα από πάνω ⇒ γραμμή ``leipei`` με την αιτία· φωτιστικό χωρίς
 ``LightFixtureMountingType`` ⇒ «δεν ελέγχθηκε»· πλάκα / θήκη / σωλήνας / δοκάρι χωρίς γεωμετρία ⇒ «χωρίς γεωμετρία».
-Σωλήνας που περνά όλο το πάχος της πλάκας (π.χ. κατακόρυφη υδρορροή) είναι διέλευση (χιτώνιο), όχι ενσωματωμένο:
-γράφεται χωριστά (``dieleuseis``). Ίδιο IFC ⇒ ίδια bytes (Κ-099).
+Σωλήνας που περνά όλο το πάχος της πλάκας (ανοχή ``anoxi_dieleusis_m``) με άξονα σχεδόν κατακόρυφο (γωνία με την
+κάθετο ως ``gonia_dieleusis_moires``), π.χ. κατακόρυφη υδρορροή, είναι διέλευση (χιτώνιο), όχι ενσωματωμένο: γράφεται
+χωριστά (``dieleuseis``), αλλά ελέγχεται κι αυτή για σύγκρουση με δοκάρι (Κ-090). Ίδιο IFC ⇒ ίδια bytes (Κ-099).
 """
 
 from __future__ import annotations
@@ -49,6 +53,17 @@ ARXEIO = "xylotypos_ensomatomena.json"
 ARXEIO_CSV = "xylotypos_ensomatomena.csv"
 KANONAS = "Κ-064 (NK_PLAN 91)"
 PIGI_ANOXIS = "χωρίς πηγή (ίδια με την anoxi_sygkrousis_m της xoneuta)"
+ANOXI_DIELEUSIS_M = 0.001
+PIGI_ANOXIS_DIELEUSIS = "χωρίς πηγή (ΠΑΡ-01): πόσο λιγότερο από το πάχος της πλάκας μπορεί να καλύπτει μια διέλευση"
+GONIA_DIELEUSIS_MOIRES = 15.0
+PIGI_GONIAS_DIELEUSIS = "χωρίς πηγή (ΠΑΡ-01): μέγιστη γωνία του άξονα της διέλευσης με την κάθετο της πλάκας"
+ELEGXOS_GEOMETRIAS = (
+    "AABB και μετά διαχωριστικός άξονας στα κυρτά περιβλήματα των πλεγμάτων: ακριβής για κυρτά σχήματα, "
+    "συντηρητικός για μη κυρτά (πλάκα σε σχήμα Γ ή με φρεάτιο, καμπύλο τμήμα): ψευδής σύγκρουση δυνατή, χαμένη όχι"
+)
+_MEGISTA_STOIXEIA = 2_000_000  # κορυφές × άξονες ανά κομμάτι του ελέγχου (~16 MB float64)
+_ANOXI_KATEYTHYNSIS = 1e-6  # στρογγύλευση μοναδιαίων διευθύνσεων: διπλές ακμές καμπύλων ⇒ μία
+_AXONAS_EKTOS = "ο άξονας δεν κόβει το κουτί της πλάκας: γράφεται όλο το μήκος του στοιχείου"
 EIDI = ("thiki_spot", "kouti_orofis", "solinas")
 _SOLINES = ("IfcCableCarrierSegment", "IfcCableSegment", "IfcPipeSegment")
 _EXARTIMATA = ("IfcCableCarrierFitting",)
@@ -96,14 +111,15 @@ class Apotelesma:
 
 
 def _kanonika(x: NDArray[np.float64]) -> NDArray[np.float64]:
-    """Μοναδιαίες κατευθύνσεις χωρίς διπλές (και χωρίς τις αντίθετες τους)."""
+    """Μοναδιαίες κατευθύνσεις χωρίς διπλές ή αντίθετες, στρογγυλεμένες στο ``_ANOXI_KATEYTHYNSIS``."""
     n = np.linalg.norm(x, axis=1)
     x = x[n > 1e-9] / n[n > 1e-9, None]
     if not len(x):
         return x.reshape(0, 3)
     proto = np.argmax(np.abs(x) > 1e-9, axis=1)
     x = x * np.sign(x[np.arange(len(x)), proto])[:, None]
-    return np.unique(np.round(x, 9), axis=0)
+    x = np.round(x / _ANOXI_KATEYTHYNSIS) * _ANOXI_KATEYTHYNSIS
+    return np.unique(x, axis=0)
 
 
 class Plegma:
@@ -146,16 +162,34 @@ def _epikalypsi(a: Kouti, b: Kouti) -> Any:
     return np.minimum(a[1], b[1]) - np.maximum(a[0], b[0])
 
 
+def _xorizontai(a: Plegma, b: Plegma, axones: NDArray[np.float64], anoxi_m: float) -> bool:
+    """Υπάρχει άξονας όπου οι προβολές επικαλύπτονται το πολύ κατά την ανοχή; (σε κομμάτια, για τη μνήμη)."""
+    vima = max(1, _MEGISTA_STOIXEIA // max(len(a.v), len(b.v)))
+    for i in range(0, len(axones), vima):
+        ax = axones[i : i + vima].T
+        pa, pb = a.v @ ax, b.v @ ax
+        if (np.minimum(pa.max(axis=0) - pb.min(axis=0), pb.max(axis=0) - pa.min(axis=0)) <= anoxi_m).any():
+            return True
+    return False
+
+
 def _temnontai(a: Plegma, b: Plegma, anoxi_m: float) -> bool:
-    """Επικάλυψη πάνω από την ανοχή σε κάθε διαχωριστικό άξονα των κυρτών περιβλημάτων (πρώτα φίλτρο AABB)."""
+    """Επικάλυψη πάνω από την ανοχή σε κάθε διαχωριστικό άξονα των κυρτών περιβλημάτων (πρώτα φίλτρο AABB).
+
+    Συντηρητικό για μη κυρτά σχήματα (βλ. ``ELEGXOS_GEOMETRIAS``). Τα εξωτερικά γινόμενα των ακμών υπολογίζονται ανά
+    κομμάτι (``_MEGISTA_STOIXEIA``), ώστε ένα καμπύλο περίγραμμα απέναντι σε κύλινδρο να μη γεμίζει τη μνήμη.
+    """
     if not (_epikalypsi(a.kouti, b.kouti) > anoxi_m).all():
         return False
     na, ea = a.kateuthynseis
     nb, eb = b.kateuthynseis
-    axones = _kanonika(np.vstack([np.eye(3), na, nb, np.cross(ea[:, None, :], eb[None, :, :]).reshape(-1, 3)]))
-    pa, pb = a.v @ axones.T, b.v @ axones.T
-    vathos = np.minimum(pa.max(axis=0) - pb.min(axis=0), pb.max(axis=0) - pa.min(axis=0))
-    return bool((vathos > anoxi_m).all())
+    if _xorizontai(a, b, _kanonika(np.vstack([np.eye(3), na, nb])), anoxi_m):
+        return False
+    vima = max(1, _MEGISTA_STOIXEIA // max(1, len(eb) * max(len(a.v), len(b.v))))
+    for i in range(0, len(ea), vima):
+        if _xorizontai(a, b, _kanonika(np.cross(ea[i : i + vima, None, :], eb[None, :, :]).reshape(-1, 3)), anoxi_m):
+            return False
+    return True
 
 
 def _foreas_mesa(pl: Plegma, plakes: list[tuple[Any, Plegma]], anoxi_m: float) -> tuple[Any, Plegma] | None:
@@ -189,11 +223,26 @@ def _kopse(a: NDArray[np.float64], b: NDArray[np.float64], k: Kouti) -> tuple[An
     return (a + t0 * d, a + t1 * d) if t1 > t0 else None
 
 
-def _axonas(pl: Plegma, plaka: Kouti) -> dict[str, Any]:
-    """Άξονας (κύρια διεύθυνση των κορυφών), κομμένος στην πλάκα· διατομή = πλάτος (οριζόντιο) × ύψος."""
+def _dieuthynsi(pl: Plegma) -> NDArray[np.float64]:
+    """Διεύθυνση του άξονα: από τις κύριες διευθύνσεις (PCA), πρώτα όσες είναι άξονας εξώθησης (όλες οι κορυφές στα δύο
+    άκρα: ευθύ τμήμα με σταθερή διατομή, όσο κοντό κι αν είναι) και από αυτές η μακρύτερη· αλλιώς η κύρια (καμπύλο)."""
     c = pl.v.mean(axis=0)
     _, idiodianysmata = np.linalg.eigh(np.cov((pl.v - c).T))
-    d = idiodianysmata[:, 2]
+
+    def vathmos(i: int) -> tuple[bool, float, int]:
+        t = (pl.v - c) @ idiodianysmata[:, i]
+        akra = np.minimum(t - t.min(), t.max() - t) <= _ANOXI_KATEYTHYNSIS
+        return bool(akra.all()), float(np.ptp(t)), i
+
+    d: NDArray[np.float64] = idiodianysmata[:, max(range(3), key=vathmos)]
+    return d
+
+
+def _axonas(pl: Plegma, plaka: Kouti) -> dict[str, Any]:
+    """Άξονας (``_dieuthynsi``), κομμένος στην πλάκα· διατομή = πλάτος (οριζόντιο) × ύψος. Αν ο άξονας δεν κόβει την
+    πλάκα (π.χ. σωλήνας κάτω από την πλάκα που την αγγίζει μόνο με το τοίχωμα), όλο το μήκος με σημείωση."""
+    c = pl.v.mean(axis=0)
+    d = _dieuthynsi(pl)
     t = (pl.v - c) @ d
     a, b = c + t.min() * d, c + t.max() * d
     kommati = _kopse(a, b, plaka)
@@ -208,7 +257,16 @@ def _axonas(pl: Plegma, plaka: Kouti) -> dict[str, Any]:
         "telos": [_m(x) for x in b],
         "mikos": _m(np.linalg.norm(b - a)),
         "diatomi": [_m(np.ptp(pl.v @ platos)), _m(np.ptp(pl.v @ ypsos))],
+        "simeiosi": None if kommati is not None else _AXONAS_EKTOS,
     }
+
+
+def _dieleusi(pl: Plegma, plaka: Kouti, anoxi_m: float, gonia_moires: float) -> bool:
+    """Καλύπτει όλο το πάχος της πλάκας (ως την ανοχή) με άξονα κοντά στην κάθετο (ως τη γωνία)."""
+    k = pl.kouti
+    if not (k[0][2] <= plaka[0][2] + anoxi_m and k[1][2] >= plaka[1][2] - anoxi_m):
+        return False
+    return bool(abs(_dieuthynsi(pl)[2]) >= np.cos(np.radians(gonia_moires)) - 1e-12)
 
 
 def _eggrafi(el: Any) -> dict[str, Any]:
@@ -248,10 +306,20 @@ def _grammi(
     }
 
 
-def exagogi(ifc: Path, anatheorisi: str | None = None, anoxi_sygkrousis_m: float = ANOXI_SYGKROUSIS_M) -> Apotelesma:
+def exagogi(
+    ifc: Path,
+    anatheorisi: str | None = None,
+    anoxi_sygkrousis_m: float = ANOXI_SYGKROUSIS_M,
+    anoxi_dieleusis_m: float = ANOXI_DIELEUSIS_M,
+    gonia_dieleusis_moires: float = GONIA_DIELEUSIS_MOIRES,
+) -> Apotelesma:
     """Διαβάζει το IFC και ετοιμάζει τον πίνακα ΕΝΣΩΜΑΤΩΜΕΝΩΝ. Τίποτα δεν γράφεται εδώ."""
     if anoxi_sygkrousis_m < 0:
         raise ValueError(f"anoxi_sygkrousis_m < 0: {anoxi_sygkrousis_m}")
+    if anoxi_dieleusis_m < 0:
+        raise ValueError(f"anoxi_dieleusis_m < 0: {anoxi_dieleusis_m}")
+    if not 0 <= gonia_dieleusis_moires < 90:
+        raise ValueError(f"gonia_dieleusis_moires εκτός [0, 90): {gonia_dieleusis_moires}")
     ifc = Path(ifc)
     if not ifc.is_file():
         raise FileNotFoundError(f"δεν υπάρχει το IFC: {ifc}")
@@ -309,10 +377,18 @@ def exagogi(ifc: Path, anatheorisi: str | None = None, anoxi_sygkrousis_m: float
         for p, pp in plakes:
             if not _temnontai(pl, pp, anoxi_sygkrousis_m):
                 continue
-            k, pk = pl.kouti, pp.kouti
-            olo_to_paxos = k[0][2] <= pk[0][2] + anoxi_sygkrousis_m and k[1][2] >= pk[1][2] - anoxi_sygkrousis_m
-            if el.is_a() in _SOLINES and olo_to_paxos:
-                dieleuseis.append({**_eggrafi(el), "foreas": _foreas_eggrafi(p), "simeiosi": _DIELEUSI})
+            pk = pp.kouti
+            if el.is_a() in _SOLINES and _dieleusi(pl, pk, anoxi_dieleusis_m, gonia_dieleusis_moires):
+                d_sygkr = sygkrouseis(pl)
+                dieleuseis.append(
+                    {
+                        **_eggrafi(el),
+                        "foreas": _foreas_eggrafi(p),
+                        "katastasi": "sygkrousi_dokari" if d_sygkr else "dieleusi",
+                        "dokaria": [str(d.GlobalId) for d in d_sygkr],
+                        "simeiosi": _DIELEUSI,
+                    }
+                )
                 continue
             axonas = _axonas(pl, pk) if el.is_a() in _SOLINES else None
             grammes.append(_grammi(el, "solinas", pl, p, sygkrouseis(pl), axonas=axonas))
@@ -348,12 +424,16 @@ def exagogi(ifc: Path, anatheorisi: str | None = None, anoxi_sygkrousis_m: float
             "klaseis_thikon": list(_THIKES),
             "klaseis_solinon": list(_SOLINES),
             "klaseis_exartimaton": list(_EXARTIMATA),
-            "elegxos_geometrias": "AABB και μετά διαχωριστικός άξονας στα κυρτά περιβλήματα των πλεγμάτων",
+            "anoxi_dieleusis_m": anoxi_dieleusis_m,
+            "pigi_anoxis_dieleusis": PIGI_ANOXIS_DIELEUSIS,
+            "gonia_dieleusis_moires": gonia_dieleusis_moires,
+            "pigi_gonias_dieleusis": PIGI_GONIAS_DIELEUSIS,
+            "elegxos_geometrias": ELEGXOS_GEOMETRIAS,
         },
         "synopsi": {
             "grammes": len(grammes),
             "ana_eidos": dict(sorted(ana_eidos.items())),
-            "sygkrouseis": sum(1 for g in grammes if g["katastasi"] == "sygkrousi_dokari"),
+            "sygkrouseis": sum(1 for g in [*grammes, *dieleuseis] if g["katastasi"] == "sygkrousi_dokari"),
             "leipoun": sum(1 for g in grammes if g["katastasi"] == "leipei"),
             "leipousa_eidi": len(leipousa_eidi),
             "den_elegxthikan": len(den_elegxthikan),
@@ -415,7 +495,7 @@ def se_csv(d: dict[str, Any]) -> str:
                 _arithmos(g["stathmi_pano_m"]),
                 g["katastasi"],
                 " ".join(g["dokaria"]),
-                g["simeiosi"] or "",
+                g["simeiosi"] or ax.get("simeiosi") or "",
             )
         )
     kena = ("",) * 9
@@ -438,8 +518,8 @@ def se_csv(d: dict[str, Any]) -> str:
                     x["onoma"] or "",
                     x["global_id"],
                     *kena,
-                    katastasi,
-                    "",
+                    x.get("katastasi", katastasi),
+                    " ".join(x.get("dokaria", [])),
                     x["simeiosi"],
                 )
             )

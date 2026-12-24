@@ -299,3 +299,76 @@ def test_pliroforia_klasi_notdefined_opws_o_paragogos() -> None:
     # ίδια συνάρτηση με τον παραγωγό
     for e in (nd, ud, ka):
         assert pl[e.GlobalId][0] == e.is_a() + ("." + e.PredefinedType if getattr(e, "PredefinedType", None) else "")
+
+
+def _ifc_koufomata(p: Path) -> dict[str, str]:
+    """ΚΟΥΦ-GLB-01: παράθυρο-σύνολο χωρίς γεωμετρία (όπως το c4d_se_ifc.py) και δύο πόρτες-ενιαίο σώμα."""
+    f = ifcopenshell.api.project.create_file(version="IFC4")
+    proj = ifcopenshell.api.run("root.create_entity", f, ifc_class="IfcProject", name="Δ")
+    st = ifcopenshell.api.run("root.create_entity", f, ifc_class="IfcBuildingStorey", name="01")
+    ifcopenshell.api.run("aggregate.assign_object", f, products=[st], relating_object=proj)
+    par = ifcopenshell.api.run("root.create_entity", f, ifc_class="IfcWindow", name="ΚΟΥΦΩΜΑ_1")
+    par.Tag, par.PartitioningType = "Π1.01", "DOUBLE_PANEL_VERTICAL"
+    fyllo = ifcopenshell.api.run("root.create_entity", f, ifc_class="IfcMember", name="ΦΥΛΛΟ_1")
+    tzami = ifcopenshell.api.run("root.create_entity", f, ifc_class="IfcPlate", name="ΤΖΑΜΙ_1")
+    ifcopenshell.api.run("aggregate.assign_object", f, products=[fyllo, tzami], relating_object=par)
+    porta = ifcopenshell.api.run("root.create_entity", f, ifc_class="IfcDoor", name="ΠΟΡΤΕΣ_1.01")
+    pt = ifcopenshell.api.run("root.create_entity", f, ifc_class="IfcDoorType", name="Π 90")
+    pt.OperationType = "SINGLE_SWING_RIGHT"
+    ifcopenshell.api.run("type.assign_type", f, related_objects=[porta], relating_type=pt)
+    xoris = ifcopenshell.api.run("root.create_entity", f, ifc_class="IfcDoor", name="ΠΟΡΤΑ_ΠΑΤ_01_1")
+    ifcopenshell.api.run("spatial.assign_container", f, products=[par, porta, xoris], relating_structure=st)
+    f.write(str(p))
+    return {
+        "par": par.GlobalId,
+        "fyllo": fyllo.GlobalId,
+        "tzami": tzami.GlobalId,
+        "porta": porta.GlobalId,
+        "xoris": xoris.GlobalId,
+    }
+
+
+def test_goneis_kai_leitourgia_koufomaton(tmp_path: Path) -> None:
+    """ΚΟΥΦ-GLB-01 (#355): ο γονέας-παράθυρο ως μονάδα στο index / αναφορά, με operationType από στοιχείο ή τύπο."""
+    ifc = tmp_path / "k.ifc"
+    g = _ifc_koufomata(ifc)
+    d = tmp_path / "glb"
+    d.mkdir()
+    (d / "montelo_3d_01.glb").write_bytes(
+        _glb([{"gid": g["tzami"]}, {"gid": g["fyllo"]}, {"gid": g["porta"]}, {"gid": [g["xoris"], g["fyllo"]]}])
+    )
+    (d / "montelo_3d_index.json").write_text(json.dumps({"v": 1, "orofoi": [{"id": "01"}]}), encoding="utf-8")
+    a = emploutise(d, ifc, tmp_path / "exo")
+    f = _features(tmp_path / "exo" / "montelo_3d_01.glb")
+    assert [x["goneas"] for x in f[:3]] == [g["par"], g["par"], None]
+    assert f[3]["goneas"] == [None, g["par"]]
+    assert all("operationType" not in x for x in f)  # τα features τα γράφει το glb-arthroseis (ΚΙΝ-01-Α)
+    gon = {
+        "gid": g["par"],
+        "ifc": "IfcWindow",
+        "onoma": "ΚΟΥΦΩΜΑ_1",
+        "tag": "Π1.01",
+        "operationType": "DOUBLE_PANEL_VERTICAL",
+        "meri": sorted([g["fyllo"], g["tzami"]]),
+        "glb": ["montelo_3d_01.glb"],
+    }
+    assert a.anafora["goneis"] == [gon]
+    assert a.anafora["synolo"]["goneis"] == 1
+    index = json.loads((tmp_path / "exo" / "montelo_3d_index.json").read_text(encoding="utf-8"))
+    assert index["goneis"] == [gon]
+    assert '"goneis": [{' in (tmp_path / "exo" / "montelo_3d_index.js").read_text(encoding="utf-8")
+
+
+def test_leitourgia_apo_stoixeio_i_typo() -> None:
+    from pagonis_bim.glb_klasi.emploutismos import leitourgia
+
+    f = ifcopenshell.api.project.create_file(version="IFC4")
+    p1 = ifcopenshell.api.run("root.create_entity", f, ifc_class="IfcDoor", name="Π1")
+    p1.OperationType = "SINGLE_SWING_LEFT"
+    p2 = ifcopenshell.api.run("root.create_entity", f, ifc_class="IfcDoor", name="Π2")
+    pt = ifcopenshell.api.run("root.create_entity", f, ifc_class="IfcDoorType", name="Τ")
+    pt.OperationType = "SLIDING_TO_LEFT"
+    ifcopenshell.api.run("type.assign_type", f, related_objects=[p2], relating_type=pt)
+    p3 = ifcopenshell.api.run("root.create_entity", f, ifc_class="IfcDoor", name="Π3")
+    t = ifcopenshell.api.run("root.create_entity", f, ifc_class="IfcWall", name="Τ")
+    assert [leitourgia(x) for x in (p1, p2, p3, t)] == ["SINGLE_SWING_LEFT", "SLIDING_TO_LEFT", None, None]

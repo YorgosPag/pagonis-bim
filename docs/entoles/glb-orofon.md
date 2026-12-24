@@ -64,6 +64,16 @@ python -m pagonis_bim glb-orofon <φάκελος montelo> <φάκελος glb> -
 python -m pagonis_bim glb-klasi <φάκελος glb> <μοντέλο.ifc> <τελικός φάκελος>
 ```
 
+## Γονείς χωρίς γεωμετρία στο `glb-klasi` (ΚΟΥΦ-GLB-01, #355 · pagonis-elegxoi #550 / #561)
+
+- Τα «σύνολα» του `c4d_se_ifc.py` (IfcWindow / IfcDoor / IfcStair χωρίς δική τους γεωμετρία) δεν είναι features·
+  τα μέρη τους έχουν μόνο `goneas`. Για κάθε γονέα με μέρη σε GLB, το index (`goneis`) και το `glb_klasi.json`
+  γράφουν `{gid, ifc, onoma, tag, operationType, meri, glb}`: το παράθυρο / η πόρτα ως μονάδα.
+- `operationType` = `OperationType` (IfcDoor) / `PartitioningType` (IfcWindow) του γονέα ή του τύπου του, όπως είναι
+  στο IFC, αλλιώς null. Στα features το ίδιο πεδίο το γράφει το `glb-arthroseis` (ΚΙΝ-01-Α, #338)· στο IFC του
+  έργου μπαίνει με το #350.
+- Η ρίζα και το BIN του GLB δεν αλλάζουν (`sygkrisi_glb.py --epitrepetai ifc,typos,goneas` περνά).
+
 ## Μόνιμη λύση (πρόταση)
 
 Ο Claude κάνει το `DROP` παράμετρο στην πηγή (`_CLAUDE\scripts\montelo_3d_glb.py`) και ξεχωρίζει το «δεν

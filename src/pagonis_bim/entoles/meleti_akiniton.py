@@ -6,8 +6,10 @@ import argparse
 import datetime as dt
 import json
 import sys
+import zipfile
 from pathlib import Path
 from typing import Any
+from xml.etree import ElementTree as ET
 
 import ifcopenshell
 
@@ -55,6 +57,11 @@ def parser(sub: Any) -> argparse.ArgumentParser:
         help="σκαρίφημα θέσης (kleidi) σε κάθε JSON: φάκελος με τα κύρια σχέδια A-FPnn_*.dxf"
         " ή το JSON θέσης τους (μόνο ανάγνωση)",
     )
+    p.add_argument(
+        "--bcf-thematon",
+        default=None,
+        help="BCF 3.0 του έργου (μόνο ανάγνωση): τα ανοιχτά θέματα μπαίνουν στο themata κάθε σελίδας",
+    )
     p.add_argument("--nimata", type=int, default=None, help="νήματα τριγωνισμού (προεπιλογή: όλοι οι πυρήνες)")
     return p
 
@@ -93,8 +100,9 @@ def trexe(a: argparse.Namespace) -> int:
             nimata=a.nimata,
             kanones=kn.diavase(Path(a.kanones) if a.kanones else None) if a.epiplosi else None,
             thesi=thesi,
+            bcf_thematon=Path(a.bcf_thematon) if a.bcf_thematon else None,
         )
-    except (OSError, ValueError, RuntimeError, ifcopenshell.Error) as e:
+    except (OSError, ValueError, RuntimeError, ifcopenshell.Error, zipfile.BadZipFile, ET.ParseError) as e:
         print(f"✗ {e}", file=sys.stderr)
         return 2
     for x in ap.anafora["akinita"]:
@@ -103,6 +111,12 @@ def trexe(a: argparse.Namespace) -> int:
             f" {x['anoigmata']} ανοίγματα, {x['epipla']} έπιπλα, {x['symvola']} σύμβολα Η/Μ,"
             f" {x['sygkrouseis']} συγκρούσεις, {x['prosoxi']} προσοχή,"
             f" {len(x['elleipsi'])} ελλείψεις"
+        )
+    if "themata_bcf" in ap.anafora:
+        tb = ap.anafora["themata_bcf"]
+        print(
+            f"θέματα BCF: {tb['anoixta']} ανοιχτά από {tb['themata']}, {tb['sti_selida']} στις σελίδες,"
+            f" {len(tb['prosoxi'])} προσοχή"
         )
     if "kleidi" in ap.anafora:
         xk = ap.anafora["kleidi"]["xoris_kleidi"]

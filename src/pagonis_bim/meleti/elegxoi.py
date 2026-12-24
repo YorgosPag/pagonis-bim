@@ -30,6 +30,7 @@ from shapely.ops import unary_union
 
 from ..entoles_koina import bcf
 from . import kanones as kn
+from .xwroi import Xwroi
 
 SYGKROUSI, PROSOXI, INFO, OK = "ΣΥΓΚΡΟΥΣΗ", "ΠΡΟΣΟΧΗ", "INFO", "OK"
 TYPOS_BCF = {SYGKROUSI: "Clash", PROSOXI: "Issue"}
@@ -137,14 +138,11 @@ class Elegktis:
         self.tol_toxo = self.cm2(self.t("genika", "anoxi_zwnhs_sto_toxo_cm2"))
         self.anw = float(self.t("genika", "ypsos_anw_epiplwn_cm"))
         self.ap = Apotelesma()
-        self.rooms: dict[str, tuple[Polygon, str]] = {}
-        # όνομα → χώροι: δύο δωμάτια μπορεί να έχουν το ίδιο όνομα (π.χ. δύο «ΔΩΜΑΤΙΟ» από το IFC)
-        self._onomata: dict[str, list[str]] = {}
-        for r in d.get("rooms", []):
-            g = _poly(r.get("p"))
-            if g is not None:
-                self.rooms[str(r["id"])] = (g, str(r.get("katigoria") or ""))
-                self._onomata.setdefault(str(r.get("name", r["id"])), []).append(str(r["id"]))
+        # δύο δωμάτια μπορεί να έχουν το ίδιο όνομα (π.χ. δύο «ΔΩΜΑΤΙΟ» από το IFC): κοινή αντιστοίχιση (#444)
+        self.xwroi = Xwroi(d.get("rooms", []), _poly)
+        self.rooms: dict[str, tuple[Polygon, str]] = {
+            k: (g, str(self.xwroi.room[k].get("katigoria") or "")) for k, g in self.xwroi.q.items()
+        }
         self.epipla = [
             Stoixeio(
                 str(e["n"]),
@@ -204,14 +202,8 @@ class Elegktis:
         self.ap.res.append([k, t])
 
     def _xwros(self, xwros: str, g: Polygon) -> str:
-        """Ο κωδικός του χώρου ενός στοιχείου: κατευθείαν (id) ή από το όνομα· με ίδιο όνομα σε πολλούς
-        χώρους, εκείνος που καλύπτει το μεγαλύτερο μέρος του στοιχείου."""
-        if xwros in self.rooms:
-            return xwros
-        ids = self._onomata.get(xwros, [])
-        if not ids:
-            return xwros
-        return max(ids, key=lambda i: self.rooms[i][0].intersection(g).area)
+        """Ο κωδικός του χώρου ενός στοιχείου (``Xwroi.kleidi``)."""
+        return self.xwroi.kleidi(xwros, g)
 
     def tou_xwrou(self, xwros: str) -> list[Stoixeio]:
         return [e for e in self.epipla if e.xwros == xwros]

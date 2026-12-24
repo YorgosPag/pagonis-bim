@@ -212,7 +212,8 @@ def _freatio(**kw: Any) -> Freatio:
 
 
 def test_epilogi_kanenas_xora_pit_kai_apolixi() -> None:
-    """Όπως το έργο: pit 100 ⇒ κανένας τύπος· στον 1,6 m/s το headroom ανεβάζει την απόληξη πάνω από 3,80."""
+    """Συνθετικό ρηχό pit 100 ⇒ κανένας τύπος· χωρίς pit (όπως στο IFC του έργου) λείπει όλο το pit· στον 1,6 m/s το
+    headroom ανεβάζει την απόληξη πάνω από 3,80."""
     ap = epilogi(_freatio(), typoi(fortose(), 1.0, 2100), ANAFORA, 3800)
     assert ap.xorane == [] and ap.proepilogi is None
     assert ap.anafora["leipoun_mm"] == {"D": 50.0, "pit": 800.0}

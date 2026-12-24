@@ -4,11 +4,13 @@
  "pigis": {
   "city300_2026_12": {
    "url": "https://kleemannlifts.com/system/files/2026-12/products-city_300-en-202601211.pdf",
+   "url_simeiosi": "το όνομα αρχείου μοιάζει λάθος (…-202601211 αντί …-20261211 του City 100)· να διορθωθεί στην επαλήθευση",
    "titlos": "KLEEMANN City 300 – planning data",
    "imerominia": "2026-12",
    "eidos": "katalogos-kataskevasti",
    "sha256": null,
-   "simeioseis": "το PDF δεν κατέβηκε (ο host δεν είναι στις εγκεκριμένες πηγές ΠΗΓ-01)· τιμές από την έρευνα ΑΝΕΛ-01 (#348)"
+   "epalithefsi": "den-egine",
+   "simeioseis": "ΔΕΝ ΕΧΕΙ ΕΠΑΛΗΘΕΥΤΕΙ: ούτε το URL ούτε οι τιμές έχουν ελεγχθεί με το PDF (το PDF δεν κατέβηκε, ο host δεν είναι στις εγκεκριμένες πηγές ΠΗΓ-01· sha256 null). Η επαλήθευση γίνεται πριν από τη φάση 2 του ΑΝΕΛ-01 (#348). Τιμές από την έρευνα ΑΝΕΛ-01."
   },
   "city100_2026_12": {
    "url": "https://kleemannlifts.com/system/files/2026-12/products-city_100-en-20261211.pdf",
@@ -16,7 +18,8 @@
    "imerominia": "2026-12",
    "eidos": "katalogos-kataskevasti",
    "sha256": null,
-   "simeioseis": "το PDF δεν κατέβηκε (ο host δεν είναι στις εγκεκριμένες πηγές ΠΗΓ-01)· τιμές από την έρευνα ΑΝΕΛ-01 (#348)"
+   "epalithefsi": "den-egine",
+   "simeioseis": "ΔΕΝ ΕΧΕΙ ΕΠΑΛΗΘΕΥΤΕΙ: ούτε το URL ούτε οι τιμές έχουν ελεγχθεί με το PDF (το PDF δεν κατέβηκε, ο host δεν είναι στις εγκεκριμένες πηγές ΠΗΓ-01· sha256 null). Η επαλήθευση γίνεται πριν από τη φάση 2 του ΑΝΕΛ-01 (#348). Τιμές από την έρευνα ΑΝΕΛ-01."
   }
  },
  "oikogeneies": {

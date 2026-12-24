@@ -22,6 +22,8 @@
      "eidos": {"enum": ["katalogos-kataskevasti"]},
      "selida": {"type": "integer", "minimum": 1},
      "sha256": {"type": ["string", "null"], "pattern": "^[0-9a-f]{64}$"},
+     "epalithefsi": {"enum": ["den-egine", "pdf-sha256"]},
+     "url_simeiosi": {"type": "string"},
      "simeioseis": {"type": "string"}
     }
    }

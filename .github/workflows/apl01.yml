@@ -48,5 +48,5 @@ jobs:
         shell: bash
         run: |
           python -m pytest tests/test_apl01_aplopoiisi.py tests/test_apl01_kouf02.py tests/test_opi01_kleidoma.py -v -s -rs 2>&1 | tee apl01.log
-          grep -q "21 passed" apl01.log
+          grep -q "22 passed" apl01.log
           { echo '```'; grep "ΑΠΛ-01\|ΚΟΥΦ-02\|ΟΠΗ-01" apl01.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

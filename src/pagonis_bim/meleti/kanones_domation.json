@@ -11,6 +11,7 @@
     "apostasi_apo_syromenh_mpalkonoporta_cm": {"timi": 15.0, "pigi": "epipla_sxhmatika.py έλεγχος 5"},
     "zwnh_mprosta_se_mpalkonoporta_cm": {"timi": 90.0, "pigi": "epipla_sxhmatika.py ΖΩΝΗ_ΜΠΑΛΚΟΝΟΠΟΡΤΑΣ 90"},
     "platos_fyllou_ntoulapas_cm": {"timi": 50.0, "pigi": "epipla_sxhmatika.py 5b (φύλλα ανοιγόμενης ντουλάπας ανά ~50)"},
+    "anoxi_epafis_toixou_cm": {"timi": 1.0, "pigi": "χωρίς πηγή: πλευρά επίπλου ως 1 εκ. από το περίγραμμα του χώρου θεωρείται ότι ακουμπά στον τοίχο (ράγα χωρίς ζώνη, #458)"},
     "epipla_me_ragoua": {"timi": ["ΝΤΟΥΛΑΠΑ_ΣΥΡΟΜΕΝΗ", "ΝΤΟΥΛΑΠΑ_ΕΙΣΟΔΟΥ"], "pigi": "χωρίς πηγή: τα συρόμενα έπιπλα του καταλόγου (σύμβολα «slide» του μπλοκ metopa· #446)· ταιριάζει η αρχή του ονόματος"},
     "ntoulapa_ws_to_tavani": {"timi": true, "pigi": "εγχ. 71 Δ (Γιώργος 15/12/2026): ύψος = καθαρό ύψος κάτω από πλάκα ή δοκάρι"},
     "anoxi_dokariou_cm2": {"timi": 5.0, "pigi": "epipla_sxhmatika.py: ντουλάπα κάτω από δοκάρι αν η τομή > 5 εκ.²"},

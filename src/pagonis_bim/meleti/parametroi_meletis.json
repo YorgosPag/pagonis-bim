@@ -204,9 +204,10 @@
    "elegxe": "Γ. Παγώνης — εκκρεμεί",
    "elegxos_etiketa": "Έλεγχος",
    "elegxos_morfi": "{sygkrouseis} συγκρούσεις · {prosoxh} προσοχή",
-   "kanones_etiketa": "Κανόνες"
+   "kanones_etiketa": "Κανόνες",
+   "epipla_apo_ifc": "από το IFC (IfcFurniture)"
   },
-  "pigi": "χωρίς πηγή (εισιτήριο pagonis-elegxoi#454· γραμμή «Έλεγχος» των fields: #447)"
+  "pigi": "χωρίς πηγή (εισιτήριο pagonis-elegxoi#454· γραμμή «Έλεγχος» των fields: #447· έπιπλα από το IFC: #448)"
  },
  "kleidi_thesis": {
   "timi": {

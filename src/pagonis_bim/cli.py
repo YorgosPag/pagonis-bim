@@ -82,6 +82,8 @@ from .koufomata import exagogi as koufomata_exagogi
 from .koufomata import grapse as koufomata_grapse
 from .koufomata import onomata as koufomata_onomata
 from .limnasmata import ELAXISTI_KLISI_PCT as LIM_ELAXISTI_KLISI
+from .limnasmata import PERGOLA_LEXEIS as LIM_PERGOLA
+from .limnasmata import Plagia as LimPlagia
 from .limnasmata import exagogi as limnasmata_exagogi
 from .limnasmata import grapse as limnasmata_grapse
 from .marmara import ARMOS_M as MARMARA_ARMOS
@@ -551,7 +553,13 @@ def _fotismos(a: argparse.Namespace) -> int:
 
 def _limnasmata(a: argparse.Namespace) -> int:
     try:
-        apotelesma = limnasmata_exagogi(Path(a.ifc), a.anatheorisi, a.elaxisti_klisi, a.ektethimena)
+        plagia = LimPlagia(
+            energo=not a.xoris_plagia,
+            ypsos_m=a.plagia_ypsos,
+            apostasi_m=a.plagia_apostasi,
+            pergola_lexeis=tuple(a.pergola) if a.pergola else LIM_PERGOLA,
+        )
+        apotelesma = limnasmata_exagogi(Path(a.ifc), a.anatheorisi, a.elaxisti_klisi, a.ektethimena, plagia)
         grammena = limnasmata_grapse(apotelesma, Path(a.exodos))
     except (OSError, ValueError) as e:
         print(f"✗ limnasmata: {e}", file=sys.stderr)
@@ -784,6 +792,20 @@ def kataskevi_parser() -> argparse.ArgumentParser:
         choices=["auto", "isexternal", "ouranos"],
         default="auto",
         help="ποια ελέγχονται: IsExternal, πάνω τρίγωνα που βλέπουν τον ουρανό, ή auto (IsExternal αν υπάρχει)",
+    )
+    li.add_argument(
+        "--xoris-plagia",
+        action="store_true",
+        help="χωρίς σκεπαστούς εξώστες: τα σκεπασμένα τρίγωνα δεν ελέγχονται (προεπιλογή: ελέγχονται αν βλέπουν έξω)",
+    )
+    li.add_argument(
+        "--plagia-ypsos", type=float, default=LimPlagia.ypsos_m, help="ύψος ακτίνων πλάγιας βροχής σε μ. (1.2)"
+    )
+    li.add_argument(
+        "--plagia-apostasi", type=float, default=LimPlagia.apostasi_m, help="μήκος ακτίνων πλάγιας βροχής σε μ. (20)"
+    )
+    li.add_argument(
+        "--pergola", action="append", help="λέξη στο όνομα που σημαίνει πέργκολα (επαναλαμβάνεται· ΠΕΡΓΚΟΛ, PERGOL)"
     )
     li.set_defaults(synartisi=_limnasmata)
     t = sub.add_parser("tomi", help="κατακόρυφη τομή IFC → DXF / SVG / JSON, layers Κ-036 (ΤΟΜ-02.1 / 02.2)")

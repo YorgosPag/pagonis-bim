@@ -1,7 +1,7 @@
 # `koufomata-prosthiki`: οπές και νέα κουφώματα (ΚΟΥΦ-P12-01, #368)
 
 ```
-python -m pagonis_bim koufomata-prosthiki <είσοδος.ifc> <έξοδος.ifc> [--lista neoi.json] [--perithorio-xil 10] [--anoxi-forea-xil 50] [--force]
+python -m pagonis_bim koufomata-prosthiki <είσοδος.ifc> <έξοδος.ifc> [--lista neoi.json] [--perithorio-xil 10] [--anoxi-forea-xil 50] [--anoxi-preki-podia-xil 300] [--force]
 ```
 
 Βήμα της **αλυσίδας παραγωγής** (Κ-099): διαβάζει το IFC μιας εξαγωγής (π.χ. P12 από το C4D, #354) και γράφει **νέο**
@@ -35,6 +35,13 @@ IFC. Δεν αλλάζει τίποτα με το χέρι και ξανατρέ
    μέσα στο μήκος και στο ύψος του τοίχου και να απέχει το πολύ μισό πάχος + `--anoxi-forea-xil`. Στην ισοπαλία
    κερδίζει το μικρότερο GlobalId. Τοίχοι χωρίς γεωμετρία παραλείπονται.
 
+   **Πρέκι / ποδιά (φάση 2):** μπορεί κανένας τοίχος να μην περνά από τη θέση του κουφώματος, γιατί ο τοίχος είναι
+   ήδη κομμένος γύρω του (όπως στο C4D). Τότε φορέας γίνεται ο IfcWall του **ίδιου ορόφου** που βρίσκεται στην
+   ίδια κάτοψη, ακριβώς **πάνω** (πρέκι) ή **κάτω** (ποδιά) από το κούφωμα, με κατακόρυφο κενό ως
+   `--anoxi-preki-podia-xil`. Αν υπάρχουν πολλοί, κερδίζει το μικρότερο κενό. Η αναφορά γράφει `foreas_eidos`
+   (`preki` / `podia`), `keno_m` και `simeiosi` («φορέας: πρέκι/ποδιά»). Οπή χωρίς τοίχο να κόβει **δεν** γίνεται
+   ποτέ: αν δεν βρεθεί ούτε πρέκι ούτε ποδιά, το κούφωμα μένει `xoris_forea`.
+
 **Idempotent:** κλειδί του νέου κουφώματος είναι ο κωδικός του (Tag) και κλειδί της οπής το GlobalId του κουφώματος.
 Όσα υπάρχουν ήδη γράφονται «idi» και δεν ξαναγίνονται. Τα GlobalId βγαίνουν από το κλειδί (uuid5), άρα είναι ίδια σε
 κάθε εκτέλεση και σε κάθε νέα εξαγωγή. Η σειρά στις σχέσεις είναι σταθερή: ίδια είσοδος δίνει ίδια bytes.
@@ -44,6 +51,10 @@ IFC. Δεν αλλάζει τίποτα με το χέρι και ξανατρέ
 - `--anoxi-forea-xil`: 50 χιλ.
 - `ZONI_PAXOUS_XIL` (σταθερά): 300 χιλ. Το πάχος του τοίχου για την οπή μετριέται στις κορυφές του τοίχου που
   απέχουν ως τόσο πέρα από κάθε άκρη του κουφώματος, κατά μήκος του τοίχου.
+
+Παράμετρος με πηγή (ΠΑΡ-01, `src/pagonis_bim/koufomata/parametroi.json`):
+- `--anoxi-preki-podia-xil`: 300 χιλ. Πηγή: απόφαση συντονιστή 24/12/2026 (#368, φάση 2) και μέτρηση P11, όπου τα
+  κενά είναι 0,23–0,28 μ. Η τιμή 0 απενεργοποιεί τον κανόνα.
 
 ## Λίστα `--lista` (ιδιωτική, ΠΟΤΕ στο repo)
 
@@ -64,10 +75,11 @@ IFC. Δεν αλλάζει τίποτα με το χέρι και ξανατρέ
 Πέρα από το νέο IFC, η εντολή γράφει δίπλα του την αναφορά `<έξοδος>.koufomata_prosthiki.json`. Περιέχει:
 - `eisodos`, `lista`, `exodos`: όνομα και sha256 του καθενός·
 - `parametroi`·
-- `synolo`: πλήθη `nea_koufomata`, `koufomata_idi`, `koufomata_sfalma`, `nees_opes`, `opes_idi`, `xoris_forea`,
-  `xoris_geometria`·
+- `synolo`: πλήθη `nea_koufomata`, `koufomata_idi`, `koufomata_sfalma`, `nees_opes`, `opes_idi`, `foreas_preki`,
+  `foreas_podia`, `xoris_forea`, `xoris_geometria`·
 - `nea_koufomata`: `grammi, kodikos, energeia, gid, foreas, meri, klimaka, aitia`·
-- `opes`: `gid, ifc, tag, onoma, energeia, opi, foreas`.
+- `opes`: `gid, ifc, tag, onoma, energeia, opi, foreas` και, όταν ο φορέας είναι πρέκι ή ποδιά, `foreas_eidos,
+  keno_m, simeiosi`.
 
 Επιβεβαίωση στην έξοδο: `koufomata-opes` (ΚΟΥΦ-ΟΠΗ-01).
 

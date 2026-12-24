@@ -15,6 +15,9 @@
    IfcOpeningElement (κουτί στον άξονα του τοίχου, όσο το κούφωμα, σε όλο το πάχος του τοίχου + `perithorio_xil`),
    IfcRelVoidsElement (οπή → τοίχος) και IfcRelFillsElement (κούφωμα → οπή). Φορέας = ο τοίχος του οποίου ο άξονας
    είναι πιο κοντά στο κέντρο του κουφώματος (μέσα στο μήκος του, απόσταση ≤ μισό πάχος + `anoxi_forea_xil`).
+   Αν κανένας τοίχος δεν περνά από τη θέση του (ο τοίχος είναι ήδη κομμένος γύρω του), φορέας = το **πρέκι** (από
+   πάνω) ή η **ποδιά** (από κάτω) του ίδιου ορόφου, σε κατακόρυφο κενό ≤ `anoxi_preki_podia_xil` (ΠΑΡ-01,
+   `parametroi.json` με πηγή)· η αναφορά το σημειώνει (`foreas_eidos`, «φορέας: πρέκι/ποδιά»). Ποτέ οπή χωρίς τοίχο.
 
 **Ταυτοποιήσιμο (idempotent):** κλειδί του νέου κουφώματος = ο κωδικός του (Tag)· κλειδί της οπής = το GlobalId του
 κουφώματος. Αν ξανατρέξει πάνω στην έξοδό του, δεν προσθέτει τίποτα. Τα GlobalId είναι ντετερμινιστικά (uuid5
@@ -45,6 +48,7 @@ import ifcopenshell.util.unit
 import numpy as np
 from numpy.typing import NDArray
 
+from ..entoles_koina.aitima import fortose_parametrous
 from .opes import KLASEIS, einai_koufoma
 
 # ΠΑΡ-01, χωρίς πηγή (τιμές του εισιτηρίου #368): η οπή περνά 1 εκ. έξω από κάθε παρειά του τοίχου, για καθαρό
@@ -54,6 +58,8 @@ ANOXI_FOREA_XIL = 50.0
 # ΠΑΡ-01, χωρίς πηγή (τιμή του #368): το πάχος του τοίχου για την οπή μετριέται στις κορυφές του που απέχουν ως
 # 30 εκ. πέρα από κάθε άκρη του κουφώματος, κατά μήκος του τοίχου (ώστε να μη μετρά πάχος από άλλο σκέλος του)
 ZONI_PAXOUS_XIL = 300.0
+# ΠΑΡ-01 με πηγή: η τιμή και η πηγή της ζουν στο `parametroi.json` (φάση 2 του #368)
+ANOXI_PREKI_PODIA_XIL = float(fortose_parametrous(Path(__file__).parent / "parametroi.json")["anoxi_preki_podia_xil"])
 FOREIS = ("IfcWall",)
 ANAFORA = ".koufomata_prosthiki.json"
 _NS = uuid.UUID("3b8f6c1e-2d47-4a9b-8c55-6e0f1a2b0368")  # σταθερός χώρος ονομάτων GlobalId (#368)
@@ -126,6 +132,8 @@ class _Toixos:
         self.s = (float(s.min()), float(s.max()))
         self.t = (float(t.min()), float(t.max()))
         self.z = (float(V[:, 2].min()), float(V[:, 2].max()))
+        c = _el.get_container(e)
+        self.orofos: str | None = c.GlobalId if c is not None else None
 
     @property
     def mesi(self) -> float:
@@ -159,6 +167,25 @@ def _foreas(toixoi: list[_Toixos], xy: Pinakas, z: float | None, anoxi: float) -
         if d is not None and (kaliteros is None or (d, t.e.GlobalId) < kaliteros[:2]):
             kaliteros = (d, t.e.GlobalId, t)
     return kaliteros[2] if kaliteros else None
+
+
+def _preki_podia(
+    toixoi: list[_Toixos], kV: Pinakas, orofos: str | None, anoxi_xy: float, anoxi_z: float
+) -> tuple[_Toixos, str, float] | None:
+    """Φορέας όταν κανένας τοίχος δεν περνά από το κούφωμα: τοίχος του ίδιου ορόφου ακριβώς πάνω (πρέκι) ή κάτω
+    (ποδιά) από αυτό, στην ίδια κάτοψη, με κατακόρυφο κενό ≤ `anoxi_z`. Επιστρέφει (τοίχος, είδος, κενό μ.)."""
+    kentro = (kV.min(0) + kV.max(0)) / 2.0
+    z0, z1 = float(kV[:, 2].min()), float(kV[:, 2].max())
+    kaliteros: tuple[float, str, _Toixos, str] | None = None
+    for t in toixoi:
+        if orofos is not None and t.orofos is not None and t.orofos != orofos:
+            continue
+        if t.apostasi(kentro[:2], None, anoxi_xy) is None:
+            continue
+        for eidos, keno in (("preki", t.z[0] - z1), ("podia", z0 - t.z[1])):
+            if -anoxi_xy <= keno <= anoxi_z and (kaliteros is None or (keno, t.e.GlobalId) < kaliteros[:2]):
+                kaliteros = (keno, t.e.GlobalId, t, eidos)
+    return (kaliteros[2], kaliteros[3], max(kaliteros[0], 0.0)) if kaliteros else None
 
 
 def _soma(f: Any) -> Any:
@@ -200,10 +227,15 @@ def _opi(f: Any, ctx: Any, kouf: Any, kV: Pinakas, t: _Toixos, perithorio: float
 
 
 def opes(
-    f: Any, *, perithorio_xil: float = PERITHORIO_XIL, anoxi_forea_xil: float = ANOXI_FOREA_XIL
+    f: Any,
+    *,
+    perithorio_xil: float = PERITHORIO_XIL,
+    anoxi_forea_xil: float = ANOXI_FOREA_XIL,
+    anoxi_preki_podia_xil: float = ANOXI_PREKI_PODIA_XIL,
 ) -> list[dict[str, Any]]:
     """Βήμα 2: οπή + IfcRelVoidsElement + IfcRelFillsElement σε κάθε κούφωμα που δεν έχει. Επιστρέφει γραμμές
-    αναφοράς (`energeia`: `nea` / `idi` / `xoris_forea` / `xoris_geometria`)."""
+    αναφοράς (`energeia`: `nea` / `idi` / `xoris_forea` / `xoris_geometria`· με φορέα πρέκι / ποδιά και
+    `foreas_eidos`, `keno_m`, `simeiosi`)."""
     rythm = _rythmiseis()
     ctx = _soma(f)
     toixoi = _toixoi(f, rythm)
@@ -218,6 +250,18 @@ def opes(
         else:
             kentro = (kV.min(0) + kV.max(0)) / 2.0
             t = _foreas(toixoi, kentro[:2], float(kentro[2]), anoxi_forea_xil / 1000.0)
+            if t is None and anoxi_preki_podia_xil > 0:
+                c = _el.get_container(k)
+                pp = _preki_podia(
+                    toixoi, kV, c.GlobalId if c else None, anoxi_forea_xil / 1000.0, anoxi_preki_podia_xil / 1000.0
+                )
+                if pp is not None:
+                    t, eidos, keno = pp
+                    g.update(
+                        foreas_eidos=eidos,
+                        keno_m=round(keno, 4),
+                        simeiosi=f"φορέας: {'πρέκι' if eidos == 'preki' else 'ποδιά'}",
+                    )
             if t is None:
                 g["energeia"] = "xoris_forea"
             else:
@@ -471,6 +515,7 @@ def prosthiki(
     lista: Path | None = None,
     perithorio_xil: float = PERITHORIO_XIL,
     anoxi_forea_xil: float = ANOXI_FOREA_XIL,
+    anoxi_preki_podia_xil: float = ANOXI_PREKI_PODIA_XIL,
     antikatastasi: bool = False,
 ) -> dict[str, Any]:
     """Είσοδος IFC → νέα κουφώματα (λίστα) → οπές → ΝΕΟ IFC + αναφορά JSON δίπλα του. Επιστρέφει την αναφορά."""
@@ -484,7 +529,12 @@ def prosthiki(
             raise ValueError("η λίστα θέλει πίνακα «koufomata»")
     f = ifcopenshell.open(str(eisodos))
     neoi = nea_koufomata(f, grammes, anoxi_forea_xil=anoxi_forea_xil)
-    op = opes(f, perithorio_xil=perithorio_xil, anoxi_forea_xil=anoxi_forea_xil)
+    op = opes(
+        f,
+        perithorio_xil=perithorio_xil,
+        anoxi_forea_xil=anoxi_forea_xil,
+        anoxi_preki_podia_xil=anoxi_preki_podia_xil,
+    )
     _taxinomisi(f)
     f.header.file_name.name = exodos.name
     exodos.parent.mkdir(parents=True, exist_ok=True)
@@ -498,13 +548,19 @@ def prosthiki(
         "eisodos": {"arxeio": eisodos.name, "sha256": sha256(eisodos)},
         "lista": {"arxeio": Path(lista).name, "sha256": sha256(Path(lista))} if lista is not None else None,
         "exodos": {"arxeio": exodos.name, "sha256": sha256(exodos)},
-        "parametroi": {"perithorio_xil": perithorio_xil, "anoxi_forea_xil": anoxi_forea_xil},
+        "parametroi": {
+            "perithorio_xil": perithorio_xil,
+            "anoxi_forea_xil": anoxi_forea_xil,
+            "anoxi_preki_podia_xil": anoxi_preki_podia_xil,
+        },
         "synolo": {
             "nea_koufomata": plithos(neoi, "neo"),
             "koufomata_idi": plithos(neoi, "idi"),
             "koufomata_sfalma": plithos(neoi, "sfalma"),
             "nees_opes": plithos(op, "nea"),
             "opes_idi": plithos(op, "idi"),
+            "foreas_preki": sum(1 for g in op if g.get("foreas_eidos") == "preki"),
+            "foreas_podia": sum(1 for g in op if g.get("foreas_eidos") == "podia"),
             "xoris_forea": plithos(op, "xoris_forea"),
             "xoris_geometria": plithos(op, "xoris_geometria"),
         },

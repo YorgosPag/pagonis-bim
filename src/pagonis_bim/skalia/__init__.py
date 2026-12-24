@@ -7,11 +7,12 @@ from .lopa import DiapasonAktinas, diapason_aktinas, skalopatia_lopon
 from .lopa_gamma import DiataxiGammaLopa, LysiGammaLopa, lyse_gamma_lopa
 from .lysi import Diataxi, Lysi, lyse
 from .perigramma import Perigramma, apo_simeia, diavase_perigramma
-from .perigramma_ifc import PerigrammaIfc, diavase_perigramma_ifc, perigramma_skalas
+from .perigramma_ifc import ANOXI_ENOSIS_M, PerigrammaIfc, diavase_perigramma_ifc, perigramma_skalas
 from .platoskalo import DiataxiGamma, LysiGamma, lyse_gamma
 from .topothetisi import Patima, grapse_dxf, topothetise
 
 __all__ = [
+    "ANOXI_ENOSIS_M",
     "KANONES",
     "PIGI",
     "DiapasonAktinas",

@@ -3,7 +3,11 @@
 Μητρώο (θερμοπρόσοψη / ETICS): πάνω από το EPS και τις ζώνες πετροβάμβακα μπαίνει **πάντα** η τελική στρώση
 (βασικό κονίαμα με πλέγμα, αστάρι, τελικός σοβάς, 6 χιλ.), και στην κάτω πλευρά (οροφή εξώστη). EAD 040083-00-0404.
 
-- THP-EKTHETI (σφάλμα): όψη στοιχείου μόνωσης (`einai_monosi`) που δεν ακουμπά άλλο στοιχείο (σημείο λίγο έξω από
+- Υλικό μόνωσης (`einai_ylikon_monosis`): IfcCovering.INSULATION ή λέξη υλικού (EPS, XPS, πετροβάμβακας,
+  ορυκτοβάμβακας, πολυστερίνη, mineral / stone / rock wool, «μόνωση»). **Όχι** το IfcCovering CLADDING / FINISH
+  και **όχι** οι λέξεις ETICS / ΘΕΡΜΟΠΡΟΣΟΨΗ: ονομάζουν όλο το σύστημα μαζί με τον σοβά (EAD 040083: «External
+  Thermal Insulation Composite System»), άρα δεν είναι γυμνή μόνωση. Ο ΘΚΕ (`einai_monosi`) μένει ως έχει.
+- THP-EKTHETI (σφάλμα): όψη υλικού μόνωσης που δεν ακουμπά άλλο στοιχείο (σημείο λίγο έξω από
   την όψη μέσα σε άλλο στερεό = επαφή ή αρμός με άλλη μόνωση) και δεν έχει στοιχείο που δεν είναι μόνωση σε
   απόσταση ≤ APOSTASI_M κατά την κάθετη προς τα έξω (σοβάς, σκυρόδεμα, πλακίδιο· μόνωση με διάκενο δεν καλύπτει).
   Δείγματα ανά VIMA_M· γυμνό εμβαδό > ANOXI_EMVADOU_M2 ανά συνεκτική περιοχή ⇒ εύρημα.
@@ -16,10 +20,13 @@
 
 from __future__ import annotations
 
+import re
+import unicodedata
 from pathlib import Path
 from typing import Any
 
 import ifcopenshell
+import ifcopenshell.util.element as uel
 import numpy as np
 
 from ..dedomena3d.stathmes import orofos_tou
@@ -39,7 +46,6 @@ from .elegxos import (
     _trigona,
     aktina_xtypa,
     deigmata,
-    einai_monosi,
     mesa_se,
 )
 
@@ -49,6 +55,45 @@ ARXEIO_MD = "ektheti_monosi.md"
 APOSTASI_M = 0.02  # τελική στρώση 6 χιλ. + ανοχή για μικρό διάκενο στο μοντέλο
 _EPS = 1e-3
 LEXEIS_EXOSTI = ("ΕΞΩΣΤ", "ΠΡΟΒΟΛ")
+LEXEIS_YLIKOU = (
+    "ΘΕΡΜΟΜΟΝΩΣ",
+    "ΜΟΝΩΣ",
+    "ΠΕΤΡΟΒΑΜΒΑΚ",
+    "ΟΡΥΚΤΟΒΑΜΒΑΚ",
+    "ΠΟΛΥΣΤΕΡΙΝ",
+    "INSULATION",
+    "MINERAL WOOL",
+    "STONE WOOL",
+    "ROCK WOOL",
+    "EPS",
+    "XPS",
+)
+_OLOKLIRES = ("EPS", "XPS")  # μόνο ως ολόκληρη λέξη (όχι «STEPS»)
+_YLIKO = re.compile(
+    "(?<![A-ZΑ-Ω0-9])(" + "|".join(x if x not in _OLOKLIRES else f"{x}(?![A-Z0-9])" for x in LEXEIS_YLIKOU) + ")"
+)
+OXI_MONOSI = ("CLADDING", "FINISH")  # τελική στρώση / επένδυση: ποτέ γυμνή μόνωση
+
+
+def _xoris_tonous(keimeno: str) -> str:
+    return "".join(c for c in unicodedata.normalize("NFD", keimeno) if not unicodedata.combining(c)).upper()
+
+
+def einai_ylikon_monosis(el: Any) -> bool:
+    """Υλικό μόνωσης που θέλει τελική στρώση από πάνω (όχι ETICS / ΘΕΡΜΟΠΡΟΣΟΨΗ, όχι CLADDING / FINISH)."""
+    if el.is_a("IfcCovering"):
+        typos = getattr(el, "PredefinedType", None)
+        if typos == "USERDEFINED":  # π.χ. FINISH, που δεν είναι τιμή του IfcCoveringTypeEnum
+            typos = str(getattr(el, "ObjectType", None) or "").upper()
+        if typos == "INSULATION":
+            return True
+        if typos in OXI_MONOSI:
+            return False
+    keimena = [getattr(el, "Name", None), getattr(el, "ObjectType", None)]
+    keimena += [getattr(m, "Name", None) for m in uel.get_materials(el)]
+    layer = uel.get_pset(el, "PGH_C4D", "Layer_C4D")
+    keimena.append(layer if isinstance(layer, str) else None)
+    return any(_YLIKO.search(_xoris_tonous(k)) is not None for k in keimena if k)
 
 
 def _ektheta(mon: Stoixeio, ypoloipa: list[Stoixeio], tri_alla: Pinakas) -> tuple[Pinakas, Pinakas, Pinakas]:
@@ -136,7 +181,7 @@ def exagogi(ifc: Path, anatheorisi: str | None = None) -> tuple[dict[str, Any], 
     )
     geometria = _trigona(f, lista)
     ana_kleidi = {str(e.GlobalId): e for e in lista if e.id() in geometria}
-    st = [Stoixeio(kleidi=k, tri=geometria[e.id()], monosi=einai_monosi(e)) for k, e in ana_kleidi.items()]
+    st = [Stoixeio(kleidi=k, tri=geometria[e.id()], monosi=einai_ylikon_monosis(e)) for k, e in ana_kleidi.items()]
     raw, pinakas = elegxos(st, {k for k, e in ana_kleidi.items() if einai_exostis(e)})
 
     def pros(k: str) -> dict[str, Any]:

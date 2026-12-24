@@ -11,7 +11,14 @@
   κούφωμα (χωρίς δική του γεωμετρία), μέρος του κουφώματος με `IfcRelAggregates`·
 * τα μέρη του κομματιού μεταφέρονται κάτω από το νέο ρολό με `IfcRelAggregates` (η γεωμετρία τους δεν αλλάζει)·
 * κάθε μέρος με ρόλο παίρνει `PredefinedType` USERDEFINED και `ObjectType` τον ρόλο του (π.χ. ΚΟΥΤΙ / ΚΟΥΡΤΙΝΑ /
-  ΟΔΗΓΟΣ / ΑΞΟΝΑΣ, από τον πίνακα `objecttype`).
+  ΟΔΗΓΟΣ / ΑΞΟΝΑΣ, από τον πίνακα `objecttype`)·
+* κουρτίνα από πολλά μέρη (#428): νέος κόμβος `IfcShadingDevice` USERDEFINED με `ObjectType` το κλειδί του πίνακα
+  `objecttype` για τον ρόλο κουρτίνα (προεπιλογή ΚΟΥΡΤΙΝΑ), χωρίς γεωμετρία, θέση σχετική με το ρολό, ανάμεσα στο ρολό
+  και στα φυλλαράκια: γονέας → ρολό → κουρτίνα → φυλλαράκια (`IfcRelAggregates`). Τα φυλλαράκια παίρνουν USERDEFINED
+  με `ObjectType` `fyllo_objecttype` (προεπιλογή ΦΥΛΛΑΡΑΚΙ). Η άρθρωση ROLL γράφεται μία φορά, στον κόμβο
+  (`rola-arthrosi`)· κουρτίνα που είναι ήδη ένα στοιχείο δεν αποκτά κόμβο·
+* το νέο ρολό παίρνει το τυπικό `Pset_ShadingDeviceCommon` (buildingSMART, #428): `ShadingDeviceType` (προεπιλογή
+  MOVABLE) και, μόνο αν δοθεί, `MechanicalOperated` (μηχανοκίνητο ή όχι: δεν φαίνεται από τη γεωμετρία).
 
 Η αναγνώριση από όνομα / θέση είναι **μόνο εφεδρική**: κάθε φορά που χρησιμοποιείται γράφεται **εύρημα** στην αναφορά
 (ομαδοποίηση από θέση· ρόλος από Name· ρόλος χωρίς ObjectType του πίνακα). Μέρη χωρίς γεωμετρία μένουν όπως είναι,
@@ -30,6 +37,7 @@ from typing import Any
 
 import ifcopenshell
 import ifcopenshell.api.aggregate
+import ifcopenshell.api.pset
 import ifcopenshell.api.root
 import ifcopenshell.geom
 
@@ -55,6 +63,15 @@ TYPOI = ("JALOUSIE", "SHUTTER", "AWNING", "USERDEFINED", "NOTDEFINED")
 # παράμετροι (ΠΑΡ-01, «χωρίς πηγή»): όνομα του νέου ρολού ({goneas} = Name του κουφώματος, {i} = αύξων αριθμός)
 ONOMA = "Ρολό {goneas} {i}"
 TYPOS = "SHUTTER"
+# Pset_ShadingDeviceCommon (buildingSMART IFC4 / IFC4X3, #428): ShadingDeviceType από PEnum_ShadingDeviceType.
+# Το ρολό είναι κινητό σκίαστρο κατά τον ορισμό του (MOVABLE)· το MechanicalOperated δεν γράφεται χωρίς τιμή
+# (ΠΑΡ-01: «χωρίς πηγή», δεν ξέρουμε αν έχει μοτέρ).
+PSET_KOINO = "Pset_ShadingDeviceCommon"
+TYPOI_SKIASIS = ("FIXED", "MOVABLE", "OVERHANG", "SIDEFIN", "OTHER", "NOTKNOWN", "UNSET")
+TYPOS_SKIASIS = "MOVABLE"
+# κόμβος κουρτίνας (#428, ΠΑΡ-01 «χωρίς πηγή»): όνομα ({rolo} = Name του ρολού) και ObjectType των φυλλαρακιών
+ONOMA_KOURTINAS = "Κουρτίνα {rolo}"
+FYLLO_OBJECTTYPE = "ΦΥΛΛΑΡΑΚΙ"
 
 
 def arxeio_anaforas(exodos: Path) -> Path:
@@ -62,8 +79,12 @@ def arxeio_anaforas(exodos: Path) -> Path:
     return exodos.with_name(exodos.name + ".rola_domi.json")
 
 
-def _elegxos(eisodos: Path, exodos: Path, antikatastasi: bool, r: Rythmiseis, typos: str, onoma: str) -> None:
+def _elegxos(
+    eisodos: Path, exodos: Path, antikatastasi: bool, r: Rythmiseis, typos: str, onoma: str, typos_skiasis: str
+) -> None:
     r.elegxos()
+    if typos_skiasis not in TYPOI_SKIASIS:
+        raise ValueError(f"typos_skiasis: «{typos_skiasis}» δεν είναι τιμή του ShadingDeviceType {list(TYPOI_SKIASIS)}")
     if typos not in TYPOI or typos in ("USERDEFINED", "NOTDEFINED"):
         raise ValueError(f"typos: «{typos}» δεν είναι τιμή του IfcShadingDeviceTypeEnum για ρολό")
     if not any(tairiazei(typos, "", k) for k in r.predefined):
@@ -105,6 +126,38 @@ def _neo_rolo(f: Any, g: Any, i: int, typos: str, onoma: str) -> Any:
     return rolo
 
 
+def _ot_kourtinas(r: Rythmiseis) -> str:
+    """Το ObjectType του κόμβου κουρτίνας: το πρώτο κλειδί του πίνακα `objecttype` με ρόλο κουρτίνα."""
+    ot = next((k for k, v in r.objecttype if v == "kourtina"), None)
+    if ot is None:
+        raise ValueError("objecttype: κανένα κλειδί με ρόλο kourtina (χρειάζεται για τον κόμβο κουρτίνας, #428)")
+    return ot
+
+
+def _neos_komvos(f: Any, rolo: Any, ot: str, onoma: str) -> Any:
+    """Κόμβος κουρτίνας: IfcShadingDevice USERDEFINED, χωρίς γεωμετρία, θέση σχετική με το ρολό (#428)."""
+    k = ifcopenshell.api.root.create_entity(f, ifc_class="IfcShadingDevice", name=onoma.format(rolo=rolo.Name))
+    k.GlobalId = guid_apo(_NS, rolo.GlobalId, "kourtina")
+    k.PredefinedType = "USERDEFINED"
+    k.ObjectType = ot
+    k.ObjectPlacement = f.createIfcLocalPlacement(
+        rolo.ObjectPlacement, f.createIfcAxis2Placement3D(f.createIfcCartesianPoint((0.0, 0.0, 0.0)))
+    )
+    return k
+
+
+def _pset_koino(f: Any, rolo: Any, typos_skiasis: str, mixaniko: bool | None) -> None:
+    """Το τυπικό Pset_ShadingDeviceCommon στο ρολό (μόνο οι τιμές που ξέρουμε), με ντετερμινιστικά GlobalId."""
+    idiotites: dict[str, Any] = {"ShadingDeviceType": typos_skiasis}
+    if mixaniko is not None:
+        idiotites["MechanicalOperated"] = mixaniko
+    pset = ifcopenshell.api.pset.add_pset(f, product=rolo, name=PSET_KOINO)
+    ifcopenshell.api.pset.edit_pset(f, pset=pset, properties=idiotites)
+    pset.GlobalId = guid_apo(_NS, rolo.GlobalId, "pset_koino")
+    for rel in getattr(pset, "DefinesOccurrence", None) or []:
+        rel.GlobalId = guid_apo(_NS, rolo.GlobalId, "pset_koino/rel")
+
+
 def _syndese(f: Any, meri: list[Any], goneas: Any, kleidi: str) -> None:
     """IfcRelAggregates γονέας → μέρη· μόνο μια ΝΕΑ σχέση παίρνει ντετερμινιστικό GlobalId (οι υπάρχουσες μένουν)."""
     prin = {x.id() for x in getattr(goneas, "IsDecomposedBy", None) or []}
@@ -120,12 +173,23 @@ def efarmose(
     *,
     typos: str = TYPOS,
     onoma: str = ONOMA,
+    typos_skiasis: str = TYPOS_SKIASIS,
+    mixaniko: bool | None = None,
+    onoma_kourtinas: str = ONOMA_KOURTINAS,
+    fyllo_objecttype: str = FYLLO_OBJECTTYPE,
     antikatastasi: bool = False,
 ) -> Apotelesma:
     """Γράφει τα ρολά ως σκίαστρα-aggregate σε νέο IFC· επιστρέφει την αναφορά."""
     r = r or Rythmiseis()
     eisodos, exodos = Path(eisodos), Path(exodos)
-    _elegxos(eisodos, exodos, antikatastasi, r, typos, onoma)
+    _elegxos(eisodos, exodos, antikatastasi, r, typos, onoma, typos_skiasis)
+    ot_kourtinas = _ot_kourtinas(r)
+    try:
+        onoma_kourtinas.format(rolo="Ρ")
+    except (KeyError, IndexError, ValueError) as e:
+        raise ValueError(f"onoma_kourtinas: άκυρο πρότυπο «{onoma_kourtinas}» (επιτρέπεται {{rolo}})") from e
+    if not fyllo_objecttype.strip() or dict(r.objecttype).get(fyllo_objecttype) == "kourtina":
+        raise ValueError(f"fyllo_objecttype: «{fyllo_objecttype}» κενό ή ίδιο με τον κόμβο κουρτίνας")
     f = ifcopenshell.open(str(eisodos))
     rythm = ifcopenshell.geom.settings()
     rythm.set("use-world-coords", True)
@@ -152,20 +216,29 @@ def efarmose(
         for i, c in enumerate(kommatia_, 1):
             meri = sorted((me[j] for j in c), key=lambda m: (m.Name or "", m.GlobalId))
             rolo = _neo_rolo(f, g, i, typos, onoma)
-            _syndese(f, meri, rolo, f"meri/{i}")
+            _pset_koino(f, rolo, typos_skiasis, mixaniko)
+            roloi = {m.id(): rolos_merous(m, r) for m in meri}
+            fylla = [m for m in meri if roloi[m.id()][0] == "kourtina"]
+            komvos = _neos_komvos(f, rolo, ot_kourtinas, onoma_kourtinas) if len(fylla) > 1 else None
+            if komvos is None:
+                _syndese(f, meri, rolo, f"meri/{i}")
+            else:
+                _syndese(f, [m for m in meri if m not in fylla] + [komvos], rolo, f"meri/{i}")
+                _syndese(f, fylla, komvos, "fylla")
             _syndese(f, [rolo], g, "rola")
             if len(kommatia_) > 1:
                 evrima(rolo, "omada_apo_thesi", f"κομμάτι {i}/{len(kommatia_)} του {g.is_a()}: ομάδα από τη θέση")
             pigi_rolon: set[str] = set()
             for m in meri:
-                rl, pigi = rolos_merous(m, r)
+                rl, pigi = roloi[m.id()]
                 if rl is None:
                     evrima(m, "xoris_rolo", f"{pigi}: μένει ως έχει")
                     continue
                 pigi_rolon.add(pigi)
                 if not pigi.startswith("ObjectType"):
                     evrima(m, "rolos_apo_name", f"εφεδρικά: ρόλος {rl} από {pigi}")
-                ot = _objecttype(m, rl, r)
+                # φυλλαράκι κάτω από τον κόμβο: ο ρόλος κουρτίνα είναι του κόμβου (#428)
+                ot = fyllo_objecttype if komvos is not None and rl == "kourtina" else _objecttype(m, rl, r)
                 if ot is None:
                     evrima(m, "xoris_objecttype", f"ρόλος {rl}: κανένα ObjectType του πίνακα στο Name· δεν γράφτηκε")
                     continue
@@ -181,6 +254,7 @@ def efarmose(
                     "goneas": {"gid": g.GlobalId, "klasi": g.is_a(), "onoma": g.Name},
                     "kommati": i,
                     "meri": [m.GlobalId for m in meri],
+                    "kourtina": None if komvos is None else {"gid": komvos.GlobalId, "fylla": len(fylla)},
                     "pigi_rolon": sorted(pigi_rolon),
                 }
             )
@@ -199,11 +273,16 @@ def efarmose(
             "objecttype": dict(r.objecttype),
             "typos": typos,
             "onoma": onoma,
+            "typos_skiasis": typos_skiasis,
+            "mixaniko": mixaniko,
+            "onoma_kourtinas": onoma_kourtinas,
+            "fyllo_objecttype": fyllo_objecttype,
         },
         "synopsi": {
             "nea_rola": len(rola),
             "meri": sum(len(x["meri"]) for x in rola),
             "idi_domimena": idi,
+            "kombi_kourtinas": sum(x["kourtina"] is not None for x in rola),
             "evrimata": len(evrimata),
         },
         "rola": rola,

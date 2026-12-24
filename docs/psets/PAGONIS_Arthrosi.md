@@ -57,6 +57,7 @@ n· τα `AxisLocation` / `AxisDirection` έχουν 3·n αριθμούς, αν
 - **Έλεγχος IDS:** `ids/ARTHROSEIS.ids`. Κάθε ανοιγόμενο φύλλο έχει OperationType ή `PAGONIS_Arthrosi` (A01–A05), και
   όπου υπάρχει `PAGONIS_Arthrosi` είναι πλήρες (A06)· κάθε ανελκυστήρας έχει PRISMATIC με άξονα και `Stops` (A07). Το IDS 1.0 δεν έχει «ή» ανάμεσα σε απαιτήσεις, γι' αυτό ο κανόνας
   μοιράζεται ανά φορέα. Ο τρόπος λειτουργίας ανά φύλλο παραθύρου (IfcWindowPanelProperties) δεν ελέγχεται από το IDS 1.0·
-  τον ελέγχει το τεστ της `glb-arthroseis`.
+  τον ελέγχει το τεστ της `glb-arthroseis`. Για τα ρολά: `ids/ROLA.ids` (#428): η άρθρωση ROLL στην κουρτίνα, ποτέ
+  στο κουτί, στους οδηγούς ή στον άξονα.
 - **Ανάγνωση στο 3D:** `public/v3/arthroseis.js` του pagonis-elegxoi· οι στάσεις του ανελκυστήρα από το
   `public/v3/anelkystiras.js` (`staseisApoArth`).

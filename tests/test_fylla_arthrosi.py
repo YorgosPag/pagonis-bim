@@ -9,7 +9,9 @@ from typing import Any
 
 import ifcopenshell
 import ifcopenshell.api.geometry
+import ifcopenshell.api.project
 import ifcopenshell.api.pset
+import ifcopenshell.api.unit
 import ifcopenshell.util.element as uel
 import numpy as np
 import pytest
@@ -193,3 +195,71 @@ def test_cli(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     an = json.loads(arxeio_anaforas(tmp_path / "e.ifc").read_text(encoding="utf-8"))
     assert an["rythmiseis"]["moires_portas"] == 100.0
     assert main(["fylla-arthrosi", str(src), str(tmp_path / "e.ifc")]) == 2
+
+
+def _monofylli(tmp_path: Path, tropos: str, *, onoma: str = "d.ifc", radian: bool = False) -> Path:
+    """Μία μονόφυλλη πόρτα με `OperationType` = `tropos`· αν `radian`, PLANEANGLEUNIT RADIAN στο έργο."""
+    m = Mont()
+    if radian:
+        rad = ifcopenshell.api.unit.add_si_unit(m.f, unit_type="PLANEANGLEUNIT")
+        ifcopenshell.api.unit.assign_unit(m.f, units=[rad])
+    p = m.stoixeio("IfcDoor", "ΠΟΡΤΑ", [(0.96, 0, 0, 2.04, 0.2, 2.1)])
+    p.OperationType = tropos
+    m.stoixeio("IfcMember", "ΑΝΟΙΓΟΜΕΝΟ_ΦΥΛΛΟ", [(1.0, 0.05, 0, 2.0, 0.15, 2.1)], gonios=p)
+    return m.grapse(tmp_path / onoma)
+
+
+@pytest.mark.parametrize(
+    ("tropos", "x"),
+    [("DOUBLE_SWING_LEFT", 1.0), ("DOUBLE_SWING_RIGHT", 2.0)],
+)
+def test_double_swing_dyo_arthroseis(tmp_path: Path, tropos: str, x: float) -> None:
+    """Διπλής κατεύθυνσης: δύο αρθρώσεις στον ίδιο άξονα, μία προς +Y [0, 90] και μία προς −Y [−90, 0] (#431)·
+    μία με [−90, 90] θα έδειχνε το φύλλο ανοιχτό και θα σκέπαζε μετάλλαξη «ίδιο πρόσημο και στις δύο»."""
+    (fy,) = _fylla(efarmose(_monofylli(tmp_path, tropos), tmp_path / "e.ifc")).values()
+    a = fy["arthroseis"]
+    assert len(a) == 2
+    assert {tuple(x_["simeio"]) for x_ in a} == {(x, 0.1, 0.0)}
+    assert sorted(x_["moires"] for x_ in a) == [[-90.0, 0.0], [0.0, 90.0]]
+    # στο 3D: δύο REVOLUTE στο ίδιο κομμάτι, με αντίθετα όρια
+    d = arthroseis_ifc(ifcopenshell.open(str(tmp_path / "e.ifc")))
+    (arth,) = [v["arth"] for v in d.values() if v.get("arth")]
+    assert [j["JointType"] for j in arth] == ["REVOLUTE", "REVOLUTE"]
+    assert sorted((j["LowerLimit"], j["UpperLimit"]) for j in arth) == [(-90.0, 0.0), (0.0, 90.0)]
+
+
+def test_monada_gonias_radian(tmp_path: Path) -> None:
+    """PLANEANGLEUNIT RADIAN: στο Pset γράφεται π/2 και το `glb-arthroseis` το διαβάζει ξανά ως 90°."""
+    efarmose(_monofylli(tmp_path, "SINGLE_SWING_LEFT", radian=True), tmp_path / "e.ifc")
+    f = ifcopenshell.open(str(tmp_path / "e.ifc"))
+    fyllo: Any = next(m for m in f.by_type("IfcMember") if m.Name == "ΑΝΟΙΓΟΜΕΝΟ_ΦΥΛΛΟ")
+    ps = uel.get_psets(fyllo)["PAGONIS_Arthrosi"]
+    pano = ps["UpperLimit"][0] if isinstance(ps["UpperLimit"], (list, tuple)) else ps["UpperLimit"]
+    assert pano == pytest.approx(np.pi / 2)
+    (arth,) = [v["arth"] for v in arthroseis_ifc(f).values() if v.get("arth")]
+    assert (arth[0]["LowerLimit"], arth[0]["UpperLimit"]) == pytest.approx((0.0, 90.0))
+
+
+def test_idempotes_dyo_ektelesis(tmp_path: Path) -> None:
+    """Δεύτερη εκτέλεση στην έξοδο της πρώτης: κανένα νέο Pset, ένα μόνο PAGONIS_Arthrosi ανά φύλλο."""
+    efarmose(_ergo(tmp_path), tmp_path / "a.ifc")
+    b = efarmose(tmp_path / "a.ifc", tmp_path / "b.ifc")
+    assert b.anafora["synopsi"]["me_arthrosi"] == 0
+    f = ifcopenshell.open(str(tmp_path / "b.ifc"))
+    for m in f.by_type("IfcMember"):
+        plithos = sum(
+            1
+            for r in m.IsDefinedBy
+            if r.is_a("IfcRelDefinesByProperties") and r.RelatingPropertyDefinition.Name == "PAGONIS_Arthrosi"
+        )
+        assert plithos <= 1, m.Name
+
+
+def test_ifc4(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Αρχείο IFC4 (όχι 4.3): οι κοινοί τρόποι δουλεύουν ίδια· τα DOUBLE_PANEL_* υπάρχουν μόνο στο 4.3."""
+    arxiki = ifcopenshell.api.project.create_file
+    monkeypatch.setattr(ifcopenshell.api.project, "create_file", lambda version="IFC4": arxiki(version="IFC4"))
+    src = _monofylli(tmp_path, "SINGLE_SWING_LEFT")
+    assert ifcopenshell.open(str(src)).schema == "IFC4"
+    (fy,) = _fylla(efarmose(src, tmp_path / "e.ifc")).values()
+    assert fy["arthroseis"][0]["moires"] == [0.0, 90.0]

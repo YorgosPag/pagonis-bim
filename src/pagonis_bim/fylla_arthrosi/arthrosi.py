@@ -1,7 +1,7 @@
 # mypy: disallow-untyped-calls=False
 """ΚΙΝ-01-Β (#427): άξονας άρθρωσης κάθε ανοιγόμενου φύλλου στο `PAGONIS_Arthrosi`, σε ΝΕΟ IFC (Κ-099).
 
-Πηγή μόνο το IFC, όπως ορίζει το IFC 4.3 για το κούφωμα (όχι βοηθητική γεωμετρία μεντεσέδων):
+Πηγή μόνο το IFC, όπως ορίζει το IFC 4.3 (ISO 16739-1:2024) για το κούφωμα (όχι βοηθητική γεωμετρία μεντεσέδων):
 * πλαίσιο = ObjectPlacement του IfcDoor / IfcWindow: x κατά το πλάτος, +Y η φορά ανοίγματος, z πάνω·
 * τρόπος λειτουργίας: πόρτα → `OperationType` (IfcDoorTypeOperationEnum) του στοιχείου ή του τύπου· παράθυρο →
   `Pset_WindowPanelProperties.OperationType` του φύλλου ή των IfcPlate (τζαμιών) μέσα στην έκτασή του, αλλιώς, σε
@@ -24,10 +24,9 @@ docs/psets/PAGONIS_Arthrosi.md).
 
 from __future__ import annotations
 
-import json
 import re
 import uuid
-from dataclasses import asdict, dataclass, field, fields
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -37,13 +36,13 @@ import ifcopenshell.util.placement as upl
 import ifcopenshell.util.unit as uun
 import numpy as np
 
+from .. import arthrosi_koina as ak
 from ..glb_arthroseis.arthroseis import FYLLO, PSET, _goneas_koufoma, _kanoniko, _leitourgies, moires_ana_monada
-from ..ifc_koina import guid_apo, sha256_arxeiou
+from ..ifc_koina import sha256_arxeiou
 from ..plegma import plegmata
 from ..toixoi.xorismos import Apotelesma
 
 PROSARMOGEAS = "pagonis_bim.fylla_arthrosi 1.0"
-_APAGOREYMENOS_FAKELOS = "public"
 _NS = uuid.UUID("2e7f4b19-8c35-4d6a-a1f0-0427c0de0427")  # ΚΙΝ-01-Β: χώρος ονομάτων για τα GlobalId
 
 # Τρόπος λειτουργίας → [(θέση άξονα, είδος μοιρών, πρόσημο, Mode)]· ίδιος πίνακας με το PROTYPA_POREIAS
@@ -54,6 +53,7 @@ PINAKAS: dict[str, list[tuple[str, str, int, str]]] = {
     "SINGLE_SWING_RIGHT": [("x1", "portas", 1, _A)],
     "DOUBLE_SWING_LEFT": [("x0", "portas", 1, _A), ("x0", "portas", -1, _A)],
     "DOUBLE_SWING_RIGHT": [("x1", "portas", 1, _A), ("x1", "portas", -1, _A)],
+    # DOUBLE_PANEL_*: μόνο στο IFC 4.3 (όχι στο IFC4)
     "DOUBLE_PANEL_SINGLE_SWING": [("x0", "portas", 1, _A), ("x1", "portas", 1, _A)],
     "DOUBLE_PANEL_DOUBLE_SWING": [("x0", "portas", 1, _A), ("x1", "portas", 1, _A)],
     "DOUBLE_PANEL_SINGLE_SWING_OPPOSITE_LEFT": [("x0", "portas", 1, _A), ("x1", "portas", -1, _A)],
@@ -117,37 +117,14 @@ class Rythmiseis:
 
 def fortose_rythmiseis(p: Path | None, **allages: Any) -> Rythmiseis:
     """Προεπιλογές ← αρχείο ρυθμίσεων (JSON, προαιρετικό) ← ορίσματα CLI (όσα δεν είναι None)."""
-    d: dict[str, Any] = {}
-    if p is not None:
-        d = dict(json.loads(Path(p).read_text(encoding="utf-8")))
-        agnosta = set(d) - {f.name for f in fields(Rythmiseis)}
-        if agnosta:
-            raise ValueError(f"άγνωστα κλειδιά στις ρυθμίσεις: {sorted(agnosta)}")
-    d.update({k: v for k, v in allages.items() if v is not None})
-    r = Rythmiseis(**d)
+    r = Rythmiseis(**ak.dedomena_rythmiseon(p, Rythmiseis, allages))
     r.elegxos()
     return r
 
 
 def arxeio_anaforas(exodos: Path) -> Path:
     """Η αναφορά γράφεται δίπλα στο νέο IFC: `<όνομα>.fylla_arthrosi.json`."""
-    return exodos.with_name(exodos.name + ".fylla_arthrosi.json")
-
-
-def _elegxos_exodou(eisodos: Path, exodos: Path, antikatastasi: bool) -> None:
-    pliris = exodos.resolve()
-    if any(meros.lower() == _APAGOREYMENOS_FAKELOS for meros in pliris.parts):
-        raise ValueError(f"η έξοδος δεν γράφεται κάτω από «{_APAGOREYMENOS_FAKELOS}»: {pliris}")
-    if eisodos.resolve() == pliris or (exodos.exists() and eisodos.samefile(exodos)):
-        raise ValueError("η έξοδος πρέπει να είναι νέο αρχείο: το IFC εισόδου μόνο διαβάζεται")
-    if not antikatastasi:
-        for p in (exodos, arxeio_anaforas(exodos)):
-            if p.exists():
-                raise ValueError(f"υπάρχει ήδη: {p} (για αντικατάσταση: --force)")
-
-
-def _guid(vasi: str, kleidi: str) -> str:
-    return guid_apo(_NS, vasi, kleidi)
+    return ak.arxeio_anaforas(exodos, "fylla_arthrosi")
 
 
 def _pinakas_si(e: Any, kl: float) -> np.ndarray[Any, Any]:
@@ -190,31 +167,25 @@ def _ektasi(e: Any, v: np.ndarray[Any, Any], inv_par: np.ndarray[Any, Any]) -> _
 def _arthroseis_fyllou(
     fy: _Fyllo, eggrafes: list[tuple[str, str, int, str]], r: Rythmiseis
 ) -> list[tuple[np.ndarray[Any, Any], np.ndarray[Any, Any], float, float, str]]:
-    """(σημείο, διεύθυνση) στο τοπικό του κουφώματος (μέτρα), κάτω / άνω όριο σε μοίρες, Mode· οι εγγραφές με ίδια
-    θέση άξονα (διπλής κατεύθυνσης) γίνονται μία άρθρωση με όρια και προς τις δύο πλευρές."""
-    omades: dict[str, list[tuple[float, str]]] = {}
-    for mesa, eidos, pros, mode in eggrafes:
-        omades.setdefault(mesa, []).append((r.moires(eidos) * pros * _PROSIMO[mesa], mode))
+    """(σημείο, διεύθυνση) στο τοπικό του κουφώματος (μέτρα), κάτω / άνω όριο σε μοίρες, Mode· μία άρθρωση ανά
+    εγγραφή. Διπλής κατεύθυνσης (DOUBLE_SWING_*): δύο αρθρώσεις στον ίδιο άξονα, [0, +θ] και [−θ, 0], όπως το
+    `PROTYPA_POREIAS` της σελίδας (μία με [−θ, +θ] θα έδειχνε το φύλλο ανοιχτό, #431)."""
     res = []
-    for mesa, times in omades.items():
+    for mesa, eidos, pros, mode in eggrafes:
+        gonia = r.moires(eidos) * pros * _PROSIMO[mesa]
         x = {"x0": fy.xmin, "x1": fy.xmax}.get(mesa, (fy.xmin + fy.xmax) / 2)
         z = {"z0": fy.zmin, "z1": fy.zmax}.get(mesa, (fy.zmin + fy.zmax) / 2)
         if mesa.startswith("x"):
             simeio, kat = np.array([x, fy.ymesi, fy.zmin]), np.array([0.0, 0.0, 1.0])
         else:
             simeio, kat = np.array([fy.xmin, fy.ymesi, z]), np.array([1.0, 0.0, 0.0])
-        gonies = [g for g, _ in times]
-        res.append((simeio, kat, min(0.0, *gonies), max(0.0, *gonies), times[0][1]))
+        res.append((simeio, kat, min(0.0, gonia), max(0.0, gonia), mode))
     return res
-
-
-def _mia(f: Any, onoma: str, v: Any, tp: str) -> Any:
-    return f.create_entity("IfcPropertySingleValue", Name=onoma, NominalValue=f.create_entity(tp, v))
 
 
 def _lista(f: Any, onoma: str, v: list[Any], tp: str) -> Any:
     if len(v) == 1:
-        return _mia(f, onoma, v[0], tp)
+        return ak.mia(f, onoma, v[0], tp)
     return f.create_entity("IfcPropertyListValue", Name=onoma, ListValues=[f.create_entity(tp, x) for x in v])
 
 
@@ -233,17 +204,11 @@ def _grapse_pset(f: Any, fyllo: Any, goneas: Any, arth: list[dict[str, Any]], r:
         _triades(f, "AxisDirection", [a["kat"] for a in arth]),
         _lista(f, "LowerLimit", [a["kato"] for a in arth], "IfcPlaneAngleMeasure"),
         _lista(f, "UpperLimit", [a["pano"] for a in arth], "IfcPlaneAngleMeasure"),
-        _mia(f, "DefaultValue", float(r.proepilogi), "IfcNormalisedRatioMeasure"),
+        ak.mia(f, "DefaultValue", float(r.proepilogi), "IfcNormalisedRatioMeasure"),
         _lista(f, "Mode", [a["mode"] for a in arth], "IfcLabel"),
-        _mia(f, "ParentGlobalId", goneas.GlobalId, "IfcIdentifier"),
+        ak.mia(f, "ParentGlobalId", goneas.GlobalId, "IfcIdentifier"),
     ]
-    pset = f.create_entity("IfcPropertySet", GlobalId=_guid(fyllo.GlobalId, "pset"), Name=PSET, HasProperties=idiotites)
-    f.create_entity(
-        "IfcRelDefinesByProperties",
-        GlobalId=_guid(fyllo.GlobalId, "rel"),
-        RelatedObjects=[fyllo],
-        RelatingPropertyDefinition=pset,
-    )
+    ak.grapse_arthrosi(f, _NS, fyllo, idiotites)
 
 
 def _ana_fyllo(
@@ -294,7 +259,7 @@ def efarmose(eisodos: Path, exodos: Path, r: Rythmiseis | None = None, *, antika
     r = r or Rythmiseis()
     r.elegxos()
     eisodos, exodos = Path(eisodos), Path(exodos)
-    _elegxos_exodou(eisodos, exodos, antikatastasi)
+    ak.elegxos_exodou(eisodos, exodos, arxeio_anaforas(exodos), antikatastasi)
     f = ifcopenshell.open(str(eisodos))
     kl = float(uun.calculate_unit_scale(f))  # μονάδα μήκους του αρχείου → μέτρα
     g = moires_ana_monada(f)  # μονάδα γωνίας του έργου → μοίρες

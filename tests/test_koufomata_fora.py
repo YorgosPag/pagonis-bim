@@ -115,8 +115,17 @@ def test_mpalkonoporta_hdh_mesa(tmp_path: Path) -> None:
     f = ifcopenshell.open(str(tmp_path / "n.ifc"))
     tz = {e.Name: e for e in f.by_type("IfcPlate")}
     ps = uel.get_psets(tz["ΤΖΑΜΙ_1"])["Pset_DoorPanelProperties"]
-    assert ps["PanelOperation"] == "SWINGING" and ps["PanelPosition"] == "LEFT"
+    assert ps["PanelOperation"] == ["SWINGING"] and ps["PanelPosition"] == ["LEFT"]  # απαρίθμηση ⇒ λίστα
     assert 0.4 < ps["PanelWidth"] < 0.6
+    # P_ENUMERATEDVALUE στο πρότυπο IFC 4.3 ⇒ IfcPropertyEnumeratedValue (PSE001), GlobalId σταθερό (uuid5)
+    pset = f.by_id(ps["id"])
+    tropos = {x.Name: x for x in pset.HasProperties}
+    assert tropos["PanelOperation"].is_a("IfcPropertyEnumeratedValue")
+    assert tropos["PanelPosition"].is_a("IfcPropertyEnumeratedValue")
+    assert tropos["PanelWidth"].is_a("IfcPropertySingleValue")
+    efarmose(ifc, tmp_path / "n2.ifc")
+    f2 = ifcopenshell.open(str(tmp_path / "n2.ifc"))
+    assert f2.by_guid(pset.GlobalId).Name == "Pset_DoorPanelProperties"
     _idio_ston_kosmo(ifc, tmp_path / "n.ifc")
 
 
@@ -167,7 +176,7 @@ def test_esoteriki_porta_kai_parathyro(tmp_path: Path) -> None:
     par = f.by_type("IfcWindow")[0]
     assert par.PartitioningType == "SINGLE_PANEL"
     ps = uel.get_psets(par)["Pset_WindowPanelProperties"]
-    assert ps == {**ps, "OperationType": "BOTTOMHUNG", "PanelPosition": "MIDDLE"}
+    assert ps == {**ps, "OperationType": ["BOTTOMHUNG"], "PanelPosition": ["MIDDLE"]}
     # το IDS ARTHROSEIS: A01 (OperationType πόρτας) και A02 (PartitioningType παραθύρου) περνούν
     r = elegxos(tmp_path / "n.ifc", IDS)
     apot = {x["onoma"][:3]: x["apotyxies"] for x in r.dedomena["prodiagrafes"]}
@@ -252,3 +261,42 @@ def test_entoli(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     assert an["rythmiseis"]["exaireseis"] == {"X": "exo"}
     assert main(["koufomata-fora", str(ifc), str(exodos)]) == 2
     assert "υπάρχει ήδη" in capsys.readouterr().err
+
+
+def test_stripsimo_2d_anaparastasi(tmp_path: Path) -> None:
+    """Κάτοψη (Plan / Curve2D): τελεστής 2D στο IfcMappedItem, όχι 3D."""
+    ifc = _ergo(tmp_path, mesa_pros=-1, xeroulia=-1)
+    f = ifcopenshell.open(str(ifc))
+    e = next(x for x in f.by_type("IfcDoor") if x.Name == "ΜΠΑΛΚΟΝΟΠΟΡΤΑ")
+    plan = next((c for c in f.by_type("IfcGeometricRepresentationContext") if c.ContextType == "Plan"), None)
+    if plan is None:
+        plan = f.create_entity(
+            "IfcGeometricRepresentationContext",
+            ContextType="Plan",
+            CoordinateSpaceDimension=2,
+            Precision=1e-5,
+            WorldCoordinateSystem=f.create_entity(
+                "IfcAxis2Placement2D", Location=f.create_entity("IfcCartesianPoint", (0.0, 0.0))
+            ),
+        )
+    grammi = f.create_entity(
+        "IfcPolyline",
+        Points=[f.create_entity("IfcCartesianPoint", (0.0, 0.0)), f.create_entity("IfcCartesianPoint", (1.0, 0.0))],
+    )
+    rep2d = f.create_entity(
+        "IfcShapeRepresentation",
+        ContextOfItems=plan,
+        RepresentationIdentifier="FootPrint",
+        RepresentationType="Curve2D",
+        Items=[grammi],
+    )
+    e.Representation.Representations = [*e.Representation.Representations, rep2d]
+    f.write(str(ifc))
+    ap = efarmose(ifc, tmp_path / "n.ifc")
+    assert _ana_onoma(ap)["ΜΠΑΛΚΟΝΟΠΟΡΤΑ"]["strofi"] is True
+    n = ifcopenshell.open(str(tmp_path / "n.ifc"))
+    d = next(x for x in n.by_type("IfcDoor") if x.Name == "ΜΠΑΛΚΟΝΟΠΟΡΤΑ")
+    telestes = {r.RepresentationIdentifier: r.Items[0].MappingTarget for r in d.Representation.Representations}
+    assert telestes["FootPrint"].is_a("IfcCartesianTransformationOperator2D")
+    assert len(telestes["FootPrint"].LocalOrigin.Coordinates) == 2
+    assert telestes["Body"].is_a("IfcCartesianTransformationOperator3D")

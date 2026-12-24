@@ -38,6 +38,7 @@ from pathlib import Path
 from typing import Any
 
 import ifcopenshell
+import ifcopenshell.api.pset
 import ifcopenshell.util.element as uel
 import ifcopenshell.util.placement as upl
 import ifcopenshell.util.unit as uun
@@ -205,34 +206,64 @@ def _a2p(f: Any, m: np.ndarray[Any, Any]) -> Any:
     )
 
 
-def _stripse(f: Any, e: Any, t: np.ndarray[Any, Any]) -> None:
-    """Πλαίσιο → πλαίσιο·T, γεωμετρία → T·p (IfcMappedItem), παιδιά → T·L: τίποτα δεν κινείται στον κόσμο."""
+# 2D αναπαραστάσεις (κάτοψη): τελεστής 2D, όχι 3D (IFC 4.3 IfcMappedItem: ίδια διάσταση με το περιεχόμενο)
+_TYPOI_2D = {"Curve2D", "Annotation2D"}
+
+
+def _einai_2d(rep: Any) -> bool:
+    ctx = rep.ContextOfItems
+    return rep.RepresentationType in _TYPOI_2D or (ctx is not None and ctx.ContextType == "Plan")
+
+
+def _stripse(f: Any, e: Any, t: np.ndarray[Any, Any]) -> list[dict[str, Any]]:
+    """Πλαίσιο → πλαίσιο·T, γεωμετρία → T·p (IfcMappedItem), παιδιά → T·L: τίποτα δεν κινείται στον κόσμο.
+    Οι 2D αναπαραστάσεις παίρνουν τελεστή 2D. Επιστρέφει όσα δεν άλλαξαν, με λόγο (παιδιά χωρίς IfcLocalPlacement)."""
     lp = e.ObjectPlacement
     a = upl.get_axis2placement(lp.RelativePlacement)
     lp.RelativePlacement = _a2p(f, a @ t)
+    paraleipseis: list[dict[str, Any]] = []
     for p in list(lp.ReferencedByPlacements or []):
         if p.is_a("IfcLocalPlacement"):
             p.RelativePlacement = _a2p(f, t @ upl.get_axis2placement(p.RelativePlacement))
+        else:
+            for x in p.PlacesObject or []:
+                paraleipseis.append(
+                    {"gid": x.GlobalId, "logos": f"παιδί με {p.is_a()} αντί για IfcLocalPlacement: δεν στράφηκε"}
+                )
     pds = e.Representation
     if pds is None:
-        return
+        return paraleipseis
 
     def kat(*v: float) -> Any:
         return f.create_entity("IfcDirection", DirectionRatios=list(v))
 
     nea = []
     for rep in pds.Representations or []:
-        telestis = f.create_entity(
-            "IfcCartesianTransformationOperator3D",
-            Axis1=kat(-1.0, 0.0, 0.0),
-            Axis2=kat(0.0, -1.0, 0.0),
-            LocalOrigin=f.create_entity("IfcCartesianPoint", Coordinates=[float(t[0, 3]), float(t[1, 3]), 0.0]),
-            Scale=1.0,
-            Axis3=kat(0.0, 0.0, 1.0),
-        )
+        arxi = [float(t[0, 3]), float(t[1, 3])]
+        if _einai_2d(rep):
+            telestis = f.create_entity(
+                "IfcCartesianTransformationOperator2D",
+                Axis1=kat(-1.0, 0.0),
+                Axis2=kat(0.0, -1.0),
+                LocalOrigin=f.create_entity("IfcCartesianPoint", Coordinates=arxi),
+                Scale=1.0,
+            )
+            proel = f.create_entity(
+                "IfcAxis2Placement2D", Location=f.create_entity("IfcCartesianPoint", Coordinates=[0.0, 0.0])
+            )
+        else:
+            telestis = f.create_entity(
+                "IfcCartesianTransformationOperator3D",
+                Axis1=kat(-1.0, 0.0, 0.0),
+                Axis2=kat(0.0, -1.0, 0.0),
+                LocalOrigin=f.create_entity("IfcCartesianPoint", Coordinates=[*arxi, 0.0]),
+                Scale=1.0,
+                Axis3=kat(0.0, 0.0, 1.0),
+            )
+            proel = _a2p(f, np.eye(4))
         xartis = f.create_entity(
             "IfcRepresentationMap",
-            MappingOrigin=_a2p(f, np.eye(4)),
+            MappingOrigin=proel,
             MappedRepresentation=rep,
         )
         nea.append(
@@ -248,6 +279,7 @@ def _stripse(f: Any, e: Any, t: np.ndarray[Any, Any]) -> None:
         e.Representation = f.create_entity("IfcProductDefinitionShape", Representations=nea)
     else:
         pds.Representations = nea
+    return paraleipseis
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -255,20 +287,15 @@ def _stripse(f: Any, e: Any, t: np.ndarray[Any, Any]) -> None:
 # ---------------------------------------------------------------------------------------------------------------
 
 
-def _mia(f: Any, onoma: str, v: Any, tp: str) -> Any:
-    return f.create_entity("IfcPropertySingleValue", Name=onoma, NominalValue=f.create_entity(tp, v))
-
-
-def _grapse_pset(f: Any, stoxos: Any, onoma: str, idiotites: list[Any]) -> None:
-    pset = f.create_entity(
-        "IfcPropertySet", GlobalId=_guid(stoxos.GlobalId, onoma), Name=onoma, HasProperties=idiotites
-    )
-    f.create_entity(
-        "IfcRelDefinesByProperties",
-        GlobalId=_guid(stoxos.GlobalId, onoma + "/rel"),
-        RelatedObjects=[stoxos],
-        RelatingPropertyDefinition=pset,
-    )
+def _grapse_pset(f: Any, stoxos: Any, onoma: str, idiotites: dict[str, Any]) -> None:
+    """Με το `pset.edit_pset`, που ακολουθεί το πρότυπο του IFC 4.3: PanelOperation / PanelPosition / OperationType
+    είναι P_ENUMERATEDVALUE ⇒ IfcPropertyEnumeratedValue (έλεγχος PSE001 του buildingSMART)· το `edit_pset` το φτιάχνει
+    μόνο όταν η τιμή δίνεται ως λίστα. GlobalId uuid5."""
+    pset = ifcopenshell.api.pset.add_pset(f, product=stoxos, name=onoma)
+    ifcopenshell.api.pset.edit_pset(f, pset=pset, properties=idiotites)
+    pset.GlobalId = _guid(stoxos.GlobalId, onoma)
+    for rel in pset.DefinesOccurrence or ():
+        rel.GlobalId = _guid(stoxos.GlobalId, onoma + "/rel")
 
 
 def _theseis(kentra: list[float]) -> list[str]:
@@ -408,7 +435,8 @@ def efarmose(eisodos: Path, exodos: Path, r: Rythmiseis | None = None, *, antika
             topika = (np.linalg.inv(m_si) @ np.c_[kor, np.ones(len(kor))].T).T
             ox = (float(topika[:, 0].min()) + float(topika[:, 0].max())) / kl
             oy = (float(topika[:, 1].min()) + float(topika[:, 1].max())) / kl
-            _stripse(f, e, _strofi(ox, oy))
+            if para_ := _stripse(f, e, _strofi(ox, oy)):
+                g["paraleipseis"] = para_
         g["strofi"] = bool(strofi)
 
         k2 = replace(k, fylla=[replace(x, pleura=s) if not x.stathero else x for x in k.fylla])
@@ -492,14 +520,15 @@ def _pset_fyllon(
         for st in stoxoi:
             if onoma in uel.get_psets(st, psets_only=True):
                 continue
-            idiotites = [_mia(f, "PanelPosition", thesi, "IfcLabel")]
+            idiotites: dict[str, Any] = {}
             if porta:
-                idiotites.insert(0, _mia(f, "PanelOperation", leit, "IfcLabel"))
+                idiotites["PanelOperation"] = [leit]
+                idiotites["PanelPosition"] = [thesi]
                 if k.katharo > 0:
-                    w = min(1.0, max(0.0, x.platos / k.katharo))
-                    idiotites.append(_mia(f, "PanelWidth", round(w, 6), "IfcNormalisedRatioMeasure"))
+                    idiotites["PanelWidth"] = round(min(1.0, max(0.0, x.platos / k.katharo)), 6)
             else:
-                idiotites.insert(0, _mia(f, "OperationType", leit, "IfcLabel"))
+                idiotites["OperationType"] = [leit]
+                idiotites["PanelPosition"] = [thesi]
             _grapse_pset(f, st, onoma, idiotites)
         gr["stoxoi"] = [st.GlobalId for st in stoxoi]
     return res

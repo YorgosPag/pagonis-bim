@@ -229,6 +229,9 @@ def ftiaxe(fr: Freatio, t: Typos, par: dict[str, Any]) -> Apotelesma:
     for m in (*meri, *ragez):  # ένα-ένα: η assign_object με λίστα περνά από set (τυχαία σειρά)
         ifcopenshell.api.aggregate.assign_object(f, products=[m], relating_object=lift)
     ifcopenshell.api.spatial.assign_container(f, products=[lift], relating_structure=orofoi[fr.staseis[0].orofos])
+    for o in orofoi.values():  # οι υπόλοιποι όροφοι: αναφορά (ο ανελκυστήρας τους εξυπηρετεί)
+        if o is not orofoi[fr.staseis[0].orofos]:
+            ifcopenshell.api.spatial.reference_structure(f, products=[lift], relating_structure=o)
     _pset(f, typ, "Pset_ManufacturerTypeInformation", {"Manufacturer": t.kataskevastis, "ModelLabel": t.oikogeneia})
     xoris = {  # ό,τι δεν μετρήθηκε δεν γράφεται (ποτέ 0)· το εύρημα το λέει ήδη η επιλογή
         "EN81_70_Typos": t.en81_70,

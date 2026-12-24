@@ -364,3 +364,22 @@ def test_thalamos_xoris_metrisi_den_grafei_miden_kai_evrimata_xoritikotitas() ->
     par2 = dict(par, reil_vathos_mm=500)
     r2 = ftiaxe_thalamo(fr, t, par2)
     assert any("ράγα" in e for e in r2.evrimata)
+
+
+def test_thalamos_porta_den_xorei_kai_anafores_orofon() -> None:
+    from pagonis_bim.anelkystiras.thalamos import ftiaxe as ftiaxe_thalamo
+
+    t = typoi(fortose(), 1.0, 2300)[0]
+    par = {k: v for k, v in parametroi().items() if k != "en81_70_typoi"}
+    par["ypsos_thalamou_mm"] = 2300
+    par["thalamos_pachos_toichou_mm"] = 300  # τα πλάγια τοιχώματα τρώνε το μέτωπο
+    fr = _freatio(
+        W_mm=float(t.freatio_w),
+        D_mm=float(t.freatio_d),
+        staseis=[Stasi("00", 0.0, "Π", 1000.0), Stasi("01", 3000.0, "Π", 1000.0), Stasi("02", 6000.0, "Π", 1000.0)],
+    )
+    r = ftiaxe_thalamo(fr, t, par)
+    assert any("πόρτα" in e and "δεν χωρά" in e for e in r.evrimata)
+    (lift,) = r.ifc.by_type("IfcTransportElement")
+    refs = [x for x in r.ifc.by_type("IfcRelReferencedInSpatialStructure") if lift in x.RelatedElements]
+    assert {x.RelatingStructure.Name for x in refs} == {"01", "02"}

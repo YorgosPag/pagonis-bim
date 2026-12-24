@@ -800,7 +800,7 @@ def ahx(q: Any, Gu: Any, line: Any, sthq: Any = None, cols: Any = None) -> Any:
 
 def xwris_kerajes(g: Any, e: Any = 0.005) -> Any:
     # afairei 'kerajes' mideniko platous pou afinoun oi praxeis (tomes/diafores) - allios to perigramma tou
-    # hmiypaiqriou metraei kai to mikos tous (1os A: 9,20 -> 10,01 m)
+    # hmiypaiqriou metraei kai to mikos tous (π.χ. αλλοιώνει το μήκος του περιγράμματος)
     if g is None or g.is_empty:
         return g
     try:

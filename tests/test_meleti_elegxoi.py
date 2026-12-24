@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 import zipfile
 from pathlib import Path
 from typing import Any
@@ -352,6 +353,40 @@ def test_ragua_tetragwno_se_gwnia(p: list[list[float]]) -> None:
     e = {"n": "ΝΤΟΥΛΑΠΑ_ΣΥΡΟΜΕΝΗ", "xwros": "Σ", "p": p, "y0": 0, "y1": 240}
     (r,) = elegxoi.elegxe(_d(stenos, [e])).ragues
     assert r["phi"] == 90.0 and {q[0] for q in r["fr"]} == {100.0}
+
+
+def test_ragua_xwros_pi_isovathmia_me_to_centroid() -> None:
+    """#461: χώρος σχήματος Π (το κέντρο του έξω από το κενό)· τετράγωνο στη γωνία (0, 0) ⇒ ίσα μήκη, μπροστά η ακμή
+    πιο κοντά στο centroid του χώρου (300, 136): x = 100, όχι y = 100."""
+    pi = {
+        "id": "P",
+        "name": "ΔΙΑΔΡΟΜΟΣ",
+        "katigoria": "ΔΙΑΔΡΟΜΟΣ",
+        "p": [[0, 0], [600, 0], [600, 300], [400, 300], [400, 100], [200, 100], [200, 300], [0, 300]],
+    }
+    (r,) = elegxoi.elegxe(_d([pi], [_kouti("ΝΤΟΥΛΑΠΑ_ΣΥΡΟΜΕΝΗ", "P", 0, 0, 100, 100, (0, 240))])).ragues
+    assert r["phi"] == 90.0 and {q[0] for q in r["fr"]} == {100.0}
+
+
+def test_ragua_strofh_30_moires_idia_mhkh_me_anoxh() -> None:
+    """#461: ντουλάπα 200×60 σε χώρο περιστραμμένο 30°: η μακριά ακμή (200) προτιμάται της στενής παρά τα σφάλματα
+    στρογγυλοποίησης (ανοχή 1e-6 στα ίσα μήκη), phi = 30."""
+    c, s = math.cos(math.radians(30)), math.sin(math.radians(30))
+
+    def rot(p: list[list[float]]) -> list[list[float]]:
+        return [[x * c - y * s, x * s + y * c] for x, y in p]
+
+    xwros = {
+        "id": "S",
+        "name": "ΔΙΑΔΡΟΜΟΣ",
+        "katigoria": "ΔΙΑΔΡΟΜΟΣ",
+        "p": rot([[0, 0], [600, 0], [600, 200], [0, 200]]),
+    }
+    e = {"n": "ΝΤΟΥΛΑΠΑ_ΣΥΡΟΜΕΝΗ", "xwros": "S", "p": rot([[0, 0], [200, 0], [200, 60], [0, 60]]), "y0": 0, "y1": 240}
+    (r,) = elegxoi.elegxe(_d([xwros], [e])).ragues
+    assert r["phi"] == 30.0
+    (a, b) = r["fr"]
+    assert math.hypot(b[0] - a[0], b[1] - a[1]) == pytest.approx(200.0, abs=0.2)
 
 
 @pytest.mark.parametrize(("keno", "phi"), [(1.0, 0.0), (1.5, 90.0)])

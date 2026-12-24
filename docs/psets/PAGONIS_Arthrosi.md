@@ -38,6 +38,8 @@ n· τα `AxisLocation` / `AxisDirection` έχουν 3·n αριθμούς, αν
 
 ## Πού διαβάζεται και πού ελέγχεται
 
+- **Εγγραφή (ρολά):** `rola-arthrosi` (`docs/entoles/rola-arthrosi.md`, #406). Γράφει `ROLL` στην κουρτίνα κάθε ρολού,
+  με γραμμή τυλίγματος την κάτω έδρα του κουτιού, σε νέο IFC.
 - **Εξαγωγή:** `glb-arthroseis` (`docs/entoles/glb-arthroseis.md`). Το σύνολο γράφεται στο πεδίο `arth` του feature, με
   `AxisLocation` / `AxisDirection` σε συντεταγμένες κόσμου του 3D (Y πάνω).
 - **Έλεγχος IDS:** `ids/ARTHROSEIS.ids`. Κάθε ανοιγόμενο φύλλο έχει OperationType ή `PAGONIS_Arthrosi` (A01–A05), και

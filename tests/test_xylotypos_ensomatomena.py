@@ -514,3 +514,15 @@ def test_steni_plaka_kathetos(tmp_path: Path) -> None:
     solinas = _kylindros(m, "IfcPipeSegment", "ΚΑΤΑΚΟΡΥΦΟΣ", (1000, 75, 2700), (1000, 75, 3100), 30)
     d = exagogi(m.grapse(tmp_path)).dedomena
     assert [x["global_id"] for x in d["dieleuseis"]] == [solinas.GlobalId]
+
+
+def test_oriziontia_sxara_psiloteri_apo_plaka(tmp_path: Path) -> None:
+    """Οριζόντια ορθογωνική σχάρα / κανάλι ψηλότερο από το πάχος της πλάκας (1000×100, ύψος 300, πλάκα 200): κόβει όλο
+    το πάχος και ο κατακόρυφος άξονάς της είναι άξονας εξώθησης ⇒ μετρά ως διέλευση (θέλει σχισμή στην πλάκα σε όλο
+    το μήκος). Καταγραφή της συμπεριφοράς, όπως γράφεται στα docs· οριζόντιος κύλινδρος δεν είναι διέλευση."""
+    m = Ifc()
+    _vasiko(m)
+    sxara = m.stoixeio("IfcCableCarrierSegment", "ΣΧΑΡΑ", (500, 950, 2750, 1500, 1050, 3050))
+    d = exagogi(m.grapse(tmp_path)).dedomena
+    assert sxara.GlobalId in [x["global_id"] for x in d["dieleuseis"]]
+    assert sxara.GlobalId not in [g["global_id"] for g in d["grammes"]]

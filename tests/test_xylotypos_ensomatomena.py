@@ -419,3 +419,78 @@ def test_elegxos_se_kommatia_idio_apotelesma(monkeypatch: pytest.MonkeyPatch) ->
     assert olokliro == [True, False]
     monkeypatch.setattr(xy, "_MEGISTA_STOIXEIA", 1)
     assert [xy._temnontai(loxos, z, 0.001) for z in zevgi] == olokliro
+
+
+def _kekklimeno_kouti(m: Ifc, klasi: str, onoma: str, miso: tuple[float, ...], moires: float) -> Any:
+    """Κουτί, κέντρο (1000, 1000, 2900), μισές διαστάσεις ``miso``, στραμμένο ``moires`` γύρω από τον X (mm)."""
+    u = np.radians(moires)
+    R = np.array([[1, 0, 0], [0, np.cos(u), -np.sin(u)], [0, np.sin(u), np.cos(u)]])
+    gonies = [(-1, -1), (1, -1), (1, 1), (-1, 1)]
+    simeia = [
+        tuple(float(x) for x in np.array([1000.0, 1000.0, 2900.0]) + R @ (np.array([a, b, c]) * miso))
+        for c in (-1, 1)
+        for a, b in gonies
+    ]
+    el = m.stoixeio(klasi, onoma, None)
+    cl = m.f.create_entity("IfcCartesianPointList3D", CoordList=simeia)
+    fs = m.f.create_entity(
+        "IfcTriangulatedFaceSet", Coordinates=cl, Closed=True, CoordIndex=[(a + 1, b + 1, c + 1) for a, b, c in _TRI]
+    )
+    sr = m.f.create_entity(
+        "IfcShapeRepresentation",
+        ContextOfItems=m.soma,
+        RepresentationIdentifier="Body",
+        RepresentationType="Tessellation",
+        Items=[fs],
+    )
+    el.Representation = m.f.create_entity("IfcProductDefinitionShape", Representations=[sr])
+    return el
+
+
+def test_dieleysi_kathetos_tis_plakas(tmp_path: Path) -> None:
+    """Μικρό 1: η γωνία και η κάλυψη μετρώνται ως προς την κάθετο της πλάκας, όχι τον Z του κόσμου."""
+    m = Ifc()
+    _kekklimeno_kouti(m, "IfcSlab", "ΚΕΚΛΙΜΕΝΗ", (1000, 1000, 100), 20.0)
+    u = np.radians(20.0)
+    n = np.array([0.0, -np.sin(u), np.cos(u)])
+    kentro = np.array([1000.0, 1000.0, 2900.0])
+    kathetos = _kylindros(m, "IfcPipeSegment", "ΚΑΘΕΤΟΣ_ΠΛΑΚΑΣ", *(tuple(kentro + s * 300 * n) for s in (-1, 1)), 20)
+    katakoryfos = _kylindros(m, "IfcPipeSegment", "ΚΑΤΑΚΟΡΥΦΟΣ_ΚΟΣΜΟΥ", (1300, 1000, 2400), (1300, 1000, 3400), 20)
+    d = exagogi(m.grapse(tmp_path)).dedomena
+    assert [x["global_id"] for x in d["dieleuseis"]] == [kathetos.GlobalId]
+    assert [g["global_id"] for g in d["grammes"] if g["eidos"] == "solinas"] == [katakoryfos.GlobalId]
+
+
+def test_axonas_isews_idiotimes(tmp_path: Path) -> None:
+    """Μικρό 2: κύλινδρος με L = r·√2 (ίσες ιδιοτιμές PCA) ⇒ ο άξονας βγαίνει από τις έδρες / ακμές, σταθερά."""
+    m = Ifc()
+    _vasiko(m)
+    r = 60.0
+    d = np.array([1.0, 1.0, 0.0]) / np.sqrt(2)
+    kentro = np.array([700.0, 700.0, 2900.0])
+    L = r * np.sqrt(2)
+    kyl = _kylindros(m, "IfcPipeSegment", "ΙΣΟΣ", tuple(kentro - d * L / 2), tuple(kentro + d * L / 2), r)
+    g = next(g for g in exagogi(m.grapse(tmp_path)).dedomena["grammes"] if g["global_id"] == kyl.GlobalId)
+    ax = g["axonas_m"]
+    assert np.subtract(ax["telos"], ax["arxi"]) == pytest.approx(d * L / 1000, abs=2e-3)
+    assert ax["diatomi"] == pytest.approx([2 * r / 1000, 2 * r / 1000], abs=2e-3)
+
+
+def test_sygkrousi_metra_mia_fora(tmp_path: Path) -> None:
+    """Μικρό 3: σωλήνας σε δύο πλάκες που κόβει ένα δοκάρι ⇒ δύο γραμμές, αλλά μία σύγκρουση στη σύνοψη."""
+    m = Ifc()
+    m.stoixeio("IfcSlab", "ΠΛΑΚΑ_1", PLAKA)
+    m.stoixeio("IfcSlab", "ΠΛΑΚΑ_2", (2000, 0, 2800, 4000, 2000, 3000))
+    diplos = m.stoixeio("IfcCableCarrierSegment", "ΔΙΠΛΟΣ", (1000, 1000, 2820, 3000, 1020, 2840))
+    m.stoixeio("IfcBeam", "Δ", (1400, 0, 2500, 1600, 2000, 3000))
+    d = exagogi(m.grapse(tmp_path)).dedomena
+    assert [g["katastasi"] for g in d["grammes"] if g["global_id"] == diplos.GlobalId] == ["sygkrousi_dokari"] * 2
+    assert d["synopsi"]["sygkrouseis"] == 1
+
+
+def test_kanonika_stroggyleysi_prin_to_prosimo() -> None:
+    """Μικρό 4: διευθύνσεις που διαφέρουν μόνο σε θόρυβο κάτω από την ανοχή ⇒ μία (πρόσημο μετά τη στρογγύλευση)."""
+    from pagonis_bim.fotistika.xylotypos import _kanonika
+
+    x = np.array([[4e-7, 1.0, 0.0], [-4e-7, 1.0, 0.0], [0.0, -1.0, 0.0]])
+    assert _kanonika(x).tolist() == [[0.0, 1.0, 0.0]]

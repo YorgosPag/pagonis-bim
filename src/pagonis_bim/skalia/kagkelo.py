@@ -27,6 +27,7 @@ from .topothetisi import Patima
 STROMA_KAGKELO = "SKALA_KAGKELO"
 PLEURES = ("aristera", "dexia")
 PLATOS_STYLOU = 0.05  # πλάτος (διάμετρος) ορθοστάτη, m· χωρίς πηγή (ΠΑΡ-01, #366)
+ANOXI_AKMIS = 1e-6  # m· δύο πατήματα «ακουμπούν» αν απέχουν ως τόσο (κοινή ακμή)· αριθμητική ανοχή, χωρίς πηγή
 _EPIPEDO_DEDOMENO_M = 0.05  # δύο θέσεις πιο κοντά από αυτό θεωρούνται η ίδια
 
 
@@ -50,7 +51,7 @@ def _monada(dx: float, dy: float) -> tuple[float, float]:
     return (dx / m, dy / m)
 
 
-def koini_akmi(p: Patima, q: Patima, anoxi: float = 1e-6) -> LineString | None:
+def koini_akmi(p: Patima, q: Patima, anoxi: float = ANOXI_AKMIS) -> LineString | None:
     """Η ακμή του `p` που ακουμπά το `q` (το άνοιγμα ανάμεσά τους)· None αν δεν ακουμπούν."""
     zoni = Polygon(q.gonies).buffer(anoxi)
     kalyteri: LineString | None = None

@@ -20,6 +20,7 @@ from pagonis_bim.skalia.topothetisi import Patima
 GAMMA = [(0.0, 0.0), (4.0, 0.0), (4.0, 0.9), (0.9, 0.9), (0.9, 3.0), (0.0, 3.0)]
 GAMMA_K2_2 = [(0.0, 0.0), (4.5, 0.0), (4.5, 0.9), (0.9, 0.9), (0.9, 1.2), (0.0, 1.2)]  # λύση με k2 = 2
 GAMMA_A_1 = [(0.0, 0.0), (1.4, 0.0), (1.4, 0.9), (0.9, 0.9), (0.9, 3.5), (0.0, 3.5)]  # 5 λοξά ⇒ a = 1
+GAMMA_B_1 = [(0.0, 0.0), (3.5, 0.0), (3.5, 0.9), (0.9, 0.9), (0.9, 1.4), (0.0, 1.4)]  # 5 λοξά ⇒ b = 1
 
 
 def _dxf(arxeio: Path, simeia: list[tuple[float, float, float]]) -> None:
@@ -106,6 +107,19 @@ def test_4_skelos_me_ena_patima() -> None:
     assert {s.pleura for s in proto} == {"aristera", "dexia"}
     gon = Polygon(d.patimata[0].gonies).buffer(1e-9)
     assert all(gon.contains(Point(s.thesi)) for s in proto if s.stirixi == "epano")
+
+
+def test_4_teleftaio_skelos_me_ena_patima() -> None:
+    """Έλεγχος του #380: το b = 1 (``fora_2``, φορά από τα λοξά προς το τελευταίο πάτημα) είχε μείνει χωρίς τεστ."""
+    pg = apo_simeia(GAMMA_B_1)
+    d = lyse_gamma_lopa(pg, 2.97, 5).diataxi
+    assert d is not None
+    teleftaio = d.patimata[-1]
+    assert [p.arithmos for p in d.patimata if p.arithmos > d.a + d.n_lopa] == [teleftaio.arithmos]
+    st = [s for s in kagkelo_lopa(d) if s.patima == teleftaio.arithmos]
+    assert {s.pleura for s in st} == {"aristera", "dexia"}
+    gon = Polygon(teleftaio.gonies).buffer(1e-9)
+    assert all(gon.contains(Point(s.thesi)) for s in st if s.stirixi == "epano")
 
 
 def test_4_ena_patima_me_rhti_fora() -> None:

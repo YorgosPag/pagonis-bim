@@ -9,7 +9,7 @@ from typing import Any
 
 import ifcopenshell
 
-from ..fotistika.xoneuta import EPIKALYPSI_M
+from ..fotistika.xoneuta import ANOXI_SYGKROUSIS_M, EPIKALYPSI_M
 from ..fotistika.xoneuta_diorthosi import PERITHORIO_M, VATHOS_M, arxeio_anaforas, diorthosi
 
 ONOMA = "xoneuta-diorthosi"
@@ -25,6 +25,12 @@ def parser(sub: Any) -> argparse.ArgumentParser:
         "--perithorio-m", type=float, default=PERITHORIO_M, help="περιθώριο γύρω από το φωτιστικό σε μ. (0,01)"
     )
     p.add_argument("--epikalypsi-m", type=float, default=EPIKALYPSI_M, help="επικάλυψη οπλισμού σε μ. (0,040)")
+    p.add_argument(
+        "--anoxi-sygkrousis-m",
+        type=float,
+        default=ANOXI_SYGKROUSIS_M,
+        help="επικάλυψη θήκης / δοκαριού που δεν μετρά ως σύγκρουση, σε μ. (0,001)",
+    )
     p.add_argument("--force", action="store_true", help="αντικατάσταση εξόδου (και αναφοράς) που υπάρχει ήδη")
     return p
 
@@ -32,7 +38,13 @@ def parser(sub: Any) -> argparse.ArgumentParser:
 def trexe(a: argparse.Namespace) -> int:
     try:
         apotelesma = diorthosi(
-            Path(a.ifc), Path(a.exodos), a.vathos_m, a.perithorio_m, a.epikalypsi_m, antikatastasi=a.force
+            Path(a.ifc),
+            Path(a.exodos),
+            a.vathos_m,
+            a.perithorio_m,
+            a.epikalypsi_m,
+            antikatastasi=a.force,
+            anoxi_sygkrousis_m=a.anoxi_sygkrousis_m,
         )
         anafora = arxeio_anaforas(apotelesma.arxeio)
         anafora.write_bytes(apotelesma.periexomeno)

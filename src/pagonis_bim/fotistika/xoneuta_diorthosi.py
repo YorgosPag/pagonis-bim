@@ -11,7 +11,8 @@
 
 Η θέση: αν υπάρχει ήδη εσοχή, η θήκη παίρνει το κουτί της· αν υπάρχει ήδη θήκη, η οπή παίρνει το κουτί της· αλλιώς
 το αποτύπωμα του φωτιστικού (+ ``perithorio_m`` γύρω γύρω) από την κάτω παρειά της πλάκας ως ``vathos_m``. Νέα
-θήκη που δεν χωρά στο πάχος με την επικάλυψη → παράκαμψη ``den_xwraei`` (καμία αλλαγή).
+θήκη που δεν χωρά στο πάχος με την επικάλυψη → παράκαμψη ``den_xwraei``· νέα θήκη που μπαίνει μέσα σε ``IfcBeam``
+→ παράκαμψη ``sygkrousi_dokari``. Οι έλεγχοι γίνονται πριν από κάθε αλλαγή, όποια κι αν είναι η πηγή της θέσης.
 
 GlobalId ντετερμινιστικά (uuid5 από το GlobalId του φωτιστικού): ίδια είσοδος → ίδιο αποτέλεσμα, και η δεύτερη
 εκτέλεση πάνω στο νέο IFC δεν προσθέτει τίποτα. Έξοδος όπως στο ``kagkela.diorthosi``: ποτέ το ίδιο αρχείο με την
@@ -27,12 +28,13 @@ from typing import Any
 
 import ifcopenshell
 import ifcopenshell.util.element as uel
+import ifcopenshell.util.placement as upl
 import ifcopenshell.util.representation as urep
 import ifcopenshell.util.unit as uun
 import numpy as np
 
 from ..toixoi.xorismos import Apotelesma, _guid, _sha
-from .xoneuta import EPIKALYPSI_M, Kouti, _koutia, exagogi
+from .xoneuta import ANOXI_M, ANOXI_SYGKROUSIS_M, EPIKALYPSI_M, Kouti, _dokaria, _koutia, exagogi
 
 PROSARMOGEAS = "pagonis_bim.fotistika.xoneuta_diorthosi 1.0"
 PSET = "Pagonis_XwneytoThiki"
@@ -64,7 +66,7 @@ def _elegxos_exodou(eisodos: Path, exodos: Path, antikatastasi: bool) -> None:
 
 
 class _Grafeas:
-    """Νέες οντότητες σε μονάδες αρχείου, με τοποθέτηση στον κόσμο (χωρίς PlacementRelTo)."""
+    """Νέες οντότητες σε μονάδες αρχείου· η γεωμετρία σε συντεταγμένες κόσμου."""
 
     def __init__(self, f: Any) -> None:
         self.f = f
@@ -76,13 +78,27 @@ class _Grafeas:
     def _u(self, x_m: float) -> float:
         return float(x_m) / self.kl
 
-    def topothetisi(self) -> Any:
+    def topothetisi(self, sxetika: Any = None) -> Any:
+        """Τοποθέτηση με συνολικό μετασχηματισμό την ταυτότητα· με ``sxetika`` (π.χ. της πλάκας) δένεται σε αυτήν
+        (PlacementRelTo) με τον αντίστροφό της, ώστε η γεωμετρία να μένει σε συντεταγμένες κόσμου."""
         f = self.f
+        if sxetika is None:
+            return f.create_entity(
+                "IfcLocalPlacement", RelativePlacement=f.create_entity(
+                    "IfcAxis2Placement3D", Location=f.create_entity("IfcCartesianPoint", Coordinates=(0.0, 0.0, 0.0))
+                )
+            )  # fmt: skip
+        an = np.linalg.inv(np.asarray(upl.get_local_placement(sxetika), dtype=float))
         return f.create_entity(
-            "IfcLocalPlacement", RelativePlacement=f.create_entity(
-                "IfcAxis2Placement3D", Location=f.create_entity("IfcCartesianPoint", Coordinates=(0.0, 0.0, 0.0))
-            )
-        )  # fmt: skip
+            "IfcLocalPlacement",
+            PlacementRelTo=sxetika,
+            RelativePlacement=f.create_entity(
+                "IfcAxis2Placement3D",
+                Location=f.create_entity("IfcCartesianPoint", Coordinates=tuple(float(v) for v in an[:3, 3])),
+                Axis=f.create_entity("IfcDirection", DirectionRatios=tuple(float(v) for v in an[:3, 2])),
+                RefDirection=f.create_entity("IfcDirection", DirectionRatios=tuple(float(v) for v in an[:3, 0])),
+            ),
+        )
 
     def kouti(self, k: Kouti) -> Any:
         f = self.f
@@ -133,7 +149,7 @@ def _pset(f: Any, fot: Any, thiki: Any, times: dict[str, float]) -> None:
         GlobalId=_guid(fot.GlobalId, "xwn/thiki/pset"),
         Name=PSET,
         HasProperties=[
-            f.create_entity("IfcPropertySingleValue", Name=k, NominalValue=f.create_entity("IfcReal", v))
+            f.create_entity("IfcPropertySingleValue", Name=k, NominalValue=f.create_entity("IfcLengthMeasure", v))
             for k, v in times.items()
         ],
     )
@@ -152,6 +168,7 @@ def diorthosi(
     perithorio_m: float = PERITHORIO_M,
     epikalypsi_m: float = EPIKALYPSI_M,
     antikatastasi: bool = False,
+    anoxi_sygkrousis_m: float = ANOXI_SYGKROUSIS_M,
 ) -> Apotelesma:
     """Διαβάζει το IFC (μόνο ανάγνωση), προσθέτει οπές και θήκες όπου λείπουν και γράφει ΝΕΟ αρχείο."""
     eisodos, exodos = Path(eisodos), Path(exodos)
@@ -172,7 +189,9 @@ def diorthosi(
             if g[kleidi]:
                 stoixeia[g[kleidi]] = f.by_guid(g[kleidi])
         stoixeia[g["foreas"]["global_id"]] = f.by_guid(g["foreas"]["global_id"])
-    koutia = _koutia(f, list(stoixeia.values()))
+    dokaria_el: list[Any] = sorted(f.by_type("IfcBeam"), key=lambda e: str(e.GlobalId))
+    koutia = _koutia(f, [*stoixeia.values(), *dokaria_el])
+    dokaria = [(d, koutia[d.id()]) for d in dokaria_el if d.id() in koutia]
     lista: list[dict[str, Any]] = []
     aities: dict[str, int] = defaultdict(int)
     opes = thikes = 0
@@ -184,26 +203,34 @@ def diorthosi(
         kato = float(kp[0][2])
         grammi: dict[str, Any] = {"global_id": g["global_id"], "onoma": g["onoma"], "orofos": g["orofos"]}
         grammi |= {"foreas": plaka.GlobalId, "opi": None, "thiki": None, "kouti_m": None, "aitia": None}
+        grammi["dokaria"] = []
         if esoxi is not None and esoxi.id() in koutia:
             k = koutia[esoxi.id()]
             k = (np.array([k[0][0], k[0][1], max(k[0][2], kato)]), k[1])
         elif thiki is not None and thiki.id() in koutia:
             k = koutia[thiki.id()]
         else:
-            if vathos_m > g["foreas"]["paxos_m"] - epikalypsi_m + 1e-9:
-                grammi |= {"energeia": "paraleipsi", "aitia": "den_xwraei"}
-                aities["den_xwraei"] += 1
-                lista.append(grammi)
-                continue
             d = np.array([perithorio_m, perithorio_m, 0.0])
             k = (np.array([*kf[0][:2], kato]) - d, np.array([*kf[1][:2], kato + vathos_m]) + d)
         grammi["kouti_m"] = _kouti_json(k)
+        aitia = None
+        if thiki is None:  # νέα θήκη: έλεγχοι πριν από κάθε αλλαγή, όποια κι αν είναι η πηγή της θέσης
+            if float(k[1][2]) - kato > g["foreas"]["paxos_m"] - epikalypsi_m + ANOXI_M:
+                aitia = "den_xwraei"
+            elif sygkrouseis := _dokaria(k, dokaria, anoxi_sygkrousis_m):
+                aitia = "sygkrousi_dokari"
+                grammi["dokaria"] = [str(x.GlobalId) for x in sygkrouseis]
+        if aitia is not None:
+            grammi |= {"energeia": "paraleipsi", "aitia": aitia}
+            aities[aitia] += 1
+            lista.append(grammi)
+            continue
         if esoxi is None:
             esoxi = f.create_entity(
                 "IfcOpeningElement",
                 GlobalId=_guid(fot.GlobalId, "xwn/opi"),
                 Name=f"ΟΠΗ_{fot.Name or fot.GlobalId}",
-                ObjectPlacement=g_f.topothetisi(),
+                ObjectPlacement=g_f.topothetisi(plaka.ObjectPlacement),
                 Representation=g_f.kouti((np.array([*k[0][:2], k[0][2] - _YPERVASI_M]), k[1])),
                 PredefinedType="OPENING",
             )
@@ -262,6 +289,7 @@ def diorthosi(
             "vathos_m": vathos_m,
             "perithorio_m": perithorio_m,
             "epikalypsi_m": epikalypsi_m,
+            "anoxi_sygkrousis_m": anoxi_sygkrousis_m,
             "pigi": "vathos / perithorio: χωρίς πηγή· epikalypsi: EN 1992-1-1 §4.4.1 (XC4/S4)",
         },
         "synopsi": {

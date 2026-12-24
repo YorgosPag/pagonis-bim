@@ -7,9 +7,11 @@ from pathlib import Path
 from typing import Any
 
 import ifcopenshell
+import ifcopenshell.api.geometry
 import ifcopenshell.geom
 import ifcopenshell.util.element as uel
 import ifcopenshell.util.shape as ush
+import numpy as np
 import pytest
 
 from pagonis_bim.fotistika.xoneuta import exagogi
@@ -109,3 +111,47 @@ def test_entoli_xoneuta_diorthosi(tmp_path: Path, capsys: pytest.CaptureFixture[
     assert json.loads(arxeio_anaforas(exodos).read_text(encoding="utf-8"))["synopsi"]["opes"] == 1
     assert main(["xoneuta-diorthosi", str(eisodos), str(exodos)]) == 2
     assert "υπάρχει ήδη" in capsys.readouterr().err
+
+
+def test_diorthosi_elegxoi_prin_ti_thiki(tmp_path: Path) -> None:
+    """Έλεγχος του #381: το den_xwraei και η σύγκρουση με δοκάρι ελέγχονται πριν φτιαχτεί η θήκη, και όταν η θέση
+    έρχεται από υπάρχουσα εσοχή."""
+    m = Ifc()
+    plaka = m.stoixeio("IfcSlab", "ΠΛΑΚΑ_ΕΞΩΣΤΗ_1", PLAKA)
+    m.opi(plaka, (900, 900, 2800, 1100, 1100, 2990))  # βαθιά εσοχή: 0,19 > 0,2 − 0,04
+    m.stoixeio("IfcLightFixture", "ΣΠΟΤ_ΒΑΘΙΑ", SPOT, **IP_IK, **REC)
+    m.stoixeio("IfcSlab", "ΠΛΑΚΑ_ΕΞΩΣΤΗ_2", (3000, 0, 2800, 5000, 2000, 3000))
+    m.stoixeio("IfcLightFixture", "ΣΠΟΤ_ΔΟΚΑΡΙ", (3900, 900, 2760, 4100, 1100, 2800), **IP_IK, **REC)
+    dokari = m.stoixeio("IfcBeam", "Δ_ΜΕΣΑ", (4000, 0, 2500, 4250, 2000, 3000))
+    (tmp_path / "in").mkdir()
+    eisodos = m.grapse(tmp_path / "in")
+    ap = diorthosi(eisodos, tmp_path / "out" / "x.ifc")
+    s = ap.anafora["synopsi"]
+    assert (s["opes"], s["thikes"]) == (0, 0)
+    assert s["paraleipsi"] == {"den_xwraei": 1, "sygkrousi_dokari": 1}
+    g = next(x for x in ap.anafora["fotistika"] if x["onoma"] == "ΣΠΟΤ_ΔΟΚΑΡΙ")
+    assert g["dokaria"] == [dokari.GlobalId]
+    assert ifcopenshell.open(str(tmp_path / "out" / "x.ifc")).by_type("IfcJunctionBox") == ()
+
+
+def test_diorthosi_pset_mikos_kai_topothetisi_opis(tmp_path: Path) -> None:
+    """Έλεγχος του #381: τιμές Pset ως IfcLengthMeasure· η οπή τοποθετείται σχετικά με την πλάκα που τρυπά."""
+    m = Ifc()
+    plaka = m.stoixeio("IfcSlab", "ΠΛΑΚΑ_ΕΞΩΣΤΗ_1", (0, 0, 0, 2000, 2000, 200))
+    ifcopenshell.api.geometry.edit_object_placement(
+        m.f, product=plaka, matrix=np.array([[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 2.8], [0, 0, 0, 1]], dtype=float)
+    )
+    m.stoixeio("IfcLightFixture", "ΣΠΟΤ_1", SPOT, **IP_IK, **REC)
+    (tmp_path / "in").mkdir()
+    eisodos = m.grapse(tmp_path / "in")
+    ogkos_prin = _ogkos(eisodos, "ΠΛΑΚΑ_ΕΞΩΣΤΗ_1")
+    exodos = tmp_path / "out" / "x.ifc"
+    diorthosi(eisodos, exodos, vathos_m=0.10, perithorio_m=0.0)
+    assert ogkos_prin - _ogkos(exodos, "ΠΛΑΚΑ_ΕΞΩΣΤΗ_1") == pytest.approx(0.004, abs=1e-6)
+    f = ifcopenshell.open(str(exodos))
+    opi = f.by_type("IfcOpeningElement")[0]
+    assert opi.ObjectPlacement.PlacementRelTo == f.by_type("IfcSlab")[0].ObjectPlacement
+    thiki = f.by_type("IfcJunctionBox")[0]
+    ps = next(r.RelatingPropertyDefinition for r in thiki.IsDefinedBy if r.is_a("IfcRelDefinesByProperties"))
+    assert {p.NominalValue.is_a() for p in ps.HasProperties} == {"IfcLengthMeasure"}
+    assert [e["kodikos"] for e in exagogi(exodos).dedomena["evrimata"] if e["varytita"] == "sfalma"] == []

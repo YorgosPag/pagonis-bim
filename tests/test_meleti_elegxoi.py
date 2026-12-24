@@ -13,7 +13,7 @@ from pagonis_bim.cli import main
 from pagonis_bim.entoles_koina import bcf
 from pagonis_bim.meleti import elegxoi, symvola
 from pagonis_bim.meleti import kanones as kn
-from pagonis_bim.meleti.paragogi import ARXEIO_BCF, ektelese, elegxos_symvolaiou, parametroi
+from pagonis_bim.meleti.paragogi import ARXEIO_BCF, ektelese, elegxos_symvolaiou, grammi_elegxou, parametroi
 from pagonis_bim.meleti.topothetisi import efarmose
 from test_meleti_akiniton import AK, ALLAGES, _montelo
 from test_meleti_topothetisi import _diamerisma, _r
@@ -224,6 +224,25 @@ def test_diadromes_anoixtes_kai_kleistes() -> None:
     assert _ev(elegxoi.elegxe(_dyo_xwroi([_kouti("ΠΑΝΩ", "ΧΟΛ", 150, 0, 200, 120, (180, 240))])), "6b") == []
 
 
+def test_diadromes_aitia_portas_h_epiplwn() -> None:
+    """Λείπει η πόρτα του λουτρού: «λείπει πόρτα», όχι «στενεύει από έπιπλα»· το υπνοδωμάτιο που κλείνει η
+    παπουτσοθήκη κρατά την αιτία «έπιπλα»."""
+    kan = kn.diavase()
+    kelyfos, epipla = kn.timi(kan, "diadromes", "aitia_kelyfos"), kn.timi(kan, "diadromes", "aitia_epipla")
+    d = _dyo_xwroi([])
+    d["anoigmata"] = [a for a in d["anoigmata"] if a["n"] != "Π_Λ"]
+    ev = _ev(elegxoi.elegxe(d), "6b")
+    assert [e.t.split("«")[1].split("»")[0] for e in ev] == ["Λ: δωμάτιο"]
+    assert kelyfos in ev[0].t and epipla not in ev[0].t
+    d = _dyo_xwroi([_kouti("ΝΤΟΥΛΑΠΑ_ΕΙΣΟΔΟΥ", "ΧΟΛ", 150, 0, 200, 90, (0, 120))])
+    d["anoigmata"] = [a for a in d["anoigmata"] if a["n"] != "Π_Λ"]
+    aities = {e.t.split("«")[1].split("»")[0]: e.t for e in _ev(elegxoi.elegxe(d), "6b")}
+    assert epipla in aities["Υ: δωμάτιο"] and kelyfos in aities["Λ: δωμάτιο"]
+    # όλες οι πόρτες στη θέση τους: μόνο «έπιπλα»
+    ev = _ev(elegxoi.elegxe(_dyo_xwroi([_kouti("ΝΤΟΥΛΑΠΑ_ΕΙΣΟΔΟΥ", "ΧΟΛ", 150, 0, 200, 90, (0, 120))])), "6b")
+    assert ev and all(epipla in e.t and kelyfos not in e.t for e in ev)
+
+
 def test_diadromes_xwris_eisodo() -> None:
     d = _dyo_xwroi([])
     d["anoigmata"] = d["anoigmata"][1:]
@@ -335,6 +354,22 @@ def test_kanones_ergou_allazoun_platos(tmp_path: Path) -> None:
     assert _ev(elegxoi.elegxe(d, kn.diavase(arxeio)), "7") == []
 
 
+def test_grammi_elegxou_sta_fields() -> None:
+    """#447: 2 συγκρούσεις + 1 προσοχή → η γραμμή γράφει 2 και 1· δεύτερη φορά → μία γραμμή· οι άλλες ίδιες."""
+    kim = parametroi()["keimena"]
+    alles = [["Αρ. σχεδίου", "Χ-ΚΜ-01", "Έκδοση", "1"], ["Κλίμακα", "γραφική", "Γλώσσα", "el"]]
+    d: dict[str, Any] = {"summary": {"SYGKROUSEIS": 2, "PROSOXH": 1}, "fields": [list(f) for f in alles]}
+    grammi = grammi_elegxou(d, kim, "1")
+    assert grammi == ["Έλεγχος", "2 συγκρούσεις · 1 προσοχή", "Κανόνες", "1"]
+    assert d["fields"] == [*alles, grammi]
+    d["summary"]["PROSOXH"] = 3
+    grammi_elegxou(d, kim, "2")
+    assert d["fields"] == [*alles, ["Έλεγχος", "2 συγκρούσεις · 3 προσοχή", "Κανόνες", "2"]]
+    # η μορφή είναι παράμετρος
+    allo = {**kim, "elegxos_morfi": "Σ={sygkrouseis} Π={prosoxh}"}
+    assert grammi_elegxou({"summary": {}}, allo, "")[1] == "Σ=0 Π=0"
+
+
 # ------------------------------------------------------------------ συνθετικό IFC
 
 
@@ -350,6 +385,9 @@ def test_ektelese_me_elegxous(ifc: Path, tmp_path: Path) -> None:
     x = ap.anafora["akinita"][0]
     assert "evrimata" in d and x["sygkrouseis"] + x["prosoxi"] == len(d["evrimata"])
     assert elegxos_symvolaiou(d) == []  # και με τις ράγες
+    s = d["summary"]
+    (elegxos,) = [f for f in d["fields"] if f[0] == "Έλεγχος"]
+    assert elegxos == ["Έλεγχος", f"{s['SYGKROUSEIS']} συγκρούσεις · {s['PROSOXH']} προσοχή", "Κανόνες", "1"]
     assert ap.anafora["bcf"] == {"arxeio": ARXEIO_BCF, "themata": len(d["evrimata"])}
     assert (tmp_path / "ex" / ARXEIO_BCF).is_file()
     # ξανά στον ίδιο φάκελο: το BCF ξαναγράφεται
@@ -357,6 +395,7 @@ def test_ektelese_me_elegxous(ifc: Path, tmp_path: Path) -> None:
     # χωρίς κανόνες: κανένας έλεγχος, κανένα BCF
     ap2 = ektelese(ifc, tmp_path / "ex2", par=par, akinita=[AK], nimata=1)
     assert "evrimata" not in ap2.meletes[0].dedomena and "bcf" not in ap2.anafora
+    assert all(f[0] != "Έλεγχος" for f in ap2.meletes[0].dedomena["fields"])
     assert not (tmp_path / "ex2" / ARXEIO_BCF).exists()
 
 

@@ -38,8 +38,10 @@ from shapely.geometry import MultiPoint, Point, Polygon, box
 from shapely.ops import unary_union
 
 from ..domatia.anagnosi import KLASEIS_TOIXON, Orofos, _orofos_tou, monades_koufomaton, orofoi_ifc
+from ..entoles_koina import bcf
 from ..plegma import plegmata
 from ..symfiliosi.geometria import Plegma, apotyposa, enosi, kommatia, orthogonio, tomi
+from . import themata as thm
 
 ARXEIO_PARAMETRON = "parametroi_meletis.json"
 ARXEIO_ANAFORAS = "anafora_meletis.json"
@@ -79,6 +81,28 @@ def parametroi(allages: Mapping[str, Any] | None = None) -> dict[str, Any]:
             raise ValueError(f"άγνωστη παράμετρος μελέτης: {k}")
         timi[k] = v["timi"] if isinstance(v, dict) and "timi" in v else v
     return timi
+
+
+def grammi_elegxou(d: dict[str, Any], kim: Mapping[str, Any], ekdosh_kanonon: str) -> list[str]:
+    """Η γραμμή «Έλεγχος» των ``fields``, από τα πλήθη του ``summary`` (παράγωγο: δεν γράφεται στο IFC, #447).
+
+    Ετικέτες και μορφή από τα ``keimena`` (ΠΑΡ-01)· αν η γραμμή υπάρχει ήδη, αντικαθίσταται (μία, όχι δύο).
+    """
+    s = d.get("summary") or {}
+    grammi = [
+        str(kim["elegxos_etiketa"]),
+        str(kim["elegxos_morfi"]).format(sygkrouseis=int(s.get("SYGKROUSEIS", 0)), prosoxh=int(s.get("PROSOXH", 0))),
+        str(kim["kanones_etiketa"]),
+        ekdosh_kanonon,
+    ]
+    fields = d.setdefault("fields", [])
+    for i, f in enumerate(fields):
+        if f and f[0] == grammi[0]:
+            fields[i] = grammi
+            break
+    else:
+        fields.append(grammi)
+    return grammi
 
 
 def elegxos_symvolaiou(d: Mapping[str, Any], anoxi_L_cm: float = 10.0) -> list[str]:
@@ -511,6 +535,48 @@ def anikei_sto_akinito(q: Any, diko: Any, dika_domatia: Any, alla: Any) -> bool:
     return bool(q.intersection(diko).area >= q.intersection(alla).area)
 
 
+def _thesi_akinitou(m: Montelo, kodikos: str, par: Mapping[str, Any]) -> tuple[list[Xoros], Any, float, float, Any]:
+    """Επίπεδα του ακινήτου (κατά z), ο όροφος της σελίδας (το κατώτερο), z δαπέδου / επόμενου, περίγραμμα."""
+    epipeda = sorted(
+        (a for a in m.akinita if a.kodikos == kodikos),
+        key=lambda a: _orofos_info(m.orofoi, a.orofos, par["ypsos_orofou_m"])[0],
+    )
+    if not epipeda:
+        raise ValueError(f"το ακίνητο {kodikos} δεν υπάρχει στο IFC")
+    orofos = epipeda[0].orofos
+    z, z_epomenou = _orofos_info(m.orofoi, orofos, par["ypsos_orofou_m"])
+    kato = enosi([a.kato for a in epipeda if a.orofos == orofos])
+    return epipeda, orofos, z, z_epomenou, kato
+
+
+def themata_apo_bcf(
+    m: Montelo, meletes: list[Meleti], par: Mapping[str, Any], arxeio: Path, *, nimata: int | None = None
+) -> dict[str, Any]:
+    """Τα ανοιχτά θέματα του BCF στο ``themata`` κάθε σελίδας (#450)· ΠΡΟΣΟΧΗ για GlobalId που λείπει."""
+    ola = bcf.diavase(arxeio)
+    anoixta = thm.anoixta(ola, par["bcf_katastaseis_anoixtes"])
+    akinita = []
+    for ml in meletes:
+        _, _, z, z_epomenou, kato = _thesi_akinitou(m, ml.kodikos, par)
+        akinita.append(thm.Akinito(ml.kodikos, kato, z, z_epomenou))
+    top = thm.topothetise(anoixta, m.f, akinita, Plaisio(par["plaisio"]), nimata=nimata)
+    for ml in meletes:
+        d = ml.dedomena
+        d["themata"] = top.themata.get(ml.kodikos, [])
+        prosoxes = top.prosoxes.get(ml.kodikos, [])
+        d["res"].extend(["ΠΡΟΣΟΧΗ", t] for t in prosoxes)
+        d["summary"]["PROSOXH"] = int(d["summary"].get("PROSOXH", 0)) + len(prosoxes)
+    return {
+        "arxeio": arxeio.name,
+        "sha256": sha256_arxeiou(arxeio),
+        "themata": len(ola),
+        "anoixta": len(anoixta),
+        "sti_selida": sum(len(v) for v in top.themata.values()),
+        "ektos_akiniton": top.ektos,
+        "prosoxi": top.xoris_thesi + [t for v in top.prosoxes.values() for t in v],
+    }
+
+
 def meleti_akinitou(
     m: Montelo,
     kodikos: str,
@@ -528,15 +594,7 @@ def meleti_akinitou(
     pr = protypo or {}
     elleipsi: list[str] = []
 
-    epipeda = sorted(
-        (a for a in m.akinita if a.kodikos == kodikos),
-        key=lambda a: _orofos_info(m.orofoi, a.orofos, par["ypsos_orofou_m"])[0],
-    )
-    if not epipeda:
-        raise ValueError(f"το ακίνητο {kodikos} δεν υπάρχει στο IFC")
-    orofos = epipeda[0].orofos
-    z, z_epomenou = _orofos_info(m.orofoi, orofos, par["ypsos_orofou_m"])
-    kato = enosi([a.kato for a in epipeda if a.orofos == orofos])
+    epipeda, orofos, z, z_epomenou, kato = _thesi_akinitou(m, kodikos, par)
     if len({a.orofos for a in epipeda}) > 1:
         alloi = sorted({str(a.orofos) for a in epipeda if a.orofos != orofos})
         elleipsi.append(f"επίπεδο σε όροφο {', '.join(alloi)}: δεν σχεδιάζεται ακόμη (η σελίδα δείχνει έναν όροφο)")
@@ -872,6 +930,14 @@ def _md(anafora: Mapping[str, Any]) -> str:
         for k, (a, b) in s["synopsi"]["plithi"].items():
             gr.append(f"  - {k}: {a} / {b}")
         gr.append(f"- Εξώστης: {s['synopsi']['balc'][0]} → {s['synopsi']['balc'][1]}")
+    tb = anafora.get("themata_bcf")
+    if tb:
+        gr += ["", f"## Θέματα από BCF (`{tb['arxeio']}`)", ""]
+        gr.append(
+            f"- Θέματα: {tb['themata']} · ανοιχτά: {tb['anoixta']} · στις σελίδες: {tb['sti_selida']}"
+            f" · σε άλλα ακίνητα: {tb['ektos_akiniton']}"
+        )
+        gr += [f"- ΠΡΟΣΟΧΗ: {x}" for x in tb["prosoxi"]]
     if anafora["ekkremotites_selidas"]:
         gr += ["", "## Εκκρεμότητες της σελίδας `meleti.html`", ""]
         gr += [f"- {x}" for x in anafora["ekkremotites_selidas"]]
@@ -890,6 +956,7 @@ def ektelese(
     nimata: int | None = None,
     kanones: Mapping[str, Any] | None = None,
     thesi: Mapping[str, Any] | None = None,
+    bcf_thematon: Path | None = None,
 ) -> Apotelesma:
     """Διαβάζει το IFC (μόνο ανάγνωση) και γράφει ένα JSON ανά ακίνητο + `anafora_meletis.json` + `ANAFORA.md`.
 
@@ -897,6 +964,7 @@ def ektelese(
     και τα σύμβολα Η/Μ, υδραυλικών και κλιματισμού (φάση 2γ, ``symvola``) και τους κοινούς
     ελέγχους με δομημένα ευρήματα (φάση 2δ, ``elegxoi``).
     Με ``thesi`` (``kleidi.diavase_thesi()``) κάθε JSON παίρνει το ``kleidi`` (σκαρίφημα θέσης) του ακινήτου.
+    Με ``bcf_thematon`` (BCF του έργου, μόνο ανάγνωση) τα ανοιχτά θέματα μπαίνουν στο ``themata`` (#450).
     """
     import ifcopenshell
 
@@ -912,6 +980,7 @@ def ektelese(
         kodikoi = zitoumena
     pigi = {"arxeio": ifc.name, "sha256": sha}
     meletes = [meleti_akinitou(m, k, par, protypo=protypo, pigi=pigi, hmeromhnia=hmeromhnia) for k in kodikoi]
+    anafora_bcf = themata_apo_bcf(m, meletes, par, bcf_thematon, nimata=nimata) if bcf_thematon else None
     if kanones is not None:
         from . import anaptygmata, elegxoi, metopa, symvola
         from .topothetisi import efarmose
@@ -926,6 +995,7 @@ def ektelese(
             elegxoi.efarmose(d, kanones, float(par["plaisio"]["ana_metro"]))
             metopa.efarmose(d, kanones, float(par["plaisio"]["ana_metro"]))
             anaptygmata.efarmose(d, kanones, float(par["plaisio"]["ana_metro"]))
+            grammi_elegxou(d, par["keimena"], str(kanones.get("ekdosh", "")))
     xoris_kleidi: list[str] = []
     if thesi is not None:
         from . import kleidi as kl
@@ -991,6 +1061,8 @@ def ektelese(
             else []
         ),
     }
+    if anafora_bcf is not None:
+        anafora["themata_bcf"] = anafora_bcf
     if thesi is not None:
         anafora["kleidi"] = {
             "pigi": thesi.get("pigi", ""),

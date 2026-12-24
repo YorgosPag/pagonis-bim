@@ -245,6 +245,30 @@ def test_glb_den_klironomei_apo_alli_klasi(tmp_path: Path) -> None:
     assert all("arth" not in apo.get(m.GlobalId, {}) for m in a[3:6])
 
 
+def test_glb_klironomei_mono_apo_komvo_kourtinas(tmp_path: Path) -> None:
+    """#439: άρθρωση γραμμένη στο ίδιο το ρολό (SHUTTER) δεν περνά στο κουτί / στους οδηγούς· μόνο ο κόμβος
+    κουρτίνας (USERDEFINED, ObjectType στο `rolos_komvou`) κληροδοτεί."""
+    eis, _, a, _ = _dyo_rola(tmp_path)
+    efarmose(eis, tmp_path / "b.ifc")
+    arthrosi(tmp_path / "b.ifc", tmp_path / "c.ifc")
+    f = ifcopenshell.open(str(tmp_path / "c.ifc"))
+    k1, _ = _komvos(f)
+    rolo = uel.get_aggregate(k1)
+    apo = arthroseis_ifc(f)
+    apo[rolo.GlobalId]["arth"] = apo[k1.GlobalId]["arth"]  # λάθος σύνολο στο ρολό: δεν πρέπει να κληρονομηθεί
+    del apo[k1.GlobalId]["arth"]
+    from pagonis_bim.glb_arthroseis.arthroseis import _klironomia
+
+    for m in a:
+        apo.get(m.GlobalId, {}).pop("arth", None)
+    _klironomia(f, apo, ("IfcShadingDevice",))
+    assert all("arth" not in apo.get(m.GlobalId, {}) for m in a)
+    # ίδιος κόμβος, άλλος ρόλος στην παράμετρο ⇒ καμία κληρονομιά
+    allo = arthroseis_ifc(f, rolos_komvou=("ΑΛΛΟ",))
+    assert all("arth" not in allo.get(m.GlobalId, {}) for m in a[3:6])
+    assert all(arthroseis_ifc(f)[m.GlobalId]["arth"] for m in a[3:6])
+
+
 # --- #429: ρητοί ρόλοι, ασαφή ρολά, ρολά που έχουν ήδη μέρη ---------------------------------------------------------
 
 

@@ -1,4 +1,4 @@
-"""ΚΙΝ-01-Α (#338): operationType / plaisio / arth στα features — συνθετικό IFC (πόρτα, παράθυρο, ρολό, συρτάρι)."""
+"""ΚΙΝ-01-Α (#338) / ΚΙΝ-03 (#413): operationType / plaisio / arth / fora στα features — συνθετικό IFC."""
 
 from __future__ import annotations
 
@@ -255,3 +255,83 @@ def test_gonies_stis_moires_apo_ti_monada_tou_ergou() -> None:
         assert math.isclose(moires_ana_monada(f), 180.0 / math.pi if monada == "RADIAN" else 1.0)
         (a,) = arthroseis_ifc(f)[gid]["arth"]
         assert a["LowerLimit"] == 0.0 and math.isclose(a["UpperLimit"], 90.0), (monada, a)
+
+
+def _meros(f: Any, goneas: Any, klasi: str, onoma: str, nest: bool = False) -> Any:
+    e = _stoixeio(f, klasi, onoma, (0.0, 0.0, 0.0))
+    if nest:
+        ifcopenshell.api.run("nest.assign_object", f, related_objects=[e], relating_object=goneas)
+    else:
+        ifcopenshell.api.run("aggregate.assign_object", f, products=[e], relating_object=goneas)
+    return e
+
+
+def _panel(f: Any, e: Any, op: str) -> None:
+    ps = ifcopenshell.api.run("pset.add_pset", f, product=e, name="Pset_WindowPanelProperties")
+    ifcopenshell.api.run("pset.edit_pset", f, pset=ps, properties={"OperationType": op})
+
+
+def _ifc_fylla(p: Path) -> dict[str, str]:
+    """ΚΙΝ-03 (#413): φύλλα με `fora` = +Y του γονέα (μόνο με τρόπο λειτουργίας με άνοιγμα)."""
+    f = ifcopenshell.api.project.create_file(version="IFC4X3")
+    ifcopenshell.api.run("root.create_entity", f, ifc_class="IfcProject", name="Δ")
+    ifcopenshell.api.run("unit.assign_unit", f)
+    # δίφυλλη, στραμμένη 90° γύρω από το Z: +Y τοπικό = −X του IFC = −X του 3D
+    d = ifcopenshell.api.run("root.create_entity", f, ifc_class="IfcDoor", name="Δ1")
+    m = np.array([[0.0, -1.0, 0.0, 3.0], [1.0, 0.0, 0.0, 4.0], [0.0, 0.0, 1.0, 0.0], [0.0, 0.0, 0.0, 1.0]])
+    ifcopenshell.api.run("geometry.edit_object_placement", f, product=d, matrix=m, is_si=True)
+    d.OperationType = "DOUBLE_DOOR_SINGLE_SWING"
+    a = _meros(f, d, "IfcMember", "ΑΝΟΙΓΟΜΕΝΟ_ΦΥΛΛΟ")
+    b = _meros(f, d, "IfcMember", "ΑΝΟΙΓΟΜΕΝΟ_ΦΥΛΛΟ_ΔΕΞΙ", nest=True)
+    k = _meros(f, d, "IfcMember", "ΚΑΣΑ")
+    # συρόμενη: φύλλο χωρίς fora
+    s = _stoixeio(f, "IfcDoor", "Δ2", (0.0, 0.0, 0.0))
+    s.OperationType = "SLIDING_TO_LEFT"
+    sf = _meros(f, s, "IfcMember", "ΑΝΟΙΓΟΜΕΝΟ_ΦΥΛΛΟ")
+    # παράθυρο: σταθερό + ανοιγόμενο ανά τζάμι (όπως το γράφει η koufomata-fora) ⇒ fora· +Y του IFC → −Z του 3D
+    w = _stoixeio(f, "IfcWindow", "Π1", (0.0, 0.0, 0.0))
+    w.PartitioningType = "DOUBLE_PANEL_VERTICAL"
+    _panel(f, _meros(f, w, "IfcPlate", "ΤΖΑΜΙ_1"), "FIXEDCASEMENT")
+    _panel(f, _meros(f, w, "IfcPlate", "ΤΖΑΜΙ_2"), "SIDEHUNGLEFTHAND")
+    wf = _meros(f, w, "IfcMember", "ΑΝΟΙΓΟΜΕΝΟ_ΦΥΛΛΟ")
+    # παράθυρο χωρίς τρόπο λειτουργίας: κανένα fora (τίποτα δεν μαντεύεται)
+    x = _stoixeio(f, "IfcWindow", "Π2", (0.0, 0.0, 0.0))
+    xf = _meros(f, x, "IfcMember", "ΑΝΟΙΓΟΜΕΝΟ_ΦΥΛΛΟ")
+    xa = _meros(f, d, "IfcMember", "ΦΥΛΛΟ_ΑΛΛΟ")
+    f.write(str(p))
+    return {
+        "a": a.GlobalId,
+        "b": b.GlobalId,
+        "kasa": k.GlobalId,
+        "syr": sf.GlobalId,
+        "par": w.GlobalId,
+        "parf": wf.GlobalId,
+        "xoris": xf.GlobalId,
+        "allo": xa.GlobalId,
+    }
+
+
+def test_fora_fyllon(tmp_path: Path) -> None:
+    ifc = tmp_path / "m.ifc"
+    g = _ifc_fylla(ifc)
+    a = efarmose(_fakelos(tmp_path, g), ifc, tmp_path / "exo")
+    f = _fts(tmp_path / "exo" / "montelo_3d_0.glb")
+    assert f["a"]["fora"] == [-1.0, 0.0, 0.0] and f["b"]["fora"] == [-1.0, 0.0, 0.0]  # και με IfcRelNests
+    assert f["parf"]["fora"] == [0.0, 0.0, -1.0]
+    for n in ("kasa", "syr", "xoris", "allo"):
+        assert "fora" not in f[n], n
+    assert _dianysma(f["a"]["fora"])
+    # το παράθυρο διαβάζει το Pset_WindowPanelProperties των μερών του (ο πρώτος κατά GlobalId)
+    assert f["par"]["operationType"] in {"FIXEDCASEMENT", "SIDEHUNGLEFTHAND"}
+    assert "fora" in a.anafora["pedia"] and a.anafora["glb"][0]["features_me"]["fora"] == 3
+    idx = json.loads((tmp_path / "exo" / "montelo_3d_index.json").read_text(encoding="utf-8"))
+    assert "fora" in idx["pedia"] and idx["goneis"] == [{"gid": "Γ"}]
+    # παράμετρος `fyllo`: άλλη κανονική έκφραση για τα ονόματα των φύλλων
+    efarmose(_fakelos(_neos(tmp_path / "2"), g), ifc, tmp_path / "exo2", fyllo=r"^ΦΥΛΛΟ_")
+    f2 = _fts(tmp_path / "exo2" / "montelo_3d_0.glb")
+    assert f2["allo"]["fora"] == [-1.0, 0.0, 0.0] and "fora" not in f2["a"]
+
+
+def _neos(p: Path) -> Path:
+    p.mkdir()
+    return p

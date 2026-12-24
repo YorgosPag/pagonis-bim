@@ -9,6 +9,7 @@ from typing import Any
 
 import ifcopenshell
 import ifcopenshell.api.pset
+import numpy as np
 import pytest
 from _pytest.monkeypatch import MonkeyPatch
 
@@ -187,3 +188,152 @@ def test_apo_akri_se_akri_kykliki_ydrorroi(tmp_path: Path) -> None:
     """Χωρίς monkeypatch: κυκλική υδρορροή ΕΔ 120 ⇒ πίνακας 118 mm, 7,0 l/s στο 1:100, Qr 3 l/s ⇒ ΕΝΤΑΞΕΙ."""
     g = _mia(eparkeia(_kykliki_ydrorroi(_syndedemeno(tmp_path, pset={"F_m2": 100.0, "Psi": 1.0, "Klisi": "1:100"}))))
     assert g["ed_mm"] == pytest.approx(120.0) and g["ed_pinaka_mm"] == 118 and g["katastasi"] == "ΕΝΤΑΞΕΙ"
+
+
+def _allagi_profil(p: Path, onoma: str, neo: Any) -> Path:
+    """Κάθε τετράγωνο τμήμα υδρορροής (0,12 m) παίρνει το προφίλ ``neo(f, πλευρά)`` (#379, συνθετικό)."""
+    f = ifcopenshell.open(str(p))
+    for y in f.by_type("IfcPipeSegment"):
+        for r in y.Representation.Representations:
+            for it in r.Items:
+                if it.is_a("IfcExtrudedAreaSolid") and it.SweptArea.is_a("IfcRectangleProfileDef"):
+                    it.SweptArea = neo(f, float(it.SweptArea.XDim))
+    q = p.with_name(onoma)
+    f.write(str(q))
+    return q
+
+
+def _koilo(f: Any, a: float) -> Any:
+    return f.create_entity("IfcCircleHollowProfileDef", ProfileType="AREA", Radius=a / 2, WallThickness=0.003)
+
+
+@pytest.mark.parametrize(
+    ("raw", "r", "t", "mm"),
+    [("METERS", 0.06, 0.003, 114.0), ("MILLIMETERS", 60.0, 3.0, 114.0), ("MILLIMETERS", 60.0, 0.0, 120.0)],
+)
+def test_diametros_mm_koilo_profil(raw: str, r: float, t: float, mm: float) -> None:
+    """#379: κοίλο προφίλ ⇒ ΕΔ = 2·(Radius − WallThickness), σε mm και για μοντέλο σε m και σε mm."""
+    import ifcopenshell.api.project
+    import ifcopenshell.api.root
+    import ifcopenshell.api.unit
+
+    f = ifcopenshell.api.project.create_file(version="IFC4X3")
+    ifcopenshell.api.root.create_entity(f, ifc_class="IfcProject", name="X")
+    ifcopenshell.api.unit.assign_unit(f, length={"is_metric": True, "raw": raw})
+    y = ifcopenshell.api.root.create_entity(f, ifc_class="IfcPipeSegment", name="Y")
+    stereo = f.create_entity(
+        "IfcExtrudedAreaSolid",
+        SweptArea=f.create_entity("IfcCircleHollowProfileDef", ProfileType="AREA", Radius=r, WallThickness=t),
+        Position=f.create_entity(
+            "IfcAxis2Placement3D", Location=f.create_entity("IfcCartesianPoint", Coordinates=(0.0, 0.0, 0.0))
+        ),
+        ExtrudedDirection=f.create_entity("IfcDirection", DirectionRatios=(0.0, 0.0, 1.0)),
+        Depth=1.0,
+    )
+    rep = f.create_entity(
+        "IfcShapeRepresentation",
+        ContextOfItems=f.create_entity("IfcGeometricRepresentationContext", ContextType="Model"),
+        RepresentationIdentifier="Body",
+        RepresentationType="SweptSolid",
+        Items=[stereo],
+    )
+    y.Representation = f.create_entity("IfcProductDefinitionShape", Representations=[rep])
+    assert _diametros_mm(f, y) == pytest.approx(mm)
+    stereo.SweptArea.WallThickness = r  # ΕΔ = 0
+    with pytest.raises(ValueError, match="ΕΔ"):
+        _diametros_mm(f, y)
+
+
+def test_koilo_ed_pefti_se_mikroteri_grammi(tmp_path: Path) -> None:
+    """#379: κοίλο Ø120×3 ⇒ ΕΔ 114 ⇒ γραμμή 100 mm (4,5 l/s)· Qr 6 l/s ⇒ ΑΝΕΠΑΡΚΗΣ (με την εξωτερική 120 θα ήταν
+    118 mm / 7,0 l/s ⇒ ΕΝΤΑΞΕΙ)."""
+    p = _syndedemeno(tmp_path, pset={"F_m2": 200.0, "Psi": 1.0, "Klisi": "1:100"})
+    g = _mia(eparkeia(_allagi_profil(p, "koilo.ifc", _koilo)))
+    assert g["ed_mm"] == pytest.approx(114.0) and g["ed_pinaka_mm"] == 100 and g["epitrepti_qr_l_s"] == 4.5
+    assert g["katastasi"] == "ΑΝΕΠΑΡΚΗΣ"
+
+
+def test_koilo_xoris_ed_einai_sfalma(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """#379: ΕΔ ≤ 0 (πάχος τοιχώματος ≥ ακτίνα) ⇒ κατάσταση σφάλματος και κωδικός εξόδου 1."""
+
+    def gemato(f: Any, a: float) -> Any:
+        return f.create_entity("IfcCircleHollowProfileDef", ProfileType="AREA", Radius=a / 2, WallThickness=a / 2)
+
+    p = _syndedemeno(tmp_path, pset={"F_m2": 10.0, "Psi": 1.0, "Klisi": "1:100"})
+    q = _allagi_profil(p, "gemato.ifc", gemato)
+    a = eparkeia(q)
+    g = _mia(a)
+    assert g["katastasi"] == "ΣΦΑΛΜΑ ΔΙΑΤΟΜΗΣ" and g["ed_mm"] is None and "ΕΔ" in g["aitia"]
+    assert a.dedomena["synolo"]["sfalmata"] == 1
+    assert main(["sxares-eparkeia", str(q), str(tmp_path / "out")]) == 1
+    capsys.readouterr()
+
+
+def test_ovali_diatomi_den_einai_kykliki(tmp_path: Path) -> None:
+    """#379: το είδος διατομής βγαίνει από το προφίλ, όχι από τον όγκο· οβάλ 0,13×0,11 (όγκος ~ κυλίνδρου Ø0,12)
+    ⇒ παράκαμψη OXI-KOUTI, όχι κύλινδρος."""
+
+    def ovali(f: Any, a: float) -> Any:
+        return f.create_entity("IfcEllipseProfileDef", ProfileType="AREA", SemiAxis1=0.065, SemiAxis2=0.055)
+
+    p = _syndedemeno(tmp_path, pset=None)
+    d = elegxos(_allagi_profil(p, "ovali.ifc", ovali)).dedomena
+    assert d["parakampsi"] and {x["aitia"] for x in d["parakampsi"]} == {"OXI-KOUTI"}
+
+
+def _kykliki_eisodos(p: Path) -> Path:
+    """Τα τεσσελωμένα κουτιά της εισόδου γίνονται κυκλικές εξωθήσεις (``IfcCircleProfileDef``) στη θέση τους."""
+    f = ifcopenshell.open(str(p))
+    for y in f.by_type("IfcPipeSegment"):
+        (rep,) = y.Representation.Representations
+        P = np.array(rep.Items[0].Coordinates.CoordList)
+        a, b = P.min(axis=0), P.max(axis=0)
+        k = int(np.argmax(b - a))
+        kentro = (a + b) / 2
+        kentro[k] = a[k]
+        axonas = [0.0, 0.0, 0.0]
+        axonas[k] = 1.0
+        ref = [0.0, 1.0, 0.0] if k != 1 else [1.0, 0.0, 0.0]
+        rep.Items = [
+            f.create_entity(
+                "IfcExtrudedAreaSolid",
+                SweptArea=f.create_entity(
+                    "IfcCircleProfileDef", ProfileType="AREA", Radius=float(np.delete(b - a, k).min()) / 2
+                ),
+                Position=f.create_entity(
+                    "IfcAxis2Placement3D",
+                    Location=f.create_entity("IfcCartesianPoint", Coordinates=[float(x) for x in kentro]),
+                    Axis=f.create_entity("IfcDirection", DirectionRatios=axonas),
+                    RefDirection=f.create_entity("IfcDirection", DirectionRatios=ref),
+                ),
+                ExtrudedDirection=f.create_entity("IfcDirection", DirectionRatios=(0.0, 0.0, 1.0)),
+                Depth=float(b[k] - a[k]),
+            )
+        ]
+        rep.RepresentationType = "SweptSolid"
+    q = p.with_name("kykliki_eisodos.ifc")
+    f.write(str(q))
+    return q
+
+
+def test_diorthosi_afinei_ta_kyklika(tmp_path: Path) -> None:
+    """#379: η διόρθωση δεν πειράζει κυκλικές διατομές· αιτία KYKLIKI-DIATOMI, γεωμετρία αμετάβλητη."""
+    eis = _kykliki_eisodos(_klasiko(tmp_path))
+    exodos = tmp_path / "diorth.ifc"
+    ap = diorthosi(eis, exodos)
+    pk = ap.anafora["parakampsi"]
+    assert pk and {x["aitia"] for x in pk} == {"KYKLIKI-DIATOMI"}
+
+    def geometria(p: Path) -> dict[str, Any]:
+        f = ifcopenshell.open(str(p))
+        return {
+            str(y.GlobalId): [
+                (it.SweptArea.Radius, it.Depth, tuple(it.Position.Location.Coordinates))
+                for r in y.Representation.Representations
+                for it in r.Items
+            ]
+            + [tuple(y.ObjectPlacement.RelativePlacement.Location.Coordinates)]
+            for y in f.by_type("IfcPipeSegment")
+        }
+
+    assert geometria(exodos) == geometria(eis)

@@ -249,3 +249,64 @@ def test_entoli(ifc_165: Path, ifc_16: Path, tmp_path: Path, capsys: pytest.Capt
     assert anelkystiras_freatio.trexe(_orismata(ifc_16, None)) == 1
     assert "προεπιλογή: —" in capsys.readouterr().out
     assert anelkystiras_freatio.trexe(_orismata(tmp_path / "den.ifc", None)) == 2
+
+
+# --- γεννήτορας (ΑΝΕΛ-01 φάση 2) -------------------------------------------------------------------------------------
+def _orismata_thalamou(ifc: Path, exodos: Path, *extra: str) -> argparse.Namespace:
+    import argparse as ap
+
+    from pagonis_bim.entoles import anelkystiras_thalamos
+
+    sub = ap.ArgumentParser().add_subparsers()
+    anelkystiras_thalamos.parser(sub)
+    return sub.choices[anelkystiras_thalamos.ONOMA].parse_args([str(ifc), str(exodos), *extra])
+
+
+def test_thalamos_ifc(ifc_165: Path, tmp_path: Path) -> None:
+    from pagonis_bim.entoles import anelkystiras_thalamos
+
+    sha0 = ifc_165.read_bytes()
+    out, js = tmp_path / "a.ifc", tmp_path / "a.json"
+    assert anelkystiras_thalamos.trexe(_orismata_thalamou(ifc_165, out, "--json", str(js))) == 0
+    assert ifc_165.read_bytes() == sha0  # το IFC του έργου δεν αλλάζει
+    f: Any = ifcopenshell.open(str(out))
+    (lift,) = f.by_type("IfcTransportElement")
+    assert lift.PredefinedType == "ELEVATOR"
+    typ = ifcopenshell.util.element.get_type(lift)
+    assert typ is not None and typ.Name == ANAFORA
+    ps = ifcopenshell.util.element.get_psets(lift)["PAG_Anelkystiras"]
+    assert ps["TyposId"] == ANAFORA and ps["Thalamos_W_mm"] == 1000 and ps["EN81_70_Typos"] == 1
+    assert ps["PleuraPortas"] == "-X" and ps["Staseis"] == 3
+    meri: list[Any] = ifcopenshell.util.element.get_parts(lift)
+    onomata = {m.Name for m in meri}
+    assert {
+        "Θάλαμος · πόρτα",
+        "Θάλαμος · μπουτονιέρα",
+        "Θάλαμος · καθρέφτης",
+        "Ράγα οδηγός 1",
+        "Ράγα οδηγός 2",
+    } <= onomata
+    assert [m.is_a() for m in meri if "πόρτα" in str(m.Name)] == ["IfcDoor"]
+    assert (
+        sum(1 for m in meri if ifcopenshell.util.element.get_psets(m)["PAG_Anelkystiras"]["Meros"] == "THALAMOS") >= 8
+    )
+    assert {o.Name for o in f.by_type("IfcBuildingStorey")} == {"00", "01", "02"}
+    d = json.loads(js.read_text(encoding="utf-8"))
+    assert d["typos"] == ANAFORA and d["evrimata"] == []
+    # ο θάλαμος μένει μέσα στο φρεάτιο (τοίχος θύρας X = 0, ελεύθερο βάθος 1,65): μπροστά 30 mm, βάθος 1300
+    assert d["thesi"]["front_mm"] == 30.0 and d["thesi"]["back_mm"] == 1330.0
+    # ίδια είσοδος ⇒ ίδια bytes
+    out2 = tmp_path / "b.ifc"
+    anelkystiras_thalamos.trexe(_orismata_thalamou(ifc_165, out2))
+    assert out.read_bytes() == out2.read_bytes()
+
+
+def test_thalamos_xorou_kai_sfalmata(ifc_16: Path, ifc_165: Path, tmp_path: Path) -> None:
+    from pagonis_bim.entoles import anelkystiras_thalamos
+
+    out = tmp_path / "x.ifc"
+    assert anelkystiras_thalamos.trexe(_orismata_thalamou(ifc_16, out)) == 1  # δεν χωρά κανένας EN 81-70
+    assert not out.exists()
+    assert anelkystiras_thalamos.trexe(_orismata_thalamou(ifc_165, out, "--typos", "den.yparxei")) == 2
+    assert anelkystiras_thalamos.trexe(_orismata_thalamou(ifc_165, ifc_165)) == 2  # ποτέ πάνω στο IFC του έργου
+    assert anelkystiras_thalamos.trexe(_orismata_thalamou(tmp_path / "den.ifc", out)) == 2

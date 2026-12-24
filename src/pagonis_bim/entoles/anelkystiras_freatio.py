@@ -18,9 +18,9 @@ ONOMA = "anelkystiras-freatio"
 PERIGRAFI = "Μέτρηση φρεατίου ανελκυστήρα από το IFC και τύποι του καταλόγου που χωρούν (ΑΝΕΛ-01, #348)"
 
 
-def parser(sub: Any) -> argparse.ArgumentParser:
+def koina_orismata(g: argparse.ArgumentParser) -> None:
+    """Τα ορίσματα μέτρησης και επιλογής, κοινά με την εντολή `anelkystiras-thalamos`."""
     p = parametroi()
-    g: argparse.ArgumentParser = sub.add_parser(ONOMA, help=PERIGRAFI)
     g.add_argument("ifc", help="το IFC του έργου (μόνο διάβασμα)")
     g.add_argument("--katalogos", type=Path, help="κατάλογος τύπων (προεπιλογή: KLEEMANN του πακέτου)")
     g.add_argument("--taxytita", type=float, default=p["taxytita_ms"], help="ταχύτητα m/s")
@@ -32,11 +32,17 @@ def parser(sub: Any) -> argparse.ArgumentParser:
     g.add_argument(
         "--klaseis", nargs="+", default=p["klaseis_empodion"], help="κλάσεις IFC που κλείνουν το φρεάτιο (εμπόδια)"
     )
+
+
+def parser(sub: Any) -> argparse.ArgumentParser:
+    g: argparse.ArgumentParser = sub.add_parser(ONOMA, help=PERIGRAFI)
+    koina_orismata(g)
     g.add_argument("--json", type=Path, help="αναφορά JSON (ίδιο IFC ⇒ ίδια bytes)")
     return g
 
 
-def anafora(ifc: Path, a: argparse.Namespace) -> dict[str, Any]:
+def metra_kai_epelexe(ifc: Path, a: argparse.Namespace) -> tuple[Any, Any, dict[str, Any], Any]:
+    """(φρεάτιο, αποτέλεσμα επιλογής, κατάλογος, τύποι ταχύτητας/CH) για το IFC `ifc`."""
     import ifcopenshell
 
     f: Any = ifcopenshell.open(str(ifc))
@@ -48,7 +54,12 @@ def anafora(ifc: Path, a: argparse.Namespace) -> dict[str, Any]:
         tuple(a.klaseis),
     )
     kat = fortose(a.katalogos)
-    ap = epilogi(fr, typoi(kat, a.taxytita, a.ypsos_thalamou), a.typos_anaforas, a.apolixi_max)
+    ts = typoi(kat, a.taxytita, a.ypsos_thalamou)
+    return fr, epilogi(fr, ts, a.typos_anaforas, a.apolixi_max), kat, ts
+
+
+def anafora(ifc: Path, a: argparse.Namespace) -> dict[str, Any]:
+    fr, ap, kat, _ = metra_kai_epelexe(ifc, a)
     return {
         "ifc_sha256": hashlib.sha256(ifc.read_bytes()).hexdigest(),
         "kataskevastis": kat["kataskevastis"],

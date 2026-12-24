@@ -12,7 +12,6 @@ from pathlib import Path
 from typing import Any
 
 import ifcopenshell
-import ifcopenshell.util.unit
 import shapely
 from shapely.geometry import Polygon
 
@@ -70,11 +69,9 @@ def perigramma_skalas(f: Any, skala: str, aplopoiisi: float = APLOPOIISI_M) -> P
     pl = plegmata(f, _meri(e), nimata=1)
     if not pl:
         raise ValueError(f"η σκάλα {skala!r} δεν έχει γεωμετρία στο IFC")
-    k = float(ifcopenshell.util.unit.calculate_unit_scale(f))  # η γεωμετρία έρχεται στη μονάδα του αρχείου → m
     trigona = []
     z0, z1 = float("inf"), float("-inf")
-    for v0, t in pl.values():
-        v = v0 * k
+    for v, t in pl.values():  # ο iterator του `plegma` δίνει ήδη μέτρα, όποια κι αν είναι η μονάδα του αρχείου
         z0, z1 = min(z0, float(v[:, 2].min())), max(z1, float(v[:, 2].max()))
         for a, b, c in v[t][:, :, :2].tolist():
             p = Polygon((a, b, c))

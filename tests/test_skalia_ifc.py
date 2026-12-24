@@ -18,6 +18,7 @@ import ifcopenshell.api.unit
 import pytest
 
 from pagonis_bim.cli import main
+from pagonis_bim.plegma import plegmata
 from pagonis_bim.skalia import diavase_perigramma_ifc, lyse_gamma, perigramma_skalas
 
 Kouti = tuple[float, float, float, float, float, float]
@@ -32,7 +33,6 @@ def _korifes(k: Kouti) -> list[tuple[float, float, float]]:
 def _ifc(diadromi: Path, monada: str = "METERS") -> Path:
     """Σκάλα ευθεία 4,6 × 0,9· σκάλα Γ (IfcStair με δύο σκέλη) ίδια με το GAMMA των τεστ DXF· σκάλα σε δύο κομμάτια·
     σκάλα χωρίς γεωμετρία· δύο σκάλες με το ίδιο όνομα."""
-    k = 1000.0 if monada == "MILLIMETERS" else 1.0
     f = ifcopenshell.api.project.create_file(version="IFC4X3")
     ergo = ifcopenshell.api.root.create_entity(f, ifc_class="IfcProject", name="SKAL")
     if monada == "METERS":
@@ -54,7 +54,7 @@ def _ifc(diadromi: Path, monada: str = "METERS") -> Path:
         if kouties:
             ifcopenshell.api.geometry.edit_object_placement(f, product=e)
             fa: list[Any] = [[list(q) for q in _OPSEIS] for _ in kouties]
-            v = [[tuple(c * k for c in p) for p in _korifes(x)] for x in kouties]
+            v = [_korifes(x) for x in kouties]  # το add_mesh_representation δέχεται μέτρα και τα μετατρέπει μόνο του
             rep = ifcopenshell.api.geometry.add_mesh_representation(f, context=soma, vertices=v, faces=fa)
             ifcopenshell.api.geometry.assign_representation(f, product=e, representation=rep)
         return e
@@ -83,8 +83,17 @@ def test_euthy_apo_ifc(tmp_path: Path) -> None:
     assert (r.z_elaxisto, r.z_megisto) == pytest.approx((0.0, 2.97))
     # ίδια αποτελέσματα με GlobalId και με μονάδα χιλιοστά στο IFC (η γεωμετρία έρχεται πάντα σε μέτρα)
     assert diavase_perigramma_ifc(src, r.global_id).perigramma == p
-    pm = diavase_perigramma_ifc(_ifc(tmp_path, "MILLIMETERS"), "ΣΚΑΛΑ_ΕΥΘΕΙΑ").perigramma
+    mm = _ifc(tmp_path, "MILLIMETERS")
+    pm = diavase_perigramma_ifc(mm, "ΣΚΑΛΑ_ΕΥΘΕΙΑ").perigramma
     assert (pm.mikos, pm.platos, pm.emvado) == pytest.approx((4.6, 0.9, 4.14))
+    # φρουρός (#363): το αρχείο σε χιλιοστά είναι σκάλα 4,6 μ. (όχι 4.600 μ.) και το `plegmata` δίνει μέτρα
+    for arxeio in (src, mm):
+        fi = ifcopenshell.open(str(arxeio))
+        (e,) = [x for x in fi.by_type("IfcStair") if x.Name == "ΣΚΑΛΑ_ΕΥΘΕΙΑ"]
+        ((v, _),) = plegmata(fi, [e], nimata=1).values()
+        assert float(v[:, 0].max()) == pytest.approx(4.6)
+    fi = ifcopenshell.open(str(mm))
+    assert max(abs(float(c)) for pt in fi.by_type("IfcCartesianPointList3D") for c in sum(pt.CoordList, ())) > 4000
 
 
 def test_gamma_apo_ta_skeli(tmp_path: Path) -> None:

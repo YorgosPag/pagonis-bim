@@ -25,11 +25,27 @@ def _stoixeio(f: Any, klasi: str, onoma: str, thesi: tuple[float, float, float])
     return e
 
 
-def _lista(f: Any, onoma: str, v: list[float]) -> Any:
-    return f.create_entity("IfcPropertyListValue", Name=onoma, ListValues=[f.create_entity("IfcReal", x) for x in v])
+def _lista(f: Any, onoma: str, v: list[Any], tp: str = "IfcReal") -> Any:
+    return f.create_entity("IfcPropertyListValue", Name=onoma, ListValues=[f.create_entity(tp, x) for x in v])
+
+
+def _mia(f: Any, onoma: str, v: Any, tp: str) -> Any:
+    return f.create_entity("IfcPropertySingleValue", Name=onoma, NominalValue=f.create_entity(tp, v))
+
+
+def _arthrosi(f: Any, e: Any, idiotites: list[Any]) -> None:
+    f.create_entity(
+        "IfcRelDefinesByProperties",
+        GlobalId=ifcopenshell.guid.new(),
+        RelatedObjects=[e],
+        RelatingPropertyDefinition=f.create_entity(
+            "IfcPropertySet", GlobalId=ifcopenshell.guid.new(), Name="PAGONIS_Arthrosi", HasProperties=idiotites
+        ),
+    )
 
 
 def _ifc(p: Path) -> dict[str, str]:
+    """Αρχείο σε mm (μονάδα της `unit.assign_unit`)."""
     f = ifcopenshell.api.project.create_file(version="IFC4X3")
     ifcopenshell.api.run("root.create_entity", f, ifc_class="IfcProject", name="Δ")
     ifcopenshell.api.run("unit.assign_unit", f)
@@ -50,24 +66,57 @@ def _ifc(p: Path) -> dict[str, str]:
     tp.HasPropertySets = [ps]
     rolo = _stoixeio(f, "IfcShadingDevice", "Ρολό", (0, 0, 0))
     rolo.PredefinedType = "SHUTTER"
+    # συρτάρι: μία άρθρωση, όριο IfcLengthMeasure σε mm → μέτρα
     sy = _stoixeio(f, "IfcFurniture", "Συρτάρι", (2.0, 0.0, 1.0))
-    pset = ifcopenshell.api.run("pset.add_pset", f, product=sy, name="PAGONIS_Arthrosi")
-    ifcopenshell.api.run(
-        "pset.edit_pset",
+    _arthrosi(
         f,
-        pset=pset,
-        properties={
-            "JointType": "PRISMATIC",
-            "AxisLocation": _lista(f, "AxisLocation", [0.0, 0.0, 0.0]),
-            "AxisDirection": _lista(f, "AxisDirection", [0.0, 1.0, 0.0]),
-            "LowerLimit": 0.0,
-            "UpperLimit": 0.4,
-            "DefaultValue": 0.0,
-            "Mode": "ANOIGMA",
-        },
+        sy,
+        [
+            _mia(f, "JointType", "PRISMATIC", "IfcLabel"),
+            _lista(f, "AxisLocation", [0.0, 0.0, 0.0]),
+            _lista(f, "AxisDirection", [0.0, 1.0, 0.0]),
+            _mia(f, "LowerLimit", 0.0, "IfcLengthMeasure"),
+            _mia(f, "UpperLimit", 400.0, "IfcLengthMeasure"),
+            _mia(f, "DefaultValue", 0.0, "IfcNormalisedRatioMeasure"),
+            _mia(f, "Mode", "ANOIGMA", "IfcLabel"),
+        ],
+    )
+    # ανοιγόμενο-ανακλινόμενο USERDEFINED: δύο αρθρώσεις, θέση ≠ 0 και στροφή 90° γύρω από το Z
+    ak = ifcopenshell.api.run("root.create_entity", f, ifc_class="IfcWindow", name="Π3")
+    m = np.array([[0.0, -1.0, 0.0, 3.0], [1.0, 0.0, 0.0, 4.0], [0.0, 0.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0]])
+    ifcopenshell.api.run("geometry.edit_object_placement", f, product=ak, matrix=m, is_si=True)
+    _arthrosi(
+        f,
+        ak,
+        [
+            _lista(f, "JointType", ["REVOLUTE", "REVOLUTE"], "IfcLabel"),
+            _lista(f, "AxisLocation", [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]),  # mm, τοπικά
+            _lista(f, "AxisDirection", [0.0, 0.0, 1.0, 1.0, 0.0, 0.0]),
+            _lista(f, "LowerLimit", [0.0, 0.0], "IfcPlaneAngleMeasure"),
+            _lista(f, "UpperLimit", [90.0, 12.0], "IfcPlaneAngleMeasure"),
+            _mia(f, "DefaultValue", 0.0, "IfcNormalisedRatioMeasure"),
+            _lista(f, "Mode", ["ANOIGMA", "ANAKLISI"], "IfcLabel"),
+        ],
+    )
+    # ασυνεπές: 2 τύποι, 3 όρια ⇒ δεν γράφεται, πάει στα προβλήματα
+    la = _stoixeio(f, "IfcFurniture", "Λάθος", (0, 0, 0))
+    _arthrosi(
+        f,
+        la,
+        [
+            _lista(f, "JointType", ["REVOLUTE", "REVOLUTE"], "IfcLabel"),
+            _lista(f, "LowerLimit", [0.0, 0.0, 0.0], "IfcPlaneAngleMeasure"),
+        ],
     )
     f.write(str(p))
-    return {"porta": porta.GlobalId, "parathyro": par.GlobalId, "rolo": rolo.GlobalId, "syrtari": sy.GlobalId}
+    return {
+        "porta": porta.GlobalId,
+        "parathyro": par.GlobalId,
+        "rolo": rolo.GlobalId,
+        "syrtari": sy.GlobalId,
+        "anaklisi": ak.GlobalId,
+        "lathos": la.GlobalId,
+    }
 
 
 def _glb(features: list[dict[str, Any]]) -> bytes:
@@ -90,29 +139,69 @@ def _fts(p: Path) -> dict[str, Any]:
     return {f["n"]: f for f in js["meshes"][0]["extras"]["features"]}
 
 
+# ό,τι ελέγχει το `apoPedioArth` / `elegxosArthrosis` του pagonis-elegxoi `public/v3/arthroseis.js`
+TYPOI_JS = {"REVOLUTE", "PRISMATIC", "ROLL"}
+
+
+def _dianysma(v: Any) -> bool:
+    return isinstance(v, list) and len(v) == 3 and all(isinstance(x, float | int) and np.isfinite(x) for x in v)
+
+
+def _sxhma_viewer(ft: dict[str, Any]) -> None:
+    if "operationType" in ft:
+        assert isinstance(ft["operationType"], str)
+    if "arth" in ft:
+        assert isinstance(ft["arth"], list) and ft["arth"]
+        for a in ft["arth"]:
+            assert a["JointType"] in TYPOI_JS
+            assert _dianysma(a["AxisLocation"]) and _dianysma(a["AxisDirection"])
+            assert isinstance(a["LowerLimit"], float) and isinstance(a["UpperLimit"], float)
+
+
+def _konta(a: list[float], b: list[float]) -> bool:
+    return bool(np.allclose(a, b, atol=1e-9))
+
+
 def test_arthroseis(tmp_path: Path) -> None:
     ifc = tmp_path / "m.ifc"
     g = _ifc(ifc)
     eis = _fakelos(tmp_path, g)
     a = efarmose(eis, ifc, tmp_path / "exo")
     f = _fts(tmp_path / "exo" / "montelo_3d_0.glb")
-    assert f["porta"]["operationType"] == {"OperationType": "SINGLE_SWING_LEFT"}
-    # (x, y, z) IFC → (x, z, −y) 3D· πλάτος / ύψος από το IFC
+    for ft in f.values():
+        _sxhma_viewer(ft)
+    assert f["porta"]["operationType"] == "SINGLE_SWING_LEFT"
+    # (x, y, z) IFC → (x, z, −y) 3D· πλάτος / ύψος από το IFC (mm → m)
     assert f["porta"]["plaisio"]["arxi"] == [1.0, 0.5, -2.0]
     assert f["porta"]["plaisio"]["platos"] == 0.9 and f["porta"]["plaisio"]["ypsos"] == 2.1
-    assert f["parathyro"]["operationType"] == {
-        "PartitioningType": "SINGLE_PANEL",
-        "panel_OperationType": "TILTANDTURNRIGHTHAND",
-        "panel_PanelPosition": "LEFT",
-    }
-    assert f["rolo"]["operationType"] == {"PredefinedType": "SHUTTER"}
-    ar = f["syrtari"]["arth"]
-    assert ar["JointType"] == "PRISMATIC" and ar["Mode"] == "ANOIGMA" and ar["UpperLimit"] == 0.4
-    assert ar["AxisLocation"] == [2.0, 1.0, -0.0] or ar["AxisLocation"] == [2.0, 1.0, 0.0]
-    assert ar["AxisDirection"] == [0.0, 0.0, -1.0]
+    assert f["parathyro"]["operationType"] == "TILTANDTURNRIGHTHAND"
+    assert "operationType" not in f["rolo"]  # SHUTTER δεν είναι τρόπος λειτουργίας
+    (sy,) = f["syrtari"]["arth"]
+    assert sy["JointType"] == "PRISMATIC" and sy["Mode"] == "ANOIGMA"
+    assert sy["UpperLimit"] == 0.4  # IfcLengthMeasure 400 mm → m
+    assert _konta(sy["AxisLocation"], [2.0, 1.0, 0.0]) and _konta(sy["AxisDirection"], [0.0, 0.0, -1.0])
     assert "operationType" not in f["χ"] and "arth" not in f["porta"]
+    assert "arth" not in f["lathos"]
+    assert a.anafora["provlimata"] == [
+        {"gid": g["lathos"], "onoma": "Λάθος", "provlima": "LowerLimit: 3 τιμές για 2 αρθρώσεις"}
+    ]
     assert a.anafora["pigi_ifc"]["sha256"]
-    assert a.anafora["stoixeia_ifc"] == 4
+
+
+def test_dyo_arthroseis_se_thesi_kai_mm(tmp_path: Path) -> None:
+    """Δύο αρθρώσεις σε στοιχείο στο (3, 4, 1) m με στροφή 90°: δύο εγγραφές, άξονες σε κόσμο, γωνίες σε μοίρες."""
+    ifc = tmp_path / "m.ifc"
+    g = _ifc(ifc)
+    efarmose(_fakelos(tmp_path, g), ifc, tmp_path / "exo")
+    an, ak = _fts(tmp_path / "exo" / "montelo_3d_0.glb")["anaklisi"]["arth"]
+    assert (an["Mode"], ak["Mode"]) == ("ANOIGMA", "ANAKLISI")
+    assert (an["UpperLimit"], ak["UpperLimit"]) == (90.0, 12.0)  # μοίρες, όχι μέτρα
+    assert an["DefaultValue"] == ak["DefaultValue"] == 0.0  # μία τιμή ισχύει για όλες
+    # αρχή του τοπικού = θέση του στοιχείου (mm → m): IFC (3, 4, 1) → 3D (3, 1, −4)
+    assert _konta(an["AxisLocation"], [3.0, 1.0, -4.0]) and _konta(ak["AxisLocation"], [3.0, 1.0, -4.0])
+    # κατακόρυφος άξονας μένει κατακόρυφος· τοπικός +X με στροφή 90° γίνεται +Y του IFC → −Z του 3D
+    assert _konta(an["AxisDirection"], [0.0, 1.0, 0.0])
+    assert _konta(ak["AxisDirection"], [0.0, 0.0, -1.0])
 
 
 def test_entoli_kai_apagoreusi(tmp_path: Path) -> None:

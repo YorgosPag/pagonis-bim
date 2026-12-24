@@ -2,14 +2,12 @@
 
 Για κάθε feature με `gid` (μόνο string· οι σύνθετοι όγκοι με λίστα gid αγνοούνται) που είναι πόρτα, παράθυρο ή
 IfcShadingDevice ή έχει το σύνολο `PAGONIS_Arthrosi`:
-- `operationType` = τυποποιημένο πεδίο του IFC 4.3 όπως είναι (IfcDoor / IfcDoorType `OperationType`,
-  IfcWindowType `PartitioningType`, IfcWindowPanelProperties `OperationType` + `PanelPosition`,
-  IfcDoorPanelProperties `PanelOperation` + `PanelPosition`, IfcShadingDevice `PredefinedType`)·
-  λείπει όλο ⇒ δεν γράφεται (τίποτα δεν μαντεύεται).
+- `operationType` = ΚΕΙΜΕΝΟ: IfcDoor / IfcDoorType `OperationType` ή, για παράθυρο, το `OperationType` του πρώτου
+  IfcWindowPanelProperties του τύπου· λείπει ⇒ δεν γράφεται (τίποτα δεν μαντεύεται).
 - `plaisio` = αρχή και άξονες x / y / z του ObjectPlacement σε συντεταγμένες κόσμου του 3D (Y πάνω: (x,y,z)→(x,z,−y)),
   μέτρα, + `platos` / `ypsos` (OverallWidth / OverallHeight) όταν υπάρχουν.
-- `arth` = το `PAGONIS_Arthrosi` (JointType, AxisLocation, AxisDirection, LowerLimit, UpperLimit, DefaultValue, Mode,
-  ParentGlobalId), οι AxisLocation / AxisDirection μετασχηματισμένες σε συντεταγμένες κόσμου του 3D.
+- `arth` = λίστα αρθρώσεων από το `PAGONIS_Arthrosi`, μία εγγραφή ανά άρθρωση· άξονες σε κόσμο του 3D (μέτρα), όρια
+  IfcLengthMeasure σε μέτρα. Ασυνεπές σύνολο ⇒ δεν γράφεται και μπαίνει στα `provlimata` της αναφοράς.
 Αλλάζει μόνο το JSON chunk· τα υπόλοιπα chunks μένουν ίδια. Η είσοδος δεν αλλάζει ποτέ.
 Βάση: ISO 16739-1:2024 (IFC 4.3) · pagonis-elegxoi `docs/adr/0014-arthroseis-kiniton.md`.
 """
@@ -45,41 +43,34 @@ def _y_pano(v: Any) -> list[float]:
     return [round(float(v[0]), 6), round(float(v[2]), 6), round(-float(v[1]), 6)]
 
 
-def _timi(x: Any) -> Any:
-    if isinstance(x, (list, tuple)):
-        return [_timi(i) for i in x]
-    return x
-
-
 def _tyupoi(e: Any) -> list[Any]:
     t = ifcopenshell.util.element.get_type(e)
     return [e] + ([t] if t is not None else [])
 
 
-def _operation(e: Any) -> dict[str, Any]:
-    out: dict[str, Any] = {}
-    for o in _tyupoi(e):
-        for pedio in ("OperationType", "PartitioningType"):
-            if pedio in out:
-                continue
-            v = getattr(o, pedio, None) if o.is_a() not in ("IfcDoorPanelProperties",) else None
-            if v and str(v) not in ("NOTDEFINED", "USERDEFINED"):
-                out[pedio] = str(v)
-    if e.is_a("IfcShadingDevice") and getattr(e, "PredefinedType", None):
-        out["PredefinedType"] = str(e.PredefinedType)
-    t = ifcopenshell.util.element.get_type(e)
-    for ps in getattr(t, "HasPropertySets", None) or []:
-        if ps.is_a("IfcWindowPanelProperties"):
-            for pedio in ("OperationType", "PanelPosition"):
-                v = getattr(ps, pedio, None)
-                if v:
-                    out["panel_" + pedio] = str(v)
-        elif ps.is_a("IfcDoorPanelProperties"):
-            for pedio in ("PanelOperation", "PanelPosition"):
-                v = getattr(ps, pedio, None)
-                if v:
-                    out["panel_" + pedio] = str(v)
-    return out
+def _kanoniko(v: Any) -> str | None:
+    return str(v) if v and str(v) not in ("NOTDEFINED", "USERDEFINED") else None
+
+
+def _operation(e: Any) -> str | None:
+    """Ο τρόπος λειτουργίας ως ΚΕΙΜΕΝΟ, όπως το διαβάζει το `arthroseis.js` (`PROTYPA_POREIAS`):
+    πόρτα → `OperationType` του IfcDoor, αλλιώς του τύπου του (IfcDoorTypeOperationEnum)·
+    παράθυρο → `OperationType` του πρώτου IfcWindowPanelProperties του τύπου (IfcWindowPanelOperationEnum).
+    Το `PartitioningType` του παραθύρου και το `PredefinedType` του ρολού δεν είναι τρόπος λειτουργίας: δεν γράφονται.
+    Λείπει ⇒ None (τίποτα δεν μαντεύεται)."""
+    if e.is_a("IfcDoor"):
+        for o in _tyupoi(e):
+            v = _kanoniko(getattr(o, "OperationType", None))
+            if v:
+                return v
+    elif e.is_a("IfcWindow"):
+        for o in _tyupoi(e):
+            for ps in getattr(o, "HasPropertySets", None) or []:
+                if ps.is_a("IfcWindowPanelProperties"):
+                    v = _kanoniko(getattr(ps, "OperationType", None))
+                    if v:
+                        return v
+    return None
 
 
 def _plaisio(e: Any, k: float) -> dict[str, Any] | None:
@@ -99,30 +90,64 @@ def _plaisio(e: Any, k: float) -> dict[str, Any] | None:
     return p
 
 
-def _arth(e: Any, plaisio: dict[str, Any] | None, k: float) -> dict[str, Any] | None:
-    ps = ifcopenshell.util.element.get_psets(e).get(PSET)
-    if not ps:
-        return None
-    out = {k: _timi(v) for k, v in ps.items() if k != "id"}
-    if plaisio is not None:
-        m = np.array(ifcopenshell.util.placement.get_local_placement(e.ObjectPlacement), dtype=float)
-
-        def _kosmos(v: Any, thesi: bool) -> list[float]:
-            a = np.array([*v, 1.0 if thesi else 0.0], dtype=float)
-            return _y_pano((m @ a)[:3] * (k if thesi else 1.0))
-
-        for kleidi, thesi in (("AxisLocation", True), ("AxisDirection", False)):
-            v = out.get(kleidi)
-            if isinstance(v, (list, tuple)) and v and isinstance(v[0], (list, tuple)):
-                out[kleidi] = [_kosmos(i, thesi) for i in v]
-            elif isinstance(v, (list, tuple)) and len(v) == 3:
-                out[kleidi] = _kosmos(v, thesi)
-    return out
+def _times(prop: Any, k: float) -> list[Any]:
+    """Οι τιμές μιας ιδιότητας ως λίστα· IfcLengthMeasure (μονάδα του αρχείου) → μέτρα."""
+    if prop.is_a("IfcPropertySingleValue"):
+        vals = [prop.NominalValue] if prop.NominalValue is not None else []
+    elif prop.is_a("IfcPropertyListValue"):
+        vals = list(prop.ListValues or [])
+    else:
+        return []
+    return [float(v.wrappedValue) * k if v.is_a("IfcLengthMeasure") else v.wrappedValue for v in vals]
 
 
-def arthroseis_ifc(model: Any) -> dict[str, dict[str, Any]]:
+def _arth(e: Any, k: float) -> tuple[list[dict[str, Any]] | None, str | None]:
+    """Το `PAGONIS_Arthrosi` ως λίστα αρθρώσεων (μία εγγραφή ανά άρθρωση), όπως το διαβάζει το `arthroseis.js`:
+    [{JointType, AxisLocation:[x,y,z], AxisDirection:[x,y,z], LowerLimit, UpperLimit, DefaultValue, Mode,
+    ParentGlobalId?}]. Πολλές αρθρώσεις: κάθε ιδιότητα λίστα μήκους n (AxisLocation / AxisDirection: 3·n αριθμοί, ανά
+    τριάδα)· τιμή μήκους 1 ισχύει για όλες. AxisLocation / AxisDirection: από το τοπικό σύστημα του στοιχείου σε
+    κόσμο του 3D (Y πάνω, μέτρα).
+    Όρια IfcLengthMeasure → μέτρα· γωνίες σε μοίρες όπως είναι. Επιστρέφει (αρθρώσεις, πρόβλημα)."""
+    pset = ifcopenshell.util.element.get_psets(e).get(PSET)
+    if not pset:
+        return None, None
+    # οι άξονες μετατρέπονται μία φορά, με τον πίνακα της τοποθέτησης (μονάδα του αρχείου → μέτρα)
+    idiotites = {
+        p.Name: _times(p, 1.0 if p.Name in ("AxisLocation", "AxisDirection") else k)
+        for p in e.file.by_id(pset["id"]).HasProperties
+    }
+    n = len(idiotites.get("JointType") or [])
+    if n == 0:
+        return None, "λείπει το JointType"
+    m = (
+        np.array(ifcopenshell.util.placement.get_local_placement(e.ObjectPlacement), dtype=float)
+        if getattr(e, "ObjectPlacement", None) is not None
+        else np.eye(4)  # χωρίς τοποθέτηση το τοπικό σύστημα είναι ο κόσμος
+    )
+
+    def _kosmos(v: list[Any], thesi: bool) -> list[float]:
+        a = np.array([*map(float, v), 1.0 if thesi else 0.0])
+        return _y_pano((m @ a)[:3] * (k if thesi else 1.0))
+
+    lista: list[dict[str, Any]] = [{} for _ in range(n)]
+    for onoma, times in idiotites.items():
+        dianysma = onoma in ("AxisLocation", "AxisDirection")
+        bima = 3 if dianysma else 1
+        if len(times) == bima:
+            ana = [times] * n
+        elif len(times) == bima * n:
+            ana = [times[i * bima : (i + 1) * bima] for i in range(n)]
+        else:
+            return None, f"{onoma}: {len(times)} τιμές για {n} αρθρώσεις"
+        for d, t in zip(lista, ana, strict=True):
+            d[onoma] = _kosmos(t, onoma == "AxisLocation") if dianysma else t[0]
+    return lista, None
+
+
+def arthroseis_ifc(model: Any, provlimata: list[dict[str, Any]] | None = None) -> dict[str, dict[str, Any]]:
     """GlobalId → {operationType?, plaisio?, arth?} για πόρτες, παράθυρα, ρολά και στοιχεία με PAGONIS_Arthrosi."""
     apo: dict[str, dict[str, Any]] = {}
+    provlimata = [] if provlimata is None else provlimata
     k = float(ifcopenshell.util.unit.calculate_unit_scale(model))  # μονάδα μήκους του IFC → μέτρα
     for e in model.by_type("IfcProduct"):
         eixe = ifcopenshell.util.element.get_psets(e).get(PSET) is not None
@@ -135,9 +160,11 @@ def arthroseis_ifc(model: Any) -> dict[str, dict[str, Any]]:
         pl = _plaisio(e, k)
         if pl is not None:
             d["plaisio"] = pl
-        ar = _arth(e, pl, k)
+        ar, provlima = _arth(e, k)
         if ar is not None:
             d["arth"] = ar
+        if provlima is not None:
+            provlimata.append({"gid": e.GlobalId, "onoma": e.Name, "provlima": provlima})
         if d:
             apo[e.GlobalId] = d
     return apo
@@ -156,7 +183,8 @@ def efarmose(eisodos: Path, ifc: Path, exodos: Path) -> Apotelesma:
     if not glb:
         raise ValueError(f"κανένα montelo_3d_*.glb στο {eisodos}")
     ifc_bytes = Path(ifc).read_bytes()
-    apo = arthroseis_ifc(ifcopenshell.open(str(ifc)))
+    provlimata: list[dict[str, Any]] = []
+    apo = arthroseis_ifc(ifcopenshell.open(str(ifc)), provlimata)
     exodos.mkdir(parents=True, exist_ok=True)
     grammena: list[Path] = []
     nea: dict[str, tuple[int, str]] = {}
@@ -193,6 +221,7 @@ def efarmose(eisodos: Path, ifc: Path, exodos: Path) -> Apotelesma:
         "pedia": ["operationType", "plaisio", "arth"],
         "glb": ana,
         "stoixeia_ifc": len(apo),
+        "provlimata": provlimata,
     }
     pa = exodos / ANAFORA
     pa.write_text(json.dumps(anafora, ensure_ascii=False, indent=1) + "\n", encoding="utf-8", newline="\n")

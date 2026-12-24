@@ -5,10 +5,15 @@
 Η γεωμετρία / διατομή του προφίλ δεν αλλάζει· αλλάζει μόνο η τοποθέτηση (μεταφορά κατά διάνυσμα).
 
 Μέθοδος (αξονικά ευθυγραμμισμένες όψεις, bounding box σε παγκόσμιες συντεταγμένες, μέτρα):
-- κάθετος άξονας της όψης = ο οριζόντιος άξονας με το μικρότερο μέγεθος της ETICS (πρέπει να είναι λεπτό πλακίδιο)·
-- προς τα έξω = μακριά από το κέντρο του κτιρίου (μέσος όρος κέντρων των τοίχων) κατά αυτόν τον άξονα·
-- μετατόπιση = (εξωτερική όψη της ETICS − εσωτερική όψη του προφίλ) + παράμετρος απόστασης (προεπιλογή 0, ΠΑΡ-01)·
-- στοιχεία με λοξή όψη ή ETICS χοντρότερη από το όριο αναφέρονται ως «ΑΔΥΝΑΤΟ» και δεν αλλάζουν.
+- κάθετος άξονας κάθε ETICS = ο οριζόντιος άξονας με το μικρότερο μέγεθος (πρέπει να είναι λεπτό πλακίδιο)·
+- «έξω» = από τον τοίχο που φέρει την ETICS προς την ETICS (ο τοίχος που ακουμπά στην ETICS με τη μεγαλύτερη επικάλυψη
+  κατά μήκος της όψης)· όχι από το κέντρο του κτιρίου, που αποτυγχάνει σε εσοχές, αίθρια, κάτοψη Γ / Π·
+- όψη του προφίλ = η ETICS που τέμνει με τη μεγαλύτερη επικάλυψη κατά μήκος της· μετρά ΜΟΝΟ η ETICS της ίδιας όψης
+  (ίδιος άξονας, ίδια φορά): η ETICS της κάθετης όψης στη γωνία δεν δίνει μετατόπιση κατά μήκος·
+- μετατόπιση = (εξωτερική όψη της ETICS − εσωτερική όψη του προφίλ) + παράμετρος απόστασης (προεπιλογή 0, ΠΑΡ-01),
+  μόνο στον κάθετο άξονα της όψης του·
+- «ΑΔΥΝΑΤΟ» (τίποτα δεν αλλάζει): λοξή ή χοντρή ETICS, χωρίς τοίχο πίσω της, μετατόπιση πάνω από το όριο
+  (`megisti_metatopisi_m`), ή τομή με ETICS / τοίχο μετά τη μετατόπιση.
 """
 
 from __future__ import annotations
@@ -95,10 +100,8 @@ def _tomi(a: Kouti, b: Kouti, anoxi: float) -> bool:
     return bool(np.all(np.minimum(a[1], b[1]) - np.maximum(a[0], b[0]) > anoxi))
 
 
-def _kentro(f: Any, kouta: dict[str, Kouti]) -> np.ndarray:
-    toixoi = [kouta[w.GlobalId] for w in f.by_type("IfcWall") if w.GlobalId in kouta]
-    pool = toixoi or list(kouta.values())
-    return np.mean([(lo + hi) / 2 for lo, hi in pool], axis=0)
+def _epikalypsi(a: Kouti, b: Kouti, axonas: int) -> float:
+    return float(min(a[1][axonas], b[1][axonas]) - max(a[0][axonas], b[0][axonas]))
 
 
 def _orofos(el: Any) -> str:
@@ -127,38 +130,79 @@ def _rythmiseis() -> Any:
     return s
 
 
-def _metatopisi(
-    d: Kouti, etics: list[tuple[Any, Kouti]], kentro: np.ndarray, par: dict[str, Any]
-) -> tuple[np.ndarray, str] | str:
+@dataclass
+class Opsi:
+    """Μία ETICS με τον κάθετο άξονα και τη φορά «έξω» της, ή το πρόβλημα που τα εμποδίζει."""
+
+    gid: str
+    kouti: Kouti
+    axonas: int = 0
+    fora: int = 0
+    provlima: str = ""
+
+
+def _opsi(gid: str, e: Kouti, toixoi: list[Kouti], par: dict[str, Any]) -> Opsi:
+    anoxi = float(par["anoxi_m"])
+    meg = e[1] - e[0]
+    a = int(np.argmin(meg[:2]))
+    if meg[a] > float(par["megisto_pachos_etics_m"]) or meg[a] > 0.5 * max(meg[1 - a], 1e-9):
+        return Opsi(gid, e, provlima=f"η ETICS δεν είναι λεπτό αξονικό πλακίδιο (πάχος {meg[a]:.3f} m)")
+    t = 1 - a
+    kalyteros: tuple[float, int] | None = None
+    for w in toixoi:
+        keno = max(w[0][a] - e[1][a], e[0][a] - w[1][a])
+        if keno > float(par["megisto_keno_toixou_etics_m"]):
+            continue
+        ep = _epikalypsi(w, e, t)
+        if ep <= anoxi or _epikalypsi(w, e, 2) <= anoxi:
+            continue
+        dc = (e[0][a] + e[1][a]) / 2 - (w[0][a] + w[1][a]) / 2
+        if abs(dc) <= anoxi:
+            continue
+        if kalyteros is None or ep > kalyteros[0]:
+            kalyteros = (ep, 1 if dc > 0 else -1)
+    if kalyteros is None:
+        return Opsi(gid, e, a, provlima="δεν βρέθηκε τοίχος πίσω από την ETICS (η φορά «έξω» δεν ορίζεται)")
+    return Opsi(gid, e, a, kalyteros[1])
+
+
+def _metatopisi(d: Kouti, opseis: list[Opsi], toixoi: list[Kouti], par: dict[str, Any]) -> tuple[np.ndarray, str] | str:
     """Διάνυσμα μετατόπισης (μέτρα) και όψη, ή κείμενο «ΑΔΥΝΑΤΟ: λόγος»."""
     anoxi = float(par["anoxi_m"])
-    apostasi = float(par["apostasi_apo_epifaneia_m"])
-    megisto = float(par["megisto_pachos_etics_m"])
-    ana_axona: dict[tuple[int, int], float] = {}
-    for _, e in etics:
-        if not _tomi(d, e, anoxi):
-            continue
-        meg = e[1] - e[0]
-        a = int(np.argmin(meg[:2]))
-        if meg[a] > megisto or meg[a] > 0.5 * max(meg[1 - a], 1e-9):
-            return f"ΑΔΥΝΑΤΟ: η ETICS δεν είναι λεπτό αξονικό πλακίδιο (πάχος {meg[a]:.3f} m)"
-        s = 1 if (e[0][a] + e[1][a]) / 2 >= kentro[a] else -1
-        m = (e[1][a] - d[0][a]) if s > 0 else (d[1][a] - e[0][a])
-        ana_axona[(a, s)] = max(ana_axona.get((a, s), 0.0), m + apostasi)
-    if not ana_axona:
+    temnei = [o for o in opseis if _tomi(d, o.kouti, anoxi)]
+    if not temnei:
         return "ΑΔΥΝΑΤΟ: δεν τέμνει ETICS"
-    if len({a for a, _ in ana_axona}) != len(ana_axona):
-        return "ΑΔΥΝΑΤΟ: ETICS και στις δύο πλευρές του ίδιου άξονα"
+    # όψη του προφίλ: η ETICS με τη μεγαλύτερη επικάλυψη κατά μήκος της (στη γωνία η κάθετη ETICS πιάνει μόνο την άκρη)
+    host = max(temnei, key=lambda o: _epikalypsi(d, o.kouti, 1 - o.axonas))
+    if host.provlima:
+        return f"ΑΔΥΝΑΤΟ: {host.provlima}"
+    a, s = host.axonas, host.fora
+    idia = [o for o in temnei if not o.provlima and (o.axonas, o.fora) == (a, s)]
+    m = max((o.kouti[1][a] - d[0][a]) if s > 0 else (d[1][a] - o.kouti[0][a]) for o in idia)
+    m += float(par["apostasi_apo_epifaneia_m"])
+    orio = float(par["megisti_metatopisi_m"])
+    if m > orio:
+        return f"ΑΔΥΝΑΤΟ: μετατόπιση {m:.3f} m πάνω από το όριο {orio:.3f} m"
     v = np.zeros(3)
-    opsi = []
-    for (a, s), m in ana_axona.items():
-        v[a] = s * m
-        opsi.append(f"{'+' if s > 0 else '−'}{AXONES[a].upper()}")
-    return v, " ".join(sorted(opsi))
+    v[a] = s * m
+    neo = (d[0] + v, d[1] + v)
+    for o in opseis:
+        if _tomi(neo, o.kouti, anoxi):
+            return f"ΑΔΥΝΑΤΟ: μετά τη μετατόπιση τέμνει ακόμη ETICS {o.gid} (γωνία ή εσοχή)"
+    if any(_tomi(neo, w, anoxi) for w in toixoi):
+        return "ΑΔΥΝΑΤΟ: μετά τη μετατόπιση τέμνει τοίχο"
+    return v, f"{'+' if s > 0 else '−'}{AXONES[a].upper()}"
 
 
-def efarmose(ifc: Path, ifc_exodos: Path, ekdosi: str, anafora: Path | None = None) -> Apotelesma:
-    """Νέο IFC με τα διακοσμητικά που τέμνουν ETICS μετατοπισμένα προς τα έξω. Ποτέ πάνω σε υπάρχον αρχείο."""
+def efarmose(
+    ifc: Path,
+    ifc_exodos: Path,
+    ekdosi: str,
+    anafora: Path | None = None,
+    allages: dict[str, Any] | None = None,
+) -> Apotelesma:
+    """Νέο IFC με τα διακοσμητικά που τέμνουν ETICS μετατοπισμένα προς τα έξω. Ποτέ πάνω σε υπάρχον αρχείο.
+    `allages`: τιμές παραμέτρων αντί των προεπιλογών του `parametroi.json` (ΠΑΡ-01)."""
     ifc = Path(ifc)
     ifc_exodos = Path(ifc_exodos)
     if not ifc.is_file():
@@ -169,8 +213,11 @@ def efarmose(ifc: Path, ifc_exodos: Path, ekdosi: str, anafora: Path | None = No
         if p is not None and (Path(p).exists() or Path(p).resolve() == ifc.resolve()):
             raise ValueError(f"δεν γράφεται πάνω σε υπάρχον αρχείο: {p}")
     par = parametroi()
+    agnostes = set(allages or {}) - set(par)
+    if agnostes:
+        raise ValueError(f"άγνωστες παράμετροι: {', '.join(sorted(agnostes))}")
+    par.update(allages or {})
     f = ifcopenshell.open(str(ifc))
-    k = float(uunit.calculate_unit_scale(f))
     rythmiseis = _rythmiseis()
     ap = Apotelesma(
         ifc_sha256=sha256(ifc),
@@ -186,18 +233,18 @@ def efarmose(ifc: Path, ifc_exodos: Path, ekdosi: str, anafora: Path | None = No
         kt = _kouti(e, rythmiseis)
         if kt is not None:
             kouta[e.GlobalId] = kt
-    etics = [(c, kouta[c.GlobalId]) for c in etics_ifc if c.GlobalId in kouta]
-    kentro = _kentro(f, kouta)
+    toixoi = [kouta[w.GlobalId] for w in f.by_type("IfcWall") if w.GlobalId in kouta]
+    opseis = [_opsi(c.GlobalId, kouta[c.GlobalId], toixoi, par) for c in etics_ifc if c.GlobalId in kouta]
     prin = guids(f)
-    etics_prin = {g: (kt[0].copy(), kt[1].copy()) for g, kt in ((c.GlobalId, kouta[c.GlobalId]) for c, _ in etics)}
+    etics_prin = {o.gid: (o.kouti[0].copy(), o.kouti[1].copy()) for o in opseis}
 
     for d in diakosmitika:
         kd = kouta.get(d.GlobalId)
         if kd is None:
             continue
-        if not any(_tomi(kd, e, float(par["anoxi_m"])) for _, e in etics):
+        if not any(_tomi(kd, o.kouti, float(par["anoxi_m"])) for o in opseis):
             continue
-        r = _metatopisi(kd, etics, kentro, par)
+        r = _metatopisi(kd, opseis, toixoi, par)
         if isinstance(r, str):
             ap.adynata.append({"globalid": d.GlobalId, "onoma": d.Name or "", "logos": r})
             continue
@@ -227,8 +274,6 @@ def efarmose(ifc: Path, ifc_exodos: Path, ekdosi: str, anafora: Path | None = No
                 "dianysma_m": [round(float(x), 4) for x in v],
             }
         )
-    del k
-
     elegxos_diaforon(prin, guids(f), set(), set())
     f.write(str(ifc_exodos))
     _epalitheusi(ifc_exodos, par, etics_prin, {m["globalid"] for m in ap.metakinithikan}, ap)
@@ -244,7 +289,8 @@ def _epalitheusi(
     metakinithikan: set[str],
     ap: Apotelesma,
 ) -> None:
-    """Στο IFC εξόδου: κανένα μετακινημένο προφίλ δεν τέμνει ETICS και η ETICS έμεινε ακριβώς ίδια."""
+    """Στο IFC εξόδου: κανένα μετακινημένο προφίλ δεν τέμνει ETICS ή τοίχο, καμία μετατόπιση πάνω από το όριο, και η
+    ETICS έμεινε ακριβώς ίδια."""
     g = ifcopenshell.open(str(ifc_exodos))
     rythmiseis = _rythmiseis()
     anoxi = float(par["anoxi_m"])
@@ -257,9 +303,16 @@ def _epalitheusi(
         p = etics_prin.get(c.GlobalId)
         if p is not None and not (np.allclose(p[0], kt[0], atol=1e-6) and np.allclose(p[1], kt[1], atol=1e-6)):
             ap.eurimata.append(f"ΑΛΛΑΞΕ Η ETICS {c.GlobalId}")
+    toixoi = [kt for w in g.by_type("IfcWall") if (kt := _kouti(w, rythmiseis)) is not None]
     for e in _lista(g, par):
         if e.GlobalId not in metakinithikan:
             continue
         kd = _kouti(e, rythmiseis)
         if kd is not None and any(_tomi(kd, kc, anoxi) for _, kc in etics_meta):
             ap.eurimata.append(f"ΞΑΝΑΤΕΜΝΕΙ ETICS {e.GlobalId} ({e.Name or ''})")
+        if kd is not None and any(_tomi(kd, kw, anoxi) for kw in toixoi):
+            ap.eurimata.append(f"ΤΕΜΝΕΙ ΤΟΙΧΟ {e.GlobalId} ({e.Name or ''})")
+    orio = float(par["megisti_metatopisi_m"])
+    for m in ap.metakinithikan:
+        if float(m["metatopisi_m"]) > orio + anoxi:
+            ap.eurimata.append(f"ΜΕΤΑΤΟΠΙΣΗ ΠΑΝΩ ΑΠΟ ΤΟ ΟΡΙΟ {m['globalid']} ({m['metatopisi_m']} m)")

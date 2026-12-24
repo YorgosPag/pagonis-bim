@@ -25,10 +25,12 @@ LOIPA = "ΛΟΙΠΑ"
 KATIGORIES = (DIAMONI, YPNODOMATIO, LOUTRO, KOUZINA, KYKLOFORIA, APOTHIKI, LOIPA)
 
 # Σειρά σημαντική: το πρώτο που ταιριάζει κερδίζει («ΥΠΝΟΔΩΜΑΤΙΟ» πριν από «ΔΩΜΑΤΙΟ»,
-# «ΚΟΥΖΙΝΑ – ΣΑΛΟΝΙ» = κουζίνα με ανοιχτή κάτοψη).
-_OROI: tuple[tuple[str, tuple[str, ...]], ...] = (
+# «ΚΟΥΖΙΝΑ – ΣΑΛΟΝΙ» = κουζίνα με ανοιχτή κάτοψη). Προεπιλογή της παραμέτρου `oroi` (ΠΑΡ-01, #366)·
+# λεξιλόγιο ονομάτων χώρων του γραφείου, χωρίς πηγή.
+Oroi = tuple[tuple[str, tuple[str, ...]], ...]
+OROI: tuple[tuple[str, tuple[str, ...]], ...] = (
     (YPNODOMATIO, ("ΥΠΝΟ",)),
-    (LOUTRO, ("ΛΟΥΤΡΟ", "WC", "ΤΟΥΑΛΕΤΑ", "ΜΠΑΝΙΟ")),
+    (LOUTRO, YGRA),  # μία πηγή με τη σημαία «υγρός χώρος» (και το ΝΤΟΥΣ, #366)
     (KOUZINA, ("ΚΟΥΖΙΝΑ",)),
     (DIAMONI, ("ΣΑΛΟΝΙ", "ΤΡΑΠΕΖΑΡΙΑ", "ΣΑΛΟΤΡΑΠΕΖΑΡΙΑ", "ΔΙΑΜΟΝΗ", "ΓΡΑΦΕΙΟ")),
     (KYKLOFORIA, ("ΔΙΑΔΡΟΜΟΣ", "ΧΩΛ", "ΕΙΣΟΔΟΣ", "ΥΠΟΔΟΧΗ")),
@@ -43,9 +45,15 @@ def _kanonika(onoma: str) -> str:
     return "".join(c for c in d if not unicodedata.combining(c))
 
 
-def _eidos(onoma: str) -> str:
+def _elegxe_orous(oroi: Oroi) -> None:
+    agnostes = sorted({kat for kat, _ in oroi} - set(KATIGORIES))
+    if agnostes:
+        raise ValueError(f"άγνωστη κατηγορία {agnostes}: επιτρέπονται μόνο οι KATIGORIES {KATIGORIES}")
+
+
+def _eidos(onoma: str, oroi: Oroi) -> str:
     k = _kanonika(onoma)
-    for kat, lexeis in _OROI:
+    for kat, lexeis in oroi:
         if any(_kanonika(x) in k for x in lexeis):
             return kat
     return LOIPA
@@ -71,13 +79,17 @@ def einai_exoterikos(onoma: str | None) -> bool:
     return any(r in k for r in _EXOTERIKA) or any(w in lexeis for w in _EXOTERIKES_LEXEIS)
 
 
-def katigoria(onoma: str | None) -> tuple[str, bool]:
-    """(κατηγορία από τη `KATIGORIES`, υγρός χώρος). Κενό ή άγνωστο όνομα → («ΛΟΙΠΑ», ψευδές)."""
+def katigoria(onoma: str | None, *, oroi: Oroi = OROI) -> tuple[str, bool]:
+    """(κατηγορία από τη `KATIGORIES`, υγρός χώρος). Κενό ή άγνωστο όνομα → («ΛΟΙΠΑ», ψευδές).
+
+    `oroi`: (κατηγορία, λέξεις-κλειδιά) με σειρά προτεραιότητας· προεπιλογή `OROI`.
+    """
+    _elegxe_orous(oroi)
     if not onoma or not onoma.strip():
         return LOIPA, False
-    return _eidos(onoma), einai_ygro(onoma)
+    return _eidos(onoma, oroi), einai_ygro(onoma)
 
 
-def agnosta(onomata: Iterable[str | None]) -> list[str]:
+def agnosta(onomata: Iterable[str | None], *, oroi: Oroi = OROI) -> list[str]:
     """Τα ονόματα που έπεσαν στα `ΛΟΙΠΑ` (μοναδικά, ταξινομημένα), για την αναφορά."""
-    return sorted({o.strip() for o in onomata if o and o.strip() and katigoria(o)[0] == LOIPA})
+    return sorted({o.strip() for o in onomata if o and o.strip() and katigoria(o, oroi=oroi)[0] == LOIPA})

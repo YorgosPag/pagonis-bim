@@ -1,0 +1,254 @@
+"""ΚΙΝ-03 (#413) `koufomata-fora`: φορά (+Y) και τρόπος λειτουργίας κουφωμάτων (μόνο συνθετικά IFC στο tmp_path)."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any
+
+import ifcopenshell
+import ifcopenshell.geom
+import ifcopenshell.util.element as uel
+import ifcopenshell.util.placement as upl
+import numpy as np
+import pytest
+
+from pagonis_bim.cli import main
+from pagonis_bim.ids import elegxos
+from pagonis_bim.koufomata_fora import Rythmiseis, arxeio_anaforas, efarmose, fortose_rythmiseis
+from test_koufomata_apografi import Kouti, Mont
+
+IDS = Path(__file__).resolve().parents[1] / "ids" / "ARTHROSEIS.ids"
+
+
+def _k(sk: float, *koutia: Kouti) -> list[Kouti]:
+    return [tuple(x * sk for x in k) for k in koutia]  # type: ignore[misc]
+
+
+def _ergo(
+    tmp_path: Path,
+    *,
+    mesa_pros: int = 1,
+    xeroulia: int = 1,
+    sk: float = 1.0,
+    xoroi: bool = True,
+    onoma: str = "m.ifc",
+) -> Path:
+    """Τοίχος κατά x, δίφυλλη μπαλκονόπορτα με χερούλια / μεντεσέδες προς `xeroulia`·y, ανακλινόμενο παράθυρο,
+    εσωτερική πόρτα (χερούλι προς +y) σε δεύτερο τοίχο. Το σαλόνι είναι προς `mesa_pros`·y. `sk` = μονάδα (1000: mm)."""
+    m = Mont()
+    if sk != 1.0:
+        mon = m.f.by_type("IfcSIUnit")
+        for u in mon:
+            if u.UnitType == "LENGTHUNIT":
+                u.Prefix = "MILLI"
+    m.stoixeio("IfcWall", "ΤΟΙΧΟΣ", _k(sk, (0, 0, 0, 10, 0.2, 3)))
+    if xoroi:
+        sal, mpal = (0, 0.2, 0, 10, 5, 0.01), (0, -2, 0, 10, 0, 0.01)
+        if mesa_pros < 0:
+            sal, mpal = (0, -2, 0, 10, 0, 0.01), (0, 0.2, 0, 10, 5, 0.01)
+        m.stoixeio("IfcSpace", "ΣΑΛΟΝΙ", _k(sk, sal))
+        m.stoixeio("IfcSpace", "ΜΠΑΛΚΟΝΙ", _k(sk, mpal))
+        m.stoixeio("IfcSpace", "ΥΠΝΟΔΩΜΑΤΙΟ", _k(sk, (0, 5.2, 0, 10, 9, 0.01)))
+    y0, y1 = (0.15, 0.2) if xeroulia > 0 else (0.0, 0.05)
+    d = m.stoixeio("IfcDoor", "ΜΠΑΛΚΟΝΟΠΟΡΤΑ", _k(sk, (3.96, 0, 0, 4.0, 0.2, 2.2), (5.5, 0, 0, 5.54, 0.2, 2.2)))
+    m.stoixeio("IfcMember", "ΑΝΟΙΓΟΜΕΝΟ_ΦΥΛΛΟ_1", _k(sk, (4.0, 0.05, 0, 4.75, 0.15, 2.2)), gonios=d)
+    m.stoixeio("IfcMember", "ΑΝΟΙΓΟΜΕΝΟ_ΦΥΛΛΟ_2", _k(sk, (4.75, 0.05, 0, 5.5, 0.15, 2.2)), gonios=d)
+    m.stoixeio("IfcDiscreteAccessory", "ΜΕΝΤΕΣΕΣ_1", _k(sk, (4.0, y0, 1.8, 4.03, y1, 1.9)), gonios=d)
+    m.stoixeio("IfcDiscreteAccessory", "ΜΕΝΤΕΣΕΣ_2", _k(sk, (5.47, y0, 0.3, 5.5, y1, 0.4)), gonios=d)
+    m.stoixeio("IfcDiscreteAccessory", "ΧΕΡΟΥΛΙ", _k(sk, (4.65, y0, 1.0, 4.7, y1, 1.1)), gonios=d)
+    m.stoixeio("IfcDiscreteAccessory", "ΧΕΡΟΥΛΙ.1", _k(sk, (4.8, y0, 1.0, 4.85, y1, 1.1)), gonios=d)
+    m.stoixeio("IfcPlate", "ΤΖΑΜΙ_1", _k(sk, (4.1, 0.09, 0.2, 4.65, 0.11, 2.0)), gonios=d)
+    m.stoixeio("IfcPlate", "ΤΖΑΜΙ_2", _k(sk, (4.85, 0.09, 0.2, 5.4, 0.11, 2.0)), gonios=d)
+    w = m.stoixeio("IfcWindow", "ΠΑΡΑΘΥΡΟ", _k(sk, (6.96, 0, 1.0, 7.0, 0.2, 2.2), (8.0, 0, 1.0, 8.04, 0.2, 2.2)))
+    m.stoixeio("IfcMember", "ΑΝΟΙΓΟΜΕΝΟ_ΦΥΛΛΟ_1", _k(sk, (7.0, 0.05, 1.0, 8.0, 0.15, 2.2)), gonios=w)
+    m.stoixeio("IfcDiscreteAccessory", "ΜΕΝΤΕΣΕΣ_Α", _k(sk, (7.1, 0.15, 1.0, 7.15, 0.18, 1.05)), gonios=w)
+    m.stoixeio("IfcDiscreteAccessory", "ΜΕΝΤΕΣΕΣ_Β", _k(sk, (7.85, 0.15, 1.0, 7.9, 0.18, 1.05)), gonios=w)
+    # δεύτερος τοίχος (εσωτερικός, σαλόνι ↔ υπνοδωμάτιο): πόρτα με χερούλι προς +y
+    m.stoixeio("IfcWall", "ΤΟΙΧΟΣ_ΕΣΩ", _k(sk, (0, 5.0, 0, 10, 5.2, 3)))
+    p = m.stoixeio("IfcDoor", "ΠΟΡΤΑ_ΕΣΩ", _k(sk, (1.96, 5.0, 0, 2.0, 5.2, 2.1), (2.84, 5.0, 0, 2.88, 5.2, 2.1)))
+    m.stoixeio("IfcMember", "ΦΥΛΛΟ", _k(sk, (2.0, 5.05, 0, 2.84, 5.15, 2.1)), gonios=p)
+    m.stoixeio("IfcDiscreteAccessory", "ΜΕΝΤΕΣΕΣ", _k(sk, (2.0, 5.15, 1.8, 2.03, 5.18, 1.9)), gonios=p)
+    m.stoixeio("IfcDiscreteAccessory", "ΧΕΡΟΥΛΙ_Π", _k(sk, (2.7, 5.15, 1.0, 2.75, 5.2, 1.1)), gonios=p)
+    return m.grapse(tmp_path / onoma)
+
+
+def _ana_onoma(ap: Any) -> dict[str, dict[str, Any]]:
+    return {g["onoma"]: g for g in ap.anafora["koufomata"]}
+
+
+def _simeia(p: Path) -> dict[str, np.ndarray[Any, Any]]:
+    s = ifcopenshell.geom.settings()
+    s.set("use-world-coords", True)
+    f = ifcopenshell.open(str(p))
+    res = {}
+    for e in f.by_type("IfcProduct"):
+        if e.Representation is not None:
+            v = np.array(ifcopenshell.geom.create_shape(s, e).geometry.verts).reshape(-1, 3)
+            res[e.GlobalId] = v[np.lexsort(v.T[::-1])]
+    return res
+
+
+def _idio_ston_kosmo(a: Path, b: Path) -> None:
+    pa, pb = _simeia(a), _simeia(b)
+    assert pa.keys() == pb.keys()
+    for k in pa:
+        assert np.abs(pa[k] - pb[k]).max() < 1e-6, k
+
+
+def _y(p: Path, onoma: str) -> np.ndarray[Any, Any]:
+    f = ifcopenshell.open(str(p))
+    e = next(x for x in f.by_type("IfcProduct") if x.Name == onoma)
+    return np.array(upl.get_local_placement(e.ObjectPlacement))[:3, 1]
+
+
+def test_mpalkonoporta_hdh_mesa(tmp_path: Path) -> None:
+    ifc = _ergo(tmp_path)
+    ap = efarmose(ifc, tmp_path / "n.ifc")
+    g = _ana_onoma(ap)["ΜΠΑΛΚΟΝΟΠΟΡΤΑ"]
+    assert g["katastasi"] == "grafike" and g["strofi"] is False
+    assert g["fora"] == [0.0, 1.0, 0.0]
+    assert g["pigi_foras"] == "εξωτερικό (IfcSpace)"
+    assert "diafonia" not in g
+    assert g["leitourgia"] == "DOUBLE_DOOR_SINGLE_SWING"
+    assert [x["thesi"] for x in g["fylla"]] == ["LEFT", "RIGHT"]  # κοιτώντας +y, το αριστερά είναι το −x
+    f = ifcopenshell.open(str(tmp_path / "n.ifc"))
+    tz = {e.Name: e for e in f.by_type("IfcPlate")}
+    ps = uel.get_psets(tz["ΤΖΑΜΙ_1"])["Pset_DoorPanelProperties"]
+    assert ps["PanelOperation"] == "SWINGING" and ps["PanelPosition"] == "LEFT"
+    assert 0.4 < ps["PanelWidth"] < 0.6
+    _idio_ston_kosmo(ifc, tmp_path / "n.ifc")
+
+
+def test_mpalkonoporta_stripsimo(tmp_path: Path) -> None:
+    ifc = _ergo(tmp_path, mesa_pros=-1, xeroulia=-1)
+    ap = efarmose(ifc, tmp_path / "n.ifc")
+    g = _ana_onoma(ap)["ΜΠΑΛΚΟΝΟΠΟΡΤΑ"]
+    assert g["strofi"] is True and g["fora"] == [0.0, -1.0, 0.0]
+    assert "diafonia" not in g
+    assert np.allclose(_y(tmp_path / "n.ifc", "ΜΠΑΛΚΟΝΟΠΟΡΤΑ"), [0, -1, 0])
+    assert [x["thesi"] for x in g["fylla"]] == ["RIGHT", "LEFT"]
+    _idio_ston_kosmo(ifc, tmp_path / "n.ifc")
+    # δεύτερη εκτέλεση: τίποτα να στρίψει, ο τρόπος λειτουργίας υπάρχει ήδη
+    ap2 = efarmose(tmp_path / "n.ifc", tmp_path / "n2.ifc")
+    g2 = _ana_onoma(ap2)["ΜΠΑΛΚΟΝΟΠΟΡΤΑ"]
+    assert g2["katastasi"] == "yparxei" and g2["leitourgia"] == "DOUBLE_DOOR_SINGLE_SWING"
+    assert ap2.anafora["synopsi"]["strofi"] == 0
+    _idio_ston_kosmo(ifc, tmp_path / "n2.ifc")
+
+
+def test_diafonia_xeroulion(tmp_path: Path) -> None:
+    ifc = _ergo(tmp_path, mesa_pros=-1, xeroulia=1)
+    g = _ana_onoma(efarmose(ifc, tmp_path / "n.ifc"))["ΜΠΑΛΚΟΝΟΠΟΡΤΑ"]
+    assert g["strofi"] is True and "αντίθετη" in g["diafonia"]
+    _idio_ston_kosmo(ifc, tmp_path / "n.ifc")
+
+
+def test_exo_kai_exairesi(tmp_path: Path) -> None:
+    ifc = _ergo(tmp_path)
+    gid = _ana_onoma(efarmose(ifc, tmp_path / "a.ifc"))["ΠΑΡΑΘΥΡΟ"]["gid"]
+    r = Rythmiseis(fora_exoterikon="exo", exaireseis=((gid, "+y"),))
+    g = _ana_onoma(efarmose(ifc, tmp_path / "b.ifc", r))
+    assert g["ΜΠΑΛΚΟΝΟΠΟΡΤΑ"]["fora"] == [0.0, -1.0, 0.0] and g["ΜΠΑΛΚΟΝΟΠΟΡΤΑ"]["strofi"] is True
+    assert g["ΠΑΡΑΘΥΡΟ"]["pigi_foras"] == "εξαίρεση (+y)" and g["ΠΑΡΑΘΥΡΟ"]["strofi"] is False
+    _idio_ston_kosmo(ifc, tmp_path / "b.ifc")
+
+
+def test_esoteriki_porta_kai_parathyro(tmp_path: Path) -> None:
+    ifc = _ergo(tmp_path)
+    ap = efarmose(ifc, tmp_path / "n.ifc")
+    g = _ana_onoma(ap)
+    p = g["ΠΟΡΤΑ_ΕΣΩ"]
+    assert p["pigi_foras"] == "εσωτερικό (γεωμετρία)" and p["fora"] == [0.0, 1.0, 0.0]
+    assert p["leitourgia"] in ("SINGLE_SWING_LEFT", "SINGLE_SWING_RIGHT")
+    w = g["ΠΑΡΑΘΥΡΟ"]
+    assert w["leitourgia"] == "SINGLE_PANEL"
+    f = ifcopenshell.open(str(tmp_path / "n.ifc"))
+    par = f.by_type("IfcWindow")[0]
+    assert par.PartitioningType == "SINGLE_PANEL"
+    ps = uel.get_psets(par)["Pset_WindowPanelProperties"]
+    assert ps == {**ps, "OperationType": "BOTTOMHUNG", "PanelPosition": "MIDDLE"}
+    # το IDS ARTHROSEIS: A01 (OperationType πόρτας) και A02 (PartitioningType παραθύρου) περνούν
+    r = elegxos(tmp_path / "n.ifc", IDS)
+    apot = {x["onoma"][:3]: x["apotyxies"] for x in r.dedomena["prodiagrafes"]}
+    assert apot.get("A01", 0) == 0 and apot.get("A02", 0) == 0
+    r0 = elegxos(ifc, IDS)
+    assert {x["onoma"][:3]: x["apotyxies"] for x in r0.dedomena["prodiagrafes"]}["A01"] > 0
+
+
+def test_xoris_endeixi(tmp_path: Path) -> None:
+    ifc = _ergo(tmp_path, xoroi=False)
+    ap = efarmose(ifc, tmp_path / "n.ifc")
+    g = _ana_onoma(ap)
+    assert g["ΜΠΑΛΚΟΝΟΠΟΡΤΑ"]["katastasi"] == "paraleipsi"
+    assert "δεν είναι γνωστό" in g["ΜΠΑΛΚΟΝΟΠΟΡΤΑ"]["logos"]
+    assert ap.anafora["synopsi"]["grafike"] == 0
+    f = ifcopenshell.open(str(tmp_path / "n.ifc"))
+    assert all(d.OperationType is None for d in f.by_type("IfcDoor"))
+
+
+def test_yparxei_leitourgia(tmp_path: Path) -> None:
+    ifc = _ergo(tmp_path, mesa_pros=-1, xeroulia=-1)
+    f = ifcopenshell.open(str(ifc))
+    next(d for d in f.by_type("IfcDoor") if d.Name == "ΜΠΑΛΚΟΝΟΠΟΡΤΑ").OperationType = "DOUBLE_DOOR_SINGLE_SWING"
+    f.write(str(ifc))
+    g = _ana_onoma(efarmose(ifc, tmp_path / "n.ifc"))["ΜΠΑΛΚΟΝΟΠΟΡΤΑ"]
+    assert g["katastasi"] == "yparxei"
+    assert np.allclose(_y(tmp_path / "n.ifc", "ΜΠΑΛΚΟΝΟΠΟΡΤΑ"), [0, 1, 0])
+
+
+def test_monada_mm(tmp_path: Path) -> None:
+    ifc = _ergo(tmp_path, mesa_pros=-1, xeroulia=-1, sk=1000.0)
+    g = _ana_onoma(efarmose(ifc, tmp_path / "n.ifc"))
+    assert g["ΜΠΑΛΚΟΝΟΠΟΡΤΑ"]["strofi"] is True
+    _idio_ston_kosmo(ifc, tmp_path / "n.ifc")
+    f = ifcopenshell.open(str(tmp_path / "n.ifc"))
+    d = next(x for x in f.by_type("IfcDoor") if x.Name == "ΜΠΑΛΚΟΝΟΠΟΡΤΑ")
+    assert np.allclose(np.array(upl.get_local_placement(d.ObjectPlacement))[:2, 3], [9500.0, 200.0])
+
+
+def test_toixos_90_moires(tmp_path: Path) -> None:
+    """Τοίχος κατά y: πόρτα με +Y κατά μήκος του τοίχου δεν στρέφεται (το +Y δεν είναι κάθετο)."""
+    m = Mont()
+    m.stoixeio("IfcWall", "Τ", [(0, 0, 0, 0.2, 10, 3)])
+    m.stoixeio("IfcSpace", "ΣΑΛΟΝΙ", [(0.2, 0, 0, 5, 10, 0.01)])
+    d = m.stoixeio("IfcDoor", "ΠΟΡΤΑ", [(0, 1.96, 0, 0.2, 2.0, 2.1), (0, 2.84, 0, 0.2, 2.88, 2.1)])
+    m.stoixeio("IfcMember", "ΦΥΛΛΟ", [(0.05, 2.0, 0, 0.15, 2.84, 2.1)], gonios=d)
+    m.stoixeio("IfcDiscreteAccessory", "ΜΕΝΤΕΣΕΣ", [(0.15, 2.0, 1.8, 0.18, 2.03, 1.9)], gonios=d)
+    ifc = m.grapse(tmp_path / "m.ifc")
+    g = _ana_onoma(efarmose(ifc, tmp_path / "n.ifc"))["ΠΟΡΤΑ"]
+    assert g["katastasi"] == "paraleipsi" and "κάθετο" in g["logos"]
+
+
+def test_rythmiseis_kai_exodos(tmp_path: Path) -> None:
+    with pytest.raises(ValueError, match="fora_exoterikon"):
+        Rythmiseis(fora_exoterikon="pantou").elegxos()
+    with pytest.raises(ValueError, match="exaireseis"):
+        Rythmiseis(exaireseis=(("X", "πλάγια"),)).elegxos()
+    p = tmp_path / "r.json"
+    p.write_text(json.dumps({"fora_exoterikon": "exo", "exaireseis": {"A": "mesa"}}), encoding="utf-8")
+    r = fortose_rythmiseis(p, anoxi_gonias=5.0)
+    assert (r.fora_exoterikon, r.exaireseis, r.anoxi_gonias) == ("exo", (("A", "mesa"),), 5.0)
+    p.write_text(json.dumps({"agnosto": 1}), encoding="utf-8")
+    with pytest.raises(ValueError, match="άγνωστα"):
+        fortose_rythmiseis(p)
+    ifc = _ergo(tmp_path)
+    with pytest.raises(ValueError, match="νέο αρχείο"):
+        efarmose(ifc, ifc)
+    with pytest.raises(ValueError, match="public"):
+        efarmose(ifc, tmp_path / "public" / "n.ifc")
+    efarmose(ifc, tmp_path / "n.ifc")
+    with pytest.raises(ValueError, match="υπάρχει ήδη"):
+        efarmose(ifc, tmp_path / "n.ifc")
+
+
+def test_entoli(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    ifc = _ergo(tmp_path, mesa_pros=-1, xeroulia=-1)
+    exodos = tmp_path / "n.ifc"
+    assert main(["koufomata-fora", str(ifc), str(exodos), "--exairesi", "X=exo"]) == 0
+    out = capsys.readouterr().out
+    assert "στροφή 2" in out  # μπαλκονόπορτα + παράθυρο
+    an = json.loads(arxeio_anaforas(exodos).read_text(encoding="utf-8"))
+    assert an["rythmiseis"]["exaireseis"] == {"X": "exo"}
+    assert main(["koufomata-fora", str(ifc), str(exodos)]) == 2
+    assert "υπάρχει ήδη" in capsys.readouterr().err

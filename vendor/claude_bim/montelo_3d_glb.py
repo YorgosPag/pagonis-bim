@@ -52,14 +52,20 @@
     (κωδικοποίηση κορυφών, έκδοση 0) και δείκτες (κωδικοποίηση τριγώνων), byte-προς-byte ίδια γεωμετρία μετά την
     αποκωδικοποίηση (τα τρίγωνα μπορεί να «περιστραφούν», ίδια φορά). Το _FEATURE_ID_0 (uint16, βήμα 2) μένει ως έχει.
     Με τη συμπίεση ενεργή ΔΕΝ τρέχει το «gltf-transform meshopt» (κβαντίζει θέσεις = απώλεια). False → όπως η 1.6.
+  • 1.8 (24/12/2026, pagonis-bim#84 3D-ΟΠΗ-01): η απλοποίηση κλειδώνει τις κορυφές των ακμών αιχμής (ανοιχτό όριο,
+    ακμή με > 2 τρίγωνα, δίεδρη γωνία ≥ GONIA_AIXMIS_MOIRES) με το vertex_lock του meshopt_simplifyWithAttributes.
+    Αιτία: σε κλειστό στερεό οι ακμές οπών / περιγράμματος δεν είναι «όριο», άρα το LOCK_BORDER δεν τις κρατά· με
+    σφάλμα 1/4 του πάχους (πλακάκι 1 εκ. → 2,5 χιλ.) η απλοποίηση έκλεινε μικρές εσοχές στην ακμή μιας οπής και τα
+    στρώματα δεν ευθυγραμμίζονταν (λεπτά τρίγωνα στις διελεύσεις υδρορροών, «Γ» στο πλακάκι). Συνθετική πλάκα με
+    οπή 14x8 και εσοχή 2 χιλ.: απόκλιση ακμών 2,83 χιλ. → 0. KLEIDOMA_AIXMIS = False → όπως η 1.7.
 """
-EKDOSI = '1.7 (24/12/2026)'
+EKDOSI = '1.8 (24/12/2026)'
 # 1.3: τα είδη χωριστών GLB χώρων (ίδιος κώδικας, άλλη είσοδος / έξοδος). Το «xoroi» μένει ακριβώς όπως στην 1.2.
 STROMATA_XORON = {
     'xoroi': {'json': 'montelo_3d_xoroi.json', 'eidos': 'xoroi_akiniton', 'js': 'xoroi', 'stroma': None, 'kleisto': False},
     'domatia': {'json': 'montelo_3d_domatia.json', 'eidos': 'domatia', 'js': 'domatia', 'stroma': 'Δωμάτια', 'kleisto': True},
 }
-import json, math, os, re, sys, hashlib, base64, struct, subprocess, shutil
+import json, math, os, re, sys, hashlib, base64, struct, subprocess, shutil, ctypes
 import numpy as np
 import meshoptimizer as mo
 
@@ -91,6 +97,9 @@ SETTINGS = {
     # 1.6 (ΑΠΛ-02): πλευρά κελιού (εκ.) του χωρικού καταμερισμού στη μέτρηση· η αποκοπή είναι ακριβής (bbox ± orio),
     # οπότε η τιμή αλλάζει μόνο τον χρόνο, όχι το αποτέλεσμα (χωρίς πηγή· 1.5: max(4·orio, 5 εκ.)).
     'APOKLISI_KELLI_CM': 1.0,
+    # 1.8 (#84 3D-ΟΠΗ-01): κλείδωμα κορυφών σε ακμές αιχμής (όρια, οπές, γωνίες) κατά την απλοποίηση. Γωνία ίδια με
+    # το εργαλείο μέτρησης akmes του #153 (χωρίς πηγή). False → συμπεριφορά 1.7.
+    'KLEIDOMA_AIXMIS': True, 'GONIA_AIXMIS_MOIRES': 30.0,
 }
 KOD_RE = re.compile(r'(?<![0-9A-Za-zΑ-Ωα-ω])((?:[A-ZΑ-Ω]{1,4}\d{0,2})(?:-[A-ZΑ-Ω0-9]{1,4})*-\d{1,3}(?:\.\d{1,3})?[A-ZΑ-Ω]?)(?![0-9A-Za-zΑ-Ωα-ω])')
 UD_KOD = ('ΚΩΔΙΚΟΣ_ΣΤΟΙΧΕΙΟΥ', 'KWDIKOS_STOIXEIOY')
@@ -146,13 +155,60 @@ def compact(P, I):
     return P[used], inv.reshape(-1, 3).astype(np.uint32)
 
 
-def simplify(P, I, err_cm, sloppy=False, lock_border=False):
+def koryfes_aixmis(P, I, gonia):
+    """1.8 (#84): σημαία ανά κορυφή (uint8) για τις κορυφές ακμών αιχμής: ακμή με ≠ 2 τρίγωνα ή με |συνημίτονο|
+    δίεδρης ≤ cos(gonia). Ίδιος ορισμός με το akmes_aixmis του pagonis_bim.akmes (#153), πάνω στους δείκτες."""
+    I = np.asarray(I, dtype=np.int64)
+    c = np.cross(P[I[:, 1]] - P[I[:, 0]], P[I[:, 2]] - P[I[:, 0]])
+    m = np.linalg.norm(c, axis=1)
+    n = c / np.where(m > 0, m, 1.0)[:, None]
+    e = np.sort(np.concatenate([I[:, [0, 1]], I[:, [1, 2]], I[:, [2, 0]]]), axis=1)
+    t = np.tile(np.arange(len(I)), 3)
+    u, inv, cn = np.unique(e, axis=0, return_inverse=True, return_counts=True)
+    inv = inv.reshape(-1)
+    aixmi = cn != 2
+    d = np.nonzero(cn == 2)[0]
+    if len(d):
+        s = np.argsort(inv, kind='stable')
+        arxi = np.concatenate([[0], np.cumsum(cn)[:-1]])
+        t0, t1 = t[s[arxi[d]]], t[s[arxi[d] + 1]]
+        aixmi[d] = np.abs((n[t0] * n[t1]).sum(1)) <= math.cos(math.radians(gonia)) + 1e-12
+    kl = np.zeros(len(P), dtype=np.uint8)
+    kl[u[aixmi].reshape(-1)] = 1
+    return kl
+
+
+def ypografi_simplify_attrs():
+    """1.8 (#84): δηλώνει argtypes / restype στο meshopt_simplifyWithAttributes (C: size_t για counts και strides,
+    float για το σφάλμα, size_t επιστροφή). Το binding του meshoptimizer (Python 0.2.30a0) δεν τα δηλώνει, άρα τα size_t
+    περνούσαν ως int· στο Linux x86-64 τα πάνω 32 bit έμεναν σκουπίδια → segmentation fault (CI apl01). Μία φορά."""
+    try:
+        from meshoptimizer._loader import lib
+    except ImportError:
+        return False
+    f = lib.meshopt_simplifyWithAttributes
+    if not f.argtypes:
+        P_, u, fl, sz = ctypes.POINTER, ctypes.c_uint, ctypes.c_float, ctypes.c_size_t
+        f.argtypes = [P_(u), P_(u), sz, P_(fl), sz, sz, P_(fl), sz, P_(fl), sz, P_(ctypes.c_ubyte), sz, fl, u, P_(fl)]
+        f.restype = sz
+    return True
+
+
+def simplify(P, I, err_cm, sloppy=False, lock_border=False, kleidoma=None):
     idx = np.ascontiguousarray(I.reshape(-1), dtype=np.uint32)
     dst = np.zeros_like(idx)
     Pc = np.ascontiguousarray(P, dtype=np.float32)
     if sloppy:
         ext = float((P.max(0) - P.min(0)).max()) or 1.0
         n = mo.simplify_sloppy(dst, idx, Pc, target_index_count=0, target_error=err_cm / ext)
+    elif kleidoma is not None:
+        # 1.8 (#84): κλειδωμένες κορυφές (vertex_lock). Χωρίς χαρακτηριστικά (ένα με βάρος 0)· οι τύποι C δηλώνονται
+        # ρητά (ypografi_simplify_attrs), αλλιώς τα size_t περνούν ως int.
+        ypografi_simplify_attrs()
+        epiloges = mo.SIMPLIFY_ERROR_ABSOLUTE | (mo.SIMPLIFY_LOCK_BORDER if lock_border else 0)
+        A, W = np.zeros((len(Pc), 1), dtype=np.float32), np.zeros(1, dtype=np.float32)
+        n = mo.simplify_with_attributes(dst, idx, Pc, A, W, vertex_lock=np.ascontiguousarray(kleidoma, dtype=np.uint8),
+                                        target_index_count=0, target_error=float(err_cm), options=epiloges)
     else:
         epiloges = mo.SIMPLIFY_ERROR_ABSOLUTE | (mo.SIMPLIFY_LOCK_BORDER if lock_border else 0)   # 1.5: LOCK_BORDER
         n = mo.simplify(dst, idx, Pc, target_index_count=0, target_error=err_cm, options=epiloges)
@@ -281,8 +337,12 @@ def aplopoiisi(P, I, S, cnt, orio, kouf=False, sloppy_layer=False):
         if S['APOKLISI_ELEGXOS']:
             dokimes += [(min(e0, orio / f), False, 'mikr') for f in (2, 4, 8, 16)] + [(min(e0, orio / 8), True, 'lock')]
         cnt['simpl'] = cnt.get('simpl', 0) + 1
+        kl = None
+        if S.get('KLEIDOMA_AIXMIS') and hasattr(mo, 'simplify_with_attributes'):   # 1.8 (#84)
+            kl = koryfes_aixmis(P, I_orig, S['GONIA_AIXMIS_MOIRES'])
+            cnt['kleidoma'] = cnt.get('kleidoma', 0) + 1
         for err, lb, eidos in dokimes:
-            In = simplify(P, I_orig, err, lock_border=lb)
+            In = simplify(P, I_orig, err, lock_border=lb, kleidoma=kl)
             if eidos != 'simpl':
                 cnt['dokimi_' + eidos] = cnt.get('dokimi_' + eidos, 0) + 1
             if kratisi(In, 0.15) and entos_oriou(In, eidos):
@@ -782,6 +842,8 @@ def main():
     rep.append('1.7 (#105) συμπίεση GLB: %s · sloppy απλοποίηση στα layers: %s'
                % ('EXT_meshopt_compression χωρίς απώλειες' if S['MESHOPT_SYMPIESI'] and meshopt_kodikopoiisi()
                   else ('gltf-transform meshopt (κβάντιση)' if gt else 'καμία'), ', '.join(S['SLOPPY_LAYERS']) or 'κανένα'))
+    rep.append('1.8 (#84) κλείδωμα κορυφών ακμών αιχμής (γωνία %.0f°): %s · πλέγματα με κλείδωμα: %d'
+               % (S['GONIA_AIXMIS_MOIRES'], 'ναι' if S.get('KLEIDOMA_AIXMIS') else 'όχι', cnt.get('kleidoma', 0)))
     rep.append('φορά τριγώνων: διορθώθηκαν %d στερεά με κάθετα προς τα μέσα (από το C4D)' % cnt['fora'])
     rep.append('απλοποιήσεις κλειστών στερεών που απορρίφθηκαν (άλλαζε ο όγκος): %d' % cnt.get('apl_aporripsi', 0))
     if S['APOKLISI_ELEGXOS']:

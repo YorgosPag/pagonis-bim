@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections import Counter
 from pathlib import Path
 from typing import Any
 
@@ -33,7 +34,11 @@ def test_dyo_rola_dyo_skiastra_me_aggregates(tmp_path: Path) -> None:
         "idi_domimena": 0,
         "evrimata": 22,  # 14 rolos_apo_name, 6 xoris_objecttype, 2 omada_apo_thesi
     }
-    assert len(ap.anafora["evrimata"]) == 22
+    assert Counter(e["eidos"] for e in ap.anafora["evrimata"]) == {
+        "rolos_apo_name": 14,
+        "xoris_objecttype": 6,
+        "omada_apo_thesi": 2,
+    }
     f = ifcopenshell.open(str(tmp_path / "b.ifc"))
     pg = f.by_guid(g.GlobalId)
     rola = [x for x in uel.get_parts(pg) if x.is_a("IfcShadingDevice")]

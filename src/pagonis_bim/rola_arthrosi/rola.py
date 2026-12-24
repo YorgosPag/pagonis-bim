@@ -251,7 +251,8 @@ def rolos_merous(m: Any, r: Rythmiseis) -> tuple[str | None, str]:
     return None, f"κανένας ρόλος (ObjectType «{ot}», Name «{onoma}»)"
 
 
-def bb(v: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
+def bbox(v: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
+    """Κουτί [x0, y0, z0, x1, y1, z1] από κορυφές (N×3)."""
     return np.concatenate([v.min(0), v.max(0)])
 
 
@@ -358,7 +359,7 @@ def efarmose(eisodos: Path, exodos: Path, r: Rythmiseis | None = None, *, antika
         if not me:
             xoris_kommati += 1
             continue
-        bbs = [bb(v) for v in (korifes(m) for m in me) if v is not None]
+        bbs = [bbox(v) for v in (korifes(m) for m in me) if v is not None]
         for i, c in enumerate(kommatia(bbs, r.anoxi_synoxis), 1):
             meri_k = sorted((me[j] for j in c), key=lambda m: (m.Name or "", m.GlobalId))
             ergasies.append(({**kl, "goneas": g.is_a(), "kommati": i, **_eidos_kai_pigi(meri_k)}, meri_k))

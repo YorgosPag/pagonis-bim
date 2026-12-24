@@ -36,7 +36,7 @@ import ifcopenshell.geom
 from ..ifc_koina import guid_apo, sha256_arxeiou
 from ..rola_arthrosi.rola import (
     Rythmiseis,
-    bb,
+    bbox,
     einai_rolo,
     kommatia,
     korifes_stoixeiou,
@@ -147,7 +147,7 @@ def efarmose(
         for m in omades[g]:
             if kor[m.id()] is None:
                 evrima(m, "xoris_geometria", f"μέρος ρολού του {g.is_a()} χωρίς γεωμετρία: μένει χύμα")
-        bbs = [bb(v) for v in (kor[m.id()] for m in me) if v is not None]
+        bbs = [bbox(v) for v in (kor[m.id()] for m in me) if v is not None]
         kommatia_ = kommatia(bbs, r.anoxi_synoxis)
         for i, c in enumerate(kommatia_, 1):
             meri = sorted((me[j] for j in c), key=lambda m: (m.Name or "", m.GlobalId))

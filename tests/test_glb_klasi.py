@@ -317,7 +317,11 @@ def _ifc_koufomata(p: Path) -> dict[str, str]:
     pt.OperationType = "SINGLE_SWING_RIGHT"
     ifcopenshell.api.run("type.assign_type", f, related_objects=[porta], relating_type=pt)
     xoris = ifcopenshell.api.run("root.create_entity", f, ifc_class="IfcDoor", name="ΠΟΡΤΑ_ΠΑΤ_01_1")
-    ifcopenshell.api.run("spatial.assign_container", f, products=[par, porta, xoris], relating_structure=st)
+    toixos = ifcopenshell.api.run("root.create_entity", f, ifc_class="IfcWall", name="Τ1")
+    ifcopenshell.api.run("spatial.assign_container", f, products=[par, porta, xoris, toixos], relating_structure=st)
+    opi = ifcopenshell.api.run("root.create_entity", f, ifc_class="IfcOpeningElement", name="Ο1")
+    ifcopenshell.api.run("feature.add_feature", f, feature=opi, element=toixos)
+    ifcopenshell.api.run("feature.add_filling", f, opening=opi, element=porta)
     f.write(str(p))
     return {
         "par": par.GlobalId,
@@ -325,6 +329,8 @@ def _ifc_koufomata(p: Path) -> dict[str, str]:
         "tzami": tzami.GlobalId,
         "porta": porta.GlobalId,
         "xoris": xoris.GlobalId,
+        "opi": opi.GlobalId,
+        "toixos": toixos.GlobalId,
     }
 
 
@@ -357,6 +363,16 @@ def test_goneis_kai_leitourgia_koufomaton(tmp_path: Path) -> None:
     index = json.loads((tmp_path / "exo" / "montelo_3d_index.json").read_text(encoding="utf-8"))
     assert index["goneis"] == [gon]
     assert '"goneis": [{' in (tmp_path / "exo" / "montelo_3d_index.js").read_text(encoding="utf-8")
+    # ΚΟΥΦ-ΟΠΗ-01 (#357): κούφωμα ↔ οπή ↔ φορέας· τα μέρη (ΦΥΛΛΟ, ΤΖΑΜΙ) δεν είναι κουφώματα
+    kf: list[dict[str, str | None]] = [
+        {"gid": g["par"], "opi": None, "foreas": None},
+        {"gid": g["porta"], "opi": g["opi"], "foreas": g["toixos"]},
+        {"gid": g["xoris"], "opi": None, "foreas": None},
+    ]
+    kf.sort(key=lambda x: str(x["gid"]))
+    assert index["koufomata"] == kf
+    assert a.anafora["koufomata"] == kf
+    assert (a.anafora["synolo"]["koufomata"], a.anafora["synolo"]["koufomata_xoris_opi"]) == (3, 2)
 
 
 def test_leitourgia_apo_stoixeio_i_typo() -> None:

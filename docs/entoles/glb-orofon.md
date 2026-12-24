@@ -74,6 +74,13 @@ python -m pagonis_bim glb-klasi <φάκελος glb> <μοντέλο.ifc> <τε�
   έργου μπαίνει με το #350.
 - Η ρίζα και το BIN του GLB δεν αλλάζουν (`sygkrisi_glb.py --epitrepetai ifc,typos,goneas` περνά).
 
+## Κούφωμα ↔ οπή ↔ φορέας στο `glb-klasi` (ΚΟΥΦ-ΟΠΗ-01, #357)
+
+- Για κάθε κούφωμα («σύνολο» IfcDoor / IfcWindow, όχι τα μέρη του) που υπάρχει σε GLB ως feature ή ως γονέας, το
+  index και το `glb_klasi.json` γράφουν `koufomata`: `{gid, opi, foreas}`. `opi` = GlobalId της IfcOpeningElement
+  (IfcRelFillsElement), `foreas` = GlobalId του τοίχου / πλάκας (IfcRelVoidsElement)· null όπου λείπει. Πλήθη στο
+  `synolo.koufomata` / `synolo.koufomata_xoris_opi`. Ο πλήρης έλεγχος (και όρια): `koufomata-opes`.
+
 ## Μόνιμη λύση (πρόταση)
 
 Ο Claude κάνει το `DROP` παράμετρο στην πηγή (`_CLAUDE\scripts\montelo_3d_glb.py`) και ξεχωρίζει το «δεν

@@ -43,7 +43,7 @@ function SidTou([string]$xristis) {
 $vbs = Join-Path $PSScriptRoot 'entoles_afto.vbs'
 if (-not (Test-Path -LiteralPath $vbs)) { throw "λείπει το $vbs" }
 if (-not (Test-Path -LiteralPath (Join-Path $Riza 'SHARED\trexousa.json'))) {
-  throw "η ρίζα $Riza δεν έχει αρχικοποιηθεί: πρώτα `python -m pagonis_bim entoles-afto arxikopoiisi --riza $Riza --ifc <αντίγραφο IFC> --anatheorisi P1`"
+  throw "η ρίζα $Riza δεν έχει αρχικοποιηθεί: πρώτα: python -m pagonis_bim entoles-afto arxikopoiisi --riza $Riza --ifc <αντίγραφο IFC> --anatheorisi P1"
 }
 $energeia = New-ScheduledTaskAction -Execute 'wscript.exe' -Argument "`"$vbs`" `"$Riza`"" `
   -WorkingDirectory (Split-Path -Parent $PSScriptRoot)

@@ -356,3 +356,25 @@ def test_entoli_den_elegxthikan(tmp_path: Path, capsys: pytest.CaptureFixture[st
     assert main(["xoneuta", str(m2.grapse(k)), str(tmp_path / "ex2")]) == 1
     assert "δεν ελέγχθηκε" not in capsys.readouterr().out
     assert "δεν ελέγχθηκε" not in (tmp_path / "ex2" / "xoneuta.md").read_text(encoding="utf-8")
+
+
+def test_thiki_sygkrouetai_me_dokari(tmp_path: Path) -> None:
+    """#106 βήμα 9: θήκη που μπαίνει μέσα σε δοκάρι → THIKI_SYGKROUSI_DOKARI· δοκάρι που απλώς ακουμπά ή είναι
+    μακριά → τίποτα."""
+    m = Ifc()
+    plaka = m.stoixeio("IfcSlab", "ΠΛΑΚΑ_ΕΞΩΣΤΗ_1", PLAKA)
+    m.opi(plaka, OPI)
+    m.stoixeio("IfcJunctionBox", "ΘΗΚΗ_ΣΠΟΤ", OPI)
+    m.stoixeio("IfcLightFixture", "ΣΠΟΤ_1_11_1", SPOT, **IP_IK, **REC)
+    m.stoixeio("IfcBeam", "Δ_ΑΚΟΥΜΠΑ", (1100, 0, 2500, 1300, 2000, 3000))  # κοινή παρειά x = 1100
+    m.stoixeio("IfcBeam", "Δ_ΜΑΚΡΙΑ", (1500, 0, 2500, 1700, 2000, 3000))
+    assert _kodikoi(exagogi(m.grapse(tmp_path))) == []
+    dokari = m.stoixeio("IfcBeam", "Δ_ΜΕΣΑ", (1000, 0, 2500, 1250, 2000, 3000))
+    a = exagogi(m.grapse(tmp_path))
+    assert _kodikoi(a) == ["THIKI_SYGKROUSI_DOKARI"]
+    e = a.dedomena["evrimata"][0]
+    assert e["varytita"] == "sfalma" and dokari.GlobalId in e["perigrafi"]
+    assert a.dedomena["fotistika"][0]["dokaria"] == [dokari.GlobalId]
+    assert a.dedomena["parametroi"]["anoxi_sygkrousis_m"] == pytest.approx(0.001)
+    # με ανοχή μεγαλύτερη από την επικάλυψη (0,1 m) η σύγκρουση δεν μετρά
+    assert _kodikoi(exagogi(m.grapse(tmp_path), anoxi_sygkrousis_m=0.2)) == []

@@ -9,13 +9,14 @@ from .lysi import Diataxi, Lysi, lyse
 from .perigramma import Perigramma, apo_simeia, diavase_perigramma
 from .perigramma_ifc import ANOXI_ENOSIS_M, PerigrammaIfc, diavase_perigramma_ifc, perigramma_skalas
 from .platoskalo import DiataxiGamma, LysiGamma, lyse_gamma
-from .topothetisi import Patima, grapse_dxf, topothetise
+from .topothetisi import YPSOS_KEIMENOU, Patima, grapse_dxf, topothetise
 
 __all__ = [
     "ANOXI_ENOSIS_M",
     "KANONES",
     "PIGI",
     "PLATOS_STYLOU",
+    "YPSOS_KEIMENOU",
     "DiapasonAktinas",
     "Diataxi",
     "DiataxiGamma",

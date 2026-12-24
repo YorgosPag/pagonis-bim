@@ -219,3 +219,20 @@ def test_platos_stylou_apo_tin_entoli(tmp_path: Path, schima: str) -> None:
         aktines[pl] = {round(k.dxf.radius, 6) for k in kykloi}
         assert json.loads(an.read_text(encoding="utf-8"))["platos_stylou"] == (0.05 if pl is None else pl)
     assert aktines == {None: {0.025}, 0.08: {0.04}}
+
+
+def test_ypsos_keimenou_apo_tin_entoli(tmp_path: Path) -> None:
+    """#366 ΠΑΡ-01: το ύψος της αρίθμησης πατημάτων στο DXF (ήταν 0.08 στο topothetisi.py) περνά με --ypsos-keimenou."""
+    doc = ezdxf.new()
+    doc.layers.add("SKALA")
+    doc.modelspace().add_lwpolyline([(0, 0), (500, 0), (500, 100), (0, 100)], close=True, dxfattribs={"layer": "SKALA"})
+    src = tmp_path / "e.dxf"
+    doc.saveas(str(src))
+    base = ["skalia-diataxi", "--ypsos", "2.97", "--dxf", str(src), "--stroma", "SKALA", "--monada", "cm"]
+    ypsi = {}
+    for y in (None, 0.12):
+        out = tmp_path / f"p{y}.dxf"
+        extra = [] if y is None else ["--ypsos-keimenou", str(y)]
+        assert main([*base, *extra, "--dxf-protasi", str(out)]) == 0
+        ypsi[y] = {round(t.dxf.height, 6) for t in ezdxf.readfile(str(out)).modelspace() if t.dxftype() == "TEXT"}
+    assert ypsi == {None: {8.0}, 0.12: {12.0}}  # σε cm

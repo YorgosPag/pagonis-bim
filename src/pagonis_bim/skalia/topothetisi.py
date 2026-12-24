@@ -15,6 +15,7 @@ STROMA_PROTASI = "SKALA_PROTASI"
 STROMA_PERIGRAMMA = "SKALA_PERIGRAMMA"
 _INSUNITS = {"m": 6, "cm": 5, "mm": 4}
 _ANOCHI = 1e-6  # m²
+YPSOS_KEIMENOU = 0.08  # ύψος αρίθμησης πατημάτων στο DXF πρότασης, m· χωρίς πηγή (ΠΑΡ-01, #366)
 
 
 @dataclass(frozen=True)
@@ -48,8 +49,17 @@ def topothetise(perigramma: Perigramma, diataxi: Diataxi) -> list[Patima]:
     return apotelesma
 
 
-def grapse_dxf(arxeio: Path, perigramma: Perigramma, patimata: list[Patima], monada: str = "m") -> None:
+def grapse_dxf(
+    arxeio: Path,
+    perigramma: Perigramma,
+    patimata: list[Patima],
+    monada: str = "m",
+    *,
+    ypsos_keimenou: float = YPSOS_KEIMENOU,
+) -> None:
     """Γράφει ΝΕΟ DXF πρότασης (το αρχικό δεν πειράζεται): περίγραμμα και αριθμημένα πατήματα, στη μονάδα εισόδου."""
+    if ypsos_keimenou <= 0:
+        raise ValueError("ypsos_keimenou πρέπει να είναι θετικό")
     k = POLLAPLASIASTES[monada]
     doc = dxf_new("R2010")
     doc.header["$INSUNITS"] = _INSUNITS[monada]
@@ -63,6 +73,8 @@ def grapse_dxf(arxeio: Path, perigramma: Perigramma, patimata: list[Patima], mon
         msp.add_lwpolyline([(x / k, y / k) for x, y in p.gonies], close=True, dxfattribs={"layer": STROMA_PROTASI})
         kx = sum(x for x, _ in p.gonies) / len(p.gonies) / k
         ky = sum(y for _, y in p.gonies) / len(p.gonies) / k
-        msp.add_text(str(p.arithmos), height=0.08 / k, dxfattribs={"layer": STROMA_PROTASI, "insert": (kx, ky)})
+        msp.add_text(
+            str(p.arithmos), height=ypsos_keimenou / k, dxfattribs={"layer": STROMA_PROTASI, "insert": (kx, ky)}
+        )
     arxeio.parent.mkdir(parents=True, exist_ok=True)
     doc.saveas(str(arxeio))

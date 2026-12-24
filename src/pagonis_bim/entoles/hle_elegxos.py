@@ -1,7 +1,8 @@
 """Εντολή `hle-elegxos` (ΗΛΕ-01, #373): έλεγχος ηλεκτρολογικών ανά δωμάτιο, ακίνητο και κτίριο, από το IFC.
 
 Λογική στο ``pagonis_bim.ilektrika``. Το IFC μόνο διαβάζεται· γράφει αναφορά JSON (με sha256 της πηγής, Κ-099).
-Κωδικοί εξόδου: 0 χωρίς σφάλματα · 1 με σφάλματα (HLE-PINAKAS / HLE-ELLEIPSI) · 2 σφάλμα εισόδου.
+Κωδικοί εξόδου: 0 χωρίς σφάλματα · 1 με σφάλματα (HLE-PINAKAS, ή HLE-ELLEIPSI όταν δόθηκε ρητά --elaxisto) ·
+2 σφάλμα εισόδου.
 """
 
 from __future__ import annotations
@@ -47,7 +48,12 @@ def trexe(a: argparse.Namespace) -> int:
                 raise ValueError(f"η αναφορά υπάρχει ήδη: {out} (--force για αντικατάσταση)")
         p = Parametroi()
         if a.elaxisto:
-            p = replace(p, elaxista_ana_domatio={**p.elaxista_ana_domatio, **elaxista(a.elaxisto)})
+            nees = elaxista(a.elaxisto)
+            p = replace(
+                p,
+                elaxista_ana_domatio={**p.elaxista_ana_domatio, **nees},
+                elaxista_me_pigi=p.elaxista_me_pigi | frozenset(nees),
+            )
         d = elegxos_arxeiou(ifc, p)
     except (OSError, ValueError) as e:
         print(f"✗ {ONOMA}: {e}", file=sys.stderr)

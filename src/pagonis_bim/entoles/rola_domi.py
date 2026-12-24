@@ -1,0 +1,46 @@
+"""Εντολή `rola-domi`: ρολά ως IfcShadingDevice SHUTTER με IfcRelAggregates προς τα μέρη, σε νέο IFC (#415)."""
+
+from __future__ import annotations
+
+import argparse
+import sys
+from pathlib import Path
+from typing import Any
+
+import ifcopenshell
+
+from ..rola_arthrosi import fortose_rythmiseis
+from ..rola_domi import arxeio_anaforas, efarmose
+from ..rola_domi.domi import ONOMA as ONOMA_ROLOU
+from ..rola_domi.domi import TYPOS
+
+ONOMA = "rola-domi"
+PERIGRAFI = "ρολά: IfcShadingDevice SHUTTER με IfcRelAggregates προς τα μέρη τους, σε νέο IFC (ΚΙΝ-02-Γ, #415)"
+
+
+def parser(sub: Any) -> argparse.ArgumentParser:
+    p: argparse.ArgumentParser = sub.add_parser(ONOMA, help=PERIGRAFI)
+    p.add_argument("ifc", help="το μοντέλο (.ifc, μόνο ανάγνωση)")
+    p.add_argument("exodos", help="το νέο IFC (+ αναφορά <όνομα>.rola_domi.json δίπλα)")
+    p.add_argument("--rythmiseis", type=Path, help="ρυθμίσεις του rola-arthrosi (JSON): κριτήρια ρόλων και ομάδων")
+    p.add_argument("--typos", default=TYPOS, help=f"PredefinedType του νέου ρολού (προεπιλογή {TYPOS})")
+    p.add_argument("--onoma", default=ONOMA_ROLOU, help=f"όνομα του νέου ρολού (προεπιλογή «{ONOMA_ROLOU}»)")
+    p.add_argument("--force", action="store_true", help="αντικατάσταση εξόδου (και αναφοράς) που υπάρχει ήδη")
+    return p
+
+
+def trexe(a: argparse.Namespace) -> int:
+    try:
+        r = fortose_rythmiseis(a.rythmiseis)
+        ap = efarmose(Path(a.ifc), Path(a.exodos), r, typos=a.typos, onoma=a.onoma, antikatastasi=a.force)
+        anafora = arxeio_anaforas(ap.arxeio)
+        anafora.write_bytes(ap.periexomeno)
+    except (OSError, ValueError, RuntimeError, ifcopenshell.Error) as e:
+        print(f"✗ {ONOMA}: {e}", file=sys.stderr)
+        return 2
+    s = ap.anafora["synopsi"]
+    print(
+        f"{ap.arxeio.name}: νέα ρολά {s['nea_rola']} · μέρη {s['meri']} · ήδη δομημένα {s['idi_domimena']}"
+        f" · ευρήματα {s['evrimata']} · αναφορά {anafora.name}"
+    )
+    return 0

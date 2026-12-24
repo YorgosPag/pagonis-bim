@@ -1,0 +1,54 @@
+<?xml version='1.0' encoding='utf-8'?>
+<ids xmlns="http://standards.buildingsmart.org/IDS" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://standards.buildingsmart.org/IDS http://standards.buildingsmart.org/IDS/1.0/ids.xsd">
+    <info>
+        <title>KOLEVO — κουφώματα μέσα σε οπή τοίχου ή πλάκας (ΚΟΥΦ-ΟΠΗ-01, #357)</title>
+        <version>1.0</version>
+        <description>Κάθε πόρτα και κάθε παράθυρο γεμίζει μια οπή (IfcRelFillsElement) που κόβει τοίχο ή πλάκα (IfcRelVoidsElement), όπως ο κανόνας «Door/Window must fill an opening». Τα όρια και οι οπές χωρίς φορέα ελέγχονται με την εντολή koufomata-opes. Αλλαγή μόνο με PR.</description>
+        <date>2026-12-24</date>
+        <purpose>σύνδεση κουφώματος ↔ οπής ↔ τοίχου για τον elegxoi, το 3D και τον πίνακα κουφωμάτων</purpose>
+    </info>
+    <specifications>
+        <specification name="O01 Πόρτες σε οπή φορέα" ifcVersion="IFC4X3_ADD2" description="Πόρτα → IfcOpeningElement (IfcRelFillsElement) → τοίχος / πλάκα (IfcRelVoidsElement)">
+            <applicability minOccurs="0" maxOccurs="unbounded">
+                <entity>
+                    <name>
+                        <simpleValue>IFCDOOR</simpleValue>
+                    </name>
+                </entity>
+            </applicability>
+            <requirements>
+                <partOf relation="IFCRELVOIDSELEMENT IFCRELFILLSELEMENT" cardinality="required" instructions="η πόρτα γεμίζει οπή που κόβει τοίχο ή πλάκα (ISO 16739-1:2024)">
+                    <entity>
+                        <name>
+                            <xs:restriction base="xs:string">
+                                <xs:enumeration value="IFCWALL"/>
+                                <xs:enumeration value="IFCSLAB"/>
+                            </xs:restriction>
+                        </name>
+                    </entity>
+                </partOf>
+            </requirements>
+        </specification>
+        <specification name="O02 Παράθυρα σε οπή φορέα" ifcVersion="IFC4X3_ADD2" description="Παράθυρο → IfcOpeningElement (IfcRelFillsElement) → τοίχος / πλάκα (IfcRelVoidsElement)">
+            <applicability minOccurs="0" maxOccurs="unbounded">
+                <entity>
+                    <name>
+                        <simpleValue>IFCWINDOW</simpleValue>
+                    </name>
+                </entity>
+            </applicability>
+            <requirements>
+                <partOf relation="IFCRELVOIDSELEMENT IFCRELFILLSELEMENT" cardinality="required" instructions="το παράθυρο γεμίζει οπή που κόβει τοίχο ή πλάκα (ISO 16739-1:2024)">
+                    <entity>
+                        <name>
+                            <xs:restriction base="xs:string">
+                                <xs:enumeration value="IFCWALL"/>
+                                <xs:enumeration value="IFCSLAB"/>
+                            </xs:restriction>
+                        </name>
+                    </entity>
+                </partOf>
+            </requirements>
+        </specification>
+    </specifications>
+</ids>

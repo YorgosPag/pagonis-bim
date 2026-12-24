@@ -1,0 +1,354 @@
+<?xml version='1.0' encoding='utf-8'?>
+<ids xmlns="http://standards.buildingsmart.org/IDS" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://standards.buildingsmart.org/IDS http://standards.buildingsmart.org/IDS/1.0/ids.xsd">
+    <info>
+        <title>ARTHROSEIS — κάθε ανοιγόμενο φύλλο έχει OperationType ή PAGONIS_Arthrosi (ΚΙΝ-01-Α, #338)</title>
+        <version>1.0</version>
+        <description>Το IDS 1.0 δεν έχει «ή» ανάμεσα σε απαιτήσεις· ο κανόνας μοιράζεται ανά φορέα: πόρτα / παράθυρο με τυποποιημένο τρόπο (A01, A02), USERDEFINED με PAGONIS_Arthrosi (A03, A04), φύλλα επίπλων με PAGONIS_Arthrosi (A05), πλήρες σύνολο όπου υπάρχει (A06). Αλλαγή μόνο με PR.</description>
+        <date>2026-12-24</date>
+        <purpose>μηχανισμός κίνησης (ΚΙΝ-01) του 3D</purpose>
+    </info>
+    <specifications>
+        <specification name="A01 Πόρτες: τρόπος λειτουργίας" ifcVersion="IFC4X3_ADD2" description="Κάθε IfcDoor έχει OperationType του IFC 4.3 (όχι NOTDEFINED): από αυτόν και το ObjectPlacement (+Y = φορά ανοίγματος) ο viewer βρίσκει τον άξονα των φύλλων (ΚΙΝ-01-Α, #338)">
+            <applicability minOccurs="0" maxOccurs="unbounded">
+                <entity>
+                    <name>
+                        <simpleValue>IFCDOOR</simpleValue>
+                    </name>
+                </entity>
+            </applicability>
+            <requirements>
+                <attribute cardinality="required" instructions="τρόπος λειτουργίας πόρτας (IfcDoorTypeOperationEnum)· USERDEFINED μόνο μαζί με PAGONIS_Arthrosi (A03)">
+                    <name>
+                        <simpleValue>OperationType</simpleValue>
+                    </name>
+                    <value>
+                        <xs:restriction xmlns:xs="http://www.w3.org/2001/XMLSchema" base="xs:string">
+                            <xs:enumeration value="DOUBLE_DOOR_DOUBLE_SWING" />
+                            <xs:enumeration value="DOUBLE_DOOR_FOLDING" />
+                            <xs:enumeration value="DOUBLE_DOOR_LIFTING_VERTICAL" />
+                            <xs:enumeration value="DOUBLE_DOOR_SINGLE_SWING" />
+                            <xs:enumeration value="DOUBLE_DOOR_SINGLE_SWING_OPPOSITE_LEFT" />
+                            <xs:enumeration value="DOUBLE_DOOR_SINGLE_SWING_OPPOSITE_RIGHT" />
+                            <xs:enumeration value="DOUBLE_DOOR_SLIDING" />
+                            <xs:enumeration value="DOUBLE_SWING_LEFT" />
+                            <xs:enumeration value="DOUBLE_SWING_RIGHT" />
+                            <xs:enumeration value="FOLDING_TO_LEFT" />
+                            <xs:enumeration value="FOLDING_TO_RIGHT" />
+                            <xs:enumeration value="LIFTING_HORIZONTAL" />
+                            <xs:enumeration value="LIFTING_VERTICAL_LEFT" />
+                            <xs:enumeration value="LIFTING_VERTICAL_RIGHT" />
+                            <xs:enumeration value="REVOLVING" />
+                            <xs:enumeration value="REVOLVING_VERTICAL" />
+                            <xs:enumeration value="ROLLINGUP" />
+                            <xs:enumeration value="SINGLE_SWING_LEFT" />
+                            <xs:enumeration value="SINGLE_SWING_RIGHT" />
+                            <xs:enumeration value="SLIDING_TO_LEFT" />
+                            <xs:enumeration value="SLIDING_TO_RIGHT" />
+                            <xs:enumeration value="SWING_FIXED_LEFT" />
+                            <xs:enumeration value="SWING_FIXED_RIGHT" />
+                            <xs:enumeration value="USERDEFINED" />
+                        </xs:restriction>
+                    </value>
+                </attribute>
+            </requirements>
+        </specification>
+        <specification name="A02 Παράθυρα: διαμέριση" ifcVersion="IFC4X3_ADD2" description="Κάθε IfcWindow έχει PartitioningType του IFC 4.3 (όχι NOTDEFINED)· ο τρόπος λειτουργίας ανά φύλλο είναι στα IfcWindowPanelProperties του τύπου, που το IDS 1.0 δεν ελέγχει (τα ελέγχει το τεστ της glb-arthroseis) (ΚΙΝ-01-Α, #338)">
+            <applicability minOccurs="0" maxOccurs="unbounded">
+                <entity>
+                    <name>
+                        <simpleValue>IFCWINDOW</simpleValue>
+                    </name>
+                </entity>
+            </applicability>
+            <requirements>
+                <attribute cardinality="required" instructions="διαμέριση παραθύρου (IfcWindowTypePartitioningEnum)· USERDEFINED μόνο μαζί με PAGONIS_Arthrosi (A03)">
+                    <name>
+                        <simpleValue>PartitioningType</simpleValue>
+                    </name>
+                    <value>
+                        <xs:restriction xmlns:xs="http://www.w3.org/2001/XMLSchema" base="xs:string">
+                            <xs:enumeration value="DOUBLE_PANEL_HORIZONTAL" />
+                            <xs:enumeration value="DOUBLE_PANEL_VERTICAL" />
+                            <xs:enumeration value="SINGLE_PANEL" />
+                            <xs:enumeration value="TRIPLE_PANEL_BOTTOM" />
+                            <xs:enumeration value="TRIPLE_PANEL_HORIZONTAL" />
+                            <xs:enumeration value="TRIPLE_PANEL_LEFT" />
+                            <xs:enumeration value="TRIPLE_PANEL_RIGHT" />
+                            <xs:enumeration value="TRIPLE_PANEL_TOP" />
+                            <xs:enumeration value="TRIPLE_PANEL_VERTICAL" />
+                            <xs:enumeration value="USERDEFINED" />
+                        </xs:restriction>
+                    </value>
+                </attribute>
+            </requirements>
+        </specification>
+        <specification name="A03 Μη τυποποιημένη λειτουργία" ifcVersion="IFC4X3_ADD2" description="Πόρτα με OperationType USERDEFINED: ο τυποποιημένος τρόπος δεν φτάνει, άρα την άρθρωση τη δίνει το PAGONIS_Arthrosi (το «ή» του κανόνα, ADR-0014 του pagonis-elegxoi)">
+            <applicability minOccurs="0" maxOccurs="unbounded">
+                <entity>
+                    <name>
+                        <simpleValue>IFCDOOR</simpleValue>
+                    </name>
+                </entity>
+                <attribute>
+                    <name>
+                        <simpleValue>OperationType</simpleValue>
+                    </name>
+                    <value>
+                        <simpleValue>USERDEFINED</simpleValue>
+                    </value>
+                </attribute>
+            </applicability>
+            <requirements>
+                <property dataType="IFCLABEL" cardinality="required" instructions="τύπος άρθρωσης (URDF / OpenUSD): REVOLUTE, PRISMATIC ή ROLL">
+                    <propertySet>
+                        <simpleValue>PAGONIS_Arthrosi</simpleValue>
+                    </propertySet>
+                    <baseName>
+                        <simpleValue>JointType</simpleValue>
+                    </baseName>
+                    <value>
+                        <xs:restriction xmlns:xs="http://www.w3.org/2001/XMLSchema" base="xs:string">
+                            <xs:enumeration value="REVOLUTE" />
+                            <xs:enumeration value="PRISMATIC" />
+                            <xs:enumeration value="ROLL" />
+                        </xs:restriction>
+                    </value>
+                </property>
+                <property cardinality="required" instructions="κάτω όριο κίνησης (μοίρες ή μέτρα)">
+                    <propertySet>
+                        <simpleValue>PAGONIS_Arthrosi</simpleValue>
+                    </propertySet>
+                    <baseName>
+                        <simpleValue>LowerLimit</simpleValue>
+                    </baseName>
+                </property>
+                <property cardinality="required" instructions="άνω όριο κίνησης (μοίρες ή μέτρα)">
+                    <propertySet>
+                        <simpleValue>PAGONIS_Arthrosi</simpleValue>
+                    </propertySet>
+                    <baseName>
+                        <simpleValue>UpperLimit</simpleValue>
+                    </baseName>
+                </property>
+                <property cardinality="required" instructions="αποθηκευμένη κατάσταση, IfcNormalisedRatioMeasure (0 = κλειστό)">
+                    <propertySet>
+                        <simpleValue>PAGONIS_Arthrosi</simpleValue>
+                    </propertySet>
+                    <baseName>
+                        <simpleValue>DefaultValue</simpleValue>
+                    </baseName>
+                </property>
+                <property dataType="IFCLABEL" cardinality="required" instructions="τρόπος κίνησης, π.χ. ANOIGMA / ANAKLISI">
+                    <propertySet>
+                        <simpleValue>PAGONIS_Arthrosi</simpleValue>
+                    </propertySet>
+                    <baseName>
+                        <simpleValue>Mode</simpleValue>
+                    </baseName>
+                </property>
+            </requirements>
+        </specification>
+        <specification name="A04 Παράθυρα μη τυποποιημένα" ifcVersion="IFC4X3_ADD2" description="Παράθυρο με PartitioningType USERDEFINED: την άρθρωση τη δίνει το PAGONIS_Arthrosi (ADR-0014 του pagonis-elegxoi)">
+            <applicability minOccurs="0" maxOccurs="unbounded">
+                <entity>
+                    <name>
+                        <simpleValue>IFCWINDOW</simpleValue>
+                    </name>
+                </entity>
+                <attribute>
+                    <name>
+                        <simpleValue>PartitioningType</simpleValue>
+                    </name>
+                    <value>
+                        <simpleValue>USERDEFINED</simpleValue>
+                    </value>
+                </attribute>
+            </applicability>
+            <requirements>
+                <property dataType="IFCLABEL" cardinality="required" instructions="τύπος άρθρωσης (URDF / OpenUSD): REVOLUTE, PRISMATIC ή ROLL">
+                    <propertySet>
+                        <simpleValue>PAGONIS_Arthrosi</simpleValue>
+                    </propertySet>
+                    <baseName>
+                        <simpleValue>JointType</simpleValue>
+                    </baseName>
+                    <value>
+                        <xs:restriction xmlns:xs="http://www.w3.org/2001/XMLSchema" base="xs:string">
+                            <xs:enumeration value="REVOLUTE" />
+                            <xs:enumeration value="PRISMATIC" />
+                            <xs:enumeration value="ROLL" />
+                        </xs:restriction>
+                    </value>
+                </property>
+                <property cardinality="required" instructions="κάτω όριο κίνησης (μοίρες ή μέτρα)">
+                    <propertySet>
+                        <simpleValue>PAGONIS_Arthrosi</simpleValue>
+                    </propertySet>
+                    <baseName>
+                        <simpleValue>LowerLimit</simpleValue>
+                    </baseName>
+                </property>
+                <property cardinality="required" instructions="άνω όριο κίνησης (μοίρες ή μέτρα)">
+                    <propertySet>
+                        <simpleValue>PAGONIS_Arthrosi</simpleValue>
+                    </propertySet>
+                    <baseName>
+                        <simpleValue>UpperLimit</simpleValue>
+                    </baseName>
+                </property>
+                <property cardinality="required" instructions="αποθηκευμένη κατάσταση, IfcNormalisedRatioMeasure (0 = κλειστό)">
+                    <propertySet>
+                        <simpleValue>PAGONIS_Arthrosi</simpleValue>
+                    </propertySet>
+                    <baseName>
+                        <simpleValue>DefaultValue</simpleValue>
+                    </baseName>
+                </property>
+                <property dataType="IFCLABEL" cardinality="required" instructions="τρόπος κίνησης, π.χ. ANOIGMA / ANAKLISI">
+                    <propertySet>
+                        <simpleValue>PAGONIS_Arthrosi</simpleValue>
+                    </propertySet>
+                    <baseName>
+                        <simpleValue>Mode</simpleValue>
+                    </baseName>
+                </property>
+            </requirements>
+        </specification>
+        <specification name="A05 Φύλλα επίπλων" ifcVersion="IFC4X3_ADD2" description="Ανοιγόμενα φύλλα (IfcMember «ΑΝΟΙΓΟΜΕΝΟ_ΦΥΛΛΟ…») επίπλων: ντουλάπια, συρτάρια, βιβλιοθήκες. Δεν τα καλύπτει κανένας OperationType του IFC, άρα έχουν PAGONIS_Arthrosi">
+            <applicability minOccurs="0" maxOccurs="unbounded">
+                <entity>
+                    <name>
+                        <simpleValue>IFCMEMBER</simpleValue>
+                    </name>
+                </entity>
+                <partOf relation="IFCRELAGGREGATES">
+                    <entity>
+                        <name>
+                            <simpleValue>IFCFURNITURE</simpleValue>
+                        </name>
+                    </entity>
+                </partOf>
+                <attribute>
+                    <name>
+                        <simpleValue>Name</simpleValue>
+                    </name>
+                    <value>
+                        <xs:restriction xmlns:xs="http://www.w3.org/2001/XMLSchema" base="xs:string">
+                            <xs:pattern value="ΑΝΟΙΓΟΜΕΝΟ_ΦΥΛΛΟ.*" />
+                        </xs:restriction>
+                    </value>
+                </attribute>
+            </applicability>
+            <requirements>
+                <property dataType="IFCLABEL" cardinality="required" instructions="τύπος άρθρωσης (URDF / OpenUSD): REVOLUTE, PRISMATIC ή ROLL">
+                    <propertySet>
+                        <simpleValue>PAGONIS_Arthrosi</simpleValue>
+                    </propertySet>
+                    <baseName>
+                        <simpleValue>JointType</simpleValue>
+                    </baseName>
+                    <value>
+                        <xs:restriction xmlns:xs="http://www.w3.org/2001/XMLSchema" base="xs:string">
+                            <xs:enumeration value="REVOLUTE" />
+                            <xs:enumeration value="PRISMATIC" />
+                            <xs:enumeration value="ROLL" />
+                        </xs:restriction>
+                    </value>
+                </property>
+                <property cardinality="required" instructions="κάτω όριο κίνησης (μοίρες ή μέτρα)">
+                    <propertySet>
+                        <simpleValue>PAGONIS_Arthrosi</simpleValue>
+                    </propertySet>
+                    <baseName>
+                        <simpleValue>LowerLimit</simpleValue>
+                    </baseName>
+                </property>
+                <property cardinality="required" instructions="άνω όριο κίνησης (μοίρες ή μέτρα)">
+                    <propertySet>
+                        <simpleValue>PAGONIS_Arthrosi</simpleValue>
+                    </propertySet>
+                    <baseName>
+                        <simpleValue>UpperLimit</simpleValue>
+                    </baseName>
+                </property>
+                <property cardinality="required" instructions="αποθηκευμένη κατάσταση, IfcNormalisedRatioMeasure (0 = κλειστό)">
+                    <propertySet>
+                        <simpleValue>PAGONIS_Arthrosi</simpleValue>
+                    </propertySet>
+                    <baseName>
+                        <simpleValue>DefaultValue</simpleValue>
+                    </baseName>
+                </property>
+                <property dataType="IFCLABEL" cardinality="required" instructions="τρόπος κίνησης, π.χ. ANOIGMA / ANAKLISI">
+                    <propertySet>
+                        <simpleValue>PAGONIS_Arthrosi</simpleValue>
+                    </propertySet>
+                    <baseName>
+                        <simpleValue>Mode</simpleValue>
+                    </baseName>
+                </property>
+            </requirements>
+        </specification>
+        <specification name="A06 Σχήμα PAGONIS_Arthrosi" ifcVersion="IFC4X3_ADD2" description="Όπου υπάρχει PAGONIS_Arthrosi είναι πλήρες: JointType, όρια, DefaultValue, Mode (ADR-0014 του pagonis-elegxoi· τεκμηρίωση docs/psets/PAGONIS_Arthrosi.md)">
+            <applicability minOccurs="0" maxOccurs="unbounded">
+                <property>
+                    <propertySet>
+                        <simpleValue>PAGONIS_Arthrosi</simpleValue>
+                    </propertySet>
+                    <baseName>
+                        <simpleValue>JointType</simpleValue>
+                    </baseName>
+                </property>
+            </applicability>
+            <requirements>
+                <property dataType="IFCLABEL" cardinality="required" instructions="τύπος άρθρωσης (URDF / OpenUSD): REVOLUTE, PRISMATIC ή ROLL">
+                    <propertySet>
+                        <simpleValue>PAGONIS_Arthrosi</simpleValue>
+                    </propertySet>
+                    <baseName>
+                        <simpleValue>JointType</simpleValue>
+                    </baseName>
+                    <value>
+                        <xs:restriction xmlns:xs="http://www.w3.org/2001/XMLSchema" base="xs:string">
+                            <xs:enumeration value="REVOLUTE" />
+                            <xs:enumeration value="PRISMATIC" />
+                            <xs:enumeration value="ROLL" />
+                        </xs:restriction>
+                    </value>
+                </property>
+                <property cardinality="required" instructions="κάτω όριο κίνησης (μοίρες ή μέτρα)">
+                    <propertySet>
+                        <simpleValue>PAGONIS_Arthrosi</simpleValue>
+                    </propertySet>
+                    <baseName>
+                        <simpleValue>LowerLimit</simpleValue>
+                    </baseName>
+                </property>
+                <property cardinality="required" instructions="άνω όριο κίνησης (μοίρες ή μέτρα)">
+                    <propertySet>
+                        <simpleValue>PAGONIS_Arthrosi</simpleValue>
+                    </propertySet>
+                    <baseName>
+                        <simpleValue>UpperLimit</simpleValue>
+                    </baseName>
+                </property>
+                <property cardinality="required" instructions="αποθηκευμένη κατάσταση, IfcNormalisedRatioMeasure (0 = κλειστό)">
+                    <propertySet>
+                        <simpleValue>PAGONIS_Arthrosi</simpleValue>
+                    </propertySet>
+                    <baseName>
+                        <simpleValue>DefaultValue</simpleValue>
+                    </baseName>
+                </property>
+                <property dataType="IFCLABEL" cardinality="required" instructions="τρόπος κίνησης, π.χ. ANOIGMA / ANAKLISI">
+                    <propertySet>
+                        <simpleValue>PAGONIS_Arthrosi</simpleValue>
+                    </propertySet>
+                    <baseName>
+                        <simpleValue>Mode</simpleValue>
+                    </baseName>
+                </property>
+            </requirements>
+        </specification>
+    </specifications>
+</ids>

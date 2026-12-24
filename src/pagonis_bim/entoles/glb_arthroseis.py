@@ -1,0 +1,32 @@
+"""Εντολή `glb-arthroseis`: operationType, plaisio, arth στα features των GLB (ΚΙΝ-01-Α, #338)."""
+
+from __future__ import annotations
+
+import argparse
+import sys
+from pathlib import Path
+from typing import Any
+
+from ..glb_arthroseis import efarmose
+
+ONOMA = "glb-arthroseis"
+PERIGRAFI = "operationType / plaisio / arth (PAGONIS_Arthrosi) στα features των GLB, από το IFC (ΚΙΝ-01-Α, #338)"
+
+
+def parser(sub: Any) -> argparse.ArgumentParser:
+    g: argparse.ArgumentParser = sub.add_parser(ONOMA, help=PERIGRAFI)
+    g.add_argument("eisodos", help="φάκελος με montelo_3d_*.glb")
+    g.add_argument("ifc", help="το IFC του έργου (μόνο ανάγνωση)")
+    g.add_argument("exodos", help="φάκελος εξόδου (έξω από την είσοδο, ποτέ κάτω από public)")
+    return g
+
+
+def trexe(a: argparse.Namespace) -> int:
+    try:
+        ap = efarmose(Path(a.eisodos), Path(a.ifc), Path(a.exodos)).anafora
+    except (OSError, ValueError) as e:
+        print(f"✗ glb-arthroseis: {e}", file=sys.stderr)
+        return 2
+    for g in ap["glb"]:
+        print(f"{g['arxeio']}: {g['features_me']}")
+    return 0

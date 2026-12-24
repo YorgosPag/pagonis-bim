@@ -52,10 +52,11 @@ def _fyllo(f: Any, ctx: Any, porta: Any, metatopisi_y: float) -> None:
     porta.Representation.Representations[0].Items = (*porta.Representation.Representations[0].Items, deftero)
 
 
-def ftiaxe(diadromi: Path, vathos: float = 1.6, esoxi: float = 0.0) -> Path:
+def ftiaxe(diadromi: Path, vathos: float = 1.6, esoxi: float = 0.0, pit_z: float = -1.0, plaka: bool = True) -> Path:
     """Φρεάτιο καθαρό 1,5 (Y) × `vathos` (X), τοίχοι 0,2· θύρες στη δυτική πλευρά (−X), πλάτος 1,0, ύψος 2,15·
     στάσεις 0,1 / 3,1 / 6,1 (όροφοι 0 / 3 / 6, RF 9) με πλάκα πλατύσκαλου· τοιχείο πλατύσκαλου με το πρόθεμα του
-    φρεατίου (το κέντρο του κουτιού πέφτει στον τοίχο της θύρας)· δάπεδο pit στο −1,0· πλάκα φρεατίου 9,7–10,0."""
+    φρεατίου (το κέντρο του κουτιού πέφτει στον τοίχο της θύρας)· δάπεδο pit στο `pit_z` (−1,0)· πλάκα φρεατίου 9,7–10,0
+    (`plaka=False`: χωρίς πλάκα ⇒ δεν μετριέται headroom)."""
     f = ifcopenshell.api.project.create_file(version="IFC4X3")
     ergo = ifcopenshell.api.root.create_entity(f, ifc_class="IfcProject", name="AN")
     ifcopenshell.api.unit.assign_unit(f)
@@ -91,8 +92,9 @@ def ftiaxe(diadromi: Path, vathos: float = 1.6, esoxi: float = 0.0) -> Path:
         _kouti(f, ctx, "IfcSlab", f"ΠΛΑΚΑ_ΠΛΑΤΥΣΚΑΛΟΥ_{i}", (-2.0 - X, -0.2, s - 0.3, -0.2, 1.7, s))
     if esoxi:  # εσοχή `esoxi` (m) στον απέναντι τοίχο μόνο στο ύψος της στάσης 01: το D αλλάζει ανά στάση (#440)
         _kouti(f, ctx, "IfcWall", "ΑΝΕΛΚΥΣΤΗΡΑΣ_ΕΣΟΧΗ", (X - esoxi, 0.0, 3.5, X, 1.5, 6.0))
-    _kouti(f, ctx, "IfcSlab", "ΠΙΤ", (-0.2, -0.2, -1.3, X + 0.2, 1.7, -1.0))
-    _kouti(f, ctx, "IfcSlab", "ΠΛΑΚΑ_ΦΡΕΑΤΙΟΥ", (-0.2, -0.2, 9.7, X + 0.2, 1.7, pano))
+    _kouti(f, ctx, "IfcSlab", "ΠΙΤ", (-0.2, -0.2, pit_z - 0.3, X + 0.2, 1.7, pit_z))
+    if plaka:
+        _kouti(f, ctx, "IfcSlab", "ΠΛΑΚΑ_ΦΡΕΑΤΙΟΥ", (-0.2, -0.2, 9.7, X + 0.2, 1.7, pano))
     f.write(str(diadromi))
     return diadromi
 
@@ -723,3 +725,39 @@ def test_elegxoi_orion_eurimata() -> None:
     assert all(o["ok"] for o in ok) and ok[0]["pigi"] == PIGI_ORION
     kako = elegxoi_orion(_freatio(pit_mm=float(t.pit_min) - 1, headroom_mm=None), t)
     assert [o["ok"] for o in kako] == [False, False] and kako[1]["timi_mm"] is None
+
+
+def test_thalamos_den_xorai_eurima_pit_pigi(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Pit κάτω από το όριο του τύπου ⇒ εύρημα με πηγή, JSON με `orion`, έξοδος 1, κανένα IFC (#462)."""
+    from pagonis_bim.anelkystiras.thalamos import PIGI_ORION
+    from pagonis_bim.entoles import anelkystiras_thalamos
+
+    ifc = ftiaxe(tmp_path / "pit.ifc", 1.65, pit_z=-0.5)  # pit ≈ 600 mm
+    out, js = tmp_path / "x.ifc", tmp_path / "x.json"
+    assert anelkystiras_thalamos.trexe(_orismata_thalamou(ifc, out, "--typos", ANAFORA, "--json", str(js))) == 1
+    assert not out.exists()
+    kimeno = capsys.readouterr().out
+    assert "εύρημα: pit: μέτρηση" in kimeno and PIGI_ORION in kimeno
+    d = json.loads(js.read_text(encoding="utf-8"))
+    assert d["typos"] == ANAFORA and d["exodos_sha256"] is None
+    pit = next(o for o in d["orion"] if o["kritirio"] == "pit")
+    assert pit["ok"] is False and pit["timi_mm"] < pit["orio_mm"] and pit["pigi"] == PIGI_ORION
+    assert any(e.startswith("pit: μέτρηση") and PIGI_ORION in e for e in d["evrimata"])
+
+
+def test_thalamos_den_xorai_headroom_xoris_metrisi(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Χωρίς μέτρηση headroom (καμία πλάκα) ⇒ το μήνυμα λέει ότι λείπει η μέτρηση, όχι «None mm»."""
+    from pagonis_bim.anelkystiras.thalamos import PIGI_ORION
+    from pagonis_bim.entoles import anelkystiras_thalamos
+
+    ifc = ftiaxe(tmp_path / "xoris_plaka.ifc", 1.65, plaka=False)
+    out, js = tmp_path / "x.ifc", tmp_path / "x.json"
+    # χωρίς --typos: καμία προεπιλογή ⇒ ο έλεγχος γίνεται για τον τύπο αναφοράς
+    assert anelkystiras_thalamos.trexe(_orismata_thalamou(ifc, out, "--json", str(js))) == 1
+    assert not out.exists()
+    kimeno = capsys.readouterr().out
+    assert "headroom: η μέτρηση λείπει" in kimeno and PIGI_ORION in kimeno and "None" not in kimeno
+    d = json.loads(js.read_text(encoding="utf-8"))
+    assert d["typos"] == ANAFORA
+    hr = next(o for o in d["orion"] if o["kritirio"] == "headroom")
+    assert hr["ok"] is False and hr["timi_mm"] is None

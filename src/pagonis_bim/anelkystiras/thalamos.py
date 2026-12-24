@@ -236,6 +236,25 @@ def elegxoi_orion(fr: Freatio, t: Typos) -> list[dict[str, Any]]:
     return ekt
 
 
+def evrimata_orion(orion: list[dict[str, Any]], typos_id: str) -> list[str]:
+    """Ευρήματα με πηγή για τους ελέγχους ``elegxoi_orion`` που απέτυχαν· χωρίς μέτρηση το μήνυμα το λέει ρητά."""
+    ev: list[str] = []
+    for og in orion:
+        if og["ok"]:
+            continue
+        if og["timi_mm"] is None:
+            ev.append(
+                f"{og['kritirio']}: η μέτρηση λείπει (ελάχιστο {og['orio_mm']:.0f} mm του τύπου {typos_id}, "
+                f"{PIGI_ORION})"
+            )
+        else:
+            ev.append(
+                f"{og['kritirio']}: μέτρηση {og['timi_mm']} mm < ελάχιστο {og['orio_mm']:.0f} mm "
+                f"του τύπου {typos_id} ({PIGI_ORION})"
+            )
+    return ev
+
+
 def ftiaxe(fr: Freatio, t: Typos, par: dict[str, Any]) -> Apotelesma:
     """Νέο IFC με τον ανελκυστήρα τύπου ``t`` στο φρεάτιο ``fr``· ``par`` = τιμές του ``parametroi.json``.
     ValueError αν το φρεάτιο δεν έχει στάσεις ή ο τύπος δεν χωρά στη μέτρηση (W, D)."""
@@ -431,12 +450,7 @@ def ftiaxe(fr: Freatio, t: Typos, par: dict[str, Any]) -> Apotelesma:
     else:
         evrimata.append(f"μία μόνο στάθμη στάσης: ο θάλαμος δεν κινείται, χωρίς {PSET_ARTHROSI}")
     orion = elegxoi_orion(fr, t)
-    for og in orion:
-        if not og["ok"]:
-            evrimata.append(
-                f"{og['kritirio']}: μέτρηση {og['timi_mm']} mm < ελάχιστο {og['orio_mm']:.0f} mm "
-                f"του τύπου {t.id} ({PIGI_ORION})"
-            )
+    evrimata += evrimata_orion(orion, t.id)
     for r in (*f.by_type("IfcRelAggregates"), *f.by_type("IfcRelDefinesByType"), *f.by_type("IfcRelNests")):
         r.RelatedObjects = tuple(sorted(r.RelatedObjects, key=lambda e: e.id()))
     for r in f.by_type("IfcRelContainedInSpatialStructure"):

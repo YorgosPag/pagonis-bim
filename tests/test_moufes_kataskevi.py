@@ -11,7 +11,7 @@ import pytest
 
 from pagonis_bim.cli import main
 from pagonis_bim.moufes import elegxos
-from pagonis_bim.moufes.kataskevi import kataskeui
+from pagonis_bim.moufes.kataskevi import _gid, kataskeui
 from test_moufes_elegxos import KATAKORYFOS, Mont, _kodikoi, _pleyra
 from test_moufes_spasimo import Z_SOLINAS
 
@@ -90,6 +90,23 @@ def test_opi_kai_moufa_se_plaka(tmp_path: Path) -> None:
     assert "πληροφορία μόνο" in ps["PyrasfaleiaSimeiosi"]
     k = _kodikoi(elegxos(exo))
     assert "ΜΟΥΦ-Ε01" not in k and "ΜΟΥΦ-Ε05" not in k and "ΜΟΥΦ-Ε04" not in k
+
+
+def test_globalid_statheros_se_efthi_solina(tmp_path: Path) -> None:
+    """#358 (σχόλιο συντονιστή): σε ευθύ σωλήνα (ένα σκέλος) το str(i) δεν μπαίνει στο _gid,
+    ώστε το GlobalId οπής/μούφας να μένει ίδιο με πριν την προσθήκη του ελέγχου ανά σκέλος (#315)
+    και να μη χάνεται η σύνδεση με BCF/ευρήματα σε κάθε επανεκτέλεση."""
+    m = Mont()
+    m.stoixeio("IfcSlab", "Plaka", [(-2, -2, -0.2, 2, 2, 0)], predefined_type="FLOOR")
+    m.stoixeio("IfcPipeSegment", "Solinas", [KATAKORYFOS], predefined_type="RIGIDSEGMENT")
+    eis = m.grapse(tmp_path, "a.ifc")
+    exo = tmp_path / "o" / "b.ifc"
+    an = kataskeui(eis, exo)
+    gid_solinas = ifcopenshell.guid.compress(hashlib.md5(b"Solinas").hexdigest())
+    gid_plaka = ifcopenshell.guid.compress(hashlib.md5(b"Plaka").hexdigest())
+    dielefsi = an["dielefseis"][0]
+    assert dielefsi["opi"] == _gid("opi", gid_solinas, gid_plaka)
+    assert dielefsi["moufa"] == _gid("moufa", gid_solinas, gid_plaka)
 
 
 def test_opi_se_skelos_polygonikou_solina(tmp_path: Path) -> None:

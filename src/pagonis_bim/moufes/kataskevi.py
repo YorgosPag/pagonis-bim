@@ -320,10 +320,13 @@ def kataskeui(ifc_eisodos: Path, ifc_exodos: Path) -> dict[str, Any]:
                     continue
                 h_opis = sk.d / 2 + pachos + diazoma
                 h_moufas = sk.d / 2 + pachos
+                # #358: το GlobalId μένει σταθερό στον ευθύ σωλήνα (ένα σκέλος)· το str(i)
+                # μπαίνει μόνο όταν υπάρχουν πολλά σκέλη, για να μη χάνεται η σύνδεση με BCF/ευρήματα.
+                skelos_id = (str(i),) if len(skelh) > 1 else ()
                 opi = k.stoixeio(
                     "IfcOpeningElement",
                     f"Οπή διέλευσης {gid(s.e)[:8]}",
-                    _gid("opi", gid(s.e), gid(g), str(i)),
+                    _gid("opi", gid(s.e), gid(g), *skelos_id),
                     [_kouti_apo_axona(p0, p1, sk.w, sk.n, h_opis)],
                     None,
                     predefined_type="OPENING",
@@ -332,7 +335,7 @@ def kataskeui(ifc_eisodos: Path, ifc_exodos: Path) -> dict[str, Any]:
                 moufa = k.stoixeio(
                     "IfcPipeFitting",
                     "Μούφα διέλευσης",
-                    _gid("moufa", gid(s.e), gid(g), str(i)),
+                    _gid("moufa", gid(s.e), gid(g), *skelos_id),
                     [_kouti_apo_axona(p0, p1, sk.w, sk.n, h_moufas)],
                     orofos_apo(s.e),
                     predefined_type="NOTDEFINED",

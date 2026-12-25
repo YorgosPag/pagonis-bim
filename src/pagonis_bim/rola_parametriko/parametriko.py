@@ -20,8 +20,11 @@
   σημερινή θέση της κουρτίνας ((κάτω κουρτίνας − z0) / H, στο 0..1). Αλλιώς τα βγάζει το `rola-arthrosi` από το νέο,
   κατεβασμένο ρολό· η σημερινή θέση γράφεται στην αναφορά (για το `--proepilogi`). Αρνητικό όριο δεν γράφεται ποτέ.
 
-Τα παλιά φυλλαράκια σβήνονται και τα νέα παίρνουν το υλικό του κατώτερου τυπικού. Ρολό που έχει ήδη τύπο
-παραλείπεται με λόγο. Έξοδος: ποτέ το ίδιο αρχείο με την είσοδο, ποτέ κάτω από `public`, άρνηση αν υπάρχει έξοδος ή
+Τα παλιά φυλλαράκια σβήνονται και τα νέα παίρνουν το υλικό, το στιλ (`IfcStyledItem`) και το layer του κατώτερου
+τυπικού· αν δεν έχει, δεν προστίθεται τίποτα. Pset που είχαν τα παλιά χάνονται και γράφονται στην αναφορά
+(`chamena_pset`, με προειδοποίηση). Ρολό που έχει ήδη τύπο παραλείπεται με λόγο.
+
+Έξοδος: ποτέ το ίδιο αρχείο με την είσοδο, ποτέ κάτω από `public`, άρνηση αν υπάρχει έξοδος ή
 αναφορά (`<όνομα>.rola_parametriko.json`), εκτός με `antikatastasi=True`. GlobalId ντετερμινιστικά (uuid5).
 """
 
@@ -259,6 +262,47 @@ def _anoigma(
     return z, pigi, evrimata, {**piges, **elegxos}
 
 
+def _emfanisi(e: Any) -> tuple[list[Any], list[Any]]:
+    """(διαφορετικά σύνολα στιλ, layers) του σώματος `Body`, και μέσα από `IfcMappedItem`, με σταθερή σειρά."""
+    stil: dict[str, Any] = {}
+    layers: dict[int, Any] = {}
+    seira = [x for x in (e.Representation.Representations if e.Representation else ())]
+    seira = [x for x in seira if x.RepresentationIdentifier == "Body"]
+    while seira:
+        rep = seira.pop(0)
+        for la in rep.LayerAssignments or ():
+            layers[la.id()] = la
+        for item in rep.Items:
+            for la in item.LayerAssignment or ():
+                layers[la.id()] = la
+            for si in item.StyledByItem or ():
+                stil.setdefault(_ypografi(si.Styles), si.Styles)
+            if item.is_a("IfcMappedItem"):
+                seira.append(item.MappingSource.MappedRepresentation)
+    return [stil[x] for x in sorted(stil)], [layers[x] for x in sorted(layers)]
+
+
+def _ypografi(styles: Any) -> str:
+    """Περιεχόμενο των στιλ χωρίς αριθμούς STEP: ίδια εμφάνιση → ίδιο κείμενο."""
+    return json.dumps([x.get_info(include_identifier=False, recursive=True) for x in styles], default=str)
+
+
+def _se_layers(layers: list[Any], reps: list[Any]) -> None:
+    for la in layers:
+        la.AssignedItems = [*la.AssignedItems, *reps]
+
+
+def _chamena_pset(fylla: list[Any]) -> list[dict[str, Any]]:
+    """Δικά τους Pset / Qto των φυλλαρακιών που θα σβηστούν (όχι όσα έρχονται από τύπο)."""
+    out: list[dict[str, Any]] = []
+    for e in fylla:
+        ps = uel.get_psets(e, should_inherit=False)
+        if ps:
+            idiotites = {n: sorted(x for x in ps[n] if x != "id") for n in sorted(ps)}
+            out.append({"gid": e.GlobalId, "onoma": e.Name, "pset": idiotites})
+    return out
+
+
 def _arthrosi_komvou(komvos: Any) -> tuple[Any, dict[str, Any]] | None:
     """(IfcPropertySet, {Όνομα: ιδιότητα}) του `PAGONIS_Arthrosi` του κόμβου, αν υπάρχει."""
     ps = uel.get_psets(komvos, should_inherit=False).get(PSET_ARTHROSI)
@@ -409,8 +453,17 @@ def efarmose(eisodos: Path, exodos: Path, r: Rythmiseis | None = None, *, antika
         dd = [round(float(x), 9) + 0.0 for x in w_top]
         platos = round(_diamesos([x.platos for x in typika_m]), 6)
 
-        # τύπος: ένας ανά σύνολο παραμέτρων και πλάτος
-        kleidi = json.dumps([par, diat, dd, platos], sort_keys=True)
+        stil, layers = _emfanisi(typika_m[0].e)
+        if len(stil) > 1:
+            proeid.append(f"το κατώτερο τυπικό έχει {len(stil)} διαφορετικά στιλ: κρατήθηκε ένα")
+        chamena = _chamena_pset(fylla_e)
+        if chamena:
+            onomata = sorted({n for x in chamena for n in x["pset"]})
+            proeid.append(f"{len(chamena)} παλιά φυλλαράκια είχαν δικά τους Pset που χάθηκαν: {', '.join(onomata)}")
+
+        # τύπος: ένας ανά σύνολο παραμέτρων, πλάτος και εμφάνιση (το στιλ και το layer μπαίνουν στο κοινό σώμα του)
+        emfanisi = [_ypografi(stil[0]) if stil else None, sorted(la.Name for la in layers)]
+        kleidi = json.dumps([par, diat, dd, platos, *([emfanisi] if stil or layers else [])], sort_keys=True)
         hs = hashlib.sha256(kleidi.encode()).hexdigest()
         if hs not in typoi:
             gt = guid_apo(_NS, hs, "typos")
@@ -428,9 +481,11 @@ def efarmose(eisodos: Path, exodos: Path, r: Rythmiseis | None = None, *, antika
                 "IfcPropertySet", GlobalId=guid_apo(_NS, gt, "pset"), Name=PSET, HasProperties=idiotites
             )
             t_e.HasPropertySets = [*(t_e.HasPropertySets or []), pset]
-            rep = f.createIfcShapeRepresentation(
-                ctx, "Body", "SweptSolid", [_stereo(f, diat["SlatProfile"], platos, k)]
-            )
+            soma = _stereo(f, diat["SlatProfile"], platos, k)
+            if stil:
+                f.createIfcStyledItem(soma, stil[0], None)
+            rep = f.createIfcShapeRepresentation(ctx, "Body", "SweptSolid", [soma])
+            _se_layers(layers, [rep])
             xartis = f.createIfcRepresentationMap(
                 f.createIfcAxis2Placement3D(f.createIfcCartesianPoint((0.0, 0.0, 0.0))), rep
             )
@@ -468,9 +523,13 @@ def efarmose(eisodos: Path, exodos: Path, r: Rythmiseis | None = None, *, antika
                 )
                 rep = f.createIfcShapeRepresentation(ctx, "Body", "MappedRepresentation", [item])
             else:
-                rep = f.createIfcShapeRepresentation(ctx, "Body", "SweptSolid", [_stereo(f, d, pl, k)])
+                soma = _stereo(f, d, pl, k)
+                if stil:
+                    f.createIfcStyledItem(soma, stil[0], None)
+                rep = f.createIfcShapeRepresentation(ctx, "Body", "SweptSolid", [soma])
             e.Representation = f.createIfcProductDefinitionShape(None, None, [rep])
             nea.append((e, z, u0))
+        _se_layers(layers, [x[0].Representation.Representations[0] for x in nea])
         _syndese(f, [x[0] for x in nea], komvos)
         for e, z, u0 in nea:
             M = np.eye(4)
@@ -490,6 +549,11 @@ def efarmose(eisodos: Path, exodos: Path, r: Rythmiseis | None = None, *, antika
         palia = [x.GlobalId for x in fylla_e]
         for x in fylla_e:
             ifcopenshell.api.root.remove_product(f, product=x)
+        # το API βάζει τα μέρη σε set: σταθερή σειρά, ώστε ίδια είσοδος να δίνει ίδιο αρχείο
+        for rel in komvos.IsDecomposedBy:
+            rel.RelatedObjects = sorted(rel.RelatedObjects, key=lambda x: x.GlobalId)
+        for la in layers:
+            la.AssignedItems = sorted(la.AssignedItems, key=lambda x: x.id())
 
         thesi = min(1.0, max(0.0, (termatiko_m.z - z0) / H))
         arthrosi: dict[str, Any] = {"thesi_simera": round(thesi, 6)}
@@ -534,6 +598,11 @@ def efarmose(eisodos: Path, exodos: Path, r: Rythmiseis | None = None, *, antika
                 "fyllarakia_prin": len(palia),
                 "fyllarakia_meta": len(nea),
                 "palia": palia,
+                "chamena_pset": chamena,
+                "emfanisi": {
+                    "stil": [getattr(x, "Name", None) or x.is_a() for x in stil[0]] if stil else [],
+                    "layers": [la.Name for la in layers],
+                },
                 "nea": [x[0].GlobalId for x in nea],
                 "arthrosi": arthrosi,
                 "evrimata": evrimata,

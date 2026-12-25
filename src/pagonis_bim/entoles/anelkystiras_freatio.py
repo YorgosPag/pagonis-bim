@@ -27,6 +27,12 @@ def koina_orismata(g: argparse.ArgumentParser) -> None:
     g.add_argument("--ypsos-thalamou", type=int, default=p["ypsos_thalamou_mm"], help="ύψος θαλάμου CH σε mm")
     g.add_argument("--typos-anaforas", default=p["typos_anaforas"], help="id τύπου αναφοράς")
     g.add_argument("--apolixi-max", type=float, default=p["apolixi_max_mm"], help="όριο απόληξης σε mm (ΝΟΚ)")
+    g.add_argument(
+        "--pit-min", type=float, default=p["pit_min_mm"], help="ελάχιστο pit σε mm (εύρημα προσοχής, χωρίς πηγή)"
+    )
+    g.add_argument(
+        "--anoxi-d", type=float, default=p["anoxi_D_mm"], help="ανοχή D ανάμεσα στις στάσεις σε mm (εύρημα προσοχής)"
+    )
     g.add_argument("--prothema", nargs="+", default=p["prothemata_freatiou"], help="προθέματα στοιχείων φρεατίου")
     g.add_argument("--prothema-portas", default=p["prothema_portas"], help="πρόθεμα θυρών ορόφου")
     g.add_argument(
@@ -55,7 +61,7 @@ def metra_kai_epelexe(ifc: Path, a: argparse.Namespace) -> tuple[Any, Any, dict[
     )
     kat = fortose(a.katalogos)
     ts = typoi(kat, a.taxytita, a.ypsos_thalamou)
-    return fr, epilogi(fr, ts, a.typos_anaforas, a.apolixi_max), kat, ts
+    return fr, epilogi(fr, ts, a.typos_anaforas, a.apolixi_max, a.pit_min, a.anoxi_d), kat, ts
 
 
 def anafora(ifc: Path, a: argparse.Namespace) -> dict[str, Any]:
@@ -66,6 +72,8 @@ def anafora(ifc: Path, a: argparse.Namespace) -> dict[str, Any]:
         "taxytita_ms": a.taxytita,
         "ypsos_thalamou_mm": a.ypsos_thalamou,
         "apolixi_max_mm": a.apolixi_max,
+        "pit_min_mm": a.pit_min,
+        "anoxi_D_mm": a.anoxi_d,
         "freatio": fr.se_dict(),
         "epilogi": asdict(ap),
     }

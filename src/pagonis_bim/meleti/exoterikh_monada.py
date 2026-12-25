@@ -69,11 +69,12 @@ class Thesi:
 
 @dataclass(frozen=True)
 class OriaGrammis:
-    """Όρια της ψυκτικής γραμμής σε μέτρα."""
+    """Όρια της ψυκτικής γραμμής σε μέτρα. ``synoliko``: άθροισμα προς όλες τις εσωτερικές (multi-split)."""
 
     elaxisto: float
     megisto: float
     ypsometriki: float
+    synoliko: float | None = None
 
 
 def elegxos_grammwn(grammes: Sequence[float], ypsometriki: float, oria: OriaGrammis) -> list[str]:
@@ -83,6 +84,8 @@ def elegxos_grammwn(grammes: Sequence[float], ypsometriki: float, oria: OriaGram
         out.append(f"η ψυκτική γραμμή είναι {max(grammes):.1f} m, πάνω από το όριο {oria.megisto:g} m")
     if grammes and min(grammes) < oria.elaxisto:
         out.append(f"η ψυκτική γραμμή είναι {min(grammes):.1f} m, κάτω από το ελάχιστο {oria.elaxisto:g} m")
+    if oria.synoliko is not None and round(sum(grammes), 1) > oria.synoliko:
+        out.append(f"οι ψυκτικές γραμμές είναι συνολικά {sum(grammes):.1f} m, πάνω από το όριο {oria.synoliko:g} m")
     if grammes and ypsometriki > oria.ypsometriki:
         out.append(f"η υψομετρική διαφορά είναι {ypsometriki:.1f} m, πάνω από το όριο {oria.ypsometriki:g} m")
     return out

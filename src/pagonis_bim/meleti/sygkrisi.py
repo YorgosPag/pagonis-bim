@@ -5,12 +5,18 @@
 αλλάζουν.
 
 Κανόνες:
-  αριθμοί      ίσοι όταν |α − β| ≤ ανοχή (προεπιλογή 0,01: 1 εκ. στα μέτρα, 0,01 τ.μ. στα εμβαδά)· το bool δεν
-               είναι αριθμός
+  αριθμοί      ίσοι όταν |α − β| ≤ η ανοχή του είδους του πεδίου (`ANOXES`, bim#432)· το bool δεν είναι αριθμός:
+                 mikos    1,0 εκ.   αριθμοί μέσα σε λίστα (πολύγωνα, σημεία, ορθογώνια, `lintels`) και τα πεδία
+                                    `MIKOS_PEDIA` (`y0`, `y1`, `hl`, `L`, `oikodomikh_x`)
+                 emvado   0,01 τ.μ. πεδίο `area` (`rooms[].area`)
+                 plithos  0         ό,τι είναι κάτω από `summary` (πλήθη: ακριβώς ίσα)
+                 gonia    0,1°      πεδίο `phi` (`ragues[].phi`), με κύκλο 180° (179,95 ≈ 0)
+                 agnosto  0,01      κάθε άλλος αριθμός (η αυστηρή ανοχή)
+               Γιατί όχι μία ανοχή 1,0 για όλα: θα έκρυβε 1 τ.μ. στο εμβαδόν ή μία σύγκρουση στο `summary`.
   λίστες       ταίριασμα ανά κλειδί (`KLEIDIA`, το πρώτο που υπάρχει και είναι μοναδικό και στις δύο πλευρές)·
-               αλλιώς, όταν κάθε στοιχείο έχει πολύγωνο `KLEIDI_THESIS` (π.χ. `anoigmata.sec`, όπου ο κωδικός του
-               χειροποίητου «ΜΠ1» δεν υπάρχει στο IFC), ανά κοντινότερο κέντρο ως `apostasi_thesis` (μονάδες της
-               σελίδας)· διαδρομή `[~<n του χειροποίητου>]`· αλλιώς ανά σειρά
+               αλλιώς, όταν κάθε στοιχείο έχει πολύγωνο (`KLEIDIA_THESIS`: `sec` των ανοιγμάτων, όπου ο κωδικός
+               του χειροποίητου «ΜΠ1» δεν υπάρχει στο IFC, ή `p` τοίχων, χώρων, επίπλων), ανά κοντινότερο κέντρο ως
+               `apostasi_thesis` (μονάδες της σελίδας)· διαδρομή `[~<n του χειροποίητου>]`· αλλιώς ανά σειρά
   αντικείμενα  ανά όνομα πεδίου· πεδίο μόνο στη μία πλευρά = διαφορά
 Είδη διαφοράς: `timi`, `typos`, `mono_xeiropoiito`, `mono_paragomeno`.
 Ίδια είσοδος ⇒ ίδια bytes (σταθερή σειρά, καμία ώρα εκτέλεσης). Τα αρχεία εισόδου μένουν μόνο για ανάγνωση.
@@ -21,6 +27,7 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+from collections.abc import Mapping
 from dataclasses import dataclass
 from functools import cache
 from importlib import resources
@@ -29,13 +36,22 @@ from typing import Any
 
 from jsonschema import Draft202012Validator
 
-EKDOSI_SXHMATOS = 1
+EKDOSI_SXHMATOS = 2
 PROSARMOGEAS = "pagonis_bim.meleti 1.0"
 ARXEIO = "meleti_sygkrisi.json"
 SXHMA = "meleti_sygkrisi.schema.json"
-ANOXI = 0.01
+# ΠΑΡ-01: προεπιλογές ανά είδος πεδίου· «χωρίς πηγή» (απόφαση συντονιστή στο bim#432, ΕΡΩΤ-01 pagonis-elegxoi#803)
+ANOXES: dict[str, float] = {
+    "mikos": 1.0,  # εκ. της σελίδας
+    "emvado": 0.01,  # τ.μ.
+    "plithos": 0.0,  # ακριβώς ίσα
+    "gonia": 0.1,  # μοίρες, κύκλος 180°
+    "agnosto": 0.01,  # άγνωστο πεδίο: η αυστηρή
+}
+MIKOS_PEDIA = frozenset({"y0", "y1", "hl", "L", "oikodomikh_x"})
+KYKLOS_GONIAS = 180.0
 KLEIDIA = ("global_id", "GlobalId", "id", "kodikos", "name")
-KLEIDI_THESIS = "sec"
+KLEIDIA_THESIS = ("sec", "p")
 APOSTASI_THESIS = 30.0  # μονάδες της σελίδας (εκ.)· «χωρίς πηγή»: μισό φύλλο της στενότερης πόρτας
 _APAGOREYMENOS_FAKELOS = "public"
 _RIZA = "$"
@@ -89,6 +105,40 @@ def _typos(x: object) -> str:
     return "object"
 
 
+def anoxes_me(allages: Mapping[str, float] | None = None) -> dict[str, float]:
+    """Οι προεπιλεγμένες `ANOXES` με τις αλλαγές· σφάλμα σε άγνωστο είδος ή σε ανοχή μη πεπερασμένη ή < 0."""
+    anoxes = dict(ANOXES)
+    for k, v in (allages or {}).items():
+        if k not in ANOXES:
+            raise ValueError(f"άγνωστο είδος ανοχής «{k}» (γνωστά: {', '.join(ANOXES)})")
+        if not _arithmos(v) or not math.isfinite(v) or v < 0:
+            raise ValueError(f"η ανοχή «{k}» πρέπει να είναι πεπερασμένη και ≥ 0: {v}")
+        anoxes[k] = float(v)
+    return anoxes
+
+
+def _eidos_pediou(pedia: tuple[str, ...], se_lista: bool) -> str:
+    """Το είδος ανοχής ενός αριθμού από τα ονόματα πεδίων της διαδρομής του και το αν είναι στοιχείο λίστας."""
+    teleytaio = "" if se_lista or not pedia else pedia[-1]
+    if pedia and pedia[0] == "summary":
+        return "plithos"
+    if teleytaio == "phi":
+        return "gonia"
+    if teleytaio == "area":
+        return "emvado"
+    if se_lista or teleytaio in MIKOS_PEDIA or (pedia and pedia[0] == "lintels"):
+        return "mikos"
+    return "agnosto"
+
+
+def _apoklisi(a: float, b: float, eidos: str) -> float:
+    d = abs(a - b)
+    if eidos == "gonia" and math.isfinite(d):
+        d %= KYKLOS_GONIAS
+        d = min(d, KYKLOS_GONIAS - d)
+    return d
+
+
 def _kleidi_listas(a: list[Any], b: list[Any]) -> str | None:
     """Το πρώτο κλειδί που υπάρχει σε κάθε στοιχείο και των δύο λιστών, με μοναδικές τιμές κειμένου ή ακέραιου."""
     if not a or not b or not all(isinstance(s, dict) for s in a + b):
@@ -118,13 +168,21 @@ def _diafora(
 
 
 def _sygkrine(
-    a: object, b: object, diadromi: str, anoxi: float, exodos: list[dict[str, Any]], thesi: float = APOSTASI_THESIS
+    a: object,
+    b: object,
+    diadromi: str,
+    anoxes: Mapping[str, float],
+    exodos: list[dict[str, Any]],
+    thesi: float = APOSTASI_THESIS,
+    pedia: tuple[str, ...] = (),
+    se_lista: bool = False,
 ) -> int:
     """Γεμίζει τις διαφορές και επιστρέφει πόσα φύλλα (τιμές) βρέθηκαν ίδια."""
     if _arithmos(a) and _arithmos(b):
         assert isinstance(a, int | float) and isinstance(b, int | float)
-        d = abs(float(a) - float(b))
-        if not math.isfinite(d) or d > anoxi + 1e-9:
+        eidos = _eidos_pediou(pedia, se_lista)
+        d = _apoklisi(float(a), float(b), eidos)
+        if not math.isfinite(d) or d > anoxes[eidos] + 1e-9:
             exodos.append(_diafora(diadromi, "timi", a, b, round(d, 6) if math.isfinite(d) else None))
             return 0
         return 1
@@ -140,10 +198,10 @@ def _sygkrine(
             elif k not in a:
                 exodos.append(_diafora(ypo, "mono_paragomeno", None, _typos(b[k])))
             else:
-                idia += _sygkrine(a[k], b[k], ypo, anoxi, exodos, thesi)
+                idia += _sygkrine(a[k], b[k], ypo, anoxes, exodos, thesi, (*pedia, str(k)))
         return idia
     if isinstance(a, list) and isinstance(b, list):
-        return _sygkrine_listes(a, b, diadromi, anoxi, exodos, thesi)
+        return _sygkrine_listes(a, b, diadromi, anoxes, exodos, thesi, pedia)
     if a != b:
         exodos.append(_diafora(diadromi, "timi", a, b))
         return 0
@@ -151,10 +209,10 @@ def _sygkrine(
 
 
 def _kentro(s: object) -> tuple[float, float] | None:
-    """Μέσος όρος των κορυφών του πολυγώνου `KLEIDI_THESIS` ενός στοιχείου, ή None."""
+    """Μέσος όρος των κορυφών του πρώτου πολυγώνου `KLEIDIA_THESIS` που έχει το στοιχείο, ή None."""
     if not isinstance(s, dict):
         return None
-    p = s.get(KLEIDI_THESIS)
+    p = next((s[k] for k in KLEIDIA_THESIS if k in s), None)
     if not isinstance(p, list) or not p:
         return None
     if not all(isinstance(v, list) and len(v) >= 2 and _arithmos(v[0]) and _arithmos(v[1]) for v in p):
@@ -207,9 +265,10 @@ def _sygkrine_listes(
     a: list[Any],
     b: list[Any],
     diadromi: str,
-    anoxi: float,
+    anoxes: Mapping[str, float],
     exodos: list[dict[str, Any]],
     thesi: float = APOSTASI_THESIS,
+    pedia: tuple[str, ...] = (),
 ) -> int:
     kleidi = _kleidi_listas(a, b)
     zeygi = _zeygi_thesis(a, b, thesi) if kleidi is None else None
@@ -222,7 +281,7 @@ def _sygkrine_listes(
             elif sa is None:
                 exodos.append(_diafora(ypo, "mono_paragomeno", None, _typos(sb)))
             else:
-                idia += _sygkrine(sa, sb, ypo, anoxi, exodos, thesi)
+                idia += _sygkrine(sa, sb, ypo, anoxes, exodos, thesi, pedia, True)
         return idia
     if kleidi is None:
         zeygi_a = {str(i): s for i, s in enumerate(a)}
@@ -242,7 +301,7 @@ def _sygkrine_listes(
         elif k not in zeygi_a:
             exodos.append(_diafora(ypo, "mono_paragomeno", None, _typos(zeygi_b[k])))
         else:
-            idia += _sygkrine(zeygi_a[k], zeygi_b[k], ypo, anoxi, exodos, thesi)
+            idia += _sygkrine(zeygi_a[k], zeygi_b[k], ypo, anoxes, exodos, thesi, pedia, True)
     return idia
 
 
@@ -260,15 +319,20 @@ def _sha256(x: object) -> str:
 
 
 def sygkrise(
-    xeiropoiito: object, paragomeno: object, anoxi: float = ANOXI, apostasi_thesis: float = APOSTASI_THESIS
+    xeiropoiito: object,
+    paragomeno: object,
+    anoxes: Mapping[str, float] | None = None,
+    apostasi_thesis: float = APOSTASI_THESIS,
 ) -> Anafora:
-    """Συγκρίνει δύο αρχεία μελέτης (ήδη φορτωμένα) και επιστρέφει επικυρωμένη αναφορά διαφορών."""
-    if not math.isfinite(anoxi) or anoxi < 0:
-        raise ValueError(f"η ανοχή πρέπει να είναι πεπερασμένη και ≥ 0: {anoxi}")
+    """Συγκρίνει δύο αρχεία μελέτης (ήδη φορτωμένα) και επιστρέφει επικυρωμένη αναφορά διαφορών.
+
+    `anoxes`: αλλαγές στις προεπιλεγμένες `ANOXES` ανά είδος πεδίου (π.χ. `{"emvado": 0.05}`).
+    """
+    oles = anoxes_me(anoxes)
     if not math.isfinite(apostasi_thesis) or apostasi_thesis < 0:
         raise ValueError(f"η απόσταση ταιριάσματος πρέπει να είναι πεπερασμένη και ≥ 0: {apostasi_thesis}")
     diafores: list[dict[str, Any]] = []
-    idia = _sygkrine(xeiropoiito, paragomeno, _RIZA, anoxi, diafores, apostasi_thesis)
+    idia = _sygkrine(xeiropoiito, paragomeno, _RIZA, oles, diafores, apostasi_thesis)
     diafores.sort(key=lambda d: (d["diadromi"], d["eidos"]))
     ana_pedio: dict[str, dict[str, int]] = {}
     for d in diafores:
@@ -277,7 +341,7 @@ def sygkrise(
     dedomena: dict[str, Any] = {
         "ekdosi_sxhmatos": EKDOSI_SXHMATOS,
         "prosarmogeas": PROSARMOGEAS,
-        "anoxi": anoxi,
+        "anoxes": oles,
         "apostasi_thesis": apostasi_thesis,
         "sha256_xeiropoiitou": _sha256(xeiropoiito),
         "sha256_paragomenou": _sha256(paragomeno),
@@ -292,12 +356,15 @@ def sygkrise(
 
 
 def sygkrise_arxeia(
-    xeiropoiito: Path, paragomeno: Path, anoxi: float = ANOXI, apostasi_thesis: float = APOSTASI_THESIS
+    xeiropoiito: Path,
+    paragomeno: Path,
+    anoxes: Mapping[str, float] | None = None,
+    apostasi_thesis: float = APOSTASI_THESIS,
 ) -> Anafora:
     """Όπως η `sygkrise`, από αρχεία JSON (UTF-8)."""
     a = json.loads(Path(xeiropoiito).read_text(encoding="utf-8"))
     b = json.loads(Path(paragomeno).read_text(encoding="utf-8"))
-    return sygkrise(a, b, anoxi, apostasi_thesis)
+    return sygkrise(a, b, anoxes, apostasi_thesis)
 
 
 def grapse(anafora: Anafora, fakelos: Path) -> list[Path]:

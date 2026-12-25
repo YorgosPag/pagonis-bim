@@ -2,16 +2,19 @@
 
 Κλειδί = ``(elegxos, refs ταξινομημένα)``. Το κείμενο ``t`` δεν ανήκει στην ταυτότητα: άλλη διατύπωση είναι το ίδιο
 εύρημα. Ευρήματα με ίδιο κλειδί ξεχωρίζουν από τη θέση τους: το κέντρο του ``bbox`` στρογγυλεμένο σε κάνναβο.
+Όταν υπάρχει προηγούμενο BCF, η ταυτότητα έρχεται από εκεί (``diatirise``)· ο κάνναβος μένει για τα νέα.
 """
 
 from __future__ import annotations
 
 import math
-from collections.abc import Mapping, Sequence
+import uuid
+from collections.abc import Hashable, Mapping, Sequence
 from typing import Any
 
 Kleidi = tuple[str, tuple[str, ...]]
 Keli = tuple[int, int]
+Simeio = Sequence[float] | None  # κέντρο κουτιού· None = χωρίς κουτί
 
 
 def kleidi(e: Mapping[str, Any]) -> Kleidi:
@@ -47,3 +50,50 @@ def omades_theseis(evrimata: Sequence[Mapping[str, Any]], vima: float) -> dict[t
     for theseis in out.values():
         theseis.sort(key=lambda i: [float(v) for v in evrimata[i].get("bbox") or []])
     return out
+
+
+def apostasi(a: Simeio, b: Simeio) -> float:
+    """Απόσταση κέντρων· 0 όταν κανένα δεν έχει κουτί, άπειρη όταν λείπει μόνο από το ένα."""
+    if a is None or b is None:
+        return 0.0 if a is b else math.inf
+    return round(math.dist(a, b), 6)  # χωρίς τον θόρυβο της μετατροπής μονάδων
+
+
+def diatirise(
+    nea: Sequence[tuple[str, Hashable, Simeio]],
+    prin: Mapping[str, tuple[Hashable | None, Simeio]],
+    vima: float,
+) -> list[str]:
+    """Τα GUID των ``nea`` (GUID καννάβου, ταυτότητα, κέντρο) όταν υπάρχει προηγούμενο αρχείο ``prin``.
+
+    Κάθε εύρημα κρατά το GUID του πλησιέστερου παλιού με την ίδια ταυτότητα, έως ένα βήμα καννάβου· κοντινότερα πρώτα,
+    κάθε παλιό μία φορά. Τα υπόλοιπα παίρνουν το GUID του καννάβου, εκτός αν το έχει ήδη άλλο παλιό θέμα: τότε νέο,
+    ώστε ένα GUID να μη δείχνει ποτέ δεύτερο εύρημα. ``None`` ταυτότητα στο ``prin`` = δεν διαβάζεται (την άλλαξε
+    άνθρωπος): το θέμα κρατιέται μόνο από το GUID του.
+    """
+    ypopsifia = sorted(
+        (d, palio != g, palio, g, i)
+        for palio, (taytotita, p) in prin.items()
+        for i, (g, t, k) in enumerate(nea)
+        if taytotita is not None and t == taytotita and (d := apostasi(p, k)) <= vima
+    )
+    out: dict[int, str] = {}
+    piasmena: set[str] = set()
+    for _, _, palio, _, i in ypopsifia:
+        if i not in out and palio not in piasmena:
+            out[i] = palio
+            piasmena.add(palio)
+    for i, (g, _, k) in enumerate(nea):
+        if i in out:
+            continue
+        if g in prin:
+            d = apostasi(prin[g][1], k)
+            # δύο κέντρα του ίδιου κελιού απέχουν έως μία διαγώνιο· άπειρη = το παλιό έχασε το κουτί του
+            idio_keli = math.isinf(d) or d <= vima * math.sqrt(len(k or ()))
+            if g in piasmena or not idio_keli:
+                n = 2
+                while (neo := str(uuid.uuid5(uuid.NAMESPACE_URL, f"{g}#{n}"))) in prin:
+                    n += 1
+                g = neo
+        out[i] = g
+    return [out[i] for i in range(len(nea))]

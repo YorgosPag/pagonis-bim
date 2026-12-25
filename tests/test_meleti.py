@@ -474,6 +474,24 @@ def test_evrimata_allo_keimeno() -> None:
     assert [e for _, e in _syg_ev(EV, [{**EV[0], "k": "ΠΡΟΣΟΧΗ"}, *EV[1:]])] == ["timi"]
 
 
+@pytest.mark.parametrize("refs", [None, "ΧΟΛ"])
+def test_evrimata_xoris_lista_refs_san_apli_lista(refs: str | None) -> None:
+    """Χωρίς λίστα ``refs`` δεν υπάρχει ταυτότητα ευρήματος: ισχύει ο γενικός κανόνας λιστών, με άλλη διαδρομή."""
+
+    def e(t: str) -> dict[str, Any]:
+        x = _ev("7", [], [], t)
+        del x["refs"]
+        return x if refs is None else {**x, "refs": refs}
+
+    assert _syg_ev([e("α"), e("β")], [e("α"), e("β")]) == []
+    assert _syg_ev([e("α"), e("β")], [e("α"), e("γ")]) == [("$.evrimata[1].t", "keimeno")]
+    # ούτε χωρίς κωδικό ελέγχου
+    xoris = [{**x, "elegxos": None} for x in EV]
+    assert _syg_ev(xoris, [*xoris[:2], {**xoris[2], "t": "γ"}]) == [("$.evrimata[2].t", "keimeno")]
+    # αρκεί ένα στοιχείο χωρίς λίστα, σε οποιαδήποτε πλευρά
+    assert all("|" not in d for d, _ in _syg_ev([*EV, e("α")], [*EV[::-1], e("α")]))
+
+
 def test_evrimata_prosthiki_kai_afairesi() -> None:
     neo = _ev("5", ["Π1", "ΨΥΓΕΙΟ"], [0, 0, 50, 50])
     assert _syg_ev(EV, [neo, *EV]) == [("$.evrimata[5|Π1,ΨΥΓΕΙΟ]", "mono_paragomeno")]

@@ -22,6 +22,7 @@ from typing import Any
 from shapely.geometry import LineString, Point, Polygon
 from shapely.geometry.base import BaseGeometry
 
+from . import exoterikh_monada as ex
 from . import kanones as kn
 from .topothetisi import _ypsos
 from .xwroi import Xwroi, polygono
@@ -352,7 +353,7 @@ class Ilektrologos:
         rooms: Sequence[tuple[Mapping[str, Any], Polygon]],
         epipla: list[Mapping[str, Any]],
         anoigmata: list[Mapping[str, Any]],
-        balc: list[float],
+        d: Mapping[str, Any],
     ) -> None:
         """Εσωτερική μονάδα στον τοίχο απέναντι από το κρεβάτι / τον καναπέ, με κώνο προς αυτό· μία εξωτερική.
 
@@ -427,31 +428,35 @@ class Ilektrologos:
             )
             vale_kati = True
         if vale_kati:
-            self._ekswteriki(balc)
+            self._ekswteriki(d, [float(v) for v in d.get("balc") or []])
 
-    def _ekswteriki(self, balc: list[float]) -> None:
-        mhkos, vathos = (self.cm(v) for v in self.th("ekswterikh_monada_cm"))
-        zwnh = self.cm(self.th("zwnh_aerismou_ekswterikhs_cm"))
+    def _ekswteriki(self, d: Mapping[str, Any], balc: list[float]) -> None:
+        """Μία εξωτερική μονάδα σε εξωτερικό τοίχο πάνω στον εξώστη (``exoterikh_monada``)."""
         if len(balc) != 4 or balc[2] - balc[0] <= 0 or balc[3] - balc[1] <= 0:
             self._prosoxh("ακίνητο", "η εξωτερική μονάδα θέλει απόφαση θέσης: δεν υπάρχει εξώστης")
             return
-        x0, z0, x1, z1 = balc
-        if x1 - x0 >= z1 - z0:
-            # μακρύς κατά x: η μονάδα στο ένα άκρο, στη μακριά πλευρά, ζώνη μπροστά της
-            k = [x0, z0, x0 + mhkos, z0 + vathos]
-            zn = [x0, z0 + vathos, x0 + mhkos, z0 + vathos + zwnh]
-        else:
-            k = [x0, z0, x0 + vathos, z0 + mhkos]
-            zn = [x0 + vathos, z0, x0 + vathos + zwnh, z0 + mhkos]
-        if k[2] > x1 + 1e-6 or k[3] > z1 + 1e-6 or zn[2] > x1 + 1e-6 or zn[3] > z1 + 1e-6:
-            self._prosoxh("εξώστης", "η εξωτερική μονάδα με τη ζώνη αερισμού της δεν χωρά")
-            return
-        self._vale(
-            "εξώστης",
-            "κλιματιστικά",
-            {"t": "acext", "x0": _r(k[0]), "z0": _r(k[1]), "x1": _r(k[2]), "z1": _r(k[3]), "zone": [_r(v) for v in zn]},
-            0.0,
+        mhkos, vathos = (self.cm(v) for v in self.th("ekswterikh_monada_cm"))
+        di = ex.Diastaseis(
+            mhkos=mhkos,
+            vathos=vathos,
+            zwnh=self.cm(self.th("zwnh_aerismou_ekswterikhs_cm")),
+            diadromi=self.cm(self.t("genika", "elaxisto_platos_diadromhs_cm")),
+            paxos_toixou=self.cm(self.th("megisto_paxos_toixou_ekswterikhs_cm")),
+            paxos_monwshs=self.cm(self.th("megisto_paxos_monwshs_cm")),
+            paxos_sthithaiou=self.cm(self.th("megisto_paxos_sthithaiou_cm")),
+            vima=self.cm(self.t("topothetisi", "vima_cm")),
+            ek=self.cm(1.0),
+            tol=self.tol,
         )
+        eswterikes = [(s["x0"], s["z0"], s["x1"], s["z1"]) for s in self.ap.symvola if s["t"] == "ac"]
+        thesi, logos = ex.vres_thesi(d, balc, eswterikes, di)
+        if thesi is None:
+            self._prosoxh("εξώστης", f"η εξωτερική μονάδα δεν χωρά σε τοίχο: {logos}")
+            return
+        x0, z0, x1, z1 = (_r(v) for v in thesi.monada)
+        zwnh = [_r(v) for v in thesi.zwnh]
+        s = {"t": "acext", "x0": x0, "z0": z0, "x1": x1, "z1": z1, "zone": zwnh}
+        self._vale("εξώστης", "κλιματιστικά", s, 0.0)
 
     def asfaleia(
         self,
@@ -539,7 +544,7 @@ def symvola(d: Mapping[str, Any], kan: Mapping[str, Any] | None = None, ana_metr
     il.asfaleia(me_kanones, diakoptes, _eisodoi(me_kanones, anoigmata, il.cm(30.0)))
     if me_kanones:
         il.texniko(me_kanones, epipla)
-        il.klimatistika(me_kanones, epipla, anoigmata, [float(v) for v in d.get("balc") or []])
+        il.klimatistika(me_kanones, epipla, anoigmata, d)
     if il.ap.symvola:
         il.ap.res.insert(0, ["INFO", f"σύμβολα Η/Μ: {il.endeixi} ({len(il.ap.symvola)} στοιχεία)"])
     return il.ap

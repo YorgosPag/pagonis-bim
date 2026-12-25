@@ -133,7 +133,10 @@
       "diastaseis_klimatistikou_cm": {"timi": [90, 22], "pigi": "kat_meletis.py REC ac: εσωτερική μονάδα 90 × 22"},
       "gwnia_kwnou_klimatistikou_moires": {"timi": 50, "pigi": "kat_meletis.py REC ac: κώνος 65–115°"},
       "ekswterikh_monada_cm": {"timi": [90, 30], "pigi": "kat_meletis.py REC acext: 90 × 30"},
-      "zwnh_aerismou_ekswterikhs_cm": {"timi": 60, "pigi": "kat_meletis.py REC acext: ζώνη 60 μπροστά στη μονάδα"}
+      "zwnh_aerismou_ekswterikhs_cm": {"timi": 60, "pigi": "kat_meletis.py REC acext: ζώνη 60 μπροστά στη μονάδα"},
+      "megisto_paxos_toixou_ekswterikhs_cm": {"timi": 60, "pigi": "χωρίς πηγή (πόσο μακριά πίσω από την όψη ψάχνει δωμάτιο: τοίχος με μόνωση και σοβά)"},
+      "megisto_paxos_monwshs_cm": {"timi": 30, "pigi": "χωρίς πηγή (πάνω από αυτό το ορθογώνιο της μόνωσης είναι περίγραμμα γωνίας)"},
+      "megisto_paxos_sthithaiou_cm": {"timi": 20, "pigi": "χωρίς πηγή (πάνω από αυτό το ορθογώνιο του κιγκλιδώματος είναι περίγραμμα γωνίας)"}
     },
     "symvola_ana_epiplo": {
       "timi": {

@@ -118,15 +118,32 @@ def test_eisodos_thyrotileorasi() -> None:
 
 def test_exwstis_eksoteriki_monada() -> None:
     d = _me_epipla(_diamerisma())
-    d["balc"] = [0, -150, 600, 0]
+    d["walls"] = [{"p": [[0, -20], [600, -20], [600, 0], [0, 0]]}]
+    d["parapets"] = [[0, -170, 600, -165]]
+    d["balc"] = [0, -170, 600, -20]
     ap = sm.symvola(d)
     ext = [s for s in ap.symvola if s["t"] == "acext"]
     assert len(ext) == 1 and ext[0]["x1"] - ext[0]["x0"] == 90 and ext[0]["z1"] - ext[0]["z0"] == 30
-    assert ext[0]["zone"][3] - ext[0]["zone"][1] == 60
+    assert ext[0]["z1"] == -20 and ext[0]["y"] == 0  # η πλάτη στον τοίχο, η βάση στο δάπεδο του εξώστη
+    assert ext[0]["zone"] == [ext[0]["x0"], -110, ext[0]["x1"], -50]
     assert not any("εξωτερική μονάδα" in r[1] for r in ap.res)
-    d["balc"] = [0, -50, 100, 0]
+
+
+@pytest.mark.parametrize(
+    ("balc", "walls", "logos"),
+    [
+        ([0, 0, 0, 0], [], "δεν υπάρχει εξώστης"),
+        ([0, -170, 600, -20], [], "κανένας εξωτερικός τοίχος"),
+        ([0, -70, 600, -20], [{"p": [[0, -20], [600, -20], [600, 0], [0, 0]]}], "ζώνη αερισμού"),
+    ],
+)
+def test_eksoteriki_monada_xwris_thesi(balc: list[int], walls: list[dict[str, Any]], logos: str) -> None:
+    """Χωρίς δεκτή θέση: γραμμή ΠΡΟΣΟΧΗ με τον λόγο και κανένα σύμβολο."""
+    d = _me_epipla(_diamerisma()) | {"balc": balc, "walls": walls}
     ap = sm.symvola(d)
-    assert any("δεν χωρά" in r[1] for r in ap.res if r[0] == "ΠΡΟΣΟΧΗ")
+    assert not any(s["t"] == "acext" for s in ap.symvola)
+    grammes = [r[1] for r in ap.res if r[0] == "ΠΡΟΣΟΧΗ" and "εξωτερική μονάδα" in r[1]]
+    assert len(grammes) == 1 and logos in grammes[0]
 
 
 def test_xwris_ntoulapi_kai_xwris_epipla() -> None:

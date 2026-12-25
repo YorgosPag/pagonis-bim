@@ -51,10 +51,11 @@
       "items": {
        "type": "object",
        "additionalProperties": false,
-       "required": ["global_id", "kommati", "platos_m", "vathos_m", "gonia", "rolos", "kanonas_rolou", "gonies_m"],
+       "required": ["global_id", "kommati", "onoma", "platos_m", "vathos_m", "gonia", "rolos", "kanonas_rolou", "gonies_m"],
        "properties": {
         "global_id": {"$ref": "#/$defs/guid"},
         "kommati": {"type": "integer", "minimum": 1},
+        "onoma": {"type": "string", "pattern": "^(ΚΟΥΖ_|ΨΥΓΕΙΟ)"},
         "platos_m": {"type": "number", "exclusiveMinimum": 0},
         "vathos_m": {"type": "number", "exclusiveMinimum": 0},
         "gonia": {"type": "boolean"},

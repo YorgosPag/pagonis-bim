@@ -37,7 +37,7 @@ from ezdxf.entities.text import Text
 from ezdxf.filemanagement import readfile
 from ezdxf.lldxf.const import DXFError
 from jsonschema import Draft202012Validator
-from shapely import Point
+from shapely import Point, unary_union
 
 from ..emvada.exagogi import zoni_idioktisias
 from .ektelesi import (
@@ -62,6 +62,28 @@ SXHMA = "kouzines.schema.json"
 OBJECT_TYPE = "Κουζίνα"
 PROELEFSI = "PROMELETI"
 AGNOSTO = "ΑΓΝΩΣΤΟ — προς έλεγχο"
+
+ONOMATA_KATALOGOU: dict[str, str] = {
+    "ΝΕΡΟΧΥΤΗΣ": "ΚΟΥΖ_ΝΕΡΟΧΥΤΗΣ",
+    "ΕΣΤΙΕΣ": "ΚΟΥΖ_ΕΣΤΙΕΣ_ΦΟΥΡΝΟΣ",
+    "ΦΟΥΡΝΟΣ": "ΚΟΥΖ_ΕΣΤΙΕΣ_ΦΟΥΡΝΟΣ",
+    "ΠΛΥΝΤΗΡΙΟ": "ΚΟΥΖ_ΠΛΥΝΤΗΡΙΟ_ΠΙΑΤΩΝ",
+    "ΨΥΓΕΙΟ": "ΨΥΓΕΙΟ",
+}
+"""Ρόλος → όνομα του καταλόγου (``kanones_domation.json``, typoi.ΚΟΥΖΙΝΑ.stasi), ώστε ο έλεγχος κουζίνας (#538) να
+αναγνωρίζει το κομμάτι από το όνομα (πρόθεμα ``ΚΟΥΖ_`` / ``ΨΥΓΕΙΟ``) και να μη βάζει δεύτερη αυτόματη κουζίνα."""
+ONOMA_GONIAS = "ΚΟΥΖ_ΠΑΓΚΟΣ_ΓΩΝΙΑΣ"
+"""Το γωνιακό κομμάτι της διάταξης Γ (``onoma_gwnias`` του καταλόγου)."""
+ONOMA_AGNOSTOU = "ΚΟΥΖ_ΑΓΝΩΣΤΟ"
+"""Κομμάτι χωρίς ρόλο: κρατά το πρόθεμα ``ΚΟΥΖ_`` για να μετρά ως κουζίνα, χωρίς κέντρο εργασίας."""
+
+
+def onoma_katalogou(rolos: str | None, gonia: bool, platos_m: float) -> str:
+    """Όνομα του καταλόγου με το πλάτος σε εκ. (π.χ. ``ΚΟΥΖ_ΝΕΡΟΧΥΤΗΣ_60``)."""
+    vasi = ONOMATA_KATALOGOU.get(rolos or "", ONOMA_GONIAS if gonia else ONOMA_AGNOSTOU)
+    return f"{vasi}_{round(platos_m * 100)}"
+
+
 Tmima = tuple[tuple[float, float], tuple[float, float]]
 
 
@@ -197,6 +219,26 @@ def kouzines(
             ((kp.area, str(sp.GlobalId), sp) for sp, kp in xoroi if kp.buffer(1e-6).contains(Point(cx, cy))),
             key=lambda t: (t[0], t[1]),
         )
+        if not periexoun:
+            # το κέντρο έξω από χώρο (π.χ. σκέλος του Γ μέσα σε έρκερ που ο χώρος δεν περιέχει): ο χώρος με τη
+            # μεγαλύτερη επικάλυψη με τα κομμάτια· η κουζίνα μένει ολόκληρη όπως στο σχέδιο
+            ixnos = unary_union([km.polygono for km in kz.kommatia])
+            koina = [(kp.intersection(ixnos).area, str(sp.GlobalId), sp) for sp, kp in xoroi]
+            koina = [t for t in koina if t[0] > 1e-9]
+            if koina:
+                megisto = max(t[0] for t in koina)
+                kp_tou = {str(sp.GlobalId): kp for sp, kp in xoroi}
+                periexoun = sorted(
+                    ((kp_tou[g].area, g, sp) for a, g, sp in koina if a >= megisto - 1e-9),
+                    key=lambda t: (t[0], t[1]),
+                )
+                # και όσοι χώροι περιέχουν τον νικητή (διαμέρισμα → δωμάτιο), για το ακίνητο
+                nikitis = kp_tou[periexoun[0][1]]
+                periexoun += [
+                    (kp.area, str(sp.GlobalId), sp)
+                    for sp, kp in xoroi
+                    if str(sp.GlobalId) != periexoun[0][1] and kp.buffer(1e-6).contains(nikitis.representative_point())
+                ]
         xoros = periexoun[0][2] if periexoun else None
         akinita = sorted({a for _, _, sp in periexoun for a in _akinita(sp)})
         onoma_xorou = str(xoros.Name or xoros.GlobalId) if xoros is not None else None
@@ -290,9 +332,9 @@ def _grapse(
     out = []
     for i, km in enumerate(kz.kommatia, start=1):
         kleidi = ("kouzina", st.GlobalId, *(f"{x:.2f},{y:.2f}" for x, y in sorted(km.simeia)))
-        el = ifcopenshell.api.root.create_entity(
-            f, ifc_class="IfcFurniture", name=f"Κουζίνα {kodikos} · κομμάτι {i}", predefined_type="USERDEFINED"
-        )
+        onoma = onoma_katalogou(km.rolos, km.gonia, km.platos_m)
+        el = ifcopenshell.api.root.create_entity(f, ifc_class="IfcFurniture", name=onoma, predefined_type="USERDEFINED")
+        el.Description = f"Κουζίνα {kodikos} · κομμάτι {i}"
         el.GlobalId = _guid(*kleidi)
         el.ObjectType = OBJECT_TYPE
         el.ObjectPlacement = _topothetisi(f, 0.0, 0.0, z_st / kl_m)
@@ -310,6 +352,7 @@ def _grapse(
                 "Kouzina": kodikos,
                 "Morfi": kz.morfi,
                 "Kommati": i,
+                "Kwdikos": onoma,
                 "Platos_m": km.platos_m,
                 "Vathos_m": km.vathos_m,
                 "Ypsos_m": p.ypsos_m,
@@ -322,6 +365,7 @@ def _grapse(
             {
                 "global_id": el.GlobalId,
                 "kommati": i,
+                "onoma": onoma,
                 "platos_m": km.platos_m,
                 "vathos_m": km.vathos_m,
                 "gonia": km.gonia,

@@ -73,7 +73,7 @@ def _kouti(f: Any, ctx: Any, x0: float, y0: float, x1: float, y1: float) -> Any:
     return f.createIfcProductDefinitionShape(None, None, [rep])
 
 
-def _ifc(diadromi: Path) -> Path:
+def _ifc(diadromi: Path, *, d2: tuple[int, int, int, int] = (6000, 0, 11000, 4000)) -> Path:
     f = ifcopenshell.api.project.create_file(version="IFC4X3")
     api = ifcopenshell.api
     ergo = api.root.create_entity(f, ifc_class="IfcProject", name="KOUZ")
@@ -91,7 +91,7 @@ def _ifc(diadromi: Path) -> Path:
     api.aggregate.assign_object(f, products=[orofos], relating_object=ktirio)
     for onoma, oria, akinito in (
         ("Σαλόνι Δ1", (0, 0, 5000, 4000), "Δ1"),
-        ("Σαλόνι Δ2", (6000, 0, 11000, 4000), "Δ2"),
+        ("Σαλόνι Δ2", d2, "Δ2"),
         ("Σαλόνι Δ3", (0, 5000, 5000, 9000), "Δ3"),
         # δωμάτιο μέσα στον χώρο του διαμερίσματος Δ1, σε ζώνη δωματίων (όχι ακινήτου), όπως στο μοντέλο
         ("Κουζίνα Δ1", (500, 2000, 4500, 4000), "δωμάτια Δ1"),
@@ -138,6 +138,12 @@ def test_kouzines_se_ifc(eisodoi: tuple[Path, Path], tmp_path: Path) -> None:
     assert sum(k["gonia"] for k in k2["kommatia"]) == 1
     assert [k["rolos"] for k in k2["kommatia"] if k["rolos"] != AGNOSTO] == ["ΕΣΤΙΕΣ"]
     assert k2["mikos_m"] == pytest.approx(4.2)
+
+    # ονόματα του καταλόγου (#538 τα αναγνωρίζει από το πρόθεμα), το πλάτος σε εκ.
+    assert [k["onoma"] for k in k1["kommatia"]] == ["ΚΟΥΖ_ΑΓΝΩΣΤΟ_60", "ΚΟΥΖ_ΝΕΡΟΧΥΤΗΣ_90", "ΚΟΥΖ_ΑΓΝΩΣΤΟ_90"]
+    onomata2 = [k["onoma"] for k in k2["kommatia"]]
+    assert sum(n.startswith("ΚΟΥΖ_ΠΑΓΚΟΣ_ΓΩΝΙΑΣ_") for n in onomata2) == 1
+    assert sum(n.startswith("ΚΟΥΖ_ΕΣΤΙΕΣ_ΦΟΥΡΝΟΣ_") for n in onomata2) == 1
 
     assert d["diamerismata"] == [
         {"akinito": "Δ1", "kouzines": ["K01"], "katastasi": "ok"},
@@ -217,3 +223,53 @@ def test_tmima_mideniko() -> None:
     kouz = [((0.0, 0.0), (3.0, 0.0)), ((1.5, 0.0), (1.5, 0.6)), ((2.0, 2.0), (2.0, 2.0))]
     kz, _ = anagnorisi(kouz, toixoi, Parametroi())
     assert [k.platos_m for k in kz[0].kommatia] == [1.5, 1.5]
+
+
+def test_erker(tmp_path: Path) -> None:
+    """Ο χώρος σταματά πριν από το σκέλος του Γ (έρκερ): η κουζίνα μένει ολόκληρη και πάει στον χώρο με τη
+    μεγαλύτερη επικάλυψη, με το ακίνητό του."""
+    dxf = _dxf(tmp_path / "katopsi.dxf")
+    ifc = _ifc(tmp_path / "montelo.ifc", d2=(6000, 0, 11000, 3000))
+    d = kouzines(dxf, ifc, tmp_path / "exodos").anafora
+    k2 = d["kouzines"][1]
+    assert (k2["morfi"], k2["xoros"], k2["akinita"]) == ("Γ", "Σαλόνι Δ2", ["Δ2"])
+    assert len(k2["kommatia"]) == 5
+    assert not [x for x in d["prosoxi"] if x["kouzina"] == "K02"]
+
+
+def _anagnwrisi_538() -> tuple[str, ...] | None:
+    """Τα προθέματα αναγνώρισης του ελέγχου κουζίνας (#538), αν υπάρχει ήδη στον κώδικα."""
+    import json
+    from importlib import resources
+
+    try:
+        kan = json.loads((resources.files("pagonis_bim.meleti") / "kanones_domation.json").read_text("utf-8"))
+    except (ModuleNotFoundError, FileNotFoundError):
+        return None
+
+    def vres(x: Any) -> Any:
+        if isinstance(x, dict):
+            if "anagnwrisi" in x:
+                return x["anagnwrisi"]
+            for v in x.values():
+                if (r := vres(v)) is not None:
+                    return r
+        return None
+
+    r = vres(kan)
+    if r is None:
+        return None
+    timi = r["timi"] if isinstance(r, dict) else r
+    return tuple(str(v).upper() for v in timi)
+
+
+def test_onomata_ston_elegxo_538(eisodoi: tuple[Path, Path], tmp_path: Path) -> None:
+    """Κοινό τεστ #537 ↔ #538: κάθε κομμάτι της εξόδου αναγνωρίζεται ως έπιπλο κουζίνας από το όνομα."""
+    anagnwrisi = _anagnwrisi_538() or ("ΚΟΥΖ_", "ΨΥΓΕΙΟ")
+    dxf, ifc = eisodoi
+    d = kouzines(dxf, ifc, tmp_path / "exodos").anafora
+    onomata = [k["onoma"] for kz in d["kouzines"] for k in kz["kommatia"]]
+    assert onomata
+    assert all(any(a in n.upper() for a in anagnwrisi) for n in onomata), onomata
+    f = ifcopenshell.open(str(tmp_path / "exodos" / d["exodos"]["arxeio"]))
+    assert sorted(e.Name for e in f.by_type("IfcFurniture")) == sorted(onomata)

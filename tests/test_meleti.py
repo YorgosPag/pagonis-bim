@@ -10,7 +10,7 @@ from typing import Any
 import pytest
 
 from pagonis_bim.meleti import ARXEIO, epikyrosi, grapse, sygkrise, sygkrise_arxeia
-from pagonis_bim.meleti.sygkrisi import _kleidi_listas, _pedio
+from pagonis_bim.meleti.sygkrisi import ANOXES, _eidos_pediou, _kleidi_listas, _pedio
 
 XEIROPOIITO: dict[str, Any] = {
     "vorras_deg": 12.5,
@@ -71,10 +71,58 @@ def test_diafores_ana_eidos() -> None:
 def test_anoxi_rythmizetai_kai_elegxetai() -> None:
     p = _paragomeno()
     p["rooms"][1]["area"] = 24.32
-    assert not sygkrise(XEIROPOIITO, p, anoxi=0.001).idia
+    assert not sygkrise(XEIROPOIITO, p, anoxes={"emvado": 0.001}).idia
+    assert sygkrise(XEIROPOIITO, p).dedomena["anoxes"] == ANOXES
     for kaki in (-0.1, float("nan"), float("inf")):
         with pytest.raises(ValueError, match="ανοχή"):
-            sygkrise(XEIROPOIITO, p, anoxi=kaki)
+            sygkrise(XEIROPOIITO, p, anoxes={"emvado": kaki})
+    with pytest.raises(ValueError, match="άγνωστο είδος"):
+        sygkrise(XEIROPOIITO, p, anoxes={"allo": 1.0})
+
+
+@pytest.mark.parametrize(
+    ("xeir", "parag", "idio"),
+    [
+        ({"walls": [{"p": [[0, 0], [100, 0]]}]}, {"walls": [{"p": [[0, 0.4], [100, 0]]}]}, True),  # 0,4 εκ.
+        ({"walls": [{"p": [[0, 0], [100, 0]]}]}, {"walls": [{"p": [[0, 1.5], [100, 0]]}]}, False),  # 1,5 εκ.
+        ({"rooms": [{"id": "Χ1", "area": 10.0}]}, {"rooms": [{"id": "Χ1", "area": 10.02}]}, False),  # +0,02 τ.μ.
+        ({"summary": {"SYGKROUSEIS": 2}}, {"summary": {"SYGKROUSEIS": 3}}, False),  # +1 πλήθος
+        ({"epipla": [{"y0": 10, "y1": 50}]}, {"epipla": [{"y0": 10.9, "y1": 50}]}, True),  # μήκος
+        ({"L": 900, "oikodomikh_x": 12.0}, {"L": 900.8, "oikodomikh_x": 12.5}, True),
+        ({"lintels": [[0, 10, 20, 30, 40]]}, {"lintels": [[0.9, 10, 20, 30, 40]]}, True),
+        ({"ragues": [{"phi": 179.95}]}, {"ragues": [{"phi": 0}]}, True),  # κύκλος 180°
+        ({"ragues": [{"phi": 10.0}]}, {"ragues": [{"phi": 10.2}]}, False),
+        ({"vorras_deg": 12.5}, {"vorras_deg": 12.52}, False),  # άγνωστο πεδίο: η αυστηρή 0,01
+    ],
+)
+def test_anoxi_ana_eidos_pediou(xeir: dict[str, Any], parag: dict[str, Any], idio: bool) -> None:
+    assert sygkrise(xeir, parag).idia is idio
+
+
+def test_eidos_pediou() -> None:
+    assert _eidos_pediou(("summary", "PROSOXH"), False) == "plithos"
+    assert _eidos_pediou(("rooms", "area"), False) == "emvado"
+    assert _eidos_pediou(("ragues", "phi"), False) == "gonia"
+    assert _eidos_pediou(("walls", "p"), True) == "mikos"
+    assert _eidos_pediou(("anoigmata", "hl"), False) == "mikos"
+    assert _eidos_pediou(("walls", "t"), False) == "agnosto"
+    assert _eidos_pediou((), False) == "agnosto"
+
+
+def test_gonia_apoklisi_ston_kyklo() -> None:
+    d = sygkrise({"ragues": [{"phi": 0.0}]}, {"ragues": [{"phi": 179.5}]}).dedomena["diafores"]
+    assert [(x["diadromi"], x["apoklisi"]) for x in d] == [("$.ragues[0].phi", 0.5)]
+
+
+def test_toixoi_me_alli_seira_tairiazoun_kata_thesi() -> None:
+    """Τοίχοι χωρίς κλειδί, με πολύγωνο `p`, σε άλλη σειρά: ίδιοι."""
+    t1 = {"p": [[0, 0], [300, 0], [300, 25], [0, 25]], "t": 0.25}
+    t2 = {"p": [[300, 0], [300, 400], [325, 400], [325, 0]], "t": 0.25}
+    t2_metak = {"p": [[300.5, 0], [300.5, 400], [325, 400], [325, 0]], "t": 0.25}
+    a = sygkrise({"walls": [t1, t2]}, {"walls": [t2_metak, t1]})
+    assert a.idia, a.dedomena["diafores"]
+    xoris = sygkrise({"walls": [t1, t2]}, {"walls": [t2, t1]}, apostasi_thesis=0.0)
+    assert xoris.idia  # ίδια κέντρα: ταιριάζουν και με μηδενική απόσταση
 
 
 def test_kleidi_listas() -> None:
@@ -88,7 +136,7 @@ def test_kleidi_listas() -> None:
 
 
 def test_listes_ana_thesi() -> None:
-    a = sygkrise({"poly": [[0, 0], [1, 0]]}, {"poly": [[0, 0], [1, 0.5], [2, 0]]})
+    a = sygkrise({"poly": [[0, 0], [1, 0]]}, {"poly": [[0, 0], [1, 1.5], [2, 0]]})
     diadromes = [(d["diadromi"], d["eidos"]) for d in a.dedomena["diafores"]]
     assert diadromes == [("$.poly[1][1]", "timi"), ("$.poly[2]", "mono_paragomeno")]
     assert sygkrise([1, "x", None], [1, "x", None]).idia
@@ -109,8 +157,9 @@ def test_ntetermismos_kai_metallaxeis_sxhmatos() -> None:
     assert a1.periexomeno == a2.periexomeno
     assert epikyrosi(a1.dedomena) == []
     for metallaxi in (
-        lambda d: d.update(ekdosi_sxhmatos=2),
-        lambda d: d.update(anoxi=-1),
+        lambda d: d.update(ekdosi_sxhmatos=1),
+        lambda d: d["anoxes"].update(mikos=-1),
+        lambda d: d["anoxes"].pop("gonia"),
         lambda d: d.update(sha256_paragomenou="x"),
         lambda d: d["diafores"][0].update(eidos="allo"),
         lambda d: d["diafores"][0].pop("apoklisi"),
@@ -151,7 +200,7 @@ def test_anoigmata_tairiazoun_kata_thesi() -> None:
             _anoigma("Door-3", "Door-3", 5, 0, global_id="G1", hl=220),
         ]
     }
-    ana = {d["diadromi"]: d for d in sygkrise(xeir, parag, anoxi=0.01).dedomena["diafores"]}
+    ana = {d["diadromi"]: d for d in sygkrise(xeir, parag).dedomena["diafores"]}
     assert ana["$.anoigmata[~ΜΠΑΛΚΟΝΟΠΟΡΤΑ].hl"]["paragomeno"] == 220
     assert ana["$.anoigmata[~ΕΞΩΠΟΡΤΑ].code"]["paragomeno"] == "Door-7"
     assert ana["$.anoigmata[~ΕΞΩΠΟΡΤΑ].global_id"]["eidos"] == "mono_paragomeno"

@@ -437,15 +437,15 @@ class Ilektrologos:
             return
         eswterikes = [(s["x0"], s["z0"], s["x1"], s["z1"]) for s in self.ap.symvola if s["t"] == "ac"]
         # μία εσωτερική: ζεύγος split· περισσότερες: multi-split, που δεν δέχεται μία μόνο εσωτερική
-        multi = len(eswterikes) > int(self.th("eswterikes_ana_ekswterikh"))
-        tm = "_multi" if multi else ""
+        plithos = len(eswterikes)
+        tm = next((t for t in ("", "_multi") if plithos <= int(self.th(f"eswterikes_ana_ekswterikh{t}"))), "_multi3")
         platos, vathos, ypsos = (float(v) for v in self.th(f"ekswterikh_monada{tm}_cm"))
         di = ex.Diastaseis(
             mhkos=self.cm(platos),
             vathos=self.cm(vathos),
             piso=self.cm(self.th("apostasi_piso_ekswterikhs_cm")),
             plai=self.cm(self.th("apostasi_plai_ekswterikhs_cm")),
-            zwnh=self.cm(self.th("zwnh_aerismou_ekswterikhs_cm")),
+            zwnh=self.cm(self.th(f"zwnh_aerismou_ekswterikhs{tm}_cm")),
             diadromi=self.cm(self.t("genika", "elaxisto_platos_diadromhs_cm")),
             paxos_toixou=self.cm(self.th("megisto_paxos_toixou_ekswterikhs_cm")),
             paxos_monwshs=self.cm(self.th("megisto_paxos_monwshs_cm")),
@@ -467,16 +467,16 @@ class Ilektrologos:
         s = {"t": "acext", "x0": x0, "z0": z0, "x1": x1, "z1": z1, "zone": zwnh, "grammes_m": grammes}
         self._vale("εξώστης", "κλιματιστικά", s, [vasi, vasi + ypsos])
         orio = int(self.th(f"eswterikes_ana_ekswterikh{tm}"))
-        if len(eswterikes) > orio:
+        if plithos > orio:
             self._prosoxh(
                 "εξώστης",
-                f"εξωτερική μονάδα: το μοντέλο δέχεται ως {orio} εσωτερικές, το ακίνητο έχει {len(eswterikes)}",
+                f"εξωτερική μονάδα: το μοντέλο δέχεται ως {orio} εσωτερικές, το ακίνητο έχει {plithos}",
             )
         oria = ex.OriaGrammis(
             elaxisto=float(self.th(f"elaxisto_mhkos_grammhs{tm}_m")),
             megisto=float(self.th(f"megisto_mhkos_grammhs{tm}_m")),
             ypsometriki=float(self.th(f"megisth_ypsometriki_grammhs{tm}_m")),
-            synoliko=float(self.th("megisto_synoliko_mhkos_grammwn_multi_m")) if multi else None,
+            synoliko=float(self.th(f"megisto_synoliko_mhkos_grammwn{tm}_m")) if tm else None,
         )
         for keimeno in ex.elegxos_grammwn(grammes, ypsometriki, oria):
             self._prosoxh("εξώστης", f"εξωτερική μονάδα: {keimeno}")

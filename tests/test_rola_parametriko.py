@@ -1,0 +1,382 @@
+"""ΡΟΛΟ-ΠΑΡ-04 (#505): παραμετρικό ρολό (πρώτο / τυπικό / τερματικό φυλλαράκι, πλήθος από το ύψος). Μόνο συνθετικά IFC.
+
+Τα νούμερα του κοινού παραδείγματος (p 0,055 · πρώτο 0,04 · τερματικό 0,07) είναι τα ίδια με τα τεστ της σελίδας
+(`kourtinaTyligmatos`, pagonis-elegxoi `public/v3/arthroseis.js`): ίδιο H → ίδιο πλήθος στο IFC και στη σελίδα."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any
+
+import ifcopenshell
+import ifcopenshell.api
+import ifcopenshell.api.project
+import ifcopenshell.util.element as uel
+import numpy as np
+import pytest
+
+from pagonis_bim.rola_parametriko import Rythmiseis, arxeio_anaforas, efarmose, fortose_rythmiseis, plithos_typikon
+from pagonis_bim.rola_parametriko.parametriko import PSET
+
+P, HF, HB, HS, T = 0.055, 0.04, 0.07, 0.05, 0.012  # βήμα, πρώτο, τερματικό, τυπικό, πάχος (μέτρα)
+
+
+@pytest.mark.parametrize(("H", "n"), [(2.20, 38), (1.00, 17), (0.99, 16), (0.15, 1), (0.11, 0), (0.10, 0), (0.05, 0)])
+def test_plithos_idio_me_ti_selida(H: float, n: int) -> None:
+    assert plithos_typikon(H, HF, HB, P) == n
+
+
+class _Ktirio:
+    """IFC4X3 σε mm· κάθε στοιχείο κουτί (μήκος κατά x, πάχος y, ύψος z), θέσεις σε μέτρα."""
+
+    def __init__(self) -> None:
+        f = ifcopenshell.api.project.create_file(version="IFC4X3")
+        ergo = ifcopenshell.api.run("root.create_entity", f, ifc_class="IfcProject", name="Δ")
+        ifcopenshell.api.run("unit.assign_unit", f, length={"is_metric": True, "raw": "MILLIMETERS"})
+        model = ifcopenshell.api.run("context.add_context", f, context_type="Model")
+        self.ctx = ifcopenshell.api.run(
+            "context.add_context",
+            f,
+            context_type="Model",
+            context_identifier="Body",
+            target_view="MODEL_VIEW",
+            parent=model,
+        )
+        self.orofos = ifcopenshell.api.run("root.create_entity", f, ifc_class="IfcBuildingStorey", name="01")
+        ifcopenshell.api.run("aggregate.assign_object", f, products=[self.orofos], relating_object=ergo)
+        self.f = f
+
+    def kouti(
+        self,
+        klasi: str,
+        onoma: str,
+        x: float,
+        z: float,
+        dx: float,
+        dz: float,
+        *,
+        dy: float = 0.02,
+        y: float = 0.0,
+        pd: str = "",
+        ot: str = "",
+    ) -> Any:
+        e = ifcopenshell.api.run("root.create_entity", self.f, ifc_class=klasi, name=onoma)
+        if pd:
+            e.PredefinedType = pd
+        if ot:
+            e.ObjectType = ot
+        rep = ifcopenshell.api.run(
+            "geometry.add_wall_representation", self.f, context=self.ctx, length=dx, height=dz, thickness=dy
+        )
+        ifcopenshell.api.run("geometry.assign_representation", self.f, product=e, representation=rep)
+        m = np.eye(4)
+        m[:3, 3] = [x, y, z]
+        ifcopenshell.api.run("geometry.edit_object_placement", self.f, product=e, matrix=m)
+        return e
+
+    def rolo(
+        self,
+        x: float,
+        z_kato: float,
+        *,
+        opi: bool = False,
+        koufoma_z: float | None = 0.0,
+        odigoi_z: float = 0.0,
+        grammi: float = 2.2,
+        typika: int = 5,
+        arthrosi: bool = False,
+    ) -> dict[str, Any]:
+        """Κούφωμα → ρολό SHUTTER → κουτί, 2 οδηγοί, κόμβος ΚΟΥΡΤΙΝΑ → φυλλαράκια (κουρτίνα με κάτω άκρο z_kato)."""
+        k = self.kouti
+        if koufoma_z is None:
+            g = ifcopenshell.api.run("root.create_entity", self.f, ifc_class="IfcWindow", name="Π")
+        else:
+            g = k("IfcWindow", "Π", x, koufoma_z, 1.0, grammi + 0.2 - koufoma_z, dy=0.06, y=0.1)
+        ifcopenshell.api.run("spatial.assign_container", self.f, products=[g], relating_structure=self.orofos)
+        rolo = ifcopenshell.api.run("root.create_entity", self.f, ifc_class="IfcShadingDevice", name="Ρ")
+        rolo.PredefinedType = "SHUTTER"
+        ifcopenshell.api.run("geometry.edit_object_placement", self.f, product=rolo, matrix=_thesi(x))
+        komvos = ifcopenshell.api.run("root.create_entity", self.f, ifc_class="IfcShadingDevice", name="Κ")
+        komvos.PredefinedType, komvos.ObjectType = "USERDEFINED", "ΚΟΥΡΤΙΝΑ"
+        ifcopenshell.api.run("geometry.edit_object_placement", self.f, product=komvos, matrix=_thesi(x))
+        meri = [
+            k("IfcShadingDevice", "Κουτί", x, grammi, 1.0, 0.2, pd="USERDEFINED", ot="ΚΟΥΤΙ"),
+            k("IfcShadingDevice", "Ο1", x, odigoi_z, 0.03, grammi - odigoi_z, pd="USERDEFINED", ot="ΟΔΗΓΟΣ"),
+            k("IfcShadingDevice", "Ο2", x + 0.97, odigoi_z, 0.03, grammi - odigoi_z, pd="USERDEFINED", ot="ΟΔΗΓΟΣ"),
+            komvos,
+        ]
+        fylla = [k("IfcShadingDevice", "τερμ", x + 0.03, z_kato, 0.94, HB, dy=T, pd="USERDEFINED", ot="ΦΥΛΛΑΡΑΚΙ")]
+        for i in range(typika):
+            fylla.append(
+                k(
+                    "IfcShadingDevice",
+                    f"τ{i}",
+                    x + 0.03,
+                    z_kato + HB + i * P,
+                    0.94,
+                    HS,
+                    dy=T,
+                    pd="USERDEFINED",
+                    ot="ΦΥΛΛΑΡΑΚΙ",
+                )
+            )
+        fylla.append(
+            k(
+                "IfcShadingDevice",
+                "πρώτο",
+                x + 0.03,
+                z_kato + HB + typika * P,
+                0.94,
+                HF,
+                dy=T,
+                pd="USERDEFINED",
+                ot="ΦΥΛΛΑΡΑΚΙ",
+            )
+        )
+        yliko = ifcopenshell.api.run("material.add_material", self.f, name="Αλουμίνιο")
+        ifcopenshell.api.run("material.assign_material", self.f, products=fylla, material=yliko)
+        ifcopenshell.api.run("aggregate.assign_object", self.f, products=fylla, relating_object=komvos)
+        ifcopenshell.api.run("aggregate.assign_object", self.f, products=meri, relating_object=rolo)
+        ifcopenshell.api.run("aggregate.assign_object", self.f, products=[rolo], relating_object=g)
+        if opi:
+            o = k("IfcOpeningElement", "οπή", x, 0.0, 1.0, grammi + 0.2, dy=0.3, y=-0.05)
+            t = k("IfcWall", "τοίχος", x - 0.5, 0.0, 2.0, 3.0, dy=0.25, y=-0.02)
+            ifcopenshell.api.run("feature.add_feature", self.f, feature=o, element=t)
+            ifcopenshell.api.run("feature.add_filling", self.f, opening=o, element=g)
+        if arthrosi:
+            ps = ifcopenshell.api.run("pset.add_pset", self.f, product=komvos, name="PAGONIS_Arthrosi")
+            ifcopenshell.api.run(
+                "pset.edit_pset",
+                self.f,
+                pset=ps,
+                properties={
+                    "JointType": "ROLL",
+                    "LowerLimit": 0.0,
+                    "UpperLimit": 1000.0 * (grammi - z_kato),
+                    "DefaultValue": 0.0,
+                },
+            )
+        return {"goneas": g, "rolo": rolo, "komvos": komvos, "fylla": fylla}
+
+    def grapse(self, p: Path) -> Path:
+        self.f.write(str(p))
+        return p
+
+
+def _thesi(x: float) -> Any:
+    m = np.eye(4)
+    m[0, 3] = x
+    return m
+
+
+def _trexe(tmp_path: Path, kt: _Ktirio, r: Rythmiseis | None = None) -> tuple[Any, dict[str, Any]]:
+    ap = efarmose(kt.grapse(tmp_path / "a.ifc"), tmp_path / "b.ifc", r)
+    return ifcopenshell.open(str(ap.arxeio)), ap.anafora
+
+
+def test_pliris_kouti_kai_mesa_sto_ifc(tmp_path: Path) -> None:
+    kt = _Ktirio()
+    kt.rolo(0.0, 1.2)
+    f, a = _trexe(tmp_path, kt)
+    assert a["synopsi"]["rola"] == 1, a
+    r = a["rola"][0]
+    assert r["H_m"] == pytest.approx(2.2)
+    assert r["typika"] == 38
+    assert r["fyllarakia_meta"] == 40
+    par = r["parametroi_m"]
+    assert par["SlatPitch"] == pytest.approx(P)
+    assert par["SlatHeight"] == pytest.approx(HS)
+    assert par["FirstSlatHeight"] == pytest.approx(HF)
+    assert par["BottomBarHeight"] == pytest.approx(HB)
+    assert par["SlatThickness"] == pytest.approx(T)
+    assert par["GuideWidth"] == pytest.approx(0.03)
+    assert r["arthrosi"]["thesi_simera"] == pytest.approx(1.2 / 2.2, abs=1e-6)
+    assert r["DepthDirection_topiko"] == pytest.approx([0.0, -1.0, 0.0])  # από το κούφωμα (y 0,10) προς τα έξω
+    assert r["piges"]["DepthDirection"].startswith("γεωμετρία")
+    typos = f.by_type("IfcShadingDeviceType")
+    assert len(typos) == 1 and typos[0].PredefinedType == "SHUTTER"
+    ps = uel.get_psets(typos[0])[PSET]
+    assert ps["SlatPitch"] == pytest.approx(55.0)
+    assert len(ps["SlatProfile"]) == 8 and len(ps["DepthDirection"]) == 3
+    komvos = f.by_guid(r["komvos"])
+    fylla = sorted(uel.get_parts(komvos), key=lambda e: e.ObjectPlacement.RelativePlacement.Location.Coordinates[2])
+    assert len(fylla) == 40
+    assert all(e.ObjectType == "ΦΥΛΛΑΡΑΚΙ" for e in fylla)
+    mapped = [e for e in fylla if e.Representation.Representations[0].RepresentationType == "MappedRepresentation"]
+    assert len(mapped) == 38
+    assert fylla[0].ObjectPlacement.RelativePlacement.Location.Coordinates[2] == pytest.approx(0.0, abs=1e-6)
+    assert uel.get_material(fylla[0]).Name == "Αλουμίνιο"
+    assert uel.get_type(f.by_guid(r["gid"])) == typos[0]
+    assert not {"τ0", "πρώτο", "τερμ"} & {e.Name for e in f.by_type("IfcShadingDevice")}
+    assert json.loads(json.dumps(a))["v"] == 1
+
+
+def test_opi_proigeitai_kai_diafonia_odigon(tmp_path: Path) -> None:
+    kt = _Ktirio()
+    kt.rolo(0.0, 1.2, opi=True, koufoma_z=0.1, odigoi_z=0.05)
+    _, a = _trexe(tmp_path, kt)
+    r = a["rola"][0]
+    assert r["kato_anoigmatos"]["pigi"].startswith("οπή")
+    assert r["H_m"] == pytest.approx(2.2)
+    assert len(r["evrimata"]) == 2  # κούφωμα 0,10 και οδηγοί 0,05 ≠ οπή 0,00
+
+
+def test_xoris_anoigma_paraleipetai(tmp_path: Path) -> None:
+    kt = _Ktirio()
+    kt.rolo(0.0, 1.2, koufoma_z=None)
+    _, a = _trexe(tmp_path, kt)
+    assert a["synopsi"]["rola"] == 0
+    assert "κάτω άκρο" in a["paraleipseis"][0]["logos"]
+
+
+def test_poly_xamilo_anoigma(tmp_path: Path) -> None:
+    kt = _Ktirio()
+    kt.rolo(0.0, 2.12, koufoma_z=2.1, odigoi_z=2.1, typika=1)  # H = 0,10 < πρώτο + τερματικό
+    _, a = _trexe(tmp_path, kt)
+    r = a["rola"][0]
+    assert r["H_m"] == pytest.approx(0.1)
+    assert r["typika"] == 0
+    assert r["proeidopoiiseis"]
+
+
+def test_geometria_ton_neon_fyllon(tmp_path: Path) -> None:
+    """Γεωμετρία στον κόσμο (και των IfcMappedItem): τερματικό στο κάτω άκρο, τυπικό k στο z0 + hB + k·p."""
+    import ifcopenshell.geom
+
+    from pagonis_bim.rola_arthrosi.rola import korifes_stoixeiou
+
+    kt = _Ktirio()
+    kt.rolo(0.0, 1.2, koufoma_z=0.3)
+    f, a = _trexe(tmp_path, kt)
+    rythm = ifcopenshell.geom.settings()
+    rythm.set("use-world-coords", True)
+    fylla = {e.Name: korifes_stoixeiou(rythm, e) for e in uel.get_parts(f.by_guid(a["rola"][0]["komvos"]))}
+    n = a["rola"][0]["typika"]
+    assert n == plithos_typikon(1.9, HF, HB, P) == 33
+    v = fylla["Κ · τερματικό"]
+    assert (v[:, 2].min(), v[:, 2].max()) == (pytest.approx(0.3), pytest.approx(0.3 + HB))
+    for i in (1, n):
+        v = fylla[f"Κ · τυπικό {i}"]
+        assert v[:, 2].min() == pytest.approx(0.3 + HB + (i - 1) * P)
+        assert np.ptp(v[:, 2]) == pytest.approx(HS)
+        assert np.ptp(v[:, 1]) == pytest.approx(T)
+        assert np.ptp(v[:, 0]) == pytest.approx(0.94)
+        assert v[:, 0].min() == pytest.approx(0.03)
+    v = fylla["Κ · πρώτο"]
+    assert v[:, 2].min() == pytest.approx(0.3 + HB + n * P)
+
+
+def test_arthrosi_pano_orio_iso_me_H(tmp_path: Path) -> None:
+    kt = _Ktirio()
+    kt.rolo(0.0, 1.2, arthrosi=True)
+    f, a = _trexe(tmp_path, kt)
+    r = a["rola"][0]
+    assert r["arthrosi"]["prin_m"]["UpperLimit"] == pytest.approx(1.0)
+    assert r["arthrosi"]["meta_m"]["UpperLimit"] == pytest.approx(2.2)
+    ps = uel.get_psets(f.by_guid(r["komvos"]))["PAGONIS_Arthrosi"]
+    assert ps["UpperLimit"] == pytest.approx(2200.0)
+    assert ps["LowerLimit"] == 0.0
+    assert ps["DefaultValue"] == pytest.approx(1.2 / 2.2, abs=1e-6)
+
+
+def test_dyo_rola_enas_typos_kai_arnisi_xanapernou(tmp_path: Path) -> None:
+    kt = _Ktirio()
+    kt.rolo(0.0, 1.2)
+    kt.rolo(2.0, 1.0)
+    _f, a = _trexe(tmp_path, kt)
+    assert a["synopsi"]["rola"] == 2 and a["synopsi"]["typoi"] == 1
+    ap = efarmose(tmp_path / "b.ifc", tmp_path / "c.ifc")
+    assert ap.anafora["synopsi"]["rola"] == 0 and len(ap.anafora["paraleipseis"]) == 2
+
+
+def test_rythmiseis_kai_arxeio_anaforas(tmp_path: Path) -> None:
+    p = tmp_path / "r.json"
+    p.write_text(json.dumps({"slat_pitch": 0.06, "first_profile": [[0, 0], [0.01, 0], [0.01, 0.04], [0, 0.04]]}))
+    r = fortose_rythmiseis(p)
+    assert r.slat_pitch == 0.06 and r.first_profile is not None
+    with pytest.raises(ValueError):
+        fortose_rythmiseis(None, slat_pitch=-1.0)
+    assert arxeio_anaforas(tmp_path / "x.ifc").name == "x.ifc.rola_parametriko.json"
+
+
+def test_glb_arthroseis_pedio_rolo(tmp_path: Path) -> None:
+    """Το `rolo` όπως το διαβάζει το `rolo_parametriko.js`: μέτρα, ζεύγη [βάθος, ύψος], βάθος σε κόσμο 3D (Y πάνω)."""
+    from pagonis_bim.glb_arthroseis.arthroseis import PEDIA, arthroseis_ifc
+
+    kt = _Ktirio()
+    kt.rolo(0.0, 1.2)
+    f, a = _trexe(tmp_path, kt)
+    provl: list[dict[str, Any]] = []
+    apo = arthroseis_ifc(f, provl)
+    assert "rolo" in PEDIA and not provl
+    r = a["rola"][0]
+    gids = [r["gid"], r["komvos"], *r["nea"]]
+    assert all("rolo" in apo[g] for g in gids)
+    ro = apo[r["nea"][1]]["rolo"]
+    assert ro["SlatPitch"] == pytest.approx(P) and ro["SlatHeight"] == pytest.approx(HS)
+    assert ro["FirstSlatHeight"] == pytest.approx(HF) and ro["BottomBarHeight"] == pytest.approx(HB)
+    assert ro["GuideWidth"] == pytest.approx(0.03) and ro["SlatThickness"] == pytest.approx(T)
+    assert ro["DepthDirection"] == pytest.approx([0.0, 0.0, 1.0])  # −Y του IFC → +Z του 3D
+    for n, h in (("SlatProfile", HS), ("FirstSlatProfile", HF), ("BottomBarProfile", HB)):
+        d = np.asarray(ro[n])
+        assert d.shape == (4, 2)
+        assert np.ptp(d[:, 1]) == pytest.approx(h, abs=1e-3)
+        assert d[:, 0].min() == pytest.approx(-d[:, 0].max())  # βάθος κεντραρισμένο
+    # τα πόδια του ρολού (κουτί, οδηγοί) δεν είναι κάτω από τον κόμβο, αλλά είναι κάτω από το ρολό: παίρνουν rolo
+    assert all("rolo" in apo[e.GlobalId] for e in uel.get_parts(f.by_guid(r["gid"])))
+
+
+def test_glb_arthroseis_misa_akra_provlima(tmp_path: Path) -> None:
+    from pagonis_bim.glb_arthroseis.arthroseis import arthroseis_ifc
+
+    kt = _Ktirio()
+    kt.rolo(0.0, 1.2)
+    f, a = _trexe(tmp_path, kt)
+    typos = f.by_type("IfcShadingDeviceType")[0]
+    pset = next(p for p in typos.HasPropertySets if p.Name == PSET)
+    pset.HasProperties = [p for p in pset.HasProperties if p.Name != "BottomBarProfile"]
+    provl: list[dict[str, Any]] = []
+    apo = arthroseis_ifc(f, provl)
+    ro = apo[a["rola"][0]["gid"]]["rolo"]
+    assert not any(k.startswith(("First", "BottomBar")) for k in ro)
+    assert any("τέσσερα" in p["provlima"] for p in provl)
+
+
+def test_ids_R05_prasino_meta(tmp_path: Path) -> None:
+    """Το IDS `ids/ROLA.ids` R05: το ρολό χωρίς παραμετρικό τύπο αποτυγχάνει, μετά το rola-parametriko περνά."""
+    from pagonis_bim.ids import elegxos
+
+    ids = Path(__file__).resolve().parents[1] / "ids" / "ROLA.ids"
+
+    def r05(ifc: Path) -> tuple[int, int]:
+        d = elegxos(ifc, ids).dedomena
+        p = next(x for x in d["prodiagrafes"] if x["onoma"].startswith("R05"))
+        return p["efarmosima"], p["apotyxies"]
+
+    kt = _Ktirio()
+    kt.rolo(0.0, 1.2)
+    a = kt.grapse(tmp_path / "a.ifc")
+    assert r05(a) == (1, 1)
+    b = tmp_path / "b.ifc"
+    efarmose(a, b, Rythmiseis())
+    assert r05(b) == (1, 0)
+
+
+def test_cli(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    from pagonis_bim.cli import main
+
+    kt = _Ktirio()
+    kt.rolo(0.0, 1.2)
+    a = kt.grapse(tmp_path / "a.ifc")
+    b = tmp_path / "b.ifc"
+    assert main(["rola-parametriko", str(a), str(b), "--slat-pitch", "0.055"]) == 0
+    assert "ρολά 1" in capsys.readouterr().out
+    anafora = json.loads((tmp_path / "b.ifc.rola_parametriko.json").read_text(encoding="utf-8"))
+    assert anafora["rola"][0]["parametroi_m"]["SlatPitch"] == pytest.approx(0.055)
+    # έξοδος που υπάρχει χωρίς --force, ή άκυρη τιμή ⇒ 2
+    assert main(["rola-parametriko", str(a), str(b)]) == 2
+    assert main(["rola-parametriko", str(a), str(tmp_path / "c.ifc"), "--slat-pitch", "-1"]) == 2
+    assert main(["rola-parametriko", str(a), str(b), "--force", "--antistrofi-vathous"]) == 0
+    anafora = json.loads((tmp_path / "b.ifc.rola_parametriko.json").read_text(encoding="utf-8"))
+    assert anafora["rola"][0]["DepthDirection_topiko"] == pytest.approx([0.0, 1.0, 0.0])

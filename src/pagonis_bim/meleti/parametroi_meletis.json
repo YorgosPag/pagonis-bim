@@ -32,6 +32,30 @@
   "timi": 0.02,
   "pigi": "χωρίς πηγή· κομμάτι δοκού με εμβαδόν ≥ (1 − ανοχή) × κουτί = ορθογώνιο· αλλιώς (Γ, Τ) σπάει σε ορθογώνια (η σελίδα δέχεται μόνο [x0, z0, x1, z1])"
  },
+ "anoxi_epafis_exosti_m": {
+  "timi": 0.02,
+  "pigi": "χωρίς πηγή· πλάκες εξώστη με κοινή πλευρά και αρμό ως τόσο είναι ένας εξώστης· επαφή μόνο σε γωνία δεν ενώνει"
+ },
+ "elaxisti_epafi_exosti_m": {
+  "timi": 0.3,
+  "pigi": "χωρίς πηγή· πλάκες εξώστη που ακουμπούν σε μικρότερο μήκος (π.χ. επικάλυψη λίγων χιλιοστών σε γωνία) μένουν χωριστοί εξώστες"
+ },
+ "elaxisto_kommati_exosti_m2": {
+  "timi": 0.05,
+  "pigi": "χωρίς πηγή· από κάθε πλάκα εξώστη αφαιρείται ο κλειστός χώρος του ορόφου ως την εξωτερική όψη των τοίχων· μικρότερο κομμάτι που απομένει είναι θραύσμα και δεν μετρά"
+ },
+ "elaxisti_prosopsi_exosti_m": {
+  "timi": 1.0,
+  "pigi": "χωρίς πηγή· πλάκα με τόση πρόσοψη στο ακίνητο είναι και δικός του εξώστης, όσο κι αν συνεχίζει μπροστά σε άλλο ακίνητο"
+ },
+ "elaxisti_trypa_exosti_m2": {
+  "timi": 0.1,
+  "pigi": "χωρίς πηγή· μικρότερη τρύπα στην πλάκα (π.χ. πέρασμα υδρορροής) δεν αναφέρεται στις ελλείψεις"
+ },
+ "elaxisto_meridio_exosti": {
+  "timi": 0.25,
+  "pigi": "χωρίς πηγή· από το εμβαδόν της πλάκας στο περιθώριο (perithorio_akinitou_m) του ακινήτου και των άλλων ακινήτων του ορόφου, τουλάχιστον τόσο μέρος πρέπει να είναι στο ακίνητο, αν η πρόσοψη είναι μικρότερη από elaxisti_prosopsi_exosti_m· αλλιώς η πλάκα είναι του γείτονα"
+ },
  "anoxi_sximatos_kagkelou": {
   "timi": 0.02,
   "pigi": "χωρίς πηγή· όπως στις δοκούς: κομμάτι κιγκλιδώματος (ένωση IfcRailing ή των μερών του) με εμβαδόν ≥ (1 − ανοχή) × κουτί = ορθογώνιο· αλλιώς (Π, Γ) σπάει σε ορθογώνια"
@@ -293,5 +317,103 @@
    "Active"
   ],
   "pigi": "χωρίς πηγή· TopicStatus του BCF (#450) που περνούν στο themata της σελίδας με --bcf-thematon· οι υπόλοιπες (π.χ. Closed, Resolved) μένουν έξω. Οι τιμές του έργου ορίζονται στο extensions.xml του BCF"
+ },
+ "sygkrisi_anoxes": {
+  "timi": {
+   "mikos": 1.0,
+   "emvado": 0.01,
+   "plithos": 0,
+   "gonia": 0.1,
+   "geografiko": 0.00001,
+   "agnosto": 0.01
+  },
+  "pigi": "προδιαγραφή ΜΕΛ-IFC: 1 εκ. / 0,01 τ.μ.· πλήθη ακριβώς ίσα· γωνία 0,1°, γεωγραφικό πλάτος / μήκος 0,00001° (περίπου 1 μ.) και άγνωστο πεδίο (agnosto) χωρίς πηγή. Μονάδες της σελίδας: εκ., τ.μ., μοίρες"
+ },
+ "sygkrisi_pedia": {
+  "timi": {
+   "mikos": [
+    "L",
+    "oikodomikh_x",
+    "balc",
+    "walls.*.p",
+    "walls3d.*.p",
+    "walls3d.*.y1",
+    "etics",
+    "beams",
+    "parapets",
+    "lintels",
+    "rooms.*.p",
+    "rooms.*.lab",
+    "epipla.*.p",
+    "epipla.*.y0",
+    "epipla.*.y1",
+    "zwnes.*.p",
+    "diadromh",
+    "anoigmata.*.sec",
+    "anoigmata.*.line",
+    "anoigmata.*.c",
+    "anoigmata.*.h",
+    "anoigmata.*.o",
+    "anoigmata.*.hl",
+    "anoigmata.*.platos",
+    "portes_syskeywn.*.p",
+    "fylla_ntoulapas.*.p",
+    "ragues.*.fr",
+    "krisimes.*.1",
+    "krisimes.*.4",
+    "metopes.*.a0",
+    "metopes.*.a1",
+    "metopes.*.fc",
+    "metopes.*.c",
+    "metopes.*.h",
+    "metopes.*.o",
+    "metopes.*.line",
+    "metopes.*.zwnh",
+    "metopes.*.y0",
+    "metopes.*.y1",
+    "metopes.*.pull",
+    "symvola.*.x",
+    "symvola.*.y",
+    "symvola.*.z",
+    "symvola.*.x0",
+    "symvola.*.x1",
+    "symvola.*.z0",
+    "symvola.*.z1",
+    "symvola.*.off",
+    "symvola.*.v",
+    "symvola.*.zone",
+    "symvola.*.opseis.*.mhkos",
+    "symvola.*.opseis.*.toixoi",
+    "themata.*.b",
+    "evrimata.*.bbox"
+   ],
+   "emvado": [
+    "rooms.*.area"
+   ],
+   "plithos": [
+    "summary"
+   ],
+   "gonia": [
+    "ragues.*.phi"
+   ],
+   "geografiko": [
+    "geo.lat",
+    "geo.lon"
+   ]
+  },
+  "pigi": "οι μονάδες των πεδίων της σελίδας μελέτης· «*» = κάθε στοιχείο λίστας, το πρότυπο πιάνει και ό,τι είναι από κάτω. Πεδίο που λείπει συγκρίνεται με την αυστηρή ανοχή agnosto"
+ },
+ "sygkrisi_polygona": {
+  "timi": [
+   "walls.*.p",
+   "walls3d.*.p",
+   "rooms.*.p",
+   "zwnes.*.p"
+  ],
+  "pigi": "χωρίς πηγή· κλειστά περιγράμματα όπου η πρώτη κορυφή και η φορά δεν σημαίνουν τίποτα (στα έπιπλα και στα φύλλα μένει η σειρά). Ισχύει μόνο για κλειστά περιγράμματα: ανοιχτή πολυγραμμή εδώ δίνει ψευδές «ίδια»"
+ },
+ "sygkrisi_apostasi_thesis_cm": {
+  "timi": 30.0,
+  "pigi": "χωρίς πηγή· μισό φύλλο της στενότερης πόρτας: ως τόσο απέχουν τα κέντρα δύο στοιχείων που ταιριάζουν χωρίς κοινό κλειδί"
  }
 }

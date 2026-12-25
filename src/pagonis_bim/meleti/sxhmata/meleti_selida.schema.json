@@ -46,6 +46,7 @@
   "etics": {"type": "array", "items": {"$ref": "#/$defs/rect"}},
   "beams": {"type": "array", "items": {"$ref": "#/$defs/rect"}},
   "balc": {"$ref": "#/$defs/rect"},
+  "balc_p": {"$ref": "#/$defs/poly"},
   "parapets": {"type": "array", "items": {"$ref": "#/$defs/rect"}},
   "oikodomikh_x": {"type": "number"},
   "mat": {"type": "object", "additionalProperties": {"type": "object"}},

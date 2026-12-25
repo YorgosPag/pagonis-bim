@@ -860,6 +860,20 @@ def test_diatirise_xoris_taytotita_kai_isopalia() -> None:
     assert ek.diatirise([("g", "τ", "", (0.1 + 0.2,))], {"Β": ("τ", "", (0.1,))}, 0.2) == ["Β"]
 
 
+def test_diatirise_palio_thema_anthropou_krata_guid() -> None:
+    """Παλιό θέμα χωρίς ταυτότητα κρατιέται από το GUID του, ακόμη και όταν το κείμενο του νέου ήρθε από μακριά."""
+    prin = {"g": (None, "", (0.0,)), "Π": ("τ", "α", (300.0,))}
+    assert ek.diatirise([("g", "τ", "α", (0.0,))], prin, VIMA) == ["g"]
+    # με ταυτότητα στη θέση του, το ίδιο εύρημα είναι άλλο: νέο GUID
+    assert ek.diatirise([("g", "τ", "α", (0.0,))], {**prin, "g": ("τ", "β", (0.0,))}, VIMA)[0] not in ("g", "Π")
+
+
+def test_keimeno_me_kena_sta_akra() -> None:
+    """Κενό στην αρχή ή στο τέλος του κειμένου δεν το κάνει άλλο: το GUID ακολουθεί το κείμενο, όχι το κοντινότερο."""
+    y = _arxeio(_selida(_zeygos(" α ", 0, 0, 2, 2), _zeygos(" β ", 20, 0, 22, 2)))
+    assert _krata(y, _zeygos(" α ", 15, 0, 17, 2), _zeygos(" β ", 5, 0, 7, 2)) == [t.guid for t in y]
+
+
 def test_dyo_palia_themata_gia_to_idio_evrima() -> None:
     """Παλιός και νέος τρόπος στο ίδιο αρχείο: μένει ο νέος, το διπλό γράφεται ως χαμένο, όχι ως αντιστοιχία."""
     d = _selida(_zeygos("α", 0, 0, 2, 2))

@@ -439,6 +439,8 @@ class Ilektrologos:
         di = ex.Diastaseis(
             mhkos=mhkos,
             vathos=vathos,
+            piso=self.cm(self.th("apostasi_piso_ekswterikhs_cm")),
+            plai=self.cm(self.th("apostasi_plai_ekswterikhs_cm")),
             zwnh=self.cm(self.th("zwnh_aerismou_ekswterikhs_cm")),
             diadromi=self.cm(self.t("genika", "elaxisto_platos_diadromhs_cm")),
             paxos_toixou=self.cm(self.th("megisto_paxos_toixou_ekswterikhs_cm")),
@@ -455,8 +457,25 @@ class Ilektrologos:
             return
         x0, z0, x1, z1 = (_r(v) for v in thesi.monada)
         zwnh = [_r(v) for v in thesi.zwnh]
-        s = {"t": "acext", "x0": x0, "z0": z0, "x1": x1, "z1": z1, "zone": zwnh}
-        self._vale("εξώστης", "κλιματιστικά", s, 0.0)
+        ypsi = self.ypsos("klimatistiko")
+        vasi = float(self.th("ypsos_vasis_ekswterikhs_cm"))
+        ypsometriki = max(abs(float(y) - vasi) for y in (ypsi if isinstance(ypsi, list) else [ypsi])) / 100.0
+        grammes = [round(m / self.cm(100.0) + ypsometriki, 1) for m in thesi.grammes]
+        s = {"t": "acext", "x0": x0, "z0": z0, "x1": x1, "z1": z1, "zone": zwnh, "grammes_m": grammes}
+        self._vale("εξώστης", "κλιματιστικά", s, vasi)
+        orio = int(self.th("eswterikes_ana_ekswterikh"))
+        if len(eswterikes) > orio:
+            self._prosoxh(
+                "εξώστης",
+                f"εξωτερική μονάδα: το μοντέλο αναφοράς δέχεται {orio} εσωτερική, το ακίνητο έχει {len(eswterikes)}",
+            )
+        oria = ex.OriaGrammis(
+            elaxisto=float(self.th("elaxisto_mhkos_grammhs_m")),
+            megisto=float(self.th("megisto_mhkos_grammhs_m")),
+            ypsometriki=float(self.th("megisth_ypsometriki_grammhs_m")),
+        )
+        for keimeno in ex.elegxos_grammwn(grammes, ypsometriki, oria):
+            self._prosoxh("εξώστης", f"εξωτερική μονάδα: {keimeno}")
 
     def asfaleia(
         self,

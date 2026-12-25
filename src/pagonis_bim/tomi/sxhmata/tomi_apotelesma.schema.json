@@ -64,6 +64,16 @@
     }
    }
   },
+  "plaisio": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": ["titlos", "alysida_cm", "synolo_cm"],
+   "properties": {
+    "titlos": {"type": "string"},
+    "alysida_cm": {"type": "array", "items": {"type": "integer"}},
+    "synolo_cm": {"type": "integer"}
+   }
+  },
   "staxmes": {
    "type": "array",
    "items": {

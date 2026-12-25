@@ -26,11 +26,13 @@ import itertools
 import json
 import math
 import re
+import zipfile
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from importlib import resources
 from pathlib import Path
 from typing import Any
+from xml.etree import ElementTree as ET
 
 import ifcopenshell.util.element as uel
 import ifcopenshell.util.placement as upl
@@ -1277,6 +1279,19 @@ def _md(anafora: Mapping[str, Any]) -> str:
             f" · σε άλλα ακίνητα: {tb['ektos_akiniton']}"
         )
         gr += [f"- ΠΡΟΣΟΧΗ: {x}" for x in tb["prosoxi"]]
+    al = anafora.get("bcf", {}).get("allages_guid")
+    if al:
+        gr += ["", f"## Θέματα του προηγούμενου `{anafora['bcf']['arxeio']}` που άλλαξαν", ""]
+        gr += [f"- νέο GUID: `{x['palio']}` → `{x['neo']}`" for x in al["antistoixia"]]
+        gr += [f"- δεν βγαίνει πια: `{x['guid']}` ({x['katastasi']}) {x['titlos']}" for x in al["xoris_antistoixia"]]
+    idia = anafora.get("bcf", {}).get("idia_kleidia")
+    if idia:
+        gr += ["", "## Ευρήματα που δεν ξεχωρίζουν στο BCF", ""]
+        gr += [
+            f"- ΠΡΟΣΟΧΗ: {x['arithmos']} · έλεγχος {x['elegxos']} · {', '.join(x['refs'])}: {x['plithos']} ευρήματα"
+            " στο ίδιο κελί, το GUID τους δεν είναι σταθερό"
+            for x in idia
+        ]
     if anafora["ekkremotites_selidas"]:
         gr += ["", "## Εκκρεμότητες της σελίδας `meleti.html`", ""]
         gr += [f"- {x}" for x in anafora["ekkremotites_selidas"]]
@@ -1438,11 +1453,22 @@ def ektelese(
     if kanones is not None:
         from . import elegxoi
 
-        themata = [th for ml in meletes for th in elegxoi.themata_bcf(ml.dedomena)]
+        vima = float(par["bcf_kannavos_thesis_cm"]) * float(par["plaisio"]["ana_metro"]) / 100.0  # μονάδες σελίδας
         p = fakelos / ARXEIO_BCF
+        # τα ευρήματα κρατούν το GUID της προηγούμενης παραγωγής· όσα δεν το κρατούν γράφονται στην αναφορά
+        try:
+            yparxonta = bcf.diavase(p) if p.is_file() else []
+            allages = elegxoi.allages_guid(yparxonta, [ml.dedomena for ml in meletes], vima)
+            themata = [th for ml in meletes for th in elegxoi.themata_bcf(ml.dedomena, vima, prin=yparxonta)]
+        except (zipfile.BadZipFile, ET.ParseError) as e:
+            raise ValueError(f"το προηγούμενο {p} δεν διαβάζεται ως BCF ({e})· μετακινήστε το πρώτα") from e
         p.unlink(missing_ok=True)
         elegxoi.grapse_bcf(themata, p)
         anafora["bcf"] = {"arxeio": p.name, "themata": len(themata)}
+        if allages:
+            anafora["bcf"]["allages_guid"] = allages
+        if idia := [x for ml in meletes for x in elegxoi.idia_kleidia(ml.dedomena, vima)]:
+            anafora["bcf"]["idia_kleidia"] = idia
         arxeia.append(p)
     p = fakelos / ARXEIO_ANAFORAS
     p.write_bytes(se_bytes(anafora))

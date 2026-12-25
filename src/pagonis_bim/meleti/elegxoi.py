@@ -15,7 +15,9 @@
 
 from __future__ import annotations
 
+import json
 import math
+import re
 import tempfile
 import uuid
 import zipfile
@@ -29,6 +31,7 @@ from shapely.geometry.base import BaseGeometry
 from shapely.ops import unary_union
 
 from ..entoles_koina import bcf
+from . import evrima_kleidi as ek
 from . import kanones as kn
 from .prothema import typos_onomatos as _typos
 from .xwroi import Xwroi
@@ -632,19 +635,133 @@ def efarmose(d: dict[str, Any], kan: Mapping[str, Any] | None = None, ana_metro:
     return ap
 
 
-def themata_bcf(d: Mapping[str, Any], katastasi: str = "Open") -> list[bcf.NeoThema]:
-    """Κάθε εύρημα της σελίδας ως νέο θέμα BCF (για ``entoles_koina.bcf.grapse``)· σταθερό GUID ανά εύρημα."""
+def _guid(kleidi: str, n: int) -> str:
+    return str(uuid.uuid5(uuid.NAMESPACE_URL, kleidi if n == 1 else f"{kleidi}#{n}"))
+
+
+def guids_evrimaton(d: Mapping[str, Any], vima: float, prin: Sequence[bcf.Thema] = ()) -> list[str]:
+    """Το ``Topic Guid`` κάθε ευρήματος, με τη σειρά του ``evrimata``: σταθερό όσο ζει το εύρημα.
+
+    Βγαίνει από ακίνητο, έλεγχο, ``refs`` και κελί καννάβου (``evrima_kleidi``, βήμα ``vima`` σε μονάδες σελίδας).
+    Η θέση μπαίνει **πάντα**, όχι μόνο στα διπλά: αλλιώς το GUID θα άλλαζε μόλις εμφανιστεί ή λυθεί άλλο εύρημα με
+    το ίδιο κλειδί. Πανομοιότυπα και στο κελί παίρνουν ``#n`` και δηλώνονται από το ``idia_kleidia``.
+    Με θέματα προηγούμενου αρχείου (``prin``) κάθε εύρημα κρατά το GUID που είχε εκεί (``evrima_kleidi.diatirise``).
+    """
+    arxi = f"pagonis-bim/meleti/{d.get('arithmos', '')}/evrima/"
+    evrimata = d.get("evrimata", [])
+    out = [""] * len(evrimata)
+    for ((elegxos, refs), keli), theseis in ek.omades_theseis(evrimata, vima).items():
+        kleidi = arxi + json.dumps([elegxos, refs, keli], ensure_ascii=False)
+        for n, i in enumerate(theseis, 1):
+            out[i] = _guid(kleidi, n)
+    if not prin:
+        return out
+    arithmos = str(d.get("arithmos", ""))
+    nea = [(g, *_apo_evrima(arithmos, e)) for g, e in zip(out, evrimata, strict=True)]
+    return ek.diatirise(nea, {t.guid: _apo_thema(t) or (None, "", None) for t in prin}, vima)
+
+
+def idia_kleidia(d: Mapping[str, Any], vima: float) -> list[dict[str, Any]]:
+    """Ευρήματα που δεν ξεχωρίζουν ούτε με τον κάνναβο: το GUID τους μπορεί να αλλάξει χέρια (ΠΡΟΣΟΧΗ στην αναφορά)."""
+    return [
+        {"arithmos": str(d.get("arithmos", "")), "elegxos": elegxos, "refs": list(refs), "plithos": len(theseis)}
+        for ((elegxos, refs), _), theseis in ek.omades_theseis(d.get("evrimata", []), vima).items()
+        if len(theseis) > 1
+    ]
+
+
+def palia_guids_evrimaton(d: Mapping[str, Any]) -> list[str]:
+    """Τα GUID όπως έβγαιναν παλιά (με το κείμενο)· **μόνο** για την αντιστοίχιση θεμάτων που υπάρχουν ήδη."""
+    fores: dict[str, int] = {}
+    out = []
+    for e in d.get("evrimata", []):
+        kleidi = f"pagonis-bim/meleti/{d.get('arithmos', '')}/{e['elegxos']}/{e['t']}"
+        n = fores[kleidi] = fores.get(kleidi, 0) + 1
+        out.append(_guid(kleidi, n))
+    return out
+
+
+_Taytotita = tuple[str, str, tuple[str, ...]]  # ακίνητο, έλεγχος, refs
+_Evrima = tuple[_Taytotita, str, ek.Simeio]  # ταυτότητα, κείμενο, κέντρο ``bbox``
+_PERIGRAFI = re.compile(r"Έλεγχος ([^:]+): (.*) · στοιχεία: (.*) · bbox (\[.*\])", re.DOTALL)
+
+
+def _taytotita(arithmos: str, elegxos: str, refs: Sequence[str]) -> _Taytotita:
+    # όνομα με «, » μέσα του κόβεται ίδια και από τις δύο πλευρές
+    return arithmos, elegxos, tuple(sorted(", ".join(refs).split(", ")))
+
+
+def _apo_thema(th: bcf.Thema) -> _Evrima | None:
+    """Το εύρημα από τα κείμενα που γράφει το ``themata_bcf``· ``None`` αν τα άλλαξε άνθρωπος."""
+    m = _PERIGRAFI.fullmatch(th.perigrafi.strip())
+    if m is None or " · " not in th.titlos:
+        return None
+    try:
+        bbox = [float(v) for v in json.loads(m[4])]
+    except (ValueError, TypeError):
+        return None
+    if len(bbox) not in (0, 4):
+        return None
+    return _taytotita(th.titlos.split(" · ", 1)[0], m[1], [m[3]]), ek.omalo_keimeno(m[2]), _kentro(bbox)
+
+
+def _kentro(bbox: Sequence[float] | None) -> ek.Simeio:
+    return ek.kentro(bbox) if bbox else None
+
+
+def _apo_evrima(arithmos: str, e: Mapping[str, Any]) -> _Evrima:
+    taytotita = _taytotita(arithmos, str(e["elegxos"]), [str(r) for r in e.get("refs") or []])
+    return taytotita, ek.omalo_keimeno(str(e["t"])), _kentro(e.get("bbox"))
+
+
+def allages_guid(yparxonta: Sequence[bcf.Thema], selides: Sequence[Mapping[str, Any]], vima: float) -> dict[str, Any]:
+    """Τα θέματα ενός υπάρχοντος BCF που δεν κρατούν το GUID τους στη νέα παραγωγή (κενό αν το κρατούν όλα).
+
+    ``antistoixia``: παλιό GUID → νέο GUID του ίδιου ευρήματος (μετακίνηση πέρα από ένα βήμα, ή ίδιο κείμενο).
+    ``xoris_antistoixia``: θέματα που δεν βγαίνουν πια (λύθηκαν, ή άλλαξαν ταυτότητα).
+    """
+    nea: dict[str, _Evrima] = {}
+    apo_palio: dict[str, str] = {}
+    for d in selides:
+        guids = guids_evrimaton(d, vima, yparxonta)
+        apo_palio.update(zip(palia_guids_evrimaton(d), guids, strict=True))
+        for e, g in zip(d.get("evrimata", []), guids, strict=True):
+            nea[g] = _apo_evrima(str(d.get("arithmos", "")), e)
+    prin = {t.guid: _apo_thema(t) for t in yparxonta}
+    ektos = [t for t in yparxonta if t.guid not in nea]
+    if not ektos:
+        return {}
+    zeygi = {t.guid: neo for t in ektos if (neo := apo_palio.get(t.guid)) is not None and neo not in prin}
+    piasmena = set(prin) | set(zeygi.values())
+    ypopsifia = sorted(
+        (keimeno != palio[1], ek.apostasi(palio[2], kentro), t.guid, g)  # ίδιο κείμενο πρώτα
+        for t in ektos
+        if (palio := prin[t.guid]) is not None and t.guid not in zeygi
+        for g, (taytotita, keimeno, kentro) in nea.items()
+        if taytotita == palio[0]
+    )
+    for _, _, palio_guid, neo in ypopsifia:
+        if palio_guid not in zeygi and neo not in piasmena:
+            zeygi[palio_guid] = neo
+            piasmena.add(neo)
+    return {
+        "antistoixia": [{"palio": t.guid, "neo": zeygi[t.guid]} for t in ektos if t.guid in zeygi],
+        "xoris_antistoixia": [
+            {"guid": t.guid, "titlos": t.titlos, "katastasi": t.katastasi} for t in ektos if t.guid not in zeygi
+        ],
+    }
+
+
+def themata_bcf(
+    d: Mapping[str, Any], vima: float, katastasi: str = "Open", prin: Sequence[bcf.Thema] = ()
+) -> list[bcf.NeoThema]:
+    """Κάθε εύρημα της σελίδας ως νέο θέμα BCF (για ``entoles_koina.bcf.grapse``)· GUID: ``guids_evrimaton``."""
     kodikos = str(d.get("arithmos", ""))
     guids = {
         str(a.get("n") or a.get("code")): str(a.get("global_id")) for a in d.get("anoigmata", []) if a.get("global_id")
     }
     out = []
-    fores: dict[str, int] = {}
-    for e in d.get("evrimata", []):
-        # ίδιο κείμενο σε δύο ευρήματα (π.χ. δύο ίδια ζεύγη επίπλων) → αύξων αριθμός: μοναδικό και σταθερό GUID
-        kleidi = f"pagonis-bim/meleti/{kodikos}/{e['elegxos']}/{e['t']}"
-        n = fores[kleidi] = fores.get(kleidi, 0) + 1
-        guid = str(uuid.uuid5(uuid.NAMESPACE_URL, kleidi if n == 1 else f"{kleidi}#{n}"))
+    for e, guid in zip(d.get("evrimata", []), guids_evrimaton(d, vima, prin), strict=True):
         perigrafi = f"Έλεγχος {e['elegxos']}: {e['t']} · στοιχεία: {', '.join(e['refs'])} · bbox {e['bbox']}"
         out.append(
             bcf.NeoThema(

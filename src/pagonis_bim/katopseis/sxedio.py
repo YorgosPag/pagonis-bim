@@ -392,7 +392,8 @@ def _xoroi(k: Katopsi, xoroi: list[Xoros], z: float) -> Any:
     return enosi(apot)
 
 
-def _einai_skala(st: Stoixeio, meri_skalas: tuple[str, ...]) -> bool:
+def einai_skala(st: Stoixeio, meri_skalas: tuple[str, ...] = ANTIKEIMENA_MERON_SKALAS) -> bool:
+    """Σκάλα / ράμπα, ή κορυφαίο IfcBuildingElementPart με ObjectType από τα `meri_skalas`."""
     if st.klasi in KLASEIS_SKALAS:
         return True
     return st.klasi == "IfcBuildingElementPart" and st.antikeimeno in meri_skalas
@@ -420,7 +421,7 @@ def katopsi(
             _porta(k, st, xoroi)
         elif st.klasi == "IfcWindow" and _ypsos_ok(st, z + 0.2, z_epomenou - 0.05):
             _parathyro(k, st, toixoi, z, pano=st.zmin >= h)
-        elif _einai_skala(st, meri_skalas) and _ypsos_ok(st, z + 0.05, z_epomenou):
+        elif einai_skala(st, meri_skalas) and _ypsos_ok(st, z + 0.05, z_epomenou):
             _skala(k, st, z, z_epomenou)
         elif st.klasi in LOIPA and _ypsos_ok(st, z - 0.05, z_epomenou):
             _loipa(k, st, z, z_epomenou)

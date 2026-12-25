@@ -256,6 +256,13 @@ def test_meri_skalas_xoris_gonea(tmp_path: Path) -> None:
     k2 = sx.katopsi(mt, 0, meri_skalas=("ΑΛΛΟ", "ΣΚΑΛΙ"))
     assert k2.plithos["skales"] == 2
     assert sx.katopsi(mt, 0, meri_skalas=()).plithos.get("skales", 0) == 0
+    # αναφορά: η τιμή της παραμέτρου γράφεται και τα σκαλιά δεν μετριούνται στα «δεν σχεδιάστηκαν»
+    an = exagage(ifc, tmp_path / "a", montelo=mt).anafora
+    assert an["meri_skalas"] == ["ΣΚΑΛΙ"]
+    assert an["den_sxediastikan"] == {"IfcBuildingElementPart": 1}
+    an2 = exagage(ifc, tmp_path / "b", montelo=mt, meri_skalas=()).anafora
+    assert an2["meri_skalas"] == []
+    assert an2["den_sxediastikan"] == {"IfcBuildingElementPart": 2}
 
 
 def test_kanones_exodou(tmp_path: Path, exodos: tuple[Path, Path, Any]) -> None:

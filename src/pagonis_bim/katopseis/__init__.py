@@ -183,13 +183,18 @@ def exagage(
     sxediastikan = set(sxedio.LOIPA) | {"IfcDoor", "IfcWindow", "IfcSlab", *sxedio.KLASEIS_SKALAS}
     paraleipsi: dict[str, int] = {}
     for st in m.stoixeia:
-        if st.klasi in sxediastikan or any(st.klasi.startswith(c) for c in sxedio.KLASEIS_TOIXON):
+        if (
+            st.klasi in sxediastikan
+            or any(st.klasi.startswith(c) for c in sxedio.KLASEIS_TOIXON)
+            or sxedio.einai_skala(st, meri_skalas)
+        ):
             continue
         paraleipsi[st.klasi] = paraleipsi.get(st.klasi, 0) + 1
     anafora: dict[str, Any] = {
         "ekdosi": EKDOSI,
         "ifc": {"arxeio": ifc.name, "sha256": m.sha256},
         "ypsi_tomis_apo_stathmi": list(ypsi),
+        "meri_skalas": list(meri_skalas),
         "orofoi": orofoi_anaf,
         "den_sxediastikan": dict(sorted(paraleipsi.items())),
         "xoris_geometria": m.xoris_geometria,

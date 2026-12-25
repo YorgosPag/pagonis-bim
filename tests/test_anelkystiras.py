@@ -224,12 +224,29 @@ def test_pit_min_prosoxi(pit: float | None, evrima: bool) -> None:
     assert prosoxi(_freatio(pit_mm=pit), None, None) == []
 
 
+def _staseis(*orofoi: str) -> list[Stasi]:
+    return [Stasi(o, 0.0, "Π", 1000.0) for o in orofoi]
+
+
 @pytest.mark.parametrize(("d", "evrima"), [(1600.0, False), (1599.9, True)])
 def test_anoxi_D_orio(d: float, evrima: bool) -> None:
     """Ακριβώς 50 mm είναι μέσα στην ανοχή· ένα δέκατο παραπάνω βγάζει εύρημα, με το δέκατο στο μήνυμα."""
-    ev = prosoxi(_freatio(D_ana_stasi_mm=[1650.0, d]), None, 50.0)
+    ev = prosoxi(_freatio(staseis=_staseis("00", "01"), D_ana_stasi_mm=[1650.0, d]), None, 50.0)
     assert len(ev) == int(evrima)
     assert not evrima or "50.1 mm" in ev[0]
+
+
+def test_anoxi_D_orio_xoris_sfalma_dekadikon() -> None:
+    """Διαφορά ίση με την ανοχή στο δέκατο: η αφαίρεση δίνει 50,1000…01 και δεν πρέπει να βγάλει εύρημα."""
+    assert 1600.2 - 1550.1 > 50.1
+    fr = _freatio(staseis=_staseis("00", "01"), D_ana_stasi_mm=[1600.2, 1550.1])
+    assert prosoxi(fr, None, 50.1) == []
+
+
+def test_D_kai_staseis_idio_plithos() -> None:
+    """Λίστα D που δεν αντιστοιχεί στις στάσεις είναι σφάλμα, όχι στάση που χάνεται σιωπηλά."""
+    with pytest.raises(ValueError, match="zip"):
+        prosoxi(_freatio(staseis=_staseis("00", "01"), D_ana_stasi_mm=[1600.0]), None, 50.0)
 
 
 def test_ametrito_D_se_stasi_grafetai(tmp_path: Path) -> None:
@@ -240,7 +257,7 @@ def test_ametrito_D_se_stasi_grafetai(tmp_path: Path) -> None:
     assert "δεν μετρήθηκε στη στάση 02" in ev
     assert prosoxi(fr, None, None) == []
     # οι μετρημένες στάσεις συγκρίνονται κανονικά· καμία μετρημένη ⇒ μόνο το «δεν μετρήθηκε»
-    tris = [Stasi(o, 0.0, "Π", 1000.0) for o in ("00", "01", "02")]
+    tris = _staseis("00", "01", "02")
     ev = prosoxi(_freatio(staseis=tris, D_ana_stasi_mm=[1650.0, None, 1500.0]), None, 50.0)
     assert len(ev) == 2 and "στάση 01" in ev[0] and "150.0 mm" in ev[1]
     ev = prosoxi(_freatio(staseis=tris, D_ana_stasi_mm=[None] * 3), None, 50.0)
@@ -280,6 +297,7 @@ def _freatio(**kw: Any) -> Freatio:
         headroom_stoixeio="Π",
         apolixi_mm=3800.0,
         orofos_apolixis="RF",
+        D_ana_stasi_mm=[1600.0],
     )
     b.update(kw)
     return Freatio(**b)

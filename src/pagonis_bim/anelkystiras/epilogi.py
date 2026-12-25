@@ -64,7 +64,7 @@ def prosoxi(fr: Freatio, pit_min_mm: float | None, anoxi_D_mm: float | None) -> 
         ev.append(f"προσοχή: pit {fr.pit_mm:.0f} mm κάτω από το ελάχιστο {pit_min_mm:.0f} mm (pit_min_mm)")
     if anoxi_D_mm is not None:
         metrimena = [d for d in fr.D_ana_stasi_mm if d is not None]
-        ametrites = [s.orofos for s, d in zip(fr.staseis, fr.D_ana_stasi_mm, strict=False) if d is None]
+        ametrites = [s.orofos for s, d in zip(fr.staseis, fr.D_ana_stasi_mm, strict=True) if d is None]
         if ametrites:
             ev.append(
                 f"προσοχή: το D δεν μετρήθηκε στη στάση {', '.join(ametrites)}:"

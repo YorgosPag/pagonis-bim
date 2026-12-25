@@ -324,34 +324,54 @@ def _sha256(x: object) -> str:
     return hashlib.sha256(_se_bytes(x)).hexdigest()
 
 
-def _protypa(times: Iterable[str]) -> list[list[str]]:
-    return [str(t).split(".") for t in times]
+def _protypa(times: object, onoma: str) -> list[list[str]]:
+    """Λίστα προτύπων· σκέτο κείμενο θα διαβαζόταν ανά χαρακτήρα και το «*» θα έπιανε κάθε πεδίο."""
+    if not isinstance(times, list) or not all(isinstance(t, str) and t for t in times):
+        raise ValueError(f"το {onoma} πρέπει να είναι λίστα από μη κενά κείμενα: {times!r}")
+    return [t.split(".") for t in times]
+
+
+def _mi_arnitikos(x: object, onoma: str) -> float:
+    if isinstance(x, int | float) and not isinstance(x, bool):
+        try:
+            v = float(x)
+        except OverflowError:  # ακέραιος πέρα από το εύρος του float
+            v = math.inf
+        if math.isfinite(v) and v >= 0:
+            return v
+    raise ValueError(f"{onoma}: πρέπει να είναι αριθμός, πεπερασμένος και ≥ 0: {x!r}")
+
+
+def _ana_eidos(k: str, pro: Mapping[str, Any], times: object) -> dict[str, Any]:
+    """Μερική αλλαγή: ό,τι λείπει μένει στην προεπιλογή."""
+    if not isinstance(times, Mapping):
+        raise ValueError(f"το {k} πρέπει να είναι αντικείμενο ανά είδος πεδίου: {times!r}")
+    agnosta = sorted(str(e) for e in times if e not in pro)
+    if agnosta:
+        raise ValueError(f"άγνωστο είδος πεδίου στο {k}: {', '.join(agnosta)}")
+    return {**pro, **times}
 
 
 def _sygkritis(par: Mapping[str, Any]) -> _Sygkritis:
     """Ο συγκριτής με τις προεπιλογές του πακέτου και, από πάνω, όσα κλειδιά `sygkrisi_*` δίνει το `par`."""
     pro = _proepiloges()
+    agnosta = sorted(k for k in par if isinstance(k, str) and k.startswith("sygkrisi_") and k not in pro)
+    if agnosta:
+        raise ValueError(f"άγνωστη παράμετρος σύγκρισης: {', '.join(agnosta)}")
     times: dict[str, Any] = {k: par.get(k, v) for k, v in pro.items()}
-    for k in ("sygkrisi_anoxes", "sygkrisi_pedia"):  # μερική αλλαγή: ό,τι λείπει μένει στην προεπιλογή
-        agnosta = set(times[k]) - set(pro[k])
-        if agnosta:
-            raise ValueError(f"άγνωστο είδος πεδίου στο {k}: {', '.join(sorted(agnosta))}")
-        times[k] = {**pro[k], **times[k]}
-    anoxes = {k: float(v) for k, v in times["sygkrisi_anoxes"].items()}
-    for k, v in anoxes.items():
-        if not math.isfinite(v) or v < 0:
-            raise ValueError(f"η ανοχή πρέπει να είναι πεπερασμένη και ≥ 0: {k} = {v}")
-    apostasi = float(times["sygkrisi_apostasi_thesis_cm"])
-    if not math.isfinite(apostasi) or apostasi < 0:
-        raise ValueError(f"η απόσταση ταιριάσματος πρέπει να είναι πεπερασμένη και ≥ 0: {apostasi}")
-    pedia = {k: _protypa(v) for k, v in times["sygkrisi_pedia"].items()}
-    return _Sygkritis(anoxes, pedia, _protypa(times["sygkrisi_polygona"]), apostasi)
+    anoxes, pedia = (_ana_eidos(k, pro[k], times[k]) for k in ("sygkrisi_anoxes", "sygkrisi_pedia"))
+    return _Sygkritis(
+        {k: _mi_arnitikos(v, f"ανοχή {k}") for k, v in anoxes.items()},
+        {k: _protypa(v, f"sygkrisi_pedia.{k}") for k, v in pedia.items()},
+        _protypa(times["sygkrisi_polygona"], "sygkrisi_polygona"),
+        _mi_arnitikos(times["sygkrisi_apostasi_thesis_cm"], "απόσταση ταιριάσματος"),
+    )
 
 
 def sygkrise(xeiropoiito: object, paragomeno: object, par: Mapping[str, Any] | None = None) -> Anafora:
     """Συγκρίνει δύο αρχεία μελέτης (ήδη φορτωμένα) και επιστρέφει επικυρωμένη αναφορά διαφορών.
 
-    `par`: παράμετροι μελέτης (ΠΑΡ-01)· διαβάζονται μόνο τα κλειδιά `sygkrisi_*`.
+    `par`: παράμετροι μελέτης (ΠΑΡ-01)· διαβάζονται μόνο τα κλειδιά `sygkrisi_*`, και άγνωστο ή άκυρο δίνει ValueError.
     """
     sygkritis = _sygkritis(par or {})
     idia = sygkritis.sygkrine(xeiropoiito, paragomeno, _RIZA)

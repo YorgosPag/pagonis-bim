@@ -123,10 +123,10 @@ def test_exwstis_eksoteriki_monada() -> None:
     d["balc"] = [0, -170, 600, -20]
     ap = sm.symvola(d)
     ext = [s for s in ap.symvola if s["t"] == "acext"]
-    assert len(ext) == 1 and ext[0]["x1"] - ext[0]["x0"] == pytest.approx(65.8, abs=0.11)
-    assert ext[0]["z1"] - ext[0]["z0"] == pytest.approx(27.5, abs=0.11)
-    assert ext[0]["z1"] == -35 and ext[0]["y"] == 30  # αέρας πίσω και κάτω από τη μονάδα
-    assert ext[0]["zone"] == [ext[0]["x0"], -92.5, ext[0]["x1"], -62.5]
+    assert len(ext) == 1 and ext[0]["x1"] - ext[0]["x0"] == pytest.approx(85.2, abs=0.11)
+    assert ext[0]["z1"] - ext[0]["z0"] == pytest.approx(35, abs=0.11)
+    assert ext[0]["z1"] == -35 and ext[0]["y"] == [30, pytest.approx(85.2)]  # αέρας πίσω και κάτω από τη μονάδα
+    assert ext[0]["zone"] == [ext[0]["x0"], -100, ext[0]["x1"], -70]
     # μία γραμμή ανά εσωτερική: ορθογώνια απόσταση στην κάτοψη + υψομετρική διαφορά ως τα 2,40
     m = ((ext[0]["x0"] + ext[0]["x1"]) / 2, -35)
     ac = [s for s in ap.symvola if s["t"] == "ac"]
@@ -134,9 +134,21 @@ def test_exwstis_eksoteriki_monada() -> None:
         [(abs(m[0] - (s["x0"] + s["x1"]) / 2) + abs(m[1] - (s["z0"] + s["z1"]) / 2)) / 100 + 2.1 for s in ac],
         abs=0.06,
     )
-    # μόνη παρατήρηση: δύο εσωτερικές σε μοντέλο που δέχεται μία
-    paratiriseis = [r[1] for r in ap.res if "εξωτερική μονάδα" in r[1]]
-    assert len(ac) == 2 and len(paratiriseis) == 1 and "δέχεται 1 εσωτερική" in paratiriseis[0]
+    # δύο εσωτερικές: multi-split, χωρίς παρατήρηση
+    assert len(ac) == 2 and not [r[1] for r in ap.res if "εξωτερική μονάδα" in r[1]]
+
+
+def test_eksoteriki_monada_mia_eswteriki() -> None:
+    """Μία εσωτερική: ζεύγος split, γιατί το multi-split θέλει τουλάχιστον δύο."""
+    d = _me_epipla(_diamerisma())
+    d["epipla"] = [e for e in d["epipla"] if not e["n"].startswith("ΚΡΕΒΑΤΙ")]
+    ap = sm.symvola(d | {"balc": [0, -170, 600, -20], "walls": [{"p": [[0, -20], [600, -20], [600, 0], [0, 0]]}]})
+    ext = [s for s in ap.symvola if s["t"] == "acext"]
+    assert len([s for s in ap.symvola if s["t"] == "ac"]) == 1 and len(ext) == 1
+    assert ext[0]["x1"] - ext[0]["x0"] == pytest.approx(65.8, abs=0.11)
+    assert ext[0]["z1"] - ext[0]["z0"] == pytest.approx(27.5, abs=0.11)
+    assert ext[0]["y"] == [30, 85]
+    assert len(ext[0]["grammes_m"]) == 1
 
 
 @pytest.mark.parametrize(
@@ -162,13 +174,18 @@ def test_eksoteriki_monada_xwris_thesi(balc: list[int], walls: list[dict[str, An
         ("megisto_mhkos_grammhs_m", 1, "πάνω από το όριο 1 m"),
         ("elaxisto_mhkos_grammhs_m", 50, "κάτω από το ελάχιστο 50 m"),
         ("megisth_ypsometriki_grammhs_m", 2, "υψομετρική διαφορά είναι 2.1 m"),
-        ("eswterikes_ana_ekswterikh", 1, "δέχεται 1 εσωτερική, το ακίνητο έχει 2"),
+        ("megisto_mhkos_grammhs_multi_m", 1, "πάνω από το όριο 1 m"),
+        ("elaxisto_mhkos_grammhs_multi_m", 50, "κάτω από το ελάχιστο 50 m"),
+        ("megisth_ypsometriki_grammhs_multi_m", 2, "υψομετρική διαφορά είναι 2.1 m"),
+        ("megisto_synoliko_mhkos_grammwn_multi_m", 1, "πάνω από το όριο 1 m"),
+        ("eswterikes_ana_ekswterikh_multi", 1, "δέχεται ως 1 εσωτερικές, το ακίνητο έχει 2"),
     ],
 )
 def test_eksoteriki_monada_oria_grammis(tmp_path: Path, orio: str, timi: float, keimeno: str) -> None:
     """Το σύμβολο μένει και γράφεται μία γραμμή ΠΡΟΣΟΧΗ για το όριο που παραβιάζεται."""
     f = tmp_path / "kan.json"
-    oria = {"eswterikes_ana_ekswterikh": 2, orio: timi}
+    # δύο εσωτερικές: με όριο 2 στο ζεύγος ελέγχονται οι παράμετροί του, με 1 του multi-split
+    oria = {"eswterikes_ana_ekswterikh": 1 if "_multi" in orio else 2, orio: timi}
     kan = {"hm": {"kanones_thesis": {k: {"timi": v, "pigi": "δοκιμή"} for k, v in oria.items()}}}
     f.write_text(json.dumps(kan, ensure_ascii=False), "utf-8")
     walls = [{"p": [[0, -20], [600, -20], [600, 0], [0, 0]]}]

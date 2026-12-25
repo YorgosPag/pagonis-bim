@@ -100,6 +100,10 @@ from .tomi import apo_arxeio as tomi_apo_arxeio
 from .tomi import apo_parametrous as tomi_apo_parametrous
 from .tomi import grapse as tomi_grapse
 from .tomi import tome as tomi_tome
+from .tomi.etiketes_koufomaton import APOSTASI_MM as ETIKETA_APOSTASI_MM
+from .tomi.etiketes_koufomaton import THESEIS as ETIKETA_THESEIS
+from .tomi.etiketes_koufomaton import YPSOS_MM as ETIKETA_YPSOS_MM
+from .tomi.etiketes_koufomaton import Parametroi as ParametroiEtiketon
 from .ydrorroes import diorthosi as ydrorroes_diorthosi
 from .ydrorroes.elegxos import ARXEIO as YDR_ARXEIO
 from .ydrorroes.elegxos import elegxos as ydrorroes_elegxos
@@ -590,7 +594,8 @@ def _tomi(a: argparse.Namespace) -> int:
                 raise ValueError("δώσε ορισμό τομής (.json) και φάκελο εξόδου, ή --axonas … και φάκελο εξόδου")
             orismos, pigi = tomi_apo_arxeio(Path(a.ipoloipa[0]), a.klimaka)
             exodos = a.ipoloipa[1]
-        apotelesma = tomi_tome(Path(a.ifc), orismos, pigi, a.anatheorisi)
+        etiketes = ParametroiEtiketon(a.etiketa_thesi, a.etiketa_apostasi, a.etiketa_ypsos)
+        apotelesma = tomi_tome(Path(a.ifc), orismos, pigi, a.anatheorisi, etiketes=etiketes)
         grammena = tomi_grapse(apotelesma, Path(exodos))
     except (OSError, ValueError) as e:  # λείπει IFC / ορισμός, χαλασμένα αρχεία, έξοδος σε public
         print(f"✗ tomi: {e}", file=sys.stderr)
@@ -834,6 +839,24 @@ def kataskevi_parser() -> argparse.ArgumentParser:
     t.add_argument("--onoma", default="A-A", help="όνομα τομής (προεπιλογή A-A)")
     t.add_argument("--klimaka", type=int, help="παρονομαστής κλίμακας (προεπιλογή 100)")
     t.add_argument("--anatheorisi", default="P01", help="αναθεώρηση P01 … P99 (κατάσταση S0, ISO 19650)")
+    t.add_argument(
+        "--etiketa-thesi",
+        choices=ETIKETA_THESEIS,
+        default=ETIKETA_THESEIS[0],
+        help="θέση ετικέτας κουφώματος ως προς την τομή του (προεπιλογή pano)",
+    )
+    t.add_argument(
+        "--etiketa-apostasi",
+        type=float,
+        default=ETIKETA_APOSTASI_MM,
+        help=f"απόσταση ετικέτας από το κούφωμα, mm στο χαρτί (προεπιλογή {ETIKETA_APOSTASI_MM})",
+    )
+    t.add_argument(
+        "--etiketa-ypsos",
+        type=float,
+        default=ETIKETA_YPSOS_MM,
+        help=f"ύψος κειμένου ετικέτας, mm στο χαρτί (προεπιλογή {ETIKETA_YPSOS_MM})",
+    )
     t.set_defaults(synartisi=_tomi)
     gk = sub.add_parser("glb-klasi", help="κλάση IFC, τύπος και γονέας στα features των GLB της σελίδας (ΚΛΑΣΗ-01)")
     gk.add_argument("glb", help="φάκελος με τα montelo_3d_*.glb (δεν αλλάζει)")

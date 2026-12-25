@@ -143,8 +143,7 @@ def _dxf_bytes(z: Zichnos) -> bytes:
     seira = []
     for layer, _guid, p, _eidos in z.gemismata:
         h = msp.add_hatch(dxfattribs={"layer": layer})
-        h.dxf.color = const.BYLAYER
-        h.set_solid_fill()
+        h.set_solid_fill(color=const.BYLAYER)  # το προεπιλεγμένο χρώμα 7 θα έσπαγε το ByLayer (ΤΟΜ-02.4, E02)
         for i, koryfes in enumerate(_koryfes(p)):
             h.paths.add_polyline_path(
                 koryfes, is_closed=True, flags=const.BOUNDARY_PATH_EXTERNAL if i == 0 else const.BOUNDARY_PATH_DEFAULT

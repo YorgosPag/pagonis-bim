@@ -13,6 +13,7 @@ import ifcopenshell.api.project
 import ifcopenshell.api.root
 import ifcopenshell.api.spatial
 import ifcopenshell.api.unit
+import ifcopenshell.guid
 import numpy as np
 import pytest
 
@@ -121,6 +122,30 @@ def test_diastoli_pvc(tmp_path: Path) -> None:
     assert x["kodikos"] == "DIK-DIASTOLI" and x["orofos"] == "06"
     _pvc(eis, moufa="Μούφα διαστολής DN110")
     assert elegxos(eis).dedomena["euremata"] == []
+
+
+def test_diastoli_me_anafora_orofou(tmp_path: Path) -> None:
+    """#519: η μούφα διαστολής μετρά στον όροφο όπου περιέχεται ΚΑΙ σε όσους την αναφέρουν."""
+    eis = ftiaxe(tmp_path, {"Ydr_V": [KATAKORYFO]}, sxares={})
+    _pvc(eis, moufa="Μούφα διαστολής DN110")
+    f = ifcopenshell.open(str(eis))
+    (_o06,) = f.by_type("IfcBuildingStorey")
+    o07 = ifcopenshell.api.root.create_entity(f, ifc_class="IfcBuildingStorey", name="07")
+    o07.GlobalId = ifcopenshell.guid.compress(hashlib.md5(b"07").hexdigest())
+    (moufa,) = [x for x in f.by_type("IfcPipeFitting") if "διαστολ" in (x.Name or "")]
+    ifcopenshell.api.spatial.assign_container(f, products=[moufa], relating_structure=o07)
+    f.write(str(eis))
+    (x,) = elegxos(eis).dedomena["euremata"]
+    assert x["kodikos"] == "DIK-DIASTOLI" and x["orofos"] == "06"
+    f = ifcopenshell.open(str(eis))
+    (moufa,) = [x for x in f.by_type("IfcPipeFitting") if "διαστολ" in (x.Name or "")]
+    ifcopenshell.api.spatial.reference_structure(
+        f, products=[moufa], relating_structure=next(o for o in f.by_type("IfcBuildingStorey") if o.Name == "06")
+    )
+    f.write(str(eis))
+    a = elegxos(eis)
+    assert a.dedomena["euremata"] == []
+    assert "IfcRelReferencedInSpatialStructure" in a.dedomena["parametroi"]["pigi_diastolis"]
 
 
 def test_xiliosta(tmp_path: Path) -> None:

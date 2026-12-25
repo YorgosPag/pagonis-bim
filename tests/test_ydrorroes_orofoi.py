@@ -200,6 +200,33 @@ def test_epanaliptiko(tmp_path: Path) -> None:
     assert c.read_bytes() == a.read_bytes()
 
 
+def test_palia_anafora_fevgei(tmp_path: Path) -> None:
+    """Παλιά αναφορά σε όροφο που το στοιχείο δεν διασχίζει πια φεύγει (#531)· αναφορά σε μη όροφο μένει· η επανεκτέλεση
+    δεν αλλάζει τίποτα."""
+    f = ifcopenshell.open(str(ftiaxe(tmp_path)))
+    orofoi = {o.Name: o for o in f.by_type("IfcBuildingStorey")}
+    (ktirio,) = f.by_type("IfcBuilding")
+    (s_isogeio,) = [x for x in f.by_type("IfcElement") if x.Name == "S_isogeio"]
+    (s_diasxizei,) = [x for x in f.by_type("IfcElement") if x.Name == "S_diasxizei"]
+    ifcopenshell.api.spatial.reference_structure(f, products=[s_isogeio], relating_structure=orofoi["02"])
+    ifcopenshell.api.spatial.reference_structure(f, products=[s_isogeio], relating_structure=ktirio)
+    ifcopenshell.api.spatial.reference_structure(f, products=[s_diasxizei], relating_structure=orofoi["-1"])
+    for i, r in enumerate(f.by_type("IfcRelReferencedInSpatialStructure")):
+        r.GlobalId = ifcopenshell.guid.compress(hashlib.md5(f"anafora{i}".encode()).hexdigest())
+    eis = tmp_path / "palia.ifc"
+    f.write(str(eis))
+    a, b = tmp_path / "a" / "x.ifc", tmp_path / "b" / "x.ifc"
+    ap = orofoi_solinon(eis, a)
+    g = ifcopenshell.open(str(a))
+    assert (_xoros(g, "S_isogeio"), _anafores(g, "S_isogeio")) == ("00", ["K"])
+    assert (_xoros(g, "S_diasxizei"), _anafores(g, "S_diasxizei")) == ("01", ["00"])
+    afair = {x["onoma"]: x["afairethikan"] for x in ap["allages"]}
+    assert afair["S_isogeio"] == ["02"] and afair["S_diasxizei"] == ["-1"]
+    assert all(v == [] for k, v in afair.items() if k not in {"S_isogeio", "S_diasxizei"})
+    ap2 = orofoi_solinon(a, b)
+    assert ap2["allages"] == [] and a.read_bytes() == b.read_bytes()
+
+
 def test_ektos_orofou(tmp_path: Path) -> None:
     ap = orofoi_solinon(ftiaxe(tmp_path, toixos=True), tmp_path / "ek" / "nea.ifc")
     s = ap["synolo"]

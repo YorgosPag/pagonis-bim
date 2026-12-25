@@ -20,12 +20,14 @@ from . import geometria as geo
 from .ekdosi import Zichnos, _ypsos_keimenou
 
 LAYER_KANAVOU = "A-GRID"
+LAYER_KYKLOU = "A-GRID-IDEN"  # κύκλοι και ετικέτες (συνεχείς)· οι άξονες στο A-GRID είναι μακριά παύλα – τελεία
 
 # Προεπιλογές (mm στο χαρτί)· ΠΑΡ-01. Η μορφή (γραμμή + κύκλος με ετικέτα) είναι της πρακτικής των εφαρμογών BIM·
 # οι ακριβείς αριθμοί είναι «χωρίς πηγή».
 EKTASI_KATO_MM = 5.0  # η γραμμή κατεβαίνει κάτω από το χαμηλότερο σημείο του σχεδίου
 EKTASI_PANO_MM = 6.0  # και ανεβαίνει πάνω από το υψηλότερο, ως τον κύκλο
 AKTINA_KYKLOU_MM = 4.0
+ANOCHI_TAYTOTITAS_M = 0.001  # ίδια ετικέτα και θέση ως 1 χιλ. = ίδιος άξονας (ένας IfcGrid ανά όροφο)
 PLITHOS_SIMEION_KYKLOU = 32
 _AKRIVEIA = 6
 
@@ -58,6 +60,8 @@ def tomes_kanavou(
     location: tuple[float, float, float],
     n: tuple[float, float, float],
     oria: tuple[float, float] | None,
+    *,
+    anochi_m: float = ANOCHI_TAYTOTITAS_M,
 ) -> list[tuple[str, float]]:
     """(ετικέτα, x στη σελίδα) για κάθε άξονα που διασταυρώνει το επίπεδο της τομής, με σειρά x."""
     r = geo.dexia(n)
@@ -73,7 +77,16 @@ def tomes_kanavou(
         if oria is not None and not oria[0] <= x <= oria[1]:
             continue
         apo.append((etiketa, x))
-    return sorted(apo, key=lambda t: (t[1], t[0]))
+    monadikoi: list[tuple[str, float]] = []
+    for etiketa, x in sorted(apo, key=lambda t: (t[1], t[0])):
+        if not any(e == etiketa and abs(x - x2) <= anochi_m for e, x2 in monadikoi):
+            monadikoi.append((etiketa, x))
+    return monadikoi
+
+
+def etiketes_se_diafores_theseis(tomes: list[tuple[str, float]]) -> list[str]:
+    """Ετικέτες που εμφανίζονται σε περισσότερες από μία θέσεις (αντίφαση στο IFC), με σειρά."""
+    return sorted({e for e, _ in tomes if sum(1 for e2, _ in tomes if e2 == e) > 1})
 
 
 def sxediase(
@@ -100,7 +113,7 @@ def sxediase(
             )
             for i in range(PLITHOS_SIMEION_KYKLOU + 1)
         ]
-        z.akmes.append((LAYER_KANAVOU, LineString(kyklos)))
+        z.akmes.append((LAYER_KYKLOU, LineString(kyklos)))
         z.keimena.append(
-            (LAYER_KANAVOU, round(x - 0.3 * ypsos * len(etiketa), 6), round(kentro[1] - 0.5 * ypsos, 6), etiketa)
+            (LAYER_KYKLOU, round(x - 0.3 * ypsos * len(etiketa), 6), round(kentro[1] - 0.5 * ypsos, 6), etiketa)
         )

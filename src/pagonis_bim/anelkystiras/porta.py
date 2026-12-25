@@ -55,21 +55,20 @@ from .. import arthrosi_koina as ak
 from ..dedomena3d.stathmes import orofos_tou
 from ..glb_arthroseis.arthroseis import moires_ana_monada
 from ..ifc_koina import guid_apo
-from .freatio import EMPODIA, Skini, _onoma, _pleura
+from ..plegma import plegmata
+from .freatio import EMPODIA, PSET_PORTAS, TRIGONA_KOUTIOU, Skini, _onoma, _pleura, xoris_geometria
 
-PSET = "PAG_PortaAnelkystira"
+PSET = PSET_PORTAS
 PSET_FYLLOU = "Pset_DoorPanelProperties"
 PROTHEMA_FYLLOU = "ΑΝΟΙΓΟΜΕΝΟ_ΦΥΛΛΟ_ΑΝΕΛΚΥΣΤΗΡΑ"  # ταιριάζει στο FYLLO του glb-arthroseis
 PROTHEMA_THALAMOU = "Θάλαμος · πόρτα"  # η πόρτα του θαλάμου της anelkystiras-thalamos
+PROTHEMA_MERON_THALAMOU = "Θάλαμος"  # όλα τα μέρη του θαλάμου της anelkystiras-thalamos (για τον έλεγχο βάθους)
 TYPOI: dict[str, tuple[int, ...]] = {"tileskopiki": (2, 3), "kentriki": (2, 4), "anoigomeni": (1,)}
 ONOMATA_TYPON = {"tileskopiki": "ΤΗΛΕΣΚΟΠΙΚΗ", "kentriki": "ΚΕΝΤΡΙΚΟΥ ΑΝΟΙΓΜΑΤΟΣ", "anoigomeni": "ΑΝΟΙΓΟΜΕΝΗ"}
 FORES = {"aristera": -1, "dexia": +1}
 EPSILON_MM = 1.0
 _NS = uuid.UUID("5b0e7c3a-2f61-4d8e-9a47-1c6d0b3e8508")  # ΑΝΕΛ-ΠΟΡΤΑ-01: χώρος ονομάτων για τα GlobalId
-_TRIGONA = (
-    (0, 2, 1), (0, 3, 2), (4, 5, 6), (4, 6, 7), (0, 1, 5), (0, 5, 4),
-    (1, 2, 6), (1, 6, 5), (2, 3, 7), (2, 7, 6), (3, 0, 4), (3, 4, 7),
-)  # fmt: skip
+_TRIGONA = TRIGONA_KOUTIOU
 
 
 @dataclass(frozen=True)
@@ -485,7 +484,26 @@ def _palia_fylla(porta: Any) -> list[Any]:
 class Apotelesma:
     staseis: list[dict[str, Any]] = field(default_factory=list)
     evrimata: list[str] = field(default_factory=list)
+    simeioseis: list[str] = field(default_factory=list)
     leipei_xoros: bool = False
+
+
+def koryfes_thalamou(f: Any) -> NDArray[np.float64] | None:
+    """Οι κορυφές (mm κόσμου) των μερών του θαλάμου (``PROTHEMA_MERON_THALAMOU``, από την anelkystiras-thalamos)·
+    None αν το IFC δεν έχει θάλαμο με γεωμετρία."""
+    meri = [
+        e
+        for t in ("IfcDoor", "IfcBuildingElementProxy")
+        for e in f.by_type(t)
+        if str(e.Name or "").startswith(PROTHEMA_MERON_THALAMOU)
+    ]
+    v = [x * 1000.0 for _k, (x, _t) in sorted(plegmata(f, meri).items())] if meri else []
+    return np.concatenate(v) if v else None
+
+
+def apostasi_thalamou(pl: Plaisio, koryfes: NDArray[np.float64]) -> float:
+    """Απόσταση (mm) από την παρειά του τοίχου της θύρας ως το πλησιέστερο σημείο του θαλάμου, κάθετα στον τοίχο."""
+    return round(float(((koryfes - np.asarray(pl.arxi)) @ np.asarray(pl.v)).min()), 1)
 
 
 def grapse_portes(
@@ -502,6 +520,9 @@ def grapse_portes(
     g_mon = moires_ana_monada(f)
     ctx = _plaisio_body(f)
     res = Apotelesma()
+    thalamos = koryfes_thalamou(f)
+    if thalamos is None:
+        res.simeioseis.append("βάθος των φύλλων ως τον θάλαμο: δεν ελέγχθηκε (κανένας θάλαμος στο IFC)")
     for st, ep, eksairesi in staseis:
         porta = f.by_guid(st.globalid)
         A = float(anoigma_mm) if anoigma_mm is not None else st.anoigma_mm
@@ -514,6 +535,16 @@ def grapse_portes(
                 + (", ".join(r["epilogi"] for r in pinakas(A, st.xoros, d) if r["xora"]) or "κανένας τύπος")
             )
         res.leipei_xoros |= bool(el)
+        # βάθος των φύλλων μέσα στο φρεάτιο: ως τον θάλαμο, όταν υπάρχει στο IFC
+        vathos: dict[str, float | None] = {"thelei": round(apaitoumenos(A, ep, d)["vathos"], 1), "ews_thalamo": None}
+        if thalamos is not None:
+            vathos["ews_thalamo"] = apostasi_thalamou(st.plaisio, thalamos)
+            if vathos["thelei"] > vathos["ews_thalamo"] + 1e-6:  # type: ignore[operator]
+                res.evrimata.append(
+                    f"{st.orofos} ({st.porta}): {ep.keimeno()} — τα φύλλα θέλουν βάθος {vathos['thelei']:.0f} mm, "
+                    f"ως τον θάλαμο υπάρχουν {vathos['ews_thalamo']:.0f} mm"
+                )
+                res.leipei_xoros = True
         # η παλιά γεωμετρία της πόρτας και τα φύλλα προηγούμενης εκτέλεσης φεύγουν (τα νέα φύλλα θα ήταν μέσα τους)
         for e in _palia_fylla(porta):
             ifcopenshell.api.root.remove_product(f, product=e)
@@ -542,6 +573,7 @@ def grapse_portes(
                 "ForaApo": "κοιτώντας από τον όροφο προς τον θάλαμο",
                 "KatharoAnoigma_mm": round(A, 1),
                 "KatharoYpsos_mm": round(H, 1),
+                "PachosToixou_mm": round(st.pachos_toixou_mm, 1),
                 "PachosFyllou_mm": d.pachos_fyllou_mm,
                 "KenoEpipedon_mm": d.keno_epipedon_mm,
                 "Epikalypsi_mm": d.epikalypsi_mm,
@@ -612,6 +644,7 @@ def grapse_portes(
                 ],
                 "xoros": asdict(st.xoros),
                 "leipoun_mm": el,
+                "vathos_mm": vathos,
             }
         )
     return res
@@ -676,18 +709,26 @@ def anagnosi_eksairesis(keimeno: str, geniki: Epilogi) -> tuple[str, Epilogi]:
     return stasi, ep
 
 
-def metrisi_portes(f: Any, prothema_portas: str, d: Diastaseis) -> list[StasiPortas]:
-    """Μέτρηση σε κάθε θύρα ορόφου (όνομα με ``prothema_portas``), ταξινομημένες κατά στάθμη."""
+def metrisi_portes(f: Any, prothema_portas: str, d: Diastaseis, evrimata: list[str] | None = None) -> list[StasiPortas]:
+    """Μέτρηση σε κάθε θύρα ορόφου (όνομα με ``prothema_portas``), ταξινομημένες κατά στάθμη. Η γεωμετρία μιας θύρας
+    είναι του ``freatio.Skini`` (σώμα, αλλιώς θέση πόρτας ανελκυστήρα, αλλιώς μέρη). Θύρα χωρίς καμία γεωμετρία δεν
+    μετριέται: εύρημα με όροφο και όνομα στο ``evrimata``· ValueError αν καμία δεν έχει γεωμετρία."""
     sk = Skini(f, tuple(c for c in EMPODIA if c != "IfcDoor"))
     sk_portes = Skini(f, EMPODIA)
-    portes = [d_ for d_ in f.by_type("IfcDoor") if str(d_.Name or "").startswith(prothema_portas)]
+    portes = sorted(
+        (d_ for d_ in f.by_type("IfcDoor") if str(d_.Name or "").startswith(prothema_portas)),
+        key=lambda x: str(x.GlobalId),
+    )
     if not portes:
         raise ValueError(f"καμία θύρα ορόφου με πρόθεμα {prothema_portas!r}")
     vathi = vathi_elegxou(d)
     me_bb = [(sk_portes.bbox({_onoma(p)}), p) for p in portes]
+    xoris = [xoris_geometria(p) for bb, p in me_bb if bb is None]
     me_bb = [(bb, p) for bb, p in me_bb if bb is not None]
     if not me_bb:
-        raise ValueError("οι θύρες ορόφου δεν έχουν γεωμετρία")
+        raise ValueError("οι θύρες ορόφου δεν έχουν γεωμετρία: " + "; ".join(xoris))
+    if evrimata is not None:
+        evrimata.extend(xoris)
     me_bb.sort(key=lambda x: (float(x[0][0][2]), str(x[1].GlobalId)))  # type: ignore[index]
     # μία πλευρά για όλες τις στάσεις, από την κατώτερη θύρα (όπως το `freatio.metrisi`): στην ψηλότερη στάση η
     # ακτίνα προς τα πάνω δεν ξεχωρίζει πάντα το φρεάτιο από το πλατύσκαλο

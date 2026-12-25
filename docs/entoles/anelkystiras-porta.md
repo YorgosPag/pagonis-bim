@@ -59,7 +59,7 @@ python -m pagonis_bim anelkystiras-porta <μοντέλο.ifc> [<νέο.ifc>] [--
 | Στοιχείο | IFC |
 |---|---|
 | θύρα | `OperationType` (πίνακας πιο πάνω), `OverallWidth` / `OverallHeight` = καθαρό άνοιγμα και ύψος, `ObjectPlacement` στο μέσο του ανοίγματος (+Y προς τον όροφο), χωρίς δικό της σώμα |
-| `PAG_PortaAnelkystira` (θύρα) | `Typos`, `Fylla`, `Fora`, `ForaApo`, `KatharoAnoigma_mm`, `KatharoYpsos_mm`, `PachosFyllou_mm`, `KenoEpipedon_mm`, `Epikalypsi_mm`, `KenoPlagio_mm`, `GoniaAnoigmatos_deg`, `EksairesiStasis`, `Pigi` |
+| `PAG_PortaAnelkystira` (θύρα) | `Typos`, `Fylla`, `Fora`, `ForaApo`, `KatharoAnoigma_mm`, `KatharoYpsos_mm`, `PachosToixou_mm`, `PachosFyllou_mm`, `KenoEpipedon_mm`, `Epikalypsi_mm`, `KenoPlagio_mm`, `GoniaAnoigmatos_deg`, `EksairesiStasis`, `Pigi` |
 | φύλλα | `IfcMember` `ΑΝΟΙΓΟΜΕΝΟ_ΦΥΛΛΟ_ΑΝΕΛΚΥΣΤΗΡΑ_<i>`, μέρη (`IfcRelAggregates`) της θύρας, σώμα `IfcTriangulatedFaceSet` |
 | `PAGONIS_Arthrosi` (ανά φύλλο) | συρόμενα: `PRISMATIC`, άξονας κατά το πλάτος, `UpperLimit` = διαδρομή· ανοιγόμενη: `REVOLUTE`, κατακόρυφος άξονας στους μεντεσέδες, `UpperLimit` = γωνία· `DefaultValue` 0, `Mode` = `porta_arthrosi_leitourgia` (κοινό για όλα τα φύλλα: μία εντολή ανοίγματος), `ParentGlobalId` = η θύρα ([PAGONIS_Arthrosi](../psets/PAGONIS_Arthrosi.md)) |
 | `Pset_DoorPanelProperties` (ανά φύλλο) | `PanelOperation` (`SLIDING` / `SWINGING`), `PanelPosition` (`LEFT` / `MIDDLE` / `RIGHT`, κατά +Y), `PanelWidth` (λόγος προς το άνοιγμα), `PanelDepth`· στη θέση του deprecated `IfcDoorPanelProperties` |
@@ -79,6 +79,17 @@ python -m pagonis_bim anelkystiras-porta <μοντέλο.ifc> [<νέο.ifc>] [--
 - με την πόρτα μετατοπισμένη, δηλαδή με παρειά `elaxisti_pareia` στην πλευρά όπου δεν μαζεύονται φύλλα. Αφορά μόνο την τηλεσκοπική.
 
 Ό,τι δεν μετρήθηκε (ανοιχτό φρεάτιο, πλατύσκαλο χωρίς εμπόδιο, θύρα χωρίς πρέκι) γράφεται ως σημείωση και δεν ελέγχεται.
+
+**Βάθος ως τον θάλαμο:** τα φύλλα της συρόμενης θέλουν βάθος μέσα στο φρεάτιο (`vathos_mm.thelei` ανά στάση). Όταν το IFC
+έχει θάλαμο (στοιχεία με όνομα που αρχίζει από «Θάλαμος», όπως τα γράφει η `anelkystiras-thalamos`), μετριέται η απόσταση
+από την παρειά του τοίχου της θύρας ως τον θάλαμο (`vathos_mm.ews_thalamo`). Αν δεν φτάνει, βγαίνει εύρημα. Χωρίς θάλαμο
+στο IFC γράφεται η σημείωση «δεν ελέγχθηκε» (`simeioseis` στο json).
+
+**Γεωμετρία της θύρας:** μετά την πρώτη εκτέλεση η θύρα δεν έχει δικό της σώμα. Η γεωμετρία της βγαίνει, σε ένα κοινό σημείο
+για τη μέτρηση της πόρτας και του φρεατίου, από το σώμα της, αλλιώς από το `ObjectPlacement` με το `PAG_PortaAnelkystira`
+(άνοιγμα × ύψος × πάχος τοίχου), αλλιώς από την ένωση των μερών της. Έτσι η εντολή ξανατρέχει πάνω στη δική της έξοδο με άλλον
+τύπο: ίδιο GlobalId θύρας, ίδια μέτρηση, μόνο τα νέα φύλλα. Θύρα χωρίς καμία γεωμετρία δεν μετριέται: βγαίνει εύρημα με τον
+όροφο και το όνομά της και η εντολή επιστρέφει 1.
 
 **Συμφωνία με τον θάλαμο:** ο θάλαμος είναι η πόρτα «Θάλαμος · πόρτα» στο ίδιο IFC, όπως τη γράφει η
 [`anelkystiras-thalamos`](anelkystiras-thalamos.md). Αν δεν υπάρχει, χρησιμοποιείται η παράμετρος `porta_leitourgia`.

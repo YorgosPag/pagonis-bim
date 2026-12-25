@@ -86,7 +86,8 @@ def trexe(a: argparse.Namespace) -> int:
         eksaireseis = dict(P.anagnosi_eksairesis(x, geniki) for x in a.eksairesi)
         d = P.me_allages(P.Diastaseis.apo(par), **{k: getattr(a, k_opt(opt)) for k, opt, _ in _DIASTASEIS})
         f = ifcopenshell.open(str(ifc))
-        staseis = P.metrisi_portes(f, a.prothema_portas or par["prothema_portas"], d)
+        xoris_geometria: list[str] = []
+        staseis = P.metrisi_portes(f, a.prothema_portas or par["prothema_portas"], d, xoris_geometria)
         agnostes = set(eksaireseis) - {s.orofos for s in staseis} - {s.porta for s in staseis}
         if agnostes:
             raise ValueError(f"εξαίρεση για άγνωστη στάση: {sorted(agnostes)}")
@@ -95,7 +96,9 @@ def trexe(a: argparse.Namespace) -> int:
             s.orofos: P.pinakas(a.anoigma if a.anoigma is not None else s.anoigma_mm, s.xoros, d) for s in staseis
         }
         res = P.grapse_portes(f, epiloges, d, str(par["porta_arthrosi_leitourgia"]), a.anoigma, a.ypsos)
-        res.evrimata += P.simfonia_thalamou(f, res.staseis, str(par["porta_leitourgia"]))
+        res.evrimata = (
+            xoris_geometria + res.evrimata + P.simfonia_thalamou(f, res.staseis, str(par["porta_leitourgia"]))
+        )
     except (OSError, ValueError, RuntimeError) as e:
         print(f"✗ {ONOMA}: {e}", file=sys.stderr)
         return 2
@@ -110,6 +113,8 @@ def trexe(a: argparse.Namespace) -> int:
         print(f"πόρτα {geniki.keimeno()} σε {len(staseis)} στάσεις → {exodos}")
     for ev in res.evrimata:
         print(f"  εύρημα: {ev}")
+    for sm in res.simeioseis:
+        print(f"  σημείωση: {sm}")
     if anafora is not None:
         _grapse_json(
             anafora,
@@ -121,9 +126,10 @@ def trexe(a: argparse.Namespace) -> int:
                 "staseis": res.staseis,
                 "pinakas": pinakes,
                 "evrimata": res.evrimata,
+                "simeioseis": res.simeioseis,
             },
         )
-    return 1 if res.leipei_xoros else 0
+    return 1 if res.leipei_xoros or xoris_geometria else 0
 
 
 def k_opt(opt: str) -> str:

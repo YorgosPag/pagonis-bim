@@ -202,14 +202,18 @@ def anathesi(f: Any, par: dict[str, Any]) -> dict[str, Any]:
         prin = ue.get_container(e)
         prin_anafores = {o.id() for o in _anafores(e)}
         nees = [f.by_id(i) for i in anafores if i not in prin_anafores]
+        # οι αναφορές σε ορόφους γίνονται ακριβώς οι όροφοι διέλευσης εκτός του container: φεύγει και ο container
+        # (δεν γίνεται να περιέχεται και να αναφέρεται στον ίδιο όροφο) και κάθε όροφος που το στοιχείο δεν διασχίζει
+        # πια (#531)· αναφορές σε άλλα χωρικά στοιχεία (IfcSpace, IfcBuilding…) δεν αγγίζονται
+        perisseues = [f.by_id(i) for i in sorted(prin_anafores - set(anafores))]
         allagi_xorou = prin is None or prin.id() != stoxos.id()
         if allagi_xorou:
             ifcopenshell.api.spatial.assign_container(f, products=[e], relating_structure=stoxos)
-        if stoxos.id() in prin_anafores:  # δεν γίνεται να περιέχεται και να αναφέρεται στον ίδιο όροφο
-            ifcopenshell.api.spatial.dereference_structure(f, products=[e], relating_structure=stoxos)
+        for o in perisseues:
+            ifcopenshell.api.spatial.dereference_structure(f, products=[e], relating_structure=o)
         for o in nees:
             ifcopenshell.api.spatial.reference_structure(f, products=[e], relating_structure=o)
-        if allagi_xorou or nees or stoxos.id() in prin_anafores:
+        if allagi_xorou or nees or perisseues:
             allages.append(
                 {
                     "global_id": str(e.GlobalId),
@@ -218,6 +222,7 @@ def anathesi(f: Any, par: dict[str, Any]) -> dict[str, Any]:
                     "apo": None if prin is None else str(prin.Name or prin.GlobalId),
                     "se": zz[k].onoma,
                     "anafores": sorted(str(f.by_id(i).Name or f.by_id(i).GlobalId) for i in anafores),
+                    "afairethikan": sorted(str(o.Name or o.GlobalId) for o in perisseues),
                     "z_m": [round(zmin, 4), round(zmax, 4)],
                 }
             )

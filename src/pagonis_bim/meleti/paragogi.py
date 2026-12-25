@@ -688,15 +688,46 @@ def plakes_akinitou(
     return ap
 
 
-def enosi_plakon(plakes: list[Any], anoxi: float) -> tuple[Any, list[Any]]:
+def kleistos_xoros(xoroi: Any, toixoi: list[Any], perithorio: float, anoxi_m2: float) -> Any:
+    """Κάτοψη του κλειστού χώρου ως την εξωτερική όψη των τοίχων (χωρίς την επένδυση).
+
+    ``xoroi``: η ένωση των κλειστών χώρων του ορόφου. Από τα ``toixoi`` (τοίχοι, πρέκια) μπαίνει όποιο κομμάτι είναι
+    ολόκληρο ως ``perithorio`` έξω από αυτούς· στηθαίο ή κολόνα πάνω στον εξώστη βγαίνει πιο έξω και δεν τον κόβει.
+    """
+    zona = xoroi.buffer(perithorio, join_style=2)
+    return enosi([xoroi] + [q for g in toixoi for q in kommatia(g) if q.difference(zona).area < anoxi_m2])
+
+
+def plakes_ektos(plakes: list[Any], kleisto: Any, elaxisto: float) -> list[Any]:
+    """Τα κομμάτια των πλακών έξω από τον κλειστό χώρο· κομμάτι κάτω από ``elaxisto`` είναι θραύσμα και φεύγει."""
+    return [q for p in plakes for q in kommatia(p.difference(kleisto)) if q.area >= elaxisto]
+
+
+def mikos_epafis(a: Any, b: Any, anoxi: float) -> float:
+    """Το μεγαλύτερο συνεχές μήκος που ακουμπούν δύο πλάκες με αρμό ως ``anoxi``· περίπου 0 αν είναι μόνο γωνία."""
+    mikos = 0.0
+    for q in kommatia(a.buffer(anoxi / 2, join_style=2).intersection(b.buffer(anoxi / 2, join_style=2))):
+        ak = list(q.minimum_rotated_rectangle.exterior.coords)
+        mikos = max(mikos, math.dist(ak[0], ak[1]) - anoxi, math.dist(ak[1], ak[2]) - anoxi)
+    return mikos
+
+
+def enosi_plakon(plakes: list[Any], anoxi: float, elaxisti_epafi: float) -> tuple[Any, list[Any]]:
     """Ο εξώστης ως ένα πολύγωνο και τα κομμάτια που μένουν χωριστά.
 
-    Ενώνονται πλάκες με κοινή πλευρά ή αρμό ως ``anoxi``· επαφή μόνο σε γωνία δεν ενώνει. Ο εξώστης είναι το κομμάτι
-    που περιέχει τη μεγαλύτερη πλάκα.
+    Ενώνονται πλάκες με αρμό ως ``anoxi`` που ακουμπούν σε μήκος τουλάχιστον ``elaxisti_epafi``· επαφή ή μικρή
+    επικάλυψη σε γωνία δεν ενώνει. Ο εξώστης είναι το κομμάτι που περιέχει τη μεγαλύτερη πλάκα.
     """
+    omades: list[list[Any]] = []
+    for p in plakes:
+        dikes = [o for o in omades if any(mikos_epafis(p, q, anoxi) >= elaxisti_epafi for q in o)]
+        omades = [o for o in omades if not any(o is d for d in dikes)] + [[p, *(q for o in dikes for q in o)]]
     megalyteri = max(plakes, key=lambda g: g.area)
-    enomeno = unary_union(plakes).buffer(anoxi / 2, join_style=2).buffer(-anoxi / 2, join_style=2)
-    meri = [q.simplify(1e-6) for q in kommatia(enomeno)]
+    meri = [
+        q.simplify(1e-6)
+        for o in omades
+        for q in kommatia(unary_union(o).buffer(anoxi / 2, join_style=2).buffer(-anoxi / 2, join_style=2))
+    ]
     kyrio = max(meri, key=lambda q: q.intersection(megalyteri).area)
     return kyrio, [q for q in meri if q is not kyrio]
 
@@ -1031,8 +1062,22 @@ def meleti_akinitou(
     # ---- εξώστης και κιγκλιδώματα
     balc_g = None
     balc_p: list[list[float]] = []
+    kleistoi = enosi(
+        [a.kato for a in m.akinita if a.orofos == orofos]
+        + [d.kato for d in m.domatia if d.orofos == orofos]
+        + [x.kato for x in m.alloi_xoroi if x.orofos == orofos and str(x.e.ObjectType or "") != "ΗΜΙΥΠΑΙΘΡΙΟΣ"]
+    )
+    # τα πρέκια κλείνουν τον τοίχο πάνω από τα ανοίγματα, που στην τομή είναι κενά
+    toixoi_ektos = [g for _, g in tomes] + [
+        apotyposa(t.plegma) for t in m.dokoi if h < t.zmin < z_epomenou and _exei(str(t.e.Name or ""), on["prekia"])
+    ]
+    kleisto = kleistos_xoros(kleistoi, toixoi_ektos, par["perithorio_akinitou_m"], par["elaxisto_kommati_m2"])
     ypopsifies = plakes_akinitou(
-        [apotyposa(t.plegma) for t in m.plakes if z - 0.6 <= t.zmax <= z + 0.3],
+        plakes_ektos(
+            [apotyposa(t.plegma) for t in m.plakes if z - 0.6 <= t.zmax <= z + 0.3],
+            kleisto,
+            par["elaxisto_kommati_exosti_m2"],
+        ),
         kato,
         alla,
         par["perithorio_akinitou_m"],
@@ -1042,7 +1087,7 @@ def meleti_akinitou(
     if ypopsifies:
         # balc: το κουτί της μεγαλύτερης πλάκας, για τη σελίδα που δέχεται μόνο ορθογώνιο· balc_p: όλος ο εξώστης
         balc = pl.orthogonio(max(ypopsifies, key=lambda g: g.area))
-        balc_g, xorista = enosi_plakon(ypopsifies, par["anoxi_epafis_exosti_m"])
+        balc_g, xorista = enosi_plakon(ypopsifies, par["anoxi_epafis_exosti_m"], par["elaxisti_epafi_exosti_m"])
         balc_p = pl.polygono(balc_g)
         if xorista:
             emvada = ", ".join(_dekadiko(round(q.area, 2)) for q in xorista)

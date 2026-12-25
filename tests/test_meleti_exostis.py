@@ -13,7 +13,15 @@ import pytest
 from shapely.geometry import Polygon, box
 
 from pagonis_bim.meleti import exoterikh_monada as ex
-from pagonis_bim.meleti.paragogi import diavase, enosi_plakon, meleti_akinitou, parametroi, plakes_akinitou
+from pagonis_bim.meleti.paragogi import (
+    diavase,
+    enosi_plakon,
+    kleistos_xoros,
+    meleti_akinitou,
+    parametroi,
+    plakes_akinitou,
+    plakes_ektos,
+)
 from test_meleti_akiniton import AK, ALLAGES, GEITONAS, Z, _montelo
 from test_meleti_exoterikh_monada import AC, DI, _o, _spiti, _toixos
 
@@ -110,14 +118,84 @@ def test_trypa_stin_plaka(tmp_path: Path, plevra: float, grafetai: bool) -> None
 
 @pytest.mark.parametrize(("armos", "anoxi", "ena"), [(0.015, 0.02, True), (0.03, 0.02, False), (0.03, 0.05, True)])
 def test_anoxi_epafis(armos: float, anoxi: float, ena: bool) -> None:
-    kyrio, xorista = enosi_plakon([box(0, 0, 4, 1), box(4 + armos, 0, 6, 1)], anoxi)
+    kyrio, xorista = enosi_plakon([box(0, 0, 4, 1), box(4 + armos, 0, 6, 1)], anoxi, 0.3)
     assert (xorista == []) is ena
     assert kyrio.area == pytest.approx(6.0 if ena else 4.0)
 
 
-def test_epafi_mono_se_gonia_den_enonei() -> None:
-    kyrio, xorista = enosi_plakon([box(0, 0, 4, 1), box(4, 1, 6, 2)], 0.02)
+@pytest.mark.parametrize("e", [0.0, 0.005, 0.01, 0.05])
+def test_epafi_mono_se_gonia_den_enonei(e: float) -> None:
+    """Ούτε όταν οι πλάκες επικαλύπτονται λίγα χιλιοστά στη γωνία."""
+    kyrio, xorista = enosi_plakon([box(0, 0, 4, 1), box(4 - e, 1 - e, 6, 2)], 0.02, 0.3)
     assert kyrio.area == pytest.approx(4.0) and len(xorista) == 1
+
+
+@pytest.mark.parametrize(("mikos", "ena"), [(0.29, False), (0.31, True)])
+@pytest.mark.parametrize("armos", [-0.005, 0.0, 0.015])
+def test_elaxisto_mikos_epafis(mikos: float, ena: bool, armos: float) -> None:
+    """Το μήκος μετρά το ίδιο με επικάλυψη, κοινή πλευρά ή αρμό."""
+    _, xorista = enosi_plakon([box(0, 0, 4, 1), box(4 - mikos, 1 + armos, 6, 2)], 0.02, 0.3)
+    assert (xorista == []) is ena
+
+
+def test_kyrio_kommati_exei_ti_megalyteri_plaka() -> None:
+    """Δύο μικρές ενωμένες πλάκες έχουν μεγαλύτερο εμβαδόν, όμως ο εξώστης είναι η μεγαλύτερη πλάκα."""
+    plakes = [box(10, 0, 13, 1), box(0, 0, 4, 1), box(13, 0, 16, 1)]
+    for seira in (plakes, plakes[::-1]):
+        kyrio, xorista = enosi_plakon(seira, 0.02, 0.3)
+        assert kyrio.equals(box(0, 0, 4, 1))
+        assert [q.area for q in xorista] == [pytest.approx(6.0)]
+
+
+def test_enosi_mesa_apo_triti_plaka() -> None:
+    """Η πλάκα που ενώνει δύο άλλες μπορεί να έρθει τελευταία."""
+    kyrio, xorista = enosi_plakon([box(0, 0, 1, 1), box(2, 0, 3, 1), box(1, 0, 2, 1)], 0.02, 0.3)
+    assert kyrio.equals(box(0, 0, 3, 1)) and xorista == []
+
+
+@pytest.mark.parametrize("y1", [-0.1, 0.0, 2.0])
+def test_plaka_kato_apo_domatio(tmp_path: Path, y1: float) -> None:
+    """Η πλάκα συνεχίζει κάτω από τον τοίχο ή το δωμάτιο: ο εξώστης τελειώνει στην εξωτερική όψη του τοίχου."""
+    d = _dedomena(tmp_path, (0, -0.25, 4, y1))
+    assert Polygon(d["balc_p"]).equals(box(0, -150, 400, -25))
+    assert _emvadon(d).endswith("εξώστης 5,00 τ.μ.")
+    assert d["balc"] == [0.0, -150.0, 400.0, -25.0]
+    assert _exostis_res(d) == []
+
+
+def test_mia_plaka_pou_synexizei_mesa(tmp_path: Path) -> None:
+    """Η ίδια πλάκα εξώστη περνά μέσα στο ακίνητο: μετρά μόνο το έξω μέρος της."""
+    d = _dedomena(tmp_path, (4, -1.5, 7, 3))
+    assert Polygon(d["balc_p"]).equals(box(0, -150, 700, -25))
+    assert _emvadon(d).endswith("εξώστης 8,75 τ.μ.")
+
+
+def test_plaka_kato_apo_to_anoigma(tmp_path: Path) -> None:
+    """Στην μπαλκονόπορτα ο τοίχος λείπει από την τομή· το πρέκι κλείνει το πάχος του και εκεί."""
+    m = _montelo()
+    m.f.remove(next(w for w in m.f.by_type("IfcWall") if w.Name == "ΕΞΩΤ_ΝΟΤΙΟΣ"))
+    for x0, x1 in ((0, 2), (3, 8)):
+        m.stoixeio("IfcWall", "ΕΞΩΤ_ΝΟΤΙΟΣ", "02", [(x0, -0.25, Z, x1, 0, Z + 3)])
+    m.stoixeio("IfcSlab", "ΠΛΑΚΑ_ΕΞΩΣΤΗ_2_10", "02", [(0, -0.25, Z - 0.2, 4, 1, Z)])
+    arxeio = m.grapse(tmp_path / "synthetiko.ifc")
+    par = parametroi(ALLAGES)
+    d = meleti_akinitou(diavase(ifcopenshell.open(str(arxeio)), par, nimata=1), AK, par).dedomena
+    assert Polygon(d["balc_p"]).equals(box(0, -150, 400, -25))
+
+
+def test_kleistos_xoros_os_tin_eksoteriki_opsi() -> None:
+    """Ο τοίχος της όψης μπαίνει, και πάνω από το άνοιγμα με το πρέκι· το στηθαίο του εξώστη όχι."""
+    xoroi = box(0, 0, 8, 6)
+    toixoi = [box(0, -0.25, 2, 0), box(3, -0.25, 8, 0), box(2, -0.25, 3, 0), box(0, -1.5, 0.1, -0.25)]
+    kleisto = kleistos_xoros(xoroi, toixoi, 0.3, 0.005)
+    assert kleisto.equals(box(0, -0.25, 8, 6))
+    (q,) = plakes_ektos([box(0, -1.5, 4, 1)], kleisto, 0.05)
+    assert q.equals(box(0, -1.5, 4, -0.25))
+
+
+@pytest.mark.parametrize(("vathos", "plithos"), [(0.01, 0), (0.02, 1)])
+def test_thrausma_kato_apo_to_orio(vathos: float, plithos: int) -> None:
+    assert len(plakes_ektos([box(0, -vathos, 4, 2)], box(0, 0, 8, 6), 0.05)) == plithos
 
 
 def test_ekswteriki_monada_sto_deytero_skelos() -> None:

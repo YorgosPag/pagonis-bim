@@ -111,8 +111,9 @@ def test_protypa_mono_lista_keimenon(kaki: object) -> None:
     for eidos in ("mikos", "emvado", "plithos", "gonia"):
         with pytest.raises(ValueError, match=rf"sygkrisi_pedia\.{eidos} πρέπει να είναι λίστα"):
             sygkrise(a, b, {"sygkrisi_pedia": {eidos: kaki}})
-    with pytest.raises(ValueError, match="sygkrisi_polygona πρέπει να είναι λίστα"):
-        sygkrise(a, b, {"sygkrisi_polygona": kaki})
+    for k in ("sygkrisi_polygona", "sygkrisi_gonies_360", "sygkrisi_listes_xoris_kleidi"):
+        with pytest.raises(ValueError, match=f"{k} πρέπει να είναι λίστα"):
+            sygkrise(a, b, {k: kaki})
     assert not sygkrise(a, b, {"sygkrisi_pedia": {"mikos": ["walls.*.p"]}}).idia
 
 

@@ -25,6 +25,7 @@ from jsonschema import Draft202012Validator
 
 from ..dedomena3d.stathmes import mideniki_stathmi, orofoi_kosmou
 from ..plegma import plegmata as plegmata_ifc
+from . import etiketes_koufomaton as ek
 from . import geometria as geo
 from . import kanavos as kn
 from . import pinakas as pk
@@ -226,10 +227,21 @@ def tome(
             axones, plithos_kanavon, agnostoi = kn.axones_kosmou(f)
             tomes = kn.tomes_kanavou(axones, loc, n, orismos.oria)
             kn.sxediase(z, tomes, ymin, ymax)
+            etiketes, xoris_typo = ek.sxediase(z, ek.omadopoiisi(rows))
+            if xoris_typo:
+                anafores_kanavou.append(
+                    {
+                        "kodikos": "XORIS-TYPO-KOUFOMATOS",
+                        "plithos": xoris_typo,
+                        "keimeno": "Κούφωμα της τομής χωρίς IfcWindowType / IfcDoorType με όνομα: δεν παίρνει ετικέτα· "
+                        "ο τύπος μπαίνει στο IFC (Κ-099).",
+                    }
+                )
             plaisio_dedomena = {
                 "titlos": keimeno_titlou,
                 **alysida,
                 "kanavos": [{"etiketa": e, "x_m": x} for e, x in tomes],
+                "koufomata": etiketes,
             }
             if plithos_kanavon == 0:
                 anafores_kanavou.append(

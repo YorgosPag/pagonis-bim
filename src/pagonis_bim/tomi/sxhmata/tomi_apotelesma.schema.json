@@ -80,6 +80,15 @@
       "required": ["etiketa", "x_m"],
       "properties": {"etiketa": {"type": "string"}, "x_m": {"type": "number"}}
      }
+    },
+    "koufomata": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["guid", "klasi", "etiketa"],
+      "properties": {"guid": {"type": "string"}, "klasi": {"type": "string"}, "etiketa": {"type": "string"}}
+     }
     }
    }
   },

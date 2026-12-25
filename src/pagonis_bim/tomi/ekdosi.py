@@ -62,6 +62,7 @@ XARAKTIRISTIKA: dict[str, tuple[int, str]] = {
     "A-ANNO-DIMS": (6, NARROW),  # ΣΧΕ-01: διαστάσεις αναπτυγμάτων
     "A-ANNO-TTLB": (7, NARROW),  # ΤΟΜ-02.3: τίτλος τομής
     "A-GRID": (1, NARROW),  # ΤΟΜ-02.3: κάναβος από το IfcGrid
+    "A-ANNO-IDEN": (7, NARROW),  # ΤΟΜ-02.3: ετικέτες κουφωμάτων από τον τύπο
     "A-ANNO-EQPM": (5, NARROW),  # ΣΧΕ-01: εξοπλισμός στα αναπτύγματα
 }
 APLO_PATT = (15, NARROW)  # <layer>-PATT (μαύρο γέμισμα)

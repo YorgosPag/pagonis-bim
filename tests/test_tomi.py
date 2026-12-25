@@ -158,6 +158,7 @@ def test_synthetiki_tomi_layers_gemismata_staxmes(ifc: Path) -> None:
         "alysida_cm": [300],
         "synolo_cm": 300,
         "kanavos": [],
+        "koufomata": [],
     }
     kodikoi = {a["kodikos"] for a in d["anafores"]}
     assert "ELLEIPEI-ISEXTERNAL" in kodikoi and "A-FLOR-BALC" in kodikoi

@@ -62,11 +62,18 @@ def prosoxi(fr: Freatio, pit_min_mm: float | None, anoxi_D_mm: float | None) -> 
     ev: list[str] = []
     if pit_min_mm is not None and fr.pit_mm is not None and fr.pit_mm < pit_min_mm:
         ev.append(f"προσοχή: pit {fr.pit_mm:.0f} mm κάτω από το ελάχιστο {pit_min_mm:.0f} mm (pit_min_mm)")
-    if anoxi_D_mm is not None and len(fr.D_ana_stasi_mm) > 1:
-        apoklisi = max(fr.D_ana_stasi_mm) - min(fr.D_ana_stasi_mm)
+    if anoxi_D_mm is not None:
+        metrimena = [d for d in fr.D_ana_stasi_mm if d is not None]
+        ametrites = [s.orofos for s, d in zip(fr.staseis, fr.D_ana_stasi_mm, strict=False) if d is None]
+        if ametrites:
+            ev.append(
+                f"προσοχή: το D δεν μετρήθηκε στη στάση {', '.join(ametrites)}:"
+                " η κατακορυφότητα του φρεατίου δεν ελέγχθηκε εκεί"
+            )
+        apoklisi = round(max(metrimena) - min(metrimena), 1) if metrimena else 0.0
         if apoklisi > anoxi_D_mm:
             ev.append(
-                f"προσοχή: το D αλλάζει {apoklisi:.0f} mm ανάμεσα στις στάσεις, πάνω από την ανοχή"
+                f"προσοχή: το D αλλάζει {apoklisi:.1f} mm ανάμεσα στις στάσεις, πάνω από την ανοχή"
                 f" {anoxi_D_mm:.0f} mm (anoxi_D_mm· κατακορυφότητα φρεατίου)"
             )
     return ev

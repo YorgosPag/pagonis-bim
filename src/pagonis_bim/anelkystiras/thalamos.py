@@ -209,13 +209,23 @@ def elegxos_arthrosis(lift: Any) -> list[str]:
     stops = ps.get("Stops") or []
     if len(stops) < 2 or any(b <= a for a, b in itertools.pairwise(stops)):
         lathi.append(f"Stops {stops}: θέλει τουλάχιστον δύο στάθμες σε αύξουσα σειρά")
-    elif abs(ps.get("UpperLimit", -1.0) - (stops[-1] - stops[0])) > 1e-6:
-        lathi.append(f"UpperLimit {ps.get('UpperLimit')}: θέλει τη διαδρομή {stops[-1] - stops[0]}")
+    elif ps.get("UpperLimit") is None:
+        lathi.append(f"λείπει το UpperLimit: θέλει τη διαδρομή {stops[-1] - stops[0]}")
+    elif abs(ps["UpperLimit"] - (stops[-1] - stops[0])) > 1e-6:
+        lathi.append(f"UpperLimit {ps['UpperLimit']}: θέλει τη διαδρομή {stops[-1] - stops[0]}")
     if ps.get("LowerLimit") != 0.0:
         lathi.append(f"LowerLimit {ps.get('LowerLimit')}: θέλει 0 (κατώτερη στάση)")
     if ps.get("DefaultValue") != 0.0:
         lathi.append(f"DefaultValue {ps.get('DefaultValue')}: θέλει 0 (ο θάλαμος είναι χτισμένος στην κατώτερη στάση)")
     return [f"{PSET_ARTHROSI}: {x}" for x in lathi]
+
+
+def elegxos_portas(porta: Any, tropoi: set[str]) -> list[str]:
+    """Σφάλμα όταν ο τρόπος λειτουργίας (``OperationType``) της πόρτας του θαλάμου, όπως γράφτηκε στο IFC, λείπει ή δεν
+    είναι τυποποιημένος (``tropoi``): χωρίς αυτόν η πόρτα δεν έχει άρθρωση να κινηθεί."""
+    if porta.OperationType in tropoi:
+        return []
+    return [f"πόρτα θαλάμου: OperationType {porta.OperationType!r}, θέλει τυποποιημένο τρόπο λειτουργίας"]
 
 
 def elegxoi_orion(fr: Freatio, t: Typos) -> list[dict[str, Any]]:
@@ -337,6 +347,7 @@ def ftiaxe(fr: Freatio, t: Typos, par: dict[str, Any]) -> Apotelesma:
     porta = thalamos("IfcDoor", "Θάλαμος · πόρτα", ia_met, (cb - pw / 2, cb + pw / 2), z_p)
     porta.OverallWidth, porta.OverallHeight = pw, ph  # μονάδα μήκους αρχείου = m
     porta.PredefinedType, porta.OperationType = "DOOR", par["porta_leitourgia"]  # A01 του ARTHROSEIS.ids (#440)
+    evrimata += elegxos_portas(porta, _tropoi_portas(f.schema_identifier))  # αυτοέλεγχος του γραμμένου στοιχείου
     if (wc - pw) / 2 - pax > 0:
         for i, (lo, hi) in enumerate(((ib_full[0], cb - pw / 2), (cb + pw / 2, ib_full[1]))):
             thalamos("IfcBuildingElementProxy", f"Θάλαμος · μέτωπο {i + 1}", ia_met, (lo, hi), (z_dap[1], z_oro[0]))

@@ -65,7 +65,8 @@ class Freatio:
     apolixi_mm: float | None
     orofos_apolixis: str | None
     simeioseis: list[str] = field(default_factory=list)
-    D_ana_stasi_mm: list[float] = field(default_factory=list)  # καθαρό D σε κάθε στάση (κατακορυφότητα, #440)
+    # καθαρό D σε κάθε στάση, με τη σειρά των `staseis` (κατακορυφότητα)· None = δεν μετρήθηκε (ανοιχτό φρεάτιο)
+    D_ana_stasi_mm: list[float | None] = field(default_factory=list)
 
     def se_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -236,7 +237,7 @@ def metrisi(
     # καθαρή κάτοψη: ελάχιστο ανά άξονα σε όλες τις στάσεις, στα δύο ύψη και στις τρεις παράλληλες. Ακτίνα χωρίς
     # εμπόδιο (π.χ. από τον αρμό θύρας 2 φύλλων) δεν μετρά· σημείωση μόνο αν σε μια στάση ένας άξονας μείνει αμέτρητος.
     anoigma = {0: np.inf, 1: np.inf}
-    D_ana_stasi: list[float] = []
+    D_ana_stasi: list[float | None] = []
     for bb, stasi in zip(portes_bb, staseis, strict=True):  # και οι δύο ταξινομημένες κατά κάτω στάθμη
         z0, z1, st = float(bb[0][2]), float(bb[1][2]), stasi.orofos
         metrithike = {0: False, 1: False}
@@ -256,8 +257,7 @@ def metrisi(
                     anoigma[axonas] = min(anoigma[axonas], a[0] + b[0])
                     if axonas == axonas_portas:
                         d_stasis = min(d_stasis, a[0] + b[0])
-        if np.isfinite(d_stasis):
-            D_ana_stasi.append(round(float(d_stasis), 1))
+        D_ana_stasi.append(round(float(d_stasis), 1) if np.isfinite(d_stasis) else None)
         for axonas, ok in metrithike.items():
             if not ok:
                 simeioseis.append(f"ανοιχτό φρεάτιο στον άξονα {'XY'[axonas]} στη στάση {st}")

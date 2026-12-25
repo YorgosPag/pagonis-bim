@@ -21,7 +21,7 @@ import ifcopenshell.util.placement
 import numpy as np
 import pytest
 
-from pagonis_bim.anelkystiras.epilogi import epilogi
+from pagonis_bim.anelkystiras.epilogi import epilogi, prosoxi
 from pagonis_bim.anelkystiras.freatio import Freatio, Stasi, metrisi
 from pagonis_bim.anelkystiras.katalogos import en81_70_typos, epikyrosi, fortose, parametroi, typoi
 from pagonis_bim.entoles import anelkystiras_freatio
@@ -52,11 +52,18 @@ def _fyllo(f: Any, ctx: Any, porta: Any, metatopisi_y: float) -> None:
     porta.Representation.Representations[0].Items = (*porta.Representation.Representations[0].Items, deftero)
 
 
-def ftiaxe(diadromi: Path, vathos: float = 1.6, esoxi: float = 0.0, pit_z: float = -1.0, plaka: bool = True) -> Path:
+def ftiaxe(
+    diadromi: Path,
+    vathos: float = 1.6,
+    esoxi: float = 0.0,
+    pit_z: float = -1.0,
+    plaka: bool = True,
+    anoixti_02: bool = False,
+) -> Path:
     """Φρεάτιο καθαρό 1,5 (Y) × `vathos` (X), τοίχοι 0,2· θύρες στη δυτική πλευρά (−X), πλάτος 1,0, ύψος 2,15·
     στάσεις 0,1 / 3,1 / 6,1 (όροφοι 0 / 3 / 6, RF 9) με πλάκα πλατύσκαλου· τοιχείο πλατύσκαλου με το πρόθεμα του
     φρεατίου (το κέντρο του κουτιού πέφτει στον τοίχο της θύρας)· δάπεδο pit στο `pit_z` (−1,0)· πλάκα φρεατίου 9,7–10,0
-    (`plaka=False`: χωρίς πλάκα ⇒ δεν μετριέται headroom)."""
+    (`plaka=False`: χωρίς πλάκα ⇒ δεν μετριέται headroom)· `anoixti_02`: ο απέναντι τοίχος λείπει στη στάση 02."""
     f = ifcopenshell.api.project.create_file(version="IFC4X3")
     ergo = ifcopenshell.api.root.create_entity(f, ifc_class="IfcProject", name="AN")
     ifcopenshell.api.unit.assign_unit(f)
@@ -74,7 +81,7 @@ def ftiaxe(diadromi: Path, vathos: float = 1.6, esoxi: float = 0.0, pit_z: float
         orofoi.append(o)
     X = vathos
     pano = 10.0
-    _kouti(f, ctx, "IfcWall", "ΑΝΕΛΚΥΣΤΗΡΑΣ_ΤΟΙΧΟΣ_Α", (X, -0.2, -1.0, X + 0.2, 1.7, pano))
+    _kouti(f, ctx, "IfcWall", "ΑΝΕΛΚΥΣΤΗΡΑΣ_ΤΟΙΧΟΣ_Α", (X, -0.2, -1.0, X + 0.2, 1.7, 6.0 if anoixti_02 else pano))
     _kouti(f, ctx, "IfcWall", "ΑΝΕΛΚΥΣΤΗΡΑΣ_ΤΟΙΧΟΣ_Β", (-0.2, 1.5, -1.0, X, 1.7, pano))
     _kouti(f, ctx, "IfcWall", "ΑΝΕΛΚΥΣΤΗΡΑΣ_ΤΟΙΧΟΣ_Ν", (-0.2, -0.2, -1.0, X, 0.0, pano))
     _kouti(f, ctx, "IfcWall", "ΑΝΕΛΚΥΣΤΗΡΑΣ_ΤΟΙΧΟΣ_Δ1", (-0.2, 0.0, -1.0, 0.0, 0.25, pano))
@@ -210,13 +217,47 @@ def test_anoxi_D_ana_stasi(tmp_path: Path, esoxi: float, evrima: bool) -> None:
 def test_pit_min_prosoxi(pit: float | None, evrima: bool) -> None:
     """#440 (α): pit κάτω από `pit_min_mm` (900, χωρίς πηγή) ⇒ εύρημα προσοχής, όχι σφάλμα· χωρίς pit το εύρημα
     είναι ήδη το «λείπουν mm (pit)» ανά τύπο."""
-    from pagonis_bim.anelkystiras.epilogi import prosoxi
-
     pa = parametroi()
     assert pa["pit_min_mm"] == 900
     ev = prosoxi(_freatio(pit_mm=pit), pa["pit_min_mm"], pa["anoxi_D_mm"])
     assert any("pit_min_mm" in e for e in ev) is evrima
     assert prosoxi(_freatio(pit_mm=pit), None, None) == []
+
+
+@pytest.mark.parametrize(("d", "evrima"), [(1600.0, False), (1599.9, True)])
+def test_anoxi_D_orio(d: float, evrima: bool) -> None:
+    """Ακριβώς 50 mm είναι μέσα στην ανοχή· ένα δέκατο παραπάνω βγάζει εύρημα, με το δέκατο στο μήνυμα."""
+    ev = prosoxi(_freatio(D_ana_stasi_mm=[1650.0, d]), None, 50.0)
+    assert len(ev) == int(evrima)
+    assert not evrima or "50.1 mm" in ev[0]
+
+
+def test_ametrito_D_se_stasi_grafetai(tmp_path: Path) -> None:
+    """Ανοιχτό φρεάτιο σε μία στάση: κρατά τη θέση της στη λίστα (None) και βγαίνει εύρημα που τη λέει."""
+    fr = _metrisi(ftiaxe(tmp_path / "a.ifc", 1.65, anoixti_02=True))
+    assert fr.D_ana_stasi_mm == [pytest.approx(1650, abs=1), pytest.approx(1650, abs=1), None]
+    (ev,) = prosoxi(fr, None, 50.0)
+    assert "δεν μετρήθηκε στη στάση 02" in ev
+    assert prosoxi(fr, None, None) == []
+    # οι μετρημένες στάσεις συγκρίνονται κανονικά· καμία μετρημένη ⇒ μόνο το «δεν μετρήθηκε»
+    tris = [Stasi(o, 0.0, "Π", 1000.0) for o in ("00", "01", "02")]
+    ev = prosoxi(_freatio(staseis=tris, D_ana_stasi_mm=[1650.0, None, 1500.0]), None, 50.0)
+    assert len(ev) == 2 and "στάση 01" in ev[0] and "150.0 mm" in ev[1]
+    ev = prosoxi(_freatio(staseis=tris, D_ana_stasi_mm=[None] * 3), None, 50.0)
+    assert len(ev) == 1 and "00, 01, 02" in ev[0]
+
+
+def test_pit_xoris_parametro_idia_eksodos() -> None:
+    """Χωρίς `pit_min_mm` η έξοδος είναι ίδια με το ρητό None, και η παράμετρος προσθέτει μόνο το δικό της εύρημα."""
+    ts = typoi(fortose(), 1.0, 2100)
+    fr = _freatio(pit_mm=500.0)
+    xoris = epilogi(fr, ts, ANAFORA, 3800)
+    assert xoris == epilogi(fr, ts, ANAFORA, 3800, None, None)
+    assert not any("pit_min_mm" in e for e in xoris.evrimata)
+    me = epilogi(fr, ts, ANAFORA, 3800, 900.0)
+    assert me.evrimata[:-1] == xoris.evrimata and "pit_min_mm" in me.evrimata[-1]
+    me.evrimata.pop()
+    assert me == xoris
 
 
 def test_epilogi_proepilogi_megalyteros_en81(ifc_165: Path) -> None:
@@ -612,6 +653,54 @@ def test_elegxos_arthrosis_xoris_pset() -> None:
     r = _thalamos_me_staseis(0.0)  # κρατάμε το αρχείο ζωντανό όσο ζει το στοιχείο
     (lift,) = r.ifc.by_type("IfcTransportElement")
     assert elegxos_arthrosis(lift) == ["χωρίς PAGONIS_Arthrosi"]
+
+
+@pytest.mark.parametrize("keni", [True, False])
+def test_upper_limit_leipei_katharo_minima(keni: bool) -> None:
+    """Ιδιότητα χωρίς τιμή ή χωρίς ιδιότητα: ένα καθαρό μήνυμα, όχι TypeError."""
+    from pagonis_bim.anelkystiras.thalamos import elegxos_arthrosis
+
+    r = _thalamos_me_staseis(0.0, 3000.0, 6000.0)
+    (lift,) = r.ifc.by_type("IfcTransportElement")
+    pset = _pset_arthrosis(lift)
+    if keni:
+        next(x for x in pset.HasProperties if x.Name == "UpperLimit").NominalValue = None
+    else:
+        pset.HasProperties = [x for x in pset.HasProperties if x.Name != "UpperLimit"]
+    (lathos,) = elegxos_arthrosis(lift)
+    assert "λείπει το UpperLimit" in lathos and "6.0" in lathos
+
+
+def test_lathos_arthrosi_ftanei_sta_evrimata(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Λάθος άρθρωση θαλάμου στο IFC που βγήκε ⇒ εύρημα του αποτελέσματος, όχι μόνο της συνάρτησης ελέγχου."""
+    from pagonis_bim.anelkystiras import thalamos
+
+    assert not any("PAGONIS_Arthrosi" in e for e in _thalamos_me_staseis(0.0, 3000.0).evrimata)
+    sosti = thalamos._arthrosi
+
+    def lathos(f: Any, lift: Any, staseis_m: list[float], leitourgia: str) -> None:
+        sosti(f, lift, staseis_m, leitourgia)
+        p = next(x for x in _pset_arthrosis(lift).HasProperties if x.Name == "DefaultValue")
+        p.NominalValue = f.create_entity(p.NominalValue.is_a(), 0.5)
+
+    monkeypatch.setattr(thalamos, "_arthrosi", lathos)
+    assert any("DefaultValue 0.5" in e for e in _thalamos_me_staseis(0.0, 3000.0).evrimata)
+
+
+def test_lathos_porta_thalamou_ftanei_sta_evrimata(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Η πόρτα του θαλάμου ελέγχεται όπως γράφτηκε στο IFC· λάθος τρόπος λειτουργίας ⇒ εύρημα του αποτελέσματος."""
+    from pagonis_bim.anelkystiras import thalamos
+
+    assert not any("πόρτα θαλάμου" in e for e in _thalamos_me_staseis(0.0, 3000.0).evrimata)
+    sosti = thalamos.elegxos_portas
+
+    def lathos(porta: Any, tropoi: set[str]) -> list[str]:
+        assert porta.OperationType == "DOUBLE_DOOR_SLIDING"
+        porta.OperationType = "NOTDEFINED"
+        return sosti(porta, tropoi)
+
+    monkeypatch.setattr(thalamos, "elegxos_portas", lathos)
+    assert any("πόρτα θαλάμου: OperationType 'NOTDEFINED'" in e for e in _thalamos_me_staseis(0.0, 3000.0).evrimata)
 
 
 def test_staseis_xoris_seira_idio_apotelesma() -> None:

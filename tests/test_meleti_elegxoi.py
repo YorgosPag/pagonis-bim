@@ -648,6 +648,7 @@ def test_guid_xoris_keimeno_kai_seira_refs() -> None:
     assert _guid_enos(refs=["Π1", "ΚΑΡΕΚΛΑ"]) != g
     assert _guid_enos(refs=["Π1"]) != g
     assert _guid_enos(elegxos="5") != g
+    assert _guid_enos(refs=[]) != _guid_enos(refs=[], bbox=[60, 0, 61, 1])  # χωρίς στοιχεία ξεχωρίζει η θέση
     # ο τίτλος του ίδιου θέματος ενημερώνεται
     d = {"arithmos": "Α1-ΚΜ-01", "evrimata": [_evrima("4", "άλλη διατύπωση", ["Π1", "ΤΡΑΠΕΖΙ"])]}
     assert elegxoi.themata_bcf(d, VIMA)[0].titlos == "Α1-ΚΜ-01 · άλλη διατύπωση"
@@ -811,6 +812,52 @@ def test_guid_den_allazei_xeria() -> None:
     # διαγώνια στο ίδιο κελί, πέρα από ένα βήμα: το κελί το κρατά
     y = _arxeio(_selida(_zeygos("α", -25, -25, -23, -23)))
     assert _krata(y, _zeygos("α", 22, 22, 24, 24)) == [t.guid for t in y]
+
+
+def test_guid_den_pernaei_se_allo_evrima_me_allo_keimeno() -> None:
+    """Όλα μετακινήθηκαν 60 (βήμα 50): το α ήρθε στη θέση του β, αλλά τα σχόλια του β δεν είναι δικά του."""
+    a, b = _zeygos("α", -1, 0, 1, 2), _zeygos("β", 59, 0, 61, 2)
+    a60, b60 = _zeygos("α", 59, 0, 61, 2), _zeygos("β", 119, 0, 121, 2)
+    y = _arxeio(_selida(a, b))
+    p = [t.guid for t in y]
+    g = _krata(y, a60, b60)
+    assert len({*p, *g}) == 4
+    al = elegxoi.allages_guid(y, [_selida(a60, b60)], VIMA)
+    assert al["antistoixia"] == [{"palio": x, "neo": n} for x, n in zip(p, g, strict=True)]
+    assert _krata(_arxeio(_selida(a60, b60), g), a60, b60) == g  # η επόμενη παραγωγή κρατά τα νέα
+    assert _krata(y, a60)[0] not in p  # το β λύθηκε
+    assert _krata(y, _zeygos("α", 51, 0, 53, 2))[0] not in p  # κοντά στο β, όχι ακριβώς πάνω του
+    assert _krata(y, a, _zeygos("νέο", 59, 0, 61, 2), b60)[1] not in p  # νέο εκεί που ήταν το β
+    # διατύπωση που υπάρχει και αλλού, χωρίς να έφυγε κάτι από τη θέση του: μένει αλλαγή κειμένου
+    assert _krata(y, a, a60) == p
+    y = _arxeio(_selida(a, {**b60, "t": "α"}))
+    assert _krata(y, a, {**b60, "t": "α, νέα διατύπωση"}) == [t.guid for t in y]
+    # έως ένα βήμα: το κείμενο μετρά πριν από την απόσταση
+    y = _arxeio(_selida(a, _zeygos("β", 39, 0, 41, 2)))
+    assert _krata(y, _zeygos("α", 39, 0, 41, 2), _zeygos("β", 79, 0, 81, 2)) == [t.guid for t in y]
+    # ίδιο κείμενο: δεν ξεχωρίζει (όριο, docs)
+    y = _arxeio(_selida(a, {**b, "t": "α"}))
+    assert _krata(y, a60) == [y[1].guid]
+
+
+def test_keimeno_me_allagi_grammis() -> None:
+    """Το BCF επιστρέφει ``\\n`` εκεί που η σελίδα έχει ``\\r\\n``: ίδιο κείμενο."""
+    assert ek.omalo_keimeno(" α\r\nβ\rγ\n") == "α\nβ\nγ"
+    a, b = _zeygos("α\r\nα", -1, 0, 1, 2), _zeygos("β", 39, 0, 41, 2)
+    y = [replace(t, perigrafi=t.perigrafi.replace("\r\n", "\n")) for t in _arxeio(_selida(a, b))]
+    assert _krata(y, {**a, "bbox": [39, 0, 41, 2]}) == [y[0].guid]  # όχι του β, που ήταν ακριβώς εκεί
+
+
+def test_diatirise_xoris_taytotita_kai_isopalia() -> None:
+    # παλιό χωρίς ταυτότητα δεν ταιριάζει με τίποτα, ούτε με νέο χωρίς ταυτότητα
+    assert ek.diatirise([("g", None, "", None)], {"Π": (None, "", None)}, 1.0) == ["g"]
+    # 0,3 - 0,1 και 0,5 - 0,3: ίσες αποστάσεις παρά τον θόρυβο float, άρα αποφασίζει το GUID και όχι ο θόρυβος
+    assert math.dist([0.3], [0.1]) < math.dist([0.3], [0.5])
+    prin = {"Β": ("τ", "", (0.1,)), "Α": ("τ", "", (0.5,))}
+    assert ek.diatirise([("g", "τ", "", (0.3,))], prin, 1.0) == ["Α"]
+    # ένα βήμα ακριβώς, με θόρυβο προς τα πάνω
+    assert math.dist([0.1 + 0.2], [0.1]) > 0.2
+    assert ek.diatirise([("g", "τ", "", (0.1 + 0.2,))], {"Β": ("τ", "", (0.1,))}, 0.2) == ["Β"]
 
 
 def test_dyo_palia_themata_gia_to_idio_evrima() -> None:

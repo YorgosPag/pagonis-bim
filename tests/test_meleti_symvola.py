@@ -151,6 +151,22 @@ def test_eksoteriki_monada_mia_eswteriki() -> None:
     assert len(ext[0]["grammes_m"]) == 1
 
 
+def test_eksoteriki_monada_treis_eswterikes() -> None:
+    """Τρεις εσωτερικές: μεγαλύτερο μοντέλο με δική του απόσταση μπροστά, χωρίς παρατήρηση."""
+    d = _diamerisma()
+    d["rooms"].append(_r("ΥΠΝΟΔΩΜΑΤΙΟ_2", "ΥΠΝΟΔΩΜΑΤΙΟ", 1100, 0, 1600, 350))
+    d["anoigmata"].append({"typos": "ΠΟΡΤΑ", "line": [1450, 350, 1530, 350]})
+    walls = [{"p": [[0, -20], [600, -20], [600, 0], [0, 0]]}]
+    ap = sm.symvola(_me_epipla(d) | {"balc": [0, -170, 600, -20], "walls": walls})
+    (ext,) = [s for s in ap.symvola if s["t"] == "acext"]
+    assert len([s for s in ap.symvola if s["t"] == "ac"]) == len(ext["grammes_m"]) == 3
+    assert ext["x1"] - ext["x0"] == pytest.approx(97.4, abs=0.11)
+    assert ext["z1"] - ext["z0"] == pytest.approx(40.8, abs=0.11)
+    assert ext["zone"][3] - ext["zone"][1] == pytest.approx(35, abs=0.11)
+    assert ext["y"] == [30, pytest.approx(103.4)]
+    assert not [r[1] for r in ap.res if "εξωτερική μονάδα" in r[1]]
+
+
 @pytest.mark.parametrize(
     ("balc", "walls", "logos"),
     [
@@ -178,14 +194,22 @@ def test_eksoteriki_monada_xwris_thesi(balc: list[int], walls: list[dict[str, An
         ("elaxisto_mhkos_grammhs_multi_m", 50, "κάτω από το ελάχιστο 50 m"),
         ("megisth_ypsometriki_grammhs_multi_m", 2, "υψομετρική διαφορά είναι 2.1 m"),
         ("megisto_synoliko_mhkos_grammwn_multi_m", 1, "πάνω από το όριο 1 m"),
-        ("eswterikes_ana_ekswterikh_multi", 1, "δέχεται ως 1 εσωτερικές, το ακίνητο έχει 2"),
+        ("megisto_mhkos_grammhs_multi3_m", 1, "πάνω από το όριο 1 m"),
+        ("elaxisto_mhkos_grammhs_multi3_m", 50, "κάτω από το ελάχιστο 50 m"),
+        ("megisth_ypsometriki_grammhs_multi3_m", 2, "υψομετρική διαφορά είναι 2.1 m"),
+        ("megisto_synoliko_mhkos_grammwn_multi3_m", 1, "πάνω από το όριο 1 m"),
+        ("eswterikes_ana_ekswterikh_multi3", 1, "δέχεται ως 1 εσωτερικές, το ακίνητο έχει 2"),
     ],
 )
 def test_eksoteriki_monada_oria_grammis(tmp_path: Path, orio: str, timi: float, keimeno: str) -> None:
     """Το σύμβολο μένει και γράφεται μία γραμμή ΠΡΟΣΟΧΗ για το όριο που παραβιάζεται."""
     f = tmp_path / "kan.json"
-    # δύο εσωτερικές: με όριο 2 στο ζεύγος ελέγχονται οι παράμετροί του, με 1 του multi-split
-    oria = {"eswterikes_ana_ekswterikh": 1 if "_multi" in orio else 2, orio: timi}
+    # δύο εσωτερικές: τα όρια πλήθους διαλέγουν ποιου μοντέλου οι παράμετροι ελέγχονται
+    oria = {
+        "eswterikes_ana_ekswterikh": 1 if "_multi" in orio else 2,
+        "eswterikes_ana_ekswterikh_multi": 1 if "_multi3" in orio else 2,
+        orio: timi,
+    }
     kan = {"hm": {"kanones_thesis": {k: {"timi": v, "pigi": "δοκιμή"} for k, v in oria.items()}}}
     f.write_text(json.dumps(kan, ensure_ascii=False), "utf-8")
     walls = [{"p": [[0, -20], [600, -20], [600, 0], [0, 0]]}]

@@ -53,6 +53,11 @@ from .katalogos import Typos
 
 PSET = "PAG_Anelkystiras"
 PSET_ARTHROSI = "PAGONIS_Arthrosi"  # docs/psets/PAGONIS_Arthrosi.md
+# ΠΑΡ-01: πηγή των ορίων pit / headroom. Οι αριθμοί έρχονται από τον κατάλογο του κατασκευαστή (pit_min_mm,
+# headroom_min_mm ανά ύψος θαλάμου)· ο κατάλογος δεν έχει επαληθευτεί ακόμη με το PDF (ADR-0002).
+PIGI_ORION = (
+    "EN 81-20/50 (κάτω και άνω χώρος φρεατίου) · τιμές: κατάλογος κατασκευαστή, μη επαληθευμένες με PDF (ADR-0002)"
+)
 PROSARMOGEAS = "pagonis_bim.anelkystiras 1.0"
 _ROLOS = {
     "οροφή": "CARCEILING",
@@ -211,6 +216,43 @@ def elegxos_arthrosis(lift: Any) -> list[str]:
     if ps.get("DefaultValue") != 0.0:
         lathi.append(f"DefaultValue {ps.get('DefaultValue')}: θέλει 0 (ο θάλαμος είναι χτισμένος στην κατώτερη στάση)")
     return [f"{PSET_ARTHROSI}: {x}" for x in lathi]
+
+
+def elegxoi_orion(fr: Freatio, t: Typos) -> list[dict[str, Any]]:
+    """Έλεγχοι pit / headroom του φρεατίου έναντι των ελαχίστων του τύπου (mm). Κάθε εγγραφή: ``kritirio``,
+    ``timi_mm`` (μέτρηση), ``orio_mm`` (ελάχιστο καταλόγου), ``ok``, ``pigi``.
+    Χωρίς μέτρηση ⇒ ``timi_mm`` None, ok False."""
+    ekt = []
+    for kritirio, timi, orio in (("pit", fr.pit_mm, t.pit_min), ("headroom", fr.headroom_mm, t.headroom_min)):
+        ekt.append(
+            {
+                "kritirio": kritirio,
+                "timi_mm": None if timi is None else _mm(timi),
+                "orio_mm": float(orio),
+                "ok": timi is not None and timi >= orio,
+                "pigi": PIGI_ORION,
+            }
+        )
+    return ekt
+
+
+def evrimata_orion(orion: list[dict[str, Any]], typos_id: str) -> list[str]:
+    """Ευρήματα με πηγή για τους ελέγχους ``elegxoi_orion`` που απέτυχαν· χωρίς μέτρηση το μήνυμα το λέει ρητά."""
+    ev: list[str] = []
+    for og in orion:
+        if og["ok"]:
+            continue
+        if og["timi_mm"] is None:
+            ev.append(
+                f"{og['kritirio']}: η μέτρηση λείπει (ελάχιστο {og['orio_mm']:.0f} mm του τύπου {typos_id}, "
+                f"{PIGI_ORION})"
+            )
+        else:
+            ev.append(
+                f"{og['kritirio']}: μέτρηση {og['timi_mm']} mm < ελάχιστο {og['orio_mm']:.0f} mm "
+                f"του τύπου {typos_id} ({PIGI_ORION})"
+            )
+    return ev
 
 
 def ftiaxe(fr: Freatio, t: Typos, par: dict[str, Any]) -> Apotelesma:
@@ -388,6 +430,9 @@ def ftiaxe(fr: Freatio, t: Typos, par: dict[str, Any]) -> Apotelesma:
         "YpsosThalamou_mm": _mm(ch / k),
         "KenoKatofliou_mm": _mm(keno / k),
         "Reil_mm": f"{par['reil_platos_mm']}x{par['reil_vathos_mm']}",
+        "Pit_Min_mm": float(t.pit_min),
+        "Headroom_Min_mm": float(t.headroom_min),
+        "PigiOrion": PIGI_ORION,
         "Prosarmogeas": PROSARMOGEAS,
         **{kl: v for kl, v in xoris.items() if v is not None},
     }
@@ -404,6 +449,8 @@ def ftiaxe(fr: Freatio, t: Typos, par: dict[str, Any]) -> Apotelesma:
         evrimata += elegxos_arthrosis(lift)  # αυτοέλεγχος: ό,τι δεν ελέγχει το IDS (τιμές λίστας)
     else:
         evrimata.append(f"μία μόνο στάθμη στάσης: ο θάλαμος δεν κινείται, χωρίς {PSET_ARTHROSI}")
+    orion = elegxoi_orion(fr, t)
+    evrimata += evrimata_orion(orion, t.id)
     for r in (*f.by_type("IfcRelAggregates"), *f.by_type("IfcRelDefinesByType"), *f.by_type("IfcRelNests")):
         r.RelatedObjects = tuple(sorted(r.RelatedObjects, key=lambda e: e.id()))
     for r in f.by_type("IfcRelContainedInSpatialStructure"):
@@ -422,6 +469,7 @@ def ftiaxe(fr: Freatio, t: Typos, par: dict[str, Any]) -> Apotelesma:
         evrimata,
         {"thalamos": len(meri), "ragez": len(ragez)},
         {
+            "orion": orion,
             "front_mm": _mm(front / k),
             "back_mm": _mm(back / k),
             "kentro_mm": [_mm(ca / k), _mm(cb / k)],

@@ -382,6 +382,9 @@ def efarmose(eisodos: Path, exodos: Path, r: Rythmiseis | None = None, *, antika
         if k is None:
             para("χωρίς γεωμετρία")
             continue
+        if not k.fylla:
+            para("κανένα φύλλο στη γεωμετρία: ούτε φορά ούτε τρόπος λειτουργίας")
+            continue
         lp = e.ObjectPlacement
         if lp is None or not lp.is_a("IfcLocalPlacement") or not lp.RelativePlacement.is_a("IfcAxis2Placement3D"):
             para("χωρίς IfcLocalPlacement με IfcAxis2Placement3D")

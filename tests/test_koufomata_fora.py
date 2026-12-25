@@ -274,6 +274,19 @@ def test_toixos_90_exairesi_y(tmp_path: Path) -> None:
     assert g["fora"] == [-1.0, 0.0, 0.0]
 
 
+def test_xoris_fyllo_paraleipetai(tmp_path: Path) -> None:
+    """Πόρτα ανελκυστήρα (συρόμενη, χωρίς φύλλα στη γεωμετρία): δεν στρέφεται και δεν παίρνει τρόπο."""
+    m = Mont()
+    m.stoixeio("IfcWall", "Τ", [(0, 0, 0, 0.2, 10, 3)])
+    m.stoixeio("IfcSpace", "ΣΑΛΟΝΙ", [(0.2, 0, 0, 5, 10, 0.01)])
+    m.stoixeio("IfcDoor", "ΠΟΡΤΑ_ΑΝΕΛΚΥΣΤΗΡΑ", [(0, 1.96, 0, 0.2, 2.0, 2.1), (0, 2.84, 0, 0.2, 2.88, 2.1)])
+    ifc = m.grapse(tmp_path / "m.ifc")
+    g = _ana_onoma(efarmose(ifc, tmp_path / "n.ifc"))["ΠΟΡΤΑ_ΑΝΕΛΚΥΣΤΗΡΑ"]
+    assert g["katastasi"] == "paraleipsi" and "κανένα φύλλο" in g["logos"]
+    assert np.allclose(_y(tmp_path / "n.ifc", "ΠΟΡΤΑ_ΑΝΕΛΚΥΣΤΗΡΑ"), _y(ifc, "ΠΟΡΤΑ_ΑΝΕΛΚΥΣΤΗΡΑ"))
+    assert ifcopenshell.open(str(tmp_path / "n.ifc")).by_type("IfcDoor")[0].OperationType is None
+
+
 def test_loxo_plaisio_paraleipetai(tmp_path: Path) -> None:
     """Πλαίσιο στραμμένο 30° ως προς τον τοίχο (γεωμετρία ακίνητη): ούτε κάθετο ούτε παράλληλο."""
     ifc = _toixos_y(tmp_path, 1)

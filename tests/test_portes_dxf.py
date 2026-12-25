@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 from ezdxf.filemanagement import new as neo_dxf
+from ezdxf.filemanagement import readfile
 
 from pagonis_bim.cli import main
 from pagonis_bim.koufomata import portes_dxf as pd
@@ -74,6 +75,7 @@ def test_ena_evrima_ana_eidos(tmp_path: Path) -> None:
         pd.E_PLATOS: 1,
         pd.E_FORA: 1,
         pd.E_AGNOSTI_FORA: 0,
+        pd.E_EKTOS: 0,
     }
     assert e[pd.E_PERISSEYEI][0].tag == "Π3"
     assert e[pd.E_PLATOS][0].tag == "Π2" and e[pd.E_PLATOS][0].platos_dxf == pytest.approx(0.8)
@@ -102,6 +104,36 @@ def test_stroseis_einai_parametros(tmp_path: Path) -> None:
     assert (sy.toxa, sy.metrisi()[pd.E_PERISSEYEI], sy.stroseis) == (0, 5, ("COLOR_41",))
     sy = pd.sygkrine(ifc, dx, isxyon, protypo=PROTYPO, stroseis=("a-door",))
     assert sy.toxa == 6 and json.loads(pd.json_bytes(sy))["stroseis_dxf"] == ["a-door"]
+
+
+def test_perioxi_sygkrisis(tmp_path: Path) -> None:
+    """Δεύτερο κτίριο στο ίδιο DXF: τα τόξα του γράφονται «εκτός μοντέλου», όχι «λείπει», και δεν σβήνονται."""
+    ifc, dx, isxyon = _ergo(tmp_path)
+    d = readfile(dx / "F1.dxf")
+    d.modelspace().add_arc((40.0, 0.2), 0.9, 0, 90, dxfattribs={"layer": "A-DOOR"})  # άλλο κτίριο
+    d.saveas(dx / "F1.dxf")
+    isxyon.write_text(f"{hashlib.sha256((dx / 'F1.dxf').read_bytes()).hexdigest()}  F1.dxf\n", encoding="utf-8")
+    sy = pd.sygkrine(ifc, dx, isxyon, protypo=PROTYPO)
+    m = sy.metrisi()
+    assert (m[pd.E_LEIPEI], m[pd.E_EKTOS]) == (1, 1)
+    assert "περίγραμμα μοντέλου" in pd.md_bytes(sy).decode("utf-8")
+    # ρητή περιοχή: όλο το x < 50 ⇒ το τόξο μετρά ως «λείπει»
+    sy = pd.sygkrine(ifc, dx, isxyon, protypo=PROTYPO, perioxi=(None, None, 50.0, None))
+    assert (sy.metrisi()[pd.E_LEIPEI], sy.metrisi()[pd.E_EKTOS]) == (2, 0)
+    # στενή περιοχή x < 9: οι πόρτες του μοντέλου πέρα από αυτή δεν βρίσκουν τόξο, τα τόξα τους είναι εκτός
+    sy = pd.sygkrine(ifc, dx, isxyon, protypo=PROTYPO, perioxi=(None, None, 9.0, None))
+    assert sy.metrisi()[pd.E_EKTOS] == 4  # Π4, Π5, παράθυρο, άλλο κτίριο
+    assert json.loads(pd.json_bytes(sy))["perioxi"] == [None, None, 9.0, None]
+
+
+def test_perioxi_apo_entoli(tmp_path: Path) -> None:
+    ifc, dx, isxyon = _ergo(tmp_path)
+    args = ["portes-dxf", str(ifc), str(dx), str(tmp_path / "o"), "--isxyon", str(isxyon), "--dxf-protypo", PROTYPO]
+    assert main([*args, "--perioxi", ",,9,"]) == 0
+    d = json.loads((tmp_path / "o" / pd.ARXEIO_JSON).read_text(encoding="utf-8"))
+    assert d["perioxi"] == [None, None, 9.0, None] and d["metrisi"][pd.E_EKTOS] == 3
+    assert main([*args, "--perioxi", "1,2,3", "--force"]) == 2
+    assert main([*args, "--perioxi", "α,,,", "--force"]) == 2
 
 
 def test_stasi_se_allo_sxedio(tmp_path: Path) -> None:

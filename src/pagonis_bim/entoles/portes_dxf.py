@@ -10,7 +10,7 @@ from typing import Any
 import ifcopenshell
 
 from ..koufomata.apografi import STROSEIS_DXF
-from ..koufomata.portes_dxf import ARXEIO_CSV, ARXEIO_JSON, ARXEIO_MD, Anoxes, grapse, sygkrine
+from ..koufomata.portes_dxf import ARXEIO_CSV, ARXEIO_JSON, ARXEIO_MD, Anoxes, Perioxi, grapse, sygkrine
 from ..symfiliosi import PROTYPO_DXF
 
 ONOMA = "portes-dxf"
@@ -43,8 +43,29 @@ def parser(sub: Any) -> argparse.ArgumentParser:
         default=",".join(STROSEIS_DXF),
         help=f"στρώσεις των τόξων (αρχή ονόματος, χωρισμένες με κόμμα)· προεπιλογή {','.join(STROSEIS_DXF)}",
     )
+    p.add_argument(
+        "--perioxi",
+        default="",
+        help="περιοχή σύγκρισης xmin,ymin,xmax,ymax (κενό = χωρίς όριο, π.χ. ',,-30,')· "
+        "προεπιλογή το περίγραμμα των κουφωμάτων κάθε ορόφου με ανοχή --perigramma",
+    )
+    p.add_argument("--perigramma", type=float, default=a.perigramma, help=f"ανοχή περιγράμματος ({a.perigramma})")
     p.add_argument("--force", action="store_true", help="αντικατάσταση υπάρχουσας εξόδου")
     return p
+
+
+def diavase_perioxi(keimeno: str) -> Perioxi | None:
+    """«xmin,ymin,xmax,ymax» με κενά για «χωρίς όριο»· κενό κείμενο = προεπιλογή (περίγραμμα του μοντέλου)."""
+    if not keimeno.strip():
+        return None
+    meri = keimeno.split(",")
+    if len(meri) != 4:
+        raise ValueError("--perioxi θέλει τέσσερις τιμές xmin,ymin,xmax,ymax (κενό = χωρίς όριο)")
+    try:
+        v = [float(m) if m.strip() else None for m in meri]
+    except ValueError as e:
+        raise ValueError(f"--perioxi: {e}") from e
+    return (v[0], v[1], v[2], v[3])
 
 
 def trexe(a: argparse.Namespace) -> int:
@@ -59,7 +80,7 @@ def trexe(a: argparse.Namespace) -> int:
             raise ValueError(f"δεν υπάρχει ο φάκελος DXF: {a.dxf}")
         if fakelos.resolve() in (ifc.resolve().parent, Path(a.dxf).resolve()):
             raise ValueError("ο φάκελος εξόδου πρέπει να είναι άλλος από τον φάκελο του IFC και των DXF")
-        anoxes = Anoxes(a.anoxi_platous, a.perithorio, a.anoxi_thesis, a.r_min, a.r_max)
+        anoxes = Anoxes(a.anoxi_platous, a.perithorio, a.anoxi_thesis, a.r_min, a.r_max, a.perigramma)
         if min(anoxes.platos, anoxes.perithorio, anoxes.thesi, anoxes.r_min) < 0 or anoxes.r_min > anoxes.r_max:
             raise ValueError("οι ανοχές θέλουν μη αρνητικές τιμές και r-min ≤ r-max")
         yparxoun = [fakelos / n for n in (ARXEIO_CSV, ARXEIO_MD, ARXEIO_JSON) if (fakelos / n).exists()]
@@ -68,7 +89,10 @@ def trexe(a: argparse.Namespace) -> int:
         stroseis = tuple(x.strip() for x in a.stroseis.split(",") if x.strip())
         if not stroseis:
             raise ValueError("κενό --stroseis")
-        sy = sygkrine(ifc, Path(a.dxf), Path(a.isxyon), protypo=a.dxf_protypo, anoxes=anoxes, stroseis=stroseis)
+        perioxi = diavase_perioxi(a.perioxi)
+        sy = sygkrine(
+            ifc, Path(a.dxf), Path(a.isxyon), protypo=a.dxf_protypo, anoxes=anoxes, stroseis=stroseis, perioxi=perioxi
+        )
         grapse(sy, fakelos)
     except (OSError, ValueError, RuntimeError, ifcopenshell.Error) as e:
         print(f"✗ {ONOMA}: {e}", file=sys.stderr)

@@ -41,7 +41,11 @@ E_ALLI_THESI = "άλλη θέση"
 E_PLATOS = "πλάτος"
 E_FORA = "φορά"
 E_AGNOSTI_FORA = "φορά άγνωστη στο μοντέλο"
-EIDI = (E_LEIPEI, E_PERISSEYEI, E_ALLI_THESI, E_PLATOS, E_FORA, E_AGNOSTI_FORA)
+E_EKTOS = "εκτός μοντέλου"
+EIDI = (E_LEIPEI, E_PERISSEYEI, E_ALLI_THESI, E_PLATOS, E_FORA, E_AGNOSTI_FORA, E_EKTOS)
+
+# περιοχή σύγκρισης (xmin, ymin, xmax, ymax)· None = χωρίς όριο από αυτή την πλευρά
+Perioxi = tuple[float | None, float | None, float | None, float | None]
 
 ARXEIO_CSV = "portes_dxf.csv"
 ARXEIO_MD = "portes_dxf.md"
@@ -73,6 +77,7 @@ class Anoxes:
     thesi: float = 0.60  # ως πόσο μακριά από πόρτα χωρίς τόξο μετρά ως «άλλη θέση» (αλλιώς «λείπει»)
     r_min: float = 0.25  # μικρότερη ακτίνα τόξου που μετρά ως φύλλο πόρτας
     r_max: float = 2.50  # μεγαλύτερη ακτίνα τόξου που μετρά ως φύλλο πόρτας
+    perigramma: float = 1.0  # γύρω από το περίγραμμα των κουφωμάτων του ορόφου: προεπιλεγμένη περιοχή σύγκρισης
 
 
 @dataclass(frozen=True)
@@ -130,6 +135,7 @@ class Sygkrisi:
     portes: int = 0
     toxa: int = 0
     stroseis: tuple[str, ...] = STROSEIS_DXF
+    perioxi: Perioxi | None = None  # None = περίγραμμα του μοντέλου ανά όροφο
 
     def metrisi(self) -> dict[str, int]:
         c = Counter(e.eidos for e in self.eyrimata)
@@ -219,11 +225,40 @@ def _fora_ifc(k: Koufoma) -> list[int] | None:
     return sorted(int(p) for p in pleures if p is not None)
 
 
+def perioxi_montelou(koufomata: list[Koufoma], perigramma: float) -> Perioxi | None:
+    """Το ορθογώνιο των κουφωμάτων του ορόφου, μεγαλωμένο κατά `perigramma`· None αν ο όροφος δεν έχει κουφώματα."""
+    if not koufomata:
+        return None
+    xs = [k.kentro[0] for k in koufomata]
+    ys = [k.kentro[1] for k in koufomata]
+    return (min(xs) - perigramma, min(ys) - perigramma, max(xs) + perigramma, max(ys) + perigramma)
+
+
+def _mesa_se(p: tuple[float, float], pe: Perioxi | None) -> bool:
+    if pe is None:
+        return True
+    x0, y0, x1, y1 = pe
+    return (
+        (x0 is None or p[0] >= x0)
+        and (y0 is None or p[1] >= y0)
+        and (x1 is None or p[0] <= x1)
+        and (y1 is None or p[1] <= y1)
+    )
+
+
 def sygkrine_orofo(
-    orofos: str, koufomata: list[Koufoma], ks: KatopsiSymvolon, anoxes: Anoxes | None = None
+    orofos: str,
+    koufomata: list[Koufoma],
+    ks: KatopsiSymvolon,
+    anoxes: Anoxes | None = None,
+    perioxi: Perioxi | None = None,
 ) -> list[Eyrima]:
-    """Ευρήματα ενός ορόφου. Τα τόξα που πέφτουν σε παράθυρο αγνοούνται (δεν είναι πόρτες)."""
+    """Ευρήματα ενός ορόφου. Τα τόξα που πέφτουν σε παράθυρο αγνοούνται (δεν είναι πόρτες). Τόξα έξω από την
+    περιοχή σύγκρισης (προεπιλογή: το περίγραμμα των κουφωμάτων του ορόφου με ανοχή) γράφονται «εκτός μοντέλου»,
+    όχι «λείπει»· δεν σβήνονται σιωπηλά."""
     ax = anoxes or Anoxes()
+    pe = perioxi if perioxi is not None else perioxi_montelou(koufomata, ax.perigramma)
+    ektos: list[Eyrima] = []
     portes = [k for k in koufomata if k.klasi == "IfcDoor"]
     symvola = {k.gid: SymvoloDwg() for k in portes}
     eleuthera: list[Toxo] = []
@@ -236,6 +271,10 @@ def sygkrine_orofo(
         if klidi in eidomena:
             continue
         eidomena.add(klidi)
+        if not _mesa_se(_kentro_toxou(t), pe):
+            x, y = _kentro_toxou(t)
+            ektos.append(Eyrima(orofos, E_EKTOS, x, y, platos_dxf=t.r, leptomeries="έξω από την περιοχή σύγκρισης"))
+            continue
         kal = [(v, k) for k in koufomata if (v := _mesa(t, k, ax.perithorio)) is not None]
         if not kal:
             eleuthera.append(t)
@@ -348,6 +387,7 @@ def sygkrine_orofo(
             res.append(ev(E_AGNOSTI_FORA))
         elif fora_m != sorted(f.pleura for f in s.fylla):
             res.append(ev(E_FORA))
+    res += ektos
     res.sort(key=lambda e: (EIDI.index(e.eidos), e.tag, e.gid, round(e.x, 2), round(e.y, 2)))
     return res
 
@@ -366,6 +406,7 @@ def sygkrine(
     anoxes: Anoxes | None = None,
     nimata: int | None = None,
     stroseis: tuple[str, ...] = STROSEIS_DXF,
+    perioxi: Perioxi | None = None,
 ) -> Sygkrisi:
     """Όλοι οι όροφοι με DXF. Πρώτα ο έλεγχος της ισχύουσας πηγής: αν αποτύχει, δεν διαβάζεται τίποτα άλλο."""
     ax = anoxes or Anoxes()
@@ -374,7 +415,7 @@ def sygkrine(
         raise ValueError(f"κανένα DXF με το πρότυπο {protypo} στο {dxf_fakelos}")
     elegxe_pigi(arxeia, diavase_isxyon(Path(isxyon)))
     a = apografi(Path(ifc), None, nimata=nimata)
-    sy = Sygkrisi(str(Path(ifc).name), a.ifc_sha256, [], ax, stroseis=tuple(stroseis))
+    sy = Sygkrisi(str(Path(ifc).name), a.ifc_sha256, [], ax, stroseis=tuple(stroseis), perioxi=perioxi)
     for onoma in sorted(a.orofoi):
         if not re.fullmatch(r"-?\d+", onoma.strip()) or int(onoma) not in arxeia:
             continue
@@ -384,7 +425,7 @@ def sygkrine(
         o = a.orofoi[onoma]
         sy.portes += sum(1 for k in o.koufomata if k.klasi == "IfcDoor")
         sy.toxa += sum(1 for t in ks.toxa if ax.r_min <= t.r <= ax.r_max)
-        sy.eyrimata += sygkrine_orofo(onoma, o.koufomata, ks, ax)
+        sy.eyrimata += sygkrine_orofo(onoma, o.koufomata, ks, ax, perioxi)
     if not sy.pigies:
         raise ValueError("κανένας όροφος του IFC δεν αντιστοιχεί σε DXF (έλεγξε το --dxf-protypo)")
     return sy
@@ -393,6 +434,12 @@ def sygkrine(
 # ---------------------------------------------------------------------------------------------------------------
 # Έξοδοι
 # ---------------------------------------------------------------------------------------------------------------
+
+
+def _perioxi_keimeno(pe: Perioxi | None) -> str:
+    if pe is None:
+        return "περίγραμμα μοντέλου ανά όροφο"
+    return ", ".join("—" if v is None else f"{v}" for v in pe)
 
 
 def csv_bytes(sy: Sygkrisi) -> bytes:
@@ -411,6 +458,7 @@ def json_bytes(sy: Sygkrisi) -> bytes:
         "pigies_dxf": [asdict(p) for p in sy.pigies],
         "anoxes": asdict(sy.anoxes),
         "stroseis_dxf": list(sy.stroseis),
+        "perioxi": list(sy.perioxi) if sy.perioxi else "περίγραμμα μοντέλου ανά όροφο",
         "portes_ifc": sy.portes,
         "toxa_dxf": sy.toxa,
         "metrisi": sy.metrisi(),
@@ -430,6 +478,7 @@ def md_bytes(sy: Sygkrisi) -> bytes:
         f"- IfcDoor: {sy.portes} · τόξα πορτών στο DXF: {sy.toxa}",
         "- Ανοχές (m): " + ", ".join(f"{k} {v}" for k, v in asdict(sy.anoxes).items()),
         "- Στρώσεις DXF (αρχή ονόματος): " + ", ".join(sy.stroseis),
+        "- Περιοχή σύγκρισης: " + _perioxi_keimeno(sy.perioxi),
         "- Τίποτα δεν διορθώθηκε· οι πόρτες χωρίς τόξο δεν σβήνονται χωρίς απόφαση του ιδιοκτήτη.",
         "",
         "## Πηγή σχεδίων (δηλωμένη ως ισχύουσα)",

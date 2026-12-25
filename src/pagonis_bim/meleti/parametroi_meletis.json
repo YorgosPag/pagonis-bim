@@ -381,6 +381,8 @@
     "symvola.*.z1",
     "symvola.*.off",
     "symvola.*.v",
+    "symvola.*.cone.0",
+    "symvola.*.cone.1",
     "symvola.*.zone",
     "symvola.*.opseis.*.mhkos",
     "symvola.*.opseis.*.toixoi",
@@ -411,6 +413,23 @@
    "zwnes.*.p"
   ],
   "pigi": "χωρίς πηγή· κλειστά περιγράμματα όπου η πρώτη κορυφή και η φορά δεν σημαίνουν τίποτα (στα έπιπλα και στα φύλλα μένει η σειρά). Ισχύει μόνο για κλειστά περιγράμματα: ανοιχτή πολυγραμμή εδώ δίνει ψευδές «ίδια»"
+ },
+ "sygkrisi_gonies_360": {
+  "timi": [
+   "symvola.*.ang",
+   "symvola.*.cone.2",
+   "symvola.*.cone.3",
+   "symvola.*.opseis.*.gwnia"
+  ],
+  "pigi": "κατευθύνσεις με φορά (σύμβολο στον τοίχο, κώνος κλιματιστικού, όψη δωματίου)· κύκλος 360° με την ανοχή gonia"
+ },
+ "sygkrisi_listes_xoris_kleidi": {
+  "timi": [
+   "symvola",
+   "krisimes",
+   "res"
+  ],
+  "pigi": "λίστες της σελίδας μελέτης όπου η σειρά δεν σημαίνει τίποτα: κλειδί, μετά θέση, αλλιώς πολυσύνολο"
  },
  "sygkrisi_apostasi_thesis_cm": {
   "timi": 30.0,

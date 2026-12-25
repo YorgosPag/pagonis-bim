@@ -111,8 +111,9 @@ def test_protypa_mono_lista_keimenon(kaki: object) -> None:
     for eidos in ("mikos", "emvado", "plithos", "gonia"):
         with pytest.raises(ValueError, match=rf"sygkrisi_pedia\.{eidos} πρέπει να είναι λίστα"):
             sygkrise(a, b, {"sygkrisi_pedia": {eidos: kaki}})
-    with pytest.raises(ValueError, match="sygkrisi_polygona πρέπει να είναι λίστα"):
-        sygkrise(a, b, {"sygkrisi_polygona": kaki})
+    for k in ("sygkrisi_polygona", "sygkrisi_gonies_360", "sygkrisi_listes_xoris_kleidi"):
+        with pytest.raises(ValueError, match=f"{k} πρέπει να είναι λίστα"):
+            sygkrise(a, b, {k: kaki})
     assert not sygkrise(a, b, {"sygkrisi_pedia": {"mikos": ["walls.*.p"]}}).idia
 
 
@@ -175,9 +176,12 @@ def _diadromes(xeir: object, parag: object) -> list[str]:
         (lambda d: d["ragues"][0].update(phi=179.5), "$.ragues[0].phi"),
         *[
             (lambda d, k=k, dx=dx, pinakas=pinakas: d[pinakas][0].update({k: SELIDA[pinakas][0][k] + dx}), diafora)
-            for pinakas, pedia in (("anoigmata", ("platos", "hl")), ("symvola", ("x0", "z0", "x1", "z1", "off")))
+            for pinakas, etiketa, pedia in (
+                ("anoigmata", "0", ("platos", "hl")),
+                ("symvola", "~dim", ("x0", "z0", "x1", "z1", "off")),
+            )
             for k in pedia
-            for dx, diafora in ((0.4, None), (1.5, f"$.{pinakas}[0].{k}"))
+            for dx, diafora in ((0.4, None), (1.5, f"$.{pinakas}[{etiketa}].{k}"))
         ],
         *[
             (lambda d, k=k, dx=dx: d["geo"].update({k: SELIDA["geo"][k] + dx}), diafora)
@@ -326,7 +330,7 @@ def test_ntetermismos_kai_metallaxeis_sxhmatos() -> None:
     assert a1.periexomeno == a2.periexomeno
     assert epikyrosi(a1.dedomena) == []
     for metallaxi in (
-        lambda d: d.update(ekdosi_sxhmatos=2),
+        lambda d: d.update(ekdosi_sxhmatos=4),
         *(lambda d, e=e: d["anoxes"].update({e: -1}) for e in (*EIDI, "agnosto")),
         lambda d: d["anoxes"].pop("gonia"),
         lambda d: d["anoxes"].pop("geografiko"),
@@ -449,3 +453,302 @@ def test_mi_peperasmeni_timi_den_einai_idia(a: float, b: float) -> None:
     s = _sygkritis({})
     assert s.sygkrine(a, b, "$.L", ("L",)) == 0
     assert [(d["eidos"], d["apoklisi"]) for d in s.diafores] == [("timi", None)]
+
+
+# ------------------------------------------------------------------ ευρήματα: ταυτότητα, όχι σειρά ή κείμενο
+
+
+def _ev(elegxos: str, refs: list[str], bbox: list[float], t: str = "κείμενο") -> dict[str, Any]:
+    return {"k": "ΣΥΓΚΡΟΥΣΗ", "t": t, "elegxos": elegxos, "refs": refs, "bbox": bbox}
+
+
+def _syg_ev(a: list[dict[str, Any]], b: list[dict[str, Any]], **par: Any) -> list[tuple[str, str]]:
+    an = sygkrise({"evrimata": a}, {"evrimata": b}, par)
+    return [(d["diadromi"], d["eidos"]) for d in an.dedomena["diafores"]]
+
+
+EV = [
+    _ev("2", ["ΤΡΑΠΕΖΙ", "ΚΑΡΕΚΛΑ"], [0, 0, 50, 50]),
+    _ev("2", ["ΚΑΡΕΚΛΑ", "ΚΑΡΕΚΛΑ"], [100, 0, 150, 50]),
+    _ev("4", ["Π1", "ΤΡΑΠΕΖΙ"], [0, 0, 50, 50]),
+]
+
+
+def test_evrimata_i_seira_den_metra() -> None:
+    assert _syg_ev(EV, EV[::-1]) == []
+    assert _syg_ev(EV, [{**e, "refs": e["refs"][::-1]} for e in EV]) == []
+
+
+def test_evrimata_xoris_bbox_mono_me_to_kleidi() -> None:
+    xoris = _ev("7", ["ΧΟΛ"], [])
+    assert _syg_ev([xoris, *EV], [*EV, xoris]) == []
+    # δεν πιάνει εύρημα με άλλο κλειδί, και τα υπόλοιπα ταιριάζουν κανονικά
+    assert _syg_ev([xoris, *EV], [*EV, _ev("7", ["ΛΟΥΤΡΟ"], [])]) == [
+        ("$.evrimata[7|ΛΟΥΤΡΟ]", "mono_paragomeno"),
+        ("$.evrimata[7|ΧΟΛ]", "mono_xeiropoiito"),
+    ]
+
+
+def test_evrimata_xoris_bbox_den_pairnei_to_zeygari_allou() -> None:
+    """Ίδιο κλειδί, ένα χωρίς ``bbox``: τα δύο με θέση ταιριάζουν πρώτα, το κενό μένει μόνο του."""
+    me, keno = _ev("2", ["Α", "Β"], [0, 0, 50, 50], "ω"), _ev("2", ["Α", "Β"], [], "α")
+    diafores = _syg_ev([keno, me], [{**me, "t": "α"}])
+    assert sorted(e for _, e in diafores) == ["keimeno", "mono_xeiropoiito"]
+
+
+def test_evrimata_diplo_kleidi_kata_thesi() -> None:
+    a = _ev("2", ["ΚΑΡΕΚΛΑ", "ΚΑΡΕΚΛΑ"], [0, 0, 50, 50], "α")
+    b = _ev("2", ["ΚΑΡΕΚΛΑ", "ΚΑΡΕΚΛΑ"], [300, 0, 350, 50], "β")
+    assert _syg_ev([a, b], [b, a]) == []
+    assert _syg_ev([a, b], [b]) == [("$.evrimata[2|ΚΑΡΕΚΛΑ,ΚΑΡΕΚΛΑ]", "mono_xeiropoiito")]
+
+
+def test_evrimata_anoxi_thesis_apo_parametro() -> None:
+    a, b = [_ev("2", ["Α", "Β"], [0, 0, 50, 50])], [_ev("2", ["Α", "Β"], [20, 0, 70, 50])]
+    assert {e for _, e in _syg_ev(a, b)} == {"timi"}  # ίδιο εύρημα, άλλο bbox
+    assert [e for _, e in _syg_ev(a, b, sygkrisi_apostasi_thesis_cm=10)] == ["mono_xeiropoiito", "mono_paragomeno"]
+    makria = [_ev("2", ["Α", "Β"], [500, 0, 550, 50])]
+    assert [e for _, e in _syg_ev(a, makria)] == ["mono_xeiropoiito", "mono_paragomeno"]
+
+
+def test_evrimata_allo_keimeno() -> None:
+    b = [{**EV[0], "t": "άλλη διατύπωση"}, *EV[1:]]
+    an = sygkrise({"evrimata": EV}, {"evrimata": b})
+    (d,) = an.dedomena["diafores"]
+    assert (d["eidos"], d["xeiropoiito"], d["paragomeno"]) == ("keimeno", "κείμενο", "άλλη διατύπωση")
+    assert d["diadromi"] == "$.evrimata[2|ΚΑΡΕΚΛΑ,ΤΡΑΠΕΖΙ].t"
+    assert an.dedomena["ana_pedio"] == {"evrimata": {"keimeno": 1}}
+    # άλλο πεδίο κειμένου παραμένει διαφορά τιμής
+    assert [e for _, e in _syg_ev(EV, [{**EV[0], "k": "ΠΡΟΣΟΧΗ"}, *EV[1:]])] == ["timi"]
+
+
+@pytest.mark.parametrize("refs", [None, "ΧΟΛ"])
+def test_evrimata_xoris_lista_refs_san_apli_lista(refs: str | None) -> None:
+    """Χωρίς λίστα ``refs`` δεν υπάρχει ταυτότητα ευρήματος: ισχύει ο γενικός κανόνας λιστών, με άλλη διαδρομή."""
+
+    def e(t: str) -> dict[str, Any]:
+        x = _ev("7", [], [], t)
+        del x["refs"]
+        return x if refs is None else {**x, "refs": refs}
+
+    assert _syg_ev([e("α"), e("β")], [e("α"), e("β")]) == []
+    assert _syg_ev([e("α"), e("β")], [e("α"), e("γ")]) == [("$.evrimata[1].t", "keimeno")]
+    # ούτε χωρίς κωδικό ελέγχου (έχουν bbox: ταιριάζουν κατά θέση, όχι με ταυτότητα)
+    xoris = [{**x, "elegxos": None} for x in EV]
+    ((diadromi, eidos),) = _syg_ev(xoris, [*xoris[:2], {**xoris[2], "t": "γ"}])
+    assert eidos == "keimeno" and "|" not in diadromi
+    # αρκεί ένα στοιχείο χωρίς λίστα, σε οποιαδήποτε πλευρά
+    assert all("|" not in d for d, _ in _syg_ev([*EV, e("α")], [*EV[::-1], e("α")]))
+
+
+def test_evrimata_prosthiki_kai_afairesi() -> None:
+    neo = _ev("5", ["Π1", "ΨΥΓΕΙΟ"], [0, 0, 50, 50])
+    assert _syg_ev(EV, [neo, *EV]) == [("$.evrimata[5|Π1,ΨΥΓΕΙΟ]", "mono_paragomeno")]
+    assert _syg_ev(EV, EV[1:]) == [("$.evrimata[2|ΚΑΡΕΚΛΑ,ΤΡΑΠΕΖΙ]", "mono_xeiropoiito")]
+    # ίδια θέση, άλλο στοιχείο: άλλο εύρημα
+    allo = [{**EV[0], "refs": ["ΤΡΑΠΕΖΙ", "ΨΥΓΕΙΟ"]}, *EV[1:]]
+    assert sorted(e for _, e in _syg_ev(EV, allo)) == ["mono_paragomeno", "mono_xeiropoiito"]
+
+
+def test_evrimata_idia_anafora_se_kathe_seira() -> None:
+    a = [_ev("2", ["Α", "Α"], [10 * i, 0, 10 * i + 50, 50], f"τ{i}") for i in range(3)] + [_ev("2", ["Α", "Α"], [])]
+    b = [_ev("2", ["Α", "Α"], [10 * i + 5, 0, 10 * i + 55, 50], f"υ{i}") for i in range(4)]
+    assert _syg_ev(a, b) == _syg_ev(a[::-1], b[::-1])
+
+
+def test_evrimata_keno_me_keno_prin_apo_keno_me_thesi() -> None:
+    """Χωρίς κοντινό ταίρι: το κενό ``bbox`` πάει στο κενό, ακόμη κι αν το κείμενο μοιάζει με του άλλου."""
+    a = [_ev("2", ["Α", "Β"], [], "α")]
+    b = [_ev("2", ["Α", "Β"], [0, 0, 50, 50], "α"), _ev("2", ["Α", "Β"], [], "β")]
+    assert sorted(e for _, e in _syg_ev(a, b)) == ["keimeno", "mono_paragomeno"]
+
+
+# ------------------------------------------------------------------ λίστες χωρίς κλειδί: ταυτότητα, θέση, πολυσύνολο
+
+
+def _symv(t: str, x: float, z: float, **kw: Any) -> dict[str, Any]:
+    return {"t": t, "x": x, "z": z, **kw}
+
+
+def _kris(lab: str, v: float, x0: float, z0: float, x1: float, z1: float) -> list[Any]:
+    return [lab, v, 90.0, "πηγή", [x0, z0, x1, z1]]
+
+
+LISTES: dict[str, list[Any]] = {
+    "symvola": [
+        _symv("sock", 0, 0, ang=0.0),
+        _symv("sock", 100, 0, ang=90.0),
+        _symv("light", 100, 0, tag="Φ1"),
+        {"t": "strip", "x0": 0, "z0": 200, "x1": 80, "z1": 200, "tag": "Τ"},
+    ],
+    "krisimes": [_kris("α", 95.0, 0, 0, 95, 0), _kris("β", 120.0, 0, 300, 120, 300)],
+    "res": [["ΟΚ", "ένα"], ["ΟΚ", "δύο"], ["ΠΡΟΣΟΧΗ", "τρία"], ["ΟΚ", "ένα"]],
+}
+NEA = {"symvola": _symv("fan", 300, 300), "krisimes": _kris("γ", 70.0, 500, 0, 570, 0), "res": ["ΟΚ", "νέο"]}
+
+
+def _syg_l(pedio: str, a: list[Any], b: list[Any], **par: Any) -> list[tuple[str, str]]:
+    an = sygkrise({pedio: a}, {pedio: b}, par)
+    return [(d["diadromi"], d["eidos"]) for d in an.dedomena["diafores"]]
+
+
+@pytest.mark.parametrize("pedio", ["symvola", "krisimes", "res"])
+def test_xoris_kleidi_eisagogi_sti_mesi_kai_seira(pedio: str) -> None:
+    """Νέο στοιχείο στη μέση = μία διαφορά και προς τις δύο κατευθύνσεις· η σειρά δεν μετρά ποτέ."""
+    a, nea = LISTES[pedio], NEA[pedio]
+    onoma = {"symvola": "~fan", "krisimes": "~γ", "res": "~ΟΚ|νέο"}[pedio]
+    me = [a[0], nea, *a[1:]]
+    assert _syg_l(pedio, a, a[::-1]) == []
+    assert _syg_l(pedio, a, me) == [(f"$.{pedio}[{onoma}]", "mono_paragomeno")]
+    assert _syg_l(pedio, me, a[::-1]) == [(f"$.{pedio}[{onoma}]", "mono_xeiropoiito")]
+
+
+def test_xoris_kleidi_idia_anafora_se_kathe_seira() -> None:
+    """Όλη η αναφορά (ετικέτες και τιμές) μένει ίδια σε κάθε σειρά, με πολλά στοιχεία ίδιου είδους."""
+    a = [_symv("sock", x, 0, ang=0.0) for x in (0, 100, 200)]
+    b = [_symv("sock", x, 0, ang=45.0 if x == 0 else 0.0) for x in (0, 100, 200, 300, 400)]
+
+    def anafora(xeir: list[Any], parag: list[Any]) -> Any:
+        return sygkrise({"symvola": xeir}, {"symvola": parag}).dedomena["diafores"]
+
+    protypo = anafora(a, b)
+    assert sorted(d["eidos"] for d in protypo) == ["mono_paragomeno", "mono_paragomeno", "timi"]
+    assert anafora(a[::-1], b) == protypo
+    assert anafora(a, b[::-1]) == protypo
+    # δύο υποψήφια στην ίδια ακριβώς απόσταση: πάντα το ίδιο ζευγάρι
+    isa = [_symv("sock", -10, 0, ang=45.0), _symv("sock", 10, 0, ang=60.0)]
+    assert anafora(a[:1], isa) == anafora(a[:1], isa[::-1])
+
+
+def test_xoris_kleidi_kontinoteri_thesi_prin_apo_ta_pedia() -> None:
+    a = [_symv("sock", 0, 0, y=30, lab="α")]
+    b = [_symv("sock", 20, 0, y=30, lab="α"), _symv("sock", 1, 0, y=31, lab="α")]
+    assert [e for _, e in _syg_l("symvola", a, b)] == ["mono_paragomeno"]
+
+
+def test_xoris_kleidi_idio_kentro_allo_megethos() -> None:
+    """Ίδιο κέντρο: ταιριάζει το ίδιο μέγεθος, ακόμη κι αν το άλλο έχει περισσότερα ίδια πεδία."""
+    a = {"t": "strip", "x0": 0, "z0": 0, "x1": 80, "z1": 0, "tag": "Τ1", "lab": "α", "y": 30}
+    idio_megethos = {**a, "tag": "Τ2", "lab": "β", "y": 60}
+    allo_megethos = {**a, "x0": -20, "x1": 100}
+    for b in ([idio_megethos, allo_megethos], [allo_megethos, idio_megethos]):
+        assert sorted(_syg_l("symvola", [a], b)) == [
+            ("$.symvola[~strip].lab", "timi"),
+            ("$.symvola[~strip].tag", "timi"),
+            ("$.symvola[~strip].y", "timi"),
+            ("$.symvola[~strip·2]", "mono_paragomeno"),
+        ]
+
+
+def test_xoris_kleidi_tmima_pou_metakinithike() -> None:
+    """Τμήμα x0/z0–x1/z1 έχει θέση: μετακίνηση 10 εκ. είναι αλλαγή τιμής, όχι νέο στοιχείο."""
+    a = {"t": "strip", "x0": 0, "z0": 0, "x1": 80, "z1": 0}
+    assert _syg_l("symvola", [a], [{**a, "z0": 10, "z1": 10}]) == [
+        ("$.symvola[~strip].z0", "timi"),
+        ("$.symvola[~strip].z1", "timi"),
+    ]
+
+
+def test_xoris_kleidi_polysynolo_metra_ta_dipla() -> None:
+    assert _syg_l("res", LISTES["res"], LISTES["res"][:3]) == [("$.res[~ΟΚ|ένα·2]", "mono_xeiropoiito")]
+    # άλλο κείμενο χωρίς θέση δεν είναι «αλλαγή»: ένα αφαιρέθηκε, ένα προστέθηκε
+    assert _syg_l("res", [["ΟΚ", "α"]], [["ΟΚ", "β"]]) == [
+        ("$.res[~ΟΚ|α]", "mono_xeiropoiito"),
+        ("$.res[~ΟΚ|β]", "mono_paragomeno"),
+    ]
+
+
+def test_xoris_kleidi_xoris_thesi_me_anoxi() -> None:
+    """Στοιχεία χωρίς θέση είναι ίδια μέσα στην ανοχή του πεδίου τους."""
+    a, b = [{"t": "q", "y": 10}], [{"t": "q", "y": 10.9}, {"t": "q", "y": 10}]
+    assert _syg_l("symvola", a, b[:1]) == []
+    assert _syg_l("symvola", a, [{"t": "q", "y": 11.1}]) != []
+    assert _syg_l("symvola", [{"t": "q", "y": 10.9}], b) == [("$.symvola[~q·2]", "mono_paragomeno")]
+
+
+def test_xoris_kleidi_global_id() -> None:
+    """Ίδια θέση με άλλο GlobalId ⇒ άλλο στοιχείο· ίδιο GlobalId ⇒ το ίδιο, όσο μακριά κι αν πήγε."""
+    a, b = _symv("sock", 0, 0, global_id="A"), _symv("sock", 0, 0, global_id="B")
+    assert [e for _, e in _syg_l("symvola", [a], [b])] == ["mono_xeiropoiito", "mono_paragomeno"]
+    makria = _symv("sock", 500, 0, global_id="A")
+    assert _syg_l("symvola", [a, _symv("fan", 9, 9)], [_symv("sock", 0, 0), makria]) == [
+        ("$.symvola[~fan]", "mono_xeiropoiito"),
+        ("$.symvola[~sock].x", "timi"),
+        ("$.symvola[~sock·2]", "mono_paragomeno"),
+    ]
+    # χωρίς θέση: ούτε το πολυσύνολο ζευγαρώνει ξένα GlobalId
+    assert len(_syg_l("symvola", [{"t": "q", "global_id": "A"}], [{"t": "q", "global_id": "B"}])) == 2
+
+
+def test_xoris_kleidi_koino_id_kai_allo_id_stin_idia_thesi() -> None:
+    """Κοινό `id` κρατά το ζευγάρι μακριά από την ανοχή· με άλλο `id` αποφασίζει η θέση."""
+    a = [_symv("sock", 0, 0, id="1"), _symv("sock", 200, 0, id="2")]
+    b = [_symv("sock", 90, 0, id="1"), _symv("sock", 200, 0, id="9")]
+    assert [e for _, e in _syg_l("symvola", a, b)] == ["timi", "timi"]
+    # τα ίδια id με αντίθετα GlobalId: υπερισχύει το GlobalId
+    a = [_symv("sock", 0, 0, id="1", global_id="A"), _symv("sock", 9, 0, id="2")]
+    b = [_symv("sock", 0, 0, id="1", global_id="B"), _symv("sock", 9, 0, id="2")]
+    assert [e for _, e in _syg_l("symvola", a, b)] == ["mono_xeiropoiito", "mono_paragomeno"]
+
+
+@pytest.mark.parametrize(("x", "eidi"), [(30.0, ["timi"]), (30.01, ["mono_xeiropoiito", "mono_paragomeno"])])
+def test_xoris_kleidi_orio_apostasis(x: float, eidi: list[str]) -> None:
+    a, b = [_symv("sock", 0, 0)], [_symv("sock", x, 0)]
+    assert [e for _, e in _syg_l("symvola", a, b)] == eidi
+    assert len(_syg_l("symvola", a, b, sygkrisi_apostasi_thesis_cm=5.0)) == 2
+
+
+def test_xoris_kleidi_allo_eidos_symvolou_den_zeygaronei() -> None:
+    a, b = [_symv("sock", 0, 0)], [_symv("switch", 0, 0)]
+    assert _syg_l("symvola", a, b) == [
+        ("$.symvola[~sock]", "mono_xeiropoiito"),
+        ("$.symvola[~switch]", "mono_paragomeno"),
+    ]
+
+
+def test_xoris_kleidi_idia_thesi_apofasizoun_ta_pedia() -> None:
+    """Δύο πρίζες στο ίδιο σημείο: ταιριάζουν με το ίδιο ύψος, όχι με τη σειρά. Το ίδιο και δύο κρίσιμες αποστάσεις."""
+    a = [_symv("sock", 0, 0, y=30), _symv("sock", 0, 0, y=110)]
+    b = [_symv("sock", 0, 0, y=110, ang=90.0), _symv("sock", 0, 0, y=30, ang=5.0)]
+    assert [d for d, _ in _syg_l("symvola", a, b)] == ["$.symvola[~sock].ang", "$.symvola[~sock·2].ang"]
+    ka = [_kris("α", 95.0, 0, 0, 95, 0), _kris("β", 95.0, 0, 0, 95, 0)]
+    kb = [_kris("β", 99.0, 0, 0, 95, 0), _kris("α", 98.0, 0, 0, 95, 0)]
+    assert [d for d, _ in _syg_l("krisimes", ka, kb)] == ["$.krisimes[~α][1]", "$.krisimes[~β][1]"]
+
+
+@pytest.mark.parametrize(
+    ("allagi", "idio"),
+    [
+        ({"ang": 359.95}, True),
+        ({"ang": 1.0}, False),
+        ({"ang": 180.0}, False),  # φορά: η αντίθετη κατεύθυνση δεν είναι η ίδια
+        ({"opseis": [{"gwnia": 0.02}]}, True),
+        ({"opseis": [{"gwnia": 179.98}]}, False),
+        ({"cone": [[10.9, 0], 200.9, -0.05, 90.0]}, True),
+        ({"cone": [[10.0, 0], 200.0, 180.0, 90.0]}, False),
+        ({"cone": [[10.0, 0], 200.0, 0.0, 270.0]}, False),
+        ({"cone": [[11.1, 0], 200.0, 0.0, 90.0]}, False),
+        ({"cone": [[10.0, 0], 201.1, 0.0, 90.0]}, False),
+    ],
+)
+def test_gonies_360(allagi: dict[str, Any], idio: bool) -> None:
+    a = _symv("s", 0, 0, ang=0.0, opseis=[{"gwnia": 359.98}], cone=[[10.0, 0], 200.0, 360.0, 90.0])
+    assert (_syg_l("symvola", [a], [{**a, **allagi}]) == []) is idio
+
+
+def test_gonia_359_kai_1_apexoun_2_moires() -> None:
+    a, b = [_symv("s", 0, 0, ang=359.0)], [_symv("s", 0, 0, ang=1.0)]
+    (d,) = sygkrise({"symvola": a}, {"symvola": b}).dedomena["diafores"]
+    assert d["apoklisi"] == 2.0
+    assert _syg_l("symvola", a, b, sygkrisi_anoxes={"gonia": 2.0}) == []
+
+
+def test_plevra_mentese_den_einai_mikos() -> None:
+    """Το ``hg`` είναι δείκτης πλευράς (0 / 1): με ανοχή μήκους 1 εκ. θα χανόταν το φύλλο που ανοίγει ανάποδα."""
+    m = {"n": "Ν", "hg": 0}
+    assert _syg_l("metopes", [m], [{**m, "hg": 1}]) == [("$.metopes[0].hg", "timi")]
+
+
+def test_listes_xoris_kleidi_apo_parametro() -> None:
+    a = LISTES["res"]
+    assert _syg_l("res", a, a[1:] + a[:1], sygkrisi_listes_xoris_kleidi=[]) != []

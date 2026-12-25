@@ -290,6 +290,52 @@ def test_komvos_allo_objecttype_provlima(tmp_path: Path) -> None:
     assert p["gid"] == k1.GlobalId and "«ΑΛΛΟ»" in p["provlima"]
 
 
+def _provlimata_rolou(f: Any) -> list[dict[str, Any]]:
+    out: list[dict[str, Any]] = []
+    arthroseis_ifc(f, out)
+    return [p for p in out if "rolos_komvou" in p["provlima"]]
+
+
+def test_komvos_allo_objecttype_xwris_provlima_se_exaireseis(tmp_path: Path) -> None:
+    """#461 (από #459): άλλο ObjectType ΔΕΝ βγάζει πρόβλημα όταν ο κόμβος έχει γεωμετρία, δεν έχει μέρη, δεν είναι
+    USERDEFINED ή δεν έχει το PAGONIS_Arthrosi (``eixe``)· κάθε όρος ελέγχεται μόνος του."""
+    from pagonis_bim.glb_arthroseis.arthroseis import PSET
+
+    eis, _, _, _ = _dyo_rola(tmp_path)
+    efarmose(eis, tmp_path / "b.ifc")
+    arthrosi(tmp_path / "b.ifc", tmp_path / "c.ifc")
+
+    def komvos() -> tuple[Any, Any]:
+        f = ifcopenshell.open(str(tmp_path / "c.ifc"))
+        k1, _ = _komvos(f)
+        k1.ObjectType = "ΑΛΛΟ"
+        assert [p["gid"] for p in _provlimata_rolou(f)] == [k1.GlobalId]  # ο έλεγχος πιάνει αυτόν τον κόμβο
+        return f, k1
+
+    f, k1 = komvos()  # με γεωμετρία (Representation) ⇒ δεν είναι κόμβος χωρίς σώμα
+    ena_meros = uel.get_parts(k1)[0]
+    k1.Representation = ena_meros.Representation
+    assert _provlimata_rolou(f) == []
+    f, k1 = komvos()  # χωρίς μέρη
+    for rel in list(k1.IsDecomposedBy):
+        f.remove(rel)
+    assert _provlimata_rolou(f) == []
+    f, k1 = komvos()  # όχι USERDEFINED
+    k1.PredefinedType = "NOTDEFINED"
+    assert _provlimata_rolou(f) == []
+    f, k1 = komvos()  # χωρίς PAGONIS_Arthrosi (eixe = False)
+    pset = f.by_id(uel.get_psets(k1)[PSET]["id"])
+    ifcopenshell.api.run("pset.remove_pset", f, product=k1, pset=pset)
+    assert _provlimata_rolou(f) == []
+
+
+def test_rola_kourtina_objecttype_apo_mia_pigi() -> None:
+    """#461 (από #459): ο ρόλος κουρτίνας του rola-arthrosi παίρνει το ObjectType από τη μία πηγή."""
+    from pagonis_bim.glb_arthroseis.arthroseis import KOURTINA_OBJECTTYPE
+
+    assert dict(Rythmiseis().objecttype)[KOURTINA_OBJECTTYPE] == "kourtina"
+
+
 # --- #429: ρητοί ρόλοι, ασαφή ρολά, ρολά που έχουν ήδη μέρη ---------------------------------------------------------
 
 

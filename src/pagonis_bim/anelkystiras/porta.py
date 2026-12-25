@@ -595,7 +595,7 @@ def grapse_portes(
                 },
             )
             meli.append(e)
-        ifcopenshell.api.aggregate.assign_object(f, products=meli, relating_object=porta)
+        _syndese(f, meli, porta)
         res.staseis.append(
             {
                 "orofos": st.orofos,
@@ -615,6 +615,14 @@ def grapse_portes(
             }
         )
     return res
+
+
+def _syndese(f: Any, meri: list[Any], porta: Any) -> None:
+    """IfcRelAggregates πόρτα → φύλλα· νέα σχέση παίρνει ντετερμινιστικό GlobalId (όπως στο rola_parametriko)."""
+    prin = {x.id() for x in getattr(porta, "IsDecomposedBy", None) or []}
+    rel = ifcopenshell.api.aggregate.assign_object(f, products=meri, relating_object=porta)
+    if rel is not None and rel.id() not in prin:
+        rel.GlobalId = guid_apo(_NS, porta.GlobalId, "rel")
 
 
 def _triada(f: Any, onoma: str, v: tuple[float, float, float]) -> Any:

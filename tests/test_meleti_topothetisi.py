@@ -123,7 +123,11 @@ def test_den_xwraei_tipota() -> None:
     assert ap.epipla == [] and d["epipla"] == []
     prosoxh = [r[1] for r in d["res"] if r[0] == "ΠΡΟΣΟΧΗ"]
     assert any("πάγκος" in p for p in prosoxh)
-    assert any("ΚΡΕΒΑΤΙ_160" in p for p in prosoxh)
+    # #528: στο κύριο υπνοδωμάτιο ποτέ σιωπηλά μονό· κανένα διπλό → ΣΥΓΚΡΟΥΣΗ προς τον μελετητή
+    sygkrousi = [r[1] for r in d["res"] if r[0] == "ΣΥΓΚΡΟΥΣΗ"]
+    assert len(sygkrousi) == 1 and "ΚΡΕΒΑΤΙ_160" in sygkrousi[0] and "μελετητή" in sygkrousi[0]
+    assert d["summary"]["SYGKROUSEIS"] == 1
+    assert any("κάτω από το όριο του διπλού" in p for p in prosoxh)
     assert any("ΝΤΟΥΛΑΠΑ_ΣΥΡΟΜΕΝΗ" in p for p in prosoxh)
     assert any("ΝΤΟΥΖΙΕΡΑ_80x80 δεν χωρά σε γωνία" in p for p in prosoxh)
     # η ντουλάπα εισόδου και το πλυντήριο είναι προαιρετικά: καμία ΠΡΟΣΟΧΗ
@@ -212,3 +216,73 @@ def test_entoli_epiplosi(ifc: Path, tmp_path: Path, capsys: pytest.CaptureFixtur
     kak.write_text(json.dumps({"genika": {"endeixi": {"timi": "x", "pigi": ""}}}), "utf-8")
     assert main([*argv, "--epiplosi", "--kanones", str(kak)]) == 2
     assert "χωρίς πεδίο pigi" in capsys.readouterr().err
+
+
+# ---------------------------------------------------------------- ΕΠΙΠ-ΤΥΠΟΣ-01 (#528, ADR-0003)
+def _krevatia(ap: Any, xwros: str) -> list[str]:
+    return [e["n"] for e in ap.epipla if e["xwros"] == xwros and e["n"].startswith("ΚΡΕΒΑΤΙ")]
+
+
+def test_monoxwro_11_5_tm_platos_2_99_pairnei_diplo() -> None:
+    """ADR-0003: το μοναδικό υπνοδωμάτιο (11,5 τ.μ., πλάτος 2,99 μ.) είναι το κύριο και παίρνει διπλό."""
+    ap = topothetise({"rooms": [_r("Υ", "ΥΠΝΟΔΩΜΑΤΙΟ", 0, 0, 299, 385)], "anoigmata": []})
+    (kr,) = _krevatia(ap, "Υ")
+    assert kr in ("ΚΡΕΒΑΤΙ_160", "ΚΡΕΒΑΤΙ_150", "ΚΡΕΒΑΤΙ_140")
+    assert any(r[0] == "INFO" and "Υ: κύριο υπνοδωμάτιο (11.51 τ.μ., πλάτος 2.99 μ.)" in r[1] for r in ap.res)
+    assert not any(r[0] == "ΣΥΓΚΡΟΥΣΗ" for r in ap.res)
+    # κάθε υποχώρηση από το 160 / τις πλήρεις ζώνες γράφεται ως ΠΡΟΣΟΧΗ με τον λόγο
+    if kr != "ΚΡΕΒΑΤΙ_160":
+        assert any(r[0] == "ΠΡΟΣΟΧΗ" and f"{kr} αντί για ΚΡΕΒΑΤΙ_160" in r[1] for r in ap.res)
+
+
+def test_ena_kyrio_ana_akinito_kai_rolos_twn_allwn() -> None:
+    """Κύριο = το μεγαλύτερο που περνά το όριο· μεσαίο → διπλό (μία πλευρά)· μικρό → μονό."""
+    d = {
+        "rooms": [
+            _r("Υ1", "ΥΠΝΟΔΩΜΑΤΙΟ", 0, 0, 450, 400),
+            _r("Υ2", "ΥΠΝΟΔΩΜΑΤΙΟ", 500, 0, 800, 400),
+            _r("Υ3", "ΥΠΝΟΔΩΜΑΤΙΟ", 900, 0, 1130, 350),
+        ],
+        "anoigmata": [],
+    }
+    tp = Topothetis(kn.diavase())
+    tp.orise_rolous(d["rooms"])
+    assert [tp.roloi[i][0] for i in ("Υ1", "Υ2", "Υ3")] == ["kyrio", "diplo", "mono"]
+    ap = topothetise(d)
+    assert _krevatia(ap, "Υ1") == ["ΚΡΕΒΑΤΙ_160"]
+    assert _krevatia(ap, "Υ2") == ["ΚΡΕΒΑΤΙ_150"]
+    assert _krevatia(ap, "Υ3") == ["ΚΡΕΒΑΤΙ_90"]
+    zwnes = {z["n"].split()[0] for z in ap.zwnes if z["xwros"] == "Υ3"}
+    assert "ΖΩΝΗ_ΠΟΔΙΩΝ" not in zwnes  # μονό: μόνο μία πλευρά
+    assert sum(1 for z in ap.zwnes if z["xwros"] == "Υ2" and z["n"].startswith("ΖΩΝΗ_ΚΡΕΒΑΤΙΟΥ")) == 1
+
+
+def test_kyrio_xwris_orio_to_megalytero() -> None:
+    """Κανένα δεν περνά το όριο του διπλού → κύριο το μεγαλύτερο, με ΠΡΟΣΟΧΗ (ποτέ σιωπηλά)."""
+    d = {"rooms": [_r("Α", "ΥΠΝΟΔΩΜΑΤΙΟ", 0, 0, 260, 300), _r("Β", "ΥΠΝΟΔΩΜΑΤΙΟ", 400, 0, 640, 300)]}
+    tp = Topothetis(kn.diavase())
+    tp.orise_rolous(d["rooms"])
+    assert tp.roloi["Α"][0] == "kyrio" and tp.roloi["Β"][0] == "mono"
+    ap = topothetise({**d, "anoigmata": []})
+    assert any(r[0] == "ΠΡΟΣΟΧΗ" and r[1].startswith("Α: κύριο υπνοδωμάτιο κάτω από το όριο") for r in ap.res)
+    assert _krevatia(ap, "Α") and _krevatia(ap, "Α")[0] != "ΚΡΕΒΑΤΙ_90"
+
+
+def test_kyrio_mia_pleura_me_prosoxh() -> None:
+    """Στενό κύριο: διπλό με ελεύθερη μόνο τη μία πλευρά, γραμμένο ως ΠΡΟΣΟΧΗ· ποτέ μονό."""
+    ap = topothetise({"rooms": [_r("Υ", "ΥΠΝΟΔΩΜΑΤΙΟ", 0, 0, 200, 300)], "anoigmata": []})
+    kr = _krevatia(ap, "Υ")
+    assert kr and kr[0] != "ΚΡΕΒΑΤΙ_90"
+    assert any(r[0] == "ΠΡΟΣΟΧΗ" and "ελεύθερη μόνο τη μία πλευρά" in r[1] for r in ap.res)
+
+
+def test_paralipsi_ifc_yperisxyei_kai_metraei_ston_typo() -> None:
+    """Δωμάτιο με έπιπλα από το IFC δεν παίρνει πρόταση, αλλά μετρά για το ποιο είναι το κύριο."""
+    d = {
+        "rooms": [_r("Μ", "ΥΠΝΟΔΩΜΑΤΙΟ", 0, 0, 400, 350), _r("Ν", "ΥΠΝΟΔΩΜΑΤΙΟ", 500, 0, 800, 400)],
+        "anoigmata": [],
+    }
+    ap = topothetise(d, paralipsi=["Μ"])
+    assert _krevatia(ap, "Μ") == []
+    assert _krevatia(ap, "Ν") == ["ΚΡΕΒΑΤΙ_150"]  # το Μ είναι το κύριο (από το IFC), το Ν άλλο διπλό
+    assert all(e["protasi"] == ENDEIXI for e in ap.epipla)

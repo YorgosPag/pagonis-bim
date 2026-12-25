@@ -11,9 +11,9 @@
 3. εσωτερικό κούφωμα: από τη γεωμετρία χερουλιού / μεντεσέ, με το `koufomata.apografi.analyse` (μία υλοποίηση)·
 4. τίποτα από αυτά ⇒ δεν γράφεται τίποτα, παράλειψη με λόγο.
 
-Αν το +Y δείχνει ανάποδα, το πλαίσιο στρέφεται 180° γύρω από το τοπικό Z με αρχή την απέναντι γωνία του τοπικού
-ορθογωνίου (μένει δεξιόστροφο και το τοπικό ορθογώνιο ίδιο). Η δική του γεωμετρία μπαίνει σε IfcMappedItem με την
-ίδια στροφή και τα παιδιά του (PlacementRelTo) παίρνουν την αντίστροφη: κανένα σημείο δεν κινείται στον κόσμο.
+Αν το +Y δεν δείχνει στη φορά, το πλαίσιο στρέφεται 90° / 180° / 270° γύρω από το τοπικό Z· η κάτω αριστερή γωνία
+του τοπικού ορθογωνίου κρατά τις ίδιες τοπικές συντεταγμένες (μένει δεξιόστροφο). Η δική του γεωμετρία
+(IfcMappedItem) και τα παιδιά του (PlacementRelTo) παίρνουν την αντίστροφη: κανένα σημείο δεν κινείται στον κόσμο.
 
 Τρόπος λειτουργίας (IFC4X3_ADD2), πάντα στο στοιχείο (το IDS `ARTHROSEIS` A01 / A02 ελέγχει το στοιχείο· ο τύπος
 μένει ως έχει, γιατί ένας τύπος συνήθως καλύπτει και αριστερές και δεξιές πόρτες):
@@ -182,16 +182,28 @@ def _pleures(k: Koufoma, xoroi: list[tuple[Any, Any]], r: Rythmiseis) -> Pleures
 
 
 # ---------------------------------------------------------------------------------------------------------------
-# Στροφή του πλαισίου κατά 180° χωρίς μετακίνηση στον κόσμο
+# Στροφή του πλαισίου κατά πολλαπλάσιο των 90° χωρίς μετακίνηση στον κόσμο
 # ---------------------------------------------------------------------------------------------------------------
 
 
-def _strofi(ox: float, oy: float) -> np.ndarray[Any, Any]:
-    """T: στροφή 180° γύρω από το Z με αρχή (ox, oy, 0)· ισχύει T⁻¹ = T."""
+def _strofi(moires: int, xy: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
+    """T: στροφή `moires` (πολλαπλάσιο του 90) γύρω από το Z· παλιές τοπικές = T · νέες τοπικές. Η ελάχιστη γωνία του
+    τοπικού ορθογωνίου των σημείων `xy` (N × 2) έχει τις ίδιες συντεταγμένες πριν και μετά."""
+    c, s = ((1.0, 0.0), (0.0, 1.0), (-1.0, 0.0), (0.0, -1.0))[moires // 90 % 4]
+    r = np.array([[c, -s], [s, c]])
+    b = xy.min(axis=0) - (xy @ r).min(axis=0)  # xy @ r = (r⁻¹ · xyᵀ)ᵀ
     t = np.eye(4)
-    t[0, 0] = t[1, 1] = -1.0
-    t[0, 3], t[1, 3] = ox, oy
-    return t
+    t[:2, :2] = r
+    t[:2, 3] = -r @ b
+    return t + 0.0  # χωρίς −0.0
+
+
+def _antistrofi(t: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
+    """Αντίστροφος στερεού μετασχηματισμού, με ακριβείς συντελεστές στροφής."""
+    res = np.eye(4)
+    res[:3, :3] = t[:3, :3].T
+    res[:3, 3] = -t[:3, :3].T @ t[:3, 3]
+    return res + 0.0
 
 
 def _a2p(f: Any, m: np.ndarray[Any, Any]) -> Any:
@@ -216,15 +228,16 @@ def _einai_2d(rep: Any) -> bool:
 
 
 def _stripse(f: Any, e: Any, t: np.ndarray[Any, Any]) -> list[dict[str, Any]]:
-    """Πλαίσιο → πλαίσιο·T, γεωμετρία → T·p (IfcMappedItem), παιδιά → T·L: τίποτα δεν κινείται στον κόσμο.
+    """Πλαίσιο → πλαίσιο·T, γεωμετρία → T⁻¹·p (IfcMappedItem), παιδιά → T⁻¹·L: τίποτα δεν κινείται στον κόσμο.
     Οι 2D αναπαραστάσεις παίρνουν τελεστή 2D. Επιστρέφει όσα δεν άλλαξαν, με λόγο (παιδιά χωρίς IfcLocalPlacement)."""
     lp = e.ObjectPlacement
     a = upl.get_axis2placement(lp.RelativePlacement)
     lp.RelativePlacement = _a2p(f, a @ t)
+    g = _antistrofi(t)
     paraleipseis: list[dict[str, Any]] = []
     for p in list(lp.ReferencedByPlacements or []):
         if p.is_a("IfcLocalPlacement"):
-            p.RelativePlacement = _a2p(f, t @ upl.get_axis2placement(p.RelativePlacement))
+            p.RelativePlacement = _a2p(f, g @ upl.get_axis2placement(p.RelativePlacement))
         else:
             for x in p.PlacesObject or []:
                 paraleipseis.append(
@@ -239,12 +252,13 @@ def _stripse(f: Any, e: Any, t: np.ndarray[Any, Any]) -> list[dict[str, Any]]:
 
     nea = []
     for rep in pds.Representations or []:
-        arxi = [float(t[0, 3]), float(t[1, 3])]
+        arxi = [float(g[0, 3]), float(g[1, 3])]
+        ax1, ax2 = [float(v) for v in g[:2, 0]], [float(v) for v in g[:2, 1]]
         if _einai_2d(rep):
             telestis = f.create_entity(
                 "IfcCartesianTransformationOperator2D",
-                Axis1=kat(-1.0, 0.0),
-                Axis2=kat(0.0, -1.0),
+                Axis1=kat(*ax1),
+                Axis2=kat(*ax2),
                 LocalOrigin=f.create_entity("IfcCartesianPoint", Coordinates=arxi),
                 Scale=1.0,
             )
@@ -254,8 +268,8 @@ def _stripse(f: Any, e: Any, t: np.ndarray[Any, Any]) -> list[dict[str, Any]]:
         else:
             telestis = f.create_entity(
                 "IfcCartesianTransformationOperator3D",
-                Axis1=kat(-1.0, 0.0, 0.0),
-                Axis2=kat(0.0, -1.0, 0.0),
+                Axis1=kat(*ax1, 0.0),
+                Axis2=kat(*ax2, 0.0),
                 LocalOrigin=f.create_entity("IfcCartesianPoint", Coordinates=[*arxi, 0.0]),
                 Scale=1.0,
                 Axis3=kat(0.0, 0.0, 1.0),
@@ -385,8 +399,9 @@ def efarmose(eisodos: Path, exodos: Path, r: Rythmiseis | None = None, *, antika
             para("το τοπικό Z δεν είναι κατακόρυφο")
             continue
         c = float(y[0] * k.n[0] + y[1] * k.n[1])
-        if abs(c) < cos_anoxi:
-            para("το +Y δεν είναι κάθετο στον τοίχο")
+        cu = float(y[0] * k.u[0] + y[1] * k.u[1])
+        if max(abs(c), abs(cu)) < cos_anoxi:
+            para("το +Y δεν είναι ούτε κάθετο ούτε παράλληλο στον τοίχο")
             continue
 
         pl_ = _pleures(k, xoroi_orofou.get(k.orofos, []), r)
@@ -397,6 +412,9 @@ def efarmose(eisodos: Path, exodos: Path, r: Rythmiseis | None = None, *, antika
         if e.GlobalId in exaireseis:
             v = exaireseis[e.GlobalId]
             g["pigi_foras"] = f"εξαίρεση ({v})"
+            if v in ("+y", "-y") and abs(c) < cos_anoxi:
+                para(f"εξαίρεση «{v}» αλλά το +Y είναι παράλληλο στον τοίχο: δώσε mesa / exo")
+                continue
             if v in ("+y", "-y"):
                 s = (1 if c > 0 else -1) * (1 if v == "+y" else -1)
             elif mesa is not None:
@@ -422,22 +440,24 @@ def efarmose(eisodos: Path, exodos: Path, r: Rythmiseis | None = None, *, antika
             para("δεν είναι γνωστό αν είναι εξωτερικό (χωρίς IsExternal και χωρίς IfcSpace)")
             continue
 
-        strofi = c * s < 0
+        # γωνία από το +Y ως τη φορά s·n, στο πλησιέστερο πολλαπλάσιο των 90° (η απόκλιση είναι μέσα στην ανοχή)
+        gonia = math.degrees(math.atan2(s * (y[0] * k.n[1] - y[1] * k.n[0]), s * c))
+        moires = round(gonia / 90) * 90 % 360
+        cs, sn = ((1.0, 0.0), (0.0, 1.0), (-1.0, 0.0), (0.0, -1.0))[moires // 90]
         # φορά = το τελικό +Y του πλαισίου (οριζόντιο, μοναδιαίο): αυτό διαβάζει το GLB (φάση 2)
-        yo = (-1.0 if strofi else 1.0) * y[:2] / float(np.linalg.norm(y[:2]))
+        yo = np.array([cs * y[0] - sn * y[1], sn * y[0] + cs * y[1]]) / float(np.linalg.norm(y[:2]))
         fora = (float(yo[0]), float(yo[1]))
         g["fora"] = [round(fora[0], 6) + 0.0, round(fora[1], 6) + 0.0, 0.0]
         g["xoroi"] = {"+n" if a > 0 else "-n": (x[0] if x else None) for a, x in pl_.xoroi.items()}
-        if strofi:
+        if moires:
             kor = np.vstack([pl[p.id()][0] for p in _meri(e) if p.id() in pl])
             m_si = m.copy()
             m_si[:3, 3] *= kl
             topika = (np.linalg.inv(m_si) @ np.c_[kor, np.ones(len(kor))].T).T
-            ox = (float(topika[:, 0].min()) + float(topika[:, 0].max())) / kl
-            oy = (float(topika[:, 1].min()) + float(topika[:, 1].max())) / kl
-            if para_ := _stripse(f, e, _strofi(ox, oy)):
+            if para_ := _stripse(f, e, _strofi(moires, topika[:, :2] / kl)):
                 g["paraleipseis"] = para_
-        g["strofi"] = bool(strofi)
+        g["strofi"] = bool(moires)
+        g["strofi_moires"] = moires
 
         k2 = replace(k, fylla=[replace(x, pleura=s) if not x.stathero else x for x in k.fylla])
         geo_op = leitourgia_geometrias(k2)

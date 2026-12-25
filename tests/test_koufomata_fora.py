@@ -17,6 +17,7 @@ import pytest
 from pagonis_bim.cli import main
 from pagonis_bim.ids import elegxos
 from pagonis_bim.koufomata_fora import Rythmiseis, arxeio_anaforas, efarmose, fortose_rythmiseis
+from pagonis_bim.koufomata_fora.fora import _stripse
 from test_koufomata_apografi import Kouti, Mont
 
 IDS = Path(__file__).resolve().parents[1] / "ids" / "ARTHROSEIS.ids"
@@ -224,17 +225,68 @@ def test_monada_mm(tmp_path: Path) -> None:
     assert np.allclose(np.array(upl.get_local_placement(d.ObjectPlacement))[:2, 3], [9500.0, 200.0])
 
 
-def test_toixos_90_moires(tmp_path: Path) -> None:
-    """Τοίχος κατά y: πόρτα με +Y κατά μήκος του τοίχου δεν στρέφεται (το +Y δεν είναι κάθετο)."""
+def _toixos_y(tmp_path: Path, mesa: int, sk: float = 1.0) -> Path:
+    """Τοίχος κατά y, πόρτα και μέρη με πλαίσια παράλληλα στους άξονες (+Y κατά μήκος του τοίχου), σαλόνι προς
+    `mesa`·x, μεντεσέδες στο y = 2.0 και χερούλι από τη μέσα πλευρά."""
     m = Mont()
-    m.stoixeio("IfcWall", "Τ", [(0, 0, 0, 0.2, 10, 3)])
-    m.stoixeio("IfcSpace", "ΣΑΛΟΝΙ", [(0.2, 0, 0, 5, 10, 0.01)])
-    d = m.stoixeio("IfcDoor", "ΠΟΡΤΑ", [(0, 1.96, 0, 0.2, 2.0, 2.1), (0, 2.84, 0, 0.2, 2.88, 2.1)])
-    m.stoixeio("IfcMember", "ΦΥΛΛΟ", [(0.05, 2.0, 0, 0.15, 2.84, 2.1)], gonios=d)
-    m.stoixeio("IfcDiscreteAccessory", "ΜΕΝΤΕΣΕΣ", [(0.15, 2.0, 1.8, 0.18, 2.03, 1.9)], gonios=d)
-    ifc = m.grapse(tmp_path / "m.ifc")
+    if sk != 1.0:
+        for u in m.f.by_type("IfcSIUnit"):
+            if u.UnitType == "LENGTHUNIT":
+                u.Prefix = "MILLI"
+    m.stoixeio("IfcWall", "Τ", _k(sk, (0, 0, 0, 0.2, 10, 3)))
+    m.stoixeio("IfcSpace", "ΣΑΛΟΝΙ", _k(sk, (0.2, 0, 0, 5, 10, 0.01) if mesa > 0 else (-5, 0, 0, 0, 10, 0.01)))
+    x0, x1 = (0.15, 0.18) if mesa > 0 else (0.02, 0.05)
+    d = m.stoixeio("IfcDoor", "ΠΟΡΤΑ", _k(sk, (0, 1.96, 0, 0.2, 2.0, 2.1), (0, 2.84, 0, 0.2, 2.88, 2.1)))
+    m.stoixeio("IfcMember", "ΑΝΟΙΓΟΜΕΝΟ_ΦΥΛΛΟ_1", _k(sk, (0.05, 2.0, 0, 0.15, 2.84, 2.1)), gonios=d)
+    m.stoixeio("IfcDiscreteAccessory", "ΜΕΝΤΕΣΕΣ", _k(sk, (x0, 2.0, 1.8, x1, 2.03, 1.9)), gonios=d)
+    m.stoixeio("IfcDiscreteAccessory", "ΧΕΡΟΥΛΙ", _k(sk, (x0, 2.7, 1.0, x1, 2.75, 1.1)), gonios=d)
+    return m.grapse(tmp_path / "m.ifc")
+
+
+@pytest.mark.parametrize("sk", [1.0, 1000.0])
+@pytest.mark.parametrize(
+    ("mesa", "moires", "leitourgia"), [(1, 270, "SINGLE_SWING_RIGHT"), (-1, 90, "SINGLE_SWING_LEFT")]
+)
+def test_toixos_90_moires(tmp_path: Path, mesa: int, moires: int, leitourgia: str, sk: float) -> None:
+    """+Y παράλληλο στον τοίχο: στροφή 90° / 270° ως τη φορά, χωρίς να κινηθεί τίποτα στον κόσμο. Κοιτώντας προς +x
+    οι μεντεσέδες (μικρό y) είναι δεξιά, προς −x αριστερά."""
+    ifc = _toixos_y(tmp_path, mesa, sk)
     g = _ana_onoma(efarmose(ifc, tmp_path / "n.ifc"))["ΠΟΡΤΑ"]
-    assert g["katastasi"] == "paraleipsi" and "κάθετο" in g["logos"]
+    assert g["katastasi"] == "grafike" and g["strofi"] is True and g["strofi_moires"] == moires
+    assert g["fora"] == [float(mesa), 0.0, 0.0] and "diafonia" not in g
+    assert g["leitourgia"] == leitourgia
+    assert np.allclose(_y(tmp_path / "n.ifc", "ΠΟΡΤΑ"), [mesa, 0, 0])
+    _idio_ston_kosmo(ifc, tmp_path / "n.ifc")
+    # το πλάτος του κουφώματος είναι πια κατά το τοπικό X, και η ελάχιστη τοπική γωνία έμεινε η ίδια
+    f = ifcopenshell.open(str(tmp_path / "n.ifc"))
+    v = np.array(ifcopenshell.geom.create_shape(ifcopenshell.geom.settings(), f.by_type("IfcDoor")[0]).geometry.verts)
+    v = v.reshape(-1, 3)
+    assert np.allclose(np.ptp(v, axis=0), [0.92, 0.2, 2.1]) and np.allclose(v.min(axis=0), [0, 1.96, 0])
+
+
+def test_toixos_90_exairesi_y(tmp_path: Path) -> None:
+    """Εξαίρεση +y όταν το +Y είναι παράλληλο στον τοίχο: δεν ορίζει φορά, παράλειψη με λόγο."""
+    ifc = _toixos_y(tmp_path, 1)
+    gid = ifcopenshell.open(str(ifc)).by_type("IfcDoor")[0].GlobalId
+    g = _ana_onoma(efarmose(ifc, tmp_path / "n.ifc", Rythmiseis(exaireseis=((gid, "+y"),))))["ΠΟΡΤΑ"]
+    assert g["katastasi"] == "paraleipsi" and "mesa / exo" in g["logos"]
+    g = _ana_onoma(efarmose(ifc, tmp_path / "n2.ifc", Rythmiseis(exaireseis=((gid, "exo"),))))["ΠΟΡΤΑ"]
+    assert g["fora"] == [-1.0, 0.0, 0.0]
+
+
+def test_loxo_plaisio_paraleipetai(tmp_path: Path) -> None:
+    """Πλαίσιο στραμμένο 30° ως προς τον τοίχο (γεωμετρία ακίνητη): ούτε κάθετο ούτε παράλληλο."""
+    ifc = _toixos_y(tmp_path, 1)
+    f = ifcopenshell.open(str(ifc))
+    d = f.by_type("IfcDoor")[0]
+    c, s = np.cos(np.pi / 6), np.sin(np.pi / 6)
+    t = np.eye(4)
+    t[:2, :2] = [[c, -s], [s, c]]
+    _stripse(f, d, t)
+    f.write(str(tmp_path / "l.ifc"))
+    _idio_ston_kosmo(ifc, tmp_path / "l.ifc")
+    g = _ana_onoma(efarmose(tmp_path / "l.ifc", tmp_path / "n.ifc"))["ΠΟΡΤΑ"]
+    assert g["katastasi"] == "paraleipsi" and "ούτε κάθετο ούτε παράλληλο" in g["logos"]
 
 
 def test_rythmiseis_kai_exodos(tmp_path: Path) -> None:

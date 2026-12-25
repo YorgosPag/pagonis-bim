@@ -248,6 +248,14 @@ def tome(
                         "keimeno": "Κανένας άξονας του IfcGrid δεν διασταυρώνει το επίπεδο της τομής.",
                     }
                 )
+            for etiketa in kn.etiketes_se_diafores_theseis(tomes):
+                anafores_kanavou.append(
+                    {
+                        "kodikos": "KANAVOS-ETIKETA-DIAFORETIKI-THESI",
+                        "plithos": sum(1 for e, _ in tomes if e == etiketa),
+                        "keimeno": f"Η ετικέτα «{etiketa}» του IfcGrid βρίσκεται σε πάνω από μία θέσεις.",
+                    }
+                )
             if agnostoi:
                 anafores_kanavou.append(
                     {

@@ -35,16 +35,16 @@ def _apot(ifc: Path) -> dict[str, tuple[int, int]]:
     return {p["onoma"][:3]: (p["efarmosima"], p["apotyxies"]) for p in r.dedomena["prodiagrafes"]}
 
 
-def test_to_ids_anoigei_kai_exei_tesseris_prodiagrafes(tmp_path: Path) -> None:
+def test_to_ids_anoigei_kai_exei_pente_prodiagrafes(tmp_path: Path) -> None:
     r = elegxos(_montelo(tmp_path), IDS)
-    assert r.dedomena["synopsi"]["prodiagrafes"] == 4
+    assert r.dedomena["synopsi"]["prodiagrafes"] == 5
     assert r.dedomena["pigi_ids"]["ekdosi"] == "1.0"
 
 
 def test_prin_kai_meta(tmp_path: Path) -> None:
     a = _montelo(tmp_path)
     # πριν: τα 14 χύμα μέρη είναι το καθένα «SHUTTER» χωρίς Pset_ShadingDeviceCommon· κανένα ρολό ως σύνολο
-    assert _apot(a) == {"R01": (14, 14), "R02": (0, 0), "R03": (0, 0), "R04": (0, 0)}
+    assert _apot(a) == {"R01": (14, 14), "R02": (0, 0), "R03": (0, 0), "R04": (0, 0), "R05": (14, 14)}
     b, c = tmp_path / "b.ifc", tmp_path / "c.ifc"
     domi(a, b)
     # μετά το rola-domi: 2 ρολά με το τυπικό Pset· οι κουρτίνες χωρίς άρθρωση ακόμη
@@ -54,7 +54,8 @@ def test_prin_kai_meta(tmp_path: Path) -> None:
     assert pr["R02"] == (2, 2)
     arthrosi(b, c)
     meta = _apot(c)
-    assert meta == {"R01": (2, 0), "R02": (2, 0), "R03": (pr["R03"][0], 0), "R04": (6, 0)}
+    # R05: ο παραμετρικός τύπος λείπει ως το rola-parametriko (#505· το δοκιμάζει το test_rola_parametriko)
+    assert meta == {"R01": (2, 0), "R02": (2, 0), "R03": (pr["R03"][0], 0), "R04": (6, 0), "R05": (2, 2)}
 
 
 def test_arthrosi_se_fyllaraki_kokkinizei_R04(tmp_path: Path) -> None:

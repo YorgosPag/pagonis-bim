@@ -10,8 +10,9 @@
 ``--fotometria`` (με sha256 στην έξοδο). Θέση και προσανατολισμός: ``ObjectPlacement`` × ``Position`` της πηγής·
 γ = 0 κατά το −Z της πηγής (ναδίρ), C = 0 κατά το +X, C = 90 κατά το +Y.
 
-Οριζόντια ένταση φωτισμού: E = Σ I(C, γ) · cos θ / d², × συντελεστή συντήρησης (MF). Μόνο άμεσο φως: ούτε σκιές
-(εμπόδια) ούτε ανακλάσεις. Ēm, Emin, Emax, Uo = Emin / Ēm ανά επιφάνεια, έναντι του EN 12464-2 Πίν. 5.1.
+Οριζόντια ένταση φωτισμού: E = Σ I(C, γ) · cos θ / d², × συντελεστή συντήρησης (MF). Μόνο άμεσο φως, χωρίς
+ανακλάσεις. Τα αδιαφανή στοιχεία κόβουν το φως (``skies.py``, ``--empodia``)· σημείο του κανάβου μέσα σε στερεό (κάτω
+από τοίχο) δεν μετρά. Ēm, Emin, Emax, Uo = Emin / Ēm ανά επιφάνεια, έναντι του EN 12464-2 Πίν. 5.1.
 Ό,τι λείπει γράφεται στις αναφορές· ποτέ εικασία (Κ-099). Ίδια είσοδος ⇒ ίδια bytes.
 """
 
@@ -21,7 +22,8 @@ import hashlib
 import html
 import json
 import math
-from dataclasses import dataclass
+from collections.abc import Sequence
+from dataclasses import dataclass, replace
 from functools import cache
 from importlib import resources
 from pathlib import Path
@@ -37,9 +39,10 @@ from ..dedomena3d.stathmes import orofos_tou
 from ..fotistika.pinakas import phges_me_metasximatismo
 from ..limnasmata.exagogi import ektethimeno, trigona
 from .fotometria import Fotometria, diavase_arxeio
+from .skies import ANYPSOSI_M, EMPODIA, Empodio, empodia_ifc, kovetai, mesa_se
 
-EKDOSI_SXHMATOS = 1
-PROSARMOGEAS = "pagonis_bim.fotismos 1.0"
+EKDOSI_SXHMATOS = 2
+PROSARMOGEAS = "pagonis_bim.fotismos 1.1"
 ARXEIO = "fotismos.json"
 SXHMA = "fotismos.schema.json"
 SYNTELESTIS_SYNTIRISIS = 0.8  # παραδοχή για LED IP6x σε καθαρό περιβάλλον (CIE 154:2003)· ρυθμίζεται με --mf
@@ -134,16 +137,24 @@ class Fotistiko:
     thesi: np.ndarray  # (3,) μέτρα
     axones: np.ndarray  # 3×3, στήλες = τοπικοί άξονες X, Y, Z στον κόσμο
     fotometria: Fotometria
+    mesa: frozenset[str] = frozenset()  # GlobalId εμποδίων που περιέχουν την πηγή· δεν την κόβουν
 
 
-def fotismos_simeion(simeia: np.ndarray, fotistika: list[Fotistiko]) -> np.ndarray:
-    """Αρχική οριζόντια ένταση φωτισμού (lx) σε κάθε σημείο, μόνο άμεσο φως, χωρίς σκιές."""
+def fotismos_simeion(
+    simeia: np.ndarray, fotistika: list[Fotistiko], empodia: Sequence[Empodio] = ()
+) -> tuple[np.ndarray, np.ndarray]:
+    """(αρχική οριζόντια ένταση σε lx, σκιάζεται από κάποια πηγή;) σε κάθε σημείο, μόνο άμεσο φως."""
     e = np.zeros(len(simeia))
+    skia = np.zeros(len(simeia), dtype=bool)
+    psila = simeia + np.array([0.0, 0.0, ANYPSOSI_M])
     for f in fotistika:
         v = simeia - f.thesi  # από το φωτιστικό προς το σημείο
         d2 = np.einsum("ij,ij->i", v, v)
         d = np.sqrt(d2)
         topika = v @ f.axones
+        apo_pano = v[:, 2] < 0
+        kommeno = np.zeros(len(simeia), dtype=bool)
+        kommeno[apo_pano] = kovetai(f.thesi, psila[apo_pano], [x for x in empodia if x.global_id not in f.mesa])
         for i in range(len(simeia)):
             if d[i] < 1e-6:
                 continue
@@ -152,8 +163,12 @@ def fotismos_simeion(simeia: np.ndarray, fotistika: list[Fotistiko]) -> np.ndarr
                 continue
             gamma = math.degrees(math.acos(max(-1.0, min(1.0, -topika[i, 2] / d[i]))))
             c = math.degrees(math.atan2(topika[i, 1], topika[i, 0])) % 360.0
-            e[i] += f.fotometria.entasi(c, gamma) * cos_th / d2[i]
-    return e
+            symvoli = f.fotometria.entasi(c, gamma) * cos_th / d2[i]
+            if kommeno[i]:
+                skia[i] |= symvoli > 0
+            else:
+                e[i] += symvoli
+    return e, skia
 
 
 def _fotometria_ifc(dianomi: Any, roi: float | None, moires_ana_monada: float) -> Fotometria:
@@ -223,14 +238,28 @@ def _fotistika(
     return ap
 
 
+def _mesa_se_empodio(x: Fotistiko, empodia: list[Empodio], anafores: list[str]) -> Fotistiko:
+    """Χωνευτό χωρίς οπή στο μοντέλο: το στερεό που περιέχει την πηγή δεν την κόβει, και γράφεται αναφορά."""
+    mesa = frozenset(e.global_id for e in empodia if mesa_se(x.thesi[None, :], e)[0])
+    for g in sorted(mesa):
+        anafores.append(
+            f"FOT-PIGI-MESA {x.global_id}: η πηγή είναι μέσα στο στερεό {g} (λείπει οπή), δεν σκιάζεται από αυτό"
+        )
+    return replace(x, mesa=mesa)
+
+
 def exagogi(
     ifc: Path,
     anatheorisi: str | None = None,
     fotometria: Path | None = None,
     katigoria: str = KATIGORIA,
     mf: float = SYNTELESTIS_SYNTIRISIS,
+    empodia: Sequence[str] = EMPODIA,
 ) -> Apotelesma:
-    """Διαβάζει το IFC (και τα αρχεία φωτομετρίας) και υπολογίζει. Τίποτα δεν γράφεται εδώ."""
+    """Διαβάζει το IFC (και τα αρχεία φωτομετρίας) και υπολογίζει. Τίποτα δεν γράφεται εδώ.
+
+    ``empodia``: κλάσεις IFC που κόβουν το φως· κενό ⇒ χωρίς σκιές.
+    """
     ifc = Path(ifc)
     if not ifc.is_file():
         raise FileNotFoundError(f"δεν υπάρχει το IFC: {ifc}")
@@ -244,6 +273,8 @@ def exagogi(
     anafores: list[str] = []
     arxeia: dict[str, str] = {}
     fotistika = _fotistika(f, kl_m, None if fotometria is None else Path(fotometria), anafores, arxeia)
+    skiazoun = empodia_ifc(f, empodia, anafores)
+    fotistika = [_mesa_se_empodio(x, skiazoun, anafores) for x in fotistika]
     plakes = sorted((e for e in f.by_type("IfcSlab") if ektethimeno(e) is True), key=lambda e: str(e.GlobalId))
     trig = trigona(f, plakes)
     apaitisi = kat[katigoria]
@@ -253,7 +284,16 @@ def exagogi(
         if len(simeia) == 0:
             anafores.append(f"FOT-XORIS-EPIFANEIA {pl.GlobalId}: χωρίς πάνω επιφάνεια")
             continue
-        e = fotismos_simeion(simeia, fotistika) * mf
+        psila = simeia + np.array([0.0, 0.0, ANYPSOSI_M])
+        kato_apo_stereo = np.zeros(len(simeia), dtype=bool)
+        for x in skiazoun:
+            kato_apo_stereo |= mesa_se(psila, x)
+        simeia = simeia[~kato_apo_stereo]
+        if len(simeia) == 0:
+            anafores.append(f"FOT-KALYMMENI {pl.GlobalId}: όλα τα σημεία της πλάκας είναι μέσα σε άλλο στερεό")
+            continue
+        arxiki, skia = fotismos_simeion(simeia, fotistika, skiazoun)
+        e = arxiki * mf
         if float(e.max()) <= 0:
             anafores.append(f"FOT-XORIS-FOS {pl.GlobalId}: εξωτερική πλάκα χωρίς φως από κανένα φωτιστικό")
             continue
@@ -266,6 +306,8 @@ def exagogi(
                 "onoma": str(pl.Name) if pl.Name else None,
                 "orofos": None if orofos is None else str(orofos.Name or orofos.GlobalId),
                 "simeia": len(simeia),
+                "simeia_kato_apo_stereo": int(kato_apo_stereo.sum()),
+                "simeia_me_skia": int(skia.sum()),
                 "vima_m": _r(vima, 3),
                 "em_lx": _r(em),
                 "emin_lx": _r(float(e.min())),
@@ -290,7 +332,9 @@ def exagogi(
             "apaitisi": {"perigrafi": apaitisi["perigrafi"], "em_lx": apaitisi["em_lx"], "uo": apaitisi["uo"]},
             "pigi_apaitisis": apaitiseis()["_pigi"],
             "syntelestis_syntirisis": mf,
-            "methodos": "σημείο προς σημείο, μόνο άμεσο φως, χωρίς σκιές και ανακλάσεις",
+            "empodia": sorted(set(empodia)),
+            "methodos": "σημείο προς σημείο, μόνο άμεσο φως, χωρίς ανακλάσεις, "
+            + ("με σκιές από τα στοιχεία «empodia»" if empodia else "χωρίς σκιές"),
         },
         "fotistika": len(fotistika),
         "epifaneies": epifaneies,
@@ -301,6 +345,9 @@ def exagogi(
         raise ValueError("το αποτέλεσμα δεν ταιριάζει στο σχήμα: " + "; ".join(lathi[:5]))
     periexomeno = (json.dumps(dedomena, ensure_ascii=False, sort_keys=True, indent=1, allow_nan=False) + "\n").encode()
     return Apotelesma(dedomena, periexomeno, md_bytes(dedomena))
+
+
+ORIO_LEPTOU = "Όριο σκιών: στοιχείο λεπτότερο από 3 χιλ. με πηγή πάνω στην όψη του μπορεί να μη σκιάζει πίσω."
 
 
 def md_bytes(d: dict[str, Any]) -> bytes:
@@ -314,16 +361,20 @@ def md_bytes(d: dict[str, Any]) -> bytes:
         "",
         f"Απαίτηση {p['katigoria']} ({a['perigrafi']}): Ēm ≥ {a['em_lx']:g} lx, Uo ≥ {a['uo']:g}. {p['methodos']}.",
         "",
-        "| Επιφάνεια | Όροφος | Σημεία | Ēm (lx) | Emin (lx) | Emax (lx) | Uo | Αποτέλεσμα |",
-        "|---|---|---|---|---|---|---|---|",
+        f"Πηγή της απαίτησης: {p['pigi_apaitisis']}",
+        "",
+        *([ORIO_LEPTOU, ""] if p["empodia"] else []),
+        "| Επιφάνεια | Όροφος | Σημεία | Ēm (lx) | Emin (lx) | Emax (lx) | Uo | Σημεία με σκιά | Αποτέλεσμα |",
+        "|---|---|---|---|---|---|---|---|---|",
     ]
     for e in d["epifaneies"]:
         grammes.append(
             f"| {e['onoma'] or e['global_id']} | {e['orofos'] or '—'} | {e['simeia']} | {e['em_lx']:g} | "
-            f"{e['emin_lx']:g} | {e['emax_lx']:g} | {e['uo']:g} | {'✓' if e['pernaei'] else '✗'} |"
+            f"{e['emin_lx']:g} | {e['emax_lx']:g} | {e['uo']:g} | "
+            f"{e['simeia_me_skia']} | {'✓' if e['pernaei'] else '✗'} |"
         )
     if not d["epifaneies"]:
-        grammes.append("| — | — | — | — | — | — | — | καμία φωτισμένη επιφάνεια |")
+        grammes.append("| — | — | — | — | — | — | — | — | καμία φωτισμένη επιφάνεια |")
     if d["anafores"]:
         grammes += ["", "## Αναφορές", "", *(f"- {x}" for x in d["anafores"])]
     return ("\n".join(grammes) + "\n").encode("utf-8")
@@ -347,7 +398,17 @@ def html_bytes(a: Apotelesma) -> bytes:
     p = d["parametroi"]
     ap = p["apaitisi"]
     titlos = "Φωτισμός εξωτερικών επιφανειών (ΦΩΤ-02, EN 12464-2)"
-    kefalides = ["Επιφάνεια", "Όροφος", "Σημεία", "Ēm (lx)", "Emin (lx)", "Emax (lx)", "Uo", "Αποτέλεσμα"]
+    kefalides = [
+        "Επιφάνεια",
+        "Όροφος",
+        "Σημεία",
+        "Ēm (lx)",
+        "Emin (lx)",
+        "Emax (lx)",
+        "Uo",
+        "Σημεία με σκιά",
+        "Αποτέλεσμα",
+    ]
     out = [
         "<!DOCTYPE html>",
         '<html lang="el">',
@@ -382,7 +443,7 @@ def html_bytes(a: Apotelesma) -> bytes:
         "<tbody>",
     ]
     for e in d["epifaneies"]:
-        ar = [e["simeia"], e["em_lx"], e["emin_lx"], e["emax_lx"], e["uo"]]
+        ar = [e["simeia"], e["em_lx"], e["emin_lx"], e["emax_lx"], e["uo"], e["simeia_me_skia"]]
         out.append(
             f"<tr><td>{html.escape(str(e['onoma'] or e['global_id']))}</td>"
             f"<td>{html.escape(str(e['orofos'] or '—'))}</td>"

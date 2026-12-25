@@ -125,7 +125,7 @@ def test_exwstis_eksoteriki_monada() -> None:
     ext = [s for s in ap.symvola if s["t"] == "acext"]
     assert len(ext) == 1 and ext[0]["x1"] - ext[0]["x0"] == pytest.approx(85.2, abs=0.11)
     assert ext[0]["z1"] - ext[0]["z0"] == pytest.approx(35, abs=0.11)
-    assert ext[0]["z1"] == -35 and ext[0]["y"] == 30  # αέρας πίσω και κάτω από τη μονάδα
+    assert ext[0]["z1"] == -35 and ext[0]["y"] == [30, pytest.approx(85.2)]  # αέρας πίσω και κάτω από τη μονάδα
     assert ext[0]["zone"] == [ext[0]["x0"], -100, ext[0]["x1"], -70]
     # μία γραμμή ανά εσωτερική: ορθογώνια απόσταση στην κάτοψη + υψομετρική διαφορά ως τα 2,40
     m = ((ext[0]["x0"] + ext[0]["x1"]) / 2, -35)
@@ -147,6 +147,7 @@ def test_eksoteriki_monada_mia_eswteriki() -> None:
     assert len([s for s in ap.symvola if s["t"] == "ac"]) == 1 and len(ext) == 1
     assert ext[0]["x1"] - ext[0]["x0"] == pytest.approx(65.8, abs=0.11)
     assert ext[0]["z1"] - ext[0]["z0"] == pytest.approx(27.5, abs=0.11)
+    assert ext[0]["y"] == [30, 85]
     assert len(ext[0]["grammes_m"]) == 1
 
 

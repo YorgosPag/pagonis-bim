@@ -439,10 +439,10 @@ class Ilektrologos:
         # μία εσωτερική: ζεύγος split· περισσότερες: multi-split, που δεν δέχεται μία μόνο εσωτερική
         multi = len(eswterikes) > int(self.th("eswterikes_ana_ekswterikh"))
         tm = "_multi" if multi else ""
-        mhkos, vathos = (self.cm(v) for v in self.th(f"ekswterikh_monada{tm}_cm"))
+        platos, vathos, ypsos = (float(v) for v in self.th(f"ekswterikh_monada{tm}_cm"))
         di = ex.Diastaseis(
-            mhkos=mhkos,
-            vathos=vathos,
+            mhkos=self.cm(platos),
+            vathos=self.cm(vathos),
             piso=self.cm(self.th("apostasi_piso_ekswterikhs_cm")),
             plai=self.cm(self.th("apostasi_plai_ekswterikhs_cm")),
             zwnh=self.cm(self.th("zwnh_aerismou_ekswterikhs_cm")),
@@ -465,7 +465,7 @@ class Ilektrologos:
         ypsometriki = max(abs(float(y) - vasi) for y in (ypsi if isinstance(ypsi, list) else [ypsi])) / 100.0
         grammes = [round(m / self.cm(100.0) + ypsometriki, 1) for m in thesi.grammes]
         s = {"t": "acext", "x0": x0, "z0": z0, "x1": x1, "z1": z1, "zone": zwnh, "grammes_m": grammes}
-        self._vale("εξώστης", "κλιματιστικά", s, vasi)
+        self._vale("εξώστης", "κλιματιστικά", s, [vasi, vasi + ypsos])
         orio = int(self.th(f"eswterikes_ana_ekswterikh{tm}"))
         if len(eswterikes) > orio:
             self._prosoxh(

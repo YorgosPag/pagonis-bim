@@ -67,7 +67,7 @@ def se_selida(k: bcf.Kouti, pl: Klimaka, z_orofou: float) -> list[float]:
 
 def keimeno(th: bcf.Thema) -> str:
     """``t`` της σελίδας: τίτλος + περιγραφή (περιγραφή που ξεκινά με τον τίτλο = το πλήρες κείμενο)."""
-    titlos, perigrafi = th.titlos.strip(), th.perigrafi.strip()
+    titlos, perigrafi = ek.omalo_keimeno(th.titlos), ek.omalo_keimeno(th.perigrafi)
     if not perigrafi:
         return titlos
     if perigrafi.startswith(titlos):
@@ -152,7 +152,7 @@ def allages_guid(yparxonta: Sequence[bcf.Thema], nea: Sequence[bcf.NeoThema]) ->
 
 
 def _keimeno_neou(n: bcf.NeoThema) -> str:
-    return (n.perigrafi or n.titlos).strip()
+    return ek.omalo_keimeno(n.perigrafi or n.titlos)
 
 
 def apo_selida(
@@ -172,10 +172,11 @@ def apo_selida(
     guids = guids_thematon(d, vima)
     if prin:
         nea = [
-            (g, str(th["t"]).strip(), _kentro(se_kosmo(th["b"], pl, z_orofou)))
+            (g, t, t, _kentro(se_kosmo(th["b"], pl, z_orofou)))
             for g, th in zip(guids, themata, strict=True)
+            for t in (ek.omalo_keimeno(str(th["t"])),)
         ]
-        guids = ek.diatirise(nea, {t.guid: (keimeno(t), _kentro(t.kouti)) for t in prin}, vima / pl.k)
+        guids = ek.diatirise(nea, {t.guid: (keimeno(t), keimeno(t), _kentro(t.kouti)) for t in prin}, vima / pl.k)
     out = []
     for th, guid in zip(themata, guids, strict=True):
         t = str(th["t"])

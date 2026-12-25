@@ -310,6 +310,34 @@ def test_allagi_keimenou(tmp_path: Path) -> None:
     }
 
 
+def test_guid_den_pernaei_se_allo_thema(tmp_path: Path) -> None:
+    """Τα δύο μετακινήθηκαν κατά 60: το α έρχεται ακριβώς στη θέση του β και δεν παίρνει τα σχόλιά του."""
+    for kw in ({}, {"elegxos": "klash", "refs": ["x"]}):
+        prin = _nea(_th("α", **kw), _th("β", _mov(60, 0, 0), **kw))
+        y = _palio(tmp_path, prin)
+        meta = _nea(_th("α", _mov(60, 0, 0), **kw), _th("β", _mov(120, 0, 0), **kw), prin=y)
+        assert not {n.guid for n in meta} & {t.guid for t in y} and meta[0].guid != meta[1].guid
+        al = thm.allages_guid(y, meta)
+        assert {x["palio"]: x["neo"] for x in al["antistoixia"]} == {
+            p.guid: n.guid for p, n in zip(prin, meta, strict=True)
+        }
+        assert al["allages_keimenou"] == al["xoris_antistoixia"] == []
+
+
+@pytest.mark.parametrize("oura", ["", "μακρύ " * 60])
+def test_allagi_grammis_den_einai_allagi_keimenou(tmp_path: Path, oura: str) -> None:
+    """Το XML γράφει το ``\\r\\n`` ως ``\\n``: ίδιο κείμενο, στην ίδια θέση και μετά από μετακίνηση."""
+    t = f"πρώτη\r\nδεύτερη\rτρίτη {oura}"
+    prin = _nea(_th(t))
+    y = _palio(tmp_path, prin)
+    assert "\r" not in y[0].titlos + y[0].perigrafi
+    assert thm.allages_guid(y, prin) == {}
+    meta = _nea(_th(t, _mov(49, 0, 0)), prin=y)
+    assert meta[0].guid == y[0].guid and thm.allages_guid(y, meta) == {}
+    y = [replace(x, titlos=x.titlos.replace("\n", "\r\n"), perigrafi=x.perigrafi.replace("\n", "\r\n")) for x in y]
+    assert thm.allages_guid(y, prin) == {}
+
+
 def test_antistoixia_agnosti_thesi_teleytaia(tmp_path: Path) -> None:
     """Παλιό θέμα χωρίς κουτί δεν προηγείται από ίδιο κείμενο με γνωστή θέση."""
     y = _palio(tmp_path, _nea(_th("α"), _th("α", _mov(300, 0, 0))))

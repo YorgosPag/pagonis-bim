@@ -562,6 +562,20 @@ def test_xoris_kleidi_kontinoteri_thesi_prin_apo_ta_pedia() -> None:
     assert [e for _, e in _syg_l("symvola", a, b)] == ["mono_paragomeno"]
 
 
+def test_xoris_kleidi_idio_kentro_allo_megethos() -> None:
+    """Ίδιο κέντρο: ταιριάζει το ίδιο μέγεθος, ακόμη κι αν το άλλο έχει περισσότερα ίδια πεδία."""
+    a = {"t": "strip", "x0": 0, "z0": 0, "x1": 80, "z1": 0, "tag": "Τ1", "lab": "α", "y": 30}
+    idio_megethos = {**a, "tag": "Τ2", "lab": "β", "y": 60}
+    allo_megethos = {**a, "x0": -20, "x1": 100}
+    for b in ([idio_megethos, allo_megethos], [allo_megethos, idio_megethos]):
+        assert sorted(_syg_l("symvola", [a], b)) == [
+            ("$.symvola[~strip].lab", "timi"),
+            ("$.symvola[~strip].tag", "timi"),
+            ("$.symvola[~strip].y", "timi"),
+            ("$.symvola[~strip·2]", "mono_paragomeno"),
+        ]
+
+
 def test_xoris_kleidi_tmima_pou_metakinithike() -> None:
     """Τμήμα x0/z0–x1/z1 έχει θέση: μετακίνηση 10 εκ. είναι αλλαγή τιμής, όχι νέο στοιχείο."""
     a = {"t": "strip", "x0": 0, "z0": 0, "x1": 80, "z1": 0}

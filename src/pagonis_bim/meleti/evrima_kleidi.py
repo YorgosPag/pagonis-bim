@@ -57,38 +57,59 @@ def apostasi(a: Simeio, b: Simeio) -> float:
     return round(math.dist(a, b), 6)  # χωρίς τον θόρυβο της μετατροπής μονάδων
 
 
+def omalo_keimeno(t: str) -> str:
+    """Κείμενο για σύγκριση με BCF: το XML γράφει κάθε αλλαγή γραμμής ως ``\\n``, και τα άκρα κόβονται."""
+    return t.replace("\r\n", "\n").replace("\r", "\n").strip()
+
+
 def diatirise(
-    nea: Sequence[tuple[str, Hashable, Simeio]],
-    prin: Mapping[str, tuple[Hashable | None, Simeio]],
+    nea: Sequence[tuple[str, Hashable, str, Simeio]],
+    prin: Mapping[str, tuple[Hashable | None, str, Simeio]],
     vima: float,
 ) -> list[str]:
-    """Τα GUID των ``nea`` (GUID καννάβου, ταυτότητα, κέντρο) όταν υπάρχει προηγούμενο αρχείο ``prin``.
+    """Τα GUID των ``nea`` (GUID καννάβου, ταυτότητα, κείμενο, κέντρο) όταν υπάρχει προηγούμενο αρχείο ``prin``.
 
-    Κάθε εύρημα κρατά το GUID του πλησιέστερου παλιού με την ίδια ταυτότητα, έως ένα βήμα καννάβου· κοντινότερα πρώτα,
-    κάθε παλιό μία φορά. Τα υπόλοιπα παίρνουν το GUID του καννάβου, εκτός αν το έχει ήδη άλλο παλιό θέμα: τότε νέο,
-    ώστε ένα GUID να μη δείχνει ποτέ δεύτερο εύρημα. ``None`` ταυτότητα στο ``prin`` = δεν διαβάζεται (την άλλαξε
-    άνθρωπος): το θέμα κρατιέται μόνο από το GUID του.
+    Κάθε εύρημα κρατά το GUID του πλησιέστερου παλιού με την ίδια ταυτότητα, έως ένα βήμα καννάβου· πρώτα όσα έχουν
+    και ίδιο κείμενο, κοντινότερα πρώτα, κάθε παλιό μία φορά. Τα υπόλοιπα παίρνουν το GUID του καννάβου, εκτός αν το
+    έχει ήδη άλλο παλιό θέμα: τότε νέο, ώστε ένα GUID να μη δείχνει ποτέ δεύτερο εύρημα.
+
+    Με άλλο κείμενο το GUID περνά μόνο ως αλλαγή διατύπωσης. Αν το κείμενο του ενός από τα δύο βρίσκεται και στο
+    παλιό και στο νέο αρχείο πέρα από ένα βήμα, το εύρημα μετακινήθηκε και στη θέση του ήρθε άλλο: νέο GUID.
+
+    ``None`` ταυτότητα στο ``prin`` = δεν διαβάζεται (την άλλαξε άνθρωπος): το θέμα κρατιέται μόνο από το GUID του.
     """
-    ypopsifia = sorted(
-        (d, palio != g, palio, g, i)
-        for palio, (taytotita, p) in prin.items()
-        for i, (g, t, k) in enumerate(nea)
-        if taytotita is not None and t == taytotita and (d := apostasi(p, k)) <= vima
-    )
     out: dict[int, str] = {}
     piasmena: set[str] = set()
-    for _, _, palio, _, i in ypopsifia:
-        if i not in out and palio not in piasmena:
-            out[i] = palio
-            piasmena.add(palio)
-    for i, (g, _, k) in enumerate(nea):
+    metakinimena: set[tuple[Hashable, str]] = set()
+
+    def allo(i: int, palio: str) -> bool:
+        neo_kleidi, palio_kleidi = nea[i][1:3], prin[palio][:2]
+        return neo_kleidi != palio_kleidi and not metakinimena.isdisjoint((neo_kleidi, palio_kleidi))
+
+    ypopsifia = sorted(
+        (keimeno != t, d, palio != g, palio, g, i)
+        for palio, (taytotita, keimeno, p) in prin.items()
+        for i, (g, ta, t, k) in enumerate(nea)
+        if taytotita is not None and ta == taytotita and (d := apostasi(p, k)) <= vima
+    )
+    for idio in (True, False):
+        for allaxe, _, _, palio, _, i in ypopsifia:
+            if allaxe is not idio and i not in out and palio not in piasmena and not allo(i, palio):
+                out[i] = palio
+                piasmena.add(palio)
+        if idio:
+            # ίδιο κείμενο και στα δύο αρχεία χωρίς ζευγάρι: απέχουν πάνω από ένα βήμα
+            metakinimena = {n[1:3] for i, n in enumerate(nea) if i not in out} & {
+                (ta, t) for palio, (ta, t, _) in prin.items() if ta is not None and palio not in piasmena
+            }
+    for i, (g, _, _, k) in enumerate(nea):
         if i in out:
             continue
         if g in prin:
-            d = apostasi(prin[g][1], k)
+            d = apostasi(prin[g][2], k)
             # δύο κέντρα του ίδιου κελιού απέχουν έως μία διαγώνιο· άπειρη = το παλιό έχασε το κουτί του
             idio_keli = math.isinf(d) or d <= vima * math.sqrt(len(k or ()))
-            if g in piasmena or not idio_keli:
+            if g in piasmena or not idio_keli or (prin[g][0] is not None and allo(i, g)):
                 n = 2
                 while (neo := str(uuid.uuid5(uuid.NAMESPACE_URL, f"{g}#{n}"))) in prin:
                     n += 1

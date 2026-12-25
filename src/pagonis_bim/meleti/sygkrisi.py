@@ -17,8 +17,11 @@
                αλλιώς, όταν κάθε στοιχείο έχει πολύγωνο (`KLEIDIA_THESIS`: `sec` των ανοιγμάτων, όπου ο κωδικός
                του χειροποίητου «ΜΠ1» δεν υπάρχει στο IFC, ή `p` τοίχων, χώρων, επίπλων), ανά κοντινότερο κέντρο ως
                `apostasi_thesis` (μονάδες της σελίδας)· διαδρομή `[~<n του χειροποίητου>]`· αλλιώς ανά σειρά
+  evrimata     (bim#491) κλειδί `(elegxos, refs ταξινομημένα)`· το `t` δεν ανήκει στο κλειδί, αλλαγή του ⇒ `keimeno`·
+               ίδιο κλειδί σε πάνω από ένα εύρημα ⇒ ταίριασμα κατά κοντινότερο κέντρο του `bbox` ως `apostasi_thesis`·
+               εύρημα χωρίς `bbox` ταιριάζει μόνο με το κλειδί, χωρίς να χαλά το ταίριασμα των υπολοίπων
   αντικείμενα  ανά όνομα πεδίου· πεδίο μόνο στη μία πλευρά = διαφορά
-Είδη διαφοράς: `timi`, `typos`, `mono_xeiropoiito`, `mono_paragomeno`.
+Είδη διαφοράς: `timi`, `typos`, `mono_xeiropoiito`, `mono_paragomeno`, `keimeno`.
 Ίδια είσοδος ⇒ ίδια bytes (σταθερή σειρά, καμία ώρα εκτέλεσης). Τα αρχεία εισόδου μένουν μόνο για ανάγνωση.
 """
 
@@ -191,12 +194,19 @@ def _sygkrine(
         return 0
     if isinstance(a, dict) and isinstance(b, dict):
         idia = 0
+        evrima = bool(pedia) and pedia[-1] == "evrimata"
         for k in sorted(set(a) | set(b)):
             ypo = f"{diadromi}.{k}"
             if k not in b:
                 exodos.append(_diafora(ypo, "mono_xeiropoiito", _typos(a[k]), None))
             elif k not in a:
                 exodos.append(_diafora(ypo, "mono_paragomeno", None, _typos(b[k])))
+            elif evrima and k == "t":
+                # bim#491: το `t` δεν ανήκει στο κλειδί ταιριάσματος· η αλλαγή του αναφέρεται ως `keimeno`, όχι `timi`.
+                if a[k] == b[k]:
+                    idia += 1
+                else:
+                    exodos.append(_diafora(ypo, "keimeno", a[k], b[k]))
             else:
                 idia += _sygkrine(a[k], b[k], ypo, anoxes, exodos, thesi, (*pedia, str(k)))
         return idia
@@ -225,6 +235,15 @@ def _etiketa(s: dict[str, Any], i: int) -> str:
     return f"~{n}" if isinstance(n, str) and n else f"~#{i}"
 
 
+def _monadiki(etiketa: str, etiketes: set[str]) -> str:
+    """Η `etiketa`, ή `etiketa·2`, `etiketa·3`, ... ώστε να μην ξαναχρησιμοποιηθεί μέσα στο ίδιο `etiketes`."""
+    k, n = etiketa, 2
+    while k in etiketes:
+        k, n = f"{etiketa}·{n}", n + 1
+    etiketes.add(k)
+    return k
+
+
 def _zeygi_thesis(a: list[Any], b: list[Any], thesi: float) -> list[tuple[str, Any, Any]] | None:
     """Ζευγάρια (ετικέτα, χειροποίητο ή None, παραγόμενο ή None) κατά κοντινότερο κέντρο· None αν δεν εφαρμόζεται."""
     ka, kb = [_kentro(s) for s in a], [_kentro(s) for s in b]
@@ -244,21 +263,111 @@ def _zeygi_thesis(a: list[Any], b: list[Any], thesi: float) -> list[tuple[str, A
             pianei_b.add(j)
     exodos: list[tuple[str, Any, Any]] = []
     etiketes: set[str] = set()
-
-    def monadiki(e: str) -> str:
-        k, n = e, 2
-        while k in etiketes:
-            k, n = f"{e}·{n}", n + 1
-        etiketes.add(k)
-        return k
-
     for i, s in enumerate(a):
         zeygari = pianei_a.get(i)
-        exodos.append((monadiki(_etiketa(s, i)), s, b[zeygari] if zeygari is not None else None))
+        exodos.append((_monadiki(_etiketa(s, i), etiketes), s, b[zeygari] if zeygari is not None else None))
     for j, s in enumerate(b):
         if j not in pianei_b:
-            exodos.append((monadiki(_etiketa(s, j)), None, s))
+            exodos.append((_monadiki(_etiketa(s, j), etiketes), None, s))
     return exodos
+
+
+def _evrima_kleidi(s: object) -> tuple[str, tuple[str, ...]] | None:
+    """Το κλειδί ταιριάσματος `(elegxos, refs ταξινομημένα)` ενός `evrima`, ή None αν δεν έχει τη μορφή."""
+    if not isinstance(s, dict):
+        return None
+    elegxos, refs = s.get("elegxos"), s.get("refs")
+    if not isinstance(elegxos, str) or not isinstance(refs, list) or not all(isinstance(r, str) for r in refs):
+        return None
+    return (elegxos, tuple(sorted(refs)))
+
+
+def _kentro_bbox(s: object) -> tuple[float, float] | None:
+    """Το κέντρο του `bbox` (`[minx, miny, maxx, maxy]`) ενός `evrima`, ή None αν λείπει/είναι κενό."""
+    if not isinstance(s, dict):
+        return None
+    bbox = s.get("bbox")
+    if not isinstance(bbox, list) or len(bbox) != 4 or not all(_arithmos(v) for v in bbox):
+        return None
+    minx, miny, maxx, maxy = (float(v) for v in bbox)
+    return ((minx + maxx) / 2, (miny + maxy) / 2)
+
+
+def _zeygi_evrimatos(
+    a: list[Any], b: list[Any], idx_a: list[int], idx_b: list[int], thesi: float
+) -> list[tuple[int | None, int | None]]:
+    """Ζεύγη δεικτών μέσα σε μία ομάδα ίδιου κλειδιού evrimata: κατά κοντινότερο `bbox`, αλλιώς κατά σειρά."""
+    if len(idx_a) == 1 and len(idx_b) == 1:
+        return [(idx_a[0], idx_b[0])]
+    ka = {i: _kentro_bbox(a[i]) for i in idx_a}
+    kb = {j: _kentro_bbox(b[j]) for j in idx_b}
+    ypopsifia: list[tuple[float, int, int]] = []
+    for i in idx_a:
+        ka_i = ka[i]
+        if ka_i is None:
+            continue
+        for j in idx_b:
+            kb_j = kb[j]
+            if kb_j is None:
+                continue
+            apostasi = math.dist(ka_i, kb_j)
+            if apostasi <= thesi + 1e-9:
+                ypopsifia.append((apostasi, i, j))
+    zeygi = sorted(ypopsifia)
+    pianei_a: dict[int, int] = {}
+    pianei_b: set[int] = set()
+    for _d, i, j in zeygi:
+        if i not in pianei_a and j not in pianei_b:
+            pianei_a[i] = j
+            pianei_b.add(j)
+    ypoloipa_a = [i for i in idx_a if i not in pianei_a]
+    ypoloipa_b = [j for j in idx_b if j not in pianei_b]
+    zeygaria: list[tuple[int | None, int | None]] = list(pianei_a.items())
+    n = min(len(ypoloipa_a), len(ypoloipa_b))
+    zeygaria.extend(zip(ypoloipa_a[:n], ypoloipa_b[:n], strict=True))
+    zeygaria.extend((i, None) for i in ypoloipa_a[n:])
+    zeygaria.extend((None, j) for j in ypoloipa_b[n:])
+    return zeygaria
+
+
+def _sygkrine_evrimata(
+    a: list[Any],
+    b: list[Any],
+    diadromi: str,
+    anoxes: Mapping[str, float],
+    exodos: list[dict[str, Any]],
+    thesi: float,
+    pedia: tuple[str, ...],
+) -> int | None:
+    """Σύγκριση `evrimata` (bim#491) κατά `(elegxos, refs)`· None αν δεν εφαρμόζεται (πέφτει στη γενική σύγκριση)."""
+    if not a or not b or not all(isinstance(s, dict) for s in a + b):
+        return None
+    kleidia_a = [_evrima_kleidi(s) for s in a]
+    kleidia_b = [_evrima_kleidi(s) for s in b]
+    if any(k is None for k in kleidia_a + kleidia_b):
+        return None
+    omades: dict[tuple[str, tuple[str, ...]], tuple[list[int], list[int]]] = {}
+    for i, k in enumerate(kleidia_a):
+        assert k is not None
+        omades.setdefault(k, ([], []))[0].append(i)
+    for j, k in enumerate(kleidia_b):
+        assert k is not None
+        omades.setdefault(k, ([], []))[1].append(j)
+    idia = 0
+    for kleidi in sorted(omades):
+        idx_a, idx_b = omades[kleidi]
+        etiketes: set[str] = set()
+        base = f"elegxos={kleidi[0]},refs={'|'.join(kleidi[1])}"
+        for ia, jb in _zeygi_evrimatos(a, b, idx_a, idx_b, thesi):
+            ypo = f"{diadromi}[{_monadiki(base, etiketes)}]"
+            if jb is None:
+                assert ia is not None
+                exodos.append(_diafora(ypo, "mono_xeiropoiito", _typos(a[ia]), None))
+            elif ia is None:
+                exodos.append(_diafora(ypo, "mono_paragomeno", None, _typos(b[jb])))
+            else:
+                idia += _sygkrine(a[ia], b[jb], ypo, anoxes, exodos, thesi, pedia, True)
+    return idia
 
 
 def _sygkrine_listes(
@@ -270,6 +379,10 @@ def _sygkrine_listes(
     thesi: float = APOSTASI_THESIS,
     pedia: tuple[str, ...] = (),
 ) -> int:
+    if pedia and pedia[-1] == "evrimata":
+        evrimata = _sygkrine_evrimata(a, b, diadromi, anoxes, exodos, thesi, pedia)
+        if evrimata is not None:
+            return evrimata
     kleidi = _kleidi_listas(a, b)
     zeygi = _zeygi_thesis(a, b, thesi) if kleidi is None else None
     if zeygi is not None:

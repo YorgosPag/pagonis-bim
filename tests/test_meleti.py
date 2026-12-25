@@ -231,3 +231,85 @@ def test_xwris_sec_menei_i_seira() -> None:
         "$.anoigmata[0].code",
         "$.anoigmata[0].n",
     }
+
+
+def _evrima(
+    elegxos: str, refs: list[str], *, k: str = "E", t: str = "keimeno", bbox: list[float] | None = None
+) -> dict[str, Any]:
+    return {"k": k, "t": t, "elegxos": elegxos, "refs": refs, "bbox": [] if bbox is None else bbox}
+
+
+def test_evrimata_tairiazoun_me_allh_seira_logw_kleidiou() -> None:
+    """bim#491: το κλειδί `(elegxos, refs)` ταιριάζει ανεξάρτητα από τη σειρά της λίστας `evrimata`."""
+    e1 = _evrima("asfaleia", ["GUID-1"], bbox=[0, 0, 2, 2])
+    e2 = _evrima("prosvasimotita", ["GUID-2"], bbox=[10, 10, 12, 12])
+    xeir = {"evrimata": [e1, e2]}
+    parag = {"evrimata": [copy.deepcopy(e2), copy.deepcopy(e1)]}
+    assert sygkrise(xeir, parag).idia
+
+
+def test_evrimata_xwris_bbox_den_xalaei_tairiasma_allwn() -> None:
+    """Εύρημα χωρίς `bbox` ταιριάζει μόνο με το κλειδί, χωρίς να χαλάει το ταίριασμα άλλου στοιχείου ίδιου κλειδιού."""
+    me_bbox = _evrima("asfaleia", ["GUID-1"], t="exei-thesi", bbox=[0, 0, 2, 2])
+    xoris_bbox = _evrima("asfaleia", ["GUID-1"], t="xwris-thesi")
+    xeir = {"evrimata": [copy.deepcopy(me_bbox), copy.deepcopy(xoris_bbox)]}
+    parag = {"evrimata": [copy.deepcopy(xoris_bbox), copy.deepcopy(me_bbox)]}  # άλλη σειρά
+    assert sygkrise(xeir, parag).idia
+
+
+def test_evrimata_diplo_kleidi_tairiazei_me_kontinotero_bbox() -> None:
+    """Δύο ευρήματα με το ίδιο κλειδί ταιριάζουν κατά κοντινότερο κέντρο `bbox`, όχι κατά σειρά λίστας."""
+    konta = _evrima("geometria", ["GUID-X"], t="eins", bbox=[-1, -1, 1, 1])  # κέντρο (0, 0)
+    makria = _evrima("geometria", ["GUID-X"], t="zwei", bbox=[99, 99, 101, 101])  # κέντρο (100, 100)
+    xeir = {"evrimata": [konta, makria]}
+    # αντίστροφη σειρά· μόνο το μακρινό άλλαξε `t`
+    makria_allagmeno = {**copy.deepcopy(makria), "t": "zwei-allagi"}
+    parag = {"evrimata": [makria_allagmeno, copy.deepcopy(konta)]}
+    diafores = sygkrise(xeir, parag).dedomena["diafores"]
+    assert len(diafores) == 1
+    assert diafores[0]["eidos"] == "keimeno"
+    assert diafores[0]["paragomeno"] == "zwei-allagi"
+
+
+def test_evrimata_allagi_keimenou_ginetai_diafora_keimeno() -> None:
+    """Το `t` δεν ανήκει στο κλειδί ταιριάσματος· η αλλαγή του αναφέρεται ως `keimeno`, όχι `timi`."""
+    e = _evrima("asfaleia", ["GUID-1"], t="παλιό κείμενο", bbox=[0, 0, 2, 2])
+    xeir = {"evrimata": [e]}
+    parag = {"evrimata": [{**copy.deepcopy(e), "t": "νέο κείμενο"}]}
+    diafores = sygkrise(xeir, parag).dedomena["diafores"]
+    assert len(diafores) == 1
+    assert diafores[0]["eidos"] == "keimeno"
+    assert diafores[0]["xeiropoiito"] == "παλιό κείμενο"
+    assert diafores[0]["paragomeno"] == "νέο κείμενο"
+
+
+def test_evrimata_idio_kleidi_me_refs_se_alli_seira() -> None:
+    """Το κλειδί αγνοεί τη σειρά του `refs`· το ίδιο το πεδίο, αν αλλάξει σειρά, αναφέρεται κανονικά ως διαφορά."""
+    xeir = {"evrimata": [_evrima("asfaleia", ["A", "B"], bbox=[0, 0, 2, 2])]}
+    parag = {"evrimata": [_evrima("asfaleia", ["B", "A"], bbox=[0, 0, 2, 2])]}
+    a = sygkrise(xeir, parag)
+    assert not a.idia
+    ana = {d["diadromi"]: d for d in a.dedomena["diafores"]}
+    assert {d["eidos"] for d in ana.values()} == {"timi"}
+    assert all(".refs[" in diadromi for diadromi in ana)
+
+
+def test_evrimata_pragmatiki_prosthiki_kai_afairesi() -> None:
+    """Ευρήματα με εντελώς διαφορετικό κλειδί είναι πραγματική προσθήκη/αφαίρεση, όχι ταίριασμα."""
+    xeir = {"evrimata": [_evrima("asfaleia", ["GUID-1"], bbox=[0, 0, 2, 2])]}
+    parag = {"evrimata": [_evrima("pyrasfaleia", ["GUID-2"], bbox=[0, 0, 2, 2])]}
+    a = sygkrise(xeir, parag)
+    ana = {(d["diadromi"], d["eidos"]) for d in a.dedomena["diafores"]}
+    assert any(eidos == "mono_xeiropoiito" for _, eidos in ana)
+    assert any(eidos == "mono_paragomeno" for _, eidos in ana)
+
+
+def test_evrimata_diplo_kleidi_me_mikri_apoklisi_thesis_entos_anoxis() -> None:
+    """Η ανοχή θέσης (`apostasi_thesis`) εφαρμόζεται και στο κέντρο του `bbox`, όχι μόνο σε πολύγωνα."""
+    a1 = _evrima("geometria", ["GUID-X"], t="eins", bbox=[-1, -1, 1, 1])  # κέντρο (0, 0)
+    a2 = _evrima("geometria", ["GUID-X"], t="zwei", bbox=[99, 99, 101, 101])  # κέντρο (100, 100)
+    b1 = {**copy.deepcopy(a1), "bbox": [-0.5, -0.5, 1.5, 1.5]}  # κέντρο (0.5, 0.5): απόκλιση ≈0,71 < 30
+    b2 = copy.deepcopy(a2)
+    xeir = {"evrimata": [a1, a2]}
+    parag = {"evrimata": [b1, b2]}
+    assert sygkrise(xeir, parag).idia

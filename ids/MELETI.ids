@@ -1,0 +1,92 @@
+<?xml version='1.0' encoding='utf-8'?>
+<ids xmlns="http://standards.buildingsmart.org/IDS" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://standards.buildingsmart.org/IDS http://standards.buildingsmart.org/IDS/1.0/ids.xsd">
+    <info>
+        <title>MELETI — στοιχεία μελέτης στο IFC για την κάτοψη μελέτης: Pagonis_MeletiAkinitou / Pagonis_MeletiErgou (ΜΕΛ-IFC-2γ, #467)</title>
+        <version>1.0</version>
+        <description>Γενικό, χωρίς δεδομένα έργου. Η meleti-akiniton παίρνει την παραλλαγή, τις αποφάσεις, την έκδοση και το «Έλεγξε / ενέκρινε» από το Pagonis_MeletiAkinitou του ακινήτου (IfcSpace) και τον μελετητή / τα πρότυπα από το Pagonis_MeletiErgou του IfcProject· ό,τι λείπει μένει κενό με γραμμή στο res. M01: το IfcProject μπορεί να έχει Pagonis_MeletiErgou (προαιρετικό σε αυτή τη φάση· υποχρεωτικό όταν μπει σε όλα τα έργα). M02: ένα IfcSpace με Pagonis_MeletiAkinitou το έχει πλήρες. Αλλαγή μόνο με PR.</description>
+        <date>2026-12-25</date>
+        <purpose>κάτοψη μελέτης ακινήτου από το IFC (Κ-099)· πινακίδα της σελίδας</purpose>
+    </info>
+    <specifications>
+        <specification name="M01 Έργο: Pagonis_MeletiErgou" ifcVersion="IFC4 IFC4X3_ADD2" description="Το IfcProject έχει Pagonis_MeletiErgou με Meletitis και Protypa (προαιρετικό σε αυτή τη φάση, #467)">
+            <applicability minOccurs="0" maxOccurs="unbounded">
+                <entity>
+                    <name>
+                        <simpleValue>IFCPROJECT</simpleValue>
+                    </name>
+                </entity>
+            </applicability>
+            <requirements>
+                <property cardinality="optional" instructions="μελετητής (πινακίδα: Συνέταξε)">
+                    <propertySet>
+                        <simpleValue>Pagonis_MeletiErgou</simpleValue>
+                    </propertySet>
+                    <baseName>
+                        <simpleValue>Meletitis</simpleValue>
+                    </baseName>
+                </property>
+                <property cardinality="optional" instructions="πρότυπα / κανονισμοί της μελέτης">
+                    <propertySet>
+                        <simpleValue>Pagonis_MeletiErgou</simpleValue>
+                    </propertySet>
+                    <baseName>
+                        <simpleValue>Protypa</simpleValue>
+                    </baseName>
+                </property>
+            </requirements>
+        </specification>
+        <specification name="M02 Ακίνητο: Pagonis_MeletiAkinitou πλήρες" ifcVersion="IFC4 IFC4X3_ADD2" description="Ένα IfcSpace με Pagonis_MeletiAkinitou έχει Parallagh, Apofaseis, Ekdosi και ElegxeEnekrine (#467)">
+            <applicability minOccurs="0" maxOccurs="unbounded">
+                <entity>
+                    <name>
+                        <simpleValue>IFCSPACE</simpleValue>
+                    </name>
+                </entity>
+                <property>
+                    <propertySet>
+                        <simpleValue>Pagonis_MeletiAkinitou</simpleValue>
+                    </propertySet>
+                    <baseName>
+                        <xs:restriction xmlns:xs="http://www.w3.org/2001/XMLSchema" base="xs:string">
+                            <xs:pattern value=".+" />
+                        </xs:restriction>
+                    </baseName>
+                </property>
+            </applicability>
+            <requirements>
+                <property cardinality="required" instructions="παραλλαγή της μελέτης">
+                    <propertySet>
+                        <simpleValue>Pagonis_MeletiAkinitou</simpleValue>
+                    </propertySet>
+                    <baseName>
+                        <simpleValue>Parallagh</simpleValue>
+                    </baseName>
+                </property>
+                <property cardinality="required" instructions="αποφάσεις που ισχύουν για το ακίνητο">
+                    <propertySet>
+                        <simpleValue>Pagonis_MeletiAkinitou</simpleValue>
+                    </propertySet>
+                    <baseName>
+                        <simpleValue>Apofaseis</simpleValue>
+                    </baseName>
+                </property>
+                <property cardinality="required" instructions="έκδοση της μελέτης (πινακίδα: Έκδοση)">
+                    <propertySet>
+                        <simpleValue>Pagonis_MeletiAkinitou</simpleValue>
+                    </propertySet>
+                    <baseName>
+                        <simpleValue>Ekdosi</simpleValue>
+                    </baseName>
+                </property>
+                <property cardinality="required" instructions="πινακίδα: Έλεγξε / ενέκρινε">
+                    <propertySet>
+                        <simpleValue>Pagonis_MeletiAkinitou</simpleValue>
+                    </propertySet>
+                    <baseName>
+                        <simpleValue>ElegxeEnekrine</simpleValue>
+                    </baseName>
+                </property>
+            </requirements>
+        </specification>
+    </specifications>
+</ids>

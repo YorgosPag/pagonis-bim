@@ -144,10 +144,10 @@ def _sha(p: Path) -> str:
 def test_parametroi_exoun_pigi_kai_allazoun() -> None:
     piges = piges_parametron()
     assert piges and all(v for v in piges.values())
-    par = parametroi({"ypsos_toixon_3d_cm": {"timi": 300, "pigi": "δοκιμή"}, "ekdosh": "02"})
+    par = parametroi({"ypsos_toixon_3d_cm": {"timi": 300, "pigi": "δοκιμή"}, "perithorio_akinitou_m": 0.5})
     assert par["ypsos_toixon_3d_cm"] == 300
-    assert par["ekdosh"] == "02"
-    assert parametroi({"_sxolio": "αγνοείται"})["ekdosh"] == parametroi()["ekdosh"]
+    assert par["perithorio_akinitou_m"] == 0.5
+    assert parametroi({"_sxolio": "αγνοείται"})["perithorio_akinitou_m"] == parametroi()["perithorio_akinitou_m"]
     with pytest.raises(ValueError, match="άγνωστη παράμετρος"):
         parametroi({"den_yparxei": 1})
 

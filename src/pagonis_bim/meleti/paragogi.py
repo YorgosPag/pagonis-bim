@@ -53,6 +53,17 @@ SXHMA_SELIDAS = "meleti_selida.schema.json"
 TYPOS_PORTAS = "ΑΝΟΙΓΟΜΕΝΗ"  # όπως στη χειροποίητη A-DI-2.03 (χωρίς τόνο: η σελίδα / ο elegxoi ελέγχουν πρόθεμα)
 TYPOS_PARATHYROU = "ΠΑΡΑΘΥΡΟ"
 PSET_EPIPLOU = "Pagonis_Epiplo"  # #448: ιδιότητες επίπλου στο IFC (έλεγχος: ids/EPIPLA.ids)
+PSET_MELETIS_AKINITOU = "Pagonis_MeletiAkinitou"  # #467: στοιχεία μελέτης στο IfcSpace του ακινήτου (ids/MELETI.ids)
+PSET_MELETIS_ERGOU = "Pagonis_MeletiErgou"  # #467: στοιχεία μελέτης στο IfcProject
+# (Pset, ιδιότητα) → κλειδί· ό,τι λείπει μένει κενό με γραμμή στο res, ποτέ σταθερά στον κώδικα
+STOIXEIA_MELETIS = (
+    (PSET_MELETIS_AKINITOU, "Parallagh", "parallagh"),
+    (PSET_MELETIS_AKINITOU, "Apofaseis", "apofaseis"),
+    (PSET_MELETIS_AKINITOU, "Ekdosi", "ekdosi"),
+    (PSET_MELETIS_AKINITOU, "ElegxeEnekrine", "elegxe"),
+    (PSET_MELETIS_ERGOU, "Meletitis", "meletitis"),
+    (PSET_MELETIS_ERGOU, "Protypa", "protypa"),
+)
 EKTOS_SXEDIOU = -100000.0  # οικοδομική γραμμή που δεν υπάρχει στο IFC: εκτός σχεδίου
 PINAKES_EPIPLOSIS = (
     "epipla",
@@ -219,6 +230,23 @@ def _kodikos_akinitou(e: Any) -> str | None:
         if k:
             return str(k)
     return None
+
+
+def stoixeia_meletis(akinito: Any, f: Any) -> tuple[dict[str, str], list[str]]:
+    """Στοιχεία μελέτης από το IFC (#467): ``Pagonis_MeletiAkinitou`` στο IfcSpace του ακινήτου,
+    ``Pagonis_MeletiErgou`` στο IfcProject. Επιστρέφει (τιμές, ελλείψεις)· ό,τι λείπει = κενό + έλλειψη."""
+    project = next(iter(f.by_type("IfcProject")), None) if f is not None else None
+    pigi = {PSET_MELETIS_AKINITOU: akinito, PSET_MELETIS_ERGOU: project}
+    times: dict[str, str] = {}
+    elleipsi: list[str] = []
+    for pset, idiotita, kleidi in STOIXEIA_MELETIS:
+        e = pigi[pset]
+        timi = (uel.get_pset(e, pset, idiotita) if e is not None else None) or ""
+        times[kleidi] = str(timi).strip()
+        if not times[kleidi]:
+            foreas = "IfcSpace του ακινήτου" if pset == PSET_MELETIS_AKINITOU else "IfcProject"
+            elleipsi.append(f"στοιχεία μελέτης: λείπει {pset}.{idiotita} ({foreas})")
+    return times, elleipsi
 
 
 def _meri_kagkelon(f: Any) -> list[Any]:
@@ -1076,10 +1104,13 @@ def meleti_akinitou(
         ["ΕΜΒΑΔΟΝ", f"{_dekadiko(synolo)} τ.μ. καθαρό · εξώστης {_dekadiko(balc_emb)} τ.μ."],
     ]
     pigi = pigi or {}
+    st, elleipsi_st = stoixeia_meletis(akinito.e, m.f)
+    elleipsi += elleipsi_st
     fields = [
-        ["Αρ. σχεδίου", f"{kodikos}-ΚΜ-01 (προσωρινός)", "Έκδοση", f"{par['ekdosh']} · {hmeromhnia}".strip(" ·")],
+        ["Αρ. σχεδίου", f"{kodikos}-ΚΜ-01 (προσωρινός)", "Έκδοση", f"{st['ekdosi']} · {hmeromhnia}".strip(" ·")],
         ["Κλίμακα", "γραφική (βλ. 1 μ.)", "Γλώσσα", "el"],
-        ["Συνέταξε", kim["syntaxe"], "Έλεγξε / ενέκρινε", kim["elegxe"]],
+        ["Συνέταξε", st["meletitis"], "Έλεγξε / ενέκρινε", st["elegxe"]],
+        ["Αποφάσεις", st["apofaseis"], "Πρότυπα", st["protypa"]],
         ["Πηγές", f"IFC {pigi.get('arxeio', '')} · sha256 {pigi.get('sha256', '')[:12]}", "", ""],
     ]
     epipla_ifc, elleipsi_epiplon, dwmatia_ifc = _epipla_ifc(
@@ -1109,14 +1140,14 @@ def meleti_akinitou(
     if balc_g is not None:
         alla_simeia += [[float(balc[0]), float(balc[1])], [float(balc[2]), float(balc[3])]]
     d: dict[str, Any] = {
-        "ekdosh": par["ekdosh"],
+        "ekdosh": st["ekdosi"],
         "arithmos": f"{kodikos}-ΚΜ-01",
         "hmeromhnia": hmeromhnia,
     }
     if "etaireia" in pr:
         d["etaireia"] = copy.deepcopy(pr["etaireia"])
     d |= {
-        "parallagh": kim["parallagh"],
+        "parallagh": st["parallagh"],
         "summary": {"SYGKROUSEIS": 0, "PROSOXH": len(elleipsi)},
         "res": res,
         "hier": hier,

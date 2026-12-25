@@ -131,6 +131,7 @@ def exagage(
     nimata: int | None = None,
     force: bool = False,
     montelo: Montelo | None = None,
+    meri_skalas: tuple[str, ...] = sxedio.ANTIKEIMENA_MERON_SKALAS,
 ) -> Apotelesma:
     """Ένα DXF ανά όροφο στο `fakelos` + `katopseis.json` (+ PNG). Υπάρχοντα αρχεία μόνο με `force`."""
     ifc, fakelos = Path(ifc), Path(fakelos)
@@ -156,7 +157,7 @@ def exagage(
     arxeia: list[Path] = []
     orofoi_anaf: list[dict[str, Any]] = []
     for i, (o, onoma) in enumerate(zip(m.orofoi, onomata, strict=True)):
-        k = sxedio.katopsi(m, i, ypsi)
+        k = sxedio.katopsi(m, i, ypsi, meri_skalas)
         p = fakelos / onoma
         ypsi_txt = " / ".join(f"+{y:.2f}".replace(".", ",") for y in ypsi)
         titlos = f"Κάτοψη ορόφου {o.onoma} · τομή {ypsi_txt} · από {ifc.name} · sha256 {m.sha256[:16]}"

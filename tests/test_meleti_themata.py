@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import random
 import uuid
+from collections.abc import Sequence
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
@@ -222,9 +223,9 @@ def test_guid_seira_kai_neo_thema() -> None:
     assert thm.idia_kleidia({"arithmos": AK, "themata": themata[2:]}, VIMA) == []
 
 
-def _nea(*themata: dict[str, Any]) -> list[bcf.NeoThema]:
+def _nea(*themata: dict[str, Any], prin: Sequence[bcf.Thema] = ()) -> list[bcf.NeoThema]:
     d = {"arithmos": AK, "themata": list(themata)}
-    return thm.apo_selida(d, PL, Z, VIMA)
+    return thm.apo_selida(d, PL, Z, VIMA, prin=prin)
 
 
 def _palio(tmp_path: Path, themata: list[bcf.NeoThema]) -> list[bcf.Thema]:
@@ -236,16 +237,17 @@ def test_allages_guid(tmp_path: Path) -> None:
     prin = _nea(_th("α"), _th(makry, _mov(300, 0, 0)), _th("γ", _mov(600, 0, 0)))
     y = _palio(tmp_path, prin)
     assert thm.allages_guid(y, prin) == {} == thm.allages_guid([], prin)
-    # αλλαγή κειμένου στο ίδιο κελί: ίδιο θέμα, καμία γραμμή
+    # αλλαγή κειμένου στο ίδιο κελί: ίδιο θέμα, γράφεται το κείμενο
     meta = _nea(_th("α, νέα διατύπωση"), _th(makry, _mov(300, 0, 0)), _th("γ", _mov(600, 0, 0)))
-    assert thm.allages_guid(y, meta) == {}
+    al = thm.allages_guid(y, meta)
+    assert al["allages_keimenou"] == [{"guid": prin[0].guid, "palio": "α", "neo": "α, νέα διατύπωση"}]
     # άλλαξαν και κελί και κείμενο: δεν μαντεύεται
     al = thm.allages_guid(y[:1], _nea(_th("άλλο", _mov(60, 0, 0))))
     assert al["antistoixia"] == [] and len(al["xoris_antistoixia"]) == 1
     # άλλαξε κελί, λύθηκε
     meta = _nea(_th(makry, _mov(360, 0, 0)), _th("α"))
     al = thm.allages_guid(y, meta)
-    assert al["antistoixia"] == [{"palio": prin[1].guid, "neo": meta[0].guid}] and al["allo_evrima"] == []
+    assert al["antistoixia"] == [{"palio": prin[1].guid, "neo": meta[0].guid}] and al["allages_keimenou"] == []
     assert al["xoris_antistoixia"] == [{"guid": prin[2].guid, "titlos": "γ", "katastasi": "Open"}]
     # αρχείο με τον παλιό τρόπο (GUID από το κείμενο)
     palia = [str(uuid.uuid5(uuid.NAMESPACE_URL, n.titlos)) for n in prin]
@@ -254,7 +256,10 @@ def test_allages_guid(tmp_path: Path) -> None:
     assert {(x["palio"], x["neo"]) for x in al["antistoixia"]} == {
         (g, n.guid) for g, n in zip(palia, prin, strict=True)
     }
-    assert al["allo_evrima"] == al["xoris_antistoixia"] == []
+    assert al["allages_keimenou"] == al["xoris_antistoixia"] == []
+    y = _palio(tmp_path, arxaia)  # με prin τα κρατά
+    themata = [_th("α"), _th(makry, _mov(300, 0, 0)), _th("γ", _mov(600, 0, 0))]
+    assert [n.guid for n in _nea(*themata, prin=y)] == palia
 
 
 def test_allages_guid_idio_keimeno(tmp_path: Path) -> None:
@@ -275,17 +280,52 @@ def test_allages_guid_idio_keimeno(tmp_path: Path) -> None:
     assert al["antistoixia"] == [] and [x["guid"] for x in al["xoris_antistoixia"]] == [prin[0].guid]
 
 
-def test_allages_guid_allo_thema(tmp_path: Path) -> None:
-    """Δύο θέματα στο ίδιο κελί, λύνεται το πρώτο: το GUID του περνά στο δεύτερο και γράφεται."""
+def test_guid_menei_apo_proigoumeno(tmp_path: Path) -> None:
+    """Με ``prin`` το θέμα κρατά το GUID του έως ένα βήμα (0,5 m), και πάνω από όριο κελιού."""
     prin = _nea(_th("α"), _th("β", _mov(5, 0, 0)))
-    meta = _nea(_th("β", _mov(5, 0, 0)))
-    assert meta[0].guid == prin[0].guid
-    al = thm.allages_guid(_palio(tmp_path, prin), meta)
-    assert al["allo_evrima"] == [{"guid": prin[0].guid, "prin": prin[1].guid}]
-    # από δύο με ίδιο κείμενο, το κοντινότερο
-    prin = _nea(_th("α"), _th("β", _mov(5, 0, 0)), _th("β", _mov(300, 0, 0)), _th("β", _mov(-300, 0, 0)))
-    al = thm.allages_guid(_palio(tmp_path, prin), meta)
-    assert al["allo_evrima"] == [{"guid": prin[0].guid, "prin": prin[1].guid}]
+    y = _palio(tmp_path, prin)
+    p = [t.guid for t in prin]
+    mono_a = [t for t in y if t.guid == p[0]]
+    for d in ((49, 0, 0), (0, -49, 0), (0, 0, 49)):
+        assert _nea(_th("α", _mov(*d)))[0].guid != p[0]
+        meta = _nea(_th("α", _mov(*d)), prin=mono_a)
+        assert meta[0].guid == p[0] and thm.allages_guid(mono_a, meta) == {}
+    assert _nea(_th("α", _mov(51, 0, 0)), prin=mono_a)[0].guid != p[0]
+    # λύθηκε το πρώτο από δύο στο ίδιο κελί: το GUID του δεν περνά στο δεύτερο
+    meta = _nea(_th("β", _mov(5, 0, 0)), prin=y)
+    assert meta[0].guid == p[1]
+    al = thm.allages_guid(y, meta)
+    assert [x["guid"] for x in al["xoris_antistoixia"]] == p[:1] and al["allages_keimenou"] == []
+
+
+def test_allagi_keimenou(tmp_path: Path) -> None:
+    prin = _nea(_th("α"), _th("β", _mov(300, 0, 0)))
+    y = _palio(tmp_path, prin)
+    meta = _nea(_th("α2"), _th("β", _mov(300, 0, 0)), prin=y)
+    assert [t.guid for t in meta] == [t.guid for t in prin]
+    assert thm.allages_guid(y, meta) == {
+        "allages_keimenou": [{"guid": prin[0].guid, "palio": "α", "neo": "α2"}],
+        "antistoixia": [],
+        "xoris_antistoixia": [],
+    }
+
+
+def test_antistoixia_agnosti_thesi_teleytaia(tmp_path: Path) -> None:
+    """Παλιό θέμα χωρίς κουτί δεν προηγείται από ίδιο κείμενο με γνωστή θέση."""
+    y = _palio(tmp_path, _nea(_th("α"), _th("α", _mov(300, 0, 0))))
+    y = sorted(y, key=lambda t: t.kouti or ())
+    y = [replace(y[0], guid="A", kouti=None), replace(y[1], guid="B")]
+    al = thm.allages_guid(y, _nea(_th("α", _mov(420, 0, 0)), prin=y))
+    assert [x["palio"] for x in al["antistoixia"]] == ["B"]
+    assert [x["guid"] for x in al["xoris_antistoixia"]] == ["A"]
+
+
+def test_palio_xoris_kouti_den_einai_stin_arxi_ton_aksonon(tmp_path: Path) -> None:
+    """Άγνωστη θέση ≠ (0, 0, 0): θέμα στην αρχή των αξόνων δεν παίρνει το GUID παλιού χωρίς κουτί."""
+    y = [replace(_palio(tmp_path, _nea(_th("α")))[0], guid="A", kouti=None)]
+    arxi = [-50.0, -50.0, 50.0, 50.0, -100.0 * Z - 50, -100.0 * Z + 50]
+    (neo,) = _nea(_th("α", arxi), prin=y)
+    assert thm._kentro(neo.kouti) == pytest.approx([0.0, 0.0, 0.0]) and neo.guid != "A"
 
 
 def test_entoli_prin(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -308,16 +348,25 @@ def test_entoli_prin(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None
     )
     assert kod == 0 and "ΠΡΟΣΟΧΗ: δεν ξεχωρίζουν (ίδιο κελί): α | β" in out
     arxika = a.read_bytes()
-    kod, out, _ = trexe(selida("b.json", _th("β", _mov(5, 0, 0)), _th("γ", _mov(360, 0, 0))), *z, "--prin", str(a))
+    kod, out, _ = trexe(selida("b.json", _th("α2"), _th("γ", _mov(360, 0, 0))), *z, "--prin", str(a))
     assert kod == 0 and a.read_bytes() == arxika
     g = {t.titlos: t.guid for t in bcf.diavase(a)}
     n = {t.titlos: t.guid for t in bcf.diavase(tmp_path / "b.bcf")}
     assert f"GUID: {g['γ']} → {n['γ']}" in out
-    assert f"ΠΡΟΣΟΧΗ: το {g['α']} δείχνει τώρα άλλο θέμα (πριν {g['β']})" in out
+    assert n["α2"] == g["α"] and f"{g['α']}: άλλαξε το κείμενο: α → α2" in out
     assert f"χωρίς αντιστοίχιση: {g['δ']} · δ" in out and "δεν ξεχωρίζουν" not in out
     # το βήμα έρχεται από την παράμετρο
     par.write_text(json.dumps({**ALLAGES, "bcf_kannavos_thesis_cm": 5}), "utf-8")
     kod, out, _ = trexe(selida("c.json", _th("α"), _th("β", _mov(5, 0, 0))), *z)
     assert kod == 0 and "ΠΡΟΣΟΧΗ" not in out
+    # και σε σελίδα με άλλη κλίμακα: 80 μονάδες των 200 ανά m = 0,4 m, 120 = 0,6 m
+    plaisio = {**ALLAGES["plaisio"], "ana_metro": 200}
+    par.write_text(json.dumps({**ALLAGES, "plaisio": plaisio, "bcf_kannavos_thesis_cm": 50}), "utf-8")
+    kod, out, st = trexe(selida("st.json", _th("α"), _th("β", _mov(600, 0, 0))), *z)
+    g = {t.titlos: t.guid for t in bcf.diavase(st)}
+    meta = selida("z.json", _th("α", _mov(-80, 0, 0)), _th("β", _mov(720, 0, 0)))
+    kod, out, zz = trexe(meta, *z, "--prin", str(st))
+    n = {t.titlos: t.guid for t in bcf.diavase(zz)}
+    assert kod == 0 and n["α"] == g["α"] and f"GUID: {g['β']} → {n['β']}" in out
     kod, out, _ = trexe(selida("e.json", _th("α")), "--ana-aitia", "--prin", str(a))
     assert kod == 2 and "--prin" in out

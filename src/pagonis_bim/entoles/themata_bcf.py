@@ -39,7 +39,7 @@ def parser(sub: Any) -> argparse.ArgumentParser:
     p.add_argument(
         "--prin",
         default=None,
-        help="προηγούμενο .bcf της ίδιας σελίδας (μόνο ανάγνωση): γράφει ποια θέματα άλλαξαν GUID",
+        help="προηγούμενο .bcf της ίδιας σελίδας (μόνο ανάγνωση): τα θέματα κρατούν το GUID τους· γράφει τι άλλαξε",
     )
     p.add_argument("--katastasi", default="Open", help="TopicStatus των νέων θεμάτων (προεπιλογή: Open)")
     return p
@@ -55,7 +55,7 @@ def _json(p: Path) -> dict[str, Any]:
 def _allages(al: dict[str, Any]) -> list[str]:
     return [
         *(f"  GUID: {x['palio']} → {x['neo']}" for x in al.get("antistoixia", [])),
-        *(f"  ΠΡΟΣΟΧΗ: το {x['guid']} δείχνει τώρα άλλο θέμα (πριν {x['prin']})" for x in al.get("allo_evrima", [])),
+        *(f"  {x['guid']}: άλλαξε το κείμενο: {x['palio']} → {x['neo']}" for x in al.get("allages_keimenou", [])),
         *(f"  χωρίς αντιστοίχιση: {x['guid']} · {x['titlos']}" for x in al.get("xoris_antistoixia", [])),
     ]
 
@@ -76,10 +76,11 @@ def trexe(a: argparse.Namespace) -> int:
                 raise ValueError("το --z-orofou είναι υποχρεωτικό (εκτός από το --ana-aitia)")
             par = parametroi(_json(Path(a.parametroi)) if a.parametroi else None)
             vima = float(par["bcf_kannavos_thesis_cm"]) * float(par["plaisio"]["ana_metro"]) / 100.0
-            nea = thm.apo_selida(d, Plaisio(par["plaisio"]), a.z_orofou, vima, a.katastasi)
+            prin = bcf.diavase(Path(a.prin)) if a.prin else []
+            nea = thm.apo_selida(d, Plaisio(par["plaisio"]), a.z_orofou, vima, a.katastasi, prin)
             grammes = [f"  ΠΡΟΣΟΧΗ: δεν ξεχωρίζουν (ίδιο κελί): {' | '.join(x)}" for x in thm.idia_kleidia(d, vima)]
             if a.prin:
-                grammes += _allages(thm.allages_guid(bcf.diavase(Path(a.prin)), nea))
+                grammes += _allages(thm.allages_guid(prin, nea))
         if not nea:
             raise ValueError(f"η σελίδα {selida.name} δεν έχει θέματα προς εξαγωγή")
         elegxoi.grapse_bcf(nea, exodos)

@@ -49,6 +49,7 @@ def _ergo(tmp_path: Path) -> tuple[Path, Path, Path]:
     msp.add_arc((11.3, 0.2), 0.9, 0, 90, dxfattribs={"layer": "A-DOOR"})  # 0,40 μ. έξω από την Π4
     msp.add_arc((13.0, 0.0), 0.9, 270, 360, dxfattribs={"layer": "A-DOOR"})  # ανοίγει προς ΕΞΩ
     msp.add_arc((15.0, 0.2), 0.5, 0, 90, dxfattribs={"layer": "A-GLAZ"})  # παράθυρο: αγνοείται
+    msp.add_arc((8.0, 0.2), 0.9, 0, 90, dxfattribs={"layer": "A-DOOR-2"})  # ίδιο τόξο δεύτερη φορά: μετρά μία
     d.saveas(dx / "F1.dxf")
     isxyon = tmp_path / "ISXYON.sha256"
     isxyon.write_text(f"{hashlib.sha256((dx / 'F1.dxf').read_bytes()).hexdigest()}  F1.dxf\n", encoding="utf-8")
@@ -80,7 +81,7 @@ def test_ena_evrima_ana_eidos(tmp_path: Path) -> None:
     assert e[pd.E_FORA][0].tag == "Π5" and "ΕΞΩ" in e[pd.E_FORA][0].fora_dxf
     assert 7.9 < e[pd.E_LEIPEI][0].x < 8.9
     assert all(x.tag != "Π1" for x in sy.eyrimata)  # η σωστή πόρτα δεν δίνει εύρημα
-    assert sy.portes == 5 and sy.toxa == 6
+    assert sy.portes == 5 and sy.toxa == 7  # 7 τόξα στο DXF, το διπλό μετρά μία φορά στα ευρήματα
     p = sy.pigies[0]
     assert (p.orofos, p.arxeio, p.sha256) == ("01", "F1.dxf", hashlib.sha256((dx / "F1.dxf").read_bytes()).hexdigest())
     assert p.imerominia.endswith("+00:00")
@@ -100,7 +101,7 @@ def test_stroseis_einai_parametros(tmp_path: Path) -> None:
     sy = pd.sygkrine(ifc, dx, isxyon, protypo=PROTYPO, stroseis=("COLOR_41",))
     assert (sy.toxa, sy.metrisi()[pd.E_PERISSEYEI], sy.stroseis) == (0, 5, ("COLOR_41",))
     sy = pd.sygkrine(ifc, dx, isxyon, protypo=PROTYPO, stroseis=("a-door",))
-    assert sy.toxa == 5 and json.loads(pd.json_bytes(sy))["stroseis_dxf"] == ["a-door"]
+    assert sy.toxa == 6 and json.loads(pd.json_bytes(sy))["stroseis_dxf"] == ["a-door"]
 
 
 def test_stasi_se_allo_sxedio(tmp_path: Path) -> None:

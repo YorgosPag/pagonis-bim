@@ -227,9 +227,15 @@ def sygkrine_orofo(
     portes = [k for k in koufomata if k.klasi == "IfcDoor"]
     symvola = {k.gid: SymvoloDwg() for k in portes}
     eleuthera: list[Toxo] = []
+    eidomena: set[tuple[float, ...]] = set()
     for t in ks.toxa:
         if not ax.r_min <= t.r <= ax.r_max:
             continue
+        # το ίδιο τόξο σχεδιασμένο δύο φορές (π.χ. σε δύο στρώσεις) μετρά μία
+        klidi = tuple(round(c, 2) for c in (t.kentro[0], t.kentro[1], t.r, *sorted((*t.akra[0][:2], *t.akra[1][:2]))))
+        if klidi in eidomena:
+            continue
+        eidomena.add(klidi)
         kal = [(v, k) for k in koufomata if (v := _mesa(t, k, ax.perithorio)) is not None]
         if not kal:
             eleuthera.append(t)

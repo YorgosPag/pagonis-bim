@@ -7,16 +7,23 @@
 Κανόνες:
   αριθμοί      ίσοι όταν |α − β| ≤ ανοχή του είδους του πεδίου· το bool δεν είναι αριθμός. Η σελίδα είναι σε
                εκατοστά και τα εμβαδά σε τ.μ., γι' αυτό κάθε είδος έχει δική του ανοχή (`sygkrisi_anoxes`): μήκος,
-               εμβαδόν, πλήθος, γωνία (κύκλος 180°), γεωγραφικό (πλάτος / μήκος σε μοίρες). Ποιο πεδίο είναι τι:
-               `sygkrisi_pedia`· άγνωστο πεδίο → `agnosto`, η αυστηρή ανοχή
+               εμβαδόν, πλήθος, γωνία (κύκλος 180°· 360° για τις κατευθύνσεις του `sygkrisi_gonies_360`), γεωγραφικό
+               (πλάτος / μήκος σε μοίρες). Ποιο πεδίο είναι τι: `sygkrisi_pedia`· άγνωστο πεδίο → `agnosto`, η
+               αυστηρή ανοχή
   λίστες       ταίριασμα ανά κλειδί (`KLEIDIA`, το πρώτο που υπάρχει και είναι μοναδικό και στις δύο πλευρές)·
                αλλιώς, και για όσα δεν βρήκαν ταίρι με κλειδί που δεν είναι GlobalId, ανά κοντινότερο κέντρο ως
                `sygkrisi_apostasi_thesis_cm`, όταν κάθε στοιχείο έχει περίγραμμα (`KLEIDIA_THESIS`) ή είναι
                ορθογώνιο [x0, z0, x1, z1, …]· διαδρομή `[~<n του χειροποίητου>]`· αλλιώς ανά σειρά
+  ευρήματα     το `evrimata` ταιριάζει με την ταυτότητα του `evrima_kleidi` (έλεγχος, `refs` ταξινομημένα) και,
+               μέσα στο ίδιο κλειδί, κατά `bbox` ως `sygkrisi_apostasi_thesis_cm`· εύρημα χωρίς `bbox` παίρνει ό,τι
+               έμεινε με το ίδιο κλειδί. Άλλο κείμενο `t` στο ίδιο εύρημα = `keimeno`
+  χωρίς κλειδί οι λίστες του `sygkrisi_listes_xoris_kleidi` δεν συγκρίνονται ποτέ κατά σειρά: πρώτα κοινό κλειδί, μετά
+               κοντινότερη θέση (σημείο x/z, τμήμα ή ορθογώνιο) ως `sygkrisi_apostasi_thesis_cm` με ίδιο είδος `t`, και
+               ό,τι δεν έχει θέση ως πολυσύνολο: μόνο τι προστέθηκε και τι αφαιρέθηκε. Ποτέ ζευγάρι με άλλο GlobalId
   πολύγωνα     στα `sygkrisi_polygona` δεν μετρά από ποια κορυφή ή προς ποια φορά γράφτηκε το ίδιο περίγραμμα
   αντικείμενα  ανά όνομα πεδίου· πεδίο μόνο στη μία πλευρά = διαφορά
 Όλες οι τιμές είναι παράμετροι του `parametroi_meletis.json` (ΠΑΡ-01).
-Είδη διαφοράς: `timi`, `typos`, `mono_xeiropoiito`, `mono_paragomeno`.
+Είδη διαφοράς: `timi`, `typos`, `mono_xeiropoiito`, `mono_paragomeno`, `keimeno`.
 Ίδια είσοδος ⇒ ίδια bytes (σταθερή σειρά, καμία ώρα εκτέλεσης). Τα αρχεία εισόδου μένουν μόνο για ανάγνωση.
 """
 
@@ -26,7 +33,7 @@ import hashlib
 import json
 import math
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from functools import cache
 from importlib import resources
 from pathlib import Path
@@ -34,8 +41,10 @@ from typing import Any
 
 from jsonschema import Draft202012Validator
 
-EKDOSI_SXHMATOS = 3
-PROSARMOGEAS = "pagonis_bim.meleti 3.0"
+from . import evrima_kleidi as ek
+
+EKDOSI_SXHMATOS = 5
+PROSARMOGEAS = "pagonis_bim.meleti 5.0"
 ARXEIO = "meleti_sygkrisi.json"
 SXHMA = "meleti_sygkrisi.schema.json"
 ARXEIO_PARAMETRON = "parametroi_meletis.json"
@@ -44,8 +53,10 @@ KLEIDIA_GLOBAL = ("global_id", "GlobalId")
 KLEIDIA_THESIS = ("sec", "p", "b", "bbox")  # περίγραμμα [[x, z], …] ή ορθογώνιο [x0, z0, x1, z1, …]
 EIDI = ("mikos", "emvado", "plithos", "gonia", "geografiko")  # είδη πεδίων με δική τους ανοχή· κάθε άλλο: «agnosto»
 KYKLOS_GONIAS = 180.0  # μοίρες· διεύθυνση γραμμής: 0° και 180° είναι η ίδια
+KYKLOS_KATEYTHYNSIS = 360.0  # μοίρες· κατεύθυνση (φορά συμβόλου, όψη): 0° και 180° είναι αντίθετες
 _APAGOREYMENOS_FAKELOS = "public"
 _RIZA = "$"
+EVRIMATA = "evrimata"
 
 
 @dataclass(frozen=True)
@@ -179,6 +190,45 @@ def _global_id(s: object) -> str | None:
     return next((s[k] for k in KLEIDIA_GLOBAL if isinstance(s.get(k), str)), None)
 
 
+def _kouti_stoixeiou(s: object) -> Kouti | None:
+    """Η θέση στοιχείου λίστας χωρίς κλειδί: περίγραμμα, τμήμα x0/z0–x1/z1, σημείο x/z ή ορθογώνιο μέσα στη λίστα."""
+    if isinstance(s, dict):
+        for pedia in (("x0", "z0", "x1", "z1"), ("x", "z", "x", "z")):
+            times = [s.get(k) for k in pedia]
+            if all(_arithmos(t) for t in times):
+                return _kouti_sximatos(times)
+    if isinstance(s, list) and s and not _arithmos(s[0]):
+        return next((k for k in map(_kouti_sximatos, s) if k is not None), None)
+    return _kouti(s)
+
+
+def _apla(s: object) -> dict[str, Any]:
+    """Τα απλά πεδία ενός στοιχείου (όχι λίστες ή αντικείμενα), με όνομα ή θέση στη λίστα."""
+    pedia = s.items() if isinstance(s, dict) else enumerate(s) if isinstance(s, list) else [("", s)]
+    return {str(k): v for k, v in pedia if not isinstance(v, list | dict)}
+
+
+def _etiketa_xoris_kleidi(s: object) -> str:
+    """Τι είναι το στοιχείο: όνομα ή είδος `t`· σε λίστα το πρώτο κείμενο, και χωρίς θέση όλα τα κείμενα."""
+    if isinstance(s, dict):
+        return "~" + str(s.get("n") or s.get("t") or "")
+    keimena = [v for v in s if isinstance(v, str)] if isinstance(s, list) else [str(s)]
+    return "~" + "|".join(keimena if _kouti_stoixeiou(s) is None else keimena[:1])
+
+
+def _monadikes(etiketes: Iterable[str]) -> list[str]:
+    """Οι ετικέτες με τη σειρά τους· η δεύτερη ίδια παίρνει «·2» κ.ο.κ."""
+    piasmenes: set[str] = set()
+    exodos: list[str] = []
+    for e in etiketes:
+        k, n = e, 2
+        while k in piasmenes:
+            k, n = f"{e}·{n}", n + 1
+        piasmenes.add(k)
+        exodos.append(k)
+    return exodos
+
+
 def _evthygrammise(a: list[Any], b: list[Any]) -> list[Any]:
     """Το πολύγωνο β από την αρχή και με τη φορά που πλησιάζουν περισσότερο το α (ίδιο πλήθος κορυφών)."""
     if len(a) != len(b) or len(a) < 3 or _kouti_sximatos(a) is None or _kouti_sximatos(b) is None:
@@ -187,6 +237,12 @@ def _evthygrammise(a: list[Any], b: list[Any]) -> list[Any]:
         return b
     morfes = [f[i:] + f[:i] for f in (b, b[::-1]) for i in range(len(b))]
     return min(morfes, key=lambda f: sum(math.dist(p[:2], q[:2]) for p, q in zip(a, f, strict=True)))
+
+
+def _einai_evrimata(lista: list[Any]) -> bool:
+    return all(
+        isinstance(e, dict) and isinstance(e.get("elegxos"), str) and isinstance(e.get("refs"), list) for e in lista
+    )
 
 
 def _etiketa(s: object, i: int) -> str:
@@ -200,6 +256,8 @@ class _Sygkritis:
     pedia: dict[str, list[list[str]]]
     polygona: list[list[str]]
     apostasi: float
+    gonies_360: list[list[str]] = field(default_factory=list)
+    xoris_kleidi: list[list[str]] = field(default_factory=list)
     diafores: list[dict[str, Any]] = field(default_factory=list)
 
     def eidos(self, thesi: Diadromi) -> str:
@@ -216,7 +274,9 @@ class _Sygkritis:
             eidos = self.eidos(thesi)
             d = abs(float(a) - float(b))
             if eidos == "gonia" and math.isfinite(d):
-                d = min(d % KYKLOS_GONIAS, KYKLOS_GONIAS - d % KYKLOS_GONIAS)
+                kateythynsi = any(_tairiazei(p, thesi) for p in self.gonies_360)
+                kyklos = KYKLOS_KATEYTHYNSIS if kateythynsi else KYKLOS_GONIAS
+                d = min(d % kyklos, kyklos - d % kyklos)
             if not math.isfinite(d) or d > self.anoxes[eidos] + 1e-9:
                 return self._grapse(diadromi, "timi", a, b, round(d, 6) if math.isfinite(d) else None)
             return 1
@@ -228,6 +288,8 @@ class _Sygkritis:
                 for k in sorted(a.keys() | b.keys())
             )
         if isinstance(a, list) and isinstance(b, list):
+            if thesi[:1] == (EVRIMATA,) and thesi[2:] == ("refs",):
+                a, b = sorted(a, key=str), sorted(b, key=str)
             if any(len(p) == len(thesi) and _tairiazei(p, thesi) for p in self.polygona):
                 b = _evthygrammise(a, b)
             return sum(
@@ -241,7 +303,10 @@ class _Sygkritis:
                 )
                 for et, i, j in self._zeygi(a, b, thesi)
             )
-        return 1 if a == b else self._grapse(diadromi, "timi", a, b)
+        if a == b:
+            return 1
+        keimeno = isinstance(a, str) and thesi[:1] == (EVRIMATA,) and thesi[2:] == ("t",)
+        return self._grapse(diadromi, "keimeno" if keimeno else "timi", a, b)
 
     def _zeygari(self, a: object, b: object, exei_a: bool, exei_b: bool, diadromi: str, thesi: Diadromi) -> int:
         if not exei_b:
@@ -252,6 +317,10 @@ class _Sygkritis:
 
     def _zeygi(self, a: list[Any], b: list[Any], thesi: Diadromi) -> list[tuple[str, int | None, int | None]]:
         """Ζευγάρια (ετικέτα, δείκτης χειροποίητου ή None, δείκτης παραγόμενου ή None)."""
+        if thesi == (EVRIMATA,) and _einai_evrimata(a + b):
+            return self._zeygi_evrimaton(a, b, thesi)
+        if any(len(p) == len(thesi) and _tairiazei(p, thesi) for p in self.xoris_kleidi):
+            return self._zeygi_xoris_kleidi(a, b, thesi)
         kleidi = _kleidi_listas(a, b)
         if kleidi is None:
             kata_thesi = self._zeygi_thesis(a, b, range(len(a)), range(len(b)), thesi)
@@ -266,6 +335,80 @@ class _Sygkritis:
             ypoloipoi = self._zeygi_thesis(a, b, monoi_a, monoi_b, thesi)
         koina = sorted(pa.keys() & pb.keys() if ypoloipoi is not None else pa.keys() | pb.keys())
         return [(f"{kleidi}={k}", pa.get(k), pb.get(k)) for k in koina] + (ypoloipoi or [])
+
+    def _zeygi_xoris_kleidi(
+        self, a: list[Any], b: list[Any], thesi: Diadromi
+    ) -> list[tuple[str, int | None, int | None]]:
+        """Ταυτότητα πρώτα, θέση δεύτερα, αλλιώς πολυσύνολο· η σειρά των λιστών δεν επηρεάζει ούτε τις ετικέτες."""
+        kleidi = _kleidi_listas(a, b)
+        sa = sorted(range(len(a)), key=lambda i: _se_bytes(a[i]))
+        sb = sorted(range(len(b)), key=lambda j: _se_bytes(b[j]))
+        ypopsifia: list[tuple[int, int, int, float, int, int]] = []  # οι δύο τελευταίοι: θέσεις στα sa, sb
+        for m, i in enumerate(sa):
+            for n, j in enumerate(sb):
+                ga, gb = _global_id(a[i]), _global_id(b[j])
+                if ga is not None and gb is not None and ga != gb:
+                    continue
+                if (ga is not None and ga == gb) or (kleidi is not None and a[i][kleidi] == b[j][kleidi]):
+                    ypopsifia.append((0, 0, 0, 0.0, m, n))
+                    continue
+                p, q = _kouti_stoixeiou(a[i]), _kouti_stoixeiou(b[j])
+                if p is not None and q is not None:
+                    kentra, megethos = _apostasi(p, q)
+                    pa, pb = _apla(a[i]), _apla(b[j])
+                    if kentra <= self.apostasi + 1e-9 and (not isinstance(a[i], dict) or pa.get("t") == pb.get("t")):
+                        anomoia = sum(pa.get(k) != pb.get(k) for k in pa.keys() | pb.keys())
+                        ypopsifia.append((1, round(kentra + megethos), anomoia, kentra, m, n))
+                elif p is None and q is None and self._idia(a[i], b[j], (*thesi, str(i))):
+                    ypopsifia.append((2, 0, 0, 0.0, m, n))
+        zeygi: dict[int, int] = {}
+        piasmena: set[int] = set()
+        for *_, m, n in sorted(ypopsifia):
+            if m not in zeygi and n not in piasmena:
+                zeygi[m] = n
+                piasmena.add(n)
+        ola: list[tuple[int | None, int | None]] = [(i, sb[zeygi[m]] if m in zeygi else None) for m, i in enumerate(sa)]
+        ola += [(None, j) for n, j in enumerate(sb) if n not in piasmena]
+        etiketes = _monadikes(_etiketa_xoris_kleidi(b[j] if i is None and j is not None else a[i or 0]) for i, j in ola)
+        return [(e, i, j) for e, (i, j) in zip(etiketes, ola, strict=True)]
+
+    def _idia(self, a: object, b: object, thesi: Diadromi) -> bool:
+        """Ίδια μέσα στις ανοχές, χωρίς να γραφτεί διαφορά."""
+        dokimi = replace(self, diafores=[])
+        dokimi.sygkrine(a, b, _RIZA, thesi)
+        return not dokimi.diafores
+
+    def _zeygi_evrimaton(self, a: list[Any], b: list[Any], thesi: Diadromi) -> list[tuple[str, int | None, int | None]]:
+        """Ζευγάρια ευρημάτων με το ίδιο κλειδί: πρώτα κατά θέση, μετά όσα δεν έχουν ``bbox``· όχι κατά σειρά."""
+
+        def omades(lista: list[Any]) -> dict[ek.Kleidi, list[int]]:
+            out: dict[ek.Kleidi, list[int]] = {}
+            for i in sorted(range(len(lista)), key=lambda i: _se_bytes(lista[i])):  # ανεξάρτητα από τη σειρά
+                out.setdefault(ek.kleidi(lista[i]), []).append(i)
+            return out
+
+        oa, ob = omades(a), omades(b)
+        exodos: list[tuple[str, int | None, int | None]] = []
+        for kleidi in sorted(oa.keys() | ob.keys()):
+            ia, ib = oa.get(kleidi, []), ob.get(kleidi, [])
+            pa, pb = [i for i in ia if _kouti(a[i])], [j for j in ib if _kouti(b[j])]
+            kata_thesi = self._zeygi_thesis(
+                [a[i] for i in pa], [b[j] for j in pb], range(len(pa)), range(len(pb)), thesi
+            )
+            zeygi = {pa[m]: pb[n] for _, m, n in kata_thesi or [] if m is not None and n is not None}
+            xoris = [
+                (_kouti(a[i]) != _kouti(b[j]), _anomoia(a[i], b[j]), m, n, i, j)
+                for m, i in enumerate(ia)
+                for n, j in enumerate(ib)
+                if _kouti(a[i]) is None or _kouti(b[j]) is None
+            ]
+            for *_, i, j in sorted(xoris):
+                if i not in zeygi and j not in zeygi.values():
+                    zeygi[i] = j
+            ola = [(i, zeygi.get(i)) for i in ia] + [(None, j) for j in ib if j not in zeygi.values()]
+            onoma = f"{kleidi[0]}|{','.join(kleidi[1])}"
+            exodos += [(onoma if n == 1 else f"{onoma}·{n}", i, j) for n, (i, j) in enumerate(ola, 1)]
+        return exodos
 
     def _zeygi_thesis(
         self, a: list[Any], b: list[Any], ia: Iterable[int], ib: Iterable[int], thesi: Diadromi
@@ -291,17 +434,10 @@ class _Sygkritis:
             if i not in zeygi and j not in piasmena:
                 zeygi[i] = j
                 piasmena.add(j)
-        etiketes: set[str] = set()
-
-        def monadiki(e: str) -> str:
-            k, n = e, 2
-            while k in etiketes:
-                k, n = f"{e}·{n}", n + 1
-            etiketes.add(k)
-            return k
-
-        exodos: list[tuple[str, int | None, int | None]] = [(monadiki(_etiketa(a[i], i)), i, zeygi.get(i)) for i in ka]
-        return exodos + [(monadiki(_etiketa(b[j], j)), None, j) for j in kb if j not in piasmena]
+        ola: list[tuple[int | None, int | None]] = [(i, zeygi.get(i)) for i in ka]
+        ola += [(None, j) for j in kb if j not in piasmena]
+        onomata = [_etiketa(a[i], i) for i in ka] + [_etiketa(b[j], j) for j in kb if j not in piasmena]
+        return [(e, i, j) for e, (i, j) in zip(_monadikes(onomata), ola, strict=True)]
 
     def _se_ekatosta(self, s: object, thesi: Diadromi) -> bool:
         """Το περίγραμμα του στοιχείου είναι πεδίο μήκους (όχι π.χ. μέτρα του `kleidi`)."""
@@ -360,11 +496,16 @@ def _sygkritis(par: Mapping[str, Any]) -> _Sygkritis:
         raise ValueError(f"άγνωστη παράμετρος σύγκρισης: {', '.join(agnosta)}")
     times: dict[str, Any] = {k: par.get(k, v) for k, v in pro.items()}
     anoxes, pedia = (_ana_eidos(k, pro[k], times[k]) for k in ("sygkrisi_anoxes", "sygkrisi_pedia"))
+    protypa = {k: _protypa(v, f"sygkrisi_pedia.{k}") for k, v in pedia.items()}
+    gonies_360 = _protypa(times["sygkrisi_gonies_360"], "sygkrisi_gonies_360")
+    protypa["gonia"] = protypa["gonia"] + gonies_360
     return _Sygkritis(
         {k: _mi_arnitikos(v, f"ανοχή {k}") for k, v in anoxes.items()},
-        {k: _protypa(v, f"sygkrisi_pedia.{k}") for k, v in pedia.items()},
+        protypa,
         _protypa(times["sygkrisi_polygona"], "sygkrisi_polygona"),
         _mi_arnitikos(times["sygkrisi_apostasi_thesis_cm"], "απόσταση ταιριάσματος"),
+        gonies_360,
+        _protypa(times["sygkrisi_listes_xoris_kleidi"], "sygkrisi_listes_xoris_kleidi"),
     )
 
 

@@ -54,6 +54,7 @@ from .entoles import prosthese as prosthese_entoles_mitroou
 from .epipla import epipla as epipla_ektelesi
 from .fora import elegxos as fora_elegxos
 from .fora import elegxos_glb as fora_elegxos_glb
+from .fotismos import EMPODIA as FOTISMOS_EMPODIA
 from .fotismos import exagogi as fotismos_exagogi
 from .fotismos import grapse as fotismos_grapse
 from .fotistika import exagogi as fotistika_exagogi
@@ -540,7 +541,8 @@ def _fotistika(a: argparse.Namespace) -> int:
 def _fotismos(a: argparse.Namespace) -> int:
     try:
         fot = None if a.fotometria is None else Path(a.fotometria)
-        apotelesma = fotismos_exagogi(Path(a.ifc), a.anatheorisi, fot, a.katigoria, a.mf)
+        empodia = () if a.xoris_skies else tuple(k.strip() for k in a.empodia.split(",") if k.strip())
+        apotelesma = fotismos_exagogi(Path(a.ifc), a.anatheorisi, fot, a.katigoria, a.mf, empodia)
         grammena = fotismos_grapse(apotelesma, Path(a.exodos))
     except (OSError, ValueError) as e:
         print(f"✗ fotismos: {e}", file=sys.stderr)
@@ -686,6 +688,12 @@ def kataskevi_parser() -> argparse.ArgumentParser:
     fs.add_argument("--fotometria", help="φάκελος με τα .ldt / .ies που ονομάζει το IFC")
     fs.add_argument("--katigoria", default="5.1.1", help="γραμμή του EN 12464-2 Πίν. 5.1 (προεπιλογή 5.1.1)")
     fs.add_argument("--mf", type=float, default=0.8, help="συντελεστής συντήρησης (προεπιλογή 0,8)")
+    fs.add_argument(
+        "--empodia",
+        default=",".join(FOTISMOS_EMPODIA),
+        help="κλάσεις IFC που κόβουν το φως, με κόμμα (προεπιλογή: %(default)s)",
+    )
+    fs.add_argument("--xoris-skies", action="store_true", help="υπολογισμός χωρίς εμπόδια")
     fs.add_argument("--anatheorisi", help="π.χ. P04 (γράφεται στο pigi_ifc)")
     fs.set_defaults(synartisi=_fotismos)
     ke = sub.add_parser("keluphos", help="συνέχεια θερμομόνωσης στο κέλυφος: κενά, επικαλύψεις, z-fighting (ΘΚΕ-01)")

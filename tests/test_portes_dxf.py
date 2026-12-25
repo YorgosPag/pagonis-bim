@@ -106,6 +106,34 @@ def test_stroseis_einai_parametros(tmp_path: Path) -> None:
     assert sy.toxa == 6 and json.loads(pd.json_bytes(sy))["stroseis_dxf"] == ["a-door"]
 
 
+def test_dyo_monofylles_den_einai_difylli(tmp_path: Path) -> None:
+    """Δύο γειτονικές μονόφυλλες με μεντεσέδες στη μέση (0,30 μ.) πέφτουν στο ίδιο άνοιγμα του IFC: η πόρτα κρατά
+    ένα τόξο, το άλλο μετρά «λείπει», όχι «πλάτος 1,60».
+    Πραγματική δίφυλλη (μεντεσέδες σε απόσταση 2 × 0,80) μένει μία."""
+    m = Mont()
+    m.stoixeio("IfcWall", "ΤΟΙΧΟΣ", [(0, 0, 0, 10, 0.2, 3)])
+    m.stoixeio("IfcSpace", "ΣΑΛΟΝΙ", [(0, 0.2, 0, 10, 5, 0.01)])
+    _porta(m, "ΠΟΡΤΑ_ΜΕΣΗ", 1.0, 1.1, "Π1")
+    _porta(m, "ΠΟΡΤΑ_ΔΙΦΥΛΛΗ", 5.0, 1.6, "Π2")
+    ifc = m.grapse(tmp_path / "m.ifc")
+    dx = tmp_path / "dxf"
+    dx.mkdir()
+    d = neo_dxf()
+    msp = d.modelspace()
+    msp.add_arc((1.40, 0.2), 0.8, 90, 180, dxfattribs={"layer": "A-DOOR"})  # προς −x
+    msp.add_arc((1.70, 0.2), 0.8, 0, 90, dxfattribs={"layer": "A-DOOR"})  # προς +x
+    msp.add_arc((5.0, 0.2), 0.8, 0, 90, dxfattribs={"layer": "A-DOOR"})  # δίφυλλη: αριστερό φύλλο
+    msp.add_arc((6.6, 0.2), 0.8, 90, 180, dxfattribs={"layer": "A-DOOR"})  # δίφυλλη: δεξί φύλλο
+    d.saveas(dx / "F1.dxf")
+    isxyon = tmp_path / "ISXYON.sha256"
+    isxyon.write_text(f"{hashlib.sha256((dx / 'F1.dxf').read_bytes()).hexdigest()}  F1.dxf\n", encoding="utf-8")
+    sy = pd.sygkrine(ifc, dx, isxyon, protypo=PROTYPO, perioxi=(None, None, None, None))
+    e = _ana_eidos(sy)
+    assert all(x.platos_dxf != pytest.approx(1.6) for x in e.get(pd.E_PLATOS, []) if x.tag == "Π1")
+    assert len(e.get(pd.E_LEIPEI, [])) + len(e.get(pd.E_ALLI_THESI, [])) == 1
+    assert all(x.tag != "Π2" for x in e.get(pd.E_PLATOS, []))  # η δίφυλλη 2 × 0,80 = 1,60 ταιριάζει
+
+
 def test_perioxi_sygkrisis(tmp_path: Path) -> None:
     """Δεύτερο κτίριο στο ίδιο DXF: τα τόξα του γράφονται «εκτός μοντέλου», όχι «λείπει», και δεν σβήνονται."""
     ifc, dx, isxyon = _ergo(tmp_path)

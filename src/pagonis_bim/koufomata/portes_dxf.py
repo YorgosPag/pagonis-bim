@@ -24,6 +24,7 @@ from typing import Any
 from ..symfiliosi import PROTYPO_DXF, vres_dxf
 from .apografi import (
     STROSEIS_DXF,
+    FylloDwg,
     KatopsiSymvolon,
     Koufoma,
     SymvoloDwg,
@@ -211,6 +212,12 @@ def _apostasi(t: Toxo, k: Koufoma) -> float:
     return math.hypot(max(abs(a) - k.platos / 2, 0.0), max(abs(b) - k.vathos / 2, 0.0))
 
 
+def _difyllo(a: Toxo, b: Toxo, anoxi: float) -> bool:
+    """Δύο τόξα είναι τα φύλλα μιας δίφυλλης πόρτας αν οι μεντεσέδες απέχουν όσο τα δύο φύλλα μαζί."""
+    d = math.hypot(a.kentro[0] - b.kentro[0], a.kentro[1] - b.kentro[1])
+    return abs(d - (a.r + b.r)) <= anoxi
+
+
 def _kentro_toxou(t: Toxo) -> tuple[float, float]:
     """Μέσο του κλειστού φύλλου (περίπου το κέντρο του ανοίγματος που ζητά το τόξο)."""
     xs = [p[0] for p in t.akra] + [t.kentro[0]]
@@ -262,6 +269,7 @@ def sygkrine_orofo(
     portes = [k for k in koufomata if k.klasi == "IfcDoor"]
     symvola = {k.gid: SymvoloDwg() for k in portes}
     eleuthera: list[Toxo] = []
+    ana_porta: dict[str, list[tuple[float, Toxo, FylloDwg]]] = {k.gid: [] for k in portes}
     eidomena: set[tuple[float, ...]] = set()
     for t in ks.toxa:
         if not ax.r_min <= t.r <= ax.r_max:
@@ -279,14 +287,24 @@ def sygkrine_orofo(
         if not kal:
             eleuthera.append(t)
             continue
-        k = min(kal, key=lambda x: x[0])[1]
+        v, k = min(kal, key=lambda x: x[0])
         if k.klasi != "IfcDoor":
             continue
         f = fyllo_apo_toxo(t, k)
         if f is None:
             eleuthera.append(t)  # τόξο χωρίς αναγνώσιμη φορά ως προς αυτό το άνοιγμα
         else:
-            symvola[k.gid].fylla.append(f)
+            ana_porta[k.gid].append((v, t, f))
+    # Πολλά τόξα σε ένα άνοιγμα: δίφυλλη μόνο αν τα κλειστά φύλλα συναντιούνται (μεντεσέδες σε απόσταση r1 + r2).
+    # Αλλιώς (π.χ. δύο γειτονικές μονόφυλλες) η πόρτα κρατά το καλύτερο τόξο και τα άλλα μένουν ελεύθερα.
+    for gid, lista in ana_porta.items():
+        lista.sort(key=lambda z: (z[0], z[1].kentro[0], z[1].kentro[1]))
+        for _v, t, f in lista:
+            krata = symvola[gid].fylla
+            if not krata or (len(krata) == 1 and _difyllo(lista[0][1], t, ax.perithorio)):
+                krata.append(f)
+            else:
+                eleuthera.append(t)
 
     res: list[Eyrima] = []
     xoris_toxo = {k.gid: k for k in portes if not symvola[k.gid].fylla}

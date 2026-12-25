@@ -161,5 +161,43 @@
                 </property>
             </requirements>
         </specification>
+        <specification name="R05 Ρολό: παραμετρικός τύπος PAGONIS_Rolo" ifcVersion="IFC4 IFC4X3_ADD2" description="Κάθε IfcShadingDevice SHUTTER έχει τύπο (IfcShadingDeviceType) με PAGONIS_Rolo: φυλλαράκι, βήμα, οδηγός, διατομή και φορά βάθους, ώστε το πλήθος των φυλλαρακιών να βγαίνει από το ύψος του ανοίγματος. Το γράφει η εντολή rola-parametriko (ΡΟΛΟ-ΠΑΡ-04, #505)">
+            <applicability minOccurs="0" maxOccurs="unbounded">
+                <entity>
+                    <name>
+                        <simpleValue>IFCSHADINGDEVICE</simpleValue>
+                    </name>
+                    <predefinedType>
+                        <simpleValue>SHUTTER</simpleValue>
+                    </predefinedType>
+                </entity>
+            </applicability>
+            <requirements>
+                <property dataType="IFCLENGTHMEASURE" cardinality="required" instructions="βήμα επανάληψης των φυλλαρακιών (rola-parametriko)">
+                    <propertySet>
+                        <simpleValue>PAGONIS_Rolo</simpleValue>
+                    </propertySet>
+                    <baseName>
+                        <simpleValue>SlatPitch</simpleValue>
+                    </baseName>
+                </property>
+                <property dataType="IFCLENGTHMEASURE" cardinality="required" instructions="ύψος του τυπικού φυλλαρακιού">
+                    <propertySet>
+                        <simpleValue>PAGONIS_Rolo</simpleValue>
+                    </propertySet>
+                    <baseName>
+                        <simpleValue>SlatHeight</simpleValue>
+                    </baseName>
+                </property>
+                <property dataType="IFCLENGTHMEASURE" cardinality="required" instructions="πλάτος κάθε πλευρικού οδηγού">
+                    <propertySet>
+                        <simpleValue>PAGONIS_Rolo</simpleValue>
+                    </propertySet>
+                    <baseName>
+                        <simpleValue>GuideWidth</simpleValue>
+                    </baseName>
+                </property>
+            </requirements>
+        </specification>
     </specifications>
 </ids>

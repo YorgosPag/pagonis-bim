@@ -60,6 +60,7 @@ XARAKTIRISTIKA: dict[str, tuple[int, str]] = {
     "A-SECT-MBND": (8, NARROW),  # ΤΟΜ-02.2: ό,τι φαίνεται πίσω από την τομή (συνεχής)
     "A-WALL-PATT": (252, NARROW),
     "A-ANNO-DIMS": (6, NARROW),  # ΣΧΕ-01: διαστάσεις αναπτυγμάτων
+    "A-ANNO-TTLB": (7, NARROW),  # ΤΟΜ-02.3: τίτλος τομής
     "A-ANNO-EQPM": (5, NARROW),  # ΣΧΕ-01: εξοπλισμός στα αναπτύγματα
 }
 APLO_PATT = (15, NARROW)  # <layer>-PATT (μαύρο γέμισμα)

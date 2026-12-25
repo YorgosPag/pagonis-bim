@@ -22,15 +22,18 @@ Orth = tuple[float, float, float, float]
 SKELOS = (4, -0.75, 7, -0.25)  # 1,5 τ.μ., κοινή πλευρά με την πρώτη ⇒ Γ
 
 
-def _dedomena(tmp_path: Path, *plakes: Orth, kod: str = AK, kagkela: tuple[Orth, ...] = ()) -> dict[str, Any]:
+def _dedomena(
+    tmp_path: Path, *plakes: Orth | list[Orth], kod: str = AK, kagkela: tuple[Orth, ...] = ()
+) -> dict[str, Any]:
     m = _montelo()
-    for i, (x0, y0, x1, y1) in enumerate(plakes):
-        m.stoixeio("IfcSlab", f"ΠΛΑΚΑ_ΕΞΩΣΤΗ_2_1{i}", "02", [(x0, y0, Z - 0.2, x1, y1, Z)])
+    for i, p in enumerate(plakes):
+        meri = [(x0, y0, Z - 0.2, x1, y1, Z) for x0, y0, x1, y1 in (p if isinstance(p, list) else [p])]
+        m.stoixeio("IfcSlab", f"ΠΛΑΚΑ_ΕΞΩΣΤΗ_2_1{i}", "02", meri)
     for i, (x0, y0, x1, y1) in enumerate(kagkela):
         m.stoixeio("IfcRailing", f"ΤΖΑΜΙ_2_1{i}", "02", [(x0, y0, Z, x1, y1, Z + 1)])
-    p = m.grapse(tmp_path / "synthetiko.ifc")
+    arxeio = m.grapse(tmp_path / "synthetiko.ifc")
     par = parametroi(ALLAGES)
-    return meleti_akinitou(diavase(ifcopenshell.open(str(p)), par, nimata=1), kod, par).dedomena
+    return meleti_akinitou(diavase(ifcopenshell.open(str(arxeio)), par, nimata=1), kod, par).dedomena
 
 
 def _emvadon(d: dict[str, Any]) -> str:
@@ -89,9 +92,20 @@ def test_mono_plaka_geitona(tmp_path: Path) -> None:
 
 
 def test_koini_plaka_menei_kai_sta_dyo() -> None:
-    a, b, koini = box(0, 0, 8, 6), box(8.25, 0, 14, 6), box(4, -1.5, 12, -0.25)
-    for diko, alla in ((a, b), (b, a)):
-        assert plakes_akinitou([koini], diko, alla, 0.3, 0.25) == [koini]
+    """Και όταν το ένα ακίνητο έχει μικρό μέρος της πρόσοψης (εδώ 1,55 από τα 14 μ.)."""
+    a, b = box(0, 0, 8, 6), box(8.25, 0, 24, 6)
+    for koini in (box(4, -1.5, 12, 0), box(7, -1.5, 21, 0)):
+        for diko, alla in ((a, b), (b, a)):
+            assert plakes_akinitou([koini], diko, alla, 0.3, 0.25, 1.0) == [koini]
+
+
+@pytest.mark.parametrize(("plevra", "grafetai"), [(0.2, False), (0.4, True)])
+def test_trypa_stin_plaka(tmp_path: Path, plevra: float, grafetai: bool) -> None:
+    """Πέρασμα υδρορροής δεν αναφέρεται· μεγάλη τρύπα αναφέρεται, γιατί η σελίδα δεν τη δείχνει."""
+    a, b = 5.0, 5.0 + plevra
+    gyro: list[Orth] = [(4, -1.5, a, -0.25), (b, -1.5, 7, -0.25), (a, -1.5, b, -1.0), (a, -1.0 + plevra, b, -0.25)]
+    res = _exostis_res(_dedomena(tmp_path, gyro))
+    assert any("τρύπα" in r for r in res) is grafetai
 
 
 @pytest.mark.parametrize(("armos", "anoxi", "ena"), [(0.015, 0.02, True), (0.03, 0.02, False), (0.03, 0.05, True)])

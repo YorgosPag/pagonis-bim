@@ -666,19 +666,24 @@ def anikei_sto_akinito(q: Any, diko: Any, dika_domatia: Any, alla: Any) -> bool:
     return bool(q.intersection(diko).area >= q.intersection(alla).area)
 
 
-def plakes_akinitou(plakes: list[Any], diko: Any, alla: Any, perithorio: float, meridio: float) -> list[Any]:
+def plakes_akinitou(
+    plakes: list[Any], diko: Any, alla: Any, perithorio: float, meridio: float, prosopsi: float
+) -> list[Any]:
     """Οι πλάκες εξώστη (κάτοψη) που ακουμπούν στο ακίνητο ``diko`` και δεν είναι του γείτονα.
 
-    Μετρά πόσο εμβαδόν της πλάκας πέφτει στο περιθώριο κάθε πλευράς. Κάτω από ``meridio`` του συνόλου η πλάκα
-    είναι του άλλου ακινήτου και απλώς ακουμπά στη γωνία. Κοινή πλάκα μπροστά σε δύο ακίνητα μένει και στα δύο.
+    Μένει όποια έχει στο ακίνητο πρόσοψη τουλάχιστον ``prosopsi`` ή τουλάχιστον ``meridio`` του εμβαδού που πέφτει
+    στο περιθώριο των ακινήτων· αλλιώς είναι του άλλου ακινήτου και απλώς ακουμπά στη γωνία. Κοινή πλάκα μπροστά σε
+    δύο ακίνητα μένει και στα δύο.
     """
     zona, zona_allon = (g.buffer(perithorio, join_style=2) for g in (diko, alla))
     ap = []
     for q in plakes:
         if not q.intersects(zona):
             continue
-        dika, ksena = q.intersection(zona).area, q.intersection(zona_allon).area
-        if dika >= meridio * (dika + ksena):
+        tomi = q.intersection(zona)
+        x0, y0, x1, y1 = tomi.bounds
+        ksena = q.intersection(zona_allon).area
+        if max(x1 - x0, y1 - y0) >= prosopsi or tomi.area >= meridio * (tomi.area + ksena):
             ap.append(q)
     return ap
 
@@ -1032,6 +1037,7 @@ def meleti_akinitou(
         alla,
         par["perithorio_akinitou_m"],
         par["elaxisto_meridio_exosti"],
+        par["elaxisti_prosopsi_exosti_m"],
     )
     if ypopsifies:
         # balc: το κουτί της μεγαλύτερης πλάκας, για τη σελίδα που δέχεται μόνο ορθογώνιο· balc_p: όλος ο εξώστης
@@ -1041,7 +1047,7 @@ def meleti_akinitou(
         if xorista:
             emvada = ", ".join(_dekadiko(round(q.area, 2)) for q in xorista)
             elleipsi.append(f"εξώστης: πλάκες που δεν ακουμπούν στον κύριο εξώστη δεν μετρούν ({emvada} τ.μ.)")
-        if balc_g.interiors:
+        if any(Polygon(i).area >= par["elaxisti_trypa_exosti_m2"] for i in balc_g.interiors):
             elleipsi.append("εξώστης: το περίγραμμα έχει τρύπα, στη σελίδα γράφεται μόνο το εξωτερικό όριο")
     else:
         balc = [0.0, 0.0, 0.0, 0.0]

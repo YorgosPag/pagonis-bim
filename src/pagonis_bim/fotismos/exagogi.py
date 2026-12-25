@@ -347,6 +347,9 @@ def exagogi(
     return Apotelesma(dedomena, periexomeno, md_bytes(dedomena))
 
 
+ORIO_LEPTOU = "Όριο σκιών: στοιχείο λεπτότερο από 3 χιλ. με πηγή πάνω στην όψη του μπορεί να μη σκιάζει πίσω."
+
+
 def md_bytes(d: dict[str, Any]) -> bytes:
     p = d["parametroi"]
     a = p["apaitisi"]
@@ -360,6 +363,7 @@ def md_bytes(d: dict[str, Any]) -> bytes:
         "",
         f"Πηγή της απαίτησης: {p['pigi_apaitisis']}",
         "",
+        *([ORIO_LEPTOU, ""] if p["empodia"] else []),
         "| Επιφάνεια | Όροφος | Σημεία | Ēm (lx) | Emin (lx) | Emax (lx) | Uo | Σημεία με σκιά | Αποτέλεσμα |",
         "|---|---|---|---|---|---|---|---|---|",
     ]

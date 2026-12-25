@@ -93,6 +93,13 @@ def test_pigi_stin_opsi_den_perna_mesa_apo_to_stereo(vathos: float) -> None:
         assert kovetai(pigi, s, [e]).all()
 
 
+def test_leptos_toixos_me_pigi_stin_opsi_skiazei_piso() -> None:
+    """Τοίχος 5 χιλ. με την πηγή πάνω στην όψη του: η πίσω όψη κόβει το φως, μπροστά δεν υπάρχει σκιά."""
+    pigi, toixos = np.array([0.0, 0.2, 2.5]), _empodio((-0.005, -6, 0, 0, 6, 4))
+    s = np.array([[-0.5, 0.2, 0.0], [-3.0, 1.0, 0.0], [0.5, 0.2, 0.0], [3.0, 1.0, 0.0]])
+    assert kovetai(pigi, s, [toixos]).tolist() == [True, True, False, False]
+
+
 def test_kovetai_idio_me_ligi_mnimi(monkeypatch: pytest.MonkeyPatch) -> None:
     pigi = np.array([0.0, 0.0, 3.0])
     s = np.array([[x, 0.2, 0.0] for x in np.linspace(-4, 4, 17)])
@@ -268,6 +275,8 @@ def test_cli_skies(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     assert trexe("b")[0] == a
     assert [e["onoma"] for e in d["epifaneies"]] == ["Επάνω"]
     assert len(trexe("c", "--xoris-skies")[1]["epifaneies"]) == 2
+    orio = [(tmp_path / x / "fotismos.md").read_text(encoding="utf-8").count("λεπτότερο από 3 χιλ.") for x in "ac"]
+    assert orio == [1, 0]
     monotoixoi = trexe("d", "--empodia", "IfcWall, IfcColumn")[1]
     assert monotoixoi["parametroi"]["empodia"] == ["IfcColumn", "IfcWall"] and len(monotoixoi["epifaneies"]) == 2
     capsys.readouterr()

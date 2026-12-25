@@ -633,7 +633,12 @@ def efarmose(d: dict[str, Any], kan: Mapping[str, Any] | None = None, ana_metro:
 
 
 def themata_bcf(d: Mapping[str, Any], katastasi: str = "Open") -> list[bcf.NeoThema]:
-    """Κάθε εύρημα της σελίδας ως νέο θέμα BCF (για ``entoles_koina.bcf.grapse``)· σταθερό GUID ανά εύρημα."""
+    """Κάθε εύρημα της σελίδας ως νέο θέμα BCF (για ``entoles_koina.bcf.grapse``)· σταθερό GUID ανά εύρημα.
+
+    Το GUID βγαίνει μόνο από σταθερή ταυτότητα — έλεγχος + στοιχεία (``refs``) ταξινομημένα, και το bbox
+    όταν ένα εύρημα δεν έχει κανένα ``ref`` (θέση αντί για στοιχεία) — **ποτέ** από το ελεύθερο κείμενο
+    ``t``: έτσι μια αλλαγή μόνο στη διατύπωση δεν δημιουργεί νέο, ορφανό θέμα (BCF-GUID-01, #492).
+    """
     kodikos = str(d.get("arithmos", ""))
     guids = {
         str(a.get("n") or a.get("code")): str(a.get("global_id")) for a in d.get("anoigmata", []) if a.get("global_id")
@@ -641,10 +646,12 @@ def themata_bcf(d: Mapping[str, Any], katastasi: str = "Open") -> list[bcf.NeoTh
     out = []
     fores: dict[str, int] = {}
     for e in d.get("evrimata", []):
-        # ίδιο κείμενο σε δύο ευρήματα (π.χ. δύο ίδια ζεύγη επίπλων) → αύξων αριθμός: μοναδικό και σταθερό GUID
-        kleidi = f"pagonis-bim/meleti/{kodikos}/{e['elegxos']}/{e['t']}"
-        n = fores[kleidi] = fores.get(kleidi, 0) + 1
-        guid = str(uuid.uuid5(uuid.NAMESPACE_URL, kleidi if n == 1 else f"{kleidi}#{n}"))
+        refs_tax = sorted(e["refs"])
+        thesi = f"/{e['bbox']}" if not refs_tax else ""
+        kleidi_vasi = f"pagonis-bim/meleti/{kodikos}/{e['elegxos']}/{'/'.join(refs_tax)}{thesi}"
+        # περισσότερα από ένα ευρήματα με το ίδιο κλειδί ταυτότητας → αύξων αριθμός: μοναδικό και σταθερό GUID
+        n = fores[kleidi_vasi] = fores.get(kleidi_vasi, 0) + 1
+        guid = str(uuid.uuid5(uuid.NAMESPACE_URL, kleidi_vasi if n == 1 else f"{kleidi_vasi}#{n}"))
         perigrafi = f"Έλεγχος {e['elegxos']}: {e['t']} · στοιχεία: {', '.join(e['refs'])} · bbox {e['bbox']}"
         out.append(
             bcf.NeoThema(

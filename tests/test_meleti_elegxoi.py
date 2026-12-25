@@ -315,6 +315,32 @@ def test_bcf_idio_keimeno_dyo_evrimata_monadiko_guid(tmp_path: Path) -> None:
         elegxoi.grapse_bcf([th[0], th[0]], tmp_path / "x.bcf")
 
 
+def test_bcf_guid_apo_elegxo_kai_refs_oxi_apo_keimeno() -> None:
+    """#492: το GUID θέματος BCF βγαίνει από (elegxos, refs ταξινομημένα) — ποτέ από το ελεύθερο κείμενο t."""
+    vasi = {"k": S, "elegxos": "6b", "refs": ["Α", "Β"], "bbox": [0, 0, 1, 1], "t": "παλιό κείμενο"}
+    d1 = {"arithmos": "Α1-ΚΜ-01", "evrimata": [dict(vasi)]}
+    d2 = {"arithmos": "Α1-ΚΜ-01", "evrimata": [dict(vasi, t="νέα διατύπωση, ίδιο εύρημα")]}
+    assert elegxoi.themata_bcf(d1)[0].guid == elegxoi.themata_bcf(d2)[0].guid  # αλλαγή t → ίδιο GUID
+
+    d3 = {"arithmos": "Α1-ΚΜ-01", "evrimata": [dict(vasi, refs=["Α", "Γ"])]}
+    assert elegxoi.themata_bcf(d1)[0].guid != elegxoi.themata_bcf(d3)[0].guid  # αλλαγή refs → νέο GUID
+
+    d4 = {"arithmos": "Α1-ΚΜ-01", "evrimata": [dict(vasi, refs=["Β", "Α"])]}
+    assert elegxoi.themata_bcf(d1)[0].guid == elegxoi.themata_bcf(d4)[0].guid  # σειρά refs → ίδιο GUID
+
+
+def test_bcf_guid_thesi_otan_den_yparxoun_refs() -> None:
+    """Χωρίς refs (κανένα στοιχείο), το GUID πέφτει στη θέση (bbox) ώστε δύο ευρήματα να μην συγκρούονται."""
+    vasi = {"k": P, "elegxos": "7", "refs": []}
+    d = {
+        "arithmos": "Α1-ΚΜ-01",
+        "evrimata": [dict(vasi, t="θέση 1", bbox=[0, 0, 1, 1]), dict(vasi, t="θέση 2", bbox=[5, 5, 6, 6])],
+    }
+    th = elegxoi.themata_bcf(d)
+    assert th[0].guid != th[1].guid
+    assert [t.guid for t in th] == [t.guid for t in elegxoi.themata_bcf(d)]  # σταθερά
+
+
 def test_ragues_syromenwn() -> None:
     """#446: συρόμενη ντουλάπα → μία ράγα στη μπροστινή ακμή (προς τη ζώνη)· ανοιγόμενη → καμία."""
     room = [_r("Υ", "ΥΠΝΟΔΩΜΑΤΙΟ", 0, 0, 400, 300)]

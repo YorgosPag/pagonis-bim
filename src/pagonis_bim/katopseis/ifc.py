@@ -38,6 +38,7 @@ class Stoixeio:
     thesi: NDArray[np.float64]  # πίνακας 4×4 της τοποθέτησης σε μέτρα
     plegmata: list[tuple[str, Plegma]] = field(default_factory=list)  # (κλάση, πλέγμα) του ίδιου και των μερών
     idio: Plegma | None = None  # το πλέγμα του ίδιου του στοιχείου (χωρίς τα μέρη), αν έχει
+    antikeimeno: str | None = None  # ObjectType (π.χ. πατήματα / ρίχτια σκάλας που είναι IfcBuildingElementPart)
 
     @property
     def soma(self) -> list[Plegma]:
@@ -145,6 +146,7 @@ def diavase(arxeio: Path, nimata: int | None = None) -> Montelo:
             typos=_typos(e),
             onoma=e.Name,
             leitourgia=str(getattr(e, "OperationType", None) or "") or None,
+            antikeimeno=str(getattr(e, "ObjectType", None) or "") or None,
             thesi=_thesi(e, klimaka),
             plegmata=[(x.is_a(), pl[x.id()]) for x in [e, *meri[e.id()]] if x.id() in pl and len(pl[x.id()][1])],
         )

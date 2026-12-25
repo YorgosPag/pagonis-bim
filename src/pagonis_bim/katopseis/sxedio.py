@@ -31,6 +31,9 @@ METATOPISI_TOMIS = 0.0037  # λίγο πάνω από στρογγυλά ύψη,
 
 KLASEIS_TOIXON = ("IfcWall", "IfcColumn")
 KLASEIS_SKALAS = ("IfcStair", "IfcStairFlight", "IfcRamp", "IfcRampFlight")
+# ObjectType των IfcBuildingElementPart που είναι πατήματα / ρίχτια σκάλας χωρίς γονέα σκάλας (παράμετρος ΠΑΡ-01,
+# χωρίς πηγή: σύμβαση ονοματολογίας του γραφείου· αλλάζει με --meri-skalas)
+ANTIKEIMENA_MERON_SKALAS = ("ΣΚΑΛΙ",)
 # πόρτα πιο φαρδιά / πιο βαθιά από αυτά δεν είναι μία πόρτα (π.χ. όλες οι πόρτες ενός ορόφου σε ένα στοιχείο):
 # σχεδιάζεται μόνο το αποτύπωμά της, χωρίς φύλλο και τόξο, και γράφεται στην αναφορά
 MEGISTO_MIKOS_PORTAS = 4.0
@@ -389,7 +392,19 @@ def _xoroi(k: Katopsi, xoroi: list[Xoros], z: float) -> Any:
     return enosi(apot)
 
 
-def katopsi(m: Montelo, i: int, ypsi: tuple[float, ...] = YPSI_TOMIS) -> Katopsi:
+def einai_skala(st: Stoixeio, meri_skalas: tuple[str, ...] = ANTIKEIMENA_MERON_SKALAS) -> bool:
+    """Σκάλα / ράμπα, ή κορυφαίο IfcBuildingElementPart με ObjectType από τα `meri_skalas`."""
+    if st.klasi in KLASEIS_SKALAS:
+        return True
+    return st.klasi == "IfcBuildingElementPart" and st.antikeimeno in meri_skalas
+
+
+def katopsi(
+    m: Montelo,
+    i: int,
+    ypsi: tuple[float, ...] = YPSI_TOMIS,
+    meri_skalas: tuple[str, ...] = ANTIKEIMENA_MERON_SKALAS,
+) -> Katopsi:
     """Η κάτοψη του ορόφου `i` (θέση στη λίστα των ορόφων κατά στάθμη)."""
     o = m.orofoi[i]
     z = o.z
@@ -406,7 +421,7 @@ def katopsi(m: Montelo, i: int, ypsi: tuple[float, ...] = YPSI_TOMIS) -> Katopsi
             _porta(k, st, xoroi)
         elif st.klasi == "IfcWindow" and _ypsos_ok(st, z + 0.2, z_epomenou - 0.05):
             _parathyro(k, st, toixoi, z, pano=st.zmin >= h)
-        elif st.klasi in KLASEIS_SKALAS and _ypsos_ok(st, z + 0.05, z_epomenou):
+        elif einai_skala(st, meri_skalas) and _ypsos_ok(st, z + 0.05, z_epomenou):
             _skala(k, st, z, z_epomenou)
         elif st.klasi in LOIPA and _ypsos_ok(st, z - 0.05, z_epomenou):
             _loipa(k, st, z, z_epomenou)

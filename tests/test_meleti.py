@@ -10,7 +10,7 @@ from typing import Any
 import pytest
 
 from pagonis_bim.meleti import ARXEIO, epikyrosi, grapse, sygkrise, sygkrise_arxeia
-from pagonis_bim.meleti.sygkrisi import _kleidi_listas, _pedio, _sygkritis
+from pagonis_bim.meleti.sygkrisi import EIDI, _kleidi_listas, _pedio, _sygkritis
 
 XEIROPOIITO: dict[str, Any] = {
     "vorras_deg": 12.5,
@@ -286,7 +286,7 @@ def test_ntetermismos_kai_metallaxeis_sxhmatos() -> None:
     assert epikyrosi(a1.dedomena) == []
     for metallaxi in (
         lambda d: d.update(ekdosi_sxhmatos=4),
-        lambda d: d["anoxes"].update(mikos=-1),
+        *(lambda d, e=e: d["anoxes"].update({e: -1}) for e in (*EIDI, "agnosto")),
         lambda d: d["anoxes"].pop("gonia"),
         lambda d: d["anoxes"].pop("geografiko"),
         lambda d: d.update(sha256_paragomenou="x"),

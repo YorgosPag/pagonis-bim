@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import copy
 from pathlib import Path
 from typing import Any
 
@@ -18,6 +19,7 @@ from pagonis_bim.meleti import elegxoi
 from pagonis_bim.meleti import kanones as kn
 from pagonis_bim.meleti.paragogi import (
     PSET_EPIPLOU,
+    _zwnh_mprosta,
     diavase,
     ektelese,
     meleti_akinitou,
@@ -255,6 +257,51 @@ def test_typos_kanonon_oxi_psygeiothiki() -> None:
     assert typos_kanonon("ΨΥΓΕΙΟΘΗΚΗ_X", typoi) is None
     assert typos_kanonon("ΚΑΝΑΠΕΣ_210", typoi) is None
     assert typos_kanonon("ΨΥΓΕΙΟ_60x65", typoi) == typoi[0]
+
+
+@pytest.mark.parametrize(
+    ("gwnia", "anamenetai"),
+    [
+        ((0, 0), (60.0, 0.0, 110.0, 60.0)),
+        ((240, 0), (240.0, 60.0, 300.0, 110.0)),
+        ((240, 240), (240.0, 190.0, 300.0, 240.0)),
+        ((0, 240), (60.0, 240.0, 110.0, 300.0)),
+    ],
+)
+def test_isopalia_gwnias_apo_geometria(gwnia: tuple[float, float], anamenetai: tuple[float, ...]) -> None:
+    """#461: τετράγωνο 60×60 σε κάθε γωνία, τύπος χωρίς ``platos`` / ``vathos``: όλα τα κριτήρια ίσα, αποφασίζει το
+    μέσο της πλάτης (πρώτα το μικρότερο x, μετά το μικρότερο y). Η ζώνη γράφεται ρητά ανά γωνία· αν το κλειδί χάσει
+    τα x / y, η γωνία (240, 0) αλλάζει πλευρά."""
+    x0, y0 = gwnia
+    q = Polygon([(0, 0), (300, 0), (300, 300), (0, 300)])
+    z = _zwnh_mprosta(Polygon(_orth(x0, y0, x0 + 60, y0 + 60)), q, {"zwnh": 50}, 1.0, 1.0)
+    assert z is not None and z[0].bounds == pytest.approx(anamenetai)
+
+
+def test_typos_prwta_apo_katigoria_dwmatiou() -> None:
+    """#461: ίδιο όνομα τύπου σε δύο κατηγορίες ⇒ μετρά η κατηγορία του δωματίου· χωρίς κατηγορία, όλες (η πρώτη)."""
+    kanones = copy.deepcopy(kn.diavase())
+    (ypn,) = [e for e in kanones["typoi"]["ΥΠΝΟΔΩΜΑΤΙΟ"]["epipla"] if e["n"] == "ΝΤΟΥΛΑΠΑ_ΑΝΟΙΓΟΜΕΝΗ"]
+    kanones["typoi"]["ΚΟΥΖΙΝΑ"]["epipla"].append(dict(ypn, zwnh=40))
+    p = [[245, 50], [300, 50], [300, 190], [245, 190]]
+    for katigoria, x0 in (("ΚΟΥΖΙΝΑ", 205.0), ("ΥΠΝΟΔΩΜΑΤΙΟ", 245.0 - ypn["zwnh"])):
+        rooms = [{"id": "X1", "name": "Χ", "katigoria": katigoria, "p": _orth(0, 0, 300, 400)}]
+        (z,) = zwnes_epiplon_ifc({"rooms": rooms, "epipla": [{"n": NTOULAPA, "xwros": "Χ", "p": p}]}, kanones, 100.0)
+        assert Polygon(z["p"]).bounds == pytest.approx((x0, 50.0, 245.0, 190.0)), katigoria
+
+
+def test_xwris_xwro_mprosta_prosoxh() -> None:
+    """#461: ντουλάπα σε όλο το πλάτος στενού χώρου (ακουμπά σε δύο απέναντι τοίχους) ⇒ καμία ζώνη, αλλά γραμμή
+    ΠΡΟΣΟΧΗ στο ``res`` και +1 στο ``summary`` (όχι σιωπηλή απώλεια)."""
+    rooms = [{"id": "S1", "name": "Σ", "p": _orth(0, 0, 300, 55)}]
+    epipla = [{"n": NTOULAPA, "xwros": "Σ", "p": _orth(100, 0, 240, 55)}]
+    d: dict[str, Any] = {"rooms": rooms, "epipla": epipla, "res": [], "summary": {"SYGKROUSEIS": 0, "PROSOXH": 0}}
+    assert zwnes_epiplon_ifc(d, kn.diavase(), 100.0) == []
+    assert [r[0] for r in d["res"]] == ["ΠΡΟΣΟΧΗ"] and NTOULAPA in d["res"][0][1]
+    assert d["summary"]["PROSOXH"] == 1
+    # τύπος χωρίς ``zwnh`` (π.χ. άγνωστος): ούτε ζώνη ούτε ΠΡΟΣΟΧΗ
+    d2: dict[str, Any] = {"rooms": rooms, "epipla": [dict(epipla[0], n="ΑΓΝΩΣΤΟ")], "res": []}
+    assert zwnes_epiplon_ifc(d2, kn.diavase(), 100.0) == [] and d2["res"] == []
 
 
 def test_anoxi_epafis_stous_kanones() -> None:

@@ -804,9 +804,14 @@ def zwnes_epiplon_ifc(d: dict[str, Any], kanones: Mapping[str, Any], ana_metro: 
     Τύπος = το έπιπλο ή η συσκευή (``typoi.*.epipla`` / ``typoi.*.stasi``) των κανόνων με το μακρύτερο όνομα που
     είναι πρόθεμα του Kwdikos (π.χ. ``ΝΤΟΥΛΑΠΑ_ΑΝΟΙΓΟΜΕΝΗ`` για ``ΝΤΟΥΛΑΠΑ_ΑΝΟΙΓΟΜΕΝΗ_55x140``). Ο χώρος βρίσκεται με
     την κοινή ``Xwroi`` (κωδικός ή, με ίδιο όνομα, επικάλυψη, #444). Έτσι οι κοινοί έλεγχοι βρίσκουν τη ζώνη του
-    επίπλου (φύλλα ντουλάπας, πόρτες συσκευών).
+    επίπλου (φύλλα ντουλάπας, πόρτες συσκευών). Ο τύπος αναζητείται πρώτα στην κατηγορία του δωματίου και, αν δεν
+    βρεθεί εκεί, σε όλες (#461). Τύπος με ``zwnh`` που δεν δίνει ζώνη (π.χ. έπιπλο ανάμεσα σε δύο απέναντι τοίχους,
+    χωρίς χώρο μπροστά) → γραμμή ΠΡΟΣΟΧΗ στο ``res``, όχι σιωπηλή απώλεια (#461).
     """
-    typoi = [e for t in kanones.get("typoi", {}).values() for k in ("epipla", "stasi") for e in t.get(k, [])]
+    ana_kat = {
+        str(kat): [e for k in ("epipla", "stasi") for e in t.get(k, [])] for kat, t in kanones.get("typoi", {}).items()
+    }
+    typoi = [e for ta in ana_kat.values() for e in ta]
     genika = kanones.get("genika", {})
     anoxi_cm = genika["anoxi_epafis_toixou_cm"]["timi"]
     ana_cm = ana_metro / 100.0
@@ -815,10 +820,19 @@ def zwnes_epiplon_ifc(d: dict[str, Any], kanones: Mapping[str, Any], ana_metro: 
     for e in d.get("epipla", []):
         g = polygono(e.get("p"))
         kl = xwroi.kleidi(e.get("xwros", ""), g)
-        t = typos_kanonon(str(e["n"]), typoi)
-        if g is None or kl not in xwroi.q or t is None:
+        if g is None or kl not in xwroi.q:
+            continue
+        katigoria = str(xwroi.room[kl].get("katigoria", ""))
+        t = typos_kanonon(str(e["n"]), ana_kat.get(katigoria, [])) or typos_kanonon(str(e["n"]), typoi)
+        if t is None:
             continue
         z = _zwnh_mprosta(Polygon([tuple(p) for p in e["p"]]), xwroi.q[kl], t, ana_cm, float(anoxi_cm) * ana_cm)
+        if z is None and t.get("zwnh"):
+            d.setdefault("res", []).append(
+                ["ΠΡΟΣΟΧΗ", f"{e['n']} ({kl}): χωρίς ζώνη χρήσης, δεν μένει χώρος μπροστά του μέσα στον χώρο"]
+            )
+            if "summary" in d:
+                d["summary"]["PROSOXH"] = int(d["summary"].get("PROSOXH", 0)) + 1
         if z is not None:
             ap.append(
                 {

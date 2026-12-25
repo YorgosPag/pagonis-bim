@@ -32,6 +32,7 @@ from shapely.geometry import LineString, MultiPoint, Polygon
 from shapely.geometry.polygon import orient
 
 from ..tomi import tome
+from ..tomi.diastaseis import diastasi
 from ..tomi.ekdosi import Zichnos
 from ..tomi.geometria import dexia
 from ..tomi.orismos import Orismos, pigi_bytes, se_bytes
@@ -45,7 +46,6 @@ VATHOS = 0.05  # μ. μέσα στον τοίχο από την παρειά τ�
 ZONI_EXOPLISMOU = 0.6  # μ. μπροστά από την παρειά: ως εκεί ο εξοπλισμός ανήκει στον τοίχο
 OPSEIS = (("Α", "A"), ("Β", "B"), ("Γ", "G"), ("Δ", "D"))
 EXOPLISMOS = ("IfcOutlet", "IfcSanitaryTerminal")
-LAYER_DIASTASEON = "A-ANNO-DIMS"
 LAYER_EXOPLISMOU = "A-ANNO-EQPM"
 ANOXI_ORTHOGONIOU = 0.01  # σχετική διαφορά εμβαδού κυρτού περιβλήματος / ορθογωνίου
 _APAGOREYMENOS_FAKELOS = "public"
@@ -225,17 +225,6 @@ def _alysida(mikos: float, anoigmata: list[dict[str, Any]]) -> list[int]:
     return [b - a for a, b in pairwise(simeia)]
 
 
-def _diastasi(z: Zichnos, a: tuple[float, float], b: tuple[float, float], keimeno: str, katheti: bool) -> None:
-    """Διάσταση ISO 129-1: γραμμή, λοξές απολήξεις 45°, κείμενο στη μέση."""
-    t = 0.0012 * z.klimaka  # 1,2 mm στο χαρτί
-    z.akmes.append((LAYER_DIASTASEON, LineString((a, b))))
-    for p in (a, b):
-        z.akmes.append((LAYER_DIASTASEON, LineString(((p[0] - t, p[1] - t), (p[0] + t, p[1] + t)))))
-    mx, my = (a[0] + b[0]) / 2, (a[1] + b[1]) / 2
-    thesi = (mx + t, my) if katheti else (mx, my + t)
-    z.keimena.append((LAYER_DIASTASEON, round(thesi[0], 6), round(thesi[1], 6), keimeno))
-
-
 def _simeioseis(
     pl: _Plevra, dapedo: float, ypsos: float, anoigmata: list[dict[str, Any]], exo: list[dict[str, Any]]
 ) -> Callable[[Zichnos], None]:
@@ -244,14 +233,14 @@ def _simeioseis(
         y1, y2 = dapedo - apostasi, dapedo - 2 * apostasi
         x = 0.0
         for d in _alysida(pl.mikos, anoigmata):
-            _diastasi(z, (round(x, 6), y1), (round(x + d / 100, 6), y1), str(d), katheti=False)
+            diastasi(z, (round(x, 6), y1), (round(x + d / 100, 6), y1), str(d), katheti=False)
             x += d / 100
-        _diastasi(z, (0.0, y2), (round(_cm(pl.mikos) / 100, 6), y2), str(_cm(pl.mikos)), katheti=False)
+        diastasi(z, (0.0, y2), (round(_cm(pl.mikos) / 100, 6), y2), str(_cm(pl.mikos)), katheti=False)
         xk = round(pl.mikos + apostasi, 6)
         stathmes = sorted({0, _cm(ypsos), *(a["podia_cm"] for a in anoigmata), *(a["anw_cm"] for a in anoigmata)})
         stathmes = [s for s in stathmes if 0 <= s <= _cm(ypsos)]
         for a, b in pairwise(stathmes):
-            _diastasi(z, (xk, round(dapedo + a / 100, 6)), (xk, round(dapedo + b / 100, 6)), str(b - a), katheti=True)
+            diastasi(z, (xk, round(dapedo + a / 100, 6)), (xk, round(dapedo + b / 100, 6)), str(b - a), katheti=True)
         plevra = 0.05
         for e in exo:
             ex, ey = e["x_cm"] / 100, dapedo + e["ypsos_cm"] / 100
@@ -309,7 +298,11 @@ def exagogi(
         exo = _exoplismos(f, rythmiseis, pl, vathos, dapedo)
         orismos = pl.orismos(f"{onoma}_{pl.kodikos}", vathos, klimaka, dapedo)
         tom = tome(
-            ifc, orismos, anatheorisi=anatheorisi, simeioseis=_simeioseis(pl, dapedo, orofi - dapedo, anoigmata, exo)
+            ifc,
+            orismos,
+            anatheorisi=anatheorisi,
+            simeioseis=_simeioseis(pl, dapedo, orofi - dapedo, anoigmata, exo),
+            plaisio=False,
         )
         basi = f"anaptygma_{onoma}_{pl.kodikos}"
         arxeia = {}

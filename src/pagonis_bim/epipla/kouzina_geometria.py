@@ -153,6 +153,8 @@ def rolos_keimenou(keimeno: str) -> str | None:
 def _monadiaio(a: tuple[float, float], b: tuple[float, float]) -> tuple[float, float, float]:
     dx, dy = b[0] - a[0], b[1] - a[1]
     m = math.hypot(dx, dy)
+    if m == 0.0:
+        return 0.0, 0.0, 0.0  # τμήμα μηδενικού μήκους (συμβαίνει στα DXF): το αγνοεί όποιος το καλεί
     return dx / m, dy / m, m
 
 

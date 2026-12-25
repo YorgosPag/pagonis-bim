@@ -207,3 +207,11 @@ def test_entoli(eisodoi: tuple[Path, Path], tmp_path: Path, capsys: pytest.Captu
     # δεύτερη φορά χωρίς --force: άρνηση
     assert main(["kouzina-dxf", str(dxf), str(ifc), "--exodos", str(exodos)]) == 2
     assert main(["kouzina-dxf", str(dxf), str(ifc), "--exodos", str(tmp_path / "public")]) == 2
+
+
+def test_tmima_mideniko() -> None:
+    """Τμήμα μηδενικού μήκους (συμβαίνει στα DXF) αγνοείται, δεν ρίχνει την εντολή."""
+    toixoi = [((0.0, 0.6), (3.0, 0.6)), ((1.0, 1.0), (1.0, 1.0))]
+    kouz = [((0.0, 0.0), (3.0, 0.0)), ((1.5, 0.0), (1.5, 0.6)), ((2.0, 2.0), (2.0, 2.0))]
+    kz, _ = anagnorisi(kouz, toixoi, Parametroi())
+    assert [k.platos_m for k in kz[0].kommatia] == [1.5, 1.5]

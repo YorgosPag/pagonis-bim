@@ -10,7 +10,7 @@ A-DI-2.03.json). Χωρίς έπιπλα και Η/Μ: οι πίνακές το�
 - **rooms**: τα IfcSpace «ΔΩΜΑΤΙΟ» με τον ίδιο `Κωδικός_ακινήτου` (αποτύπωμα, NetFloorArea, Height, Category).
 - **walls / walls3d**: τομή τοίχων / κολονών στο ύψος τομής, κομμένη στο ακίνητο (+ περιθώριο). Υλικό σελίδας από
   το υλικό IFC, το πάχος και το τι υπάρχει από την άλλη πλευρά (άλλο ακίνητο, κοινόχρηστο, έξω).
-- **etics, beams, lintels, balc, parapets**: επενδύσεις ETICS, δοκοί, πρέκια, πλάκα εξώστη, κιγκλιδώματα.
+- **etics, beams, lintels, balc, balc_p, parapets**: επενδύσεις ETICS, δοκοί, πρέκια, εξώστης, κιγκλιδώματα.
 - **anoigmata / koufwmata**: τα κουφώματα (IfcDoor / IfcWindow ή τα μέρη τους) που ακουμπούν το ακίνητο ή δικό του
   IfcSpace· όχι όσα είναι πιο κοντά σε άλλο ακίνητο του ορόφου (π.χ. η εξώπορτα του γείτονα), `anikei_sto_akinito`.
 
@@ -666,6 +666,36 @@ def anikei_sto_akinito(q: Any, diko: Any, dika_domatia: Any, alla: Any) -> bool:
     return bool(q.intersection(diko).area >= q.intersection(alla).area)
 
 
+def plakes_akinitou(plakes: list[Any], diko: Any, alla: Any, perithorio: float, meridio: float) -> list[Any]:
+    """Οι πλάκες εξώστη (κάτοψη) που ακουμπούν στο ακίνητο ``diko`` και δεν είναι του γείτονα.
+
+    Μετρά πόσο εμβαδόν της πλάκας πέφτει στο περιθώριο κάθε πλευράς. Κάτω από ``meridio`` του συνόλου η πλάκα
+    είναι του άλλου ακινήτου και απλώς ακουμπά στη γωνία. Κοινή πλάκα μπροστά σε δύο ακίνητα μένει και στα δύο.
+    """
+    zona, zona_allon = (g.buffer(perithorio, join_style=2) for g in (diko, alla))
+    ap = []
+    for q in plakes:
+        if not q.intersects(zona):
+            continue
+        dika, ksena = q.intersection(zona).area, q.intersection(zona_allon).area
+        if dika >= meridio * (dika + ksena):
+            ap.append(q)
+    return ap
+
+
+def enosi_plakon(plakes: list[Any], anoxi: float) -> tuple[Any, list[Any]]:
+    """Ο εξώστης ως ένα πολύγωνο και τα κομμάτια που μένουν χωριστά.
+
+    Ενώνονται πλάκες με κοινή πλευρά ή αρμό ως ``anoxi``· επαφή μόνο σε γωνία δεν ενώνει. Ο εξώστης είναι το κομμάτι
+    που περιέχει τη μεγαλύτερη πλάκα.
+    """
+    megalyteri = max(plakes, key=lambda g: g.area)
+    enomeno = unary_union(plakes).buffer(anoxi / 2, join_style=2).buffer(-anoxi / 2, join_style=2)
+    meri = [q.simplify(1e-6) for q in kommatia(enomeno)]
+    kyrio = max(meri, key=lambda q: q.intersection(megalyteri).area)
+    return kyrio, [q for q in meri if q is not kyrio]
+
+
 def _epipla_ifc(
     m: Montelo, dom: list[Xoros], rooms: list[dict[str, Any]], z: float, z_epomenou: float, pl: Plaisio, endeixi: str
 ) -> tuple[list[dict[str, Any]], list[str], list[str]]:
@@ -995,15 +1025,24 @@ def meleti_akinitou(
 
     # ---- εξώστης και κιγκλιδώματα
     balc_g = None
-    ypopsifies = []
-    for t in m.plakes:
-        if z - 0.6 <= t.zmax <= z + 0.3:
-            g = apotyposa(t.plegma)
-            if g.intersects(zona):
-                ypopsifies.append(g)
+    balc_p: list[list[float]] = []
+    ypopsifies = plakes_akinitou(
+        [apotyposa(t.plegma) for t in m.plakes if z - 0.6 <= t.zmax <= z + 0.3],
+        kato,
+        alla,
+        par["perithorio_akinitou_m"],
+        par["elaxisto_meridio_exosti"],
+    )
     if ypopsifies:
-        balc_g = max(ypopsifies, key=lambda g: g.area)
-        balc = pl.orthogonio(balc_g)
+        # balc: το κουτί της μεγαλύτερης πλάκας, για τη σελίδα που δέχεται μόνο ορθογώνιο· balc_p: όλος ο εξώστης
+        balc = pl.orthogonio(max(ypopsifies, key=lambda g: g.area))
+        balc_g, xorista = enosi_plakon(ypopsifies, par["anoxi_epafis_exosti_m"])
+        balc_p = pl.polygono(balc_g)
+        if xorista:
+            emvada = ", ".join(_dekadiko(round(q.area, 2)) for q in xorista)
+            elleipsi.append(f"εξώστης: πλάκες που δεν ακουμπούν στον κύριο εξώστη δεν μετρούν ({emvada} τ.μ.)")
+        if balc_g.interiors:
+            elleipsi.append("εξώστης: το περίγραμμα έχει τρύπα, στη σελίδα γράφεται μόνο το εξωτερικό όριο")
     else:
         balc = [0.0, 0.0, 0.0, 0.0]
         elleipsi.append("εξώστης: καμία πλάκα εξώστη δίπλα στο ακίνητο")
@@ -1138,7 +1177,7 @@ def meleti_akinitou(
     alla_simeia = [[float(p[0]), float(p[1])] for w in walls for p in w["p"]]
     alla_simeia += [[float(e[i]), float(e[i + 1])] for e in etics for i in (0, 2)]
     if balc_g is not None:
-        alla_simeia += [[float(balc[0]), float(balc[1])], [float(balc[2]), float(balc[3])]]
+        alla_simeia += balc_p
     d: dict[str, Any] = {
         "ekdosh": st["ekdosi"],
         "arithmos": f"{kodikos}-ΚΜ-01",
@@ -1157,6 +1196,7 @@ def meleti_akinitou(
         "etics": etics,
         "beams": beams,
         "balc": balc,
+        **({"balc_p": balc_p} if balc_p else {}),
         "parapets": parapets,
         "oikodomikh_x": oikodomikh,
         "mat": mat,

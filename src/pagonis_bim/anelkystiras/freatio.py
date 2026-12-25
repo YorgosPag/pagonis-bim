@@ -40,6 +40,13 @@ EMPODIA = (
 EPSILON_MM = 1.0
 BHMA_MESA_MM = 300.0  # αφετηρία του κέντρου μέσα από τη θύρα (χωρίς πηγή· μικρότερο από κάθε θάλαμο)
 PARALLHLES = (0.0, -0.4, 0.4)
+# πόρτα ανελκυστήρα που γράφτηκε από την anelkystiras-porta (ίδιο όνομα με το `porta.PSET`): χωρίς σώμα, με τη θέση της
+PSET_PORTAS = "PAG_PortaAnelkystira"
+# τα 12 τρίγωνα κουτιού με κορυφές (για z = 0, h): (0, 0), (x, 0), (x, y), (0, y)
+TRIGONA_KOUTIOU = (
+    (0, 2, 1), (0, 3, 2), (4, 5, 6), (4, 6, 7), (0, 1, 5), (0, 5, 4),
+    (1, 2, 6), (1, 6, 5), (2, 3, 7), (2, 7, 6), (3, 0, 4), (3, 4, 7),
+)  # fmt: skip
 
 
 @dataclass
@@ -95,17 +102,71 @@ def tomes(tri: NDArray[np.float64], axonas: int, simeio: NDArray[np.float64], fo
     return np.where(mesa & (apostasi >= 0), apostasi, np.inf)
 
 
+def _kouti(x0: float, x1: float, y0: float, y1: float, h: float) -> NDArray[np.float64]:
+    """Τρίγωνα (12 × 3 × 3) κουτιού στο τοπικό πλαίσιο."""
+    v = np.array([(x, y, z) for z in (0.0, h) for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y1))])
+    tri: NDArray[np.float64] = v[np.asarray(TRIGONA_KOUTIOU)]
+    return tri
+
+
+def _kouti_portas(d: Any, klimaka_mm: float) -> NDArray[np.float64] | None:
+    """Θύρα της anelkystiras-porta (σώμα σβησμένο, φύλλα μέσα στο φρεάτιο): το κουτί του ανοίγματος από το
+    ``ObjectPlacement`` (αρχή = κέντρο ανοίγματος στην παρειά προς το φρεάτιο, κάτω πλευρά· +Y προς τον όροφο) και
+    το ``PAG_PortaAnelkystira`` (καθαρό άνοιγμα, ύψος, πάχος τοίχου), σε mm κόσμου. None αν λείπει κάτι."""
+    import ifcopenshell.util.element as ue
+    import ifcopenshell.util.placement as up
+
+    ps = ue.get_psets(d).get(PSET_PORTAS) or {}
+    A, H = ps.get("KatharoAnoigma_mm"), ps.get("KatharoYpsos_mm")
+    if d.ObjectPlacement is None or not A or not H:
+        return None
+    T = max(float(ps.get("PachosToixou_mm") or 0.0), EPSILON_MM)  # παλιά έξοδος χωρίς πάχος: λεπτό κουτί στην παρειά
+    m = np.asarray(up.get_local_placement(d.ObjectPlacement), dtype=np.float64)
+    tri = _kouti(-float(A) / 2, float(A) / 2, 0.0, T, float(H))
+    return tri @ m[:3, :3].T + m[:3, 3] * klimaka_mm
+
+
+def _trigona_meron(f: Any, d: Any) -> NDArray[np.float64] | None:
+    """Η ένωση των τριγώνων των μερών της θύρας (IfcRelAggregates), σε mm κόσμου· None αν δεν έχουν γεωμετρία."""
+    import ifcopenshell.util.element as ue
+
+    meri = sorted(ue.get_parts(d) or [], key=lambda e: e.id())
+    tri = [(v * 1000.0)[t] for _k, (v, t) in sorted(plegmata(f, meri).items())] if meri else []
+    return np.concatenate(tri) if tri else None
+
+
+def trigona_thyras(f: Any, d: Any, klimaka_mm: float) -> NDArray[np.float64] | None:
+    """Γεωμετρία θύρας χωρίς δικό της σώμα (ΑΝΕΛ-ΠΟΡΤΑ-02, #515): το κουτί του ανοίγματος αν τη γράφει η
+    anelkystiras-porta (``_kouti_portas``), αλλιώς η ένωση των μερών της· None αν δεν έχει καμία."""
+    kouti = _kouti_portas(d, klimaka_mm)
+    return kouti if kouti is not None else _trigona_meron(f, d)
+
+
 class Skini:
-    """Τα τρίγωνα των εμποδίων σε mm (κόσμος), με το στοιχείο κάθε τριγώνου."""
+    """Τα τρίγωνα των εμποδίων σε mm (κόσμος), με το στοιχείο κάθε τριγώνου. Θύρα χωρίς σώμα παίρνει τη γεωμετρία
+    της από το ``trigona_thyras`` (ένα κοινό σημείο για τη μέτρηση φρεατίου και πόρτας)· όσες δεν έχουν καμία
+    γεωμετρία μένουν στο ``xoris_geometria``."""
 
     def __init__(self, f: Any, klaseis: tuple[str, ...] = EMPODIA) -> None:
+        import ifcopenshell.util.unit as uu
+
         stoixeia = [e for t in klaseis for e in f.by_type(t)]
         self.stoixeia = {e.id(): e for e in stoixeia}
         tri: list[NDArray[np.float64]] = []
         idia: list[int] = []
         # όλοι οι πυρήνες· ταξινόμηση κατά step id για σταθερή σειρά (ίδιο αποτέλεσμα σε κάθε εκτέλεση)
-        for k, (v, t) in sorted(plegmata(f, stoixeia).items()):
-            tri.append((v * 1000.0)[t])
+        ana_id = {k: (v * 1000.0)[t] for k, (v, t) in plegmata(f, stoixeia).items()}
+        klimaka_mm = uu.calculate_unit_scale(f) * 1000.0
+        self.xoris_geometria: list[Any] = []
+        for e in stoixeia:
+            if e.id() not in ana_id and e.is_a("IfcDoor"):
+                t_thyras = trigona_thyras(f, e, klimaka_mm)
+                if t_thyras is None:
+                    self.xoris_geometria.append(e)
+                else:
+                    ana_id[e.id()] = t_thyras
+        for k, t in sorted(ana_id.items()):
+            tri.append(t)
             idia.extend([k] * len(t))
         self.tri: NDArray[np.float64] = np.concatenate(tri) if tri else np.empty((0, 3, 3))
         self.idia = np.asarray(idia, dtype=np.int64)
@@ -131,6 +192,15 @@ class Skini:
         if not m.any():
             return None
         return self.lo[m].min(axis=0), self.hi[m].max(axis=0)
+
+
+def xoris_geometria(d: Any) -> str:
+    """Το εύρημα για θύρα ορόφου χωρίς καμία γεωμετρία (ούτε σώμα, ούτε θέση πόρτας ανελκυστήρα, ούτε μέρη)."""
+    o = orofos_tou(d)
+    return (
+        f"{o.Name if o is not None else '—'} ({_onoma(d)}): θύρα χωρίς γεωμετρία "
+        "(ούτε σώμα, ούτε θέση πόρτας ανελκυστήρα, ούτε μέρη): η στάση δεν μετρήθηκε"
+    )
 
 
 def _platos_portas(d: Any) -> float | None:
@@ -212,9 +282,11 @@ def metrisi(
 
     staseis: list[Stasi] = []
     portes_bb: list[tuple[NDArray[np.float64], NDArray[np.float64]]] = []
+    simeioseis: list[str] = []
     for d in portes:
         bb = sk.bbox({_onoma(d)})
-        if bb is None:
+        if bb is None:  # ποτέ σιωπηλά: η στάση λείπει από τη μέτρηση
+            simeioseis.append(xoris_geometria(d))
             continue
         o = orofos_tou(d)
         platos = _platos_portas(d)
@@ -223,10 +295,9 @@ def metrisi(
         staseis.append(Stasi(str(o.Name) if o is not None else "—", round(float(bb[0][2]), 1), _onoma(d), platos))
         portes_bb.append(bb)
     if not staseis:
-        raise ValueError("οι θύρες ορόφου δεν έχουν γεωμετρία")
+        raise ValueError("οι θύρες ορόφου δεν έχουν γεωμετρία: " + "; ".join(simeioseis))
     staseis.sort(key=lambda s: s.stathmi_mm)
     portes_bb.sort(key=lambda b: float(b[0][2]))
-    simeioseis: list[str] = []
 
     # πλευρά θύρας και κέντρο: όχι από το κουτί των στοιχείων (περιλαμβάνει ό,τι εξέχει, π.χ. τοιχεία πλατύσκαλου,
     # και το κέντρο του μπορεί να πέσει μέσα σε τοίχο) αλλά από τις θύρες και ακτίνες (`_pleura`, `_kentro`)

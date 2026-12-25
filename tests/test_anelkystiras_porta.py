@@ -248,3 +248,119 @@ def test_parametroi_porta() -> None:
     pa = parametroi()
     assert P.Epilogi(pa["porta_typos"], pa["porta_fylla"], pa["porta_fora"]).lathi() == []
     assert P.Diastaseis.apo(pa) == P.Diastaseis()
+
+
+# --- ΑΝΕΛ-ΠΟΡΤΑ-02 (#515): πόρτα που ξαναλλάζει τύπο ------------------------------------------------------------------
+
+
+def _freatio(p: Path) -> dict[str, Any]:
+    from pagonis_bim.anelkystiras.freatio import metrisi
+
+    pa = parametroi()
+    return metrisi(ifcopenshell.open(str(p)), pa["prothemata_freatiou"], pa["prothema_portas"], 150.0).se_dict()
+
+
+def _porta_json(p: Path) -> dict[str, Any]:
+    d: dict[str, Any] = json.loads(Path(f"{p}.porta.json").read_text(encoding="utf-8"))
+    return d
+
+
+def test_alysida_typon_pano_stin_exodo(ifc_16: Path, tmp_path: Path) -> None:
+    """Τηλεσκοπική → κεντρική → ανοιγόμενη → τηλεσκοπική, κάθε φορά πάνω στην προηγούμενη έξοδο: ίδιο GlobalId, ίδια
+    μέτρηση, κανένα φύλλο από την προηγούμενη εκτέλεση· η μέτρηση φρεατίου μένει ίδια με το αρχικό."""
+    gids = sorted(d.GlobalId for d in ifcopenshell.open(str(ifc_16)).by_type("IfcDoor"))
+    alysida = [
+        {"typos": "tileskopiki", "fylla": 2, "fora": "aristera"},
+        {"typos": "kentriki", "fylla": 4},
+        {"typos": "anoigomeni", "fora": "dexia"},
+        {"typos": "tileskopiki", "fylla": 3, "fora": "dexia"},
+    ]
+    eisodos, metriseis = ifc_16, []
+    for i, kw in enumerate(alysida):
+        exodos = tmp_path / f"b{i}.ifc"
+        assert anelkystiras_porta.trexe(_ns(eisodos, exodos, **kw)) in (0, 1)  # 1 = εύρημα χώρου, όχι σφάλμα
+        an = _porta_json(exodos)
+        assert not any("χωρίς γεωμετρία" in e for e in an["evrimata"])
+        metriseis.append({s["globalid"]: (s["anoigma_mm"], s["ypsos_mm"], s["xoros"]) for s in an["staseis"]})
+        f = ifcopenshell.open(str(exodos))
+        portes = f.by_type("IfcDoor")
+        assert sorted(d.GlobalId for d in portes) == gids
+        fylla = {x.GlobalId for d in portes for x in ifcopenshell.util.element.get_parts(d)}
+        assert {x.GlobalId for x in f.by_type("IfcMember")} == fylla  # κανένα ορφανό φύλλο
+        for d in portes:
+            ps = ifcopenshell.util.element.get_psets(d)[P.PSET]
+            assert len(ifcopenshell.util.element.get_parts(d)) == ps["Fylla"]
+            assert ps["Typos"] == P.ONOMATA_TYPON[kw["typos"]] and ps["PachosToixou_mm"] == TOIXOS
+            assert len(d.IsDecomposedBy) == 1  # μία σχέση πόρτα → φύλλα
+        eisodos = exodos
+    assert all(m == metriseis[0] for m in metriseis[1:])
+    assert len(metriseis[0]) == 3
+    assert _freatio(eisodos) == _freatio(ifc_16)
+
+
+def test_thalamos_sto_apotelesma_kai_vathos(tmp_path: Path) -> None:
+    """Η anelkystiras-thalamos πάνω στην έξοδο της πόρτας μετρά το ίδιο φρεάτιο· με θάλαμο στο IFC το βάθος των
+    φύλλων ελέγχεται ως τον θάλαμο (μπροστά 30 mm), χωρίς θάλαμο σημείωση «δεν ελέγχθηκε»."""
+    from pagonis_bim.entoles import anelkystiras_thalamos
+    from test_anelkystiras import _orismata_thalamou
+
+    arxiko = ftiaxe(tmp_path / "f165.ifc", 1.65)
+    porta = tmp_path / "porta.ifc"
+    anelkystiras_porta.trexe(_ns(arxiko, porta, typos="kentriki", fylla=2))
+    assert any("δεν ελέγχθηκε" in s for s in _porta_json(porta)["simeioseis"])
+    j0, j1 = tmp_path / "t0.json", tmp_path / "t1.json"
+    assert anelkystiras_thalamos.trexe(_orismata_thalamou(arxiko, tmp_path / "t0.ifc", "--json", str(j0))) == 0
+    thalamos = tmp_path / "t1.ifc"
+    assert anelkystiras_thalamos.trexe(_orismata_thalamou(porta, thalamos, "--json", str(j1))) == 0
+    t0, t1 = (json.loads(j.read_text(encoding="utf-8")) for j in (j0, j1))
+    assert _freatio(porta) == _freatio(arxiko)
+    assert (t1["typos"], t1["thesi"], t1["evrimata"]) == (t0["typos"], t0["thesi"], t0["evrimata"])
+    # θάλαμος μέσα στο φρεάτιο, 30 mm από την παρειά του τοίχου της θύρας (όπως η anelkystiras-thalamos)
+    from test_anelkystiras import _kouti
+
+    f = ifcopenshell.open(str(porta))
+    ctx = next(c for c in f.by_type("IfcGeometricRepresentationSubContext") if c.ContextIdentifier == "Body")
+    _kouti(f, ctx, "IfcBuildingElementProxy", "Θάλαμος · τοίχωμα", (0.03, 0.25, -0.9, 1.33, 1.25, 9.0))
+    me_thalamo = tmp_path / "me_thalamo.ifc"
+    f.write(str(me_thalamo))
+    # κεντρική 2: θέλει 30 + 10 = 40 mm, ο θάλαμος απέχει 30 mm ⇒ εύρημα βάθους σε κάθε στάση
+    exodos = tmp_path / "p2.ifc"
+    assert anelkystiras_porta.trexe(_ns(me_thalamo, exodos, typos="kentriki", fylla=2)) == 1
+    an = _porta_json(exodos)
+    assert an["simeioseis"] == []
+    assert {s["orofos"]: s["vathos_mm"] for s in an["staseis"]}["01"] == {"thelei": 40.0, "ews_thalamo": 30.0}
+    assert sum("βάθος 40 mm, ως τον θάλαμο υπάρχουν 30 mm" in e for e in an["evrimata"]) == 3
+    # η ανοιγόμενη δεν θέλει βάθος μέσα στο φρεάτιο
+    anelkystiras_porta.trexe(_ns(exodos, tmp_path / "p3.ifc", typos="anoigomeni", fora="dexia"))
+    assert not any("βάθος" in e for e in _porta_json(tmp_path / "p3.ifc")["evrimata"])
+
+
+def test_thyra_xoris_geometria_evrima(ifc_16: Path, tmp_path: Path) -> None:
+    """Θύρα χωρίς σώμα, θέση πόρτας ή μέρη ανάμεσα σε άλλες: εύρημα με όροφο και όνομα, όχι σιωπηλή παράλειψη."""
+    f = ifcopenshell.open(str(ifc_16))
+    (d,) = [x for x in f.by_type("IfcDoor") if x.Name.endswith("_1")]
+    for rep in list(d.Representation.Representations):
+        ifcopenshell.api.geometry.unassign_representation(f, product=d, representation=rep)
+    eisodos = tmp_path / "xoris.ifc"
+    f.write(str(eisodos))
+    exodos = tmp_path / "x.ifc"
+    assert anelkystiras_porta.trexe(_ns(eisodos, exodos, typos="kentriki", fylla=4)) == 1
+    an = _porta_json(exodos)
+    assert [s["orofos"] for s in an["staseis"]] == ["00", "02"]
+    assert an["evrimata"][0].startswith("01 (ΑΝΕΛΚΥΣΤΗΡΑΣ_ΠΟΡΤΑ_1): θύρα χωρίς γεωμετρία")
+    pa = parametroi()
+    from pagonis_bim.anelkystiras.freatio import metrisi
+
+    fr = metrisi(ifcopenshell.open(str(eisodos)), pa["prothemata_freatiou"], pa["prothema_portas"], 150.0)
+    assert len(fr.staseis) == 2 and any("ΑΝΕΛΚΥΣΤΗΡΑΣ_ΠΟΡΤΑ_1): θύρα χωρίς γεωμετρία" in s for s in fr.simeioseis)
+
+
+def test_idia_eisodos_idia_globalid_meta_tin_alysida(ifc_16: Path, tmp_path: Path) -> None:
+    """Δεύτερη εκτέλεση πάνω σε έξοδο: ίδια είσοδος δύο φορές ⇒ ίδια GlobalId (και της IfcRelAggregates)."""
+    proti = tmp_path / "a.ifc"
+    anelkystiras_porta.trexe(_ns(ifc_16, proti))
+    gid = []
+    for onoma in ("b.ifc", "c.ifc"):
+        anelkystiras_porta.trexe(_ns(proti, tmp_path / onoma, typos="kentriki", fylla=4))
+        gid.append(sorted(x.GlobalId for x in ifcopenshell.open(str(tmp_path / onoma)).by_type("IfcRoot")))
+    assert gid[0] == gid[1] and len(set(gid[0])) == len(gid[0])

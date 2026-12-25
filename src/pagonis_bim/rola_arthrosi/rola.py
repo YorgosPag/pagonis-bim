@@ -47,7 +47,7 @@ import ifcopenshell.util.unit as uun
 import numpy as np
 
 from .. import arthrosi_koina as ak
-from ..glb_arthroseis.arthroseis import PSET
+from ..glb_arthroseis.arthroseis import KOURTINA_OBJECTTYPE, PSET
 from ..ifc_koina import sha256_arxeiou
 from ..toixoi.xorismos import Apotelesma
 
@@ -78,7 +78,7 @@ class Rythmiseis:
     # ObjectType → ρόλος (προηγείται του Name)· ρόλοι: kouti, kourtina, akinito
     objecttype: tuple[tuple[str, str], ...] = (
         ("ΚΟΥΤΙ", "kouti"),
-        ("ΚΟΥΡΤΙΝΑ", "kourtina"),
+        (KOURTINA_OBJECTTYPE, "kourtina"),  # μία πηγή με το glb-arthroseis / rola-domi
         ("ΟΔΗΓΟΣ", "akinito"),
         ("ΑΞΟΝΑΣ", "akinito"),
         ("ΡΟΛΟ", "akinito"),

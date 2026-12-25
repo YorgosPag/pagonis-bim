@@ -163,6 +163,21 @@ def test_psygeio_porta_syskeyhs() -> None:
     assert [p["n"] for p in elegxoi.elegxe(d).portes_syskeywn] == ["πόρτα ΨΥΓΕΙΟ_60x65"]
 
 
+def test_psygeiothiki_den_pairnei_porta_syskeyhs() -> None:
+    """#461: ``ΨΥΓΕΙΟΘΗΚΗ_X`` με ζώνη δίπλα του δεν είναι ψυγείο: καμία πόρτα στα ``portes_syskeywn``
+    (κλειδώνει τον κανόνα ολόκληρης λέξης στους ελέγχους, όχι μόνο στην παραγωγή ζωνών)."""
+    rooms = [{"id": "K1", "name": "ΚΟΥΖΙΝΑ", "katigoria": "ΚΟΥΖΙΝΑ", "p": _orth(0, 0, 300, 300)}]
+    epipla = [{"n": "ΨΥΓΕΙΟΘΗΚΗ_X", "xwros": "ΚΟΥΖΙΝΑ", "p": _orth(100, 0, 160, 65)}]
+    zwnes = [{"n": "ΖΩΝΗ_ΨΥΓΕΙΟΘΗΚΗ 90", "xwros": "K1", "p": _orth(100, 65, 160, 155)}]
+    d = {"rooms": rooms, "epipla": epipla, "zwnes": zwnes, "anoigmata": [], "portes_syskeywn": [], "res": []}
+    d["summary"] = {"SYGKROUSEIS": 0, "PROSOXH": 0}
+    assert elegxoi.elegxe(d).portes_syskeywn == []
+    # αντίθετο παράδειγμα: το ψυγείο με την ίδια ζώνη παίρνει πόρτα
+    epipla[0]["n"] = "ΨΥΓΕΙΟ_60x65"
+    zwnes[0]["n"] = "ΖΩΝΗ_ΨΥΓΕΙΟ 90"
+    assert [p["n"] for p in elegxoi.elegxe(d).portes_syskeywn] == ["πόρτα ΨΥΓΕΙΟ_60x65"]
+
+
 def test_dwmatia_me_idio_onoma() -> None:
     """Δύο υπνοδωμάτια με το ίδιο όνομα: η ζώνη πάει στο δωμάτιο που περιέχει το έπιπλο (#444), όχι στο τελευταίο."""
     rooms = [

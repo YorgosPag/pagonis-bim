@@ -31,7 +31,7 @@ from .diaxorismos import (
 )
 from .exodoi import eikona, pinakas_csv, pinakas_md
 from .grafi import apotyposma_nok, grapse
-from .onomata import onomase
+from .onomata import onomase, syndese
 from .perioxes import Domatio, akinito, antistoixise, arithmise, kleistes, ypsi
 
 ARXEIO_ANAFORAS = "domatia.json"
@@ -121,6 +121,7 @@ def vres_domatia(
         for d in pr.domatia:
             d.akinito = akinito(d, akin)
             ypsi(d, o.z, z_ep, plakes)
+        syndese(pr.domatia, dedomena.portes.get(o.onoma, []))
         ev.domatia.extend(pr.domatia)
         syxonevmena.append(an.syxonevmena)
         ev.grammes.extend(dx.grammes)

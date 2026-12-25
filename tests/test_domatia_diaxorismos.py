@@ -32,6 +32,7 @@ from pagonis_bim.domatia.onomata import (
     onomase,
     pigi,
     protasi,
+    syndese,
 )
 from pagonis_bim.symfiliosi.eikona import Kamvas
 from pagonis_bim.symfiliosi.geometria import enosi
@@ -290,3 +291,52 @@ def test_ektelese_me_grammi_diaxorismou(tmp_path: Path) -> None:
     g = ifcopenshell.open(str(out / f"m{KATALIXI_YPOPSIFIOU}"))
     assert len([v for v in g.by_type("IfcVirtualElement") if einai_grammi_diaxorismou(v)]) == 1
     assert len(g.by_type("IfcRelSpaceBoundary")) == 2
+
+
+def test_mikros_xoros_me_portes_einai_xol_oxi_freatio() -> None:
+    """ΠΡΟΣΒ-01: διάδρομος 1.00 × 2.00 σε τρεις ορόφους με τρεις πόρτες → «Χωλ»· φρεάτιο χωρίς πόρτα μένει «Φρεάτιο»."""
+    ola: list[pe.Domatio] = []
+    xol: list[pe.Domatio] = []
+    freatia: list[pe.Domatio] = []
+    for o in ("01", "02", "03"):
+        h = _d(o, box(0, 0, 1, 2))
+        a = _d(o, box(-4.2, 0, -0.2, 4), ["ΥΠΝΟΔΩΜΑΤΙΟ"])
+        b = _d(o, box(1.2, 0, 5.2, 4), ["ΛΟΥΤΡΟ"])
+        c = _d(o, box(-1, 2.2, 2, 6), ["ΣΑΛΟΝΙ"])
+        f = _d(o, box(20, 20, 21, 21))
+        # τρεις πόρτες στους τοίχους του χωλ: προς Α (αριστερά), Β (δεξιά), Γ (πάνω)
+        portes = [box(-0.2, 0.5, 0.0, 1.3), box(1.0, 0.5, 1.2, 1.3), box(0.1, 2.0, 0.9, 2.2)]
+        orofou = [h, a, b, c, f]
+        syndese(orofou, portes)
+        ola += orofou
+        xol.append(h)
+        freatia.append(f)
+    for h in xol:
+        assert (h.portes, h.syndeseis) == (3, 3)
+        onoma, aitia = protasi(h, ola)
+        assert onoma == "Χωλ" and "πόρτες προς 3" in aitia
+    for f in freatia:
+        assert f.portes == 0
+        assert protasi(f, ola)[0] == "Φρεάτιο"
+
+
+def test_mia_porta_den_kanei_xol_alla_oute_freatio() -> None:
+    """Μικρός χώρος με μία πόρτα (π.χ. ντουλάπα / αποθήκη): όχι «Χωλ», όχι «Φρεάτιο»."""
+    x = _d("01", box(0, 0, 1, 1.5))
+    s = _d("01", box(1.2, 0, 5, 4), ["ΣΑΛΟΝΙ"])
+    syndese([x, s], [box(1.0, 0.3, 1.2, 1.1)])
+    assert (x.portes, x.syndeseis) == (1, 1)
+    assert protasi(x, [x, s])[0] not in ("Χωλ", "Φρεάτιο")
+
+
+def test_adr_0004_epivoli() -> None:
+    """Τα τεστ που ονομάζει η «Επιβολή» του ADR-0004 υπάρχουν σε αυτό το αρχείο."""
+    import re
+
+    riza = Path(__file__).resolve().parents[1]
+    adr = (riza / "docs" / "adr" / "0004-portes-prosvasi-xol.md").read_text(encoding="utf-8")
+    epivoli = adr.split("## Επιβολή", 1)[1].split("## ", 1)[0]
+    onomata = set(re.findall(r"`(test_\w+)`", epivoli))
+    assert onomata
+    edo = Path(__file__).read_text(encoding="utf-8")
+    assert {n for n in onomata if f"def {n}(" not in edo} == set()

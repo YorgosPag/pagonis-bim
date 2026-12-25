@@ -10,7 +10,7 @@ A-DI-2.03.json). Χωρίς έπιπλα και Η/Μ: οι πίνακές το�
 - **rooms**: τα IfcSpace «ΔΩΜΑΤΙΟ» με τον ίδιο `Κωδικός_ακινήτου` (αποτύπωμα, NetFloorArea, Height, Category).
 - **walls / walls3d**: τομή τοίχων / κολονών στο ύψος τομής, κομμένη στο ακίνητο (+ περιθώριο). Υλικό σελίδας από
   το υλικό IFC, το πάχος και το τι υπάρχει από την άλλη πλευρά (άλλο ακίνητο, κοινόχρηστο, έξω).
-- **etics, beams, lintels, balc, parapets**: επενδύσεις ETICS, δοκοί, πρέκια, πλάκα εξώστη, κιγκλιδώματα.
+- **etics, beams, lintels, balc, balc_p, parapets**: επενδύσεις ETICS, δοκοί, πρέκια, εξώστης, κιγκλιδώματα.
 - **anoigmata / koufwmata**: τα κουφώματα (IfcDoor / IfcWindow ή τα μέρη τους) που ακουμπούν το ακίνητο ή δικό του
   IfcSpace· όχι όσα είναι πιο κοντά σε άλλο ακίνητο του ορόφου (π.χ. η εξώπορτα του γείτονα), `anikei_sto_akinito`.
 
@@ -26,11 +26,13 @@ import itertools
 import json
 import math
 import re
+import zipfile
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from importlib import resources
 from pathlib import Path
 from typing import Any
+from xml.etree import ElementTree as ET
 
 import ifcopenshell.util.element as uel
 import ifcopenshell.util.placement as upl
@@ -666,6 +668,72 @@ def anikei_sto_akinito(q: Any, diko: Any, dika_domatia: Any, alla: Any) -> bool:
     return bool(q.intersection(diko).area >= q.intersection(alla).area)
 
 
+def plakes_akinitou(
+    plakes: list[Any], diko: Any, alla: Any, perithorio: float, meridio: float, prosopsi: float
+) -> list[Any]:
+    """Οι πλάκες εξώστη (κάτοψη) που ακουμπούν στο ακίνητο ``diko`` και δεν είναι του γείτονα.
+
+    Μένει όποια έχει στο ακίνητο πρόσοψη τουλάχιστον ``prosopsi`` ή τουλάχιστον ``meridio`` του εμβαδού που πέφτει
+    στο περιθώριο των ακινήτων· αλλιώς είναι του άλλου ακινήτου και απλώς ακουμπά στη γωνία. Κοινή πλάκα μπροστά σε
+    δύο ακίνητα μένει και στα δύο.
+    """
+    zona, zona_allon = (g.buffer(perithorio, join_style=2) for g in (diko, alla))
+    ap = []
+    for q in plakes:
+        if not q.intersects(zona):
+            continue
+        tomi = q.intersection(zona)
+        x0, y0, x1, y1 = tomi.bounds
+        ksena = q.intersection(zona_allon).area
+        if max(x1 - x0, y1 - y0) >= prosopsi or tomi.area >= meridio * (tomi.area + ksena):
+            ap.append(q)
+    return ap
+
+
+def kleistos_xoros(xoroi: Any, toixoi: list[Any], perithorio: float, anoxi_m2: float) -> Any:
+    """Κάτοψη του κλειστού χώρου ως την εξωτερική όψη των τοίχων (χωρίς την επένδυση).
+
+    ``xoroi``: η ένωση των κλειστών χώρων του ορόφου. Από τα ``toixoi`` (τοίχοι, πρέκια) μπαίνει όποιο κομμάτι είναι
+    ολόκληρο ως ``perithorio`` έξω από αυτούς· στηθαίο ή κολόνα πάνω στον εξώστη βγαίνει πιο έξω και δεν τον κόβει.
+    """
+    zona = xoroi.buffer(perithorio, join_style=2)
+    return enosi([xoroi] + [q for g in toixoi for q in kommatia(g) if q.difference(zona).area < anoxi_m2])
+
+
+def plakes_ektos(plakes: list[Any], kleisto: Any, elaxisto: float) -> list[Any]:
+    """Τα κομμάτια των πλακών έξω από τον κλειστό χώρο· κομμάτι κάτω από ``elaxisto`` είναι θραύσμα και φεύγει."""
+    return [q for p in plakes for q in kommatia(p.difference(kleisto)) if q.area >= elaxisto]
+
+
+def mikos_epafis(a: Any, b: Any, anoxi: float) -> float:
+    """Το μεγαλύτερο συνεχές μήκος που ακουμπούν δύο πλάκες με αρμό ως ``anoxi``· περίπου 0 αν είναι μόνο γωνία."""
+    mikos = 0.0
+    for q in kommatia(a.buffer(anoxi / 2, join_style=2).intersection(b.buffer(anoxi / 2, join_style=2))):
+        ak = list(q.minimum_rotated_rectangle.exterior.coords)
+        mikos = max(mikos, math.dist(ak[0], ak[1]) - anoxi, math.dist(ak[1], ak[2]) - anoxi)
+    return mikos
+
+
+def enosi_plakon(plakes: list[Any], anoxi: float, elaxisti_epafi: float) -> tuple[Any, list[Any]]:
+    """Ο εξώστης ως ένα πολύγωνο και τα κομμάτια που μένουν χωριστά.
+
+    Ενώνονται πλάκες με αρμό ως ``anoxi`` που ακουμπούν σε μήκος τουλάχιστον ``elaxisti_epafi``· επαφή ή μικρή
+    επικάλυψη σε γωνία δεν ενώνει. Ο εξώστης είναι το κομμάτι που περιέχει τη μεγαλύτερη πλάκα.
+    """
+    omades: list[list[Any]] = []
+    for p in plakes:
+        dikes = [o for o in omades if any(mikos_epafis(p, q, anoxi) >= elaxisti_epafi for q in o)]
+        omades = [o for o in omades if not any(o is d for d in dikes)] + [[p, *(q for o in dikes for q in o)]]
+    megalyteri = max(plakes, key=lambda g: g.area)
+    meri = [
+        q.simplify(1e-6)
+        for o in omades
+        for q in kommatia(unary_union(o).buffer(anoxi / 2, join_style=2).buffer(-anoxi / 2, join_style=2))
+    ]
+    kyrio = max(meri, key=lambda q: q.intersection(megalyteri).area)
+    return kyrio, [q for q in meri if q is not kyrio]
+
+
 def _epipla_ifc(
     m: Montelo, dom: list[Xoros], rooms: list[dict[str, Any]], z: float, z_epomenou: float, pl: Plaisio, endeixi: str
 ) -> tuple[list[dict[str, Any]], list[str], list[str]]:
@@ -995,15 +1063,39 @@ def meleti_akinitou(
 
     # ---- εξώστης και κιγκλιδώματα
     balc_g = None
-    ypopsifies = []
-    for t in m.plakes:
-        if z - 0.6 <= t.zmax <= z + 0.3:
-            g = apotyposa(t.plegma)
-            if g.intersects(zona):
-                ypopsifies.append(g)
+    balc_p: list[list[float]] = []
+    kleistoi = enosi(
+        [a.kato for a in m.akinita if a.orofos == orofos]
+        + [d.kato for d in m.domatia if d.orofos == orofos]
+        + [x.kato for x in m.alloi_xoroi if x.orofos == orofos and str(x.e.ObjectType or "") != "ΗΜΙΥΠΑΙΘΡΙΟΣ"]
+    )
+    # τα πρέκια κλείνουν τον τοίχο πάνω από τα ανοίγματα, που στην τομή είναι κενά
+    toixoi_ektos = [g for _, g in tomes] + [
+        apotyposa(t.plegma) for t in m.dokoi if h < t.zmin < z_epomenou and _exei(str(t.e.Name or ""), on["prekia"])
+    ]
+    kleisto = kleistos_xoros(kleistoi, toixoi_ektos, par["perithorio_akinitou_m"], par["elaxisto_kommati_m2"])
+    ypopsifies = plakes_akinitou(
+        plakes_ektos(
+            [apotyposa(t.plegma) for t in m.plakes if z - 0.6 <= t.zmax <= z + 0.3],
+            kleisto,
+            par["elaxisto_kommati_exosti_m2"],
+        ),
+        kato,
+        alla,
+        par["perithorio_akinitou_m"],
+        par["elaxisto_meridio_exosti"],
+        par["elaxisti_prosopsi_exosti_m"],
+    )
     if ypopsifies:
-        balc_g = max(ypopsifies, key=lambda g: g.area)
-        balc = pl.orthogonio(balc_g)
+        # balc: το κουτί της μεγαλύτερης πλάκας, για τη σελίδα που δέχεται μόνο ορθογώνιο· balc_p: όλος ο εξώστης
+        balc = pl.orthogonio(max(ypopsifies, key=lambda g: g.area))
+        balc_g, xorista = enosi_plakon(ypopsifies, par["anoxi_epafis_exosti_m"], par["elaxisti_epafi_exosti_m"])
+        balc_p = pl.polygono(balc_g)
+        if xorista:
+            emvada = ", ".join(_dekadiko(round(q.area, 2)) for q in xorista)
+            elleipsi.append(f"εξώστης: πλάκες που δεν ακουμπούν στον κύριο εξώστη δεν μετρούν ({emvada} τ.μ.)")
+        if any(Polygon(i).area >= par["elaxisti_trypa_exosti_m2"] for i in balc_g.interiors):
+            elleipsi.append("εξώστης: το περίγραμμα έχει τρύπα, στη σελίδα γράφεται μόνο το εξωτερικό όριο")
     else:
         balc = [0.0, 0.0, 0.0, 0.0]
         elleipsi.append("εξώστης: καμία πλάκα εξώστη δίπλα στο ακίνητο")
@@ -1138,7 +1230,7 @@ def meleti_akinitou(
     alla_simeia = [[float(p[0]), float(p[1])] for w in walls for p in w["p"]]
     alla_simeia += [[float(e[i]), float(e[i + 1])] for e in etics for i in (0, 2)]
     if balc_g is not None:
-        alla_simeia += [[float(balc[0]), float(balc[1])], [float(balc[2]), float(balc[3])]]
+        alla_simeia += balc_p
     d: dict[str, Any] = {
         "ekdosh": st["ekdosi"],
         "arithmos": f"{kodikos}-ΚΜ-01",
@@ -1157,6 +1249,7 @@ def meleti_akinitou(
         "etics": etics,
         "beams": beams,
         "balc": balc,
+        **({"balc_p": balc_p} if balc_p else {}),
         "parapets": parapets,
         "oikodomikh_x": oikodomikh,
         "mat": mat,
@@ -1277,6 +1370,19 @@ def _md(anafora: Mapping[str, Any]) -> str:
             f" · σε άλλα ακίνητα: {tb['ektos_akiniton']}"
         )
         gr += [f"- ΠΡΟΣΟΧΗ: {x}" for x in tb["prosoxi"]]
+    al = anafora.get("bcf", {}).get("allages_guid")
+    if al:
+        gr += ["", f"## Θέματα του προηγούμενου `{anafora['bcf']['arxeio']}` που άλλαξαν", ""]
+        gr += [f"- νέο GUID: `{x['palio']}` → `{x['neo']}`" for x in al["antistoixia"]]
+        gr += [f"- δεν βγαίνει πια: `{x['guid']}` ({x['katastasi']}) {x['titlos']}" for x in al["xoris_antistoixia"]]
+    idia = anafora.get("bcf", {}).get("idia_kleidia")
+    if idia:
+        gr += ["", "## Ευρήματα που δεν ξεχωρίζουν στο BCF", ""]
+        gr += [
+            f"- ΠΡΟΣΟΧΗ: {x['arithmos']} · έλεγχος {x['elegxos']} · {', '.join(x['refs'])}: {x['plithos']} ευρήματα"
+            " στο ίδιο κελί, το GUID τους δεν είναι σταθερό"
+            for x in idia
+        ]
     if anafora["ekkremotites_selidas"]:
         gr += ["", "## Εκκρεμότητες της σελίδας `meleti.html`", ""]
         gr += [f"- {x}" for x in anafora["ekkremotites_selidas"]]
@@ -1424,7 +1530,7 @@ def ektelese(
             raise ValueError(f"το χειροποίητο {sygkrisi.name} δεν αντιστοιχεί σε ακίνητο που παράχθηκε")
         from .sygkrisi import sygkrise
 
-        an = sygkrise(xeir, parag)
+        an = sygkrise(xeir, parag, par)
         anafora["sygkrisi"] = {
             "kodikos": kod,
             "idia_fylla": an.dedomena["idia_fylla"],
@@ -1438,11 +1544,22 @@ def ektelese(
     if kanones is not None:
         from . import elegxoi
 
-        themata = [th for ml in meletes for th in elegxoi.themata_bcf(ml.dedomena)]
+        vima = float(par["bcf_kannavos_thesis_cm"]) * float(par["plaisio"]["ana_metro"]) / 100.0  # μονάδες σελίδας
         p = fakelos / ARXEIO_BCF
+        # τα ευρήματα κρατούν το GUID της προηγούμενης παραγωγής· όσα δεν το κρατούν γράφονται στην αναφορά
+        try:
+            yparxonta = bcf.diavase(p) if p.is_file() else []
+            allages = elegxoi.allages_guid(yparxonta, [ml.dedomena for ml in meletes], vima)
+            themata = [th for ml in meletes for th in elegxoi.themata_bcf(ml.dedomena, vima, prin=yparxonta)]
+        except (zipfile.BadZipFile, ET.ParseError) as e:
+            raise ValueError(f"το προηγούμενο {p} δεν διαβάζεται ως BCF ({e})· μετακινήστε το πρώτα") from e
         p.unlink(missing_ok=True)
         elegxoi.grapse_bcf(themata, p)
         anafora["bcf"] = {"arxeio": p.name, "themata": len(themata)}
+        if allages:
+            anafora["bcf"]["allages_guid"] = allages
+        if idia := [x for ml in meletes for x in elegxoi.idia_kleidia(ml.dedomena, vima)]:
+            anafora["bcf"]["idia_kleidia"] = idia
         arxeia.append(p)
     p = fakelos / ARXEIO_ANAFORAS
     p.write_bytes(se_bytes(anafora))

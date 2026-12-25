@@ -174,6 +174,14 @@ def test_oria_grammis() -> None:
         assert len(out) == 1 and keimeno in out[0]
 
 
+def test_synoliko_mhkos_grammwn() -> None:
+    """Multi-split: κάθε γραμμή μέσα στο όριο, το άθροισμα όχι."""
+    oria = ex.OriaGrammis(elaxisto=3, megisto=20, ypsometriki=7.5, synoliko=30)
+    assert ex.elegxos_grammwn([15.1, 14.9], 2.0, oria) == []
+    out = ex.elegxos_grammwn([15.2, 14.9], 2.0, oria)
+    assert len(out) == 1 and "συνολικά 30.1 m, πάνω από το όριο 30 m" in out[0]
+
+
 def test_kigklidwma_se_sxhma_p() -> None:
     """Ένα κιγκλίδωμα που στρίβει έρχεται ως περίγραμμα όλου του εξώστη: δεν τον γεμίζει."""
     t = _thesi(_spiti(parapets=[[0, -150, 600, -20]]))

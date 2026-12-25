@@ -18,6 +18,7 @@ from .pinakas import GEMISMA_GKRI, GEMISMA_MAVRO
 
 STYLE_KEIMENOU = "GR-ARIAL"
 GRAMMATOSEIRA = "arial.ttf"
+YPSOS_KEIMENOU_MM = 2.5  # στο χαρτί
 IOULIANI_SFRAGIDA = 2461041.0  # σταθερή «ώρα» στην κεφαλίδα (2026-12-18)
 GUID_STATHERO = "{00000000-0000-0000-0000-000000000000}"
 
@@ -72,6 +73,7 @@ XARAKTIRISTIKA: dict[str, tuple[int, str]] = {
     "A-ANNO-TTLB": (7, NARROW),  # ΤΟΜ-02.3: τίτλος τομής
     "A-GRID": (1, NARROW),  # ΤΟΜ-02.3: άξονες κανάβου από το IfcGrid (μακριά παύλα – τελεία)
     "A-GRID-IDEN": (1, NARROW),  # ΤΟΜ-02.3: κύκλοι και ετικέτες κανάβου (συνεχής)
+    "A-ANNO-IDEN": (7, NARROW),  # ΤΟΜ-02.3: ετικέτες κουφωμάτων από τον τύπο
     "A-ANNO-EQPM": (5, NARROW),  # ΣΧΕ-01: εξοπλισμός στα αναπτύγματα
 }
 APLO_PATT = (15, NARROW)  # <layer>-PATT (μαύρο γέμισμα)
@@ -95,6 +97,11 @@ class Zichnos:
     keimena: list[tuple[str, float, float, str]] = field(default_factory=list)  # (layer, x, y, κείμενο)
     sumvola: list[tuple[str, float, float]] = field(default_factory=list)  # σύμβολο στάθμης (layer, x, y)
     akmes: list[tuple[str, LineString]] = field(default_factory=list)  # ανοιχτές γραμμές «πίσω» (layer, γραμμή)
+    ypsi_mm: dict[str, float] = field(default_factory=dict)  # layer → ύψος κειμένου (mm χαρτιού), αν δεν είναι το κοινό
+
+    def ypsos_keimenou(self, layer: str) -> float:
+        """Ύψος κειμένου του layer σε μέτρα κόσμου."""
+        return self.ypsi_mm.get(layer, YPSOS_KEIMENOU_MM) / 1000 * self.klimaka
 
     def taxinomisi(self) -> None:
         self.grammes.sort(key=lambda t: (t[0], t[1], t[2].bounds))
@@ -117,7 +124,7 @@ def _koryfes(p: Polygon) -> list[list[tuple[float, float]]]:
 
 
 def _ypsos_keimenou(klimaka: int) -> float:
-    return 0.0025 * klimaka  # 2,5 mm στο χαρτί
+    return YPSOS_KEIMENOU_MM / 1000 * klimaka
 
 
 def dxf_bytes(z: Zichnos) -> bytes:
@@ -152,8 +159,7 @@ def _dxf_bytes(z: Zichnos) -> bytes:
     seira = []
     for layer, _guid, p, _eidos in z.gemismata:
         h = msp.add_hatch(dxfattribs={"layer": layer})
-        h.dxf.color = const.BYLAYER
-        h.set_solid_fill()
+        h.set_solid_fill(color=const.BYLAYER)  # το προεπιλεγμένο χρώμα 7 θα έσπαγε το ByLayer (ΤΟΜ-02.4, E02)
         for i, koryfes in enumerate(_koryfes(p)):
             h.paths.add_polyline_path(
                 koryfes, is_closed=True, flags=const.BOUNDARY_PATH_EXTERNAL if i == 0 else const.BOUNDARY_PATH_DEFAULT
@@ -177,7 +183,9 @@ def _dxf_bytes(z: Zichnos) -> bytes:
         msp.add_lwpolyline([(x, y), (x - a, y + a), (x + a, y + a)], close=True, dxfattribs={"layer": layer})
         msp.add_line((x - a * 1.5, y), (x + a * 1.5, y), dxfattribs={"layer": layer})
     for layer, x, y, keimeno in z.keimena:
-        t = msp.add_text(keimeno, dxfattribs={"layer": layer, "style": STYLE_KEIMENOU, "height": ypsos})
+        t = msp.add_text(
+            keimeno, dxfattribs={"layer": layer, "style": STYLE_KEIMENOU, "height": z.ypsos_keimenou(layer)}
+        )
         t.set_placement((x, y))
     stream = io.StringIO()
     doc.write(stream)
@@ -234,7 +242,6 @@ def svg_bytes(z: Zichnos, titlos: str) -> bytes:
             f'<path d="{monopati(p)}" fill="none" stroke="#000000" stroke-width="{_arithmos(lw)}" '
             f'data-layer="{layer}" data-guid="{guid}"/>'
         )
-    ypsos = _ypsos_keimenou(z.klimaka) * f
     for layer, x, y in z.sumvola:
         a = _ypsos_keimenou(z.klimaka) * 0.6
         out.append(
@@ -244,7 +251,7 @@ def svg_bytes(z: Zichnos, titlos: str) -> bytes:
     for layer, x, y, keimeno in z.keimena:
         out.append(
             f'<text x="{tr(x, y).split(",")[0]}" y="{tr(x, y).split(",")[1]}" font-family="Arial" '
-            f'font-size="{_arithmos(ypsos)}" data-layer="{layer}">{_ekfrasi(keimeno)}</text>'
+            f'font-size="{_arithmos(z.ypsos_keimenou(layer) * f)}" data-layer="{layer}">{_ekfrasi(keimeno)}</text>'
         )
     out.append("</svg>")
     return ("\n".join(out) + "\n").encode("utf-8")

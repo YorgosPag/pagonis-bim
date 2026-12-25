@@ -103,13 +103,16 @@ def tome(
     *,
     simeioseis: Callable[[Zichnos], None] | None = None,
     plaisio: bool = True,
+    etiketes: ek.Parametroi | None = None,
 ) -> Apotelesma:
     """Κάνει την τομή. FileNotFoundError / ValueError για λάθη εισόδου.
 
     `simeioseis`: προσθέτει διαστάσεις / κείμενα / γραμμές στο σχέδιο πριν από την έξοδο (π.χ. αναπτύγματα ΣΧΕ-01).
     `plaisio`: τίτλος «ΤΟΜΗ <όνομα> · 1:<κλίμακα>», κατακόρυφη αλυσίδα διαστάσεων ανάμεσα στις στάθμες (ISO 129-1) και
     κάναβος από το `IfcGrid` (ΤΟΜ-02.3)· τα αναπτύγματα το κλείνουν γιατί βάζουν δικές τους διαστάσεις.
+    `etiketes`: θέση, απόσταση και ύψος κειμένου των ετικετών κουφωμάτων (προεπιλογή `Parametroi()`).
     """
+    etiketes = etiketes or ek.Parametroi()
     pachos(NARROW, orismos.klimaka)  # κλίμακα χωρίς πάχη γραμμών ⇒ ValueError πριν από κάθε δουλειά
     if not _ANATHEORISI.fullmatch(anatheorisi):
         raise ValueError(f"αναθεώρηση «{anatheorisi}»: δεκτή μόνο P01 … P99 (κατάσταση {KATASTASI}, ISO 19650)")
@@ -227,21 +230,33 @@ def tome(
             axones, plithos_kanavon, agnostoi = kn.axones_kosmou(f)
             tomes = kn.tomes_kanavou(axones, loc, n, orismos.oria)
             kn.sxediase(z, tomes, ymin, ymax)
-            etiketes, xoris_typo = ek.sxediase(z, ek.omadopoiisi(rows))
+            koufomata = ek.sxediase(z, ek.omadopoiisi(rows), etiketes)
+            xoris_typo = sum(1 for k in koufomata if k["pigi"] != ek.PIGI_TYPOS)
+            xoris_diastaseis = sum(1 for k in koufomata if k["platos_mm"] is None or k["ypsos_mm"] is None)
             if xoris_typo:
                 anafores_kanavou.append(
                     {
                         "kodikos": "XORIS-TYPO-KOUFOMATOS",
                         "plithos": xoris_typo,
-                        "keimeno": "Κούφωμα της τομής χωρίς IfcWindowType / IfcDoorType με όνομα: δεν παίρνει ετικέτα· "
-                        "ο τύπος μπαίνει στο IFC (Κ-099).",
+                        "keimeno": "Κούφωμα της τομής χωρίς IfcWindowType / IfcDoorType με όνομα: η ετικέτα "
+                        "βγήκε από το Tag ή το Name του στοιχείου, ή λείπει· ο τύπος μπαίνει στο IFC (Κ-099).",
+                    }
+                )
+            if xoris_diastaseis:
+                anafores_kanavou.append(
+                    {
+                        "kodikos": "XORIS-DIASTASEIS-KOUFOMATOS",
+                        "plithos": xoris_diastaseis,
+                        "keimeno": "Κούφωμα της τομής χωρίς OverallWidth ή OverallHeight: η ετικέτα βγαίνει χωρίς "
+                        "διαστάσεις· οι διαστάσεις μπαίνουν στο IFC (Κ-099).",
                     }
                 )
             plaisio_dedomena = {
                 "titlos": keimeno_titlou,
                 **alysida,
                 "kanavos": [{"etiketa": e, "x_m": x} for e, x in tomes],
-                "koufomata": etiketes,
+                "koufomata": koufomata,
+                "etiketes_koufomaton": etiketes.se_dict(),
             }
             if plithos_kanavon == 0:
                 anafores_kanavou.append(

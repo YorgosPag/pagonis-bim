@@ -52,7 +52,7 @@ def _ldt(isym: int, nc: int, times: list[float], gammes: tuple[float, ...] = (0.
 
 def test_isotropo_simeio_kato_kai_plagia() -> None:
     f = Fotistiko("F", np.array([0.0, 0.0, 2.0]), np.eye(3), ISOTROPO)
-    e = fotismos_simeion(np.array([[0.0, 0.0, 0.0], [2.0, 0.0, 0.0], [0.0, 0.0, 3.0], [0.0, 0.0, 2.0]]), [f])
+    e, _ = fotismos_simeion(np.array([[0.0, 0.0, 0.0], [2.0, 0.0, 0.0], [0.0, 0.0, 3.0], [0.0, 0.0, 2.0]]), [f])
     assert e[0] == pytest.approx(250.0)  # I / h²
     assert e[1] == pytest.approx(1000 * (1 / math.sqrt(2)) / 8)  # I cosθ / d²
     assert e[2] == 0.0 and e[3] == 0.0  # πάνω από το φωτιστικό / πάνω του
@@ -267,6 +267,7 @@ def test_cli_kai_idia_bytes(tmp_path: Path, capsys: pytest.CaptureFixture[str]) 
     assert a == b and json.loads(a)["pigi_ifc"]["anatheorisi"] == "P04"
     md = (tmp_path / "o1" / "fotismos.md").read_text(encoding="utf-8")
     assert "Εξώστης Α1" in md and "✓" in md
+    assert "Πηγή της απαίτησης: " in md and "δευτερογενή πηγή" in md
     assert (tmp_path / "o1" / f"{ARXEIO}.sha256").is_file()
     selida = (tmp_path / "o1" / "fotismos.html").read_text(encoding="utf-8")
     assert "@page" in selida and "Εξώστης Α1" in selida and json.loads(a)["pigi_ifc"]["sha256"] in selida

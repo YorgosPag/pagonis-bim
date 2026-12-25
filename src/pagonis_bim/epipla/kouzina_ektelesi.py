@@ -192,8 +192,13 @@ def kouzines(
     for ar, kz in enumerate(kz_list, start=1):
         kodikos = f"K{ar:02d}"
         cx, cy = kz.kentro
-        xoros = next((sp for sp, kp in xoroi if kp.buffer(1e-6).contains(Point(cx, cy))), None)
-        akinita = _akinita(xoros) if xoros is not None else []
+        # χώροι μέσα σε χώρους (διαμέρισμα → δωμάτια): container ο μικρότερος (το δωμάτιο), ακίνητα από όλους
+        periexoun = sorted(
+            ((kp.area, str(sp.GlobalId), sp) for sp, kp in xoroi if kp.buffer(1e-6).contains(Point(cx, cy))),
+            key=lambda t: (t[0], t[1]),
+        )
+        xoros = periexoun[0][2] if periexoun else None
+        akinita = sorted({a for _, _, sp in periexoun for a in _akinita(sp)})
         onoma_xorou = str(xoros.Name or xoros.GlobalId) if xoros is not None else None
         if xoros is None:
             prosoxi.append(
@@ -208,7 +213,7 @@ def kouzines(
                 {
                     "kodikos": "KOUZ-XORIS-AKINITO",
                     "kouzina": kodikos,
-                    "keimeno": f"ο χώρος «{onoma_xorou}» δεν ανήκει σε ακίνητο",
+                    "keimeno": f"ο χώρος «{onoma_xorou}» (και όσοι τον περιέχουν) δεν ανήκει σε ακίνητο",
                 }
             )
         for a in akinita:

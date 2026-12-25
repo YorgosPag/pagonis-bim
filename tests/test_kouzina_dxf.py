@@ -93,6 +93,8 @@ def _ifc(diadromi: Path) -> Path:
         ("Σαλόνι Δ1", (0, 0, 5000, 4000), "Δ1"),
         ("Σαλόνι Δ2", (6000, 0, 11000, 4000), "Δ2"),
         ("Σαλόνι Δ3", (0, 5000, 5000, 9000), "Δ3"),
+        # δωμάτιο μέσα στον χώρο του διαμερίσματος Δ1, σε ζώνη δωματίων (όχι ακινήτου), όπως στο μοντέλο
+        ("Κουζίνα Δ1", (500, 2000, 4500, 4000), "δωμάτια Δ1"),
     ):
         sp = api.root.create_entity(f, ifc_class="IfcSpace", name=onoma)
         sp.ObjectPlacement = f.createIfcLocalPlacement(
@@ -101,7 +103,7 @@ def _ifc(diadromi: Path) -> Path:
         sp.Representation = _kouti(f, ctx, *oria)
         api.aggregate.assign_object(f, products=[sp], relating_object=orofos)
         z = api.root.create_entity(f, ifc_class="IfcZone", name=akinito)
-        z.ObjectType = "AKINITO"
+        z.ObjectType = "ΔΩΜΑΤΙΑ_ΑΚΙΝΗΤΟΥ" if akinito.startswith("δωμάτια") else "AKINITO"
         api.group.assign_group(f, products=[sp], group=z)
     f.write(str(diadromi))
     return diadromi
@@ -126,7 +128,7 @@ def test_kouzines_se_ifc(eisodoi: tuple[Path, Path], tmp_path: Path) -> None:
     assert d["dxf"]["sha256"] == prin[0]
 
     k1, k2 = d["kouzines"]
-    assert (k1["morfi"], k1["akinita"], k1["xoros"]) == ("ΕΥΘΕΙΑ", ["Δ1"], "Σαλόνι Δ1")
+    assert (k1["morfi"], k1["akinita"], k1["xoros"]) == ("ΕΥΘΕΙΑ", ["Δ1"], "Κουζίνα Δ1")
     assert [k["platos_m"] for k in k1["kommatia"]] == [0.6, 0.9, 0.9]
     assert [k["rolos"] for k in k1["kommatia"]] == [AGNOSTO, "ΝΕΡΟΧΥΤΗΣ", AGNOSTO]
     assert all(k["vathos_m"] == 0.6 for k in k1["kommatia"])

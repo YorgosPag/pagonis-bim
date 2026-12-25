@@ -89,6 +89,50 @@ def test_anoxi_rythmizetai_kai_elegxetai() -> None:
         sygkrise(XEIROPOIITO, p, {"sygkrisi_anoxes": {"varos": 1}})
 
 
+@pytest.mark.parametrize("kaki", ["0.5", True, None, [1], {"timi": 1}, 10**400])
+def test_anoxi_kai_apostasi_mono_arithmos(kaki: object) -> None:
+    with pytest.raises(ValueError, match="ανοχή mikos"):
+        sygkrise({}, {}, {"sygkrisi_anoxes": {"mikos": kaki}})
+    with pytest.raises(ValueError, match="απόσταση"):
+        sygkrise({}, {}, {"sygkrisi_apostasi_thesis_cm": kaki})
+
+
+@pytest.mark.parametrize("k", ["sygkrisi_anoxes", "sygkrisi_pedia"])
+@pytest.mark.parametrize("kaki", ["mikos", 1.0, None, ["mikos"], []])
+def test_ana_eidos_mono_antikeimeno(k: str, kaki: object) -> None:
+    with pytest.raises(ValueError, match=f"{k} πρέπει να είναι αντικείμενο"):
+        sygkrise({}, {}, {k: kaki})
+
+
+@pytest.mark.parametrize("kaki", ["walls.*.p", None, 1, {"walls.*.p": 1}, ["walls.*.p", 1], ["walls.*.p", ""]])
+def test_protypa_mono_lista_keimenon(kaki: object) -> None:
+    """Κείμενο αντί για λίστα έσπαγε σε χαρακτήρες: το «*» έπιανε κάθε πεδίο και εμβαδόν 10 → 10,5 έβγαινε ίδιο."""
+    a, b = {"rooms": [{"id": "Χ1", "area": 10.0}]}, {"rooms": [{"id": "Χ1", "area": 10.5}]}
+    for eidos in ("mikos", "emvado", "plithos", "gonia"):
+        with pytest.raises(ValueError, match=rf"sygkrisi_pedia\.{eidos} πρέπει να είναι λίστα"):
+            sygkrise(a, b, {"sygkrisi_pedia": {eidos: kaki}})
+    with pytest.raises(ValueError, match="sygkrisi_polygona πρέπει να είναι λίστα"):
+        sygkrise(a, b, {"sygkrisi_polygona": kaki})
+    assert not sygkrise(a, b, {"sygkrisi_pedia": {"mikos": ["walls.*.p"]}}).idia
+
+
+def test_agnosti_parametros_sygkrisis() -> None:
+    with pytest.raises(ValueError, match="άγνωστη παράμετρος σύγκρισης: sygkrisi_anoxi"):
+        sygkrise({}, {}, {"sygkrisi_anoxi": {"mikos": 1.0}})
+    assert sygkrise({}, {}, {"alli_parametros": 1}).idia  # οι υπόλοιπες παράμετροι της μελέτης δεν αφορούν εδώ
+
+
+def test_gonia_apoklisi_ston_kyklo() -> None:
+    d = sygkrise({"ragues": [{"phi": 0.0}]}, {"ragues": [{"phi": 179.5}]}).dedomena["diafores"]
+    assert [(x["diadromi"], x["apoklisi"]) for x in d] == [("$.ragues[0].phi", 0.5)]
+
+
+def test_idia_kentra_tairiazoun_me_miden_apostasi() -> None:
+    t1 = {"p": [[0, 0], [300, 0], [300, 25], [0, 25]], "t": 0.25}
+    t2 = {"p": [[300, 0], [300, 400], [325, 400], [325, 0]], "t": 0.25}
+    assert sygkrise({"walls": [t1, t2]}, {"walls": [t2, t1]}, {"sygkrisi_apostasi_thesis_cm": 0.0}).idia
+
+
 SELIDA: dict[str, Any] = {
     "L": 600,
     "summary": {"PROSOXH": 3},

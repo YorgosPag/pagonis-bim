@@ -3,12 +3,16 @@
 Διαβάζει μόνο ό,τι έγραψε ο παραγωγός από το IFC (``balc``, ``walls``, ``etics``, ``parapets``, ``rooms``,
 ``anoigmata``) και τις εσωτερικές μονάδες που μόλις μπήκαν. Μία θέση είναι δεκτή όταν:
 
-- η πλάτη ακουμπά **ολόκληρη** σε τοίχο (ή στη μόνωσή του) που έχει πίσω του δωμάτιο του ακινήτου·
-- η μονάδα και η ζώνη αερισμού της είναι μέσα στο ελεύθερο κομμάτι του εξώστη (όχι τοίχος, όχι στηθαίο)·
-- η μονάδα δεν στέκεται μπροστά σε άνοιγμα (βάθος ίσο με το ελάχιστο πλάτος διαδρομής).
+- **ολόκληρη** η πλάτη βλέπει τοίχο (ή τη μόνωσή του) που έχει πίσω του δωμάτιο του ακινήτου, στην απόσταση που
+  ζητά ο κατασκευαστής·
+- η μονάδα είναι μέσα στο ελεύθερο κομμάτι του εξώστη (όχι τοίχος, όχι στηθαίο)·
+- οι αποστάσεις πίσω, δεξιά, αριστερά και μπροστά της είναι ελεύθερες·
+- η μονάδα δεν στέκεται μπροστά σε άνοιγμα (βάθος ίσο με το ελάχιστο πλάτος διαδρομής)·
+- η μονάδα δεν κόβει στα δύο τη διάβαση του εξώστη.
 
 Από τις δεκτές κρατιέται εκείνη με τη μικρότερη γραμμή προς τις εσωτερικές μονάδες (άθροισμα ορθογώνιων
-αποστάσεων στην κάτοψη). Όταν δεν υπάρχει καμία, επιστρέφεται ο λόγος.
+αποστάσεων στην κάτοψη). Όταν δεν υπάρχει καμία, επιστρέφεται ο λόγος: ο έλεγχος που έκοψε τη θέση που έφτασε πιο
+μακριά. Το μήκος κάθε γραμμής το ελέγχει χωριστά η ``elegxos_grammwn``.
 """
 
 from __future__ import annotations
@@ -27,7 +31,11 @@ Akmi = tuple[tuple[float, float], tuple[float, float], tuple[float, float]]
 
 LOGOS_TOIXOS = "κανένας εξωτερικός τοίχος του ακινήτου δεν έχει αρκετό μήκος πάνω στον εξώστη"
 LOGOS_ANOIGMA = "κάθε θέση σε τοίχο είναι μπροστά σε άνοιγμα"
-LOGOS_XOROS = "η μονάδα με τη ζώνη αερισμού της δεν χωρά ανάμεσα στον τοίχο και το στηθαίο"
+LOGOS_STHITHAIO = "σε κάθε θέση η μονάδα πέφτει πάνω στο στηθαίο ή έξω από τον εξώστη"
+LOGOS_APOSTASEIS = "δεν μένουν ελεύθερες οι αποστάσεις του κατασκευαστή γύρω από τη μονάδα"
+LOGOS_DIAVASH = "κάθε θέση σε τοίχο κλείνει τη διάβαση του εξώστη"
+# με τη σειρά των ελέγχων στη ``vres_thesi``
+LOGOI = (LOGOS_TOIXOS, LOGOS_STHITHAIO, LOGOS_APOSTASEIS, LOGOS_ANOIGMA, LOGOS_DIAVASH)
 
 
 @dataclass(frozen=True)
@@ -36,6 +44,8 @@ class Diastaseis:
 
     mhkos: float
     vathos: float
+    piso: float
+    plai: float
     zwnh: float
     diadromi: float
     paxos_toixou: float
@@ -50,7 +60,32 @@ class Diastaseis:
 class Thesi:
     monada: Orth
     zwnh: Orth
-    grammi: float
+    grammes: tuple[float, ...]
+
+    @property
+    def grammi(self) -> float:
+        return sum(self.grammes)
+
+
+@dataclass(frozen=True)
+class OriaGrammis:
+    """Όρια της ψυκτικής γραμμής σε μέτρα."""
+
+    elaxisto: float
+    megisto: float
+    ypsometriki: float
+
+
+def elegxos_grammwn(grammes: Sequence[float], ypsometriki: float, oria: OriaGrammis) -> list[str]:
+    """Μία πρόταση για κάθε όριο που παραβιάζεται. ``grammes``: μήκος προς κάθε εσωτερική μονάδα, σε μέτρα."""
+    out = []
+    if grammes and max(grammes) > oria.megisto:
+        out.append(f"η ψυκτική γραμμή είναι {max(grammes):.1f} m, πάνω από το όριο {oria.megisto:g} m")
+    if grammes and min(grammes) < oria.elaxisto:
+        out.append(f"η ψυκτική γραμμή είναι {min(grammes):.1f} m, κάτω από το ελάχιστο {oria.elaxisto:g} m")
+    if grammes and ypsometriki > oria.ypsometriki:
+        out.append(f"η υψομετρική διαφορά είναι {ypsometriki:.1f} m, πάνω από το όριο {oria.ypsometriki:g} m")
+    return out
 
 
 def _polygona(g: BaseGeometry) -> list[Polygon]:
@@ -141,6 +176,13 @@ def _lorida(a: tuple[float, float], b: tuple[float, float], n: tuple[float, floa
     return min(xs), min(zs), max(xs), max(zs)
 
 
+def _kleinei(eleythera: BaseGeometry, monada: BaseGeometry, di: Diastaseis) -> bool:
+    """Ο χώρος όπου περνά άνθρωπος (πλάτος ``diadromi``) κόβεται σε κομμάτια ή χάνεται."""
+    misi = di.diadromi / 2 - 0.1 * di.ek
+    meta = _polygona(eleythera.difference(monada).buffer(-misi))
+    return any(sum(m.intersects(q) for m in meta) != 1 for q in _polygona(eleythera.buffer(-misi)))
+
+
 def vres_thesi(
     d: Mapping[str, Any], balc: Sequence[float], eswterikes: Sequence[Orth], di: Diastaseis
 ) -> tuple[Thesi | None, str]:
@@ -158,7 +200,7 @@ def vres_thesi(
     kentra = [((e[0] + e[2]) / 2, (e[1] + e[3]) / 2) for e in eswterikes]
     exwsths = _orth(balc)
     kalyteri: tuple[tuple[float, float, float], Thesi] | None = None
-    se_toixo = xwra = False
+    vathmos = 0  # πόσους ελέγχους πέρασε η καλύτερη απορριφθείσα θέση
     for a, b, n in _akmes(ktirio, di):
         mhkos = abs(b[0] - a[0]) + abs(b[1] - a[1])
         u = ((b[0] - a[0]) / mhkos, (b[1] - a[1]) / mhkos)
@@ -167,7 +209,7 @@ def vres_thesi(
         for s in dict.fromkeys(vimata):
             p = (a[0] + u[0] * s, a[1] + u[1] * s)
             q = (p[0] + u[0] * di.mhkos, p[1] + u[1] * di.mhkos)
-            monada = _lorida(p, q, n, 0.0, di.vathos)
+            monada = _lorida(p, q, n, di.piso, di.piso + di.vathos)
             g = box(*monada)
             # η πλάτη πάνω στον εξώστη, σε τοίχο με δωμάτιο του ακινήτου από πίσω σε όλο το μήκος
             if g.intersection(exwsths).area < g.area / 2:
@@ -175,21 +217,31 @@ def vres_thesi(
             piso = box(*_lorida(p, q, n, -di.paxos_toixou, 0.0)).intersection(domatia)
             if piso.is_empty or LineString([p, q]).intersection(_skia(piso, n, di)).length < di.mhkos - di.ek:
                 continue
-            se_toixo = True
-            zwnh = _lorida(p, q, n, di.vathos, di.vathos + di.zwnh)
-            if any(k.difference(eleythera).area > di.tol for k in (g, box(*zwnh))):
+            zwnh = _lorida(p, q, n, di.piso + di.vathos, di.piso + di.vathos + di.zwnh)
+            p1 = (p[0] - u[0] * di.plai, p[1] - u[1] * di.plai)
+            q1 = (q[0] + u[0] * di.plai, q[1] + u[1] * di.plai)
+            gyro = box(*_lorida(p1, q1, n, 0.0, di.piso + di.vathos + di.zwnh))
+            perase = 1
+            for ok in (
+                g.difference(eleythera).area <= di.tol,
+                gyro.difference(eleythera).area <= di.tol,
+                all(g.intersection(m).area <= di.tol for m in mprosta),
+            ):
+                if not ok:
+                    break
+                perase += 1
+            vathmos = max(vathmos, perase)
+            if perase < len(LOGOI) - 1 or _kleinei(eleythera, g, di):
                 continue
-            xwra = True
-            if any(g.intersection(m).area > di.tol for m in mprosta):
-                continue
-            mesi = ((p[0] + q[0]) / 2, (p[1] + q[1]) / 2)
-            grammi = sum(abs(mesi[0] - k[0]) + abs(mesi[1] - k[1]) for k in kentra)
-            seira = (round(grammi, 3), round(monada[0], 3), round(monada[1], 3))
+            # από τη μέση της πλάτης της μονάδας
+            mesi = ((p[0] + q[0]) / 2 + n[0] * di.piso, (p[1] + q[1]) / 2 + n[1] * di.piso)
+            grammes = tuple(abs(mesi[0] - k[0]) + abs(mesi[1] - k[1]) for k in kentra)
+            seira = (round(sum(grammes), 3), round(monada[0], 3), round(monada[1], 3))
             if kalyteri is None or seira < kalyteri[0]:
-                kalyteri = (seira, Thesi(monada, zwnh, grammi))
+                kalyteri = (seira, Thesi(monada, zwnh, grammes))
     if kalyteri is not None:
         return kalyteri[1], ""
-    return None, LOGOS_ANOIGMA if xwra else LOGOS_XOROS if se_toixo else LOGOS_TOIXOS
+    return None, LOGOI[vathmos]
 
 
 def _skia(piso: BaseGeometry, n: tuple[float, float], di: Diastaseis) -> BaseGeometry:

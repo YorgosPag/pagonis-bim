@@ -13,7 +13,9 @@ from pagonis_bim.meleti import exoterikh_monada as ex
 DI = ex.Diastaseis(
     mhkos=90,
     vathos=30,
-    zwnh=60,
+    piso=15,
+    plai=5,
+    zwnh=30,
     diadromi=70,
     paxos_toixou=60,
     paxos_monwshs=30,
@@ -61,14 +63,14 @@ def _logos(d: dict[str, Any], balc: list[float] | None = None, di: ex.Diastaseis
 def test_plati_ston_toixo_makria_apo_to_sthithaio() -> None:
     d = _spiti()
     t = _thesi(d)
-    assert t.monada[3] == -20 and t.monada[1] == -50  # η πλάτη στην όψη του τοίχου
-    assert t.zwnh == (t.monada[0], -110, t.monada[2], -50)
+    assert t.monada[3] == -35 and t.monada[1] == -65  # 15 από την όψη του τοίχου για την είσοδο του αέρα
+    assert t.zwnh == (t.monada[0], -95, t.monada[2], -65)
     for p in d["parapets"]:
         assert box(*t.monada).union(box(*t.zwnh)).intersection(box(*p)).area == pytest.approx(0)
 
 
 @pytest.mark.parametrize(
-    ("ac", "x0"), [((0, 380, 90, 400), 5), ((250, 380, 340, 400), 250), ((510, 380, 600, 400), 505)]
+    ("ac", "x0"), [((0, 380, 90, 400), 10), ((250, 380, 340, 400), 250), ((510, 380, 600, 400), 500)]
 )
 def test_mikroteri_grammi(ac: tuple[float, ...], x0: float) -> None:
     """Η μονάδα πάει απέναντι από την εσωτερική, όσο το επιτρέπει το κιγκλίδωμα στα άκρα."""
@@ -78,8 +80,9 @@ def test_mikroteri_grammi(ac: tuple[float, ...], x0: float) -> None:
 def test_grammi_metra_oles_tis_eswterikes() -> None:
     ena, dyo = (0.0, 380.0, 90.0, 400.0), (510.0, 380.0, 600.0, 400.0)
     t = _thesi(_spiti(), ac=[ena, dyo])
-    m = ((t.monada[0] + t.monada[2]) / 2, -20.0)
-    assert t.grammi == pytest.approx(sum(abs(m[0] - (k[0] + k[2]) / 2) + abs(m[1] - 390) for k in (ena, dyo)))
+    m = ((t.monada[0] + t.monada[2]) / 2, -35.0)
+    assert t.grammes == pytest.approx([abs(m[0] - (k[0] + k[2]) / 2) + abs(m[1] - 390) for k in (ena, dyo)])
+    assert t.grammi == pytest.approx(sum(t.grammes))
 
 
 def test_xwris_eswterikh_i_thesi_einai_stathero_apotelesma() -> None:
@@ -97,17 +100,17 @@ def test_oxi_mprosta_se_anoigma() -> None:
     """Ο πλαϊνός τοίχος του εξώστη χωρά τη μονάδα, αλλά η μπαλκονόπορτα είναι ακριβώς δίπλα."""
     d = _spiti(
         rooms=[{"p": _o(0, 0, 300, 400)}, {"p": _o(320, -170, 600, 400)}],
-        walls=_toixos((0, -20, 100, 0), (300, -170, 320, 0)),
+        walls=_toixos((0, -20, 105, 0), (300, -170, 320, 0)),
         parapets=[[0, -170, 300, -165]],
-        anoigmata=[{"line": [100, -10, 300, -10]}],
+        anoigmata=[{"line": [105, -10, 300, -10]}],
     )
     balc = [0.0, -170.0, 300.0, -20.0]
     t = _thesi(d, balc, ac=[(500, -100, 590, -80)])
-    assert t.monada[2] == 100  # στον τοίχο δίπλα στην πόρτα, όχι στον πλαϊνό που είναι πιο κοντά
+    assert t.monada[2] <= 105  # στον τοίχο δίπλα στην πόρτα, όχι στον πλαϊνό που είναι πιο κοντά
     d["walls"] = _toixos((300, -170, 320, 0))
     assert _logos(d, balc) == ex.LOGOS_ANOIGMA
     d["anoigmata"] = []
-    assert _thesi(d, balc).monada[2] == 300  # χωρίς πόρτα ο ίδιος τοίχος είναι δεκτός
+    assert _thesi(d, balc).monada[2] == 285  # χωρίς πόρτα ο ίδιος τοίχος είναι δεκτός
 
 
 def test_oxi_se_ktisto_sthithaio() -> None:
@@ -122,36 +125,75 @@ def test_oxi_se_toixo_geitona() -> None:
 
 
 def test_stenos_ekswstis_den_xwra() -> None:
-    # 30 μονάδα + 60 αέρας + 5 κιγκλίδωμα = 95
-    for vathos, xwra in ((95, True), (94, False)):
+    # 15 πίσω + 30 μονάδα + 30 αέρας + 5 κιγκλίδωμα = 80
+    for vathos, xwra in ((80, True), (79, False)):
         balc = [0.0, -20.0 - vathos, 600.0, -20.0]
         d = _spiti(parapets=[[0, balc[1], 600, balc[1] + 5]])
         if xwra:
             _thesi(d, balc)
         else:
-            assert _logos(d, balc) == ex.LOGOS_XOROS
+            assert _logos(d, balc) == ex.LOGOS_APOSTASEIS
+
+
+def test_monada_panw_sto_sthithaio() -> None:
+    """Στηθαίο μέσα στο βάθος της μονάδας: άλλος λόγος από τις αποστάσεις."""
+    for z, logos in ((-60, ex.LOGOS_STHITHAIO), (-70, ex.LOGOS_APOSTASEIS)):
+        assert _logos(_spiti(parapets=[[0, z, 600, z + 5]]), [0.0, z, 600.0, -20.0]) == logos
+
+
+@pytest.mark.parametrize(("pedio", "oriaki"), [("piso", 65), ("plai", 250), ("zwnh", 80)])
+def test_kathe_apostasi_metra(pedio: str, oriaki: float) -> None:
+    """Στο όριο χωρά, ένα εκατοστό πιο πάνω όχι (ελεύθερο βάθος 125, ελεύθερο μήκος 590)."""
+    di = replace(DI, diadromi=1)
+    assert _thesi(_spiti(), di=replace(di, **{pedio: oriaki}))
+    assert _logos(_spiti(), di=replace(di, **{pedio: oriaki + 1})) == ex.LOGOS_APOSTASEIS
+
+
+def test_den_kovei_ti_diavasi() -> None:
+    """Σε στενό εξώστη η μονάδα πάει στην άκρη, ακόμη κι αν η εσωτερική είναι στη μέση."""
+    mesi = [(255.0, 380.0, 345.0, 400.0)]
+    assert _thesi(_spiti(), ac=mesi).monada[0] == 255  # μένουν 80 μπροστά από τη μονάδα
+    stenos = _spiti(parapets=[[0, -130, 600, -125], [0, -130, 5, -20], [595, -130, 600, -20]])
+    m = _thesi(stenos, [0.0, -130.0, 600.0, -20.0], ac=mesi).monada
+    assert m[0] - 5 < DI.diadromi or 595 - m[2] < DI.diadromi
+    # τοίχος μόνο στη μέση: η μόνη θέση κόβει τον εξώστη στα δύο
+    stenos["walls"] = _toixos((255, -20, 345, 0))
+    assert _logos(stenos, [0.0, -130.0, 600.0, -20.0]) == ex.LOGOS_DIAVASH
+
+
+def test_oria_grammis() -> None:
+    oria = ex.OriaGrammis(elaxisto=1.5, megisto=15, ypsometriki=12)
+    assert ex.elegxos_grammwn([1.5, 15.0], 12.0, oria) == []
+    assert ex.elegxos_grammwn([], 20.0, oria) == []
+    for grammes, yps, keimeno in (
+        ([5.0, 15.1], 2.0, "15.1 m, πάνω από το όριο 15 m"),
+        ([1.4, 5.0], 1.0, "1.4 m, κάτω από το ελάχιστο 1.5 m"),
+        ([14.0], 12.1, "12.1 m, πάνω από το όριο 12 m"),
+    ):
+        out = ex.elegxos_grammwn(grammes, yps, oria)
+        assert len(out) == 1 and keimeno in out[0]
 
 
 def test_kigklidwma_se_sxhma_p() -> None:
     """Ένα κιγκλίδωμα που στρίβει έρχεται ως περίγραμμα όλου του εξώστη: δεν τον γεμίζει."""
     t = _thesi(_spiti(parapets=[[0, -150, 600, -20]]))
-    assert t.monada[3] == -20
+    assert t.monada[3] == -35
     assert t.zwnh[1] >= -150 + DI.paxos_sthithaiou and t.monada[2] <= 600 - DI.paxos_sthithaiou
 
 
 def test_monwsi_metakinei_tin_opsi() -> None:
     d = _spiti(etics=[[0, -30, 600, -20]])
-    assert _thesi(d).monada[3] == pytest.approx(-30)
+    assert _thesi(d).monada[3] == pytest.approx(-45)
     # μόνωση που στρίβει στη γωνία: το περίγραμμα σκεπάζει και τον τοίχο και το δωμάτιο
     d["etics"] = [[-10, -30, 600, 80]]
     d["walls"] = _toixos((0, -20, 600, 0), (0, 0, 0.5, 80))
-    assert _thesi(d).monada[3] == pytest.approx(-30)
+    assert _thesi(d).monada[3] == pytest.approx(-45)
 
 
 def test_ekswstis_pou_mpainei_mesa_sto_ktirio() -> None:
     """Το περίγραμμα της πλάκας σκεπάζει και δωμάτιο: η μονάδα δεν μπαίνει ποτέ μέσα."""
     t = _thesi(_spiti(), [0.0, -150.0, 600.0, 200.0])
-    assert t.monada[3] == -20
+    assert t.monada[3] == -35
 
 
 def test_klimaka() -> None:

@@ -8,10 +8,6 @@
   },
   "pigi": "ευθυγράμμιση με το χειροποίητο A-DI-2.03.json (ίδια σημεία τοίχων / δωματίων)· σελίδα σε εκατοστά"
  },
- "ekdosh": {
-  "timi": "01",
-  "pigi": "χωρίς πηγή"
- },
  "ypsos_tomis_m": {
   "timi": 1.1037,
   "pigi": "domatia.anagnosi YPSOS_TOMIS + METATOPISI_TOMIS (ίδια τομή με τη symfiliosi)"
@@ -207,9 +203,6 @@
  "keimena": {
   "timi": {
    "xoris_epiplosi": "χωρίς επίπλωση ακόμη (φάση 1): έπιπλα, ζώνες, διαδρομές και Η/Μ δεν έχουν σχεδιαστεί",
-   "parallagh": "χωρίς επίπλωση ακόμη (φάση 1 · από το IFC)",
-   "syntaxe": "Claude (γεννήτρια από το IFC)",
-   "elegxe": "Γ. Παγώνης — εκκρεμεί",
    "elegxos_etiketa": "Έλεγχος",
    "elegxos_morfi": "{sygkrouseis} συγκρούσεις · {prosoxh} προσοχή",
    "kanones_etiketa": "Κανόνες",

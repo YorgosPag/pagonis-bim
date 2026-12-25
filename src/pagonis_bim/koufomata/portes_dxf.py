@@ -23,6 +23,7 @@ from typing import Any
 
 from ..symfiliosi import PROTYPO_DXF, vres_dxf
 from .apografi import (
+    STROSEIS_DXF,
     KatopsiSymvolon,
     Koufoma,
     SymvoloDwg,
@@ -128,6 +129,7 @@ class Sygkrisi:
     eyrimata: list[Eyrima] = field(default_factory=list)
     portes: int = 0
     toxa: int = 0
+    stroseis: tuple[str, ...] = STROSEIS_DXF
 
     def metrisi(self) -> dict[str, int]:
         c = Counter(e.eidos for e in self.eyrimata)
@@ -357,6 +359,7 @@ def sygkrine(
     protypo: str = PROTYPO_DXF,
     anoxes: Anoxes | None = None,
     nimata: int | None = None,
+    stroseis: tuple[str, ...] = STROSEIS_DXF,
 ) -> Sygkrisi:
     """Όλοι οι όροφοι με DXF. Πρώτα ο έλεγχος της ισχύουσας πηγής: αν αποτύχει, δεν διαβάζεται τίποτα άλλο."""
     ax = anoxes or Anoxes()
@@ -365,13 +368,13 @@ def sygkrine(
         raise ValueError(f"κανένα DXF με το πρότυπο {protypo} στο {dxf_fakelos}")
     elegxe_pigi(arxeia, diavase_isxyon(Path(isxyon)))
     a = apografi(Path(ifc), None, nimata=nimata)
-    sy = Sygkrisi(str(Path(ifc).name), a.ifc_sha256, [], ax)
+    sy = Sygkrisi(str(Path(ifc).name), a.ifc_sha256, [], ax, stroseis=tuple(stroseis))
     for onoma in sorted(a.orofoi):
         if not re.fullmatch(r"-?\d+", onoma.strip()) or int(onoma) not in arxeia:
             continue
         p = arxeia[int(onoma)]
         sy.pigies.append(pigi_dxf(onoma, p))
-        ks = diavase_dxf(p)
+        ks = diavase_dxf(p, stroseis)
         o = a.orofoi[onoma]
         sy.portes += sum(1 for k in o.koufomata if k.klasi == "IfcDoor")
         sy.toxa += sum(1 for t in ks.toxa if ax.r_min <= t.r <= ax.r_max)
@@ -401,6 +404,7 @@ def json_bytes(sy: Sygkrisi) -> bytes:
         "ifc_sha256": sy.ifc_sha256,
         "pigies_dxf": [asdict(p) for p in sy.pigies],
         "anoxes": asdict(sy.anoxes),
+        "stroseis_dxf": list(sy.stroseis),
         "portes_ifc": sy.portes,
         "toxa_dxf": sy.toxa,
         "metrisi": sy.metrisi(),
@@ -419,6 +423,7 @@ def md_bytes(sy: Sygkrisi) -> bytes:
         f"- IFC: `{sy.ifc}` · sha256 `{sy.ifc_sha256}`",
         f"- IfcDoor: {sy.portes} · τόξα πορτών στο DXF: {sy.toxa}",
         "- Ανοχές (m): " + ", ".join(f"{k} {v}" for k, v in asdict(sy.anoxes).items()),
+        "- Στρώσεις DXF (αρχή ονόματος): " + ", ".join(sy.stroseis),
         "- Τίποτα δεν διορθώθηκε· οι πόρτες χωρίς τόξο δεν σβήνονται χωρίς απόφαση του ιδιοκτήτη.",
         "",
         "## Πηγή σχεδίων (δηλωμένη ως ισχύουσα)",

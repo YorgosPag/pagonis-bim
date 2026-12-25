@@ -9,6 +9,7 @@ from typing import Any
 
 import ifcopenshell
 
+from ..koufomata.apografi import STROSEIS_DXF
 from ..koufomata.portes_dxf import ARXEIO_CSV, ARXEIO_JSON, ARXEIO_MD, Anoxes, grapse, sygkrine
 from ..symfiliosi import PROTYPO_DXF
 
@@ -37,6 +38,11 @@ def parser(sub: Any) -> argparse.ArgumentParser:
     p.add_argument("--anoxi-thesis", type=float, default=a.thesi, help=f"m για «άλλη θέση» ({a.thesi})")
     p.add_argument("--r-min", type=float, default=a.r_min, help=f"ελάχιστη ακτίνα τόξου ({a.r_min})")
     p.add_argument("--r-max", type=float, default=a.r_max, help=f"μέγιστη ακτίνα τόξου ({a.r_max})")
+    p.add_argument(
+        "--stroseis",
+        default=",".join(STROSEIS_DXF),
+        help=f"στρώσεις των τόξων (αρχή ονόματος, χωρισμένες με κόμμα)· προεπιλογή {','.join(STROSEIS_DXF)}",
+    )
     p.add_argument("--force", action="store_true", help="αντικατάσταση υπάρχουσας εξόδου")
     return p
 
@@ -59,7 +65,10 @@ def trexe(a: argparse.Namespace) -> int:
         yparxoun = [fakelos / n for n in (ARXEIO_CSV, ARXEIO_MD, ARXEIO_JSON) if (fakelos / n).exists()]
         if yparxoun and not a.force:
             raise ValueError(f"υπάρχει ήδη {yparxoun[0]} (--force για αντικατάσταση)")
-        sy = sygkrine(ifc, Path(a.dxf), Path(a.isxyon), protypo=a.dxf_protypo, anoxes=anoxes)
+        stroseis = tuple(x.strip() for x in a.stroseis.split(",") if x.strip())
+        if not stroseis:
+            raise ValueError("κενό --stroseis")
+        sy = sygkrine(ifc, Path(a.dxf), Path(a.isxyon), protypo=a.dxf_protypo, anoxes=anoxes, stroseis=stroseis)
         grapse(sy, fakelos)
     except (OSError, ValueError, RuntimeError, ifcopenshell.Error) as e:
         print(f"✗ {ONOMA}: {e}", file=sys.stderr)

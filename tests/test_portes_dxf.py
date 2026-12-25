@@ -94,6 +94,15 @@ def test_anoxes_einai_parametroi(tmp_path: Path) -> None:
     assert (m[pd.E_PLATOS], m[pd.E_ALLI_THESI], m[pd.E_LEIPEI], m[pd.E_PERISSEYEI]) == (0, 0, 2, 2)
 
 
+def test_stroseis_einai_parametros(tmp_path: Path) -> None:
+    """Εξαγωγή με στρώσεις από το χρώμα: με άλλες στρώσεις δεν διαβάζεται κανένα τόξο, όλες οι πόρτες «περισσεύουν»."""
+    ifc, dx, isxyon = _ergo(tmp_path)
+    sy = pd.sygkrine(ifc, dx, isxyon, protypo=PROTYPO, stroseis=("COLOR_41",))
+    assert (sy.toxa, sy.metrisi()[pd.E_PERISSEYEI], sy.stroseis) == (0, 5, ("COLOR_41",))
+    sy = pd.sygkrine(ifc, dx, isxyon, protypo=PROTYPO, stroseis=("a-door",))
+    assert sy.toxa == 5 and json.loads(pd.json_bytes(sy))["stroseis_dxf"] == ["a-door"]
+
+
 def test_stasi_se_allo_sxedio(tmp_path: Path) -> None:
     ifc, dx, isxyon = _ergo(tmp_path)
     isxyon.write_text(f"{'0' * 64}  F1.dxf\n", encoding="utf-8")

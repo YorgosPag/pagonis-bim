@@ -200,6 +200,17 @@ def _metrisi(
     return u, w, pigi
 
 
+def _platoi_odigou(pu: np.ndarray[Any, Any], kentro: float) -> list[float]:
+    """Πλάτη (μ.) των οδηγών ενός στοιχείου ΟΔΗΓΟΣ, από τις προβολές των κορυφών του στο πλάτος του ρολού.
+
+    Ένας πλευρικός οδηγός μένει στη μία πλευρά του κέντρου της κουρτίνας. Στοιχείο με κορυφές και στις δύο πλευρές
+    περιέχει και τους δύο οδηγούς: μετριέται κάθε πλευρά χωριστά, όχι όλο το πλάτος του ρολού. Αν κάποια πλευρά δεν
+    έχει πλάτος, δεν είναι ζεύγος οδηγών και δεν μετριέται τίποτα."""
+    plevres = [x for x in (pu[pu < kentro], pu[pu >= kentro]) if x.size]
+    platoi = [float(np.ptp(x)) for x in plevres]
+    return platoi if min(platoi) > _ANOXI else []
+
+
 def _fyllo(e: Any, v: np.ndarray[Any, Any], u: np.ndarray[Any, Any], w: np.ndarray[Any, Any]) -> _Fyllo:
     pu, pw, z = v[:, :2] @ u, v[:, :2] @ w, v[:, 2]
     return _Fyllo(
@@ -236,8 +247,50 @@ def _lista(f: Any, onoma: str, times: list[float], tp: str) -> Any:
     )
 
 
+def _korifes_trigonon(e: Any, k: float) -> np.ndarray[Any, Any] | None:
+    """Κορυφές (μ., κόσμος) στοιχείου που το Body του είναι μόνο ``IfcTriangulatedFaceSet``· αλλιώς None.
+
+    Τα σημεία είναι ήδη στο αρχείο: ίδιο αποτέλεσμα με τον πυρήνα γεωμετρίας, που σε πυκνά πλέγματα αργεί λεπτά."""
+    rep = getattr(e, "Representation", None)
+    body = [x for x in getattr(rep, "Representations", None) or [] if x.RepresentationIdentifier == "Body"]
+    if len(body) != 1 or not body[0].Items or getattr(e, "HasOpenings", None):
+        return None
+    vs: list[np.ndarray[Any, Any]] = []
+    for it in body[0].Items:
+        if not it.is_a("IfcTriangulatedFaceSet") or getattr(it, "PnIndex", None):
+            return None
+        v = np.asarray(it.Coordinates.CoordList, dtype=np.float64).reshape(-1, 3)
+        vs.append(v[np.unique(np.asarray(it.CoordIndex, dtype=np.int64)) - 1])
+    M = np.asarray(upl.get_local_placement(e.ObjectPlacement), dtype=np.float64)
+    ap: np.ndarray[Any, Any] = (np.vstack(vs) @ M[:3, :3].T + M[:3, 3]) * k
+    return ap
+
+
+def _korifes_koufomatos(goneas: Any, rolo: Any, korifes: Any) -> tuple[np.ndarray[Any, Any] | None, str]:
+    """(κορυφές, πηγή) του κουφώματος: δική του γεωμετρία, αλλιώς των μερών του (IfcRelAggregates).
+
+    Στο IFC η γεωμετρία ενός συναρμολογημένου κουφώματος επιτρέπεται να ανήκει μόνο στα μέρη του. Τα σκίαστρα
+    (το ίδιο το ρολό, άλλο ρολό στο ίδιο κούφωμα) δεν μετρούν: δεν ορίζουν το άνοιγμα."""
+    if goneas is None:
+        return None, ""
+    v = korifes(goneas)
+    if v is not None:
+        return v, f"κούφωμα {goneas.GlobalId}"
+    vs: list[np.ndarray[Any, Any]] = []
+    seira = list(uel.get_parts(goneas) or [])
+    while seira:
+        m = seira.pop()
+        if m == rolo or m.is_a("IfcShadingDevice"):
+            continue
+        vm = korifes(m)
+        if vm is not None:
+            vs.append(vm)
+        seira.extend(uel.get_parts(m) or [])
+    return (np.vstack(vs), f"μέρη κουφώματος {goneas.GlobalId}") if vs else (None, "")
+
+
 def _anoigma(
-    goneas: Any, korifes: Any, odigoi: list[Any], anoxi: float
+    goneas: Any, koufoma: tuple[np.ndarray[Any, Any] | None, str], korifes: Any, odigoi: list[Any], anoxi: float
 ) -> tuple[float | None, str, list[str], dict[str, float]]:
     """Κάτω άκρο του ανοίγματος (μ.): (z, πηγή, ευρήματα, όλες οι πηγές). Οπή → κούφωμα· οι οδηγοί μόνο έλεγχος."""
     piges: dict[str, float] = {}
@@ -245,9 +298,9 @@ def _anoigma(
         v = korifes(rel.RelatingOpeningElement)
         if v is not None:
             piges.setdefault(f"οπή {rel.RelatingOpeningElement.GlobalId}", float(v[:, 2].min()))
-    v = korifes(goneas) if goneas is not None else None
-    if v is not None:
-        piges[f"κούφωμα {goneas.GlobalId}"] = float(v[:, 2].min())
+    vg, pigi_g = koufoma
+    if vg is not None:
+        piges[pigi_g] = float(vg[:, 2].min())
     vo = [korifes(o) for o in odigoi]
     vo_ok = [x for x in vo if x is not None]
     elegxos = {"οδηγοί": float(min(x[:, 2].min() for x in vo_ok))} if vo_ok else {}
@@ -326,7 +379,8 @@ def efarmose(eisodos: Path, exodos: Path, r: Rythmiseis | None = None, *, antika
 
     def korifes(e: Any) -> np.ndarray[Any, Any] | None:
         if e.id() not in kor:
-            kor[e.id()] = korifes_stoixeiou(rythm, e)
+            v = _korifes_trigonon(e, k)
+            kor[e.id()] = korifes_stoixeiou(rythm, e) if v is None else v
         return kor[e.id()]
 
     ctx = _plaisio(f)
@@ -375,16 +429,17 @@ def efarmose(eisodos: Path, exodos: Path, r: Rythmiseis | None = None, *, antika
         vs_ok = [v for v in vs if v is not None]
         z_grammi = float(vk[:, 2].min())
         goneas = uel.get_aggregate(rolo)
-        z0, pigi_z0, evrimata, piges_z0 = _anoigma(goneas, korifes, odigoi, r.anoxi_anoigmatos)
+        koufoma = _korifes_koufomatos(goneas, rolo, korifes)
+        z0, pigi_z0, evrimata, piges_z0 = _anoigma(goneas, koufoma, korifes, odigoi, r.anoxi_anoigmatos)
         if z0 is None:
-            para("χωρίς οπή ή γεωμετρία κουφώματος-γονέα: άγνωστο το κάτω άκρο του ανοίγματος")
+            para("χωρίς οπή ή γεωμετρία κουφώματος-γονέα (ούτε στα μέρη του): άγνωστο το κάτω άκρο του ανοίγματος")
             continue
         H = z_grammi - z0
         if H <= _ANOXI:
             para(f"το κάτω άκρο του ανοίγματος ({pigi_z0}) δεν είναι κάτω από τη γραμμή τυλίγματος")
             continue
 
-        vg = korifes(goneas) if goneas is not None else None
+        vg = koufoma[0]
         u, w, pigi_vathous = _metrisi(vs_ok, None if vg is None else vg[:, :2].mean(0), r.antistrofi_vathous)
         fl = sorted((_fyllo(e, v, u, w) for e, v in zip(fylla_e, vs_ok, strict=True)), key=lambda x: x.z)
         termatiko_m, proto_m, typika_m = fl[0], fl[-1], fl[1:-1]
@@ -428,13 +483,17 @@ def efarmose(eisodos: Path, exodos: Path, r: Rythmiseis | None = None, *, antika
             _diamesos(bimata) if bimata else par["SlatHeight"],
             "μέτρηση (διάμεσος διαφοράς κάτω ακμών)" if bimata else "χωρίς πηγή (ένα τυπικό: βήμα = ύψος)",
         )
-        platoi_od = [float(np.ptp(v[:, :2] @ u)) for v in (korifes(o) for o in odigoi) if v is not None]
+        pu_kourtinas = np.concatenate([v[:, :2] @ u for v in vs_ok])
+        kentro_u = float((pu_kourtinas.min() + pu_kourtinas.max()) / 2)
+        platoi_od = [
+            x for v in (korifes(o) for o in odigoi) if v is not None for x in _platoi_odigou(v[:, :2] @ u, kentro_u)
+        ]
         if r.guide_width is not None:
             par["GuideWidth"], pig["GuideWidth"] = float(r.guide_width), "ρυθμίσεις"
         elif platoi_od:
             par["GuideWidth"], pig["GuideWidth"] = _diamesos(platoi_od), "μέτρηση οδηγών (διάμεσος)"
         else:
-            par["GuideWidth"], pig["GuideWidth"] = r.guide_width_xoris_odigo, f"{r.pigi} (χωρίς μέρη ΟΔΗΓΟΣ)"
+            par["GuideWidth"], pig["GuideWidth"] = r.guide_width_xoris_odigo, f"{r.pigi} (χωρίς μετρήσιμα μέρη ΟΔΗΓΟΣ)"
         pig["DepthDirection"] = pigi_vathous
         par = {kk: round(v, 6) for kk, v in par.items()}
         p, hS, hF, hB = par["SlatPitch"], par["SlatHeight"], par["FirstSlatHeight"], par["BottomBarHeight"]

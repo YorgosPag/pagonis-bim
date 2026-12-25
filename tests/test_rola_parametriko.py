@@ -18,8 +18,9 @@ import ifcopenshell.util.placement as upl
 import numpy as np
 import pytest
 
+from pagonis_bim.rola_arthrosi.rola import korifes_stoixeiou
 from pagonis_bim.rola_parametriko import Rythmiseis, arxeio_anaforas, efarmose, fortose_rythmiseis, plithos_typikon
-from pagonis_bim.rola_parametriko.parametriko import PSET
+from pagonis_bim.rola_parametriko.parametriko import PSET, _korifes_trigonon, _platoi_odigou
 
 P, HF, HB, HS, T = 0.055, 0.04, 0.07, 0.05, 0.012  # βήμα, πρώτο, τερματικό, τυπικό, πάχος (μέτρα)
 
@@ -230,6 +231,87 @@ def test_xoris_anoigma_paraleipetai(tmp_path: Path) -> None:
     _, a = _trexe(tmp_path, kt)
     assert a["synopsi"]["rola"] == 0
     assert "κάτω άκρο" in a["paraleipseis"][0]["logos"]
+
+
+def test_kato_akro_apo_ta_meri_tou_koufomatos(tmp_path: Path) -> None:
+    """Κούφωμα χωρίς δική του γεωμετρία: μετρούν τα μέρη του (και τα εγγόνια), όχι άλλο σκίαστρο."""
+    kt = _Ktirio()
+    a1 = kt.rolo(0.0, 1.2, koufoma_z=None)
+    fyllo = ifcopenshell.api.run("root.create_entity", kt.f, ifc_class="IfcElementAssembly", name="Φ")
+    telaro = kt.kouti("IfcMember", "ΤΕΛΑΡΟ", 0.0, 0.0, 1.0, 2.4, dy=0.06, y=0.1)
+    pixaki = kt.kouti("IfcMember", "ΠΗΧΑΚΙ", 0.0, 0.3, 1.0, 0.05, dy=0.06, y=0.1)
+    skiastro = kt.kouti("IfcShadingDevice", "ΑΛΛΟ", 0.0, -0.5, 1.0, 0.1)
+    ifcopenshell.api.run("aggregate.assign_object", kt.f, products=[telaro], relating_object=fyllo)
+    ifcopenshell.api.run(
+        "aggregate.assign_object", kt.f, products=[fyllo, pixaki, skiastro], relating_object=a1["goneas"]
+    )
+    _, a = _trexe(tmp_path, kt)
+    assert a["synopsi"]["paraleipsi"] == 0
+    r = a["rola"][0]
+    assert r["kato_anoigmatos"] == {"z_m": 0.0, "pigi": f"μέρη κουφώματος {a1['goneas'].GlobalId}"}
+    assert r["H_m"] == pytest.approx(2.2)
+
+
+def test_korifes_trigonon_idies_me_ton_pyrina() -> None:
+    kt = _Ktirio()
+    e = kt.kouti("IfcMember", "Μ", 0.0, 0.0, 1.0, 1.0)
+    s = ifcopenshell.geom.settings()
+    s.set("use-world-coords", True)
+    assert _korifes_trigonon(e, 0.001) is None  # εξώθηση: μένει στον πυρήνα
+    simeia = [[0.0, 0.0, 0.0], [900.0, 0.0, 0.0], [0.0, 40.0, 0.0], [0.0, 0.0, 700.0], [9e9, 9e9, 9e9]]
+    e.Representation.Representations[0].Items = [
+        kt.f.create_entity(
+            "IfcTriangulatedFaceSet",
+            Coordinates=kt.f.create_entity("IfcCartesianPointList3D", CoordList=simeia),  # το τελευταίο αχρησιμοποίητο
+            Closed=True,
+            CoordIndex=[[1, 3, 2], [1, 2, 4], [2, 3, 4], [3, 1, 4]],
+        )
+    ]
+    e.Representation.Representations[0].RepresentationType = "Tessellation"
+    c, n = np.cos(0.4), np.sin(0.4)
+    m = np.array([[c, -n, 0, 3.0], [n, c, 0, -2.0], [0, 0, 1, 1.5], [0, 0, 0, 1]])
+    ifcopenshell.api.run("geometry.edit_object_placement", kt.f, product=e, matrix=m)
+    a, b = _korifes_trigonon(e, 0.001), korifes_stoixeiou(s, e)
+    assert a is not None and b is not None
+    assert np.allclose(np.sort(np.unique(a.round(7), axis=0), 0), np.sort(np.unique(b.round(7), axis=0), 0), atol=1e-6)
+
+
+@pytest.mark.parametrize("gonia", [0.0, 0.7])
+def test_dyo_odigoi_se_ena_stoixeio(tmp_path: Path, gonia: float) -> None:
+    """Ένα στοιχείο ΟΔΗΓΟΣ με τους δύο οδηγούς: το GuideWidth είναι του ενός οδηγού, όχι όλο το πλάτος του ρολού."""
+    kt = _Ktirio()
+    kt.rolo(0.0, 1.2)
+    o1, o2 = sorted((e for e in kt.f.by_type("IfcShadingDevice") if e.ObjectType == "ΟΔΗΓΟΣ"), key=lambda e: e.Name)
+    simeia = [[x0 + dx, y, z] for x0 in (0.0, 970.0) for dx in (0.0, 30.0) for y in (0.0, 20.0) for z in (0.0, 2200.0)]
+    edres = [[1, 2, 4, 3], [5, 7, 8, 6], [1, 5, 6, 2], [3, 4, 8, 7], [1, 3, 7, 5], [2, 6, 8, 4]]
+    rep = o1.Representation.Representations[0]
+    rep.Items = [
+        kt.f.create_entity(
+            "IfcTriangulatedFaceSet",
+            Coordinates=kt.f.create_entity("IfcCartesianPointList3D", CoordList=simeia),
+            Closed=True,
+            CoordIndex=[[d + i for i in t] for d in (0, 8) for a, b, c, e in edres for t in ((a, b, c), (a, c, e))],
+        )
+    ]
+    rep.RepresentationType = "Tessellation"
+    ifcopenshell.api.run("root.remove_product", kt.f, product=o2)
+    c, n = np.cos(gonia), np.sin(gonia)
+    strofi = np.array([[c, -n, 0, 0], [n, c, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1]])
+    theseis = {e: upl.get_local_placement(e.ObjectPlacement) for e in kt.f.by_type("IfcElement") if e.ObjectPlacement}
+    for e, m in theseis.items():
+        m = np.array(m)
+        m[:3, 3] *= 0.001
+        ifcopenshell.api.run("geometry.edit_object_placement", kt.f, product=e, matrix=strofi @ m)
+    _, a = _trexe(tmp_path, kt)
+    r = a["rola"][0]
+    assert r["parametroi_m"]["GuideWidth"] == pytest.approx(0.03, abs=1e-6)
+    assert r["piges"]["GuideWidth"].startswith("μέτρηση")
+
+
+def test_platoi_odigou() -> None:
+    assert _platoi_odigou(np.array([0.0, 0.03]), 0.5) == pytest.approx([0.03])  # χωριστός οδηγός
+    assert _platoi_odigou(np.array([0.0, 0.03, 0.96, 1.0]), 0.5) == pytest.approx([0.03, 0.04])
+    assert _platoi_odigou(np.array([0.0, 1.0]), 0.5) == []  # ενιαίο κομμάτι σε όλο το πλάτος: όχι ζεύγος οδηγών
 
 
 def test_poly_xamilo_anoigma(tmp_path: Path) -> None:

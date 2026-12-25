@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from ..glb_arthroseis import efarmose
-from ..glb_arthroseis.arthroseis import FYLLO, KLIRONOMIA
+from ..glb_arthroseis.arthroseis import FYLLO, KLIRONOMIA, ROLOS_KOMVOU
 
 ONOMA = "glb-arthroseis"
 PERIGRAFI = "operationType / plaisio / arth (PAGONIS_Arthrosi) / fora στα features των GLB, από το IFC (ΚΙΝ-01-Α, #338)"
@@ -31,13 +31,25 @@ def parser(sub: Any) -> argparse.ArgumentParser:
         default=list(KLIRONOMIA),
         help=f"κλάσεις προγόνου από τις οποίες κληρονομείται το arth (#428· προεπιλογή {' '.join(KLIRONOMIA)})",
     )
+    g.add_argument(
+        "--rolos-komvou",
+        nargs="*",
+        default=list(ROLOS_KOMVOU),
+        help=f"ObjectType (USERDEFINED) του κόμβου από τον οποίο κληρονομείται το arth "
+        f"(#439· προεπιλογή {' '.join(ROLOS_KOMVOU)})",
+    )
     return g
 
 
 def trexe(a: argparse.Namespace) -> int:
     try:
         ap = efarmose(
-            Path(a.eisodos), Path(a.ifc), Path(a.exodos), fyllo=a.fyllo, klironomia=tuple(a.klironomia)
+            Path(a.eisodos),
+            Path(a.ifc),
+            Path(a.exodos),
+            fyllo=a.fyllo,
+            klironomia=tuple(a.klironomia),
+            rolos_komvou=tuple(a.rolos_komvou),
         ).anafora
     except (OSError, ValueError, re.error) as e:
         print(f"✗ glb-arthroseis: {e}", file=sys.stderr)

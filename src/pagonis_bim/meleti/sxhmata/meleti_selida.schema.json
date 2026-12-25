@@ -95,7 +95,7 @@
    "items": {
     "type": "object",
     "required": ["n", "fr"],
-    "properties": {"n": {"type": "string"}, "fr": {"type": "array", "items": {"$ref": "#/$defs/pt"}, "minItems": 2, "maxItems": 2}}
+    "properties": {"n": {"type": "string"}, "fr": {"type": "array", "items": {"$ref": "#/$defs/pt"}, "minItems": 2, "maxItems": 2}, "phi": {"type": "number", "minimum": 0, "exclusiveMaximum": 180}}
    }
   },
   "symvola": {

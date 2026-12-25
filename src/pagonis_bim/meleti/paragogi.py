@@ -27,19 +27,24 @@ import json
 import math
 import re
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from importlib import resources
 from pathlib import Path
 from typing import Any
 
 import ifcopenshell.util.element as uel
+import ifcopenshell.util.placement as upl
 from jsonschema import Draft202012Validator
 from shapely.geometry import MultiPoint, Point, Polygon, box
 from shapely.ops import unary_union
 
 from ..domatia.anagnosi import KLASEIS_TOIXON, Orofos, _orofos_tou, monades_koufomaton, orofoi_ifc
+from ..entoles_koina import bcf
 from ..plegma import plegmata
 from ..symfiliosi.geometria import Plegma, apotyposa, enosi, kommatia, orthogonio, tomi
+from . import themata as thm
+from .prothema import typos_onomatos
+from .xwroi import Xwroi, polygono
 
 ARXEIO_PARAMETRON = "parametroi_meletis.json"
 ARXEIO_ANAFORAS = "anafora_meletis.json"
@@ -47,6 +52,18 @@ ARXEIO_BCF = "elegxoi_epiplosis.bcf"
 SXHMA_SELIDAS = "meleti_selida.schema.json"
 TYPOS_PORTAS = "ΑΝΟΙΓΟΜΕΝΗ"  # όπως στη χειροποίητη A-DI-2.03 (χωρίς τόνο: η σελίδα / ο elegxoi ελέγχουν πρόθεμα)
 TYPOS_PARATHYROU = "ΠΑΡΑΘΥΡΟ"
+PSET_EPIPLOU = "Pagonis_Epiplo"  # #448: ιδιότητες επίπλου στο IFC (έλεγχος: ids/EPIPLA.ids)
+PSET_MELETIS_AKINITOU = "Pagonis_MeletiAkinitou"  # #467: στοιχεία μελέτης στο IfcSpace του ακινήτου (ids/MELETI.ids)
+PSET_MELETIS_ERGOU = "Pagonis_MeletiErgou"  # #467: στοιχεία μελέτης στο IfcProject
+# (Pset, ιδιότητα) → κλειδί· ό,τι λείπει μένει κενό με γραμμή στο res, ποτέ σταθερά στον κώδικα
+STOIXEIA_MELETIS = (
+    (PSET_MELETIS_AKINITOU, "Parallagh", "parallagh"),
+    (PSET_MELETIS_AKINITOU, "Apofaseis", "apofaseis"),
+    (PSET_MELETIS_AKINITOU, "Ekdosi", "ekdosi"),
+    (PSET_MELETIS_AKINITOU, "ElegxeEnekrine", "elegxe"),
+    (PSET_MELETIS_ERGOU, "Meletitis", "meletitis"),
+    (PSET_MELETIS_ERGOU, "Protypa", "protypa"),
+)
 EKTOS_SXEDIOU = -100000.0  # οικοδομική γραμμή που δεν υπάρχει στο IFC: εκτός σχεδίου
 PINAKES_EPIPLOSIS = (
     "epipla",
@@ -79,6 +96,28 @@ def parametroi(allages: Mapping[str, Any] | None = None) -> dict[str, Any]:
             raise ValueError(f"άγνωστη παράμετρος μελέτης: {k}")
         timi[k] = v["timi"] if isinstance(v, dict) and "timi" in v else v
     return timi
+
+
+def grammi_elegxou(d: dict[str, Any], kim: Mapping[str, Any], ekdosh_kanonon: str) -> list[str]:
+    """Η γραμμή «Έλεγχος» των ``fields``, από τα πλήθη του ``summary`` (παράγωγο: δεν γράφεται στο IFC, #447).
+
+    Ετικέτες και μορφή από τα ``keimena`` (ΠΑΡ-01)· αν η γραμμή υπάρχει ήδη, αντικαθίσταται (μία, όχι δύο).
+    """
+    s = d.get("summary") or {}
+    grammi = [
+        str(kim["elegxos_etiketa"]),
+        str(kim["elegxos_morfi"]).format(sygkrouseis=int(s.get("SYGKROUSEIS", 0)), prosoxh=int(s.get("PROSOXH", 0))),
+        str(kim["kanones_etiketa"]),
+        ekdosh_kanonon,
+    ]
+    fields = d.setdefault("fields", [])
+    for i, f in enumerate(fields):
+        if f and f[0] == grammi[0]:
+            fields[i] = grammi
+            break
+    else:
+        fields.append(grammi)
+    return grammi
 
 
 def elegxos_symvolaiou(d: Mapping[str, Any], anoxi_L_cm: float = 10.0) -> list[str]:
@@ -136,6 +175,7 @@ class Montelo:
     kagkela: list[Stoixeio]
     koufomata: list[tuple[Any, list[Stoixeio]]]
     f: Any = None  # κρατά ζωντανό το αρχείο όσο ζουν οι οντότητές του
+    epipla: list[Stoixeio] = field(default_factory=list)  # IfcFurniture (#448)
 
 
 def _ylika(e: Any) -> list[str]:
@@ -144,6 +184,43 @@ def _ylika(e: Any) -> list[str]:
 
 def _exei(keimeno: str, motiva: Iterable[str]) -> bool:
     return any(m and m in keimeno for m in motiva)
+
+
+# IfcDoorTypeOperationEnum (IFC 4.3) → (πλήθος φύλλων, μεντεσές): "L" / "R" όπως φαίνεται κοιτώντας προς τον +Y
+# της πόρτας (προς τα εκεί ανοίγει)· "" = δίφυλλη, μεντεσέδες στα δύο άκρα. Ό,τι λείπει εδώ ⇒ σημερινός κανόνας.
+FORES_PORTAS: dict[str, tuple[int, str]] = {
+    "SINGLE_SWING_LEFT": (1, "L"),
+    "SINGLE_SWING_RIGHT": (1, "R"),
+    "DOUBLE_SWING_LEFT": (1, "L"),
+    "DOUBLE_SWING_RIGHT": (1, "R"),
+    "DOUBLE_DOOR_SINGLE_SWING": (2, ""),
+    "DOUBLE_DOOR_DOUBLE_SWING": (2, ""),
+}
+
+
+@dataclass
+class Fora:
+    """Η φορά μιας πόρτας από το IFC: ``operation`` (από τον IfcDoorType, αλλιώς από το IfcDoor) και οι άξονες
+    X, Y της τοποθέτησής της στην κάτοψη (κόσμος). ``None`` στον άξονα = χωρίς τοποθέτηση."""
+
+    operation: str | None
+    x: tuple[float, float] | None
+    y: tuple[float, float] | None
+
+
+def fora_portas(e: Any) -> Fora:
+    """Διαβάζει ``OperationType`` και ``ObjectPlacement``· δεν αλλάζει το αρχείο."""
+    op = None
+    typos = uel.get_type(e)
+    for pigi in (typos, e):
+        t = getattr(pigi, "OperationType", None) if pigi is not None else None
+        if t and t not in ("NOTDEFINED", "USERDEFINED"):
+            op = str(t)
+            break
+    if getattr(e, "ObjectPlacement", None) is None:
+        return Fora(op, None, None)
+    m = upl.get_local_placement(e.ObjectPlacement)
+    return Fora(op, (float(m[0, 0]), float(m[1, 0])), (float(m[0, 1]), float(m[1, 1])))
 
 
 def _kodikos_akinitou(e: Any) -> str | None:
@@ -155,6 +232,40 @@ def _kodikos_akinitou(e: Any) -> str | None:
     return None
 
 
+def stoixeia_meletis(akinito: Any, f: Any) -> tuple[dict[str, str], list[str]]:
+    """Στοιχεία μελέτης από το IFC (#467): ``Pagonis_MeletiAkinitou`` στο IfcSpace του ακινήτου,
+    ``Pagonis_MeletiErgou`` στο IfcProject. Επιστρέφει (τιμές, ελλείψεις)· ό,τι λείπει = κενό + έλλειψη."""
+    project = next(iter(f.by_type("IfcProject")), None) if f is not None else None
+    pigi = {PSET_MELETIS_AKINITOU: akinito, PSET_MELETIS_ERGOU: project}
+    times: dict[str, str] = {}
+    elleipsi: list[str] = []
+    for pset, idiotita, kleidi in STOIXEIA_MELETIS:
+        e = pigi[pset]
+        timi = (uel.get_pset(e, pset, idiotita) if e is not None else None) or ""
+        times[kleidi] = str(timi).strip()
+        if not times[kleidi]:
+            foreas = "IfcSpace του ακινήτου" if pset == PSET_MELETIS_AKINITOU else "IfcProject"
+            elleipsi.append(f"στοιχεία μελέτης: λείπει {pset}.{idiotita} ({foreas})")
+    return times, elleipsi
+
+
+def _meri_kagkelon(f: Any) -> list[Any]:
+    """Τα στοιχεία με το σχήμα κάθε κιγκλιδώματος: το IfcRailing αν έχει γεωμετρία· αλλιώς τα μέρη του (aggregate,
+    σε βάθος). IfcRailing που είναι μέρος άλλου IfcRailing μετρά μόνο μέσω του γονέα (όχι διπλομέτρηση)."""
+    ap: list[Any] = []
+    eida: set[int] = set()
+    for e in f.by_type("IfcRailing"):
+        goneas = uel.get_aggregate(e)
+        if goneas is not None and goneas.is_a("IfcRailing"):
+            continue
+        meri = [e] if e.Representation is not None else sorted(uel.get_decomposition(e), key=lambda x: x.id())
+        for m in meri:
+            if m.Representation is not None and m.id() not in eida:
+                eida.add(m.id())
+                ap.append(m)
+    return ap
+
+
 def diavase(f: Any, par: Mapping[str, Any], *, nimata: int | None = None) -> Montelo:
     """Ό,τι χρειάζεται η γεννήτρια, σε μέτρα κόσμου. Δεν αλλάζει το αρχείο."""
     on = par["onomata"]
@@ -163,10 +274,11 @@ def diavase(f: Any, par: Mapping[str, Any], *, nimata: int | None = None) -> Mon
     etics = [e for e in f.by_type("IfcCovering") if any(_exei(y, on["etics_ylika"]) for y in _ylika(e))]
     dokoi = list(f.by_type("IfcBeam"))
     plakes = [e for e in f.by_type("IfcSlab") if _exei(str(e.Name or ""), on["exostis"])]
-    kagkela = list(f.by_type("IfcRailing"))
+    kagkela = _meri_kagkelon(f)
     monades = monades_koufomaton(f)
     mere = [m for _, ms in monades for m in ms]
-    pl = plegmata(f, xoroi + toixoi + etics + dokoi + plakes + kagkela + mere, nimata=nimata)
+    epipla = list(f.by_type("IfcFurniture"))
+    pl = plegmata(f, xoroi + toixoi + etics + dokoi + plakes + kagkela + mere + epipla, nimata=nimata)
 
     def st(es: list[Any]) -> list[Stoixeio]:
         ap = []
@@ -204,6 +316,7 @@ def diavase(f: Any, par: Mapping[str, Any], *, nimata: int | None = None) -> Mon
         st(kagkela),
         [(e, s) for e, s in koufomata if s],
         f,
+        st(epipla),
     )
 
 
@@ -315,6 +428,12 @@ def _grammi_axona(q: Any) -> tuple[tuple[float, float], tuple[float, float]]:
     return (p0, p1) if (p0[0], p0[1]) <= (p1[0], p1[1]) else (p1, p0)
 
 
+def _monadiaio(line: list[float]) -> tuple[float, float]:
+    x0, z0, x1, z1 = line
+    mikos = math.hypot(x1 - x0, z1 - z0) or 1.0
+    return (x1 - x0) / mikos, (z1 - z0) / mikos
+
+
 def _r1(v: float) -> float:
     return round(float(v), 1)
 
@@ -326,11 +445,18 @@ def _emvado_simeiou(x: float, z: float, rooms: list[dict[str, Any]]) -> float:
 
 
 def _fylla_portas(
-    line: list[float], rooms: list[dict[str, Any]], diplo: bool, por: Mapping[str, Any]
+    line: list[float],
+    rooms: list[dict[str, Any]],
+    diplo: bool,
+    por: Mapping[str, Any],
+    fora: Fora | None = None,
 ) -> list[dict[str, Any]]:
     """Τα φύλλα μιας ανοιγόμενης πόρτας όπως τα θέλει η σελίδα: μεντεσές ``h``, κλειστό ``o``, ανοιχτό ``c``, ``sec``.
 
-    Η πόρτα ανοίγει προς το μεγαλύτερο δωμάτιο (έξω = 0)· η δίφυλλη χωρίζεται σε δύο φύλλα με μεντεσέδες στα άκρα.
+    Με ``fora`` γνωστού ``OperationType`` (``FORES_PORTAS``) η πόρτα ανοίγει προς τον +Y της τοποθέτησής της και ο
+    μεντεσές μπαίνει στο άκρο LEFT / RIGHT (κοιτώντας προς τον +Y). Αλλιώς ανοίγει προς το μεγαλύτερο δωμάτιο
+    (έξω = 0) και ο μεντεσές μένει στην αρχή της γραμμής. Η δίφυλλη χωρίζεται σε δύο φύλλα με μεντεσέδες στα άκρα.
+    Η σελίδα έχει τους ίδιους άξονες με την κάτοψη του κόσμου (x → x, y → z, θετική κλίμακα).
     ``sec`` = [h, o, …τόξο…, c] όπως στο χειροποίητο A-DI-2.03.json.
     """
     x0, z0, x1, z1 = line
@@ -341,11 +467,18 @@ def _fylla_portas(
     nx, nz = -uz, ux
     mx, mz = (x0 + x1) / 2, (z0 + z1) / 2
     d = float(por["dokimi_pleuras_cm"])
-    plevra = (
-        1.0
-        if _emvado_simeiou(mx + nx * d, mz + nz * d, rooms) >= _emvado_simeiou(mx - nx * d, mz - nz * d, rooms)
-        else -1.0
-    )
+    apo_ifc = apo_ifc_portas(fora, (ux, uz))
+    if apo_ifc is not None:
+        plevra, fylla_ifc, aristera = apo_ifc
+        diplo = fylla_ifc == 2
+        if not diplo and aristera:
+            (x0, z0), (x1, z1), ux, uz = (x1, z1), (x0, z0), -ux, -uz
+    else:
+        plevra = (
+            1.0
+            if _emvado_simeiou(mx + nx * d, mz + nz * d, rooms) >= _emvado_simeiou(mx - nx * d, mz - nz * d, rooms)
+            else -1.0
+        )
     nx, nz = nx * plevra, nz * plevra
     tm = int(por["tmimata_toxou"])
     fylla = [((x0, z0), (ux, uz), mikos / 2 if diplo else mikos)]
@@ -359,6 +492,28 @@ def _fylla_portas(
         ]
         ap.append({"h": [_r1(hx), _r1(hz)], "o": toxo[0], "c": toxo[-1], "sec": [[_r1(hx), _r1(hz)], *toxo]})
     return ap
+
+
+def apo_ifc_portas(fora: Fora | None, u: tuple[float, float]) -> tuple[float, int, bool] | None:
+    """Από το IFC: (πλευρά ως προς την κάθετο (−u_z, u_x) της γραμμής, φύλλα, ο μεντεσές είναι στο τέλος της γραμμής).
+
+    ``None`` ⇒ ισχύει ο κανόνας του μεγαλύτερου δωματίου: άγνωστο ``OperationType``, χωρίς τοποθέτηση ή +Y παράλληλος
+    στη γραμμή (λάθος τοποθέτηση).
+    """
+    if fora is None or fora.operation not in FORES_PORTAS or fora.x is None or fora.y is None:
+        return None
+    ux, uz = u
+    yx, yz = fora.y
+    kath = -uz * yx + ux * yz
+    if abs(kath) < 1e-6 * (math.hypot(yx, yz) or 1.0):
+        return None
+    plevra = 1.0 if kath > 0 else -1.0
+    fylla, menteses = FORES_PORTAS[fora.operation]
+    # LEFT κοιτώντας προς +Y = προς τον −X της πόρτας· ο μεντεσές είναι στο άκρο με τη μικρότερη προβολή στον X
+    xx, xz = fora.x
+    pros_x = ux * xx + uz * xz
+    sto_telos = (menteses == "L" and pros_x < 0) or (menteses == "R" and pros_x > 0)
+    return plevra, fylla, sto_telos
 
 
 def _diastaseis(rooms: list[dict[str, Any]], alla: list[list[float]], apostasi: float) -> list[dict[str, Any]]:
@@ -511,6 +666,227 @@ def anikei_sto_akinito(q: Any, diko: Any, dika_domatia: Any, alla: Any) -> bool:
     return bool(q.intersection(diko).area >= q.intersection(alla).area)
 
 
+def _epipla_ifc(
+    m: Montelo, dom: list[Xoros], rooms: list[dict[str, Any]], z: float, z_epomenou: float, pl: Plaisio, endeixi: str
+) -> tuple[list[dict[str, Any]], list[str], list[str]]:
+    """#448: τα IfcFurniture των δωματίων (έπιπλα, ελλείψεις, ids των δωματίων τους).
+
+    Ένα έπιπλο ανήκει σε δωμάτιο αν περιέχεται σε αυτό (IfcRelContainedInSpatialStructure) ή αν το κέντρο του
+    αποτυπώματός του πέφτει στο δωμάτιο και η βάση του είναι στον όροφο. Ιδιότητες από το ``PSET_EPIPLOU``.
+    """
+    room_tou = {r["global_id"]: r for r in rooms}
+    epipla: list[dict[str, Any]] = []
+    elleipsi: list[str] = []
+    dwmatia: list[str] = []
+    for t in sorted(m.epipla, key=lambda t: str(t.e.GlobalId)):
+        kato = apotyposa(t.plegma)
+        if kato.is_empty:
+            continue
+        q = max(kommatia(kato), key=lambda x: x.area)
+        cont = uel.get_container(t.e)
+        d = next((d for d in dom if cont is not None and d.e.id() == cont.id()), None)
+        if d is None and z - 0.05 <= t.zmin < z_epomenou:
+            kentro = q.representative_point()
+            d = next((d for d in dom if d.kato.contains(kentro)), None)
+        if d is None or str(d.e.GlobalId) not in room_tou:
+            continue
+        r = room_tou[str(d.e.GlobalId)]
+        ps = uel.get_psets(t.e)
+        ep = ps.get(PSET_EPIPLOU, {})
+        onoma = str(t.e.Name or "ΕΠΙΠΛΟ")
+        kwdikos = str(ep.get("Kwdikos") or "")
+        anoigma = str(ep.get("Anoigma") or "")
+        fora = str(ep.get("Fora") or "")
+        if not kwdikos:
+            elleipsi.append(f"έπιπλο {onoma} ({r['id']}): χωρίς Kwdikos ({PSET_EPIPLOU})")
+        if not anoigma:
+            elleipsi.append(f"έπιπλο {kwdikos or onoma} ({r['id']}): χωρίς Anoigma ({PSET_EPIPLOU})")
+        elif anoigma == "ΑΝΟΙΓΟΜΕΝΗ" and not fora:
+            elleipsi.append(f"έπιπλο {kwdikos or onoma} ({r['id']}): ανοιγόμενο χωρίς Fora ({PSET_EPIPLOU})")
+        y0, y1 = ep.get("Y0_cm"), ep.get("Y1_cm")
+        if y0 is None or y1 is None:
+            elleipsi.append(f"έπιπλο {kwdikos or onoma} ({r['id']}): χωρίς Y0_cm / Y1_cm, ύψη από τη γεωμετρία")
+            y0, y1 = round((t.zmin - z) * 100.0, 1), round((t.zmax - z) * 100.0, 1)
+        koino = ps.get("Pset_FurnitureTypeCommon", {})
+        epipla.append(
+            {
+                "n": kwdikos or onoma,
+                "kwd": str(t.e.Tag or ""),
+                "perigrafh": str(t.e.Description or koino.get("Reference") or onoma),
+                "syntomo": "",
+                "xwros": r["name"],
+                "p": pl.polygono(q),
+                "y0": float(y0),
+                "y1": float(y1),
+                "kokkino": False,
+                "tag": [],
+                "protasi": endeixi,
+                "anoigma": anoigma,
+                "fora": fora,
+                "global_id": str(t.e.GlobalId),
+            }
+        )
+        if r["id"] not in dwmatia:
+            dwmatia.append(r["id"])
+    return epipla, elleipsi, dwmatia
+
+
+def _zwnh_mprosta(
+    g: Polygon, q: Polygon, typos: Mapping[str, Any], ana_cm: float, anoxi: float
+) -> tuple[Polygon, str] | None:
+    """Η ζώνη χρήσης ενός επίπλου (``zwnh`` του τύπου: πλάτος × βάθος ή μόνο βάθος), κεντραρισμένη μπροστά του.
+
+    Πλάτη = η πλευρά που ακουμπά στον τοίχο (μέσο ως ``anoxi`` από το περίγραμμα· αλλιώς η πιο κοντινή), μπροστά =
+    η απέναντι, όποιο μήκος κι αν έχει. Σε γωνία (δύο πλευρές στον τοίχο) διαλέγουν τα ``platos`` / ``vathos`` του
+    τύπου· σε ισοπαλία, κλειδί από τη γεωμετρία (όχι από τη σειρά των κορυφών). Όπως το ``sto_toixo`` (#448).
+    """
+    r = g.minimum_rotated_rectangle
+    if not isinstance(r, Polygon):
+        return None
+    c = list(r.exterior.coords)[:4]
+    akmes = [(c[i], c[(i + 1) % 4]) for i in range(4)]
+    orio = q.exterior
+
+    def meso(e: tuple[Any, Any]) -> Point:
+        return Point((e[0][0] + e[1][0]) / 2, (e[0][1] + e[1][1]) / 2)
+
+    apost = [float(orio.distance(meso(e))) for e in akmes]
+    orio_epafis = max(anoxi, min(apost) + 1e-9)
+    piso = [i for i in range(4) if apost[i] <= orio_epafis]
+    platos = float(typos.get("platos", 0)) * ana_cm
+    vathos = float(typos.get("vathos", 0)) * ana_cm
+
+    def kleidi(i: int) -> tuple[float, ...]:
+        mhkos, vathos_akmis = math.dist(*akmes[i]), math.dist(*akmes[(i + 1) % 4])
+        m = meso(akmes[i])
+        return (
+            round((abs(vathos_akmis - vathos) if vathos else 0.0) + (abs(mhkos - platos) if platos else 0.0), 6),
+            round(-apost[(i + 2) % 4], 6),
+            round(m.x, 6),
+            round(m.y, 6),
+        )
+
+    pisw = min(piso, key=kleidi)
+    a, b = akmes[(pisw + 2) % 4]
+    mhkos = math.dist(a, b)
+    if mhkos == 0:
+        return None
+    z = typos.get("zwnh", 0)
+    if isinstance(z, list):
+        zw, zd, onoma = float(z[0]) * ana_cm, float(z[1]) * ana_cm, f"{z[0]}×{z[1]}"
+    else:
+        zw, zd, onoma = mhkos, float(z) * ana_cm, f"{z}"
+    if zd <= 0 or zw <= 0:
+        return None
+    ux, uy = (b[0] - a[0]) / mhkos, (b[1] - a[1]) / mhkos
+    nx, ny = -uy, ux
+    k = r.centroid
+    if (k.x - a[0]) * nx + (k.y - a[1]) * ny > 0:
+        nx, ny = -nx, -ny
+    mx, my = (a[0] + b[0]) / 2, (a[1] + b[1]) / 2
+    a0 = (mx - ux * zw / 2, my - uy * zw / 2)
+    b0 = (mx + ux * zw / 2, my + uy * zw / 2)
+    zwnh = Polygon([a0, b0, (b0[0] + nx * zd, b0[1] + ny * zd), (a0[0] + nx * zd, a0[1] + ny * zd)])
+    ap = zwnh.intersection(q)
+    return (ap, onoma) if isinstance(ap, Polygon) and not ap.is_empty else None
+
+
+def typos_kanonon(n: str, typoi: Iterable[Mapping[str, Any]]) -> Mapping[str, Any] | None:
+    """Ο τύπος των κανόνων για το ``n`` (κοινή ``typos_onomatos``: ``ΨΥΓΕΙΟ`` για ``ΨΥΓΕΙΟ_60x65``)."""
+    typoi = list(typoi)
+    o = typos_onomatos(n, (str(t["n"]) for t in typoi))
+    return next(t for t in typoi if str(t["n"]) == o) if o is not None else None
+
+
+def zwnes_epiplon_ifc(d: dict[str, Any], kanones: Mapping[str, Any], ana_metro: float) -> list[dict[str, Any]]:
+    """#448: ζώνες χρήσης για τα έπιπλα από το IFC, με τη ``zwnh`` του τύπου τους στους κανόνες.
+
+    Τύπος = το έπιπλο ή η συσκευή (``typoi.*.epipla`` / ``typoi.*.stasi``) των κανόνων με το μακρύτερο όνομα που
+    είναι πρόθεμα του Kwdikos (π.χ. ``ΝΤΟΥΛΑΠΑ_ΑΝΟΙΓΟΜΕΝΗ`` για ``ΝΤΟΥΛΑΠΑ_ΑΝΟΙΓΟΜΕΝΗ_55x140``). Ο χώρος βρίσκεται με
+    την κοινή ``Xwroi`` (κωδικός ή, με ίδιο όνομα, επικάλυψη, #444). Έτσι οι κοινοί έλεγχοι βρίσκουν τη ζώνη του
+    επίπλου (φύλλα ντουλάπας, πόρτες συσκευών). Ο τύπος αναζητείται πρώτα στην κατηγορία του δωματίου και, αν δεν
+    βρεθεί εκεί, σε όλες (#461). Τύπος με ``zwnh`` που δεν δίνει ζώνη (π.χ. έπιπλο ανάμεσα σε δύο απέναντι τοίχους,
+    χωρίς χώρο μπροστά) → γραμμή ΠΡΟΣΟΧΗ στο ``res``, όχι σιωπηλή απώλεια (#461).
+    """
+    ana_kat = {
+        str(kat): [e for k in ("epipla", "stasi") for e in t.get(k, [])] for kat, t in kanones.get("typoi", {}).items()
+    }
+    typoi = [e for ta in ana_kat.values() for e in ta]
+    genika = kanones.get("genika", {})
+    anoxi_cm = genika["anoxi_epafis_toixou_cm"]["timi"]
+    ana_cm = ana_metro / 100.0
+    xwroi = Xwroi(d.get("rooms", []), polygono)
+    ap: list[dict[str, Any]] = []
+    for e in d.get("epipla", []):
+        g = polygono(e.get("p"))
+        kl = xwroi.kleidi(e.get("xwros", ""), g)
+        if g is None or kl not in xwroi.q:
+            continue
+        katigoria = str(xwroi.room[kl].get("katigoria", ""))
+        t = typos_kanonon(str(e["n"]), ana_kat.get(katigoria, [])) or typos_kanonon(str(e["n"]), typoi)
+        if t is None:
+            continue
+        z = _zwnh_mprosta(Polygon([tuple(p) for p in e["p"]]), xwroi.q[kl], t, ana_cm, float(anoxi_cm) * ana_cm)
+        if z is None and t.get("zwnh"):
+            d.setdefault("res", []).append(
+                ["ΠΡΟΣΟΧΗ", f"{e['n']} ({kl}): χωρίς ζώνη χρήσης, δεν μένει χώρος μπροστά του μέσα στον χώρο"]
+            )
+            if "summary" in d:
+                d["summary"]["PROSOXH"] = int(d["summary"].get("PROSOXH", 0)) + 1
+        if z is not None:
+            ap.append(
+                {
+                    "n": f"ΖΩΝΗ_{t['n']} {z[1]}",
+                    "xwros": str(xwroi.room[kl].get("id") or kl),
+                    "p": [list(p) for p in z[0].exterior.coords[:-1]],
+                    "protasi": e.get("protasi", ""),
+                }
+            )
+    return ap
+
+
+def _thesi_akinitou(m: Montelo, kodikos: str, par: Mapping[str, Any]) -> tuple[list[Xoros], Any, float, float, Any]:
+    """Επίπεδα του ακινήτου (κατά z), ο όροφος της σελίδας (το κατώτερο), z δαπέδου / επόμενου, περίγραμμα."""
+    epipeda = sorted(
+        (a for a in m.akinita if a.kodikos == kodikos),
+        key=lambda a: _orofos_info(m.orofoi, a.orofos, par["ypsos_orofou_m"])[0],
+    )
+    if not epipeda:
+        raise ValueError(f"το ακίνητο {kodikos} δεν υπάρχει στο IFC")
+    orofos = epipeda[0].orofos
+    z, z_epomenou = _orofos_info(m.orofoi, orofos, par["ypsos_orofou_m"])
+    kato = enosi([a.kato for a in epipeda if a.orofos == orofos])
+    return epipeda, orofos, z, z_epomenou, kato
+
+
+def themata_apo_bcf(
+    m: Montelo, meletes: list[Meleti], par: Mapping[str, Any], arxeio: Path, *, nimata: int | None = None
+) -> dict[str, Any]:
+    """Τα ανοιχτά θέματα του BCF στο ``themata`` κάθε σελίδας (#450)· ΠΡΟΣΟΧΗ για GlobalId που λείπει."""
+    ola = bcf.diavase(arxeio)
+    anoixta = thm.anoixta(ola, par["bcf_katastaseis_anoixtes"])
+    akinita = []
+    for ml in meletes:
+        _, _, z, z_epomenou, kato = _thesi_akinitou(m, ml.kodikos, par)
+        akinita.append(thm.Akinito(ml.kodikos, kato, z, z_epomenou))
+    top = thm.topothetise(anoixta, m.f, akinita, Plaisio(par["plaisio"]), nimata=nimata)
+    for ml in meletes:
+        d = ml.dedomena
+        d["themata"] = top.themata.get(ml.kodikos, [])
+        prosoxes = top.prosoxes.get(ml.kodikos, [])
+        d["res"].extend(["ΠΡΟΣΟΧΗ", t] for t in prosoxes)
+        d["summary"]["PROSOXH"] = int(d["summary"].get("PROSOXH", 0)) + len(prosoxes)
+    return {
+        "arxeio": arxeio.name,
+        "sha256": sha256_arxeiou(arxeio),
+        "themata": len(ola),
+        "anoixta": len(anoixta),
+        "sti_selida": sum(len(v) for v in top.themata.values()),
+        "ektos_akiniton": top.ektos,
+        "prosoxi": top.xoris_thesi + [t for v in top.prosoxes.values() for t in v],
+    }
+
+
 def meleti_akinitou(
     m: Montelo,
     kodikos: str,
@@ -528,15 +904,7 @@ def meleti_akinitou(
     pr = protypo or {}
     elleipsi: list[str] = []
 
-    epipeda = sorted(
-        (a for a in m.akinita if a.kodikos == kodikos),
-        key=lambda a: _orofos_info(m.orofoi, a.orofos, par["ypsos_orofou_m"])[0],
-    )
-    if not epipeda:
-        raise ValueError(f"το ακίνητο {kodikos} δεν υπάρχει στο IFC")
-    orofos = epipeda[0].orofos
-    z, z_epomenou = _orofos_info(m.orofoi, orofos, par["ypsos_orofou_m"])
-    kato = enosi([a.kato for a in epipeda if a.orofos == orofos])
+    epipeda, orofos, z, z_epomenou, kato = _thesi_akinitou(m, kodikos, par)
     if len({a.orofos for a in epipeda}) > 1:
         alloi = sorted({str(a.orofos) for a in epipeda if a.orofos != orofos})
         elleipsi.append(f"επίπεδο σε όροφο {', '.join(alloi)}: δεν σχεδιάζεται ακόμη (η σελίδα δείχνει έναν όροφο)")
@@ -639,14 +1007,18 @@ def meleti_akinitou(
     else:
         balc = [0.0, 0.0, 0.0, 0.0]
         elleipsi.append("εξώστης: καμία πλάκα εξώστη δίπλα στο ακίνητο")
-    parapets = []
+    parapets: list[list[float]] = []
     if balc_g is not None:
         gyro = balc_g.buffer(par["perithorio_akinitou_m"])
-        for t in m.kagkela:
-            if z - 0.3 <= t.zmin <= z + 1.5:
-                g = apotyposa(t.plegma)
-                if g.intersects(gyro):
-                    parapets.append(pl.orthogonio(g))
+        kontina = [g for t in m.kagkela if z - 0.3 <= t.zmin <= z + 1.5 and (g := apotyposa(t.plegma)).intersects(gyro)]
+        # ένωση: γονέας / μέρη ή επικαλυπτόμενα μέρη δεν μετρούν δύο φορές· σχήμα Π ⇒ ορθογώνια, όχι το κουτί του
+        orth_k = [
+            o for q in kommatia(unary_union(kontina)) for o in orthogonia_kommatiou(q, par["anoxi_sximatos_kagkelou"])
+        ]
+        parapets = [
+            pl.simeio(o[0], o[1]) + pl.simeio(o[2], o[3])
+            for o in synenosi_orthogonion(orth_k, par["anoxi_synenosis_kagkelon_m"])
+        ]
         if not parapets:
             elleipsi.append("κιγκλίδωμα εξώστη: δεν βρέθηκε IfcRailing")
 
@@ -680,7 +1052,13 @@ def meleti_akinitou(
             koino: dict[str, Any] = {"code": kod, "hl": ypsos, "platos": platos, "global_id": str(e.GlobalId)}
             if e.is_a("IfcDoor"):
                 onoma = str(e.Name or "")
-                fylla = _fylla_portas(line, rooms, bool(re.search(por["diplo_onoma"], onoma)), por)
+                fora = fora_portas(e)
+                if apo_ifc_portas(fora, _monadiaio(line)) is None:
+                    elleipsi.append(
+                        f"πόρτα {kod}: OperationType {fora.operation or 'λείπει'} — πρόταση: η φορά από τον κανόνα"
+                        " (προς το μεγαλύτερο δωμάτιο), όχι από το IFC"
+                    )
+                fylla = _fylla_portas(line, rooms, bool(re.search(por["diplo_onoma"], onoma)), por, fora)
                 for j, fy in enumerate(fylla):
                     a: dict[str, Any] = {"n": kod if len(fylla) == 1 else f"{kod} φύλλο {j + 1}", "typos": TYPOS_PORTAS}
                     a |= {"sec": fy["sec"], "line": line if j == 0 else None, **koino}
@@ -726,14 +1104,30 @@ def meleti_akinitou(
         ["ΕΜΒΑΔΟΝ", f"{_dekadiko(synolo)} τ.μ. καθαρό · εξώστης {_dekadiko(balc_emb)} τ.μ."],
     ]
     pigi = pigi or {}
+    st, elleipsi_st = stoixeia_meletis(akinito.e, m.f)
+    elleipsi += elleipsi_st
     fields = [
-        ["Αρ. σχεδίου", f"{kodikos}-ΚΜ-01 (προσωρινός)", "Έκδοση", f"{par['ekdosh']} · {hmeromhnia}".strip(" ·")],
+        ["Αρ. σχεδίου", f"{kodikos}-ΚΜ-01 (προσωρινός)", "Έκδοση", f"{st['ekdosi']} · {hmeromhnia}".strip(" ·")],
         ["Κλίμακα", "γραφική (βλ. 1 μ.)", "Γλώσσα", "el"],
-        ["Συνέταξε", kim["syntaxe"], "Έλεγξε / ενέκρινε", kim["elegxe"]],
+        ["Συνέταξε", st["meletitis"], "Έλεγξε / ενέκρινε", st["elegxe"]],
+        ["Αποφάσεις", st["apofaseis"], "Πρότυπα", st["protypa"]],
         ["Πηγές", f"IFC {pigi.get('arxeio', '')} · sha256 {pigi.get('sha256', '')[:12]}", "", ""],
     ]
+    epipla_ifc, elleipsi_epiplon, dwmatia_ifc = _epipla_ifc(
+        m, dom, rooms, z, z_epomenou, pl, str(kim.get("epipla_apo_ifc", "από το IFC"))
+    )
+    elleipsi += elleipsi_epiplon
     res: list[list[str]] = [["INFO", f"{r['id']} {_dekadiko(r['area'])} τ.μ."] for r in rooms]
-    res.append(["INFO", kim["xoris_epiplosi"]])
+    if epipla_ifc:
+        res.append(
+            [
+                "INFO",
+                f"έπιπλα: {kim.get('epipla_apo_ifc', 'από το IFC')}"
+                f" ({len(epipla_ifc)} στοιχεία, {', '.join(dwmatia_ifc)})",
+            ]
+        )
+    if not epipla_ifc:
+        res.append(["INFO", kim["xoris_epiplosi"]])
     res += [["ΠΡΟΣΟΧΗ", f"από το IFC: {x}"] for x in elleipsi]
     mat = copy.deepcopy(par["mat"])
     mat.update(copy.deepcopy(pr.get("mat", {})))
@@ -746,14 +1140,14 @@ def meleti_akinitou(
     if balc_g is not None:
         alla_simeia += [[float(balc[0]), float(balc[1])], [float(balc[2]), float(balc[3])]]
     d: dict[str, Any] = {
-        "ekdosh": par["ekdosh"],
+        "ekdosh": st["ekdosi"],
         "arithmos": f"{kodikos}-ΚΜ-01",
         "hmeromhnia": hmeromhnia,
     }
     if "etaireia" in pr:
         d["etaireia"] = copy.deepcopy(pr["etaireia"])
     d |= {
-        "parallagh": kim["parallagh"],
+        "parallagh": st["parallagh"],
         "summary": {"SYGKROUSEIS": 0, "PROSOXH": len(elleipsi)},
         "res": res,
         "hier": hier,
@@ -770,6 +1164,7 @@ def meleti_akinitou(
     }
     for k in PINAKES_EPIPLOSIS:
         d[k] = []
+    d["epipla"] = epipla_ifc
     d["symvola"] = _diastaseis(rooms, alla_simeia, float(par["diastaseis"]["apostasi_cm"]))
     d |= {
         "anoigmata": anoigmata,
@@ -778,7 +1173,7 @@ def meleti_akinitou(
         "apofash": [
             f"Παράγεται από το IFC ({pigi.get('arxeio', '')}, sha256 {pigi.get('sha256', '')}):"
             " καμία αλλαγή με το χέρι.",
-            kim["xoris_epiplosi"],
+            *([] if epipla_ifc else [kim["xoris_epiplosi"]]),
             *[f"Λείπει: {x}" for x in elleipsi],
         ],
         "walls3d": walls3d,
@@ -793,6 +1188,8 @@ def meleti_akinitou(
         "global_id": str(akinito.e.GlobalId),
         "elleipsi": elleipsi,
     }
+    if dwmatia_ifc:
+        d["paragogi"]["epipla_ifc"] = dwmatia_ifc
     return Meleti(kodikos, d, elleipsi, leipoun_id)
 
 
@@ -872,6 +1269,14 @@ def _md(anafora: Mapping[str, Any]) -> str:
         for k, (a, b) in s["synopsi"]["plithi"].items():
             gr.append(f"  - {k}: {a} / {b}")
         gr.append(f"- Εξώστης: {s['synopsi']['balc'][0]} → {s['synopsi']['balc'][1]}")
+    tb = anafora.get("themata_bcf")
+    if tb:
+        gr += ["", f"## Θέματα από BCF (`{tb['arxeio']}`)", ""]
+        gr.append(
+            f"- Θέματα: {tb['themata']} · ανοιχτά: {tb['anoixta']} · στις σελίδες: {tb['sti_selida']}"
+            f" · σε άλλα ακίνητα: {tb['ektos_akiniton']}"
+        )
+        gr += [f"- ΠΡΟΣΟΧΗ: {x}" for x in tb["prosoxi"]]
     if anafora["ekkremotites_selidas"]:
         gr += ["", "## Εκκρεμότητες της σελίδας `meleti.html`", ""]
         gr += [f"- {x}" for x in anafora["ekkremotites_selidas"]]
@@ -890,6 +1295,7 @@ def ektelese(
     nimata: int | None = None,
     kanones: Mapping[str, Any] | None = None,
     thesi: Mapping[str, Any] | None = None,
+    bcf_thematon: Path | None = None,
 ) -> Apotelesma:
     """Διαβάζει το IFC (μόνο ανάγνωση) και γράφει ένα JSON ανά ακίνητο + `anafora_meletis.json` + `ANAFORA.md`.
 
@@ -897,6 +1303,7 @@ def ektelese(
     και τα σύμβολα Η/Μ, υδραυλικών και κλιματισμού (φάση 2γ, ``symvola``) και τους κοινούς
     ελέγχους με δομημένα ευρήματα (φάση 2δ, ``elegxoi``).
     Με ``thesi`` (``kleidi.diavase_thesi()``) κάθε JSON παίρνει το ``kleidi`` (σκαρίφημα θέσης) του ακινήτου.
+    Με ``bcf_thematon`` (BCF του έργου, μόνο ανάγνωση) τα ανοιχτά θέματα μπαίνουν στο ``themata`` (#450).
     """
     import ifcopenshell
 
@@ -912,6 +1319,7 @@ def ektelese(
         kodikoi = zitoumena
     pigi = {"arxeio": ifc.name, "sha256": sha}
     meletes = [meleti_akinitou(m, k, par, protypo=protypo, pigi=pigi, hmeromhnia=hmeromhnia) for k in kodikoi]
+    anafora_bcf = themata_apo_bcf(m, meletes, par, bcf_thematon, nimata=nimata) if bcf_thematon else None
     if kanones is not None:
         from . import anaptygmata, elegxoi, metopa, symvola
         from .topothetisi import efarmose
@@ -921,11 +1329,19 @@ def ektelese(
             d = ml.dedomena
             d["res"] = [r for r in d["res"] if r[1] != xoris]
             d["apofash"] = [a for a in d["apofash"] if a != xoris]
-            efarmose(d, kanones, float(par["plaisio"]["ana_metro"]))
+            apo_ifc = list(d["epipla"])
+            if apo_ifc:
+                zw = zwnes_epiplon_ifc(d, kanones, float(par["plaisio"]["ana_metro"]))
+                efarmose(d, kanones, float(par["plaisio"]["ana_metro"]), paralipsi=d["paragogi"]["epipla_ifc"])
+                d["epipla"] = apo_ifc + d["epipla"]
+                d["zwnes"] = zw + d["zwnes"]
+            else:
+                efarmose(d, kanones, float(par["plaisio"]["ana_metro"]))
             symvola.efarmose(d, kanones, float(par["plaisio"]["ana_metro"]))
             elegxoi.efarmose(d, kanones, float(par["plaisio"]["ana_metro"]))
             metopa.efarmose(d, kanones, float(par["plaisio"]["ana_metro"]))
             anaptygmata.efarmose(d, kanones, float(par["plaisio"]["ana_metro"]))
+            grammi_elegxou(d, par["keimena"], str(kanones.get("ekdosh", "")))
     xoris_kleidi: list[str] = []
     if thesi is not None:
         from . import kleidi as kl
@@ -991,6 +1407,8 @@ def ektelese(
             else []
         ),
     }
+    if anafora_bcf is not None:
+        anafora["themata_bcf"] = anafora_bcf
     if thesi is not None:
         anafora["kleidi"] = {
             "pigi": thesi.get("pigi", ""),

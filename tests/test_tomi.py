@@ -153,8 +153,18 @@ def test_synthetiki_tomi_layers_gemismata_staxmes(ifc: Path) -> None:
     assert d["agnosta"] == {"IfcBuildingElementProxy": {"sto_montelo": 1, "tememena": 1}}
     assert d["paraleipseis"] == {"IfcDiscreteAccessory": {"aitia": "μικροεξάρτημα (Κ-082 §6)", "plithos": 1}}
     assert [(s["keimeno"], s["ypsometro_m"]) for s in d["staxmes"]] == [("±0,00", 0.0), ("+3,00", 3.0)]
+    koufomata = d["plaisio"].pop("koufomata")  # λεπτομέρειες: test_tomi_etiketes_koufomaton
+    assert [(k["etiketa"], k["pigi"]) for k in koufomata] == [("Parathyro", "name")]
+    assert d["plaisio"] == {
+        "titlos": f"ΤΟΜΗ {ORISMOS.onoma} · 1:{ORISMOS.klimaka}",
+        "alysida_cm": [300],
+        "synolo_cm": 300,
+        "kanavos": [],
+        "etiketes_koufomaton": {"thesi": "pano", "apostasi_mm": 2.0, "ypsos_keimenou_mm": 2.5},
+    }
     kodikoi = {a["kodikos"] for a in d["anafores"]}
     assert "ELLEIPEI-ISEXTERNAL" in kodikoi and "A-FLOR-BALC" in kodikoi
+    assert "XORIS-KANAVO" in kodikoi  # το συνθετικό IFC δεν έχει IfcGrid
 
 
 def test_dxf_periexomeno(ifc: Path) -> None:
@@ -168,12 +178,19 @@ def test_dxf_periexomeno(ifc: Path) -> None:
     ypoloipa = {layer.dxf.name for layer in doc.layers} - {"0", "Defpoints"}
     assert ypoloipa == xrisimopoiimena  # κανένα άδειο layer
     for e in msp.query("LWPOLYLINE"):
-        assert e.closed or e.dxf.layer in {"A-ANNO-ELEV", "A-SECT-MBND"}  # στάθμες, γραμμές «πίσω»
+        assert e.closed or e.dxf.layer in {"A-ANNO-ELEV", "A-SECT-MBND", "A-ANNO-DIMS"}  # στάθμες, «πίσω», διαστάσεις
         assert e.dxf.get("color", 256) == 256  # ByLayer
     layers_hatch = {h.dxf.layer for h in msp.query("HATCH")}
     assert layers_hatch == {"A-WALL-PATT", "S-COLS-PATT", "S-SLAB-PATT"}
-    assert {t.dxf.layer for t in msp.query("TEXT")} == {"A-ANNO-ELEV"}
-    assert [t.dxf.text for t in sorted(msp.query("TEXT"), key=lambda t: t.dxf.insert.y)] == ["±0,00", "+3,00"]
+    assert {t.dxf.layer for t in msp.query("TEXT")} == {"A-ANNO-ELEV", "A-ANNO-DIMS", "A-ANNO-TTLB", "A-ANNO-IDEN"}
+    stathmes = [
+        t.dxf.text for t in sorted(msp.query("TEXT"), key=lambda t: t.dxf.insert.y) if t.dxf.layer == "A-ANNO-ELEV"
+    ]
+    assert stathmes == ["±0,00", "+3,00"]
+    assert [t.dxf.text for t in msp.query("TEXT") if t.dxf.layer == "A-ANNO-DIMS"] == ["300"]
+    assert [t.dxf.text for t in msp.query("TEXT") if t.dxf.layer == "A-ANNO-TTLB"] == [
+        f"ΤΟΜΗ {ORISMOS.onoma} · 1:{ORISMOS.klimaka}"
+    ]
     # τα γεμίσματα πίσω από τις γραμμές: ο πίνακας σειράς έχει τα handles των HATCH
     xd = msp.block_record.get_extension_dict() if msp.block_record.has_extension_dict else None
     assert xd is not None and "ACAD_SORTENTS" in xd

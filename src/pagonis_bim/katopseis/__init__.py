@@ -131,6 +131,7 @@ def exagage(
     nimata: int | None = None,
     force: bool = False,
     montelo: Montelo | None = None,
+    meri_skalas: tuple[str, ...] = sxedio.ANTIKEIMENA_MERON_SKALAS,
 ) -> Apotelesma:
     """Ένα DXF ανά όροφο στο `fakelos` + `katopseis.json` (+ PNG). Υπάρχοντα αρχεία μόνο με `force`."""
     ifc, fakelos = Path(ifc), Path(fakelos)
@@ -156,7 +157,7 @@ def exagage(
     arxeia: list[Path] = []
     orofoi_anaf: list[dict[str, Any]] = []
     for i, (o, onoma) in enumerate(zip(m.orofoi, onomata, strict=True)):
-        k = sxedio.katopsi(m, i, ypsi)
+        k = sxedio.katopsi(m, i, ypsi, meri_skalas)
         p = fakelos / onoma
         ypsi_txt = " / ".join(f"+{y:.2f}".replace(".", ",") for y in ypsi)
         titlos = f"Κάτοψη ορόφου {o.onoma} · τομή {ypsi_txt} · από {ifc.name} · sha256 {m.sha256[:16]}"
@@ -182,13 +183,18 @@ def exagage(
     sxediastikan = set(sxedio.LOIPA) | {"IfcDoor", "IfcWindow", "IfcSlab", *sxedio.KLASEIS_SKALAS}
     paraleipsi: dict[str, int] = {}
     for st in m.stoixeia:
-        if st.klasi in sxediastikan or any(st.klasi.startswith(c) for c in sxedio.KLASEIS_TOIXON):
+        if (
+            st.klasi in sxediastikan
+            or any(st.klasi.startswith(c) for c in sxedio.KLASEIS_TOIXON)
+            or sxedio.einai_skala(st, meri_skalas)
+        ):
             continue
         paraleipsi[st.klasi] = paraleipsi.get(st.klasi, 0) + 1
     anafora: dict[str, Any] = {
         "ekdosi": EKDOSI,
         "ifc": {"arxeio": ifc.name, "sha256": m.sha256},
         "ypsi_tomis_apo_stathmi": list(ypsi),
+        "meri_skalas": list(meri_skalas),
         "orofoi": orofoi_anaf,
         "den_sxediastikan": dict(sorted(paraleipsi.items())),
         "xoris_geometria": m.xoris_geometria,

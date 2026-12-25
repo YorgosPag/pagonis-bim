@@ -239,6 +239,32 @@ def test_domatia_den_mpainoun_stin_katopsi(tmp_path: Path) -> None:
     assert [x.onoma for x in diavase(ifc, nimata=1).xoroi] == ["Σαλόνι"]
 
 
+def test_meri_skalas_xoris_gonea(tmp_path: Path) -> None:
+    """Κορυφαία IfcBuildingElementPart με ObjectType της παραμέτρου σχεδιάζονται ως σκάλα."""
+    m = Mont(OROFOI)
+    m.stoixeio("IfcWall", "W", "00", [(0, 0, 0, 10, 0.2, 2.8)])
+    p1 = m.stoixeio("IfcBuildingElementPart", "P1", "00", [(5.5, 6, 0.0, 6.5, 6.3, 0.18)])
+    p1.ObjectType = "ΣΚΑΛΙ"
+    p2 = m.stoixeio("IfcBuildingElementPart", "P2", "00", [(1, 1, 0.0, 2, 1.3, 0.18)])
+    p2.ObjectType = "ΑΛΛΟ"
+    ifc = m.grapse(tmp_path / "p.ifc")
+    mt = diavase(ifc, nimata=1)
+    assert sorted(str(s.antikeimeno) for s in mt.stoixeia if s.klasi == "IfcBuildingElementPart") == ["ΑΛΛΟ", "ΣΚΑΛΙ"]
+    k = sx.katopsi(mt, 0)
+    assert k.plithos["skales"] == 1
+    assert {g.stroma for g in k.grammes} >= {sx.S_SKALA_OTLN}
+    k2 = sx.katopsi(mt, 0, meri_skalas=("ΑΛΛΟ", "ΣΚΑΛΙ"))
+    assert k2.plithos["skales"] == 2
+    assert sx.katopsi(mt, 0, meri_skalas=()).plithos.get("skales", 0) == 0
+    # αναφορά: η τιμή της παραμέτρου γράφεται και τα σκαλιά δεν μετριούνται στα «δεν σχεδιάστηκαν»
+    an = exagage(ifc, tmp_path / "a", montelo=mt).anafora
+    assert an["meri_skalas"] == ["ΣΚΑΛΙ"]
+    assert an["den_sxediastikan"] == {"IfcBuildingElementPart": 1}
+    an2 = exagage(ifc, tmp_path / "b", montelo=mt, meri_skalas=()).anafora
+    assert an2["meri_skalas"] == []
+    assert an2["den_sxediastikan"] == {"IfcBuildingElementPart": 2}
+
+
 def test_kanones_exodou(tmp_path: Path, exodos: tuple[Path, Path, Any]) -> None:
     ifc = exodos[0]
     ex = tmp_path / "ex"

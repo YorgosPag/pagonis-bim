@@ -1,8 +1,9 @@
 """Ανάγνωση και ενημέρωση αρχείων BCF (2.1 και 3.0) με τον τυπικό τρόπο: zip + XML.
 
 Επιβεβαιωμένο μόνο ό,τι χρειάζεται: φάκελος ανά GUID θέματος, `markup.bcf` (Topic: Guid, TopicType, TopicStatus,
-Labels), αρχεία `*.bcfv` με `Components/Selection/Component@IfcGuid`. Η θέση του σχολίου στο
-`markup.bcf` (2.1: παιδί του Markup μετά το Topic· 3.0: μέσα σε `Comments`) ΔΕΝ έχει επιβεβαιωθεί από το
+Labels), αρχεία `*.bcfv` με `Components/Selection/Component@IfcGuid` και (προαιρετικά) κουτί τομής ως έξι
+`ClippingPlanes/ClippingPlane` (Location + Direction· η κατεύθυνση δείχνει προς το μέρος που κρύβεται). Η θέση του
+σχολίου στο `markup.bcf` (2.1: παιδί του Markup μετά το Topic· 3.0: μέσα σε `Comments`) ΔΕΝ έχει επιβεβαιωθεί από το
 επίσημο σχήμα (xsd)· ελέγξτε το άνοιγμα στο BIMcollab / Bonsai πριν από την παραγωγική χρήση.
 """
 
@@ -15,6 +16,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
+Kouti = tuple[float, float, float, float, float, float]  # xmin, ymin, zmin, xmax, ymax, zmax
+
 
 @dataclass
 class Thema:
@@ -26,6 +29,7 @@ class Thema:
     guids_stoixeion: list[str] = field(default_factory=list)
     markup: str = ""  # διαδρομή μέσα στο zip
     perigrafi: str = ""  # Description· μόνο για άνθρωπο, ποτέ πηγή τιμών
+    kouti: Kouti | None = None  # κουτί τομής του πρώτου viewpoint που το έχει (m, άξονες IFC)
 
 
 @dataclass
@@ -39,6 +43,7 @@ class NeoThema:
     perigrafi: str
     guids_stoixeion: list[str]
     sxetika: list[str] = field(default_factory=list)  # RelatedTopics
+    kouti: Kouti | None = None  # κουτί τομής (section box) του viewpoint, σε m και άξονες IFC
 
 
 def _topos(tag: str) -> str:
@@ -92,6 +97,8 @@ def diavase(bcf: Path) -> list[Thema]:
                     for c in vp.iter():
                         if _topos(c.tag) == "Selection":
                             th.guids_stoixeion += [str(x.get("IfcGuid", "")) for x in c if x.get("IfcGuid")]
+                    if th.kouti is None:
+                        th.kouti = _kouti_apo_epipeda(vp)
             themata.append(th)
     return themata
 
@@ -132,11 +139,50 @@ def _neo_markup(ekd: str, th: NeoThema, syggrafeas: str, vp_guid: str) -> bytes:
     return out
 
 
-def _viewpoint(vp_guid: str, guids_stoixeion: list[str]) -> bytes:
+def _simeio(goneas: ET.Element, onoma: str, x: float, y: float, z: float) -> None:
+    s = ET.SubElement(goneas, onoma)
+    for k, v in (("X", x), ("Y", y), ("Z", z)):
+        ET.SubElement(s, k).text = repr(float(v))
+
+
+def _kouti_apo_epipeda(vp: ET.Element) -> Kouti | None:
+    """Κουτί από έξι επίπεδα τομής παράλληλα στους άξονες (ένα ανά πλευρά)· αλλιώς ``None``."""
+    akra: dict[tuple[int, int], float] = {}
+    for cp in vp.iter():
+        if _topos(cp.tag) != "ClippingPlane":
+            continue
+        try:
+            loc = [float(_keimeno(_paidia(cp, "Location")[0], k)) for k in "XYZ"]
+            dir_ = [float(_keimeno(_paidia(cp, "Direction")[0], k)) for k in "XYZ"]
+        except (IndexError, ValueError):
+            return None
+        axones = [i for i, v in enumerate(dir_) if abs(v) > 1e-9]
+        if len(axones) != 1:
+            return None
+        i = axones[0]
+        akra[(i, 1 if dir_[i] > 0 else -1)] = loc[i]
+    if len(akra) != 6:
+        return None
+    k = (akra[(0, -1)], akra[(1, -1)], akra[(2, -1)], akra[(0, 1)], akra[(1, 1)], akra[(2, 1)])
+    return k if k[0] <= k[3] and k[1] <= k[4] and k[2] <= k[5] else None
+
+
+def _viewpoint(vp_guid: str, guids_stoixeion: list[str], kouti: Kouti | None = None) -> bytes:
     v = ET.Element("VisualizationInfo", {"Guid": vp_guid})
     sel = ET.SubElement(ET.SubElement(v, "Components"), "Selection")
     for g in guids_stoixeion:
         ET.SubElement(sel, "Component", {"IfcGuid": g})
+    if kouti is not None:
+        cps = ET.SubElement(v, "ClippingPlanes")
+        for i in range(3):
+            for proshmo, timi in ((-1, kouti[i]), (1, kouti[i + 3])):
+                cp = ET.SubElement(cps, "ClippingPlane")
+                loc = [0.0, 0.0, 0.0]
+                loc[i] = timi
+                d = [0.0, 0.0, 0.0]
+                d[i] = float(proshmo)
+                _simeio(cp, "Location", *loc)
+                _simeio(cp, "Direction", *d)
     out: bytes = ET.tostring(v, encoding="utf-8", xml_declaration=True)
     return out
 
@@ -154,7 +200,7 @@ def neo_arxeio(exodos: Path, themata: list[NeoThema], syggrafeas: str, ekdosi_bc
         for th in themata:
             vp = str(uuid.uuid4())
             z.writestr(f"{th.guid}/markup.bcf", _neo_markup(ekdosi_bcf, th, syggrafeas, vp))
-            z.writestr(f"{th.guid}/viewpoint.bcfv", _viewpoint(vp, th.guids_stoixeion))
+            z.writestr(f"{th.guid}/viewpoint.bcfv", _viewpoint(vp, th.guids_stoixeion, th.kouti))
     tmp.replace(exodos)
     return exodos
 
@@ -232,4 +278,4 @@ def grapse(
                 raise ValueError(f"το θέμα {th.guid} υπάρχει ήδη στο BCF")
             vp = str(uuid.uuid5(uuid.NAMESPACE_URL, th.guid + "/viewpoint"))
             zo.writestr(f"{th.guid}/markup.bcf", _neo_markup(ekd, th, syggrafeas, vp))
-            zo.writestr(f"{th.guid}/viewpoint.bcfv", _viewpoint(vp, th.guids_stoixeion))
+            zo.writestr(f"{th.guid}/viewpoint.bcfv", _viewpoint(vp, th.guids_stoixeion, th.kouti))

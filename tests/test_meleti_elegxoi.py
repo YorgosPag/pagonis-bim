@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 import zipfile
 from pathlib import Path
 from typing import Any
@@ -13,7 +14,7 @@ from pagonis_bim.cli import main
 from pagonis_bim.entoles_koina import bcf
 from pagonis_bim.meleti import elegxoi, symvola
 from pagonis_bim.meleti import kanones as kn
-from pagonis_bim.meleti.paragogi import ARXEIO_BCF, ektelese, parametroi
+from pagonis_bim.meleti.paragogi import ARXEIO_BCF, ektelese, elegxos_symvolaiou, grammi_elegxou, parametroi
 from pagonis_bim.meleti.topothetisi import efarmose
 from test_meleti_akiniton import AK, ALLAGES, _montelo
 from test_meleti_topothetisi import _diamerisma, _r
@@ -314,11 +315,151 @@ def test_bcf_idio_keimeno_dyo_evrimata_monadiko_guid(tmp_path: Path) -> None:
         elegxoi.grapse_bcf([th[0], th[0]], tmp_path / "x.bcf")
 
 
+def test_ragues_syromenwn() -> None:
+    """#446: συρόμενη ντουλάπα → μία ράγα στη μπροστινή ακμή (προς τη ζώνη)· ανοιγόμενη → καμία."""
+    room = [_r("Υ", "ΥΠΝΟΔΩΜΑΤΙΟ", 0, 0, 400, 300)]
+    # στον τοίχο y = 0, ζώνη από πάνω: ακμή y = 60, οριζόντια
+    d = _d(room, [_kouti("ΝΤΟΥΛΑΠΑ_ΣΥΡΟΜΕΝΗ", "Υ", 100, 0, 300, 60, (0, 240))])
+    d["zwnes"] = [_zwnh("ΖΩΝΗ_ΝΤΟΥΛΑΠΑΣ 70", "Υ", 100, 60, 300, 130)]
+    (r,) = elegxoi.elegxe(d).ragues
+    assert r["n"] == "ΝΤΟΥΛΑΠΑ_ΣΥΡΟΜΕΝΗ" and r["phi"] == 0.0
+    assert {p[1] for p in r["fr"]} == {60.0} and sorted(p[0] for p in r["fr"]) == [100.0, 300.0]
+    # στον τοίχο x = 0 χωρίς ζώνη: μπροστά προς το κέντρο του χώρου, ακμή x = 60, κατακόρυφη
+    (r,) = elegxoi.elegxe(_d(room, [_kouti("ΝΤΟΥΛΑΠΑ_ΕΙΣΟΔΟΥ", "Υ", 0, 50, 60, 250, (0, 220))])).ragues
+    assert r["phi"] == 90.0 and {p[0] for p in r["fr"]} == {60.0}
+    # #458: γωνία μακρόστενου χώρου χωρίς ζώνη ⇒ η μακριά ακμή y = 60 (όχι η στενή x = 200)
+    stenos = [_r("Σ", "ΔΙΑΔΡΟΜΟΣ", 0, 0, 600, 200)]
+    (r,) = elegxoi.elegxe(_d(stenos, [_kouti("ΝΤΟΥΛΑΠΑ_ΣΥΡΟΜΕΝΗ", "Σ", 0, 0, 200, 60, (0, 240))])).ragues
+    assert r["phi"] == 0.0 and {p[1] for p in r["fr"]} == {60.0} and sorted(p[0] for p in r["fr"]) == [0.0, 200.0]
+    # #458: βαθιά ντουλάπα στον τοίχο y = 0, κοντά στον απέναντι τοίχο ⇒ η ακμή y = 150
+    (r,) = elegxoi.elegxe(_d(stenos, [_kouti("ΝΤΟΥΛΑΠΑ_ΣΥΡΟΜΕΝΗ", "Σ", 200, 0, 400, 150, (0, 240))])).ragues
+    assert r["phi"] == 0.0 and {p[1] for p in r["fr"]} == {150.0}
+    # ανοιγόμενη: καμία ράγα
+    assert elegxoi.elegxe(_d(room, [_kouti("ΝΤΟΥΛΑΠΑ_ΑΝΟΙΓΟΜΕΝΗ", "Υ", 100, 0, 300, 60)])).ragues == []
+
+
+@pytest.mark.parametrize(
+    "p",
+    [
+        [[0, 0], [100, 0], [100, 100], [0, 100]],  # αριστερόστροφα από (0, 0)
+        [[100, 0], [100, 100], [0, 100], [0, 0]],  # αριστερόστροφα από (100, 0)
+        [[0, 0], [0, 100], [100, 100], [100, 0]],  # δεξιόστροφα από (0, 0)
+        [[100, 100], [100, 0], [0, 0], [0, 100]],  # δεξιόστροφα από (100, 100)
+    ],
+)
+def test_ragua_tetragwno_se_gwnia(p: list[list[float]]) -> None:
+    """Τετράγωνο σε γωνία ⇒ ίσα μήκη, μπροστά η ακμή πιο κοντά στο κέντρο του χώρου (x = 100), όποια η σειρά."""
+    stenos = [_r("Σ", "ΔΙΑΔΡΟΜΟΣ", 0, 0, 600, 200)]
+    e = {"n": "ΝΤΟΥΛΑΠΑ_ΣΥΡΟΜΕΝΗ", "xwros": "Σ", "p": p, "y0": 0, "y1": 240}
+    (r,) = elegxoi.elegxe(_d(stenos, [e])).ragues
+    assert r["phi"] == 90.0 and {q[0] for q in r["fr"]} == {100.0}
+
+
+def test_ragua_xwros_pi_isovathmia_me_to_centroid() -> None:
+    """Χώρος σχήματος Π (το κέντρο του έξω από το κενό)· τετράγωνο στη γωνία (0, 0) ⇒ ίσα μήκη, μπροστά η ακμή
+    πιο κοντά στο centroid του χώρου (300, 136): x = 100, όχι y = 100."""
+    pi = {
+        "id": "P",
+        "name": "ΔΙΑΔΡΟΜΟΣ",
+        "katigoria": "ΔΙΑΔΡΟΜΟΣ",
+        "p": [[0, 0], [600, 0], [600, 300], [400, 300], [400, 100], [200, 100], [200, 300], [0, 300]],
+    }
+    (r,) = elegxoi.elegxe(_d([pi], [_kouti("ΝΤΟΥΛΑΠΑ_ΣΥΡΟΜΕΝΗ", "P", 0, 0, 100, 100, (0, 240))])).ragues
+    assert r["phi"] == 90.0 and {q[0] for q in r["fr"]} == {100.0}
+
+
+def test_ragua_strofh_30_moires_idia_mhkh_me_anoxh() -> None:
+    """Τετράγωνο 100×100 στη γωνία χώρου 600×200 περιστραμμένου 30°: τα μήκη των δύο ακμών διαφέρουν μόνο ~1e-14
+    (στρογγυλοποίηση)· η ανοχή 1e-6 τα θεωρεί ίσα και μπροστά μπαίνει η ακμή προς το κέντρο του χώρου (phi 30 + 90)."""
+    c, s = math.cos(math.radians(30)), math.sin(math.radians(30))
+
+    def rot(p: list[list[float]]) -> list[list[float]]:
+        return [[x * c - y * s, x * s + y * c] for x, y in p]
+
+    xwros = {
+        "id": "S",
+        "name": "ΔΙΑΔΡΟΜΟΣ",
+        "katigoria": "ΔΙΑΔΡΟΜΟΣ",
+        "p": rot([[0, 0], [600, 0], [600, 200], [0, 200]]),
+    }
+    e = {"n": "ΝΤΟΥΛΑΠΑ_ΣΥΡΟΜΕΝΗ", "xwros": "S", "p": rot([[0, 0], [100, 0], [100, 100], [0, 100]]), "y0": 0, "y1": 240}
+    (r,) = elegxoi.elegxe(_d([xwros], [e])).ragues
+    assert r["phi"] == 120.0
+    (a, b) = r["fr"]
+    assert math.hypot(b[0] - a[0], b[1] - a[1]) == pytest.approx(100.0, abs=0.2)
+    # η ακμή που κρατήθηκε είναι αυτή στο x = 100 του περιστραμμένου πλαισίου: το μέσο της πιο κοντά στο κέντρο
+    kentro = (300 * c - 100 * s, 300 * s + 100 * c)
+    mesi = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
+    allo = ((50 * c - 100 * s), (50 * s + 100 * c))  # μέσο της ακμής y = 100
+    assert math.dist(mesi, kentro) < math.dist(allo, kentro)
+
+
+@pytest.mark.parametrize(("keno", "phi"), [(1.0, 0.0), (1.5, 90.0)])
+def test_ragua_anoxi_epafis(keno: float, phi: float) -> None:
+    """#458: ``anoxi_epafis_toixou_cm`` = 1: κενό 1 εκ. ακουμπά (μακριά ακμή y), 1,5 εκ. όχι (προς το κέντρο, x)."""
+    stenos = [_r("Σ", "ΔΙΑΔΡΟΜΟΣ", 0, 0, 600, 200)]
+    k = _kouti("ΝΤΟΥΛΑΠΑ_ΣΥΡΟΜΕΝΗ", "Σ", keno, keno, 200 + keno, 60 + keno, (0, 240))
+    (r,) = elegxoi.elegxe(_d(stenos, [k])).ragues
+    assert r["phi"] == phi
+
+
+def _strofi(p: list[list[float]], moires: float) -> list[list[float]]:
+    c, s = math.cos(math.radians(moires)), math.sin(math.radians(moires))
+    return [[x * c - y * s, x * s + y * c] for x, y in p]
+
+
+@pytest.mark.parametrize("seira", [0, 1, 2, 3])
+@pytest.mark.parametrize("moires", [30.0, 210.0])
+def test_ragua_tetragwno_se_gwnia_me_strofi(seira: int, moires: float) -> None:
+    """#461 (από #460): τετράγωνο σε γωνία, όλα στραμμένα: τα «ίσα» μήκη διαφέρουν ~1e-14 ⇒ η ανοχή 1e-6 τα κρατά
+    ίσα και αποφασίζει το κέντρο του χώρου· η ράγα στραμμένη κατά ``moires`` από την περίπτωση χωρίς στροφή."""
+    xwros = _strofi([[0, 0], [600, 0], [600, 200], [0, 200]], moires)
+    p = [[0.0, 0.0], [100.0, 0.0], [100.0, 100.0], [0.0, 100.0]]
+    e = {"n": "ΝΤΟΥΛΑΠΑ_ΣΥΡΟΜΕΝΗ", "xwros": "Σ", "p": _strofi(p[seira:] + p[:seira], moires), "y0": 0, "y1": 240}
+    (r,) = elegxoi.elegxe(_d([{"id": "Σ", "name": "Σ", "katigoria": "ΔΙΑΔΡΟΜΟΣ", "p": xwros}], [e])).ragues
+    assert r["phi"] == pytest.approx((90.0 + moires) % 180.0)
+    anamenetai = [c for q in sorted(map(tuple, _strofi([[100, 0], [100, 100]], moires))) for c in q]
+    assert [c for q in sorted(map(tuple, r["fr"])) for c in q] == pytest.approx(anamenetai, abs=0.06)
+
+
+def test_ragues_xwris_diplasiasmo_kai_parametros(tmp_path: Path) -> None:
+    room = [_r("Υ", "ΥΠΝΟΔΩΜΑΤΙΟ", 0, 0, 400, 300)]
+    d = _d(room, [_kouti("ΝΤΟΥΛΑΠΑ_ΣΥΡΟΜΕΝΗ", "Υ", 100, 0, 300, 60, (0, 240))])
+    elegxoi.efarmose(d)
+    elegxoi.efarmose(d)
+    assert len(d["ragues"]) == 1
+    # έτοιμη ράγα της σελίδας μένει
+    d2 = _d(room, [_kouti("ΝΤΟΥΛΑΠΑ_ΣΥΡΟΜΕΝΗ", "Υ", 100, 0, 300, 60, (0, 240))])
+    d2["ragues"] = [{"n": "ΧΕΙΡΟΠΟΙΗΤΗ", "fr": [[0, 0], [10, 0]]}]
+    elegxoi.efarmose(d2)
+    assert [r["n"] for r in d2["ragues"]] == ["ΧΕΙΡΟΠΟΙΗΤΗ", "ΝΤΟΥΛΑΠΑ_ΣΥΡΟΜΕΝΗ"]
+    # η λίστα των επίπλων με ράγα είναι παράμετρος
+    arxeio = tmp_path / "kan.json"
+    arxeio.write_text(json.dumps({"genika": {"epipla_me_ragoua": {"timi": [], "pigi": "έργο"}}}), "utf-8")
+    assert elegxoi.elegxe(_d(room, d["epipla"]), kn.diavase(arxeio)).ragues == []
+
+
 def test_kanones_ergou_allazoun_platos(tmp_path: Path) -> None:
     arxeio = tmp_path / "kan.json"
     arxeio.write_text(json.dumps({"elaxista_plath": {"ΥΠΝΟΔΩΜΑΤΙΟ": {"timi": 200, "pigi": "έργο"}}}), "utf-8")
     d = _d([_r("Υ", "ΥΠΝΟΔΩΜΑΤΙΟ", 0, 0, 220, 400)], [])
     assert _ev(elegxoi.elegxe(d, kn.diavase(arxeio)), "7") == []
+
+
+def test_grammi_elegxou_sta_fields() -> None:
+    """#447: 2 συγκρούσεις + 1 προσοχή → η γραμμή γράφει 2 και 1· δεύτερη φορά → μία γραμμή· οι άλλες ίδιες."""
+    kim = parametroi()["keimena"]
+    alles = [["Αρ. σχεδίου", "Χ-ΚΜ-01", "Έκδοση", "1"], ["Κλίμακα", "γραφική", "Γλώσσα", "el"]]
+    d: dict[str, Any] = {"summary": {"SYGKROUSEIS": 2, "PROSOXH": 1}, "fields": [list(f) for f in alles]}
+    grammi = grammi_elegxou(d, kim, "1")
+    assert grammi == ["Έλεγχος", "2 συγκρούσεις · 1 προσοχή", "Κανόνες", "1"]
+    assert d["fields"] == [*alles, grammi]
+    d["summary"]["PROSOXH"] = 3
+    grammi_elegxou(d, kim, "2")
+    assert d["fields"] == [*alles, ["Έλεγχος", "2 συγκρούσεις · 3 προσοχή", "Κανόνες", "2"]]
+    # η μορφή είναι παράμετρος
+    allo = {**kim, "elegxos_morfi": "Σ={sygkrouseis} Π={prosoxh}"}
+    assert grammi_elegxou({"summary": {}}, allo, "")[1] == "Σ=0 Π=0"
 
 
 # ------------------------------------------------------------------ συνθετικό IFC
@@ -335,6 +476,10 @@ def test_ektelese_me_elegxous(ifc: Path, tmp_path: Path) -> None:
     d = ap.meletes[0].dedomena
     x = ap.anafora["akinita"][0]
     assert "evrimata" in d and x["sygkrouseis"] + x["prosoxi"] == len(d["evrimata"])
+    assert elegxos_symvolaiou(d) == []  # και με τις ράγες
+    s = d["summary"]
+    (elegxos,) = [f for f in d["fields"] if f[0] == "Έλεγχος"]
+    assert elegxos == ["Έλεγχος", f"{s['SYGKROUSEIS']} συγκρούσεις · {s['PROSOXH']} προσοχή", "Κανόνες", "1"]
     assert ap.anafora["bcf"] == {"arxeio": ARXEIO_BCF, "themata": len(d["evrimata"])}
     assert (tmp_path / "ex" / ARXEIO_BCF).is_file()
     # ξανά στον ίδιο φάκελο: το BCF ξαναγράφεται
@@ -342,6 +487,7 @@ def test_ektelese_me_elegxous(ifc: Path, tmp_path: Path) -> None:
     # χωρίς κανόνες: κανένας έλεγχος, κανένα BCF
     ap2 = ektelese(ifc, tmp_path / "ex2", par=par, akinita=[AK], nimata=1)
     assert "evrimata" not in ap2.meletes[0].dedomena and "bcf" not in ap2.anafora
+    assert all(f[0] != "Έλεγχος" for f in ap2.meletes[0].dedomena["fields"])
     assert not (tmp_path / "ex2" / ARXEIO_BCF).exists()
 
 
@@ -384,3 +530,51 @@ def test_aftomati_epiplosi_dyo_dwmatia_idio_onoma() -> None:
     efarmose(d, kn.diavase())
     assert {e["xwros"] for e in d["epipla"]} == {"ΔΩΜΑΤΙΟ"}
     assert _ev(elegxoi.elegxe(d), "1") == []
+
+
+def _evrima(elegxos: str, t: str, refs: list[str], k: str = "ΣΥΓΚΡΟΥΣΗ") -> dict[str, Any]:
+    return {"k": k, "t": t, "elegxos": elegxos, "refs": refs, "bbox": [0, 0, 1, 1]}
+
+
+def _selida_aitiwn() -> dict[str, Any]:
+    ev = [_evrima("1", f"εύρημα {i}", [f"Π{i}", f"Π{i + 1}"]) for i in range(3)]
+    ev += [_evrima("7", f"πλάτος {i}", [f"Π{i}"], "ΠΡΟΣΟΧΗ") for i in range(2)]
+    return {
+        "arithmos": "Α1-ΚΜ-01",
+        "evrimata": ev,
+        "anoigmata": [{"n": f"Π{i}", "global_id": f"G{i}"} for i in range(4)],
+    }
+
+
+def test_themata_ana_aitia_ena_thema_ana_kanona(tmp_path: Path) -> None:
+    d = _selida_aitiwn()
+    th = elegxoi.themata_ana_aitia(d)
+    assert len(th) == 2  # 2 κανόνες → 2 θέματα
+    t1, t7 = th
+    assert t1.tipos == "Clash" and t7.tipos == "Issue"
+    assert t1.guids_stoixeion == ["G0", "G1", "G2", "G3"]  # χωρίς διπλά, με τη σειρά εμφάνισης
+    assert t7.guids_stoixeion == ["G0", "G1"]
+    exodos = tmp_path / "a.bcf"
+    elegxoi.grapse_bcf(th, exodos)
+    assert {t.guid for t in bcf.diavase(exodos)} == {t.guid for t in th}
+
+
+def test_themata_ana_aitia_stathero_guid() -> None:
+    d = _selida_aitiwn()
+    a, b = elegxoi.themata_ana_aitia(d), elegxoi.themata_ana_aitia(d)
+    assert [t.guid for t in a] == [t.guid for t in b]
+    d["evrimata"].append(_evrima("1", "νέο εύρημα", ["Π3"]))  # νέο εύρημα στον ίδιο κανόνα → ίδιο GUID θέματος
+    assert elegxoi.themata_ana_aitia(d)[0].guid == a[0].guid
+    d["arithmos"] = "Α2-ΚΜ-01"  # άλλο έργο / σελίδα → άλλο GUID
+    assert elegxoi.themata_ana_aitia(d)[0].guid != a[0].guid
+
+
+def test_entoli_themata_bcf_ana_aitia(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    selida = tmp_path / "s.json"
+    selida.write_text(json.dumps(_selida_aitiwn()), "utf-8")
+    exodos = tmp_path / "a.bcf"
+    assert main(["themata-bcf", str(selida), str(exodos), "--ana-aitia"]) == 0  # χωρίς --z-orofou
+    assert "2 θέματα" in capsys.readouterr().out
+    assert len(bcf.diavase(exodos)) == 2
+    assert main(["themata-bcf", str(selida), str(tmp_path / "b.bcf")]) == 2  # χωρίς --ana-aitia χρειάζεται z
+    assert "--z-orofou" in capsys.readouterr().err

@@ -64,6 +64,51 @@
     }
    }
   },
+  "plaisio": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": ["titlos", "alysida_cm", "synolo_cm"],
+   "properties": {
+    "titlos": {"type": "string"},
+    "alysida_cm": {"type": "array", "items": {"type": "integer"}},
+    "synolo_cm": {"type": "integer"},
+    "kanavos": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["etiketa", "x_m"],
+      "properties": {"etiketa": {"type": "string"}, "x_m": {"type": "number"}}
+     }
+    },
+    "koufomata": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["guid", "klasi", "etiketa", "pigi", "platos_mm", "ypsos_mm"],
+      "properties": {
+       "guid": {"type": "string"},
+       "klasi": {"type": "string"},
+       "etiketa": {"type": ["string", "null"]},
+       "pigi": {"enum": ["typos", "tag", "name", null]},
+       "platos_mm": {"type": ["number", "null"]},
+       "ypsos_mm": {"type": ["number", "null"]}
+      }
+     }
+    },
+    "etiketes_koufomaton": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": ["thesi", "apostasi_mm", "ypsos_keimenou_mm"],
+     "properties": {
+      "thesi": {"enum": ["pano", "kentro", "kato"]},
+      "apostasi_mm": {"type": "number", "minimum": 0},
+      "ypsos_keimenou_mm": {"type": "number", "exclusiveMinimum": 0}
+     }
+    }
+   }
+  },
   "staxmes": {
    "type": "array",
    "items": {

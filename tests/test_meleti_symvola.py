@@ -118,15 +118,105 @@ def test_eisodos_thyrotileorasi() -> None:
 
 def test_exwstis_eksoteriki_monada() -> None:
     d = _me_epipla(_diamerisma())
-    d["balc"] = [0, -150, 600, 0]
+    d["walls"] = [{"p": [[0, -20], [600, -20], [600, 0], [0, 0]]}]
+    d["parapets"] = [[0, -170, 600, -165]]
+    d["balc"] = [0, -170, 600, -20]
     ap = sm.symvola(d)
     ext = [s for s in ap.symvola if s["t"] == "acext"]
-    assert len(ext) == 1 and ext[0]["x1"] - ext[0]["x0"] == 90 and ext[0]["z1"] - ext[0]["z0"] == 30
-    assert ext[0]["zone"][3] - ext[0]["zone"][1] == 60
-    assert not any("εξωτερική μονάδα" in r[1] for r in ap.res)
-    d["balc"] = [0, -50, 100, 0]
+    assert len(ext) == 1 and ext[0]["x1"] - ext[0]["x0"] == pytest.approx(85.2, abs=0.11)
+    assert ext[0]["z1"] - ext[0]["z0"] == pytest.approx(35, abs=0.11)
+    assert ext[0]["z1"] == -35 and ext[0]["y"] == [30, pytest.approx(85.2)]  # αέρας πίσω και κάτω από τη μονάδα
+    assert ext[0]["zone"] == [ext[0]["x0"], -100, ext[0]["x1"], -70]
+    # μία γραμμή ανά εσωτερική: ορθογώνια απόσταση στην κάτοψη + υψομετρική διαφορά ως τα 2,40
+    m = ((ext[0]["x0"] + ext[0]["x1"]) / 2, -35)
+    ac = [s for s in ap.symvola if s["t"] == "ac"]
+    assert ac and ext[0]["grammes_m"] == pytest.approx(
+        [(abs(m[0] - (s["x0"] + s["x1"]) / 2) + abs(m[1] - (s["z0"] + s["z1"]) / 2)) / 100 + 2.1 for s in ac],
+        abs=0.06,
+    )
+    # δύο εσωτερικές: multi-split, χωρίς παρατήρηση
+    assert len(ac) == 2 and not [r[1] for r in ap.res if "εξωτερική μονάδα" in r[1]]
+
+
+def test_eksoteriki_monada_mia_eswteriki() -> None:
+    """Μία εσωτερική: ζεύγος split, γιατί το multi-split θέλει τουλάχιστον δύο."""
+    d = _me_epipla(_diamerisma())
+    d["epipla"] = [e for e in d["epipla"] if not e["n"].startswith("ΚΡΕΒΑΤΙ")]
+    ap = sm.symvola(d | {"balc": [0, -170, 600, -20], "walls": [{"p": [[0, -20], [600, -20], [600, 0], [0, 0]]}]})
+    ext = [s for s in ap.symvola if s["t"] == "acext"]
+    assert len([s for s in ap.symvola if s["t"] == "ac"]) == 1 and len(ext) == 1
+    assert ext[0]["x1"] - ext[0]["x0"] == pytest.approx(65.8, abs=0.11)
+    assert ext[0]["z1"] - ext[0]["z0"] == pytest.approx(27.5, abs=0.11)
+    assert ext[0]["y"] == [30, 85]
+    assert len(ext[0]["grammes_m"]) == 1
+
+
+def test_eksoteriki_monada_treis_eswterikes() -> None:
+    """Τρεις εσωτερικές: μεγαλύτερο μοντέλο με δική του απόσταση μπροστά, χωρίς παρατήρηση."""
+    d = _diamerisma()
+    d["rooms"].append(_r("ΥΠΝΟΔΩΜΑΤΙΟ_2", "ΥΠΝΟΔΩΜΑΤΙΟ", 1100, 0, 1600, 350))
+    d["anoigmata"].append({"typos": "ΠΟΡΤΑ", "line": [1450, 350, 1530, 350]})
+    walls = [{"p": [[0, -20], [600, -20], [600, 0], [0, 0]]}]
+    ap = sm.symvola(_me_epipla(d) | {"balc": [0, -170, 600, -20], "walls": walls})
+    (ext,) = [s for s in ap.symvola if s["t"] == "acext"]
+    assert len([s for s in ap.symvola if s["t"] == "ac"]) == len(ext["grammes_m"]) == 3
+    assert ext["x1"] - ext["x0"] == pytest.approx(97.4, abs=0.11)
+    assert ext["z1"] - ext["z0"] == pytest.approx(40.8, abs=0.11)
+    assert ext["zone"][3] - ext["zone"][1] == pytest.approx(35, abs=0.11)
+    assert ext["y"] == [30, pytest.approx(103.4)]
+    assert not [r[1] for r in ap.res if "εξωτερική μονάδα" in r[1]]
+
+
+@pytest.mark.parametrize(
+    ("balc", "walls", "logos"),
+    [
+        ([0, 0, 0, 0], [], "δεν υπάρχει εξώστης"),
+        ([0, -170, 600, -20], [], "κανένας εξωτερικός τοίχος"),
+        ([0, -70, 600, -20], [{"p": [[0, -20], [600, -20], [600, 0], [0, 0]]}], "αποστάσεις"),
+    ],
+)
+def test_eksoteriki_monada_xwris_thesi(balc: list[int], walls: list[dict[str, Any]], logos: str) -> None:
+    """Χωρίς δεκτή θέση: γραμμή ΠΡΟΣΟΧΗ με τον λόγο και κανένα σύμβολο."""
+    d = _me_epipla(_diamerisma()) | {"balc": balc, "walls": walls}
     ap = sm.symvola(d)
-    assert any("δεν χωρά" in r[1] for r in ap.res if r[0] == "ΠΡΟΣΟΧΗ")
+    assert not any(s["t"] == "acext" for s in ap.symvola)
+    grammes = [r[1] for r in ap.res if r[0] == "ΠΡΟΣΟΧΗ" and "εξωτερική μονάδα" in r[1]]
+    assert len(grammes) == 1 and logos in grammes[0]
+
+
+@pytest.mark.parametrize(
+    ("orio", "timi", "keimeno"),
+    [
+        ("megisto_mhkos_grammhs_m", 1, "πάνω από το όριο 1 m"),
+        ("elaxisto_mhkos_grammhs_m", 50, "κάτω από το ελάχιστο 50 m"),
+        ("megisth_ypsometriki_grammhs_m", 2, "υψομετρική διαφορά είναι 2.1 m"),
+        ("megisto_mhkos_grammhs_multi_m", 1, "πάνω από το όριο 1 m"),
+        ("elaxisto_mhkos_grammhs_multi_m", 50, "κάτω από το ελάχιστο 50 m"),
+        ("megisth_ypsometriki_grammhs_multi_m", 2, "υψομετρική διαφορά είναι 2.1 m"),
+        ("megisto_synoliko_mhkos_grammwn_multi_m", 1, "πάνω από το όριο 1 m"),
+        ("megisto_mhkos_grammhs_multi3_m", 1, "πάνω από το όριο 1 m"),
+        ("elaxisto_mhkos_grammhs_multi3_m", 50, "κάτω από το ελάχιστο 50 m"),
+        ("megisth_ypsometriki_grammhs_multi3_m", 2, "υψομετρική διαφορά είναι 2.1 m"),
+        ("megisto_synoliko_mhkos_grammwn_multi3_m", 1, "πάνω από το όριο 1 m"),
+        ("eswterikes_ana_ekswterikh_multi3", 1, "δέχεται ως 1 εσωτερικές, το ακίνητο έχει 2"),
+    ],
+)
+def test_eksoteriki_monada_oria_grammis(tmp_path: Path, orio: str, timi: float, keimeno: str) -> None:
+    """Το σύμβολο μένει και γράφεται μία γραμμή ΠΡΟΣΟΧΗ για το όριο που παραβιάζεται."""
+    f = tmp_path / "kan.json"
+    # δύο εσωτερικές: τα όρια πλήθους διαλέγουν ποιου μοντέλου οι παράμετροι ελέγχονται
+    oria = {
+        "eswterikes_ana_ekswterikh": 1 if "_multi" in orio else 2,
+        "eswterikes_ana_ekswterikh_multi": 1 if "_multi3" in orio else 2,
+        orio: timi,
+    }
+    kan = {"hm": {"kanones_thesis": {k: {"timi": v, "pigi": "δοκιμή"} for k, v in oria.items()}}}
+    f.write_text(json.dumps(kan, ensure_ascii=False), "utf-8")
+    walls = [{"p": [[0, -20], [600, -20], [600, 0], [0, 0]]}]
+    ap = sm.symvola(_me_epipla(_diamerisma()) | {"balc": [0, -170, 600, -20], "walls": walls}, kn.diavase(f))
+    assert any(s["t"] == "acext" for s in ap.symvola)
+    grammes = [r[1] for r in ap.res if r[0] == "ΠΡΟΣΟΧΗ" and "εξωτερική μονάδα" in r[1]]
+    assert len(grammes) == 1 and keimeno in grammes[0]
 
 
 def test_xwris_ntoulapi_kai_xwris_epipla() -> None:

@@ -10,7 +10,7 @@ from typing import Any
 import ifcopenshell
 
 from ..katopseis import ARXEIO_ANAFORAS, exagage
-from ..katopseis.sxedio import YPSI_TOMIS
+from ..katopseis.sxedio import ANTIKEIMENA_MERON_SKALAS, YPSI_TOMIS
 
 ONOMA = "katopseis-dxf"
 PERIGRAFI = (
@@ -40,6 +40,13 @@ def parser(sub: Any) -> argparse.ArgumentParser:
         help="ύψη τομής σε m από τη στάθμη του ορόφου, χωρισμένα με «/» (προεπιλογή 1.10/1.70, όπως η symfiliosi):"
         " τομή = ό,τι κόβεται σε όλα",
     )
+    p.add_argument(
+        "--meri-skalas",
+        type=lambda s: tuple(x.strip() for x in s.split("/") if x.strip()),
+        default=ANTIKEIMENA_MERON_SKALAS,
+        help="ObjectType των IfcBuildingElementPart που είναι πατήματα / ρίχτια σκάλας, χωρισμένα με «/»"
+        " (προεπιλογή ΣΚΑΛΙ)· σχεδιάζονται στη στρώση σκάλας",
+    )
     p.add_argument("--png", action="store_true", help="και μια εικόνα PNG ανά όροφο (από το DXF που γράφτηκε)")
     p.add_argument("--nimata", type=int, default=None, help="νήματα τριγωνισμού (προεπιλογή: όλοι οι πυρήνες)")
     p.add_argument("--force", action="store_true", help="αντικατάσταση υπαρχόντων αρχείων εξόδου (ποτέ της εισόδου)")
@@ -62,7 +69,15 @@ def trexe(a: argparse.Namespace) -> int:
             raise ValueError("η έξοδος δεν γράφεται σε φάκελο «public»")
         if _mesa_se_git(fakelos):
             raise ValueError("οι κατόψεις δεν γράφονται μέσα σε repository git (μόνο στον φάκελο αναφορών)")
-        ap = exagage(ifc, fakelos, ypsi=tuple(a.ypsi), png=a.png, nimata=a.nimata, force=a.force)
+        ap = exagage(
+            ifc,
+            fakelos,
+            ypsi=tuple(a.ypsi),
+            meri_skalas=tuple(a.meri_skalas),
+            png=a.png,
+            nimata=a.nimata,
+            force=a.force,
+        )
     except (OSError, ValueError, RuntimeError, ifcopenshell.Error) as e:
         print(f"✗ {e}", file=sys.stderr)
         return 2

@@ -18,6 +18,7 @@ import pytest
 
 from pagonis_bim.cli import main
 from pagonis_bim.fylla_arthrosi import PINAKAS, Rythmiseis, arxeio_anaforas, efarmose, fortose_rythmiseis
+from pagonis_bim.fylla_arthrosi.arthrosi import _arthroseis_fyllou, _Fyllo
 from pagonis_bim.glb_arthroseis.arthroseis import arthroseis_ifc
 from test_koufomata_apografi import Mont
 
@@ -197,15 +198,22 @@ def test_cli(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     assert main(["fylla-arthrosi", str(src), str(tmp_path / "e.ifc")]) == 2
 
 
-def _monofylli(tmp_path: Path, tropos: str, *, onoma: str = "d.ifc", radian: bool = False) -> Path:
-    """Μία μονόφυλλη πόρτα με `OperationType` = `tropos`· αν `radian`, PLANEANGLEUNIT RADIAN στο έργο."""
+def _monofylli(
+    tmp_path: Path, tropos: str, *, onoma: str = "d.ifc", radian: bool = False, xiliosta: bool = False
+) -> Path:
+    """Μία μονόφυλλη πόρτα με `OperationType` = `tropos`· αν `radian`, PLANEANGLEUNIT RADIAN στο έργο· αν
+    `xiliosta`, μονάδα μήκους χιλιοστά (ίδια γεωμετρία, συντεταγμένες × 1000)."""
     m = Mont()
     if radian:
         rad = ifcopenshell.api.unit.add_si_unit(m.f, unit_type="PLANEANGLEUNIT")
         ifcopenshell.api.unit.assign_unit(m.f, units=[rad])
-    p = m.stoixeio("IfcDoor", "ΠΟΡΤΑ", [(0.96, 0, 0, 2.04, 0.2, 2.1)])
+    k = 1.0
+    if xiliosta:
+        ifcopenshell.api.unit.assign_unit(m.f, length={"is_metric": True, "raw": "MILLIMETERS"})
+        k = 1000.0
+    p = m.stoixeio("IfcDoor", "ΠΟΡΤΑ", [(0.96 * k, 0, 0, 2.04 * k, 0.2 * k, 2.1 * k)])
     p.OperationType = tropos
-    m.stoixeio("IfcMember", "ΑΝΟΙΓΟΜΕΝΟ_ΦΥΛΛΟ", [(1.0, 0.05, 0, 2.0, 0.15, 2.1)], gonios=p)
+    m.stoixeio("IfcMember", "ΑΝΟΙΓΟΜΕΝΟ_ΦΥΛΛΟ", [(1.0 * k, 0.05 * k, 0, 2.0 * k, 0.15 * k, 2.1 * k)], gonios=p)
     return m.grapse(tmp_path / onoma)
 
 
@@ -263,3 +271,71 @@ def test_ifc4(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     assert ifcopenshell.open(str(src)).schema == "IFC4"
     (fy,) = _fylla(efarmose(src, tmp_path / "e.ifc")).values()
     assert fy["arthroseis"][0]["moires"] == [0.0, 90.0]
+
+
+def _pset_fyllou(f: Any) -> dict[str, Any]:
+    fyllo: Any = next(m for m in f.by_type("IfcMember") if m.Name == "ΑΝΟΙΓΟΜΕΝΟ_ΦΥΛΛΟ")
+    return dict(uel.get_psets(fyllo)["PAGONIS_Arthrosi"])
+
+
+def _ena(v: Any) -> Any:
+    return v[0] if isinstance(v, list | tuple) else v
+
+
+def test_monada_gonias_radian_dexia(tmp_path: Path) -> None:
+    """#436 (1): SINGLE_SWING_RIGHT σε RADIAN: κάτω όριο −π/2 στο Pset, −90° στο `glb-arthroseis` (μη μηδενικό κάτω
+    όριο: πιάνει τη μετάλλαξη «kato / g → kato * g», που το SINGLE_SWING_LEFT με κάτω όριο 0 δεν βλέπει)."""
+    efarmose(_monofylli(tmp_path, "SINGLE_SWING_RIGHT", radian=True), tmp_path / "e.ifc")
+    f = ifcopenshell.open(str(tmp_path / "e.ifc"))
+    ps = _pset_fyllou(f)
+    assert (_ena(ps["LowerLimit"]), _ena(ps["UpperLimit"])) == pytest.approx((-np.pi / 2, 0.0))
+    (arth,) = [v["arth"] for v in arthroseis_ifc(f).values() if v.get("arth")]
+    assert (arth[0]["LowerLimit"], arth[0]["UpperLimit"]) == pytest.approx((-90.0, 0.0))
+
+
+def test_dexia_monofylli_axonas_sto_dexi_akro(tmp_path: Path) -> None:
+    """#436 (2): SINGLE_SWING_RIGHT: ο άξονας στο δεξί άκρο του φύλλου (x = 2,0), όχι στο αριστερό (x = 1,0)."""
+    (fy,) = _fylla(efarmose(_monofylli(tmp_path, "SINGLE_SWING_RIGHT"), tmp_path / "e.ifc")).values()
+    ((a,),) = [fy["arthroseis"]]
+    assert a["simeio"] == pytest.approx([2.0, 0.1, 0.0])
+    assert a["kat"] == pytest.approx([0.0, 0.0, 1.0])
+    assert a["moires"] == [-90.0, 0.0]
+
+
+def test_xiliosta_axonas_se_monada_arxeiou(tmp_path: Path) -> None:
+    """#436 (3): IFC σε χιλιοστά: `AxisLocation` στο Pset σε χιλιοστά (2000), στο `glb-arthroseis` σε μέτρα (2,0)."""
+    efarmose(_monofylli(tmp_path, "SINGLE_SWING_RIGHT", xiliosta=True), tmp_path / "e.ifc")
+    f = ifcopenshell.open(str(tmp_path / "e.ifc"))
+    ps = _pset_fyllou(f)
+    assert list(ps["AxisLocation"]) == pytest.approx([2000.0, 100.0, 0.0])
+    (arth,) = [v["arth"] for v in arthroseis_ifc(f).values() if v.get("arth")]
+    # κόσμος του 3D: Y πάνω· x του IFC = x του 3D
+    assert arth[0]["AxisLocation"][0] == pytest.approx(2.0)
+    assert arth[0]["AxisLocation"][1] == pytest.approx(0.0)
+
+
+_EGGRAFES = [(op, i) for op, eg in PINAKAS.items() for i in range(len(eg))]
+
+
+@pytest.mark.parametrize(("tropos", "i"), _EGGRAFES, ids=[f"{op}-{i}" for op, i in _EGGRAFES])
+def test_prosimo_ana_eggrafi(tropos: str, i: int) -> None:
+    """#436 (4): για κάθε εγγραφή του `PINAKAS`, θετική φορά της άρθρωσης × (άξονας × μοχλός) · Y = πρόσημο της
+    εγγραφής: το φύλλο πάει προς +Y (πρόσημο 1) ή −Y (−1). Μοχλός = από τον άξονα προς το φύλλο· για άξονα στη μέση
+    (`xm` / `zm`) προς το μισό με +x / +z. Πιάνει λάθος στο `_PROSIMO` (π.χ. `z1` / `zm`)."""
+    mesa, eidos, pros, _ = PINAKAS[tropos][i]
+    fy = _Fyllo(None, 1.0, 2.0, 0.1, 0.0, 2.1)
+    ((simeio, kat, kato, pano, _),) = _arthroseis_fyllou(fy, [PINAKAS[tropos][i]], Rythmiseis())
+    gonia = pano if pano else kato
+    assert gonia != 0.0
+    akro = np.array(
+        [
+            {"x0": fy.xmax, "x1": fy.xmin}.get(mesa, fy.xmax),
+            fy.ymesi,
+            {"z0": fy.zmax, "z1": fy.zmin}.get(mesa, fy.zmax),
+        ]
+    )
+    moxlos = akro - simeio
+    moxlos -= kat * float(moxlos @ kat)  # κάθετο στον άξονα
+    y = float(np.cross(kat, moxlos)[1])
+    assert y != 0.0
+    assert int(np.sign(gonia) * np.sign(y)) == pros, (tropos, i, mesa, eidos)

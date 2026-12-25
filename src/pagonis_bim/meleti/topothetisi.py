@@ -12,7 +12,7 @@
 from __future__ import annotations
 
 import math
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -512,19 +512,35 @@ class Topothetis:
             self.kykloforia(x, kt)
 
 
-def topothetise(d: Mapping[str, Any], kan: Mapping[str, Any] | None = None, ana_metro: float = 100.0) -> Apotelesma:
-    """Τα έπιπλα / οι ζώνες όλων των δωματίων της σελίδας ``d`` (από ``meleti_akinitou``)."""
+def topothetise(
+    d: Mapping[str, Any],
+    kan: Mapping[str, Any] | None = None,
+    ana_metro: float = 100.0,
+    paralipsi: Iterable[str] = (),
+) -> Apotelesma:
+    """Τα έπιπλα / οι ζώνες όλων των δωματίων της σελίδας ``d`` (από ``meleti_akinitou``).
+
+    ``paralipsi``: ids δωματίων που δεν παίρνουν αυτόματη πρόταση (#448: έχουν ήδη έπιπλα από το IFC).
+    """
     tp = Topothetis(kan if kan is not None else kn.diavase(), ana_metro)
+    ektos = set(paralipsi)
     for r in d.get("rooms", []):
+        if r.get("id") in ektos:
+            continue
         tp.domatio(r, list(d.get("anoigmata", [])))
     if tp.ap.epipla:
         tp.ap.res.insert(0, ["INFO", f"έπιπλα: {tp.endeixi} ({len(tp.ap.epipla)} στοιχεία)"])
     return tp.ap
 
 
-def efarmose(d: dict[str, Any], kan: Mapping[str, Any] | None = None, ana_metro: float = 100.0) -> Apotelesma:
+def efarmose(
+    d: dict[str, Any],
+    kan: Mapping[str, Any] | None = None,
+    ana_metro: float = 100.0,
+    paralipsi: Iterable[str] = (),
+) -> Apotelesma:
     """Γράφει το αποτέλεσμα στη σελίδα: ``epipla``, ``zwnes``, γραμμές στο ``res`` και τη μέτρηση ΠΡΟΣΟΧΗ."""
-    ap = topothetise(d, kan, ana_metro)
+    ap = topothetise(d, kan, ana_metro, paralipsi)
     d["epipla"] = ap.epipla
     d["zwnes"] = ap.zwnes
     d.setdefault("res", []).extend(ap.res)

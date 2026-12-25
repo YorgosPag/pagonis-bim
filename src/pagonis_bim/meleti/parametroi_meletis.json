@@ -8,10 +8,6 @@
   },
   "pigi": "ευθυγράμμιση με το χειροποίητο A-DI-2.03.json (ίδια σημεία τοίχων / δωματίων)· σελίδα σε εκατοστά"
  },
- "ekdosh": {
-  "timi": "01",
-  "pigi": "χωρίς πηγή"
- },
  "ypsos_tomis_m": {
   "timi": 1.1037,
   "pigi": "domatia.anagnosi YPSOS_TOMIS + METATOPISI_TOMIS (ίδια τομή με τη symfiliosi)"
@@ -35,6 +31,14 @@
  "anoxi_sximatos_dokou": {
   "timi": 0.02,
   "pigi": "χωρίς πηγή· κομμάτι δοκού με εμβαδόν ≥ (1 − ανοχή) × κουτί = ορθογώνιο· αλλιώς (Γ, Τ) σπάει σε ορθογώνια (η σελίδα δέχεται μόνο [x0, z0, x1, z1])"
+ },
+ "anoxi_sximatos_kagkelou": {
+  "timi": 0.02,
+  "pigi": "χωρίς πηγή· όπως στις δοκούς: κομμάτι κιγκλιδώματος (ένωση IfcRailing ή των μερών του) με εμβαδόν ≥ (1 − ανοχή) × κουτί = ορθογώνιο· αλλιώς (Π, Γ) σπάει σε ορθογώνια"
+ },
+ "anoxi_synenosis_kagkelon_m": {
+  "timi": 0.001,
+  "pigi": "χωρίς πηγή· ορθογώνια κιγκλιδωμάτων με κοινή ακμή ως τόσο συγχωνεύονται, όσα περιέχονται σε άλλο φεύγουν"
  },
  "anoxi_synenosis_dokon_m": {
   "timi": 0.01,
@@ -199,11 +203,12 @@
  "keimena": {
   "timi": {
    "xoris_epiplosi": "χωρίς επίπλωση ακόμη (φάση 1): έπιπλα, ζώνες, διαδρομές και Η/Μ δεν έχουν σχεδιαστεί",
-   "parallagh": "χωρίς επίπλωση ακόμη (φάση 1 · από το IFC)",
-   "syntaxe": "Claude (γεννήτρια από το IFC)",
-   "elegxe": "Γ. Παγώνης — εκκρεμεί"
+   "elegxos_etiketa": "Έλεγχος",
+   "elegxos_morfi": "{sygkrouseis} συγκρούσεις · {prosoxh} προσοχή",
+   "kanones_etiketa": "Κανόνες",
+   "epipla_apo_ifc": "από το IFC (IfcFurniture)"
   },
-  "pigi": "χωρίς πηγή (εισιτήριο pagonis-elegxoi#454)"
+  "pigi": "χωρίς πηγή (εισιτήριο pagonis-elegxoi#454· γραμμή «Έλεγχος» των fields: #447· έπιπλα από το IFC: #448)"
  },
  "kleidi_thesis": {
   "timi": {
@@ -270,12 +275,19 @@
    "tmimata_toxou": 24,
    "dokimi_pleuras_cm": 30
   },
-  "pigi": "χωρίς πηγή· το IFC δεν δίνει OperationType (ούτε στο IfcDoorType): δίφυλλη και είσοδος από το όνομα (regex)· η πόρτα ανοίγει προς το μεγαλύτερο δωμάτιο (έξω = 0), όπως στο χειροποίητο A-DI-2.03.json· τόξο 24 τμημάτων όπως εκεί"
+  "pigi": "φορά: IFC 4.3, IfcDoor (ανοίγει προς τον +Y του ObjectPlacement) και IfcDoorTypeOperationEnum (μεντεσές LEFT / RIGHT, μονόφυλλη / δίφυλλη), OperationType από τον IfcDoorType, αλλιώς από το IfcDoor· χωρίς OperationType (ή NOTDEFINED): χωρίς πηγή, δίφυλλη και είσοδος από το όνομα (regex), η πόρτα ανοίγει προς το μεγαλύτερο δωμάτιο (έξω = 0) όπως στο χειροποίητο JSON της μελέτης, με «πρόταση» στο res· τόξο 24 τμημάτων όπως εκεί"
  },
  "diastaseis": {
   "timi": {
    "apostasi_cm": 30
   },
   "pigi": "χωρίς πηγή· οι συνολικές διαστάσεις (dim) μπαίνουν τόσο έξω από τους τοίχους / τον εξώστη"
+ },
+ "bcf_katastaseis_anoixtes": {
+  "timi": [
+   "Open",
+   "Active"
+  ],
+  "pigi": "χωρίς πηγή· TopicStatus του BCF (#450) που περνούν στο themata της σελίδας με --bcf-thematon· οι υπόλοιπες (π.χ. Closed, Resolved) μένουν έξω. Οι τιμές του έργου ορίζονται στο extensions.xml του BCF"
  }
 }

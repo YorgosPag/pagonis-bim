@@ -74,7 +74,14 @@ def test_anoxi_rythmizetai_kai_elegxetai() -> None:
     a = sygkrise(XEIROPOIITO, p, {"sygkrisi_anoxes": {"emvado": 0.001}})
     assert not a.idia
     # μερική αλλαγή: οι υπόλοιπες ανοχές μένουν στην προεπιλογή, και γράφονται όλες στην αναφορά
-    assert a.dedomena["anoxes"] == {"mikos": 1.0, "emvado": 0.001, "plithos": 0.0, "gonia": 0.1, "agnosto": 0.01}
+    assert a.dedomena["anoxes"] == {
+        "mikos": 1.0,
+        "emvado": 0.001,
+        "plithos": 0.0,
+        "gonia": 0.1,
+        "geografiko": 0.00001,
+        "agnosto": 0.01,
+    }
     for kaki in (-0.1, float("nan"), float("inf")):
         with pytest.raises(ValueError, match="ανοχή"):
             sygkrise(XEIROPOIITO, p, {"sygkrisi_anoxes": {"mikos": kaki}})
@@ -98,6 +105,9 @@ SELIDA: dict[str, Any] = {
         {"n": "ΠΑΝΩ", "p": [[50, 50], [110, 50], [110, 110], [50, 110]], "y0": 145, "y1": 215},
     ],
     "ragues": [{"n": "Ρ", "phi": 0}],
+    "anoigmata": [{"n": "ΘΥ1", "platos": 90, "hl": 220}],
+    "symvola": [{"t": "dim", "x0": 0, "z0": 0, "x1": 400, "z1": 0, "off": -60, "txt": "400"}],
+    "geo": {"lat": 40.0, "lon": 20.0},
 }
 
 
@@ -119,6 +129,17 @@ def _diadromes(xeir: object, parag: object) -> list[str]:
         (lambda d: d["summary"].update(PROSOXH=4), "$.summary.PROSOXH"),
         (lambda d: d["ragues"][0].update(phi=179.95), None),
         (lambda d: d["ragues"][0].update(phi=179.5), "$.ragues[0].phi"),
+        *[
+            (lambda d, k=k, dx=dx, pinakas=pinakas: d[pinakas][0].update({k: SELIDA[pinakas][0][k] + dx}), diafora)
+            for pinakas, pedia in (("anoigmata", ("platos", "hl")), ("symvola", ("x0", "z0", "x1", "z1", "off")))
+            for k in pedia
+            for dx, diafora in ((0.4, None), (1.5, f"$.{pinakas}[0].{k}"))
+        ],
+        *[
+            (lambda d, k=k, dx=dx: d["geo"].update({k: SELIDA["geo"][k] + dx}), diafora)
+            for k in ("lat", "lon")
+            for dx, diafora in ((0.000009, None), (0.00002, f"$.geo.{k}"), (0.009, f"$.geo.{k}"))
+        ],
     ],
 )
 def test_anoxi_ana_eidos_pediou(allagi: Any, diafora: str | None) -> None:
@@ -261,9 +282,10 @@ def test_ntetermismos_kai_metallaxeis_sxhmatos() -> None:
     assert a1.periexomeno == a2.periexomeno
     assert epikyrosi(a1.dedomena) == []
     for metallaxi in (
-        lambda d: d.update(ekdosi_sxhmatos=1),
+        lambda d: d.update(ekdosi_sxhmatos=2),
         lambda d: d["anoxes"].update(mikos=-1),
         lambda d: d["anoxes"].pop("gonia"),
+        lambda d: d["anoxes"].pop("geografiko"),
         lambda d: d.update(sha256_paragomenou="x"),
         lambda d: d["diafores"][0].update(eidos="allo"),
         lambda d: d["diafores"][0].pop("apoklisi"),

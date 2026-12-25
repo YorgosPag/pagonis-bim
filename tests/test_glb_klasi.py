@@ -161,7 +161,9 @@ def test_perityligma_index_kai_antigrafa(periptosi: tuple[Path, Path, dict[str, 
     assert js[1] == f'ELEGXOI3D.orofos("0","{sha}","{base64.b64encode(data).decode("ascii")}");'
     index = json.loads((exo / "montelo_3d_index.json").read_text(encoding="utf-8"))
     assert index["orofoi"][0] == {"id": "0", "bytes": len(data), "sha256": sha}
-    assert index["pigi"]["sha256"] == hashlib.sha256(ifc.read_bytes()).hexdigest()  # GLB-SHA-01 (#334)
+    # το index δεν δήλωνε πηγή γεωμετρίας: ο εμπλουτισμός δεν τη μαντεύει
+    assert index["pigi"] == {"eggrafo": "e", "xronos": "x", "allages_prin": 0}
+    assert index["pigi_ifc"] == {"arxeio": "m.ifc", "sha256": None}
     assert (exo / "montelo_3d_index.js").read_text(encoding="utf-8").startswith("ELEGXOI3D.index({")
     assert (exo / "montelo_3d_anafora.txt").read_text(encoding="utf-8") == "αναφορά παραγωγού\n"
     assert not (exo / "_raw_montelo_3d_0.glb").exists()

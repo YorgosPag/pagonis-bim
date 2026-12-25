@@ -47,6 +47,7 @@ import ifcopenshell.util.unit
 import numpy as np
 
 from ..glb_klasi import emploutismos as _k
+from ..glb_klasi.proelefsi import ypologise as _ypologise
 
 ANAFORA = "glb_arthroseis.json"
 PSET = "PAGONIS_Arthrosi"
@@ -394,6 +395,11 @@ def arthroseis_ifc(
     return apo
 
 
+def _agnosta(model: Any, gids: set[str]) -> int:
+    """Πόσα GlobalId των GLB δεν υπάρχουν στο IFC."""
+    return len(gids - {e.GlobalId for e in model.by_type("IfcRoot")})
+
+
 def efarmose(
     eisodos: Path,
     ifc: Path,
@@ -417,7 +423,11 @@ def efarmose(
         raise ValueError(f"κανένα montelo_3d_*.glb στο {eisodos}")
     ifc_bytes = Path(ifc).read_bytes()
     provlimata: list[dict[str, Any]] = []
-    apo = arthroseis_ifc(ifcopenshell.open(str(ifc)), provlimata, fyllo, klironomia, rolos_komvou)
+    idx = _k.diavase_index(eisodos) or {}
+    proelefsi = _ypologise(idx, Path(ifc).name, _k._sha(ifc_bytes), symplirosi=True)
+    model = ifcopenshell.open(str(ifc))
+    gids: set[str] = set()
+    apo = arthroseis_ifc(model, provlimata, fyllo, klironomia, rolos_komvou)
     exodos.mkdir(parents=True, exist_ok=True)
     grammena: list[Path] = []
     nea: dict[str, tuple[int, str]] = {}
@@ -429,6 +439,7 @@ def efarmose(
         n = dict.fromkeys(PEDIA, 0)
         for ft in _k._features(js):
             gid = ft.get("gid")
+            gids |= {x for x in (gid if isinstance(gid, list) else [gid]) if isinstance(x, str) and x}
             for kleidi, timi in (apo.get(gid, {}) if isinstance(gid, str) else {}).items():
                 ft[kleidi] = timi
                 n[kleidi] += 1
@@ -441,13 +452,11 @@ def efarmose(
         nea[p.name] = (len(neo), sha)
         ana.append({"arxeio": p.name, "features_me": n, "sha256_prin": _k._sha(palio), "sha256_meta": sha})
     # το βήμα τρέχει πάνω στην έξοδο του glb-klasi: γονείς και κουφώματα του index μένουν όπως είναι
-    pi = eisodos / _k.INDEX_JSON
-    idx = json.loads(pi.read_text(encoding="utf-8")) if pi.is_file() else {}
     grammena += _k._index(
         eisodos,
         exodos,
         nea,
-        _k._sha(ifc_bytes),
+        proelefsi,
         list(idx.get("goneis") or []),
         list(idx.get("koufomata") or []),
         pedia=PEDIA,
@@ -462,6 +471,7 @@ def efarmose(
         "v": 1,
         "ergaleio": "pagonis_bim glb-arthroseis (ΚΙΝ-01-Α, #338)",
         "pigi_ifc": {"arxeio": Path(ifc).name, "sha256": _k._sha(ifc_bytes)},
+        **proelefsi.anafora(Path(ifc).name, _agnosta(model, gids)),
         "pedia": PEDIA,
         "glb": ana,
         "stoixeia_ifc": len(apo),

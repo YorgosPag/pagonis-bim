@@ -29,6 +29,10 @@ PredefinedType USERDEFINED με ObjectType μέσα στο `--rolos-komvou` (#43
 viewer να ξεχωρίζει νέο από παλιό GLB. Τη φορά στο IFC τη γράφει η `koufomata-fora` (#413). Τον άξονα κάθε ανοιγόμενου
 φύλλου (`arth` στο φύλλο) τον γράφει στο IFC η `fylla-arthrosi` (#427).
 
+**Πηγή γεωμετρίας (GLB-SHA-02):** η εντολή δεν αλλάζει την πηγή γεωμετρίας του index (`pigi.sha256`)· γράφει μόνο το
+`pigi_ifc`. Αν το `glb-klasi` έτρεξε με άλλο IFC από τη γεωμετρία, το `pigi_ifc` του μένει, για να φαίνεται η ασυμφωνία.
+Άγνωστη πηγή δηλώνεται στο `glb-klasi --ifc-geometrias`. Αναφορά: `pigi_geometrias`, `idia_pigi`, `proeidopoiiseis`.
+
 ## Παράμετροι (ΠΑΡ-01)
 
 | Όρισμα | Προεπιλογή | Σημασία |

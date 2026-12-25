@@ -90,7 +90,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tests\powershell\trexe_peste
 Τα αρχεία πηγαίνουν στη βάση, **όχι** στο `public/`: η εντολή αρνείται φάκελο εξόδου κάτω από `public`.
 
 ## Κλάση IFC, τύπος και γονέας στα GLB (ΚΛΑΣΗ-01, #130)
-Η εντολή `glb-klasi` παίρνει τον φάκελο με τα `montelo_3d_*.glb` και το IFC από το οποίο βγήκαν, και γράφει **νέο**
+Η εντολή `glb-klasi` παίρνει τον φάκελο με τα `montelo_3d_*.glb` και το IFC του εμπλουτισμού, και γράφει **νέο**
 φάκελο όπου κάθε feature με `gid` έχει και:
 - `ifc` — `Κλάση.PredefinedType`, όπως ο παραγωγός των GLB (`IfcWall.STANDARD`, `IfcSlab.NOTDEFINED`, …· σκέτη κλάση μόνο χωρίς PredefinedType)·
 - `typos` — όνομα του IfcTypeObject (IfcRelDefinesByType), αλλιώς `ObjectType`, αλλιώς `""`·
@@ -104,8 +104,15 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tests\powershell\trexe_peste
 Η είσοδος δεν αλλάζει· η εντολή αρνείται έξοδο μέσα στην είσοδο ή κάτω από `public`.
 
 ```bash
-python -m pagonis_bim glb-klasi <φάκελος GLB> <μοντέλο.ifc> <νέος φάκελος>
+python -m pagonis_bim glb-klasi <φάκελος GLB> <μοντέλο.ifc> <νέος φάκελος> [--ifc-geometrias <γεωμετρία.ifc>]
 ```
+
+**Πηγή γεωμετρίας (GLB-SHA-02):** στο index, `pigi.sha256` = το IFC από το οποίο βγήκε η γεωμετρία και `pigi_ifc` = το
+IFC του εμπλουτισμού. Ο εμπλουτισμός δεν γράφει ποτέ το δικό του IFC ως πηγή γεωμετρίας. Αν το index δεν δηλώνει έγκυρο
+`pigi.sha256`, η πηγή μένει άγνωστη (`pigi_ifc.sha256` = null, η σελίδα γράφει ότι δεν επιβεβαιώνεται η έκδοση), εκτός
+αν δηλωθεί με `--ifc-geometrias`· δήλωση που αντιφάσκει με το index ⇒ κωδικός 2. Παλιό εμπλουτισμένο index (`goneis`
+χωρίς `pigi_ifc`) χάνει το `pigi.sha256` του, γιατί ήταν του εμπλουτισμού. Η αναφορά γράφει `pigi_geometrias`,
+`idia_pigi` (true / false / null) και `proeidopoiiseis`· οι προειδοποιήσεις βγαίνουν στο stderr, με κωδικό 0.
 
 Μόνιμη λύση: τα ίδια πεδία να τα γράφει ο παραγωγός (`montelo_3d_glb.py`, κώδικας του Claude) — πρόταση στο PR.
 

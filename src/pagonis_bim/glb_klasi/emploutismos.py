@@ -26,6 +26,7 @@ goneas, meri, glb}`: ο γονέας ως μονάδα, χωρίς γεωμετ�
 
 Αλλάζει **μόνο** το JSON chunk κάθε GLB· τα υπόλοιπα chunks (BIN, γεωμετρία) μένουν ίδια byte προς byte.
 Ξαναγράφονται το περιτύλιγμα `.js` και τα `bytes` / `sha256` του `montelo_3d_index.json` / `.js`.
+Το IFC εμπλουτισμού γράφεται στο `pigi_ifc` του index, ποτέ στο `pigi.sha256` (πηγή γεωμετρίας, βλ. `proelefsi`).
 Τα υπόλοιπα αρχεία του φακέλου αντιγράφονται όπως είναι. Η είσοδος δεν αλλάζει ποτέ. Ντετερμινιστικό.
 Βάση: ISO/IEC 12113:2022 (glTF 2.0, δομή GLB) · ISO 16739-1:2024 (IFC 4.3: IfcRelDefinesByType, IfcRelAggregates).
 """
@@ -46,6 +47,7 @@ import ifcopenshell
 import ifcopenshell.util.element
 
 from ..koufomata.opes import einai_koufoma, syndesi
+from .proelefsi import Proelefsi, ypologise
 
 ANAFORA = "glb_klasi.json"
 INDEX_JSON = "montelo_3d_index.json"
@@ -204,8 +206,10 @@ def _sha(b: bytes) -> str:
     return hashlib.sha256(b).hexdigest()
 
 
-def emploutise(eisodos: Path, ifc: Path, exodos: Path) -> Apotelesma:
-    """Διαβάζει τα `montelo_3d_*.glb` του φακέλου `eisodos`, τα εμπλουτίζει από το `ifc`, γράφει στο `exodos`."""
+def emploutise(eisodos: Path, ifc: Path, exodos: Path, *, ifc_geometrias: Path | None = None) -> Apotelesma:
+    """Διαβάζει τα `montelo_3d_*.glb` του φακέλου `eisodos`, τα εμπλουτίζει από το `ifc`, γράφει στο `exodos`.
+
+    `ifc_geometrias`: ρητή δήλωση του IFC από το οποίο βγήκε η γεωμετρία, όταν δεν το δηλώνει το index."""
     eisodos = Path(eisodos).resolve()
     exodos = Path(exodos).resolve()
     if not eisodos.is_dir():
@@ -218,6 +222,8 @@ def emploutise(eisodos: Path, ifc: Path, exodos: Path) -> Apotelesma:
     if not glb:
         raise ValueError(f"κανένα montelo_3d_*.glb στο {eisodos}")
     ifc_bytes = Path(ifc).read_bytes()
+    sha_dilomeno = _sha(Path(ifc_geometrias).read_bytes()) if ifc_geometrias is not None else None
+    proelefsi = ypologise(diavase_index(eisodos) or {}, Path(ifc).name, _sha(ifc_bytes), sha_dilomeno)
     model = ifcopenshell.open(str(ifc))
     apo = pliroforia(model)
     goneis: dict[str, dict[str, Any]] = {}
@@ -261,7 +267,7 @@ def emploutise(eisodos: Path, ifc: Path, exodos: Path) -> Apotelesma:
 
     lista_goneon = [goneis[k] for k in sorted(goneis)]
     koufomata = _koufomata(model, orata)
-    grammena += _index(eisodos, exodos, nea, _sha(ifc_bytes), lista_goneon, koufomata)
+    grammena += _index(eisodos, exodos, nea, proelefsi, lista_goneon, koufomata)
     paraleifthikan = {p.name for p in glb} | {f"montelo_3d_{_GLB.match(p.name)['fk']}.js" for p in glb}  # type: ignore[index]
     paraleifthikan |= {INDEX_JSON, INDEX_JS, ANAFORA}
     for p in sorted(eisodos.iterdir()):
@@ -269,17 +275,19 @@ def emploutise(eisodos: Path, ifc: Path, exodos: Path) -> Apotelesma:
             shutil.copyfile(p, exodos / p.name)
             grammena.append(exodos / p.name)
 
+    agnosta_synolo = len({x for g in ana_glb for x in g["agnosta_gid"]})
     anafora: dict[str, Any] = {
         "v": 1,
         "ergaleio": "pagonis_bim glb-klasi (ΚΛΑΣΗ-01, #130)",
         "pigi_ifc": {"arxeio": Path(ifc).name, "sha256": _sha(ifc_bytes)},
+        **proelefsi.anafora(Path(ifc).name, agnosta_synolo),
         "pedia": ["ifc", "typos", "goneas"],
         "glb": ana_glb,
         "synolo": {
             "glb": len(ana_glb),
             "features": sum(g["features"] for g in ana_glb),
             "me_gid": sum(g["me_gid"] for g in ana_glb),
-            "agnosta_gid": len({x for g in ana_glb for x in g["agnosta_gid"]}),
+            "agnosta_gid": agnosta_synolo,
             "alla_chunks_idia": all(g["alla_chunks_idia"] for g in ana_glb),
             "goneis": len(lista_goneon),
             "koufomata": len(koufomata),
@@ -345,25 +353,34 @@ def _metrisi(fts: list[dict[str, Any]]) -> dict[str, int]:
     return dict(sorted(m.items()))
 
 
+def diavase_index(fakelos: Path) -> dict[str, Any] | None:
+    """Το `montelo_3d_index.json` του φακέλου· None αν λείπει."""
+    p = fakelos / INDEX_JSON
+    if not p.is_file():
+        return None
+    index = json.loads(p.read_text(encoding="utf-8"))
+    if not isinstance(index, dict):
+        raise ValueError(f"το {INDEX_JSON} δεν είναι αντικείμενο JSON")
+    return index
+
+
 def _index(
     eisodos: Path,
     exodos: Path,
     nea: dict[str, tuple[int, str]],
-    sha_ifc: str,
+    proelefsi: Proelefsi,
     goneis: list[dict[str, Any]],
     koufomata: list[dict[str, Any]],
     *,
     pedia: list[str] | None = None,
 ) -> list[Path]:
-    """Νέα bytes / sha256 στο index (όροφοι, χώροι, δωμάτια), sha256 του IFC-πηγής στο `pigi` (GLB-SHA-01, #334)
+    """Νέα bytes / sha256 στο index (όροφοι, χώροι, δωμάτια), πηγή γεωμετρίας και IFC εμπλουτισμού (`proelefsi`),
     οι γονείς χωρίς γεωμετρία στο `goneis` (ΚΟΥΦ-GLB-01, #355) και κούφωμα ↔ οπή ↔ φορέας στο `koufomata` (#357)·
     με `pedia`, και τα πεδία των features στο `pedia` (#413)."""
-    p = eisodos / INDEX_JSON
-    if not p.is_file():
+    index = diavase_index(eisodos)
+    if index is None:
         return []
-    index = json.loads(p.read_text(encoding="utf-8"))
-    pigi = index.get("pigi")
-    index["pigi"] = {**(pigi if isinstance(pigi, dict) else {}), "sha256": sha_ifc}
+    index["pigi"], index["pigi_ifc"] = proelefsi.pigi, proelefsi.pigi_ifc
     for o in index.get("orofoi", []):
         onoma = f"montelo_3d_{o.get('id')}.glb"
         if onoma in nea:

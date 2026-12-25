@@ -616,7 +616,8 @@ def _tomi(a: argparse.Namespace) -> int:
 
 def _glb_klasi(a: argparse.Namespace) -> int:
     try:
-        ap = glb_klasi_emploutise(Path(a.glb), Path(a.ifc), Path(a.exodos)).anafora
+        geo = Path(a.ifc_geometrias) if a.ifc_geometrias else None
+        ap = glb_klasi_emploutise(Path(a.glb), Path(a.ifc), Path(a.exodos), ifc_geometrias=geo).anafora
     except (OSError, ValueError, RuntimeError) as e:  # λείπει φάκελος / IFC, χαλασμένο GLB, έξοδος = είσοδος ή public
         print(f"✗ glb-klasi: {e}", file=sys.stderr)
         return 2
@@ -627,6 +628,8 @@ def _glb_klasi(a: argparse.Namespace) -> int:
         )
     s = ap["synolo"]
     print(f"σύνολο: {s['glb']} GLB · {s['me_gid']}/{s['features']} features · άγνωστα gid {s['agnosta_gid']}")
+    for m in ap["proeidopoiiseis"]:
+        print(f"⚠ {m}", file=sys.stderr)
     return 0 if s["alla_chunks_idia"] else 1
 
 
@@ -860,8 +863,12 @@ def kataskevi_parser() -> argparse.ArgumentParser:
     t.set_defaults(synartisi=_tomi)
     gk = sub.add_parser("glb-klasi", help="κλάση IFC, τύπος και γονέας στα features των GLB της σελίδας (ΚΛΑΣΗ-01)")
     gk.add_argument("glb", help="φάκελος με τα montelo_3d_*.glb (δεν αλλάζει)")
-    gk.add_argument("ifc", help="το μοντέλο (.ifc) από το οποίο βγήκαν τα GLB")
+    gk.add_argument("ifc", help="το μοντέλο (.ifc) του εμπλουτισμού")
     gk.add_argument("exodos", help="νέος φάκελος εξόδου (όχι ο ίδιος, ποτέ public)")
+    gk.add_argument(
+        "--ifc-geometrias",
+        help="το .ifc από το οποίο βγήκε η γεωμετρία των GLB, όταν το index δεν δηλώνει pigi.sha256 (GLB-SHA-02)",
+    )
     gk.set_defaults(synartisi=_glb_klasi)
     prosthese_entoles(sub, MITROO_PROEPILOGI)
     prosthese_entoles_mitroou(sub)  # entoles/<onoma>.py (ΕΝΤ-01)

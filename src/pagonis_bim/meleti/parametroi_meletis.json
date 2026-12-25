@@ -289,5 +289,98 @@
    "Active"
   ],
   "pigi": "χωρίς πηγή· TopicStatus του BCF (#450) που περνούν στο themata της σελίδας με --bcf-thematon· οι υπόλοιπες (π.χ. Closed, Resolved) μένουν έξω. Οι τιμές του έργου ορίζονται στο extensions.xml του BCF"
+ },
+ "sygkrisi_anoxes": {
+  "timi": {
+   "mikos": 1.0,
+   "emvado": 0.01,
+   "plithos": 0,
+   "gonia": 0.1,
+   "agnosto": 0.01
+  },
+  "pigi": "προδιαγραφή ΜΕΛ-IFC: 1 εκ. / 0,01 τ.μ.· πλήθη ακριβώς ίσα· γωνία 0,1° και άγνωστο πεδίο (agnosto) χωρίς πηγή. Μονάδες της σελίδας: εκ., τ.μ., μοίρες"
+ },
+ "sygkrisi_pedia": {
+  "timi": {
+   "mikos": [
+    "L",
+    "oikodomikh_x",
+    "balc",
+    "walls.*.p",
+    "walls3d.*.p",
+    "walls3d.*.y1",
+    "etics",
+    "beams",
+    "parapets",
+    "lintels",
+    "rooms.*.p",
+    "rooms.*.lab",
+    "epipla.*.p",
+    "epipla.*.y0",
+    "epipla.*.y1",
+    "zwnes.*.p",
+    "diadromh",
+    "anoigmata.*.sec",
+    "anoigmata.*.line",
+    "anoigmata.*.c",
+    "anoigmata.*.h",
+    "anoigmata.*.o",
+    "anoigmata.*.hl",
+    "anoigmata.*.platos",
+    "portes_syskeywn.*.p",
+    "fylla_ntoulapas.*.p",
+    "ragues.*.fr",
+    "krisimes.*.1",
+    "krisimes.*.4",
+    "metopes.*.a0",
+    "metopes.*.a1",
+    "metopes.*.fc",
+    "metopes.*.c",
+    "metopes.*.h",
+    "metopes.*.o",
+    "metopes.*.line",
+    "metopes.*.zwnh",
+    "metopes.*.y0",
+    "metopes.*.y1",
+    "metopes.*.pull",
+    "symvola.*.x",
+    "symvola.*.y",
+    "symvola.*.z",
+    "symvola.*.x0",
+    "symvola.*.x1",
+    "symvola.*.z0",
+    "symvola.*.z1",
+    "symvola.*.off",
+    "symvola.*.v",
+    "symvola.*.zone",
+    "symvola.*.opseis.*.mhkos",
+    "symvola.*.opseis.*.toixoi",
+    "themata.*.b",
+    "evrimata.*.bbox"
+   ],
+   "emvado": [
+    "rooms.*.area"
+   ],
+   "plithos": [
+    "summary"
+   ],
+   "gonia": [
+    "ragues.*.phi"
+   ]
+  },
+  "pigi": "οι μονάδες των πεδίων της σελίδας μελέτης· «*» = κάθε στοιχείο λίστας, το πρότυπο πιάνει και ό,τι είναι από κάτω. Πεδίο που λείπει συγκρίνεται με την αυστηρή ανοχή agnosto"
+ },
+ "sygkrisi_polygona": {
+  "timi": [
+   "walls.*.p",
+   "walls3d.*.p",
+   "rooms.*.p",
+   "zwnes.*.p"
+  ],
+  "pigi": "χωρίς πηγή· κλειστά περιγράμματα όπου η πρώτη κορυφή και η φορά δεν σημαίνουν τίποτα (στα έπιπλα και στα φύλλα μένει η σειρά)"
+ },
+ "sygkrisi_apostasi_thesis_cm": {
+  "timi": 30.0,
+  "pigi": "χωρίς πηγή· μισό φύλλο της στενότερης πόρτας: ως τόσο απέχουν τα κέντρα δύο στοιχείων που ταιριάζουν χωρίς κοινό κλειδί"
  }
 }

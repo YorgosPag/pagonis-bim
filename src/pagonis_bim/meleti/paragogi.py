@@ -1515,7 +1515,7 @@ def ektelese(
             raise ValueError(f"το χειροποίητο {sygkrisi.name} δεν αντιστοιχεί σε ακίνητο που παράχθηκε")
         from .sygkrisi import sygkrise
 
-        an = sygkrise(xeir, parag)
+        an = sygkrise(xeir, parag, par)
         anafora["sygkrisi"] = {
             "kodikos": kod,
             "idia_fylla": an.dedomena["idia_fylla"],

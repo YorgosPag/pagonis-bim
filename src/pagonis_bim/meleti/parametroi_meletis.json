@@ -282,7 +282,7 @@
    "tmimata_toxou": 24,
    "dokimi_pleuras_cm": 30
   },
-  "pigi": "φορά: IFC 4.3, IfcDoor (ανοίγει προς τον +Y του ObjectPlacement) και IfcDoorTypeOperationEnum (μεντεσές LEFT / RIGHT, μονόφυλλη / δίφυλλη), OperationType από τον IfcDoorType, αλλιώς από το IfcDoor· χωρίς OperationType (ή NOTDEFINED): χωρίς πηγή, δίφυλλη και είσοδος από το όνομα (regex), η πόρτα ανοίγει προς το μεγαλύτερο δωμάτιο (έξω = 0) όπως στο χειροποίητο A-DI-2.03.json, με «πρόταση» στο res· τόξο 24 τμημάτων όπως εκεί"
+  "pigi": "φορά: IFC 4.3, IfcDoor (ανοίγει προς τον +Y του ObjectPlacement) και IfcDoorTypeOperationEnum (μεντεσές LEFT / RIGHT, μονόφυλλη / δίφυλλη), OperationType από τον IfcDoorType, αλλιώς από το IfcDoor· χωρίς OperationType (ή NOTDEFINED): χωρίς πηγή, δίφυλλη και είσοδος από το όνομα (regex), η πόρτα ανοίγει προς το μεγαλύτερο δωμάτιο (έξω = 0) όπως στο χειροποίητο JSON της μελέτης, με «πρόταση» στο res· τόξο 24 τμημάτων όπως εκεί"
  },
  "diastaseis": {
   "timi": {

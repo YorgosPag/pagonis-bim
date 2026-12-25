@@ -12,7 +12,9 @@ from typing import Any
 import ifcopenshell
 import ifcopenshell.api
 import ifcopenshell.api.project
+import ifcopenshell.geom
 import ifcopenshell.util.element as uel
+import ifcopenshell.util.placement as upl
 import numpy as np
 import pytest
 
@@ -380,3 +382,128 @@ def test_cli(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     assert main(["rola-parametriko", str(a), str(b), "--force", "--antistrofi-vathous"]) == 0
     anafora = json.loads((tmp_path / "b.ifc.rola_parametriko.json").read_text(encoding="utf-8"))
     assert anafora["rola"][0]["DepthDirection_topiko"] == pytest.approx([0.0, 1.0, 0.0])
+
+
+def _vapse(kt: _Ktirio, fylla: list[Any], xroma: tuple[float, float, float], onoma: str = "ΡΟΛΟ") -> None:
+    """Στιλ στο στερεό και layer στην αναπαράσταση κάθε φυλλαρακιού, όπως τα γράφει ο παραγωγός."""
+    f = kt.f
+    rgb = f.createIfcColourRgb(None, *xroma)
+    stil = f.createIfcSurfaceStyle(onoma, "BOTH", [f.createIfcSurfaceStyleShading(rgb, 0.0)])
+    reps = [x.Representation.Representations[0] for x in fylla]
+    for rep in reps:
+        f.createIfcStyledItem(rep.Items[0], [stil], None)
+    f.createIfcPresentationLayerAssignment(f"L_{onoma}", None, reps, None)
+
+
+def _xroma(f: Any, e: Any) -> tuple[float, ...]:
+    s = ifcopenshell.geom.create_shape(ifcopenshell.geom.settings(), e)
+    (m,) = s.geometry.materials
+    return tuple(round(x, 3) for x in (m.diffuse.r(), m.diffuse.g(), m.diffuse.b()))
+
+
+def _nea(f: Any, r: dict[str, Any]) -> list[Any]:
+    return [f.by_guid(g) for g in r["nea"]]
+
+
+def test_stil_kai_layer_apo_to_katotero_typiko(tmp_path: Path) -> None:
+    kt = _Ktirio()
+    prasino, kokkino = (0.1, 0.6, 0.2), (0.8, 0.1, 0.1)
+    _vapse(kt, kt.rolo(0.0, 1.2)["fylla"], prasino, "ΠΡΑΣΙΝΟ")
+    _vapse(kt, kt.rolo(3.0, 1.2)["fylla"], kokkino, "ΚΟΚΚΙΝΟ")
+    f, a = _trexe(tmp_path, kt)
+    assert a["synopsi"]["typoi"] == 2  # ίδιες διαστάσεις, άλλη εμφάνιση
+    vrethikan = {}
+    for r in a["rola"]:
+        (onoma,) = r["emfanisi"]["stil"]
+        assert r["emfanisi"]["layers"] == [f"L_{onoma}"]
+        nea = _nea(f, r)
+        (vrethikan[onoma],) = {_xroma(f, e) for e in nea}
+        (layer,) = [x for x in f.by_type("IfcPresentationLayerAssignment") if x.Name == f"L_{onoma}"]
+        reps = {e.Representation.Representations[0] for e in nea}
+        reps.add(f.by_guid(r["typos"]).RepresentationMaps[0].MappedRepresentation)
+        assert set(layer.AssignedItems) == reps  # και κανένα υπόλοιπο από τα παλιά
+    assert vrethikan == {"ΠΡΑΣΙΝΟ": prasino, "ΚΟΚΚΙΝΟ": kokkino}
+
+
+def test_xoris_stil_den_prostithetai_tipota(tmp_path: Path) -> None:
+    kt = _Ktirio()
+    kt.rolo(0.0, 1.2)
+    f, a = _trexe(tmp_path, kt)
+    assert not f.by_type("IfcStyledItem") and not f.by_type("IfcPresentationLayerAssignment")
+    assert a["rola"][0]["emfanisi"] == {"stil": [], "layers": []}
+    assert a["rola"][0]["chamena_pset"] == [] and a["rola"][0]["proeidopoiiseis"] == []
+
+
+def test_chamena_pset_stin_anafora(tmp_path: Path) -> None:
+    kt = _Ktirio()
+    fyllo = kt.rolo(0.0, 1.2)["fylla"][2]
+    ps = ifcopenshell.api.run("pset.add_pset", kt.f, product=fyllo, name="Pset_Dokimi")
+    ifcopenshell.api.run("pset.edit_pset", kt.f, pset=ps, properties={"Beta": "x", "Alfa": 1.0})
+    _, a = _trexe(tmp_path, kt)
+    r = a["rola"][0]
+    assert r["chamena_pset"] == [
+        {"gid": fyllo.GlobalId, "onoma": fyllo.Name, "pset": {"Pset_Dokimi": ["Alfa", "Beta"]}}
+    ]
+    assert len(r["proeidopoiiseis"]) == 1 and "Pset_Dokimi" in r["proeidopoiiseis"][0]
+
+
+def test_dyo_rola_sto_idio_koufoma(tmp_path: Path) -> None:
+    kt = _Ktirio()
+    a1, b1 = kt.rolo(0.0, 1.2), kt.rolo(1.0, 1.2)
+    ifcopenshell.api.run("aggregate.assign_object", kt.f, products=[b1["rolo"]], relating_object=a1["goneas"])
+    f, a = _trexe(tmp_path, kt)
+    assert (a["synopsi"]["rola"], a["synopsi"]["typoi"], a["synopsi"]["paraleipsi"]) == (2, 1, 0)
+    assert [r["typika"] for r in a["rola"]] == [38, 38]
+    assert len({g for r in a["rola"] for g in r["nea"]}) == 80
+    for r in a["rola"]:
+        assert uel.get_aggregate(f.by_guid(r["gid"])).GlobalId == a1["goneas"].GlobalId
+        assert {uel.get_aggregate(e).GlobalId for e in _nea(f, r)} == {r["komvos"]}
+
+
+def _korifes(e: Any) -> Any:
+    s = ifcopenshell.geom.settings()
+    s.set("use-world-coords", True)
+    return np.array(ifcopenshell.geom.create_shape(s, e).geometry.verts).reshape(-1, 3)
+
+
+def test_strammeno_kai_metatopismeno_ktirio(tmp_path: Path) -> None:
+    kt = _Ktirio()
+    kt.rolo(0.0, 1.2)
+    f0, a0 = _trexe(tmp_path, kt)
+    g = np.radians(37.0)
+    m = np.eye(4)
+    m[:2, :2] = [[np.cos(g), -np.sin(g)], [np.sin(g), np.cos(g)]]
+    m[:3, 3] = [120.0, -45.0, 6.5]
+    k = np.diag([0.001, 0.001, 0.001, 1.0])
+    ola = [e for e in kt.f.by_type("IfcProduct") if e.ObjectPlacement]
+    theseis = {}
+    for e in ola:
+        t = np.array(upl.get_local_placement(e.ObjectPlacement), dtype=float)
+        t[:3, 3] = (k @ t)[:3, 3]  # χιλιοστά → μέτρα
+        theseis[e] = m @ t
+    for e in ola:
+        ifcopenshell.api.run("geometry.edit_object_placement", kt.f, product=e, matrix=theseis[e])
+    (tmp_path / "s").mkdir()
+    f1, a1 = _trexe(tmp_path / "s", kt)
+    r0, r1 = a0["rola"][0], a1["rola"][0]
+    assert r1["parametroi_m"] == pytest.approx(r0["parametroi_m"], abs=1e-5)
+    assert r1["typika"] == r0["typika"] and r1["H_m"] == pytest.approx(2.2)
+    assert r1["DepthDirection_topiko"] == pytest.approx([0.0, -1.0, 0.0], abs=1e-6)
+    assert r1["nea"] == r0["nea"]
+    for gid in r0["nea"]:
+        prin, meta = _korifes(f0.by_guid(gid)), _korifes(f1.by_guid(gid))
+        for v in prin @ m[:3, :3].T + m[:3, 3]:
+            assert np.linalg.norm(meta - v, axis=1).min() < 1e-4
+
+
+def test_idia_eisodos_idia_exodos(tmp_path: Path) -> None:
+    kt = _Ktirio()
+    for x in (0.0, 3.0):
+        _vapse(kt, kt.rolo(x, 1.2, arthrosi=True)["fylla"], (0.5, 0.5, 0.5), f"Σ{x:g}")
+    p = kt.grapse(tmp_path / "a.ifc")
+    keimena = []
+    for i in range(3):
+        ap = efarmose(p, tmp_path / f"b{i}.ifc")
+        grammes = ap.arxeio.read_text(encoding="utf-8").splitlines()
+        keimena.append([x for x in grammes if not x.startswith("FILE_NAME")])
+    assert keimena[0] == keimena[1] == keimena[2]

@@ -648,6 +648,7 @@ def test_guid_xoris_keimeno_kai_seira_refs() -> None:
     assert _guid_enos(refs=["Π1", "ΚΑΡΕΚΛΑ"]) != g
     assert _guid_enos(refs=["Π1"]) != g
     assert _guid_enos(elegxos="5") != g
+    assert _guid_enos(refs=[]) != _guid_enos(refs=[], bbox=[60, 0, 61, 1])  # χωρίς στοιχεία ξεχωρίζει η θέση
     # ο τίτλος του ίδιου θέματος ενημερώνεται
     d = {"arithmos": "Α1-ΚΜ-01", "evrimata": [_evrima("4", "άλλη διατύπωση", ["Π1", "ΤΡΑΠΕΖΙ"])]}
     assert elegxoi.themata_bcf(d, VIMA)[0].titlos == "Α1-ΚΜ-01 · άλλη διατύπωση"

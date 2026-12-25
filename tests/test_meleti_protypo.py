@@ -81,6 +81,45 @@ def test_vorras_apo_map_conversion_me_to_sosto_prosimo() -> None:
     assert stoixeia_ergou(f).vorras == {"moires": 0.0, "pigi": "TrueNorth"}
 
 
+def test_vorras_kanavou_xoris_true_north_einai_elleipsi() -> None:
+    """IfcMapConversion χωρίς TrueNorth: βορράς κανάβου, όχι πραγματικός (Κ-071) — γράφεται ελλείψη."""
+    f = _montelo().f
+    _xartis(f, 30.0)
+    se = stoixeia_ergou(f)
+    assert se.vorras is not None and se.vorras["pigi"] == "MapConversion"
+    assert [x for x in se.elleipsi if x.startswith("βορράς κανάβου")]
+
+
+def test_vorras_true_north_den_einai_elleipsi() -> None:
+    f = _montelo().f
+    _xartis(f, 30.0)
+    _true_north(f, 0.0, 1.0)  # το TrueNorth υπερισχύει και δεν είναι κανάβου
+    se = stoixeia_ergou(f)
+    assert se.vorras is not None and se.vorras["pigi"] == "TrueNorth"
+    assert not [x for x in se.elleipsi if x.startswith("βορράς κανάβου")]
+
+
+@pytest.mark.parametrize("miden", [(0, 0, 0, 0), (0,)])
+def test_thesi_0_0_einai_elleipsi_oxi_pragmatiki_thesi(miden: tuple[int, ...]) -> None:
+    """(0°, 0°) και στα δύο: η συνηθισμένη κενή τιμή εργαλείων, όχι πραγματική θέση."""
+    f = _montelo().f
+    _true_north(f, 0.0, 1.0)
+    _thesi(f, miden, miden)
+    se = stoixeia_ergou(f)
+    assert se.geo is None and se.vorras is not None
+    assert [x for x in se.elleipsi if x.startswith("θέση")]
+
+
+def test_thesi_me_ena_miden_einai_egkyri() -> None:
+    """Μόνο ένα από τα δύο μηδέν: έγκυρη θέση, όχι ελλείψη."""
+    f = _montelo().f
+    _true_north(f, 0.0, 1.0)
+    _thesi(f, (0, 0, 0, 0), LON)
+    se = stoixeia_ergou(f)
+    assert se.geo == {"lat": 0.0, "lon": 22.26, "vorras_deg": 0.0}
+    assert not [x for x in se.elleipsi if x.startswith("θέση")]
+
+
 def test_oti_leipei_einai_elleipsi_oxi_proepilogi() -> None:
     f = _montelo().f
     ergo = f.by_type("IfcProject")[0]

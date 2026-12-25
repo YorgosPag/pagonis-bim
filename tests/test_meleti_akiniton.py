@@ -80,7 +80,7 @@ def _domatio(m: Mont, onoma: str, kat: str, kod: str | None, k: tuple[float, flo
     _qto(m, e, {"NetFloorArea": round((x1 - x0) * (y1 - y0), 2), "Height": 2.85})
 
 
-def _montelo() -> Mont:
+def _montelo(kagkelo: bool = True) -> Mont:
     """Όροφος 02 (z 6): ακίνητο 8 × 6 μ. με τρία δωμάτια, γείτονας ανατολικά, κοινόχρηστος βόρεια, εξώστης νότια."""
     m = Mont(OROFOI)
     _akinito(m, AK, (0, 0, 8, 6))
@@ -113,7 +113,8 @@ def _montelo() -> Mont:
     # δοκός του γείτονα: μπαίνει μόνο 0,05 μ. στο περιθώριο ⇒ θραύσμα, δεν σχεδιάζεται
     m.stoixeio("IfcBeam", "ΔΟΚΑΡΙ_ΓΕΙΤΟΝΑ", "02", [(8.25, 2, Z + 2.5, 12, 2.2, Z + 3)])
     m.stoixeio("IfcSlab", "ΠΛΑΚΑ_ΕΞΩΣΤΗ_2_01", "02", [(0, -1.5, Z - 0.2, 4, -0.25, Z)])
-    m.stoixeio("IfcRailing", "ΤΖΑΜΙ_2_01", "02", [(0, -1.5, Z, 4, -1.45, Z + 1)])
+    if kagkelo:
+        m.stoixeio("IfcRailing", "ΤΖΑΜΙ_2_01", "02", [(0, -1.5, Z, 4, -1.45, Z + 1)])
     etics = m.stoixeio("IfcCovering", "ETICS_ΝΟΤΙΟ", "02", [(0, -0.35, Z, 8, -0.25, Z + 3)])
     _yliko(m, etics, "ΜΟΝ_ETICS_EPS_ΣΟΒΑΣ")
     kolona = m.f.by_type("IfcColumn")[0]

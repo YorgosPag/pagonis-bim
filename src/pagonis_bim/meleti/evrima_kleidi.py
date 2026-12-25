@@ -24,17 +24,19 @@ def kentro(bbox: Sequence[float]) -> tuple[float, float]:
     return (x0 + x1) / 2, (z0 + z1) / 2
 
 
+def keli_simeiou(x: float, z: float, vima: float) -> Keli:
+    """Το κελί του καννάβου (βήμα ``vima``) με το σημείο."""
+    if vima <= 0:
+        raise ValueError(f"το βήμα του καννάβου πρέπει να είναι θετικό: {vima}")
+    return math.floor(x / vima + 0.5), math.floor(z / vima + 0.5)
+
+
 def keli(bbox: Sequence[float] | None, vima: float) -> Keli | None:
     """Το κελί του καννάβου (βήμα ``vima``) με το κέντρο του ``bbox``· ``None`` χωρίς ``bbox``.
 
     Εξαρτάται μόνο από το ίδιο το εύρημα, ποτέ από τα υπόλοιπα της λίστας.
     """
-    if vima <= 0:
-        raise ValueError(f"το βήμα του καννάβου πρέπει να είναι θετικό: {vima}")
-    if not bbox:
-        return None
-    x, z = kentro(bbox)
-    return math.floor(x / vima + 0.5), math.floor(z / vima + 0.5)
+    return keli_simeiou(*kentro(bbox), vima) if bbox else None
 
 
 def omades_theseis(evrimata: Sequence[Mapping[str, Any]], vima: float) -> dict[tuple[Kleidi, Keli | None], list[int]]:

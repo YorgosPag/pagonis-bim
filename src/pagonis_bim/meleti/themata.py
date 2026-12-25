@@ -5,10 +5,15 @@
 ύψη από το δάπεδο του ορόφου, στην ίδια κλίμακα. Στο BCF το κουτί γράφεται ως κουτί τομής του viewpoint (έξι
 ``ClippingPlane``) σε m και άξονες IFC. Θέμα χωρίς κουτί παίρνει το περιβάλλον κουτί των στοιχείων του
 (``Components``). Ένα θέμα πάει στο ακίνητο που περιέχει το κέντρο του κουτιού (κάτοψη και όροφος).
+
+Προαιρετικά ένα θέμα έχει και ``elegxos`` / ``refs``, όπως τα ``evrimata``. Το ``Topic Guid`` βγαίνει από αυτά και
+από τη θέση σε κάνναβο (``evrima_kleidi``), ποτέ από το κείμενο ``t``.
 """
 
 from __future__ import annotations
 
+import json
+import math
 import uuid
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
@@ -18,6 +23,7 @@ from shapely.geometry import Point
 
 from ..entoles_koina import bcf
 from ..plegma import plegmata
+from . import evrima_kleidi as ek
 
 MEGISTOS_TITLOS = 255  # όριο του Title στα εργαλεία BCF· το πλήρες κείμενο τότε πάει στο Description
 
@@ -70,18 +76,97 @@ def keimeno(th: bcf.Thema) -> str:
     return f"{titlos} · {perigrafi}" if titlos else perigrafi
 
 
-def apo_selida(d: Mapping[str, Any], pl: Klimaka, z_orofou: float, katastasi: str = "Open") -> list[bcf.NeoThema]:
-    """Τα ``themata`` μιας σελίδας ως νέα θέματα BCF (σταθερό GUID ανά θέμα, κουτί τομής, χωρίς στοιχεία)."""
-    arithmos = str(d.get("arithmos", ""))
-    fores: dict[str, int] = {}
+Kleidi = tuple[ek.Kleidi, tuple[int, int, int]]
+
+
+def _omades(d: Mapping[str, Any], vima: float) -> dict[Kleidi, list[int]]:
+    """Θέσεις στα ``themata`` ανά (έλεγχος και ``refs``, κελί κάτοψης και ύψους)· σειρά κατά κουτί και κείμενο."""
+    themata = d.get("themata", [])
+    out: dict[Kleidi, list[int]] = {}
+    for i, th in enumerate(themata):
+        x0, z0, x1, z1, y0, y1 = (float(v) for v in th["b"])
+        x, z = ek.keli_simeiou(*ek.kentro([x0, z0, x1, z1]), vima)
+        y, _ = ek.keli_simeiou((y0 + y1) / 2, 0.0, vima)
+        out.setdefault((ek.kleidi({"elegxos": "", **th}), (x, z, y)), []).append(i)
+    for theseis in out.values():
+        theseis.sort(key=lambda i: ([float(v) for v in themata[i]["b"]], str(themata[i]["t"])))
+    return out
+
+
+def _guid(kleidi: str, n: int) -> str:
+    return str(uuid.uuid5(uuid.NAMESPACE_URL, kleidi if n == 1 else f"{kleidi}#{n}"))
+
+
+def guids_thematon(d: Mapping[str, Any], vima: float) -> list[str]:
+    """Το ``Topic Guid`` κάθε θέματος, με τη σειρά του ``themata`` (βήμα καννάβου ``vima`` σε μονάδες σελίδας)."""
+    out = [""] * len(d.get("themata", []))
+    for ((elegxos, refs), keli), theseis in _omades(d, vima).items():
+        taytotita = json.dumps([elegxos, refs, keli], ensure_ascii=False)
+        for n, i in enumerate(theseis, 1):
+            out[i] = _guid(f"pagonis-bim/meleti/{d.get('arithmos', '')}/thema/{taytotita}", n)
+    return out
+
+
+def idia_kleidia(d: Mapping[str, Any], vima: float) -> list[list[str]]:
+    """Κείμενα θεμάτων που δεν ξεχωρίζουν ούτε με τον κάνναβο: το GUID τους μπορεί να αλλάξει χέρια (ΠΡΟΣΟΧΗ)."""
+    return [[str(d["themata"][i]["t"]) for i in theseis] for theseis in _omades(d, vima).values() if len(theseis) > 1]
+
+
+def _apostasi(a: bcf.Kouti | None, b: bcf.Kouti | None) -> float:
+    if a is None or b is None:
+        return math.inf
+    return math.dist(*([(k[j] + k[j + 3]) / 2 for j in range(3)] for k in (a, b)))
+
+
+def allages_guid(yparxonta: Sequence[bcf.Thema], nea: Sequence[bcf.NeoThema]) -> dict[str, Any]:
+    """Θέματα προηγούμενου BCF που δεν δείχνουν το ίδιο θέμα στο νέο, στη μορφή του ``elegxoi.allages_guid``.
+
+    Το BCF δεν κρατά έλεγχο / ``refs``, οπότε θέμα με άλλο GUID (άλλαξε κελί, ή αρχείο με τον παλιό τρόπο, από το
+    κείμενο) βρίσκεται από το ίδιο κείμενο, κοντινότερο πρώτο· αν άλλαξε και το κείμενο, μένει χωρίς αντιστοίχιση.
+    """
+    ana_guid = {t.guid: t for t in nea}
+    prin = {t.guid: t for t in yparxonta}
+    allo = []
+    for g, n in ana_guid.items():
+        if g not in prin or keimeno(prin[g]) == _keimeno_neou(n):
+            continue
+        idia = [p for p, t in prin.items() if keimeno(t) == _keimeno_neou(n)]
+        if idia:
+            allo.append({"guid": g, "prin": min(idia, key=lambda p: (_apostasi(prin[p].kouti, n.kouti), p))})
+    ektos = [t for t in yparxonta if t.guid not in ana_guid]
+    zeygi: dict[str, str] = {}
+    piasmena = set(prin)
+    ypopsifia = sorted(
+        (_apostasi(t.kouti, n.kouti), t.guid, n.guid) for t in ektos for n in nea if keimeno(t) == _keimeno_neou(n)
+    )
+    for _, palio, neo in ypopsifia:
+        if palio not in zeygi and neo not in piasmena:
+            zeygi[palio] = neo
+            piasmena.add(neo)
+    out = {
+        "antistoixia": [{"palio": t.guid, "neo": zeygi[t.guid]} for t in ektos if t.guid in zeygi],
+        "allo_evrima": allo,
+        "xoris_antistoixia": [
+            {"guid": t.guid, "titlos": t.titlos, "katastasi": t.katastasi} for t in ektos if t.guid not in zeygi
+        ],
+    }
+    return out if ektos or allo else {}
+
+
+def _keimeno_neou(n: bcf.NeoThema) -> str:
+    return (n.perigrafi or n.titlos).strip()
+
+
+def apo_selida(
+    d: Mapping[str, Any], pl: Klimaka, z_orofou: float, vima: float, katastasi: str = "Open"
+) -> list[bcf.NeoThema]:
+    """Τα ``themata`` μιας σελίδας ως νέα θέματα BCF (``guids_thematon``, κουτί τομής, χωρίς στοιχεία)."""
     out = []
-    for th in d.get("themata", []):
+    for th, guid in zip(d.get("themata", []), guids_thematon(d, vima), strict=True):
         t = str(th["t"])
-        kleidi = f"pagonis-bim/meleti/{arithmos}/thema/{t}/{list(th['b'])}"
-        n = fores[kleidi] = fores.get(kleidi, 0) + 1
         out.append(
             bcf.NeoThema(
-                guid=str(uuid.uuid5(uuid.NAMESPACE_URL, kleidi if n == 1 else f"{kleidi}#{n}")),
+                guid=guid,
                 titlos=t[:MEGISTOS_TITLOS],
                 tipos="Issue",
                 katastasi=katastasi,

@@ -4,20 +4,21 @@
  "title": "ΜΕΛ-IFC.1α: διαφορές χειροποίητου και παραγόμενου αρχείου μελέτης",
  "type": "object",
  "additionalProperties": false,
- "required": ["ekdosi_sxhmatos", "prosarmogeas", "anoxes", "sha256_xeiropoiitou", "sha256_paragomenou", "idia_fylla", "ana_pedio", "diafores"],
+ "required": ["ekdosi_sxhmatos", "prosarmogeas", "anoxes", "apostasi_thesis", "sha256_xeiropoiitou", "sha256_paragomenou", "idia_fylla", "ana_pedio", "diafores"],
  "properties": {
-  "ekdosi_sxhmatos": {"const": 2},
+  "ekdosi_sxhmatos": {"const": 3},
   "prosarmogeas": {"type": "string", "pattern": "^pagonis_bim\\.meleti "},
   "anoxes": {
-   "description": "ανοχή ανά είδος πεδίου (bim#432): mikos εκ., emvado τ.μ., plithos, gonia μοίρες (κύκλος 180°), agnosto",
+   "description": "ανοχή ανά είδος πεδίου: μήκος (εκ.), εμβαδόν (τ.μ.), πλήθος, γωνία (μοίρες), γεωγραφικό πλάτος / μήκος (μοίρες), κάθε άλλο πεδίο",
    "type": "object",
    "additionalProperties": false,
-   "required": ["mikos", "emvado", "plithos", "gonia", "agnosto"],
+   "required": ["mikos", "emvado", "plithos", "gonia", "geografiko", "agnosto"],
    "properties": {
     "mikos": {"type": "number", "minimum": 0},
     "emvado": {"type": "number", "minimum": 0},
     "plithos": {"type": "number", "minimum": 0},
     "gonia": {"type": "number", "minimum": 0},
+    "geografiko": {"type": "number", "minimum": 0},
     "agnosto": {"type": "number", "minimum": 0}
    }
   },

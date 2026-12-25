@@ -10,7 +10,7 @@ from typing import Any
 import pytest
 
 from pagonis_bim.meleti import ARXEIO, epikyrosi, grapse, sygkrise, sygkrise_arxeia
-from pagonis_bim.meleti.sygkrisi import _kleidi_listas, _pedio
+from pagonis_bim.meleti.sygkrisi import _kleidi_listas, _pedio, _sygkritis
 
 XEIROPOIITO: dict[str, Any] = {
     "vorras_deg": 12.5,
@@ -335,3 +335,51 @@ def test_xwris_sec_menei_i_seira() -> None:
         "$.anoigmata[0].code",
         "$.anoigmata[0].n",
     }
+
+
+def _dokos(x: float, z: float, platos: float, vathos: float) -> list[float]:
+    """Ορθογώνιο με κέντρο το (x, z)."""
+    return [x - platos / 2, z - vathos / 2, x + platos / 2, z + vathos / 2]
+
+
+def test_kseno_global_id_den_zeygaronei_sti_thesi() -> None:
+    """Διαφορετικό GlobalId στην ίδια θέση, σε λίστα που ταιριάζει κατά θέση: δύο μοναχικά, όχι ζευγάρι."""
+
+    def toixos(x: float, **kw: str) -> dict[str, Any]:
+        return {"p": [[x, 0], [x + 10, 0], [x + 10, 400], [x, 400]], **kw}
+
+    # ο δεύτερος τοίχος δεν έχει GlobalId, άρα η λίστα δεν έχει κοινό κλειδί
+    a = {"walls": [toixos(0, GlobalId="G1"), toixos(500)]}
+    b = {"walls": [toixos(0, global_id="G2"), toixos(500)]}
+    d = [(x["diadromi"], x["eidos"]) for x in sygkrise(a, b).dedomena["diafores"]]
+    assert d == [("$.walls[~#0]", "mono_xeiropoiito"), ("$.walls[~#0·2]", "mono_paragomeno")]
+
+
+@pytest.mark.parametrize(("x", "zeygos"), [(30.0, True), (30.01, False)])
+def test_orio_apostasis_thesis(x: float, zeygos: bool) -> None:
+    """Ακριβώς στην προεπιλογή των 30 εκ. ταιριάζει, λίγο παραπάνω όχι."""
+    d = sygkrise({"beams": [_dokos(0, 0, 20, 20)]}, {"beams": [_dokos(x, 0, 20, 20)]}).dedomena["diafores"]
+    assert {e["eidos"] for e in d} == ({"timi"} if zeygos else {"mono_xeiropoiito", "mono_paragomeno"})
+
+
+def test_dekata_den_kerdizoun_ta_pedia() -> None:
+    """Κάτω και πάνω ντουλάπι στην ίδια θέση: μετατόπιση δεκάτων δεν αλλάζει ποιο είναι ποιο."""
+
+    def ntoulapi(x: float, ypos: int) -> dict[str, Any]:
+        return {"p": [[x, 0], [x + 60, 0], [x + 60, 60], [x, 60]], "y0": ypos}
+
+    a = {"epipla": [ntoulapi(0, 0), ntoulapi(0.3, 150)]}
+    b = {"epipla": [ntoulapi(0, 150), ntoulapi(0.3, 0)]}  # χωρίς στρογγύλευση κερδίζει το λάθος ύψος
+    assert _diadromes(a, b) == []
+
+
+def test_omokentra_ksexorizoun_kata_megethos() -> None:
+    mikri, megali = _dokos(0, 0, 20, 20), _dokos(0, 0, 300, 20)
+    assert _diadromes({"beams": [mikri, megali]}, {"beams": [megali, mikri]}) == []
+
+
+@pytest.mark.parametrize(("a", "b"), [(float("nan"), 1.0), (1.0, float("nan")), (float("inf"), float("inf"))])
+def test_mi_peperasmeni_timi_den_einai_idia(a: float, b: float) -> None:
+    s = _sygkritis({})
+    assert s.sygkrine(a, b, "$.L", ("L",)) == 0
+    assert [(d["eidos"], d["apoklisi"]) for d in s.diafores] == [("timi", None)]

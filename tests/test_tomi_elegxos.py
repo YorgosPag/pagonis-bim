@@ -138,6 +138,13 @@ def test_e02_monades(fakelos: Path, ifc: Path) -> None:
     assert _katastasi(elegxos_tomis(fakelos, BASI, ifc))["E02"][0] == "stop"
 
 
+def test_dxf_me_crlf_den_diavazetai_os_adeio(fakelos: Path, ifc: Path) -> None:
+    _alla_dxf(fakelos, lambda d: d.modelspace().add_line((0, 0), (1, 1), dxfattribs={"layer": "XYZ"}))
+    p = fakelos / f"{BASI}.dxf"
+    p.write_bytes(p.read_bytes().replace(b"\r\n", b"\n").replace(b"\n", b"\r\n"))
+    assert _katastasi(elegxos_tomis(fakelos, BASI, ifc))["E02"][0] == "stop"
+
+
 def test_e03_hatch_xoris_periorigramma(fakelos: Path, ifc: Path) -> None:
     def kane(d: Any) -> None:
         h = d.modelspace().add_hatch(color=256, dxfattribs={"layer": "A-WALL-EXTR"})

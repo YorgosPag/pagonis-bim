@@ -244,7 +244,8 @@ def elegxos_tomis(fakelos: Path, basi: str, ifc: Path | None = None) -> dict[str
         raise ValueError(f"το JSON της τομής πρέπει να είναι αντικείμενο: {arxeio_json}")
     dxf_b = arxeio_dxf.read_bytes()
     try:
-        doc = ezdxf.filemanagement.read(io.StringIO(dxf_b.decode("utf-8")))
+        # newline=None: DXF με CRLF (Windows / AutoCAD) αλλιώς διαβάζεται ως άδειο σχέδιο και περνά ψευδώς
+        doc = ezdxf.filemanagement.read(io.StringIO(dxf_b.decode("utf-8"), newline=None))
     except (UnicodeDecodeError, DXFError) as ex:
         raise ValueError(f"το DXF δεν διαβάζεται: {arxeio_dxf} ({ex})") from ex
     msp = doc.modelspace()

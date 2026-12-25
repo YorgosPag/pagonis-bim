@@ -26,11 +26,13 @@ import itertools
 import json
 import math
 import re
+import zipfile
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from importlib import resources
 from pathlib import Path
 from typing import Any
+from xml.etree import ElementTree as ET
 
 import ifcopenshell.util.element as uel
 import ifcopenshell.util.placement as upl
@@ -1277,6 +1279,11 @@ def _md(anafora: Mapping[str, Any]) -> str:
             f" · σε άλλα ακίνητα: {tb['ektos_akiniton']}"
         )
         gr += [f"- ΠΡΟΣΟΧΗ: {x}" for x in tb["prosoxi"]]
+    al = anafora.get("bcf", {}).get("allages_guid")
+    if al:
+        gr += ["", f"## Θέματα του προηγούμενου `{anafora['bcf']['arxeio']}` που άλλαξαν", ""]
+        gr += [f"- νέο GUID: `{x['palio']}` → `{x['neo']}`" for x in al["antistoixia"]]
+        gr += [f"- δεν βγαίνει πια: `{x['guid']}` ({x['katastasi']}) {x['titlos']}" for x in al["xoris_antistoixia"]]
     if anafora["ekkremotites_selidas"]:
         gr += ["", "## Εκκρεμότητες της σελίδας `meleti.html`", ""]
         gr += [f"- {x}" for x in anafora["ekkremotites_selidas"]]
@@ -1440,9 +1447,16 @@ def ektelese(
 
         themata = [th for ml in meletes for th in elegxoi.themata_bcf(ml.dedomena)]
         p = fakelos / ARXEIO_BCF
+        # θέματα της προηγούμενης παραγωγής που δεν κρατούν το GUID τους γράφονται στην αναφορά, πριν χαθεί το αρχείο
+        try:
+            allages = elegxoi.allages_guid(bcf.diavase(p) if p.is_file() else [], [ml.dedomena for ml in meletes])
+        except (zipfile.BadZipFile, ET.ParseError) as e:
+            raise ValueError(f"το προηγούμενο {p} δεν διαβάζεται ως BCF ({e})· μετακινήστε το πρώτα") from e
         p.unlink(missing_ok=True)
         elegxoi.grapse_bcf(themata, p)
         anafora["bcf"] = {"arxeio": p.name, "themata": len(themata)}
+        if allages:
+            anafora["bcf"]["allages_guid"] = allages
         arxeia.append(p)
     p = fakelos / ARXEIO_ANAFORAS
     p.write_bytes(se_bytes(anafora))

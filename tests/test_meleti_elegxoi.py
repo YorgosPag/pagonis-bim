@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import json
 import math
+import uuid
 import zipfile
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -482,8 +484,25 @@ def test_ektelese_me_elegxous(ifc: Path, tmp_path: Path) -> None:
     assert elegxos == ["Έλεγχος", f"{s['SYGKROUSEIS']} συγκρούσεις · {s['PROSOXH']} προσοχή", "Κανόνες", "1"]
     assert ap.anafora["bcf"] == {"arxeio": ARXEIO_BCF, "themata": len(d["evrimata"])}
     assert (tmp_path / "ex" / ARXEIO_BCF).is_file()
-    # ξανά στον ίδιο φάκελο: το BCF ξαναγράφεται
-    ektelese(ifc, tmp_path / "ex", par=par, akinita=[AK], nimata=1, kanones=kn.diavase())
+    # ξανά στον ίδιο φάκελο: το BCF ξαναγράφεται, ίδια GUID ⇒ καμία αλλαγή στην αναφορά
+    ap = ektelese(ifc, tmp_path / "ex", par=par, akinita=[AK], nimata=1, kanones=kn.diavase())
+    assert "allages_guid" not in ap.anafora["bcf"]
+    # προηγούμενο αρχείο με τα παλιά GUID: κάθε θέμα γράφεται με το νέο του
+    arxeio = tmp_path / "ex" / ARXEIO_BCF
+    palia, nea = elegxoi.palia_guids_evrimaton(d), elegxoi.guids_evrimaton(d)
+    assert palia
+    arxeio.unlink()
+    elegxoi.grapse_bcf([replace(t, guid=g) for t, g in zip(elegxoi.themata_bcf(d), palia, strict=True)], arxeio)
+    ap = ektelese(ifc, tmp_path / "ex", par=par, akinita=[AK], nimata=1, kanones=kn.diavase())
+    al = ap.anafora["bcf"]["allages_guid"]
+    assert {(x["palio"], x["neo"]) for x in al["antistoixia"]} == set(zip(palia, nea, strict=True))
+    assert al["xoris_antistoixia"] == []
+    assert f"`{palia[0]}` → `{nea[0]}`" in (tmp_path / "ex" / "ANAFORA.md").read_text("utf-8")
+    # αρχείο που δεν διαβάζεται δεν σβήνεται
+    arxeio.write_bytes(b"x")
+    with pytest.raises(ValueError, match="δεν διαβάζεται"):
+        ektelese(ifc, tmp_path / "ex", par=par, akinita=[AK], nimata=1, kanones=kn.diavase())
+    assert arxeio.read_bytes() == b"x"
     # χωρίς κανόνες: κανένας έλεγχος, κανένα BCF
     ap2 = ektelese(ifc, tmp_path / "ex2", par=par, akinita=[AK], nimata=1)
     assert "evrimata" not in ap2.meletes[0].dedomena and "bcf" not in ap2.anafora
@@ -578,3 +597,64 @@ def test_entoli_themata_bcf_ana_aitia(tmp_path: Path, capsys: pytest.CaptureFixt
     assert len(bcf.diavase(exodos)) == 2
     assert main(["themata-bcf", str(selida), str(tmp_path / "b.bcf")]) == 2  # χωρίς --ana-aitia χρειάζεται z
     assert "--z-orofou" in capsys.readouterr().err
+
+
+# ------------------------------------------------------------------ σταθερό GUID θέματος BCF
+
+
+def _guid_enos(**kw: Any) -> str:
+    e = {**_evrima("4", "κείμενο", ["Π1", "ΤΡΑΠΕΖΙ"]), **kw}
+    return elegxoi.themata_bcf({"arithmos": "Α1-ΚΜ-01", "evrimata": [e]})[0].guid
+
+
+def test_guid_xoris_keimeno_kai_seira_refs() -> None:
+    g = _guid_enos()
+    assert _guid_enos(t="άλλη διατύπωση") == g
+    assert _guid_enos(refs=["ΤΡΑΠΕΖΙ", "Π1"]) == g
+    assert _guid_enos(bbox=[5, 5, 9, 9]) == g  # μοναδικό κλειδί: η θέση δεν μετρά
+    assert _guid_enos(refs=["Π1", "ΚΑΡΕΚΛΑ"]) != g
+    assert _guid_enos(refs=["Π1"]) != g
+    assert _guid_enos(elegxos="5") != g
+    # ο τίτλος του ίδιου θέματος ενημερώνεται
+    d = {"arithmos": "Α1-ΚΜ-01", "evrimata": [_evrima("4", "άλλη διατύπωση", ["Π1", "ΤΡΑΠΕΖΙ"])]}
+    assert elegxoi.themata_bcf(d)[0].titlos == "Α1-ΚΜ-01 · άλλη διατύπωση"
+
+
+def test_guid_idio_kleidi_kata_thesi() -> None:
+    a = {**_evrima("2", "α", ["ΚΑΡΕΚΛΑ", "ΚΑΡΕΚΛΑ"]), "bbox": [0, 0, 1, 1]}
+    b = {**_evrima("2", "β", ["ΚΑΡΕΚΛΑ", "ΚΑΡΕΚΛΑ"]), "bbox": [100, 0, 101, 1]}
+    keno = {**_evrima("2", "γ", ["ΚΑΡΕΚΛΑ", "ΚΑΡΕΚΛΑ"]), "bbox": []}
+
+    def ana_keimeno(*ev: dict[str, Any]) -> dict[str, str]:
+        d = {"arithmos": "Α1-ΚΜ-01", "evrimata": list(ev)}
+        return dict(zip((e["t"] for e in ev), elegxoi.guids_evrimaton(d), strict=True))
+
+    vasi = ana_keimeno(a, b, keno)
+    assert len(set(vasi.values())) == 3
+    assert ana_keimeno(keno, b, a) == vasi  # η σειρά της λίστας δεν μετρά
+    assert ana_keimeno(a)["α"] == vasi["α"]
+
+
+def test_allages_guid_antistoixia_kai_xamena() -> None:
+    d = {"arithmos": "Α1-ΚΜ-01", "evrimata": [_evrima("4", "α", ["Π1"]), _evrima("4", "β", ["Π2"])]}
+    palia, nea = elegxoi.palia_guids_evrimaton(d), elegxoi.guids_evrimaton(d)
+
+    def _th(guid: str, titlos: str = "τ") -> bcf.Thema:
+        return bcf.Thema(guid=guid, titlos=titlos, tipos="Issue", katastasi="Active", etiketes=[])
+
+    al = elegxoi.allages_guid([_th(palia[0]), _th(nea[1]), _th("xameno", "λύθηκε")], [d])
+    assert al == {
+        "antistoixia": [{"palio": palia[0], "neo": nea[0]}],
+        "xoris_antistoixia": [{"guid": "xameno", "titlos": "λύθηκε", "katastasi": "Active"}],
+    }
+    assert elegxoi.allages_guid([_th(g) for g in nea], [d]) == {} == elegxoi.allages_guid([], [d])
+
+
+def test_palio_guid_opws_ta_yparxonta_arxeia() -> None:
+    """Κλειδωμένη τιμή: ο παλιός τρόπος πρέπει να βγάζει τα GUID των αρχείων που υπάρχουν ήδη."""
+    e = _evrima("X", "ίδιο", [])
+    arxi = "pagonis-bim/meleti/Α1-ΚΜ-01/X/ίδιο"
+    assert elegxoi.palia_guids_evrimaton({"arithmos": "Α1-ΚΜ-01", "evrimata": [e, dict(e)]}) == [
+        str(uuid.uuid5(uuid.NAMESPACE_URL, arxi)),
+        str(uuid.uuid5(uuid.NAMESPACE_URL, f"{arxi}#2")),
+    ]

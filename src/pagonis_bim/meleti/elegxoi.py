@@ -15,6 +15,7 @@
 
 from __future__ import annotations
 
+import json
 import math
 import tempfile
 import uuid
@@ -29,6 +30,7 @@ from shapely.geometry.base import BaseGeometry
 from shapely.ops import unary_union
 
 from ..entoles_koina import bcf
+from . import evrima_kleidi as ek
 from . import kanones as kn
 from .prothema import typos_onomatos as _typos
 from .xwroi import Xwroi
@@ -632,19 +634,60 @@ def efarmose(d: dict[str, Any], kan: Mapping[str, Any] | None = None, ana_metro:
     return ap
 
 
+def _guid(kleidi: str, n: int) -> str:
+    return str(uuid.uuid5(uuid.NAMESPACE_URL, kleidi if n == 1 else f"{kleidi}#{n}"))
+
+
+def guids_evrimaton(d: Mapping[str, Any]) -> list[str]:
+    """Το ``Topic Guid`` κάθε ευρήματος, με τη σειρά του ``evrimata``: σταθερό όσο ζει το εύρημα.
+
+    Βγαίνει από ακίνητο και ``evrima_kleidi.kleidi`` (έλεγχος, ``refs``)· ίδιο κλειδί → αύξων κατά ``bbox``.
+    """
+    arxi = f"pagonis-bim/meleti/{d.get('arithmos', '')}/evrima/"
+    evrimata = d.get("evrimata", [])
+    return [
+        _guid(arxi + json.dumps(ek.kleidi(e), ensure_ascii=False), n)
+        for e, n in zip(evrimata, ek.ayxontes(evrimata), strict=True)
+    ]
+
+
+def palia_guids_evrimaton(d: Mapping[str, Any]) -> list[str]:
+    """Τα GUID όπως έβγαιναν παλιά (με το κείμενο)· **μόνο** για την αντιστοίχιση θεμάτων που υπάρχουν ήδη."""
+    fores: dict[str, int] = {}
+    out = []
+    for e in d.get("evrimata", []):
+        kleidi = f"pagonis-bim/meleti/{d.get('arithmos', '')}/{e['elegxos']}/{e['t']}"
+        n = fores[kleidi] = fores.get(kleidi, 0) + 1
+        out.append(_guid(kleidi, n))
+    return out
+
+
+def allages_guid(yparxonta: Sequence[bcf.Thema], selides: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
+    """Τα θέματα ενός υπάρχοντος BCF που δεν έχουν το ίδιο GUID στη νέα παραγωγή (κενό αν δεν άλλαξε τίποτα).
+
+    ``antistoixia``: παλιό GUID → νέο GUID του ίδιου ευρήματος. ``xoris_antistoixia``: θέματα που δεν βγαίνουν πια
+    (λύθηκαν, ή άλλαξε και το κείμενό τους μαζί με τον τρόπο του GUID).
+    """
+    nea = {g for d in selides for g in guids_evrimaton(d)}
+    apo_palio = {p: n for d in selides for p, n in zip(palia_guids_evrimaton(d), guids_evrimaton(d), strict=True)}
+    ektos = [t for t in yparxonta if t.guid not in nea]
+    out = {
+        "antistoixia": [{"palio": t.guid, "neo": apo_palio[t.guid]} for t in ektos if t.guid in apo_palio],
+        "xoris_antistoixia": [
+            {"guid": t.guid, "titlos": t.titlos, "katastasi": t.katastasi} for t in ektos if t.guid not in apo_palio
+        ],
+    }
+    return out if ektos else {}
+
+
 def themata_bcf(d: Mapping[str, Any], katastasi: str = "Open") -> list[bcf.NeoThema]:
-    """Κάθε εύρημα της σελίδας ως νέο θέμα BCF (για ``entoles_koina.bcf.grapse``)· σταθερό GUID ανά εύρημα."""
+    """Κάθε εύρημα της σελίδας ως νέο θέμα BCF (για ``entoles_koina.bcf.grapse``)· GUID: ``guids_evrimaton``."""
     kodikos = str(d.get("arithmos", ""))
     guids = {
         str(a.get("n") or a.get("code")): str(a.get("global_id")) for a in d.get("anoigmata", []) if a.get("global_id")
     }
     out = []
-    fores: dict[str, int] = {}
-    for e in d.get("evrimata", []):
-        # ίδιο κείμενο σε δύο ευρήματα (π.χ. δύο ίδια ζεύγη επίπλων) → αύξων αριθμός: μοναδικό και σταθερό GUID
-        kleidi = f"pagonis-bim/meleti/{kodikos}/{e['elegxos']}/{e['t']}"
-        n = fores[kleidi] = fores.get(kleidi, 0) + 1
-        guid = str(uuid.uuid5(uuid.NAMESPACE_URL, kleidi if n == 1 else f"{kleidi}#{n}"))
+    for e, guid in zip(d.get("evrimata", []), guids_evrimaton(d), strict=True):
         perigrafi = f"Έλεγχος {e['elegxos']}: {e['t']} · στοιχεία: {', '.join(e['refs'])} · bbox {e['bbox']}"
         out.append(
             bcf.NeoThema(

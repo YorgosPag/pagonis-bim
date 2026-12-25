@@ -24,7 +24,10 @@ from ..limnasmata.exagogi import trigona
 EMPODIA = ("IfcBeam", "IfcColumn", "IfcRampFlight", "IfcRoof", "IfcSlab", "IfcStairFlight", "IfcWall")
 MESA = 0.5  # αριθμός περιέλιξης πάνω από τον οποίο το σημείο είναι μέσα
 ANYPSOSI_M = 0.005  # το σημείο ανεβαίνει λίγο, ώστε να μην το κόβει η ίδια του η επιφάνεια
-_ANOXI_M = 1e-3  # τομή τόσο κοντά στην πηγή (φωτιστικό κολλημένο στην όψη) δεν μετρά
+_ANOXI_M = 1e-3  # πιο κοντά από τόσο σε όψη, το σημείο δεν λογίζεται μέσα στο στερεό
+# Όψη τόσο κοντά στην πηγή (κολλημένη ή λίγο βυθισμένη) δεν την κόβει· οι άλλες όψεις του στερεού την κόβουν κανονικά.
+# Μεγαλύτερο από το _ANOXI_M, ώστε να μη μένει κενό ανάμεσα σε «στην όψη» και «μέσα».
+_ANOXI_OPSIS_M = 2 * _ANOXI_M
 _GYRO = _ANOXI_M * np.vstack([np.eye(3), -np.eye(3)])  # έξι μετατοπίσεις γύρω από το σημείο
 _MEGISTA_ZEYGH = 500_000  # σημεία × τρίγωνα ανά βήμα (όριο μνήμης)
 
@@ -123,9 +126,10 @@ def kovetai(pigi: np.ndarray, simeia: np.ndarray, empodia: Iterable[Empodio]) ->
 
 def _tomes(pigi: np.ndarray, simeia: np.ndarray, trig: np.ndarray) -> np.ndarray:
     d = simeia - pigi  # (N, 3)
-    mikos = np.linalg.norm(d, axis=1)[:, None]
     e1, e2 = trig[:, 1] - trig[:, 0], trig[:, 2] - trig[:, 0]
     s = pigi - trig[:, 0]
+    n = np.cross(e1, e2)
+    makria = np.abs(np.einsum("ti,ti->t", n, s)) > _ANOXI_OPSIS_M * np.linalg.norm(n, axis=1)
     h = np.cross(d[:, None, :], e2[None, :, :])
     q = np.cross(s, e1)
     det = np.einsum("nti,ti->nt", h, e1)
@@ -134,6 +138,6 @@ def _tomes(pigi: np.ndarray, simeia: np.ndarray, trig: np.ndarray) -> np.ndarray
     u = np.einsum("nti,ti->nt", h, s) * anti
     v = (d @ q.T) * anti
     t = np.einsum("ti,ti->t", e2, q)[None, :] * anti
-    xtypa = orthi & (u >= -1e-9) & (v >= -1e-9) & (u + v <= 1 + 1e-9) & (t * mikos > _ANOXI_M) & (t < 1.0)
+    xtypa = orthi & makria & (u >= -1e-9) & (v >= -1e-9) & (u + v <= 1 + 1e-9) & (t > 0.0) & (t < 1.0)
     apotelesma: np.ndarray = xtypa.any(axis=1)
     return apotelesma

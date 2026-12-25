@@ -358,6 +358,8 @@ def md_bytes(d: dict[str, Any]) -> bytes:
         "",
         f"Απαίτηση {p['katigoria']} ({a['perigrafi']}): Ēm ≥ {a['em_lx']:g} lx, Uo ≥ {a['uo']:g}. {p['methodos']}.",
         "",
+        f"Πηγή της απαίτησης: {p['pigi_apaitisis']}",
+        "",
         "| Επιφάνεια | Όροφος | Σημεία | Ēm (lx) | Emin (lx) | Emax (lx) | Uo | Σημεία με σκιά | Αποτέλεσμα |",
         "|---|---|---|---|---|---|---|---|---|",
     ]

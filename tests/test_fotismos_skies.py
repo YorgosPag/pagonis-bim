@@ -57,7 +57,40 @@ def test_kovetai_mono_anamesa() -> None:
     # Σημεία πάνω και κάτω από το ίδιο εμπόδιο: κόβεται μόνο το κάτω
     ypsi = np.array([[0.1, 0.2, 2.0], [0.1, 0.2, 0.0]])
     assert kovetai(pigi, ypsi, [_empodio((-1, -1, 1, 1, 1, 1.2))]).tolist() == [False, True]
+    # Τοίχος ψηλότερος από την πηγή: κόβει μόνο τη δική του πλευρά, όχι την απέναντι (η ευθεία δεν μετρά ανάποδα)
+    dyo = np.array([[-4.0, 0.2, 0.0], [4.0, 0.2, 0.0]])
+    assert kovetai(pigi, dyo, [_empodio((-1.2, -9, 0, -1, 9, 6))]).tolist() == [True, False]
     assert kovetai(pigi, s[:0], [_empodio((-1, -1, 1, 1, 1, 1.2))]).shape == (0,)
+
+
+@pytest.mark.parametrize("vathos", [-0.0005, 0.0, 1e-9, 0.0005, 0.001, 0.0011, 0.0015, 0.1])
+def test_pigi_stin_opsi_den_skiazetai_apo_tin_opsi_tis(vathos: float) -> None:
+    """Πηγή κολλημένη ή λίγο μέσα στην κάτω όψη πλάκας, και το ίδιο σε όψη τοίχου: καμία σκιά μπροστά της."""
+    x, y = (a.ravel() for a in np.meshgrid(np.linspace(-5, 5, 41), np.linspace(-5, 5, 41)))
+    kato = np.stack([x, y, np.zeros_like(x)], axis=1)
+    plaka, toixos = _empodio((-6, -6, 3, 6, 6, 3.2)), _empodio((-0.2, -6, 0, 0, 6, 4))
+    for pigi, s, e in (
+        (np.array([0.1, 0.2, 3 + vathos]), kato, plaka),
+        (np.array([-vathos, 0.2, 2.5]), kato[x > 0.1], toixos),
+    ):
+        mesa = bool(mesa_se(pigi[None, :], e)[0])
+        if vathos != 0.001:  # ακριβώς στο όριο κρίνει η στρογγυλοποίηση· και οι δύο απαντήσεις είναι σωστές
+            assert mesa == (vathos > 0.001)
+        assert not kovetai(pigi, s, [] if mesa else [e]).any()
+
+
+@pytest.mark.parametrize("vathos", [-0.0005, 0.0, 1e-9, 0.0005, 0.0009])
+def test_pigi_stin_opsi_den_perna_mesa_apo_to_stereo(vathos: float) -> None:
+    """Το ίδιο το στερεό συνεχίζει να σκιάζει ό,τι είναι πίσω του: μόνο η όψη που αγγίζει την πηγή αγνοείται."""
+    plaka, toixos = _empodio((-6, -6, 3, 6, 6, 3.2)), _empodio((-0.2, -6, 0, 0, 6, 4))
+    kato = np.array([[0.1, 0.2, 0.0], [2.0, 1.0, 0.0], [-4.0, 3.0, 0.0]])
+    piso = np.array([[-0.5, 0.2, 0.0], [-3.0, 1.0, 0.0]])
+    for pigi, s, e in (
+        (np.array([0.1, 0.2, 3.2 - vathos]), kato, plaka),  # στην πάνω όψη
+        (np.array([-vathos, 0.2, 2.5]), piso, toixos),
+    ):
+        assert not mesa_se(pigi[None, :], e)[0]
+        assert kovetai(pigi, s, [e]).all()
 
 
 def test_kovetai_idio_me_ligi_mnimi(monkeypatch: pytest.MonkeyPatch) -> None:

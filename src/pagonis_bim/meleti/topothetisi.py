@@ -103,6 +103,8 @@ class Topothetis:
         self.endeixi = str(kn.timi(dict(kan), "genika", "endeixi"))
         self.ap = Apotelesma()
         self._kwd: dict[str, int] = {}
+        # id υπνοδωματίου → (ρόλος kyrio / diplo / mono, εμβαδόν τ.μ., πλάτος εκ.) — orise_rolous (#528)
+        self.roloi: dict[str, tuple[str, float, float]] = {}
 
     def t(self, *kleidia: str) -> Any:
         return kn.timi(dict(self.kan), *kleidia)
@@ -413,44 +415,197 @@ class Topothetis:
                     return True
         return False
 
+    # ---------------------------------------------------------------- υπνοδωμάτια (ΕΠΙΠ-ΤΥΠΟΣ-01, #528)
+    def _typos(self) -> Mapping[str, Any]:
+        """Οι κανόνες του τύπου διαμερίσματος (``typoi.ΥΠΝΟΔΩΜΑΤΙΟ.typos_diamerismatos``)."""
+        kt: Mapping[str, Any] = self.kan["typoi"].get("ΥΠΝΟΔΩΜΑΤΙΟ", {})
+        td = kt.get("typos_diamerismatos")
+        if td is None:  # κανόνες χωρίς το τμήμα (π.χ. δοσμένοι απευθείας): οι προεπιλογές του πακέτου
+            td = kn.diavase()["typoi"]["ΥΠΝΟΔΩΜΑΤΙΟ"]["typos_diamerismatos"]
+        return dict(td)
+
+    def metro(self, r: Mapping[str, Any]) -> tuple[float, float]:
+        """Εμβαδόν (τ.μ.) και πλάτος (εκ., η μικρή πλευρά του ελάχιστου περιγεγραμμένου ορθογωνίου)."""
+        return self._metro_q(Polygon([tuple(p) for p in r["p"]]).buffer(0))
+
+    def _metro_q(self, q: Any) -> tuple[float, float]:
+        if q.is_empty:
+            return 0.0, 0.0
+        ana_m = 100.0 * self.k
+        rect = list(q.minimum_rotated_rectangle.exterior.coords)
+        pleures = [math.dist(rect[i], rect[i + 1]) for i in range(len(rect) - 1)]
+        return q.area / (ana_m * ana_m), min(pleures) / self.k
+
+    def _pernaei(self, metro: tuple[float, float], orio: Mapping[str, Any]) -> bool:
+        return metro[0] >= float(orio["emvadon_m2"]) - 1e-6 and metro[1] >= float(orio["platos_cm"]) - 1e-6
+
+    def orise_rolous(self, rooms: Iterable[Mapping[str, Any]]) -> None:
+        """Ένα κύριο υπνοδωμάτιο ανά ακίνητο: το μεγαλύτερο που περνά το όριο του διπλού, αλλιώς το μεγαλύτερο.
+
+        Τα υπόλοιπα: διπλό αν περνούν το όριο του «άλλου διπλού», αλλιώς μονό. Μετρούν και τα δωμάτια με έπιπλα
+        από το IFC (``paralipsi``): ο τύπος του διαμερίσματος είναι ένας.
+        """
+        oria = self._typos()["oria"]
+        ypn = [(r, self.metro(r)) for r in rooms if str(r.get("katigoria") or "") == "ΥΠΝΟΔΩΜΑΤΙΟ"]
+        self.roloi = {}
+        if not ypn:
+            return
+        perna = [rm for rm in ypn if self._pernaei(rm[1], oria["kyrio"])]
+        kyrio = max(perna or ypn, key=lambda rm: rm[1][0])
+        for r, m in ypn:
+            rolos = "kyrio" if r is kyrio[0] else "diplo" if self._pernaei(m, oria["diplo"]) else "mono"
+            self.roloi[str(r["id"])] = (rolos, m[0], m[1])
+
+    def _katastasi(self, x: Xoros) -> tuple[int, int, int, int, int, int, dict[str, int]]:
+        ap = self.ap
+        return (
+            len(x.kouti),
+            len(x.zwnes),
+            len(x.krevatia),
+            len(ap.epipla),
+            len(ap.zwnes),
+            len(ap.res),
+            dict(self._kwd),
+        )
+
+    def _epanafora(self, x: Xoros, s: tuple[int, int, int, int, int, int, dict[str, int]]) -> None:
+        del x.kouti[s[0] :], x.zwnes[s[1] :], x.krevatia[s[2] :]
+        del self.ap.epipla[s[3] :], self.ap.zwnes[s[4] :], self.ap.res[s[5] :]
+        self._kwd = dict(s[6])
+
     def ypnodwmatio(self, x: Xoros, kt: Mapping[str, Any]) -> None:
         epipla = list(kt.get("epipla", []))
         ana = {str(e["n"]): e for e in epipla}
-        self.me_enallaktika(x, epipla, "ΚΡΕΒΑΤΙ_160", lambda x, e: self.krevati(x, e, ana.get("ΚΟΜΟΔΙΝΟ")))
-        self.me_enallaktika(x, epipla, "ΝΤΟΥΛΑΠΑ_ΣΥΡΟΜΕΝΗ", self.ntoulapa)
+        kom = ana.get("ΚΟΜΟΔΙΝΟ")
+        td = self._typos()
+        if x.id not in self.roloi:  # δωμάτιο μόνο του (χωρίς orise_rolous): είναι το κύριο
+            m = self._metro_q(x.q)
+            self.roloi[x.id] = ("kyrio", m[0], m[1])
+        rolos, emv, platos = self.roloi[x.id]
+        onoma_rolou = {"kyrio": "κύριο υπνοδωμάτιο", "diplo": "υπνοδωμάτιο για διπλό", "mono": "υπνοδωμάτιο για μονό"}
+        self.ap.res.append(["INFO", f"{x.onoma}: {onoma_rolou[rolos]} ({emv:.2f} τ.μ., πλάτος {platos / 100:.2f} μ.)"])
+        if rolos == "kyrio" and not self._pernaei((emv, platos), td["oria"]["kyrio"]):
+            o = td["oria"]["kyrio"]
+            self._prosoxh(
+                x,
+                f"κύριο υπνοδωμάτιο κάτω από το όριο του διπλού ({o['emvadon_m2']} τ.μ., πλάτος {o['platos_cm']} εκ.)· "
+                "δοκιμάζεται διπλό",
+            )
+        ntoul = "ΝΤΟΥΛΑΠΑ_ΣΥΡΟΜΕΝΗ" if "ΝΤΟΥΛΑΠΑ_ΣΥΡΟΜΕΝΗ" in ana else None
+        if not self._krevati_rolou(x, ana, kom, rolos, td, ntoul) and rolos == "diplo":
+            self._prosoxh(x, "δεν χωρά διπλό· μονό κρεβάτι")
+            self._krevati_rolou(x, ana, kom, "mono", td, ntoul)
+        if ntoul and not any(e["xwros"] == x.onoma and str(e["n"]).startswith("ΝΤΟΥΛΑΠΑ") for e in self.ap.epipla):
+            self.me_enallaktika(x, epipla, ntoul, self.ntoulapa)
 
-    def krevati(self, x: Xoros, e: Mapping[str, Any], komodino: Mapping[str, Any] | None) -> bool:
-        """Κεφάλι στον τοίχο· ζώνες στα πλάγια και στα πόδια· κομοδίνα στις άκρες του κεφαλιού."""
+    def _krevati_rolou(
+        self,
+        x: Xoros,
+        ana: Mapping[str, Mapping[str, Any]],
+        kom: Mapping[str, Any] | None,
+        rolos: str,
+        td: Mapping[str, Any],
+        ntoul: str | None,
+    ) -> bool:
+        """Η κλιμάκωση του #528: κρεβάτια με πλήρεις ζώνες και ντουλάπα → μετακίνηση ντουλάπας → μία πλευρά.
+
+        Κάθε υποχώρηση γράφεται ΠΡΟΣΟΧΗ με τον λόγο· στο κύριο, αν δεν χωρά κανένα διπλό, ΣΥΓΚΡΟΥΣΗ (ποτέ μονό).
+        """
+        r = td["rolos"][rolos]
+        onomata = [str(n) for n in r["krevatia"] if n in ana]
+        plevres, podia = int(r["plevres"]), bool(r["podia"])
+        if not onomata:
+            return False
+
+        def dokimi(plevres: int, me_ntoulapa: bool) -> str | None:
+            for n in onomata:
+                s = self._katastasi(x)
+                if self.krevati(x, ana[n], kom, plevres, podia) and (
+                    not me_ntoulapa or ntoul is None or self.ntoulapa(x, ana[ntoul], mono_me_apostasi=True)
+                ):
+                    return n
+                self._epanafora(x, s)
+            return None
+
+        n = dokimi(plevres, True)
+        if n is not None:
+            if n != onomata[0]:
+                self._prosoxh(x, f"{n} αντί για {onomata[0]}: το {onomata[0]} δεν χωρά με πλήρεις ζώνες και ντουλάπα")
+            return True
+        n = dokimi(plevres, False)
+        if n is not None:
+            if ntoul is not None:
+                self._prosoxh(x, f"{n} με πλήρεις ζώνες· η ντουλάπα μετακινείται (δεν χωρά μαζί στη θέση της)")
+            return True
+        if plevres > 1:
+            n = dokimi(plevres - 1, False)
+            if n is not None:
+                self._prosoxh(x, f"{n} με ελεύθερη μόνο τη μία πλευρά: δεν χωρά με ζώνες και στις δύο")
+                return True
+        if rolos == "kyrio":
+            self.ap.res.append(
+                [
+                    "ΣΥΓΚΡΟΥΣΗ",
+                    f"{x.onoma}: κύριο υπνοδωμάτιο χωρίς διπλό κρεβάτι: κανένα από {', '.join(onomata)} δεν χωρά "
+                    f"ούτε με ελεύθερη μία πλευρά — προς τον μελετητή ({self.endeixi})",
+                ]
+            )
+        elif rolos == "mono":
+            self._prosoxh(x, f"το {onomata[0]} δεν χωρά χωρίς σύγκρουση")
+        return False
+
+    def krevati(
+        self,
+        x: Xoros,
+        e: Mapping[str, Any],
+        komodino: Mapping[str, Any] | None,
+        plevres: int = 2,
+        podia: bool = True,
+    ) -> bool:
+        """Κεφάλι στον τοίχο· ζώνες σε ``plevres`` πλάγια (2 ή 1) και στα πόδια· κομοδίνα στις πλευρές με ζώνη."""
         w, d = self.cm(e["platos"]), self.cm(e["vathos"])
         zp, zpod = self.cm(e["zwnes"]["plai"]), self.cm(e["zwnes"]["podia"])
         kd = self.cm(komodino["vathos"]) if komodino else 0.0
         kw = self.cm(komodino["platos"]) if komodino else 0.0
-        protimisi = sorted(self._theseis(x, w + 2 * zp), key=lambda ts: abs(ts[1] + (w + 2 * zp) / 2 - ts[0].mhkos / 2))
+        span = w + plevres * zp
+        parallages = [(True, True)] if plevres >= 2 else [(True, False), (False, True)]
+        protimisi = sorted(self._theseis(x, span), key=lambda ts: abs(ts[1] + span / 2 - ts[0].mhkos / 2))
         for t, s in protimisi:
-            sk = s + zp
-            k = _orth(t, sk, sk + w, 0, d)
-            za = _orth(t, s, sk, kd, d)
-            zd = _orth(t, sk + w, sk + w + zp, kd, d)
-            zpo = _orth(t, s, sk + w + zp, d, d + zpod)
-            kom = [_orth(t, sk - kw, sk, 0, kd), _orth(t, sk + w, sk + w + kw, 0, kd)] if komodino else []
-            if not self._xwraei(x, [k, *kom], [za, zd, zpo], False):
-                continue
-            self._epiplo(x, str(e["n"]), k, [float(v) for v in e["y"]])
-            x.krevatia.append(k)
-            for i, g in enumerate(kom):
-                assert komodino is not None
-                self._epiplo(x, f"{komodino['n']}_{i + 1}", g, [float(v) for v in komodino["y"]])
-            self._zwnh(x, f"ΖΩΝΗ_ΚΡΕΒΑΤΙΟΥ_Α {e['zwnes']['plai']}", za)
-            self._zwnh(x, f"ΖΩΝΗ_ΚΡΕΒΑΤΙΟΥ_Δ {e['zwnes']['plai']}", zd)
-            self._zwnh(x, f"ΖΩΝΗ_ΠΟΔΙΩΝ {e['zwnes']['podia']}", zpo)
-            return True
+            for aristera, dexia in parallages:
+                sk = s + (zp if aristera else 0.0)
+                k = _orth(t, sk, sk + w, 0, d)
+                plagies = []
+                kom = []
+                if aristera:
+                    plagies.append(("Α", _orth(t, s, sk, kd, d)))
+                    if komodino:
+                        kom.append(_orth(t, sk - kw, sk, 0, kd))
+                if dexia:
+                    plagies.append(("Δ", _orth(t, sk + w, sk + w + zp, kd, d)))
+                    if komodino:
+                        kom.append(_orth(t, sk + w, sk + w + kw, 0, kd))
+                zpo = _orth(t, s, s + span, d, d + zpod) if podia else None
+                zwnes = [g for _, g in plagies] + ([zpo] if zpo is not None else [])
+                if not self._xwraei(x, [k, *kom], zwnes, False):
+                    continue
+                self._epiplo(x, str(e["n"]), k, [float(v) for v in e["y"]])
+                x.krevatia.append(k)
+                for i, g in enumerate(kom):
+                    assert komodino is not None
+                    self._epiplo(x, f"{komodino['n']}_{i + 1}", g, [float(v) for v in komodino["y"]])
+                for pl, g in plagies:
+                    self._zwnh(x, f"ΖΩΝΗ_ΚΡΕΒΑΤΙΟΥ_{pl} {e['zwnes']['plai']}", g)
+                if zpo is not None:
+                    self._zwnh(x, f"ΖΩΝΗ_ΠΟΔΙΩΝ {e['zwnes']['podia']}", zpo)
+                return True
         return False
 
-    def ntoulapa(self, x: Xoros, e: Mapping[str, Any]) -> bool:
+    def ntoulapa(self, x: Xoros, e: Mapping[str, Any], mono_me_apostasi: bool = False) -> bool:
         """Ντουλάπα στον τοίχο, όσο πιο μακριά χωρά (ως το μέγιστο), ως το ταβάνι.
 
         Προτιμά θέσεις που κρατούν την κρίσιμη απόσταση ``krisimes_apostaseis.krevati_ntoulapa`` από το
         κρεβάτι· μόνο αν δεν υπάρχει καμία, κρατά την καλύτερη θέση και το εύρημα το γράφει το ``meleti.metopa``.
+        Με ``mono_me_apostasi`` δεν μπαίνει αν καμία θέση δεν κρατά την απόσταση (#528: πρώτο βήμα της κλιμάκωσης).
         """
         d = self.cm(e["vathos"])
         zd = self.cm(e.get("zwnh", 0))
@@ -473,7 +628,7 @@ class Topothetis:
                     if krata:
                         break
                 mhkos -= self.vima
-        if kalyterh is None:
+        if kalyterh is None or (mono_me_apostasi and not kalyterh[0]):
             return False
         _, mhkos, t, s = kalyterh
         n = f"{e['n']}_{round(d / self.k)}x{round(mhkos / self.k)}"
@@ -524,6 +679,7 @@ def topothetise(
     """
     tp = Topothetis(kan if kan is not None else kn.diavase(), ana_metro)
     ektos = set(paralipsi)
+    tp.orise_rolous(d.get("rooms", []))
     for r in d.get("rooms", []):
         if r.get("id") in ektos:
             continue
@@ -545,8 +701,10 @@ def efarmose(
     d["zwnes"] = ap.zwnes
     d.setdefault("res", []).extend(ap.res)
     prosoxh = sum(1 for r in ap.res if r[0] == "ΠΡΟΣΟΧΗ")
+    sygkrouseis = sum(1 for r in ap.res if r[0] == "ΣΥΓΚΡΟΥΣΗ")
     if "summary" in d:
         d["summary"]["PROSOXH"] = int(d["summary"].get("PROSOXH", 0)) + prosoxh
+        d["summary"]["SYGKROUSEIS"] = int(d["summary"].get("SYGKROUSEIS", 0)) + sygkrouseis
     if ap.epipla:
         d.setdefault("paragogi", {})["epiplosi"] = {
             "apo": "pagonis_bim.meleti.topothetisi",

@@ -6,7 +6,7 @@
  "additionalProperties": false,
  "required": ["ekdosi_sxhmatos", "prosarmogeas", "anoxes", "apostasi_thesis", "sha256_xeiropoiitou", "sha256_paragomenou", "idia_fylla", "ana_pedio", "diafores"],
  "properties": {
-  "ekdosi_sxhmatos": {"const": 2},
+  "ekdosi_sxhmatos": {"const": 3},
   "prosarmogeas": {"type": "string", "pattern": "^pagonis_bim\\.meleti "},
   "anoxes": {
    "description": "ανοχή ανά είδος πεδίου: μήκος (εκ.), εμβαδόν (τ.μ.), πλήθος, γωνία (μοίρες), κάθε άλλο πεδίο",
@@ -51,6 +51,6 @@
  },
  "$defs": {
   "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
-  "eidos": {"enum": ["timi", "typos", "mono_xeiropoiito", "mono_paragomeno"]}
+  "eidos": {"enum": ["timi", "typos", "mono_xeiropoiito", "mono_paragomeno", "keimeno"]}
  }
 }

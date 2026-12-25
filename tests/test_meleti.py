@@ -383,3 +383,92 @@ def test_mi_peperasmeni_timi_den_einai_idia(a: float, b: float) -> None:
     s = _sygkritis({})
     assert s.sygkrine(a, b, "$.L", ("L",)) == 0
     assert [(d["eidos"], d["apoklisi"]) for d in s.diafores] == [("timi", None)]
+
+
+# ------------------------------------------------------------------ ευρήματα: ταυτότητα, όχι σειρά ή κείμενο
+
+
+def _ev(elegxos: str, refs: list[str], bbox: list[float], t: str = "κείμενο") -> dict[str, Any]:
+    return {"k": "ΣΥΓΚΡΟΥΣΗ", "t": t, "elegxos": elegxos, "refs": refs, "bbox": bbox}
+
+
+def _syg_ev(a: list[dict[str, Any]], b: list[dict[str, Any]], **par: Any) -> list[tuple[str, str]]:
+    an = sygkrise({"evrimata": a}, {"evrimata": b}, par)
+    return [(d["diadromi"], d["eidos"]) for d in an.dedomena["diafores"]]
+
+
+EV = [
+    _ev("2", ["ΤΡΑΠΕΖΙ", "ΚΑΡΕΚΛΑ"], [0, 0, 50, 50]),
+    _ev("2", ["ΚΑΡΕΚΛΑ", "ΚΑΡΕΚΛΑ"], [100, 0, 150, 50]),
+    _ev("4", ["Π1", "ΤΡΑΠΕΖΙ"], [0, 0, 50, 50]),
+]
+
+
+def test_evrimata_i_seira_den_metra() -> None:
+    assert _syg_ev(EV, EV[::-1]) == []
+    assert _syg_ev(EV, [{**e, "refs": e["refs"][::-1]} for e in EV]) == []
+
+
+def test_evrimata_xoris_bbox_mono_me_to_kleidi() -> None:
+    xoris = _ev("7", ["ΧΟΛ"], [])
+    assert _syg_ev([xoris, *EV], [*EV, xoris]) == []
+    # δεν πιάνει εύρημα με άλλο κλειδί, και τα υπόλοιπα ταιριάζουν κανονικά
+    assert _syg_ev([xoris, *EV], [*EV, _ev("7", ["ΛΟΥΤΡΟ"], [])]) == [
+        ("$.evrimata[7|ΛΟΥΤΡΟ]", "mono_paragomeno"),
+        ("$.evrimata[7|ΧΟΛ]", "mono_xeiropoiito"),
+    ]
+
+
+def test_evrimata_xoris_bbox_den_pairnei_to_zeygari_allou() -> None:
+    """Ίδιο κλειδί, ένα χωρίς ``bbox``: τα δύο με θέση ταιριάζουν πρώτα, το κενό μένει μόνο του."""
+    me, keno = _ev("2", ["Α", "Β"], [0, 0, 50, 50], "ω"), _ev("2", ["Α", "Β"], [], "α")
+    diafores = _syg_ev([keno, me], [{**me, "t": "α"}])
+    assert sorted(e for _, e in diafores) == ["keimeno", "mono_xeiropoiito"]
+
+
+def test_evrimata_diplo_kleidi_kata_thesi() -> None:
+    a = _ev("2", ["ΚΑΡΕΚΛΑ", "ΚΑΡΕΚΛΑ"], [0, 0, 50, 50], "α")
+    b = _ev("2", ["ΚΑΡΕΚΛΑ", "ΚΑΡΕΚΛΑ"], [300, 0, 350, 50], "β")
+    assert _syg_ev([a, b], [b, a]) == []
+    assert _syg_ev([a, b], [b]) == [("$.evrimata[2|ΚΑΡΕΚΛΑ,ΚΑΡΕΚΛΑ]", "mono_xeiropoiito")]
+
+
+def test_evrimata_anoxi_thesis_apo_parametro() -> None:
+    a, b = [_ev("2", ["Α", "Β"], [0, 0, 50, 50])], [_ev("2", ["Α", "Β"], [20, 0, 70, 50])]
+    assert {e for _, e in _syg_ev(a, b)} == {"timi"}  # ίδιο εύρημα, άλλο bbox
+    assert [e for _, e in _syg_ev(a, b, sygkrisi_apostasi_thesis_cm=10)] == ["mono_xeiropoiito", "mono_paragomeno"]
+    makria = [_ev("2", ["Α", "Β"], [500, 0, 550, 50])]
+    assert [e for _, e in _syg_ev(a, makria)] == ["mono_xeiropoiito", "mono_paragomeno"]
+
+
+def test_evrimata_allo_keimeno() -> None:
+    b = [{**EV[0], "t": "άλλη διατύπωση"}, *EV[1:]]
+    an = sygkrise({"evrimata": EV}, {"evrimata": b})
+    (d,) = an.dedomena["diafores"]
+    assert (d["eidos"], d["xeiropoiito"], d["paragomeno"]) == ("keimeno", "κείμενο", "άλλη διατύπωση")
+    assert d["diadromi"] == "$.evrimata[2|ΚΑΡΕΚΛΑ,ΤΡΑΠΕΖΙ].t"
+    assert an.dedomena["ana_pedio"] == {"evrimata": {"keimeno": 1}}
+    # άλλο πεδίο κειμένου παραμένει διαφορά τιμής
+    assert [e for _, e in _syg_ev(EV, [{**EV[0], "k": "ΠΡΟΣΟΧΗ"}, *EV[1:]])] == ["timi"]
+
+
+def test_evrimata_prosthiki_kai_afairesi() -> None:
+    neo = _ev("5", ["Π1", "ΨΥΓΕΙΟ"], [0, 0, 50, 50])
+    assert _syg_ev(EV, [neo, *EV]) == [("$.evrimata[5|Π1,ΨΥΓΕΙΟ]", "mono_paragomeno")]
+    assert _syg_ev(EV, EV[1:]) == [("$.evrimata[2|ΚΑΡΕΚΛΑ,ΤΡΑΠΕΖΙ]", "mono_xeiropoiito")]
+    # ίδια θέση, άλλο στοιχείο: άλλο εύρημα
+    allo = [{**EV[0], "refs": ["ΤΡΑΠΕΖΙ", "ΨΥΓΕΙΟ"]}, *EV[1:]]
+    assert sorted(e for _, e in _syg_ev(EV, allo)) == ["mono_paragomeno", "mono_xeiropoiito"]
+
+
+def test_evrimata_idia_anafora_se_kathe_seira() -> None:
+    a = [_ev("2", ["Α", "Α"], [10 * i, 0, 10 * i + 50, 50], f"τ{i}") for i in range(3)] + [_ev("2", ["Α", "Α"], [])]
+    b = [_ev("2", ["Α", "Α"], [10 * i + 5, 0, 10 * i + 55, 50], f"υ{i}") for i in range(4)]
+    assert _syg_ev(a, b) == _syg_ev(a[::-1], b[::-1])
+
+
+def test_evrimata_keno_me_keno_prin_apo_keno_me_thesi() -> None:
+    """Χωρίς κοντινό ταίρι: το κενό ``bbox`` πάει στο κενό, ακόμη κι αν το κείμενο μοιάζει με του άλλου."""
+    a = [_ev("2", ["Α", "Β"], [], "α")]
+    b = [_ev("2", ["Α", "Β"], [0, 0, 50, 50], "α"), _ev("2", ["Α", "Β"], [], "β")]
+    assert sorted(e for _, e in _syg_ev(a, b)) == ["keimeno", "mono_paragomeno"]

@@ -454,9 +454,20 @@ class Ilektrologos:
             ek=self.cm(1.0),
             tol=self.tol,
         )
-        thesi, logos = ex.vres_thesi(d, balc, eswterikes, di)
+        thesi, logos, megistos_toixos = ex.vres_thesi(d, balc, eswterikes, di)
         if thesi is None:
-            self._prosoxh("εξώστης", f"η εξωτερική μονάδα δεν χωρά σε τοίχο: {logos}")
+            perigrafi = f"η εξωτερική μονάδα για {plithos} εσωτερικές ({platos:g} × {vathos:g} cm)"
+            if logos == ex.LOGOS_TOIXOS and megistos_toixos is not None:
+                xreiazetai = platos
+                diathesimo = megistos_toixos / self.k
+                diafora = xreiazetai - diathesimo
+                self._prosoxh(
+                    "εξώστης",
+                    f"{perigrafi} δεν χωρά σε τοίχο: χρειάζεται {xreiazetai:.1f} cm, "
+                    f"ο μεγαλύτερος διαθέσιμος τοίχος έχει {diathesimo:.1f} cm, λείπουν {diafora:.1f} cm",
+                )
+            else:
+                self._prosoxh("εξώστης", f"{perigrafi} δεν χωρά σε τοίχο: {logos}")
             return
         x0, z0, x1, z1 = (_r(v) for v in thesi.monada)
         zwnh = [_r(v) for v in thesi.zwnh]

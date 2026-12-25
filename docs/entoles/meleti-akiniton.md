@@ -242,6 +242,8 @@ python -m pagonis_bim meleti-akiniton <μοντέλο.ifc> <φάκελος εξ�
 - με `--sygkrisi`: `sygkrisi_<ακίνητο>.json` (εντολή `meleti`, σχήμα `meleti_sygkrisi`) και σύνοψη στην αναφορά.
   Ανοχές ανά είδος πεδίου, πεδία και απόσταση ταιριάσματος: παράμετροι `sygkrisi_anoxes`, `sygkrisi_pedia`,
   `sygkrisi_polygona`, `sygkrisi_apostasi_thesis_cm` (`--parametroi`)· οι ανοχές γράφονται και στο αρχείο σύγκρισης.
+  Το `geo.lat` / `geo.lon` έχει δικό του είδος `geografiko` (0,00001°, περίπου 1 μ.)· στην ανοχή 0,01 των άγνωστων
+  πεδίων θα κρυβόταν μετακίνηση ως 1 χλμ. Σχήμα `meleti_sygkrisi` έκδοση 3: νέο υποχρεωτικό `anoxes.geografiko`.
 
 Ο φάκελος εξόδου απορρίπτεται αν είναι μέσα σε git, σε `public` ή `10_SHARED`, δίπλα στο IFC ή ο φάκελος της
 χειροποίητης μελέτης. Κωδικός εξόδου 0 / 2 (σφάλμα με `✗` στο stderr).

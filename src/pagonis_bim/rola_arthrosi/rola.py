@@ -78,7 +78,7 @@ class Rythmiseis:
     # ObjectType → ρόλος (προηγείται του Name)· ρόλοι: kouti, kourtina, akinito
     objecttype: tuple[tuple[str, str], ...] = (
         ("ΚΟΥΤΙ", "kouti"),
-        (KOURTINA_OBJECTTYPE, "kourtina"),  # μία πηγή με glb-arthroseis / rola-domi (#445)
+        (KOURTINA_OBJECTTYPE, "kourtina"),  # μία πηγή με το glb-arthroseis / rola-domi
         ("ΟΔΗΓΟΣ", "akinito"),
         ("ΑΞΟΝΑΣ", "akinito"),
         ("ΡΟΛΟ", "akinito"),

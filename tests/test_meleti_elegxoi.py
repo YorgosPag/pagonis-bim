@@ -348,11 +348,50 @@ def test_ragues_syromenwn() -> None:
     ],
 )
 def test_ragua_tetragwno_se_gwnia(p: list[list[float]]) -> None:
-    """#458: τετράγωνο σε γωνία ⇒ ίσα μήκη, μπροστά η ακμή πιο κοντά στο κέντρο του χώρου (x = 100), όποια η σειρά."""
+    """Τετράγωνο σε γωνία ⇒ ίσα μήκη, μπροστά η ακμή πιο κοντά στο κέντρο του χώρου (x = 100), όποια η σειρά."""
     stenos = [_r("Σ", "ΔΙΑΔΡΟΜΟΣ", 0, 0, 600, 200)]
     e = {"n": "ΝΤΟΥΛΑΠΑ_ΣΥΡΟΜΕΝΗ", "xwros": "Σ", "p": p, "y0": 0, "y1": 240}
     (r,) = elegxoi.elegxe(_d(stenos, [e])).ragues
     assert r["phi"] == 90.0 and {q[0] for q in r["fr"]} == {100.0}
+
+
+def test_ragua_xwros_pi_isovathmia_me_to_centroid() -> None:
+    """Χώρος σχήματος Π (το κέντρο του έξω από το κενό)· τετράγωνο στη γωνία (0, 0) ⇒ ίσα μήκη, μπροστά η ακμή
+    πιο κοντά στο centroid του χώρου (300, 136): x = 100, όχι y = 100."""
+    pi = {
+        "id": "P",
+        "name": "ΔΙΑΔΡΟΜΟΣ",
+        "katigoria": "ΔΙΑΔΡΟΜΟΣ",
+        "p": [[0, 0], [600, 0], [600, 300], [400, 300], [400, 100], [200, 100], [200, 300], [0, 300]],
+    }
+    (r,) = elegxoi.elegxe(_d([pi], [_kouti("ΝΤΟΥΛΑΠΑ_ΣΥΡΟΜΕΝΗ", "P", 0, 0, 100, 100, (0, 240))])).ragues
+    assert r["phi"] == 90.0 and {q[0] for q in r["fr"]} == {100.0}
+
+
+def test_ragua_strofh_30_moires_idia_mhkh_me_anoxh() -> None:
+    """Τετράγωνο 100×100 στη γωνία χώρου 600×200 περιστραμμένου 30°: τα μήκη των δύο ακμών διαφέρουν μόνο ~1e-14
+    (στρογγυλοποίηση)· η ανοχή 1e-6 τα θεωρεί ίσα και μπροστά μπαίνει η ακμή προς το κέντρο του χώρου (phi 30 + 90)."""
+    c, s = math.cos(math.radians(30)), math.sin(math.radians(30))
+
+    def rot(p: list[list[float]]) -> list[list[float]]:
+        return [[x * c - y * s, x * s + y * c] for x, y in p]
+
+    xwros = {
+        "id": "S",
+        "name": "ΔΙΑΔΡΟΜΟΣ",
+        "katigoria": "ΔΙΑΔΡΟΜΟΣ",
+        "p": rot([[0, 0], [600, 0], [600, 200], [0, 200]]),
+    }
+    e = {"n": "ΝΤΟΥΛΑΠΑ_ΣΥΡΟΜΕΝΗ", "xwros": "S", "p": rot([[0, 0], [100, 0], [100, 100], [0, 100]]), "y0": 0, "y1": 240}
+    (r,) = elegxoi.elegxe(_d([xwros], [e])).ragues
+    assert r["phi"] == 120.0
+    (a, b) = r["fr"]
+    assert math.hypot(b[0] - a[0], b[1] - a[1]) == pytest.approx(100.0, abs=0.2)
+    # η ακμή που κρατήθηκε είναι αυτή στο x = 100 του περιστραμμένου πλαισίου: το μέσο της πιο κοντά στο κέντρο
+    kentro = (300 * c - 100 * s, 300 * s + 100 * c)
+    mesi = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
+    allo = ((50 * c - 100 * s), (50 * s + 100 * c))  # μέσο της ακμής y = 100
+    assert math.dist(mesi, kentro) < math.dist(allo, kentro)
 
 
 @pytest.mark.parametrize(("keno", "phi"), [(1.0, 0.0), (1.5, 90.0)])
@@ -381,16 +420,6 @@ def test_ragua_tetragwno_se_gwnia_me_strofi(seira: int, moires: float) -> None:
     assert r["phi"] == pytest.approx((90.0 + moires) % 180.0)
     anamenetai = [c for q in sorted(map(tuple, _strofi([[100, 0], [100, 100]], moires))) for c in q]
     assert [c for q in sorted(map(tuple, r["fr"])) for c in q] == pytest.approx(anamenetai, abs=0.06)
-
-
-def test_ragua_xwros_P_isovathmia_me_kentro_varous() -> None:
-    """#461 (από #460): χώρος σχήματος Π (ανοιχτός προς τα πάνω), τετράγωνο στη γωνία (0, 0). Το κέντρο βάρους
-    (250, ~230) είναι πιο κοντά στην ακμή x = 100· το κέντρο του περιγράμματος (250, 260) ή ένα εσωτερικό σημείο θα
-    διάλεγαν την y = 100. Κλειδώνει ότι η ισοβαθμία λύνεται με το centroid του χώρου."""
-    P = [[0, 0], [500, 0], [500, 520], [350, 520], [350, 100], [150, 100], [150, 520], [0, 520]]
-    k = _kouti("ΝΤΟΥΛΑΠΑ_ΣΥΡΟΜΕΝΗ", "Π", 0, 0, 100, 100, (0, 240))
-    (r,) = elegxoi.elegxe(_d([{"id": "Π", "name": "Π", "katigoria": "ΔΙΑΔΡΟΜΟΣ", "p": P}], [k])).ragues
-    assert r["phi"] == 90.0 and {q[0] for q in r["fr"]} == {100.0}
 
 
 def test_ragues_xwris_diplasiasmo_kai_parametros(tmp_path: Path) -> None:

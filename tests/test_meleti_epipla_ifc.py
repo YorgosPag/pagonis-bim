@@ -165,16 +165,19 @@ def test_psygeio_porta_syskeyhs() -> None:
     assert [p["n"] for p in elegxoi.elegxe(d).portes_syskeywn] == ["πόρτα ΨΥΓΕΙΟ_60x65"]
 
 
-def test_psygeiothiki_xwris_porta_syskeyhs() -> None:
-    """#461: ``ΨΥΓΕΙΟΘΗΚΗ_X`` δεν είναι ``ΨΥΓΕΙΟ`` (κανόνας ολόκληρης λέξης): ούτε με ζώνη μπροστά της δεν παίρνει πόρτα
-    στα ``portes_syskeywn``. Με απλό πρόθεμα (``startswith``) θα έπαιρνε."""
+def test_psygeiothiki_den_pairnei_porta_syskeyhs() -> None:
+    """#461: ``ΨΥΓΕΙΟΘΗΚΗ_X`` με ζώνη δίπλα του δεν είναι ψυγείο: καμία πόρτα στα ``portes_syskeywn``
+    (κλειδώνει τον κανόνα ολόκληρης λέξης στους ελέγχους, όχι μόνο στην παραγωγή ζωνών)."""
     rooms = [{"id": "K1", "name": "ΚΟΥΖΙΝΑ", "katigoria": "ΚΟΥΖΙΝΑ", "p": _orth(0, 0, 300, 300)}]
-    zw = [{"n": "ΖΩΝΗ_ΨΥΓΕΙΟ 90", "xwros": "K1", "p": _orth(100, 65, 160, 155)}]
-    for n, portes in (("ΨΥΓΕΙΟ_60x65", ["πόρτα ΨΥΓΕΙΟ_60x65"]), ("ΨΥΓΕΙΟΘΗΚΗ_X", [])):
-        epipla = [{"n": n, "xwros": "ΚΟΥΖΙΝΑ", "p": _orth(100, 0, 160, 65), "y0": 0, "y1": 200}]
-        d = {"rooms": rooms, "epipla": epipla, "zwnes": zw, "anoigmata": [], "portes_syskeywn": [], "res": []}
-        d["summary"] = {"SYGKROUSEIS": 0, "PROSOXH": 0}
-        assert [p["n"] for p in elegxoi.elegxe(d).portes_syskeywn] == portes, n
+    epipla = [{"n": "ΨΥΓΕΙΟΘΗΚΗ_X", "xwros": "ΚΟΥΖΙΝΑ", "p": _orth(100, 0, 160, 65)}]
+    zwnes = [{"n": "ΖΩΝΗ_ΨΥΓΕΙΟΘΗΚΗ 90", "xwros": "K1", "p": _orth(100, 65, 160, 155)}]
+    d = {"rooms": rooms, "epipla": epipla, "zwnes": zwnes, "anoigmata": [], "portes_syskeywn": [], "res": []}
+    d["summary"] = {"SYGKROUSEIS": 0, "PROSOXH": 0}
+    assert elegxoi.elegxe(d).portes_syskeywn == []
+    # αντίθετο παράδειγμα: το ψυγείο με την ίδια ζώνη παίρνει πόρτα
+    epipla[0]["n"] = "ΨΥΓΕΙΟ_60x65"
+    zwnes[0]["n"] = "ΖΩΝΗ_ΨΥΓΕΙΟ 90"
+    assert [p["n"] for p in elegxoi.elegxe(d).portes_syskeywn] == ["πόρτα ΨΥΓΕΙΟ_60x65"]
 
 
 def test_dwmatia_me_idio_onoma() -> None:

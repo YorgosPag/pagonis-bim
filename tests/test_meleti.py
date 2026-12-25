@@ -485,9 +485,10 @@ def test_evrimata_xoris_lista_refs_san_apli_lista(refs: str | None) -> None:
 
     assert _syg_ev([e("α"), e("β")], [e("α"), e("β")]) == []
     assert _syg_ev([e("α"), e("β")], [e("α"), e("γ")]) == [("$.evrimata[1].t", "keimeno")]
-    # ούτε χωρίς κωδικό ελέγχου
+    # ούτε χωρίς κωδικό ελέγχου (έχουν bbox: ταιριάζουν κατά θέση, όχι με ταυτότητα)
     xoris = [{**x, "elegxos": None} for x in EV]
-    assert _syg_ev(xoris, [*xoris[:2], {**xoris[2], "t": "γ"}]) == [("$.evrimata[2].t", "keimeno")]
+    ((diadromi, eidos),) = _syg_ev(xoris, [*xoris[:2], {**xoris[2], "t": "γ"}])
+    assert eidos == "keimeno" and "|" not in diadromi
     # αρκεί ένα στοιχείο χωρίς λίστα, σε οποιαδήποτε πλευρά
     assert all("|" not in d for d, _ in _syg_ev([*EV, e("α")], [*EV[::-1], e("α")]))
 

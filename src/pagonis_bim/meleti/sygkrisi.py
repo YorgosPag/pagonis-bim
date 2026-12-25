@@ -5,19 +5,17 @@
 αλλάζουν.
 
 Κανόνες:
-  αριθμοί      ίσοι όταν |α − β| ≤ η ανοχή του είδους του πεδίου (`ANOXES`, bim#432)· το bool δεν είναι αριθμός:
-                 mikos    1,0 εκ.   αριθμοί μέσα σε λίστα (πολύγωνα, σημεία, ορθογώνια, `lintels`) και τα πεδία
-                                    `MIKOS_PEDIA` (`y0`, `y1`, `hl`, `L`, `oikodomikh_x`)
-                 emvado   0,01 τ.μ. πεδίο `area` (`rooms[].area`)
-                 plithos  0         ό,τι είναι κάτω από `summary` (πλήθη: ακριβώς ίσα)
-                 gonia    0,1°      πεδίο `phi` (`ragues[].phi`), με κύκλο 180° (179,95 ≈ 0)
-                 agnosto  0,01      κάθε άλλος αριθμός (η αυστηρή ανοχή)
-               Γιατί όχι μία ανοχή 1,0 για όλα: θα έκρυβε 1 τ.μ. στο εμβαδόν ή μία σύγκρουση στο `summary`.
+  αριθμοί      ίσοι όταν |α − β| ≤ ανοχή του είδους του πεδίου· το bool δεν είναι αριθμός. Η σελίδα είναι σε
+               εκατοστά και τα εμβαδά σε τ.μ., γι' αυτό κάθε είδος έχει δική του ανοχή (`sygkrisi_anoxes`): μήκος,
+               εμβαδόν, πλήθος, γωνία (κύκλος 180°). Ποιο πεδίο είναι τι: `sygkrisi_pedia`· άγνωστο πεδίο → `agnosto`,
+               η αυστηρή ανοχή
   λίστες       ταίριασμα ανά κλειδί (`KLEIDIA`, το πρώτο που υπάρχει και είναι μοναδικό και στις δύο πλευρές)·
-               αλλιώς, όταν κάθε στοιχείο έχει πολύγωνο (`KLEIDIA_THESIS`: `sec` των ανοιγμάτων, όπου ο κωδικός
-               του χειροποίητου «ΜΠ1» δεν υπάρχει στο IFC, ή `p` τοίχων, χώρων, επίπλων), ανά κοντινότερο κέντρο ως
-               `apostasi_thesis` (μονάδες της σελίδας)· διαδρομή `[~<n του χειροποίητου>]`· αλλιώς ανά σειρά
+               αλλιώς, και για όσα δεν βρήκαν ταίρι με κλειδί που δεν είναι GlobalId, ανά κοντινότερο κέντρο ως
+               `sygkrisi_apostasi_thesis_cm`, όταν κάθε στοιχείο έχει περίγραμμα (`KLEIDIA_THESIS`) ή είναι
+               ορθογώνιο [x0, z0, x1, z1, …]· διαδρομή `[~<n του χειροποίητου>]`· αλλιώς ανά σειρά
+  πολύγωνα     στα `sygkrisi_polygona` δεν μετρά από ποια κορυφή ή προς ποια φορά γράφτηκε το ίδιο περίγραμμα
   αντικείμενα  ανά όνομα πεδίου· πεδίο μόνο στη μία πλευρά = διαφορά
+Όλες οι τιμές είναι παράμετροι του `parametroi_meletis.json` (ΠΑΡ-01).
 Είδη διαφοράς: `timi`, `typos`, `mono_xeiropoiito`, `mono_paragomeno`.
 Ίδια είσοδος ⇒ ίδια bytes (σταθερή σειρά, καμία ώρα εκτέλεσης). Τα αρχεία εισόδου μένουν μόνο για ανάγνωση.
 """
@@ -27,8 +25,8 @@ from __future__ import annotations
 import hashlib
 import json
 import math
-from collections.abc import Mapping
-from dataclasses import dataclass
+from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import dataclass, field
 from functools import cache
 from importlib import resources
 from pathlib import Path
@@ -37,22 +35,15 @@ from typing import Any
 from jsonschema import Draft202012Validator
 
 EKDOSI_SXHMATOS = 2
-PROSARMOGEAS = "pagonis_bim.meleti 1.0"
+PROSARMOGEAS = "pagonis_bim.meleti 2.0"
 ARXEIO = "meleti_sygkrisi.json"
 SXHMA = "meleti_sygkrisi.schema.json"
-# ΠΑΡ-01: προεπιλογές ανά είδος πεδίου· «χωρίς πηγή» (απόφαση συντονιστή στο bim#432, ΕΡΩΤ-01 pagonis-elegxoi#803)
-ANOXES: dict[str, float] = {
-    "mikos": 1.0,  # εκ. της σελίδας
-    "emvado": 0.01,  # τ.μ.
-    "plithos": 0.0,  # ακριβώς ίσα
-    "gonia": 0.1,  # μοίρες, κύκλος 180°
-    "agnosto": 0.01,  # άγνωστο πεδίο: η αυστηρή
-}
-MIKOS_PEDIA = frozenset({"y0", "y1", "hl", "L", "oikodomikh_x"})
-KYKLOS_GONIAS = 180.0
+ARXEIO_PARAMETRON = "parametroi_meletis.json"
 KLEIDIA = ("global_id", "GlobalId", "id", "kodikos", "name")
-KLEIDIA_THESIS = ("sec", "p")
-APOSTASI_THESIS = 30.0  # μονάδες της σελίδας (εκ.)· «χωρίς πηγή»: μισό φύλλο της στενότερης πόρτας
+KLEIDIA_GLOBAL = ("global_id", "GlobalId")
+KLEIDIA_THESIS = ("sec", "p", "b", "bbox")  # περίγραμμα [[x, z], …] ή ορθογώνιο [x0, z0, x1, z1, …]
+EIDI = ("mikos", "emvado", "plithos", "gonia")  # είδη πεδίων με δική τους ανοχή· κάθε άλλο: «agnosto»
+KYKLOS_GONIAS = 180.0  # μοίρες· διεύθυνση γραμμής: 0° και 180° είναι η ίδια
 _APAGOREYMENOS_FAKELOS = "public"
 _RIZA = "$"
 
@@ -76,6 +67,12 @@ def sxhma() -> dict[str, Any]:
     keimeno = resources.files(__package__).joinpath("sxhmata", SXHMA).read_text(encoding="utf-8")
     dedomena: dict[str, Any] = json.loads(keimeno)
     return dedomena
+
+
+@cache
+def _proepiloges() -> dict[str, Any]:
+    keimeno = resources.files(__package__).joinpath(ARXEIO_PARAMETRON).read_text(encoding="utf-8")
+    return {k: v["timi"] for k, v in json.loads(keimeno).items() if k.startswith("sygkrisi_")}
 
 
 def epikyrosi(dedomena: object) -> list[str]:
@@ -103,40 +100,6 @@ def _typos(x: object) -> str:
     if isinstance(x, list):
         return "array"
     return "object"
-
-
-def anoxes_me(allages: Mapping[str, float] | None = None) -> dict[str, float]:
-    """Οι προεπιλεγμένες `ANOXES` με τις αλλαγές· σφάλμα σε άγνωστο είδος ή σε ανοχή μη πεπερασμένη ή < 0."""
-    anoxes = dict(ANOXES)
-    for k, v in (allages or {}).items():
-        if k not in ANOXES:
-            raise ValueError(f"άγνωστο είδος ανοχής «{k}» (γνωστά: {', '.join(ANOXES)})")
-        if not _arithmos(v) or not math.isfinite(v) or v < 0:
-            raise ValueError(f"η ανοχή «{k}» πρέπει να είναι πεπερασμένη και ≥ 0: {v}")
-        anoxes[k] = float(v)
-    return anoxes
-
-
-def _eidos_pediou(pedia: tuple[str, ...], se_lista: bool) -> str:
-    """Το είδος ανοχής ενός αριθμού από τα ονόματα πεδίων της διαδρομής του και το αν είναι στοιχείο λίστας."""
-    teleytaio = "" if se_lista or not pedia else pedia[-1]
-    if pedia and pedia[0] == "summary":
-        return "plithos"
-    if teleytaio == "phi":
-        return "gonia"
-    if teleytaio == "area":
-        return "emvado"
-    if se_lista or teleytaio in MIKOS_PEDIA or (pedia and pedia[0] == "lintels"):
-        return "mikos"
-    return "agnosto"
-
-
-def _apoklisi(a: float, b: float, eidos: str) -> float:
-    d = abs(a - b)
-    if eidos == "gonia" and math.isfinite(d):
-        d %= KYKLOS_GONIAS
-        d = min(d, KYKLOS_GONIAS - d)
-    return d
 
 
 def _kleidi_listas(a: list[Any], b: list[Any]) -> str | None:
@@ -167,142 +130,185 @@ def _diafora(
     }
 
 
-def _sygkrine(
-    a: object,
-    b: object,
-    diadromi: str,
-    anoxes: Mapping[str, float],
-    exodos: list[dict[str, Any]],
-    thesi: float = APOSTASI_THESIS,
-    pedia: tuple[str, ...] = (),
-    se_lista: bool = False,
-) -> int:
-    """Γεμίζει τις διαφορές και επιστρέφει πόσα φύλλα (τιμές) βρέθηκαν ίδια."""
-    if _arithmos(a) and _arithmos(b):
-        assert isinstance(a, int | float) and isinstance(b, int | float)
-        eidos = _eidos_pediou(pedia, se_lista)
-        d = _apoklisi(float(a), float(b), eidos)
-        if not math.isfinite(d) or d > anoxes[eidos] + 1e-9:
-            exodos.append(_diafora(diadromi, "timi", a, b, round(d, 6) if math.isfinite(d) else None))
-            return 0
-        return 1
-    if _typos(a) != _typos(b):
-        exodos.append(_diafora(diadromi, "typos", _typos(a), _typos(b)))
-        return 0
-    if isinstance(a, dict) and isinstance(b, dict):
-        idia = 0
-        for k in sorted(set(a) | set(b)):
-            ypo = f"{diadromi}.{k}"
-            if k not in b:
-                exodos.append(_diafora(ypo, "mono_xeiropoiito", _typos(a[k]), None))
-            elif k not in a:
-                exodos.append(_diafora(ypo, "mono_paragomeno", None, _typos(b[k])))
-            else:
-                idia += _sygkrine(a[k], b[k], ypo, anoxes, exodos, thesi, (*pedia, str(k)))
-        return idia
-    if isinstance(a, list) and isinstance(b, list):
-        return _sygkrine_listes(a, b, diadromi, anoxes, exodos, thesi, pedia)
-    if a != b:
-        exodos.append(_diafora(diadromi, "timi", a, b))
-        return 0
-    return 1
+Kouti = tuple[float, float, float, float]
+Diadromi = tuple[str, ...]
 
 
-def _kentro(s: object) -> tuple[float, float] | None:
-    """Μέσος όρος των κορυφών του πρώτου πολυγώνου `KLEIDIA_THESIS` που έχει το στοιχείο, ή None."""
-    if not isinstance(s, dict):
-        return None
-    p = next((s[k] for k in KLEIDIA_THESIS if k in s), None)
+def _tairiazei(protypo: Sequence[str], thesi: Diadromi) -> bool:
+    """Το πρότυπο (π.χ. `walls.*.p`) καλύπτει τη θέση και ό,τι βρίσκεται κάτω από αυτήν."""
+    return len(protypo) <= len(thesi) and all(m in ("*", t) for m, t in zip(protypo, thesi, strict=False))
+
+
+def _kouti(s: object) -> Kouti | None:
+    """Το περιγεγραμμένο ορθογώνιο ενός στοιχείου λίστας, ή None όταν δεν έχει θέση."""
+    if isinstance(s, dict):
+        return next((_kouti_sximatos(s[k]) for k in KLEIDIA_THESIS if k in s), None)
+    return _kouti_sximatos(s) if isinstance(s, list) and s and _arithmos(s[0]) else None
+
+
+def _kouti_sximatos(p: object) -> Kouti | None:
     if not isinstance(p, list) or not p:
         return None
-    if not all(isinstance(v, list) and len(v) >= 2 and _arithmos(v[0]) and _arithmos(v[1]) for v in p):
+    if all(isinstance(v, list) and len(v) >= 2 and _arithmos(v[0]) and _arithmos(v[1]) for v in p):
+        xs, zs = [float(v[0]) for v in p], [float(v[1]) for v in p]
+    elif len(p) >= 4 and all(_arithmos(v) for v in p[:4]):
+        xs, zs = [float(p[0]), float(p[2])], [float(p[1]), float(p[3])]
+    else:
         return None
-    return (sum(float(v[0]) for v in p) / len(p), sum(float(v[1]) for v in p) / len(p))
+    return min(xs), min(zs), max(xs), max(zs)
 
 
-def _etiketa(s: dict[str, Any], i: int) -> str:
-    n = s.get("n")
+def _apostasi(p: Kouti, q: Kouti) -> tuple[float, float]:
+    """Απόσταση κέντρων και διαφορά μεγέθους (πλάτος + βάθος) δύο ορθογωνίων."""
+    kentra = math.hypot((p[0] + p[2] - q[0] - q[2]) / 2, (p[1] + p[3] - q[1] - q[3]) / 2)
+    return kentra, abs((p[2] - p[0]) - (q[2] - q[0])) + abs((p[3] - p[1]) - (q[3] - q[1]))
+
+
+def _anomoia(a: object, b: object) -> int:
+    """Πόσα απλά κοινά πεδία διαφέρουν· ξεχωρίζει στοιχεία στην ίδια θέση (π.χ. ντουλάπι κάτω και πάνω)."""
+    if isinstance(a, dict) and isinstance(b, dict):
+        return sum(a[k] != b[k] for k in a.keys() & b.keys() if not isinstance(a[k], list | dict))
+    if isinstance(a, list) and isinstance(b, list):
+        return sum(x != y for x, y in zip(a[4:], b[4:], strict=False))
+    return 0
+
+
+def _global_id(s: object) -> str | None:
+    if not isinstance(s, dict):
+        return None
+    return next((s[k] for k in KLEIDIA_GLOBAL if isinstance(s.get(k), str)), None)
+
+
+def _evthygrammise(a: list[Any], b: list[Any]) -> list[Any]:
+    """Το πολύγωνο β από την αρχή και με τη φορά που πλησιάζουν περισσότερο το α (ίδιο πλήθος κορυφών)."""
+    if len(a) != len(b) or len(a) < 3 or _kouti_sximatos(a) is None or _kouti_sximatos(b) is None:
+        return b
+    if not all(isinstance(v, list) for v in a + b):
+        return b
+    morfes = [f[i:] + f[:i] for f in (b, b[::-1]) for i in range(len(b))]
+    return min(morfes, key=lambda f: sum(math.dist(p[:2], q[:2]) for p, q in zip(a, f, strict=True)))
+
+
+def _etiketa(s: object, i: int) -> str:
+    n = s.get("n") if isinstance(s, dict) else None
     return f"~{n}" if isinstance(n, str) and n else f"~#{i}"
 
 
-def _zeygi_thesis(a: list[Any], b: list[Any], thesi: float) -> list[tuple[str, Any, Any]] | None:
-    """Ζευγάρια (ετικέτα, χειροποίητο ή None, παραγόμενο ή None) κατά κοντινότερο κέντρο· None αν δεν εφαρμόζεται."""
-    ka, kb = [_kentro(s) for s in a], [_kentro(s) for s in b]
-    if not a or not b or any(k is None for k in ka + kb):
-        return None
-    zeygi = sorted(
-        (math.dist(p, q), i, j)
-        for i, p in enumerate(ka)
-        for j, q in enumerate(kb)
-        if p is not None and q is not None and math.dist(p, q) <= thesi + 1e-9
-    )
-    pianei_a: dict[int, int] = {}
-    pianei_b: set[int] = set()
-    for _d, i, j in zeygi:
-        if i not in pianei_a and j not in pianei_b:
-            pianei_a[i] = j
-            pianei_b.add(j)
-    exodos: list[tuple[str, Any, Any]] = []
-    etiketes: set[str] = set()
+@dataclass
+class _Sygkritis:
+    anoxes: dict[str, float]
+    pedia: dict[str, list[list[str]]]
+    polygona: list[list[str]]
+    apostasi: float
+    diafores: list[dict[str, Any]] = field(default_factory=list)
 
-    def monadiki(e: str) -> str:
-        k, n = e, 2
-        while k in etiketes:
-            k, n = f"{e}·{n}", n + 1
-        etiketes.add(k)
-        return k
+    def eidos(self, thesi: Diadromi) -> str:
+        return next((e for e in EIDI if any(_tairiazei(p, thesi) for p in self.pedia[e])), "agnosto")
 
-    for i, s in enumerate(a):
-        zeygari = pianei_a.get(i)
-        exodos.append((monadiki(_etiketa(s, i)), s, b[zeygari] if zeygari is not None else None))
-    for j, s in enumerate(b):
-        if j not in pianei_b:
-            exodos.append((monadiki(_etiketa(s, j)), None, s))
-    return exodos
+    def _grapse(self, diadromi: str, eidos: str, a: object, b: object, apoklisi: float | None = None) -> int:
+        self.diafores.append(_diafora(diadromi, eidos, a, b, apoklisi))
+        return 0
 
+    def sygkrine(self, a: object, b: object, diadromi: str, thesi: Diadromi = ()) -> int:
+        """Γεμίζει τις διαφορές και επιστρέφει πόσα φύλλα (τιμές) βρέθηκαν ίδια."""
+        if _arithmos(a) and _arithmos(b):
+            assert isinstance(a, int | float) and isinstance(b, int | float)
+            eidos = self.eidos(thesi)
+            d = abs(float(a) - float(b))
+            if eidos == "gonia" and math.isfinite(d):
+                d = min(d % KYKLOS_GONIAS, KYKLOS_GONIAS - d % KYKLOS_GONIAS)
+            if not math.isfinite(d) or d > self.anoxes[eidos] + 1e-9:
+                return self._grapse(diadromi, "timi", a, b, round(d, 6) if math.isfinite(d) else None)
+            return 1
+        if _typos(a) != _typos(b):
+            return self._grapse(diadromi, "typos", _typos(a), _typos(b))
+        if isinstance(a, dict) and isinstance(b, dict):
+            return sum(
+                self._zeygari(a.get(k), b.get(k), k in a, k in b, f"{diadromi}.{k}", (*thesi, str(k)))
+                for k in sorted(a.keys() | b.keys())
+            )
+        if isinstance(a, list) and isinstance(b, list):
+            if any(len(p) == len(thesi) and _tairiazei(p, thesi) for p in self.polygona):
+                b = _evthygrammise(a, b)
+            return sum(
+                self._zeygari(
+                    None if i is None else a[i],
+                    None if j is None else b[j],
+                    i is not None,
+                    j is not None,
+                    f"{diadromi}[{et}]",
+                    (*thesi, str(j if i is None else i)),
+                )
+                for et, i, j in self._zeygi(a, b, thesi)
+            )
+        return 1 if a == b else self._grapse(diadromi, "timi", a, b)
 
-def _sygkrine_listes(
-    a: list[Any],
-    b: list[Any],
-    diadromi: str,
-    anoxes: Mapping[str, float],
-    exodos: list[dict[str, Any]],
-    thesi: float = APOSTASI_THESIS,
-    pedia: tuple[str, ...] = (),
-) -> int:
-    kleidi = _kleidi_listas(a, b)
-    zeygi = _zeygi_thesis(a, b, thesi) if kleidi is None else None
-    if zeygi is not None:
-        idia = 0
-        for et, sa, sb in zeygi:
-            ypo = f"{diadromi}[{et}]"
-            if sb is None:
-                exodos.append(_diafora(ypo, "mono_xeiropoiito", _typos(sa), None))
-            elif sa is None:
-                exodos.append(_diafora(ypo, "mono_paragomeno", None, _typos(sb)))
-            else:
-                idia += _sygkrine(sa, sb, ypo, anoxes, exodos, thesi, pedia, True)
-        return idia
-    if kleidi is None:
-        zeygi_a = {str(i): s for i, s in enumerate(a)}
-        zeygi_b = {str(i): s for i, s in enumerate(b)}
-        seira = [str(i) for i in range(max(len(a), len(b)))]
-        morfi = "{diadromi}[{k}]"
-    else:
-        zeygi_a = {str(s[kleidi]): s for s in a}
-        zeygi_b = {str(s[kleidi]): s for s in b}
-        seira = sorted(set(zeygi_a) | set(zeygi_b))
-        morfi = "{diadromi}[" + kleidi + "={k}]"
-    idia = 0
-    for k in seira:
-        ypo = morfi.format(diadromi=diadromi, k=k)
-        if k not in zeygi_b:
-            exodos.append(_diafora(ypo, "mono_xeiropoiito", _typos(zeygi_a[k]), None))
-        elif k not in zeygi_a:
-            exodos.append(_diafora(ypo, "mono_paragomeno", None, _typos(zeygi_b[k])))
-        else:
-            idia += _sygkrine(zeygi_a[k], zeygi_b[k], ypo, anoxes, exodos, thesi, pedia, True)
-    return idia
+    def _zeygari(self, a: object, b: object, exei_a: bool, exei_b: bool, diadromi: str, thesi: Diadromi) -> int:
+        if not exei_b:
+            return self._grapse(diadromi, "mono_xeiropoiito", _typos(a), None)
+        if not exei_a:
+            return self._grapse(diadromi, "mono_paragomeno", None, _typos(b))
+        return self.sygkrine(a, b, diadromi, thesi)
+
+    def _zeygi(self, a: list[Any], b: list[Any], thesi: Diadromi) -> list[tuple[str, int | None, int | None]]:
+        """Ζευγάρια (ετικέτα, δείκτης χειροποίητου ή None, δείκτης παραγόμενου ή None)."""
+        kleidi = _kleidi_listas(a, b)
+        if kleidi is None:
+            kata_thesi = self._zeygi_thesis(a, b, range(len(a)), range(len(b)), thesi)
+            if kata_thesi is not None:
+                return kata_thesi
+            return [(str(i), i if i < len(a) else None, i if i < len(b) else None) for i in range(max(len(a), len(b)))]
+        pa = {str(s[kleidi]): i for i, s in enumerate(a)}
+        pb = {str(s[kleidi]): j for j, s in enumerate(b)}
+        monoi_a, monoi_b = [pa[k] for k in pa if k not in pb], [pb[k] for k in pb if k not in pa]
+        ypoloipoi = None
+        if kleidi not in KLEIDIA_GLOBAL and monoi_a and monoi_b:
+            ypoloipoi = self._zeygi_thesis(a, b, monoi_a, monoi_b, thesi)
+        koina = sorted(pa.keys() & pb.keys() if ypoloipoi is not None else pa.keys() | pb.keys())
+        return [(f"{kleidi}={k}", pa.get(k), pb.get(k)) for k in koina] + (ypoloipoi or [])
+
+    def _zeygi_thesis(
+        self, a: list[Any], b: list[Any], ia: Iterable[int], ib: Iterable[int], thesi: Diadromi
+    ) -> list[tuple[str, int | None, int | None]] | None:
+        """Ταίριασμα κατά κοντινότερο κέντρο· None όταν κάποιο στοιχείο δεν έχει θέση σε εκατοστά."""
+        ka, kb = {i: _kouti(a[i]) for i in ia}, {j: _kouti(b[j]) for j in ib}
+        if not ka or not kb or not all(self._se_ekatosta(s, thesi) for s in [a[i] for i in ka] + [b[j] for j in kb]):
+            return None
+        ypopsifia: list[tuple[int, int, int, float, int, int]] = []
+        for i, p in ka.items():
+            for j, q in kb.items():
+                if p is None or q is None:
+                    return None
+                kentra, megethos = _apostasi(p, q)
+                ga, gb = _global_id(a[i]), _global_id(b[j])
+                idio = ga is not None and ga == gb
+                if idio or (kentra <= self.apostasi + 1e-9 and (ga is None or gb is None)):
+                    # σε ακέραια εκ., ώστε στην ίδια θέση να αποφασίζουν τα πεδία και όχι τα δέκατα
+                    ypopsifia.append((not idio, round(kentra + megethos), _anomoia(a[i], b[j]), kentra, i, j))
+        zeygi: dict[int, int] = {}
+        piasmena: set[int] = set()
+        for *_, i, j in sorted(ypopsifia):
+            if i not in zeygi and j not in piasmena:
+                zeygi[i] = j
+                piasmena.add(j)
+        etiketes: set[str] = set()
+
+        def monadiki(e: str) -> str:
+            k, n = e, 2
+            while k in etiketes:
+                k, n = f"{e}·{n}", n + 1
+            etiketes.add(k)
+            return k
+
+        exodos: list[tuple[str, int | None, int | None]] = [(monadiki(_etiketa(a[i], i)), i, zeygi.get(i)) for i in ka]
+        return exodos + [(monadiki(_etiketa(b[j], j)), None, j) for j in kb if j not in piasmena]
+
+    def _se_ekatosta(self, s: object, thesi: Diadromi) -> bool:
+        """Το περίγραμμα του στοιχείου είναι πεδίο μήκους (όχι π.χ. μέτρα του `kleidi`)."""
+        if _kouti(s) is None:
+            return False
+        pedio = next((k for k in KLEIDIA_THESIS if k in s), None) if isinstance(s, dict) else None
+        return self.eidos((*thesi, "0", *((pedio,) if pedio else ()))) == "mikos"
 
 
 def _pedio(diadromi: str) -> str:
@@ -318,21 +324,58 @@ def _sha256(x: object) -> str:
     return hashlib.sha256(_se_bytes(x)).hexdigest()
 
 
-def sygkrise(
-    xeiropoiito: object,
-    paragomeno: object,
-    anoxes: Mapping[str, float] | None = None,
-    apostasi_thesis: float = APOSTASI_THESIS,
-) -> Anafora:
+def _protypa(times: object, onoma: str) -> list[list[str]]:
+    """Λίστα προτύπων· σκέτο κείμενο θα διαβαζόταν ανά χαρακτήρα και το «*» θα έπιανε κάθε πεδίο."""
+    if not isinstance(times, list) or not all(isinstance(t, str) and t for t in times):
+        raise ValueError(f"το {onoma} πρέπει να είναι λίστα από μη κενά κείμενα: {times!r}")
+    return [t.split(".") for t in times]
+
+
+def _mi_arnitikos(x: object, onoma: str) -> float:
+    if isinstance(x, int | float) and not isinstance(x, bool):
+        try:
+            v = float(x)
+        except OverflowError:  # ακέραιος πέρα από το εύρος του float
+            v = math.inf
+        if math.isfinite(v) and v >= 0:
+            return v
+    raise ValueError(f"{onoma}: πρέπει να είναι αριθμός, πεπερασμένος και ≥ 0: {x!r}")
+
+
+def _ana_eidos(k: str, pro: Mapping[str, Any], times: object) -> dict[str, Any]:
+    """Μερική αλλαγή: ό,τι λείπει μένει στην προεπιλογή."""
+    if not isinstance(times, Mapping):
+        raise ValueError(f"το {k} πρέπει να είναι αντικείμενο ανά είδος πεδίου: {times!r}")
+    agnosta = sorted(str(e) for e in times if e not in pro)
+    if agnosta:
+        raise ValueError(f"άγνωστο είδος πεδίου στο {k}: {', '.join(agnosta)}")
+    return {**pro, **times}
+
+
+def _sygkritis(par: Mapping[str, Any]) -> _Sygkritis:
+    """Ο συγκριτής με τις προεπιλογές του πακέτου και, από πάνω, όσα κλειδιά `sygkrisi_*` δίνει το `par`."""
+    pro = _proepiloges()
+    agnosta = sorted(k for k in par if isinstance(k, str) and k.startswith("sygkrisi_") and k not in pro)
+    if agnosta:
+        raise ValueError(f"άγνωστη παράμετρος σύγκρισης: {', '.join(agnosta)}")
+    times: dict[str, Any] = {k: par.get(k, v) for k, v in pro.items()}
+    anoxes, pedia = (_ana_eidos(k, pro[k], times[k]) for k in ("sygkrisi_anoxes", "sygkrisi_pedia"))
+    return _Sygkritis(
+        {k: _mi_arnitikos(v, f"ανοχή {k}") for k, v in anoxes.items()},
+        {k: _protypa(v, f"sygkrisi_pedia.{k}") for k, v in pedia.items()},
+        _protypa(times["sygkrisi_polygona"], "sygkrisi_polygona"),
+        _mi_arnitikos(times["sygkrisi_apostasi_thesis_cm"], "απόσταση ταιριάσματος"),
+    )
+
+
+def sygkrise(xeiropoiito: object, paragomeno: object, par: Mapping[str, Any] | None = None) -> Anafora:
     """Συγκρίνει δύο αρχεία μελέτης (ήδη φορτωμένα) και επιστρέφει επικυρωμένη αναφορά διαφορών.
 
-    `anoxes`: αλλαγές στις προεπιλεγμένες `ANOXES` ανά είδος πεδίου (π.χ. `{"emvado": 0.05}`).
+    `par`: παράμετροι μελέτης (ΠΑΡ-01)· διαβάζονται μόνο τα κλειδιά `sygkrisi_*`, και άγνωστο ή άκυρο δίνει ValueError.
     """
-    oles = anoxes_me(anoxes)
-    if not math.isfinite(apostasi_thesis) or apostasi_thesis < 0:
-        raise ValueError(f"η απόσταση ταιριάσματος πρέπει να είναι πεπερασμένη και ≥ 0: {apostasi_thesis}")
-    diafores: list[dict[str, Any]] = []
-    idia = _sygkrine(xeiropoiito, paragomeno, _RIZA, oles, diafores, apostasi_thesis)
+    sygkritis = _sygkritis(par or {})
+    idia = sygkritis.sygkrine(xeiropoiito, paragomeno, _RIZA)
+    diafores = sygkritis.diafores
     diafores.sort(key=lambda d: (d["diadromi"], d["eidos"]))
     ana_pedio: dict[str, dict[str, int]] = {}
     for d in diafores:
@@ -341,8 +384,8 @@ def sygkrise(
     dedomena: dict[str, Any] = {
         "ekdosi_sxhmatos": EKDOSI_SXHMATOS,
         "prosarmogeas": PROSARMOGEAS,
-        "anoxes": oles,
-        "apostasi_thesis": apostasi_thesis,
+        "anoxes": sygkritis.anoxes,
+        "apostasi_thesis": sygkritis.apostasi,
         "sha256_xeiropoiitou": _sha256(xeiropoiito),
         "sha256_paragomenou": _sha256(paragomeno),
         "idia_fylla": idia,
@@ -355,16 +398,11 @@ def sygkrise(
     return Anafora(dedomena, _se_bytes(dedomena))
 
 
-def sygkrise_arxeia(
-    xeiropoiito: Path,
-    paragomeno: Path,
-    anoxes: Mapping[str, float] | None = None,
-    apostasi_thesis: float = APOSTASI_THESIS,
-) -> Anafora:
+def sygkrise_arxeia(xeiropoiito: Path, paragomeno: Path, par: Mapping[str, Any] | None = None) -> Anafora:
     """Όπως η `sygkrise`, από αρχεία JSON (UTF-8)."""
     a = json.loads(Path(xeiropoiito).read_text(encoding="utf-8"))
     b = json.loads(Path(paragomeno).read_text(encoding="utf-8"))
-    return sygkrise(a, b, anoxes, apostasi_thesis)
+    return sygkrise(a, b, par)
 
 
 def grapse(anafora: Anafora, fakelos: Path) -> list[Path]:

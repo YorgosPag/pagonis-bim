@@ -216,6 +216,11 @@ def test_entoli_se_synthetiko(ifc_16: Path, tmp_path: Path) -> None:
     # ξανά με --force στην ίδια έξοδο: ίδιο αποτέλεσμα (σταθερά GlobalId)
     assert anelkystiras_porta.trexe(_ns(ifc_16, exodos, eksairesi=["02=kentriki:4"], force=True)) == 1
     assert anelkystiras_porta.trexe(_ns(ifc_16, exodos)) == 2  # υπάρχει ήδη, χωρίς --force
+    # δεύτερη έξοδος από την ίδια είσοδο: όλα τα GlobalId ίδια, και της IfcRelAggregates πόρτας → φύλλων
+    allo = tmp_path / "porta2.ifc"
+    assert anelkystiras_porta.trexe(_ns(ifc_16, allo, eksairesi=["02=kentriki:4"])) == 1
+    gid = [sorted(x.GlobalId for x in ifcopenshell.open(str(p)).by_type("IfcRoot")) for p in (exodos, allo)]
+    assert gid[0] == gid[1] and len(set(gid[0])) == len(gid[0])
 
 
 def test_entoli_anoigomeni_kai_lathi(ifc_16: Path, tmp_path: Path) -> None:

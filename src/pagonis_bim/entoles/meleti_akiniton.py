@@ -15,7 +15,7 @@ import ifcopenshell
 
 from ..meleti import kanones as kn
 from ..meleti import kleidi as kl
-from ..meleti.paragogi import ARXEIO_ANAFORAS, ektelese, parametroi
+from ..meleti.paragogi import ARXEIO_ANAFORAS, KLEIDIA_PROTYPOU, ektelese, elegxos_protypou, parametroi
 from .domatia import elegxos_exodou
 
 ONOMA = "meleti-akiniton"
@@ -23,8 +23,6 @@ PERIGRAFI = (
     "κάτοψη μελέτης (JSON της σελίδας meleti.html) για κάθε ακίνητο του IFC, προαιρετικά με αυτόματη επίπλωση,"
     " με αναφορά ελλείψεων και σύγκριση με χειροποίητη μελέτη (ΜΕΛ-ΟΛΑ)· το IFC δεν αλλάζει"
 )
-# μπλοκ του έργου που έρχονται από το πρότυπο (εκτός git): εταιρεία, θέση, ΕΡΓΟ, υλικά
-KLEIDIA_PROTYPOU = ("etaireia", "geo", "hier", "mat")
 
 
 def parser(sub: Any) -> argparse.ArgumentParser:
@@ -37,7 +35,7 @@ def parser(sub: Any) -> argparse.ArgumentParser:
     p.add_argument(
         "--protypo",
         default=None,
-        help="JSON μελέτης από το οποίο αντιγράφονται τα στοιχεία του έργου (" + ", ".join(KLEIDIA_PROTYPOU) + ")",
+        help="JSON στοιχείων έργου, εκτός git, μόνο με " + ", ".join(KLEIDIA_PROTYPOU) + " (όχι μελέτη διαμερίσματος)",
     )
     p.add_argument("--parametroi", default=None, help="JSON με αλλαγές στις παραμέτρους (ΠΑΡ-01)")
     p.add_argument("--sygkrisi", default=None, help="χειροποίητη μελέτη <ακίνητο>.json για σύγκριση (μόνο ανάγνωση)")
@@ -84,8 +82,7 @@ def trexe(a: argparse.Namespace) -> int:
         for pigi in (sygkrisi, prot_path):
             if pigi is not None and pigi.resolve().parent == fakelos.resolve():
                 raise ValueError("η έξοδος δεν γράφεται στον φάκελο της χειροποίητης μελέτης")
-        protypo = _json(a.protypo) if a.protypo else {}
-        protypo = {k: v for k, v in protypo.items() if k in KLEIDIA_PROTYPOU}
+        protypo = elegxos_protypou(_json(a.protypo) if a.protypo else None)
         par = parametroi(_json(a.parametroi) if a.parametroi else None)
         thesi = kl.diavase_thesi(Path(a.kleidi), par["kleidi_thesis"]) if a.kleidi else None
         hm = a.hmeromhnia or dt.date.today().strftime("%d/%m/%Y")

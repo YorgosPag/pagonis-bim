@@ -146,7 +146,7 @@ def _dedomena(m: Mont, tmp_path: Path) -> dict[str, Any]:
     ifc = m.grapse(tmp_path / "synthetiko.ifc")
     par = parametroi(ALLAGES)
     mo = diavase(ifcopenshell.open(str(ifc)), par, nimata=1)
-    return meleti_akinitou(mo, AK, par, protypo={"hier": [["ΕΡΓΟ", "Δοκιμή"]]}, hmeromhnia="01/01/2026").dedomena
+    return meleti_akinitou(mo, AK, par, hmeromhnia="01/01/2026").dedomena
 
 
 def test_ifc_ypertera_tou_kanona(tmp_path: Path) -> None:

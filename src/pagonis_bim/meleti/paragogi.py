@@ -1525,7 +1525,13 @@ def ektelese(
             apo_ifc = list(d["epipla"])
             if apo_ifc:
                 zw = zwnes_epiplon_ifc(d, kanones, float(par["plaisio"]["ana_metro"]))
-                efarmose(d, kanones, float(par["plaisio"]["ana_metro"]), paralipsi=d["paragogi"]["epipla_ifc"])
+                efarmose(
+                    d,
+                    kanones,
+                    float(par["plaisio"]["ana_metro"]),
+                    paralipsi=d["paragogi"]["epipla_ifc"],
+                    epipla_ifc=apo_ifc,
+                )
                 d["epipla"] = apo_ifc + d["epipla"]
                 d["zwnes"] = zw + d["zwnes"]
             else:

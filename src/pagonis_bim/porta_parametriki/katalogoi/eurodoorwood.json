@@ -1,0 +1,31 @@
+{
+ "schema": "pagonis-bim/porta-katalogos/1",
+ "kataskevastis": "EURODOORwood",
+ "seira": "Laminate",
+ "pigis": {
+  "eurodoorwood-laminate": {
+   "url": "https://eurodoorwood.com/featured_item/laminate/",
+   "titlos": "EURODOORwood, σελίδα σειράς Laminate",
+   "imerominia": "2026-12-25",
+   "eidos": "katalogos",
+   "simeioseis": "τιμές όπως τις καταγράφει το εισιτήριο pagonis-bim#510· κανένα αρχείο του κατασκευαστή δεν κατέβηκε ή μπήκε στο repository"
+  }
+ },
+ "platos_fyllou_mm": {"times": [680, 730, 780, 830, 880, 930, 980], "pigi": "eurodoorwood-laminate"},
+ "megisto_ypsos_fyllou_mm": {"timi": 2140, "pigi": "eurodoorwood-laminate"},
+ "vathos_kasas_mm": {"elaxisto": 75, "megisto": 240, "pigi": "eurodoorwood-laminate", "simeioseis": "κάσα / περβάζι ίσιο 7,5 έως 24 εκ."},
+ "mentesedes": {
+  "diametros_mm": 14,
+  "perigrafi": "βιδωτοί, ρυθμιζόμενοι",
+  "kataskevastis": "AGB",
+  "pigi": "eurodoorwood-laminate"
+ },
+ "leipoun": [
+  "πάχος φύλλου",
+  "διατομή κάσας",
+  "πλάτος περβαζιού",
+  "αριθμός και θέσεις μεντεσέδων",
+  "θέση πόμολου",
+  "άνοιγμα τοίχου ανά φύλλο"
+ ]
+}

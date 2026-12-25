@@ -14,8 +14,8 @@ A-DI-2.03.json). Χωρίς έπιπλα και Η/Μ: οι πίνακές το�
 - **anoigmata / koufwmata**: τα κουφώματα (IfcDoor / IfcWindow ή τα μέρη τους) που ακουμπούν το ακίνητο ή δικό του
   IfcSpace· όχι όσα είναι πιο κοντά σε άλλο ακίνητο του ορόφου (π.χ. η εξώπορτα του γείτονα), `anikei_sto_akinito`.
 
-Τα στατικά στοιχεία του έργου (εταιρεία, θέση, ΕΡΓΟ, υλικά) δεν μπαίνουν στο repository: έρχονται από ένα
-«πρότυπο» (π.χ. το χειροποίητο JSON) με το `protypo`.
+Το ΕΡΓΟ, η θέση και ο βορράς έρχονται από το IFC (`stoixeia_ergou`). Η εταιρεία και τα υλικά σχεδίασης δεν μπαίνουν
+στο repository: έρχονται από το αρχείο στοιχείων έργου (`protypo`), που ποτέ δεν είναι μελέτη διαμερίσματος.
 """
 
 from __future__ import annotations
@@ -40,6 +40,7 @@ from jsonschema import Draft202012Validator
 from shapely.geometry import MultiPoint, Point, Polygon, box
 from shapely.ops import unary_union
 
+from ..dedomena3d.exagogi import _moires, geoanafora_ifc, voras
 from ..domatia.anagnosi import KLASEIS_TOIXON, Orofos, _orofos_tou, monades_koufomaton, orofoi_ifc
 from ..entoles_koina import bcf
 from ..plegma import plegmata
@@ -66,6 +67,7 @@ STOIXEIA_MELETIS = (
     (PSET_MELETIS_ERGOU, "Meletitis", "meletitis"),
     (PSET_MELETIS_ERGOU, "Protypa", "protypa"),
 )
+KLEIDIA_PROTYPOU = ("etaireia", "mat")  # ό,τι δεν είναι δεδομένο κτιρίου (Κ-099)· τα υπόλοιπα μόνο από το IFC
 EKTOS_SXEDIOU = -100000.0  # οικοδομική γραμμή που δεν υπάρχει στο IFC: εκτός σχεδίου
 PINAKES_EPIPLOSIS = (
     "epipla",
@@ -98,6 +100,25 @@ def parametroi(allages: Mapping[str, Any] | None = None) -> dict[str, Any]:
             raise ValueError(f"άγνωστη παράμετρος μελέτης: {k}")
         timi[k] = v["timi"] if isinstance(v, dict) and "timi" in v else v
     return timi
+
+
+def elegxos_protypou(protypo: Mapping[str, Any] | None) -> dict[str, Any]:
+    """Το αρχείο στοιχείων έργου, μόνο με τα ``KLEIDIA_PROTYPOU`` (κλειδιά με ``_`` = σχόλια, αγνοούνται).
+
+    Οποιοδήποτε άλλο κλειδί = σφάλμα και όχι σιωπηλό φίλτρο: μελέτη διαμερίσματος δεν γίνεται ποτέ πηγή στοιχείων.
+    """
+    pr = {k: v for k, v in (protypo or {}).items() if not k.startswith("_")}
+    xena = sorted(set(pr) - set(KLEIDIA_PROTYPOU))
+    if xena:
+        deigma = ", ".join(xena[:5]) + (" …" if len(xena) > 5 else "")
+        raise ValueError(
+            f"το πρότυπο είναι αρχείο στοιχείων έργου, μόνο με {', '.join(KLEIDIA_PROTYPOU)}· δεν δέχεται μελέτη"
+            f" διαμερίσματος ούτε δεδομένα κτιρίου (έργο, θέση και βορράς έρχονται από το IFC). Βρέθηκαν: {deigma}"
+        )
+    for k, v in pr.items():
+        if not isinstance(v, Mapping):
+            raise ValueError(f"πρότυπο: το {k} δεν είναι αντικείμενο JSON")
+    return pr
 
 
 def grammi_elegxou(d: dict[str, Any], kim: Mapping[str, Any], ekdosh_kanonon: str) -> list[str]:
@@ -249,6 +270,40 @@ def stoixeia_meletis(akinito: Any, f: Any) -> tuple[dict[str, str], list[str]]:
             foreas = "IfcSpace του ακινήτου" if pset == PSET_MELETIS_AKINITOU else "IfcProject"
             elleipsi.append(f"στοιχεία μελέτης: λείπει {pset}.{idiotita} ({foreas})")
     return times, elleipsi
+
+
+@dataclass(frozen=True)
+class StoixeiaErgou:
+    ergo: str  # κενό = λείπει
+    vorras: dict[str, Any] | None  # {"moires", "pigi"}· None = λείπει
+    geo: dict[str, float] | None  # το μπλοκ της σελίδας, μόνο πλήρες (lat, lon, vorras_deg)
+    elleipsi: list[str]
+
+
+def stoixeia_ergou(f: Any) -> StoixeiaErgou:
+    """Όνομα έργου, βορράς και θέση από το IFC· ό,τι λείπει = έλλειψη, ποτέ προεπιλογή.
+
+    ``vorras_deg`` = το αζιμούθιο του «πάνω» (+Y) της κάτοψης, δεξιόστροφα από τον βορρά = η γωνία του βορρά από τον +Y,
+    αριστερόστροφα. Μισό ``geo`` δεν γράφεται: η σελίδα υπολογίζει τον ήλιο από το ``lat`` / ``lon`` χωρίς έλεγχο.
+    """
+    elleipsi: list[str] = []
+    project = next(iter(f.by_type("IfcProject")), None)
+    onomata = (str(getattr(project, k, None) or "").strip() for k in ("LongName", "Name"))
+    ergo = next((x for x in onomata if x), "")
+    if not ergo:
+        elleipsi.append("έργο: λείπει IfcProject.LongName / Name")
+    v = voras(f, geoanafora_ifc(f))
+    vorras = None if v["pigi"] == "axonas_Y" else {"moires": float(v["gonia_moires"]), "pigi": v["pigi"]}
+    if vorras is None:
+        elleipsi.append("βορράς: λείπει TrueNorth ή IfcMapConversion (χωρίς προσανατολισμό όψεων)")
+    theseis = ((_moires(s.RefLatitude), _moires(s.RefLongitude)) for s in f.by_type("IfcSite"))
+    lat, lon = next((t for t in theseis if None not in t), (None, None))
+    if lat is None or lon is None:
+        elleipsi.append("θέση: λείπει IfcSite.RefLatitude / RefLongitude (ο ήλιος της σελίδας δεν είναι του έργου)")
+    geo = None
+    if vorras is not None and lat is not None and lon is not None:
+        geo = {"lat": lat, "lon": lon, "vorras_deg": vorras["moires"]}
+    return StoixeiaErgou(ergo, vorras, geo, elleipsi)
 
 
 def _meri_kagkelon(f: Any) -> list[Any]:
@@ -969,7 +1024,7 @@ def meleti_akinitou(
     por = par["portes"]
     on = par["onomata"]
     kim = par["keimena"]
-    pr = protypo or {}
+    pr = elegxos_protypou(protypo)
     elleipsi: list[str] = []
 
     epipeda, orofos, z, z_epomenou, kato = _thesi_akinitou(m, kodikos, par)
@@ -1187,9 +1242,10 @@ def meleti_akinitou(
     else:
         oikodomikh = EKTOS_SXEDIOU
         elleipsi.append("οικοδομική γραμμή: δεν υπάρχει στο IFC (εκτός σχεδίου)")
-    hier_pr = {k: v for k, v in pr.get("hier", [])}
+    se = stoixeia_ergou(m.f)
+    elleipsi += se.elleipsi
     hier = [
-        ["ΕΡΓΟ", hier_pr.get("ΕΡΓΟ", "—")],
+        ["ΕΡΓΟ", se.ergo or "—"],
         ["ΚΤΙΡΙΟ", _ktirio(kodikos)],
         ["ΟΡΟΦΟΣ", _onoma_orofou(str(orofos), z)],
         ["ΑΚΙΝΗΤΟ", f"{kodikos} ({syntomo}) — {_typos(kodikos, par)}"],
@@ -1271,8 +1327,8 @@ def meleti_akinitou(
         ],
         "walls3d": walls3d,
     }
-    if "geo" in pr:
-        d["geo"] = copy.deepcopy(pr["geo"])
+    if se.geo is not None:
+        d["geo"] = se.geo
     d["paragogi"] = {
         "apo": "pagonis_bim.meleti.paragogi",
         "ifc": pigi.get("arxeio", ""),
@@ -1281,6 +1337,8 @@ def meleti_akinitou(
         "global_id": str(akinito.e.GlobalId),
         "elleipsi": elleipsi,
     }
+    if se.vorras is not None:
+        d["paragogi"]["vorras"] = se.vorras
     if dwmatia_ifc:
         d["paragogi"]["epipla_ifc"] = dwmatia_ifc
     return Meleti(kodikos, d, elleipsi, leipoun_id)
@@ -1413,6 +1471,7 @@ def ektelese(
     """
     import ifcopenshell
 
+    protypo = elegxos_protypou(protypo)  # πριν ανοίξει το μοντέλο
     sha = sha256_arxeiou(ifc)
     f = ifcopenshell.open(str(ifc))
     m = diavase(f, par, nimata=nimata)
@@ -1453,8 +1512,8 @@ def ektelese(
         from . import kleidi as kl
 
         kp = par["kleidi_thesis"]
-        vorras = float(((protypo or {}).get("geo") or {}).get("vorras_deg") or 0.0)
-        info = kl.plirofories(thesi, kp, par["typoi_akiniton"], vorras)
+        vorras = stoixeia_ergou(f).vorras
+        info = kl.plirofories(thesi, kp, par["typoi_akiniton"], None if vorras is None else vorras["moires"])
         kti = kl.plirofories_ktirion(thesi, info)
         lista = [ml.kodikos for ml in meletes]
         for ml in meletes:

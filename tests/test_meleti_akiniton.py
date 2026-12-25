@@ -131,7 +131,7 @@ def ifc(tmp_path_factory: pytest.TempPathFactory) -> Path:
 def dedomena(ifc: Path) -> dict[str, Any]:
     par = parametroi(ALLAGES)
     m = diavase(ifcopenshell.open(str(ifc)), par, nimata=1)
-    return meleti_akinitou(m, AK, par, protypo={"hier": [["ΕΡΓΟ", "Δοκιμή"]]}, hmeromhnia="01/01/2026").dedomena
+    return meleti_akinitou(m, AK, par, hmeromhnia="01/01/2026").dedomena
 
 
 def _sha(p: Path) -> str:
@@ -181,7 +181,7 @@ def test_kleidia_selidas(dedomena: dict[str, Any]) -> None:
             assert dedomena[k] == [], k
     assert dedomena["arithmos"] == f"{AK}-ΚΜ-01"
     assert dedomena["hmeromhnia"] == "01/01/2026"
-    assert dict(dedomena["hier"])["ΕΡΓΟ"] == "Δοκιμή"
+    assert dict(dedomena["hier"])["ΕΡΓΟ"] not in ("", "—")  # IfcProject.Name
     assert dict(dedomena["hier"])["ΟΡΟΦΟΣ"].startswith("2ος")
     assert "χωρίς επίπλωση" in json.dumps(dedomena["res"], ensure_ascii=False)
     assert "etaireia" not in dedomena and "geo" not in dedomena
@@ -321,13 +321,13 @@ def test_entoli(ifc: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -
     par = tmp_path / "par.json"
     par.write_text(json.dumps(ALLAGES), "utf-8")
     prot = tmp_path / "protypo.json"
-    prot.write_text(json.dumps({"etaireia": {"onoma": "Δοκιμή"}, "geo": {"lat": 0}, "kleidi": "x"}), "utf-8")
+    prot.write_text(json.dumps({"etaireia": {"onoma": "Δοκιμή"}}), "utf-8")
     exodos = tmp_path / "out"
     argv = ["meleti-akiniton", str(ifc), str(exodos), "--parametroi", str(par), "--protypo", str(prot)]
     assert main([*argv, "--akinito", AK, "--nimata", "1", "--hmeromhnia", "02/02/2026"]) == 0
     assert "1 ακίνητα" in capsys.readouterr().out
     d = json.loads((exodos / f"{AK}.json").read_text("utf-8"))
-    assert d["etaireia"] == {"onoma": "Δοκιμή"} and d["geo"] == {"lat": 0}
+    assert d["etaireia"] == {"onoma": "Δοκιμή"}
     assert "kleidi" not in d
     assert d["hmeromhnia"] == "02/02/2026"
     # απορρίψεις

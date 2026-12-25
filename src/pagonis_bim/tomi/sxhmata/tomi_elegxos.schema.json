@@ -1,0 +1,63 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "ΤΟΜ-02.4: αναφορά ελέγχου τομής (χωρίς ώρα εκτέλεσης: ίδια είσοδος, ίδια bytes)",
+ "type": "object",
+ "additionalProperties": false,
+ "required": ["ekdosi_sxhmatos", "tomi", "elegxoi", "synolo"],
+ "properties": {
+  "ekdosi_sxhmatos": {"const": 1},
+  "tomi": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": ["json", "dxf"],
+   "properties": {
+    "json": {"$ref": "#/$defs/arxeio"},
+    "dxf": {"$ref": "#/$defs/arxeio"}
+   }
+  },
+  "elegxoi": {
+   "type": "array",
+   "minItems": 6,
+   "maxItems": 6,
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["kodikos", "titlos", "katastasi", "sfalmata"],
+    "properties": {
+     "kodikos": {"type": "string", "pattern": "^E0[1-6]$"},
+     "titlos": {"type": "string", "minLength": 1},
+     "katastasi": {"enum": ["ok", "stop", "den-etrexe"]},
+     "sfalmata": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "required": ["keimeno"],
+       "properties": {"keimeno": {"type": "string", "minLength": 1}}
+      }
+     }
+    }
+   }
+  },
+  "synolo": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": ["sfalmata", "den_etrexan", "egkyro"],
+   "properties": {
+    "sfalmata": {"type": "integer", "minimum": 0},
+    "den_etrexan": {"type": "array", "items": {"type": "string", "pattern": "^E0[1-6]$"}},
+    "egkyro": {"type": "boolean"}
+   }
+  }
+ },
+ "$defs": {
+  "arxeio": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": ["onoma", "sha256"],
+   "properties": {
+    "onoma": {"type": "string", "minLength": 1},
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+   }
+  }
+ }
+}

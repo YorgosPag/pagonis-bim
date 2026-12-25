@@ -191,7 +191,8 @@ def test_arthroseis(tmp_path: Path) -> None:
     # γονείς / κουφώματα του glb-klasi μένουν, το GLB παίρνει νέο sha256
     idx = json.loads((tmp_path / "exo" / "montelo_3d_index.json").read_text(encoding="utf-8"))
     assert idx["goneis"] == [{"gid": "Γ"}] and idx["koufomata"] == [{"gid": "Κ"}]
-    assert idx["orofoi"][0]["sha256"] and idx["pigi"]["sha256"] == a.anafora["pigi_ifc"]["sha256"]
+    assert idx["orofoi"][0]["sha256"]
+    assert "sha256" not in idx["pigi"] and a.anafora["idia_pigi"] is None  # άγνωστη πηγή γεωμετρίας
 
 
 def test_dyo_arthroseis_se_thesi_kai_mm(tmp_path: Path) -> None:

@@ -56,4 +56,6 @@ def trexe(a: argparse.Namespace) -> int:
         return 2
     for g in ap["glb"]:
         print(f"{g['arxeio']}: {g['features_me']}")
+    for m in ap["proeidopoiiseis"]:
+        print(f"⚠ {m}", file=sys.stderr)
     return 0

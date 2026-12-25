@@ -659,6 +659,36 @@ def themata_bcf(d: Mapping[str, Any], katastasi: str = "Open") -> list[bcf.NeoTh
     return out
 
 
+def themata_ana_aitia(d: Mapping[str, Any], katastasi: str = "Open") -> list[bcf.NeoThema]:
+    """Ένα θέμα BCF ανά αιτία (κωδικός ελέγχου) με όλα τα στοιχεία των ευρημάτων της στο viewpoint.
+
+    Σταθερό GUID: uuid5 από σελίδα + έλεγχο, ώστε νέα εκτέλεση να ενημερώνει το ίδιο θέμα. Τύπος: ``Clash`` αν
+    έστω ένα εύρημα της αιτίας είναι σύγκρουση, αλλιώς ``Issue``.
+    """
+    kodikos = str(d.get("arithmos", ""))
+    guids = {
+        str(a.get("n") or a.get("code")): str(a.get("global_id")) for a in d.get("anoigmata", []) if a.get("global_id")
+    }
+    ana: dict[str, list[dict[str, Any]]] = {}
+    for e in d.get("evrimata", []):
+        ana.setdefault(str(e["elegxos"]), []).append(e)
+    out = []
+    for elegxos, evrimata in ana.items():
+        stoixeia = list(dict.fromkeys(guids[r] for e in evrimata for r in e["refs"] if r in guids))
+        grammes = [f"- {e['t']} · στοιχεία: {', '.join(e['refs'])}" for e in evrimata]
+        out.append(
+            bcf.NeoThema(
+                guid=str(uuid.uuid5(uuid.NAMESPACE_URL, f"pagonis-bim/meleti/{kodikos}/aitia/{elegxos}")),
+                titlos=f"{kodikos} · έλεγχος {elegxos}: {len(evrimata)} ευρήματα"[:255],
+                tipos="Clash" if any(e["k"] == SYGKROUSI for e in evrimata) else "Issue",
+                katastasi=katastasi,
+                perigrafi=f"Έλεγχος {elegxos}: {len(evrimata)} ευρήματα\n" + "\n".join(grammes),
+                guids_stoixeion=stoixeia,
+            )
+        )
+    return out
+
+
 def grapse_bcf(themata: Sequence[bcf.NeoThema], exodos: Path, syggrafeas: str = "pagonis_bim.meleti.elegxoi") -> None:
     """Νέο BCF 3.0 μόνο με τα ``themata`` (κενή βάση + ``bcf.grapse``)· δεν γράφει πάνω σε υπάρχον αρχείο."""
     diples = sorted({t.guid for t in themata if sum(1 for u in themata if u.guid == t.guid) > 1})

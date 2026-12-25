@@ -511,3 +511,51 @@ def test_aftomati_epiplosi_dyo_dwmatia_idio_onoma() -> None:
     efarmose(d, kn.diavase())
     assert {e["xwros"] for e in d["epipla"]} == {"ΔΩΜΑΤΙΟ"}
     assert _ev(elegxoi.elegxe(d), "1") == []
+
+
+def _evrima(elegxos: str, t: str, refs: list[str], k: str = "ΣΥΓΚΡΟΥΣΗ") -> dict[str, Any]:
+    return {"k": k, "t": t, "elegxos": elegxos, "refs": refs, "bbox": [0, 0, 1, 1]}
+
+
+def _selida_aitiwn() -> dict[str, Any]:
+    ev = [_evrima("1", f"εύρημα {i}", [f"Π{i}", f"Π{i + 1}"]) for i in range(3)]
+    ev += [_evrima("7", f"πλάτος {i}", [f"Π{i}"], "ΠΡΟΣΟΧΗ") for i in range(2)]
+    return {
+        "arithmos": "Α1-ΚΜ-01",
+        "evrimata": ev,
+        "anoigmata": [{"n": f"Π{i}", "global_id": f"G{i}"} for i in range(4)],
+    }
+
+
+def test_themata_ana_aitia_ena_thema_ana_kanona(tmp_path: Path) -> None:
+    d = _selida_aitiwn()
+    th = elegxoi.themata_ana_aitia(d)
+    assert len(th) == 2  # 2 κανόνες → 2 θέματα
+    t1, t7 = th
+    assert t1.tipos == "Clash" and t7.tipos == "Issue"
+    assert t1.guids_stoixeion == ["G0", "G1", "G2", "G3"]  # χωρίς διπλά, με τη σειρά εμφάνισης
+    assert t7.guids_stoixeion == ["G0", "G1"]
+    exodos = tmp_path / "a.bcf"
+    elegxoi.grapse_bcf(th, exodos)
+    assert {t.guid for t in bcf.diavase(exodos)} == {t.guid for t in th}
+
+
+def test_themata_ana_aitia_stathero_guid() -> None:
+    d = _selida_aitiwn()
+    a, b = elegxoi.themata_ana_aitia(d), elegxoi.themata_ana_aitia(d)
+    assert [t.guid for t in a] == [t.guid for t in b]
+    d["evrimata"].append(_evrima("1", "νέο εύρημα", ["Π3"]))  # νέο εύρημα στον ίδιο κανόνα → ίδιο GUID θέματος
+    assert elegxoi.themata_ana_aitia(d)[0].guid == a[0].guid
+    d["arithmos"] = "Α2-ΚΜ-01"  # άλλο έργο / σελίδα → άλλο GUID
+    assert elegxoi.themata_ana_aitia(d)[0].guid != a[0].guid
+
+
+def test_entoli_themata_bcf_ana_aitia(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    selida = tmp_path / "s.json"
+    selida.write_text(json.dumps(_selida_aitiwn()), "utf-8")
+    exodos = tmp_path / "a.bcf"
+    assert main(["themata-bcf", str(selida), str(exodos), "--ana-aitia"]) == 0  # χωρίς --z-orofou
+    assert "2 θέματα" in capsys.readouterr().out
+    assert len(bcf.diavase(exodos)) == 2
+    assert main(["themata-bcf", str(selida), str(tmp_path / "b.bcf")]) == 2  # χωρίς --ana-aitia χρειάζεται z
+    assert "--z-orofou" in capsys.readouterr().err

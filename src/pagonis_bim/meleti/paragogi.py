@@ -1283,7 +1283,6 @@ def _md(anafora: Mapping[str, Any]) -> str:
     if al:
         gr += ["", f"## Θέματα του προηγούμενου `{anafora['bcf']['arxeio']}` που άλλαξαν", ""]
         gr += [f"- νέο GUID: `{x['palio']}` → `{x['neo']}`" for x in al["antistoixia"]]
-        gr += [f"- ΠΡΟΣΟΧΗ: το `{x['guid']}` δείχνει τώρα άλλο εύρημα (πριν `{x['prin']}`)" for x in al["allo_evrima"]]
         gr += [f"- δεν βγαίνει πια: `{x['guid']}` ({x['katastasi']}) {x['titlos']}" for x in al["xoris_antistoixia"]]
     idia = anafora.get("bcf", {}).get("idia_kleidia")
     if idia:
@@ -1455,12 +1454,12 @@ def ektelese(
         from . import elegxoi
 
         vima = float(par["bcf_kannavos_thesis_cm"]) * float(par["plaisio"]["ana_metro"]) / 100.0  # μονάδες σελίδας
-        themata = [th for ml in meletes for th in elegxoi.themata_bcf(ml.dedomena, vima)]
         p = fakelos / ARXEIO_BCF
-        # θέματα της προηγούμενης παραγωγής που δεν κρατούν το GUID τους γράφονται στην αναφορά, πριν χαθεί το αρχείο
+        # τα ευρήματα κρατούν το GUID της προηγούμενης παραγωγής· όσα δεν το κρατούν γράφονται στην αναφορά
         try:
             yparxonta = bcf.diavase(p) if p.is_file() else []
             allages = elegxoi.allages_guid(yparxonta, [ml.dedomena for ml in meletes], vima)
+            themata = [th for ml in meletes for th in elegxoi.themata_bcf(ml.dedomena, vima, prin=yparxonta)]
         except (zipfile.BadZipFile, ET.ParseError) as e:
             raise ValueError(f"το προηγούμενο {p} δεν διαβάζεται ως BCF ({e})· μετακινήστε το πρώτα") from e
         p.unlink(missing_ok=True)

@@ -26,10 +26,15 @@ def parser(sub: Any) -> argparse.ArgumentParser:
     p.add_argument(
         "--z-orofou",
         type=float,
-        required=True,
+        default=None,
         help="στάθμη δαπέδου του ορόφου της σελίδας (m, άξονες IFC)· τα ύψη του themata μετρούν από εκεί",
     )
     p.add_argument("--parametroi", default=None, help="JSON με αλλαγές στις παραμέτρους (ΠΑΡ-01: plaisio)")
+    p.add_argument(
+        "--ana-aitia",
+        action="store_true",
+        help="αντί για τα themata: ένα θέμα ανά κωδικό ελέγχου από τα evrimata, με όλα τα στοιχεία στο viewpoint",
+    )
     p.add_argument("--katastasi", default="Open", help="TopicStatus των νέων θεμάτων (προεπιλογή: Open)")
     return p
 
@@ -46,11 +51,16 @@ def trexe(a: argparse.Namespace) -> int:
         selida, exodos = Path(a.selida), Path(a.exodos)
         if exodos.exists():
             raise ValueError(f"δεν γράφεται πάνω σε υπάρχον αρχείο: {exodos}")
-        par = parametroi(_json(Path(a.parametroi)) if a.parametroi else None)
         d = _json(selida)
-        nea = thm.apo_selida(d, Plaisio(par["plaisio"]), a.z_orofou, a.katastasi)
+        if a.ana_aitia:
+            nea = elegxoi.themata_ana_aitia(d, a.katastasi)
+        else:
+            if a.z_orofou is None:
+                raise ValueError("το --z-orofou είναι υποχρεωτικό (εκτός από το --ana-aitia)")
+            par = parametroi(_json(Path(a.parametroi)) if a.parametroi else None)
+            nea = thm.apo_selida(d, Plaisio(par["plaisio"]), a.z_orofou, a.katastasi)
         if not nea:
-            raise ValueError(f"η σελίδα {selida.name} δεν έχει θέματα")
+            raise ValueError(f"η σελίδα {selida.name} δεν έχει θέματα προς εξαγωγή")
         elegxoi.grapse_bcf(nea, exodos)
     except (OSError, ValueError, KeyError, json.JSONDecodeError) as e:
         print(f"✗ {e}", file=sys.stderr)

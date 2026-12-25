@@ -60,7 +60,7 @@ Refs YorgosPag/pagonis-elegxoi#454. Βήμα 2 της σειράς: πριν α�
 | data | 3 | 523 | `ypsh.data_rj45` |
 | box / szone | 4 / 1 | 527–531 | `kanones_thesis.texniko_ntoulapi`, `zwnh_syntirisis_cm`, `ypsh.pinakas_hp` |
 | round / fan | 4 / 1 | 533–537 | `ypsh.thermostatis`, `anixneftis_kapnou`, `exaerismos_loutrou_xwris_parathyro` |
-| ac / acext | 2 / 1 | 539–555 | `ypsh.klimatistiko`, `klimatistiko_apenanti_apo`, `aktina_klimatistikou_cm`· acext: `ekswterikh_monada_cm`, αποστάσεις και όρια γραμμής κατασκευαστή, θέση σε εξωτερικό τοίχο |
+| ac / acext | 2 / 1 | 539–555 | `ypsh.klimatistiko`, `klimatistiko_apenanti_apo`, `aktina_klimatistikou_cm`· acext: `ekswterikh_monada_cm` (μία εσωτερική), `ekswterikh_monada_multi_cm` (δύο), αποστάσεις και όρια γραμμής κατασκευαστή, θέση σε εξωτερικό τοίχο |
 | water / drain / slope | 6 / 1 / 6 | 542–549 | `ydravlika_ypsh` ανά είδος, `klisi_dapedou_ntouzieras_pct` |
 | dim | 9 | 474–482 (σκληρό κείμενο) | αλυσίδες διαστάσεων από όρια χώρων και ανοιγμάτων |
 | crit | 7 | 486, 495–505 | `krisimes_apostaseis` |

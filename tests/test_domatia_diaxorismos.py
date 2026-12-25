@@ -330,7 +330,7 @@ def test_mia_porta_den_kanei_xol_alla_oute_freatio() -> None:
 
 
 def test_adr_0004_epivoli() -> None:
-    """Τα τεστ που ονομάζει η «Επιβολή» του ADR-0004 υπάρχουν σε αυτό το αρχείο."""
+    """Τα τεστ που ονομάζει η «Επιβολή» του ADR-0004 υπάρχουν στον φάκελο των τεστ."""
     import re
 
     riza = Path(__file__).resolve().parents[1]
@@ -338,5 +338,5 @@ def test_adr_0004_epivoli() -> None:
     epivoli = adr.split("## Επιβολή", 1)[1].split("## ", 1)[0]
     onomata = set(re.findall(r"`(test_\w+)`", epivoli))
     assert onomata
-    edo = Path(__file__).read_text(encoding="utf-8")
-    assert {n for n in onomata if f"def {n}(" not in edo} == set()
+    ola = "".join(p.read_text(encoding="utf-8") for p in (riza / "tests").glob("test_*.py"))
+    assert {n for n in onomata if f"def {n}(" not in ola} == set()

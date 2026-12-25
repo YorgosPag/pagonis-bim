@@ -32,6 +32,11 @@
    4. έλεγχος σύγκρουσης· WC προσβάσιμο ανοίγει προς τα έξω.
 
    Φορά που δεν βγαίνει από τόξο γράφεται «πρόταση» μαζί με τον κανόνα που την έδωσε.
+5. **Πρόσβαση δωματίων** (`domatia/prosvasi.py`, ενότητα «Πρόσβαση» του πίνακα δωματίων): κάθε χώρος ακινήτου
+   (εκτός φρεατίων) έχει `IfcDoor` ή ανοιχτό πέρασμα (`IfcVirtualElement` BOUNDARY) και φτάνεται από την είσοδο
+   του διαμερίσματος. Υπνοδωμάτιο ή υγρός χώρος χωρίς πρόσβαση = **ΣΥΓΚΡΟΥΣΗ**· άλλος χώρος = **ΠΡΟΣΟΧΗ**·
+   υπνοδωμάτιο με πόρτα κατευθείαν στο σαλόνι ενώ υπάρχει διάδρομος / χωλ = **ΠΡΟΣΟΧΗ**. Μεζονέτα: ελέγχεται μόνο
+   η ύπαρξη πρόσβασης (η σκάλα δεν είναι πόρτα). Μόνο αναφορά· τίποτα δεν αλλάζει στο μοντέλο.
 
 Πηγές (μόνο παραπομπή): ΠΔ 41/2018 §5.3.7.2· Approved Document M· NKBA Kitchen & Bath Planning Guidelines 2023
 §1.4· IFC 4.3 `IfcDoorTypeOperationEnum`.
@@ -40,7 +45,10 @@
 
 Συνθετικά δεδομένα μόνο. `tests/test_domatia_diaxorismos.py`:
 `test_mikros_xoros_me_portes_einai_xol_oxi_freatio`, `test_mia_porta_den_kanei_xol_alla_oute_freatio`,
-`test_protaseis`, `test_adr_0004_epivoli`. Η σύγκριση πορτών και η στάση σε άλλο σχέδιο: `tests/test_portes_dxf.py`
+`test_protaseis`, `test_adr_0004_epivoli`. Πρόσβαση: `tests/test_domatia_prosvasi.py`:
+`test_domatio_xoris_porta_einai_sygkrousi`, `test_me_porta_katharo`, `test_anoixto_perasma_metraei_san_prosvasi`,
+`test_den_ftanetai_apo_tin_eisodo`, `test_ypnodomatio_sto_saloni_me_diadromo_einai_prosoxi`,
+`test_freatio_kai_koinoxrista_den_elegxontai`. Η σύγκριση πορτών και η στάση σε άλλο σχέδιο: `tests/test_portes_dxf.py`
 (PR μέρους 1 του ΠΡΟΣΒ-01).
 
 ## Συνέπειες

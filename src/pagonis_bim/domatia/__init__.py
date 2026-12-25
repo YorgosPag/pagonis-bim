@@ -33,6 +33,7 @@ from .exodoi import eikona, pinakas_csv, pinakas_md
 from .grafi import apotyposma_nok, grapse
 from .onomata import onomase, syndese
 from .perioxes import Domatio, akinito, antistoixise, arithmise, kleistes, ypsi
+from .prosvasi import elegxe as elegxe_prosvasi
 
 ARXEIO_ANAFORAS = "domatia.json"
 ARXEIO_CSV = "domatia.csv"
@@ -68,6 +69,7 @@ class Evresi:
     xoris_katopsi: list[str]
     geometria: dict[str, tuple[Any, list[Any]]]  # όροφος → (στερεά, γέφυρες)
     grammes: list[GrammiDiaxorismou] = field(default_factory=list)
+    portes: dict[str, list[Any]] = field(default_factory=dict)  # όροφος → περιβλήματα IfcDoor (ΠΡΟΣΒ-01)
 
 
 def vres_domatia(
@@ -121,7 +123,8 @@ def vres_domatia(
         for d in pr.domatia:
             d.akinito = akinito(d, akin)
             ypsi(d, o.z, z_ep, plakes)
-        syndese(pr.domatia, dedomena.portes.get(o.onoma, []))
+        ev.portes[o.onoma] = list(getattr(dedomena, "portes", {}).get(o.onoma, []))
+        syndese(pr.domatia, ev.portes[o.onoma])
         ev.domatia.extend(pr.domatia)
         syxonevmena.append(an.syxonevmena)
         ev.grammes.extend(dx.grammes)
@@ -216,6 +219,7 @@ def ektelese(
         "orofoi": ev.ana_orofo,
         "paraleiftikan": ev.xoris_katopsi,
         "anafores_anagnosis": dedomena.anafores,
+        "prosvasi": [e.grammi() for e in elegxe_prosvasi(domatia, ev.portes, ev.grammes)],
     }
     arxeia = [ypopsifio]
     arxeia.append(_grapse_arxeio(exodos / ARXEIO_CSV, pinakas_csv(domatia), force))

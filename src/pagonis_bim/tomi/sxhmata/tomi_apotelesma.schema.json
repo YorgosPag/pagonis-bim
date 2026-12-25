@@ -71,7 +71,16 @@
    "properties": {
     "titlos": {"type": "string"},
     "alysida_cm": {"type": "array", "items": {"type": "integer"}},
-    "synolo_cm": {"type": "integer"}
+    "synolo_cm": {"type": "integer"},
+    "kanavos": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["etiketa", "x_m"],
+      "properties": {"etiketa": {"type": "string"}, "x_m": {"type": "number"}}
+     }
+    }
    }
   },
   "staxmes": {

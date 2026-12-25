@@ -26,6 +26,7 @@ from jsonschema import Draft202012Validator
 from ..dedomena3d.stathmes import mideniki_stathmi, orofoi_kosmou
 from ..plegma import plegmata as plegmata_ifc
 from . import geometria as geo
+from . import kanavos as kn
 from . import pinakas as pk
 from . import piso
 from .diastaseis import APOSTASI_APO_SXEDIO_MM, katheti_alysida, titlos
@@ -105,8 +106,8 @@ def tome(
     """Κάνει την τομή. FileNotFoundError / ValueError για λάθη εισόδου.
 
     `simeioseis`: προσθέτει διαστάσεις / κείμενα / γραμμές στο σχέδιο πριν από την έξοδο (π.χ. αναπτύγματα ΣΧΕ-01).
-    `plaisio`: τίτλος «ΤΟΜΗ <όνομα> · 1:<κλίμακα>» και κατακόρυφη αλυσίδα διαστάσεων ανάμεσα στις στάθμες (ISO 129-1,
-    ΤΟΜ-02.3)· τα αναπτύγματα το κλείνουν γιατί βάζουν δικές τους διαστάσεις.
+    `plaisio`: τίτλος «ΤΟΜΗ <όνομα> · 1:<κλίμακα>», κατακόρυφη αλυσίδα διαστάσεων ανάμεσα στις στάθμες (ISO 129-1) και
+    κάναβος από το `IfcGrid` (ΤΟΜ-02.3)· τα αναπτύγματα το κλείνουν γιατί βάζουν δικές τους διαστάσεις.
     """
     pachos(NARROW, orismos.klimaka)  # κλίμακα χωρίς πάχη γραμμών ⇒ ValueError πριν από κάθε δουλειά
     if not _ANATHEORISI.fullmatch(anatheorisi):
@@ -204,6 +205,7 @@ def tome(
 
     staxmes_dedomena: list[dict[str, Any]] = []
     plaisio_dedomena: dict[str, Any] | None = None
+    anafores_kanavou: list[dict[str, Any]] = []
     if z.grammes:
         bs = [p.bounds for _, _, p in z.grammes]
         ymin, ymax = min(b[1] for b in bs), max(b[3] for b in bs)
@@ -221,7 +223,39 @@ def tome(
             ypsometra = [d["ypsometro_m"] for d in staxmes_dedomena]
             alysida = katheti_alysida(z, round(xmax + APOSTASI_APO_SXEDIO_MM / 1000 * orismos.klimaka, 6), ypsometra)
             keimeno_titlou = titlos(z, orismos.onoma, xmin, ymin - APOSTASI_TITLOU_MM / 1000 * orismos.klimaka)
-            plaisio_dedomena = {"titlos": keimeno_titlou, **alysida}
+            axones, plithos_kanavon, agnostoi = kn.axones_kosmou(f)
+            tomes = kn.tomes_kanavou(axones, loc, n, orismos.oria)
+            kn.sxediase(z, tomes, ymin, ymax)
+            plaisio_dedomena = {
+                "titlos": keimeno_titlou,
+                **alysida,
+                "kanavos": [{"etiketa": e, "x_m": x} for e, x in tomes],
+            }
+            if plithos_kanavon == 0:
+                anafores_kanavou.append(
+                    {
+                        "kodikos": "XORIS-KANAVO",
+                        "plithos": 0,
+                        "keimeno": "Το μοντέλο δεν έχει IfcGrid: η τομή βγαίνει χωρίς κάναβο· ο κάναβος μπαίνει στο "
+                        "IFC (Κ-099), όχι στο σχέδιο.",
+                    }
+                )
+            elif not tomes:
+                anafores_kanavou.append(
+                    {
+                        "kodikos": "KANAVOS-XORIS-DIASTAVROSI",
+                        "plithos": len(axones),
+                        "keimeno": "Κανένας άξονας του IfcGrid δεν διασταυρώνει το επίπεδο της τομής.",
+                    }
+                )
+            if agnostoi:
+                anafores_kanavou.append(
+                    {
+                        "kodikos": "KANAVOS-AXONAS-AGNOSTOS",
+                        "plithos": agnostoi,
+                        "keimeno": "Άξονες IfcGrid με καμπύλη που δεν είναι IfcPolyline / IfcLine (δεν σχεδιάζονται).",
+                    }
+                )
 
     if simeioseis is not None:
         simeioseis(z)
@@ -256,6 +290,7 @@ def tome(
                 ),
             }
         )
+    anafores.extend(anafores_kanavou)
     anafores.append(
         {
             "kodikos": "A-FLOR-BALC",

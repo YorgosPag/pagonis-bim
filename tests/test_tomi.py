@@ -157,9 +157,11 @@ def test_synthetiki_tomi_layers_gemismata_staxmes(ifc: Path) -> None:
         "titlos": f"ΤΟΜΗ {ORISMOS.onoma} · 1:{ORISMOS.klimaka}",
         "alysida_cm": [300],
         "synolo_cm": 300,
+        "kanavos": [],
     }
     kodikoi = {a["kodikos"] for a in d["anafores"]}
     assert "ELLEIPEI-ISEXTERNAL" in kodikoi and "A-FLOR-BALC" in kodikoi
+    assert "XORIS-KANAVO" in kodikoi  # το συνθετικό IFC δεν έχει IfcGrid
 
 
 def test_dxf_periexomeno(ifc: Path) -> None:

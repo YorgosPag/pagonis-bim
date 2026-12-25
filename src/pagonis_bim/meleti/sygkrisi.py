@@ -7,8 +7,8 @@
 Κανόνες:
   αριθμοί      ίσοι όταν |α − β| ≤ ανοχή του είδους του πεδίου· το bool δεν είναι αριθμός. Η σελίδα είναι σε
                εκατοστά και τα εμβαδά σε τ.μ., γι' αυτό κάθε είδος έχει δική του ανοχή (`sygkrisi_anoxes`): μήκος,
-               εμβαδόν, πλήθος, γωνία (κύκλος 180°). Ποιο πεδίο είναι τι: `sygkrisi_pedia`· άγνωστο πεδίο → `agnosto`,
-               η αυστηρή ανοχή
+               εμβαδόν, πλήθος, γωνία (κύκλος 180°), γεωγραφικό (πλάτος / μήκος σε μοίρες). Ποιο πεδίο είναι τι:
+               `sygkrisi_pedia`· άγνωστο πεδίο → `agnosto`, η αυστηρή ανοχή
   λίστες       ταίριασμα ανά κλειδί (`KLEIDIA`, το πρώτο που υπάρχει και είναι μοναδικό και στις δύο πλευρές)·
                αλλιώς, και για όσα δεν βρήκαν ταίρι με κλειδί που δεν είναι GlobalId, ανά κοντινότερο κέντρο ως
                `sygkrisi_apostasi_thesis_cm`, όταν κάθε στοιχείο έχει περίγραμμα (`KLEIDIA_THESIS`) ή είναι
@@ -39,15 +39,15 @@ from jsonschema import Draft202012Validator
 
 from . import evrima_kleidi as ek
 
-EKDOSI_SXHMATOS = 3
-PROSARMOGEAS = "pagonis_bim.meleti 3.0"
+EKDOSI_SXHMATOS = 4
+PROSARMOGEAS = "pagonis_bim.meleti 4.0"
 ARXEIO = "meleti_sygkrisi.json"
 SXHMA = "meleti_sygkrisi.schema.json"
 ARXEIO_PARAMETRON = "parametroi_meletis.json"
 KLEIDIA = ("global_id", "GlobalId", "id", "kodikos", "name")
 KLEIDIA_GLOBAL = ("global_id", "GlobalId")
 KLEIDIA_THESIS = ("sec", "p", "b", "bbox")  # περίγραμμα [[x, z], …] ή ορθογώνιο [x0, z0, x1, z1, …]
-EIDI = ("mikos", "emvado", "plithos", "gonia")  # είδη πεδίων με δική τους ανοχή· κάθε άλλο: «agnosto»
+EIDI = ("mikos", "emvado", "plithos", "gonia", "geografiko")  # είδη πεδίων με δική τους ανοχή· κάθε άλλο: «agnosto»
 KYKLOS_GONIAS = 180.0  # μοίρες· διεύθυνση γραμμής: 0° και 180° είναι η ίδια
 _APAGOREYMENOS_FAKELOS = "public"
 _RIZA = "$"

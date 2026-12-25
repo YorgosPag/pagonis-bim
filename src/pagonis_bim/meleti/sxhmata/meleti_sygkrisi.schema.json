@@ -6,18 +6,19 @@
  "additionalProperties": false,
  "required": ["ekdosi_sxhmatos", "prosarmogeas", "anoxes", "apostasi_thesis", "sha256_xeiropoiitou", "sha256_paragomenou", "idia_fylla", "ana_pedio", "diafores"],
  "properties": {
-  "ekdosi_sxhmatos": {"const": 3},
+  "ekdosi_sxhmatos": {"const": 4},
   "prosarmogeas": {"type": "string", "pattern": "^pagonis_bim\\.meleti "},
   "anoxes": {
-   "description": "ανοχή ανά είδος πεδίου: μήκος (εκ.), εμβαδόν (τ.μ.), πλήθος, γωνία (μοίρες), κάθε άλλο πεδίο",
+   "description": "ανοχή ανά είδος πεδίου: μήκος (εκ.), εμβαδόν (τ.μ.), πλήθος, γωνία (μοίρες), γεωγραφικό πλάτος / μήκος (μοίρες), κάθε άλλο πεδίο",
    "type": "object",
    "additionalProperties": false,
-   "required": ["mikos", "emvado", "plithos", "gonia", "agnosto"],
+   "required": ["mikos", "emvado", "plithos", "gonia", "geografiko", "agnosto"],
    "properties": {
     "mikos": {"type": "number", "minimum": 0},
     "emvado": {"type": "number", "minimum": 0},
     "plithos": {"type": "number", "minimum": 0},
     "gonia": {"type": "number", "minimum": 0},
+    "geografiko": {"type": "number", "minimum": 0},
     "agnosto": {"type": "number", "minimum": 0}
    }
   },

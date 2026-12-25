@@ -639,12 +639,13 @@ def _guid(kleidi: str, n: int) -> str:
     return str(uuid.uuid5(uuid.NAMESPACE_URL, kleidi if n == 1 else f"{kleidi}#{n}"))
 
 
-def guids_evrimaton(d: Mapping[str, Any], vima: float) -> list[str]:
+def guids_evrimaton(d: Mapping[str, Any], vima: float, prin: Sequence[bcf.Thema] = ()) -> list[str]:
     """Το ``Topic Guid`` κάθε ευρήματος, με τη σειρά του ``evrimata``: σταθερό όσο ζει το εύρημα.
 
     Βγαίνει από ακίνητο, έλεγχο, ``refs`` και κελί καννάβου (``evrima_kleidi``, βήμα ``vima`` σε μονάδες σελίδας).
     Η θέση μπαίνει **πάντα**, όχι μόνο στα διπλά: αλλιώς το GUID θα άλλαζε μόλις εμφανιστεί ή λυθεί άλλο εύρημα με
     το ίδιο κλειδί. Πανομοιότυπα και στο κελί παίρνουν ``#n`` και δηλώνονται από το ``idia_kleidia``.
+    Με θέματα προηγούμενου αρχείου (``prin``) κάθε εύρημα κρατά το GUID που είχε εκεί (``evrima_kleidi.diatirise``).
     """
     arxi = f"pagonis-bim/meleti/{d.get('arithmos', '')}/evrima/"
     evrimata = d.get("evrimata", [])
@@ -653,7 +654,11 @@ def guids_evrimaton(d: Mapping[str, Any], vima: float) -> list[str]:
         kleidi = arxi + json.dumps([elegxos, refs, keli], ensure_ascii=False)
         for n, i in enumerate(theseis, 1):
             out[i] = _guid(kleidi, n)
-    return out
+    if not prin:
+        return out
+    arithmos = str(d.get("arithmos", ""))
+    nea = [(g, _taytotita_evrimatos(arithmos, e), _kentro(e.get("bbox"))) for g, e in zip(out, evrimata, strict=True)]
+    return ek.diatirise(nea, {t.guid: _apo_thema(t) or (None, None) for t in prin}, vima)
 
 
 def idia_kleidia(d: Mapping[str, Any], vima: float) -> list[dict[str, Any]]:
@@ -676,16 +681,17 @@ def palia_guids_evrimaton(d: Mapping[str, Any]) -> list[str]:
     return out
 
 
+_Taytotita = tuple[str, str, tuple[str, ...]]  # ακίνητο, έλεγχος, refs
 _PERIGRAFI = re.compile(r"Έλεγχος ([^:]+): .* · στοιχεία: (.*) · bbox (\[.*\])", re.DOTALL)
 
 
-def _taytotita(arithmos: str, elegxos: str, refs: Sequence[str]) -> tuple[str, str, tuple[str, ...]]:
+def _taytotita(arithmos: str, elegxos: str, refs: Sequence[str]) -> _Taytotita:
     # όνομα με «, » μέσα του κόβεται ίδια και από τις δύο πλευρές
     return arithmos, elegxos, tuple(sorted(", ".join(refs).split(", ")))
 
 
-def _apo_thema(th: bcf.Thema) -> tuple[tuple[str, str, tuple[str, ...]], list[float]] | None:
-    """Ταυτότητα και ``bbox`` από τα κείμενα που γράφει το ``themata_bcf``· ``None`` αν τα άλλαξε άνθρωπος."""
+def _apo_thema(th: bcf.Thema) -> tuple[_Taytotita, ek.Simeio] | None:
+    """Ταυτότητα και κέντρο ``bbox`` από τα κείμενα που γράφει το ``themata_bcf``· ``None`` αν τα άλλαξε άνθρωπος."""
     m = _PERIGRAFI.fullmatch(th.perigrafi.strip())
     if m is None or " · " not in th.titlos:
         return None
@@ -695,72 +701,65 @@ def _apo_thema(th: bcf.Thema) -> tuple[tuple[str, str, tuple[str, ...]], list[fl
         return None
     if len(bbox) not in (0, 4):
         return None
-    return _taytotita(th.titlos.split(" · ", 1)[0], m[1], [m[2]]), bbox
+    return _taytotita(th.titlos.split(" · ", 1)[0], m[1], [m[2]]), _kentro(bbox)
 
 
-def _apostasi(a: Sequence[float], b: Sequence[float]) -> float:
-    if not a or not b:
-        return 0.0 if not a and not b else math.inf
-    return math.dist(ek.kentro(a), ek.kentro(b))
+def _kentro(bbox: Sequence[float] | None) -> ek.Simeio:
+    return ek.kentro(bbox) if bbox else None
+
+
+def _taytotita_evrimatos(arithmos: str, e: Mapping[str, Any]) -> _Taytotita:
+    return _taytotita(arithmos, str(e["elegxos"]), [str(r) for r in e.get("refs") or []])
 
 
 def allages_guid(yparxonta: Sequence[bcf.Thema], selides: Sequence[Mapping[str, Any]], vima: float) -> dict[str, Any]:
-    """Τα θέματα ενός υπάρχοντος BCF που δεν δείχνουν το ίδιο εύρημα στη νέα παραγωγή (κενό αν δεν άλλαξε τίποτα).
+    """Τα θέματα ενός υπάρχοντος BCF που δεν κρατούν το GUID τους στη νέα παραγωγή (κενό αν το κρατούν όλα).
 
-    ``antistoixia``: παλιό GUID → νέο GUID του ίδιου ευρήματος (παλιός τρόπος, ή ίδιο κλειδί σε άλλη θέση).
-    ``allo_evrima``: το GUID υπάρχει και στις δύο, αλλά το εύρημα που το έχει τώρα είχε πριν άλλο GUID (``prin``).
+    ``antistoixia``: παλιό GUID → νέο GUID του ίδιου ευρήματος (μετακίνηση πέρα από ένα βήμα, ή ίδιο κείμενο).
     ``xoris_antistoixia``: θέματα που δεν βγαίνουν πια (λύθηκαν, ή άλλαξαν ταυτότητα).
     """
-    nea: dict[str, tuple[tuple[str, str, tuple[str, ...]], list[float]]] = {}
+    nea: dict[str, tuple[_Taytotita, ek.Simeio]] = {}
     apo_palio: dict[str, str] = {}
     for d in selides:
-        guids = guids_evrimaton(d, vima)
+        guids = guids_evrimaton(d, vima, yparxonta)
         apo_palio.update(zip(palia_guids_evrimaton(d), guids, strict=True))
         for e, g in zip(d.get("evrimata", []), guids, strict=True):
-            taytotita = _taytotita(str(d.get("arithmos", "")), str(e["elegxos"]), [str(r) for r in e.get("refs") or []])
-            nea[g] = (taytotita, list(e.get("bbox") or []))
-    prin = {t.guid: x for t in yparxonta if (x := _apo_thema(t)) is not None}
-
-    allo = []
-    for g, (taytotita, bbox) in nea.items():
-        if g not in prin:
-            continue
-        idia = {p: _apostasi(b, bbox) for p, (x, b) in prin.items() if x == taytotita}
-        if idia and min(idia.values()) < idia.get(g, math.inf):
-            allo.append({"guid": g, "prin": min(idia, key=lambda p: (idia[p], p))})
-
+            nea[g] = (_taytotita_evrimatos(str(d.get("arithmos", "")), e), _kentro(e.get("bbox")))
+    prin = {t.guid: _apo_thema(t) for t in yparxonta}
     ektos = [t for t in yparxonta if t.guid not in nea]
-    zeygi = {t.guid: apo_palio[t.guid] for t in ektos if t.guid in apo_palio}
-    piasmena = {t.guid for t in yparxonta} | set(zeygi.values())
+    if not ektos:
+        return {}
+    zeygi = {t.guid: neo for t in ektos if (neo := apo_palio.get(t.guid)) is not None and neo not in prin}
+    piasmena = set(prin) | set(zeygi.values())
     ypopsifia = sorted(
-        (_apostasi(prin[t.guid][1], bbox), t.guid, g)
+        (ek.apostasi(palio[1], kentro), t.guid, g)
         for t in ektos
-        if t.guid in prin and t.guid not in zeygi
-        for g, (taytotita, bbox) in nea.items()
-        if taytotita == prin[t.guid][0]
+        if (palio := prin[t.guid]) is not None and t.guid not in zeygi
+        for g, (taytotita, kentro) in nea.items()
+        if taytotita == palio[0]
     )
-    for _, palio, neo in ypopsifia:
-        if palio not in zeygi and neo not in piasmena:
-            zeygi[palio] = neo
+    for _, palio_guid, neo in ypopsifia:
+        if palio_guid not in zeygi and neo not in piasmena:
+            zeygi[palio_guid] = neo
             piasmena.add(neo)
-    out = {
+    return {
         "antistoixia": [{"palio": t.guid, "neo": zeygi[t.guid]} for t in ektos if t.guid in zeygi],
-        "allo_evrima": allo,
         "xoris_antistoixia": [
             {"guid": t.guid, "titlos": t.titlos, "katastasi": t.katastasi} for t in ektos if t.guid not in zeygi
         ],
     }
-    return out if ektos or allo else {}
 
 
-def themata_bcf(d: Mapping[str, Any], vima: float, katastasi: str = "Open") -> list[bcf.NeoThema]:
+def themata_bcf(
+    d: Mapping[str, Any], vima: float, katastasi: str = "Open", prin: Sequence[bcf.Thema] = ()
+) -> list[bcf.NeoThema]:
     """Κάθε εύρημα της σελίδας ως νέο θέμα BCF (για ``entoles_koina.bcf.grapse``)· GUID: ``guids_evrimaton``."""
     kodikos = str(d.get("arithmos", ""))
     guids = {
         str(a.get("n") or a.get("code")): str(a.get("global_id")) for a in d.get("anoigmata", []) if a.get("global_id")
     }
     out = []
-    for e, guid in zip(d.get("evrimata", []), guids_evrimaton(d, vima), strict=True):
+    for e, guid in zip(d.get("evrimata", []), guids_evrimaton(d, vima, prin), strict=True):
         perigrafi = f"Έλεγχος {e['elegxos']}: {e['t']} · στοιχεία: {', '.join(e['refs'])} · bbox {e['bbox']}"
         out.append(
             bcf.NeoThema(

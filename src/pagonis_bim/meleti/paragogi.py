@@ -44,7 +44,9 @@ from ..domatia.anagnosi import KLASEIS_TOIXON, Orofos, _orofos_tou, monades_kouf
 from ..entoles_koina import bcf
 from ..plegma import plegmata
 from ..symfiliosi.geometria import Plegma, apotyposa, enosi, kommatia, orthogonio, tomi
+from . import dokos_toixos as dkt
 from . import themata as thm
+from .elegxoi import Evrima
 from .prothema import typos_onomatos
 from .xwroi import Xwroi, polygono
 
@@ -178,6 +180,8 @@ class Montelo:
     koufomata: list[tuple[Any, list[Stoixeio]]]
     f: Any = None  # κρατά ζωντανό το αρχείο όσο ζουν οι οντότητές του
     epipla: list[Stoixeio] = field(default_factory=list)  # IfcFurniture (#448)
+    kolones: list[Stoixeio] = field(default_factory=list)
+    plakes_oles: list[Stoixeio] = field(default_factory=list)  # και του ορόφου, όχι μόνο οι εξώστες
 
 
 def _ylika(e: Any) -> list[str]:
@@ -275,12 +279,14 @@ def diavase(f: Any, par: Mapping[str, Any], *, nimata: int | None = None) -> Mon
     toixoi = [e for k in KLASEIS_TOIXON for e in f.by_type(k)]
     etics = [e for e in f.by_type("IfcCovering") if any(_exei(y, on["etics_ylika"]) for y in _ylika(e))]
     dokoi = list(f.by_type("IfcBeam"))
-    plakes = [e for e in f.by_type("IfcSlab") if _exei(str(e.Name or ""), on["exostis"])]
+    plakes_oles = list(f.by_type("IfcSlab"))
+    plakes = [e for e in plakes_oles if _exei(str(e.Name or ""), on["exostis"])]
+    kolones = list(f.by_type("IfcColumn"))
     kagkela = _meri_kagkelon(f)
     monades = monades_koufomaton(f)
     mere = [m for _, ms in monades for m in ms]
     epipla = list(f.by_type("IfcFurniture"))
-    pl = plegmata(f, xoroi + toixoi + etics + dokoi + plakes + kagkela + mere + epipla, nimata=nimata)
+    pl = plegmata(f, xoroi + toixoi + etics + dokoi + plakes_oles + kolones + kagkela + mere + epipla, nimata=nimata)
 
     def st(es: list[Any]) -> list[Stoixeio]:
         ap = []
@@ -319,6 +325,8 @@ def diavase(f: Any, par: Mapping[str, Any], *, nimata: int | None = None) -> Mon
         [(e, s) for e, s in koufomata if s],
         f,
         st(epipla),
+        st(kolones),
+        st(plakes_oles),
     )
 
 
@@ -927,6 +935,26 @@ def _thesi_akinitou(m: Montelo, kodikos: str, par: Mapping[str, Any]) -> tuple[l
     return epipeda, orofos, z, z_epomenou, kato
 
 
+def evrimata_dokou_toixou(m: Montelo, kodikos: str, par: Mapping[str, Any]) -> list[Evrima]:
+    """Κενά και σχισμές ανάμεσα σε έκκεντρη δοκό και τοίχο στον όροφο της σελίδας (``dokos_toixos``)."""
+    _, _, z, z_epomenou, kato = _thesi_akinitou(m, kodikos, par)
+    h = z + par["ypsos_tomis_m"]
+    ektos = [*par["onomata"]["dokoi_ektos"], *par["onomata"]["dokides"]]
+    dokoi = [t for t in m.dokoi if h < t.zmin < z_epomenou and not _exei(str(t.e.Name or ""), ektos)]
+    pl = Plaisio(par["plaisio"])
+    return [
+        dkt.evrima(th, pl.orthogonio(th.g))
+        for th in dkt.theseis(
+            dokoi,
+            m.toixoi,
+            m.dokoi + m.kolones + m.etics,
+            m.plakes_oles,
+            kato.buffer(par["perithorio_akinitou_m"], join_style=2),
+            par,
+        )
+    ]
+
+
 def themata_apo_bcf(
     m: Montelo, meletes: list[Meleti], par: Mapping[str, Any], arxeio: Path, *, nimata: int | None = None
 ) -> dict[str, Any]:
@@ -1447,6 +1475,7 @@ def ektelese(
             elegxoi.efarmose(d, kanones, float(par["plaisio"]["ana_metro"]))
             metopa.efarmose(d, kanones, float(par["plaisio"]["ana_metro"]))
             anaptygmata.efarmose(d, kanones, float(par["plaisio"]["ana_metro"]))
+            dkt.grapse(d, evrimata_dokou_toixou(m, ml.kodikos, par))
             grammi_elegxou(d, par["keimena"], str(kanones.get("ekdosh", "")))
     xoris_kleidi: list[str] = []
     if thesi is not None:

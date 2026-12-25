@@ -132,7 +132,7 @@
    "items": {
     "type": "object",
     "required": ["b", "t"],
-    "properties": {"b": {"type": "array", "items": {"type": "number"}, "minItems": 6, "maxItems": 6}, "t": {"type": "string"}}
+    "properties": {"b": {"type": "array", "items": {"type": "number"}, "minItems": 6, "maxItems": 6}, "t": {"type": "string"}, "elegxos": {"type": "string"}, "refs": {"$ref": "#/$defs/keimena"}}
    }
   },
   "metopes": {"type": "array"},

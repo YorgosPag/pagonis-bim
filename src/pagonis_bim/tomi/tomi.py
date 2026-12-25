@@ -28,6 +28,7 @@ from ..plegma import plegmata as plegmata_ifc
 from . import geometria as geo
 from . import pinakas as pk
 from . import piso
+from .diastaseis import APOSTASI_APO_SXEDIO_MM, katheti_alysida, titlos
 from .ekdosi import NARROW, Zichnos, dxf_bytes, pachos, svg_bytes
 from .orismos import Orismos, pigi_bytes, se_bytes
 
@@ -35,6 +36,7 @@ EKDOSI_SXHMATOS = 2
 PROSARMOGEAS = "pagonis_bim.tomi 2.0"
 SXHMA = "tomi_apotelesma.schema.json"
 LAYER_STAXMIS = "A-ANNO-ELEV"
+APOSTASI_TITLOU_MM = 12.0  # κάτω από το σχέδιο· χωρίς πηγή (πρακτική γραφείων)
 LAYER_AGNOSTOU = "A-ANNO-UNKN-"
 _APAGOREYMENOS_FAKELOS = "public"
 ANATHEORISI_PROEPILOGI = "P01"
@@ -98,10 +100,13 @@ def tome(
     anatheorisi: str = ANATHEORISI_PROEPILOGI,
     *,
     simeioseis: Callable[[Zichnos], None] | None = None,
+    plaisio: bool = True,
 ) -> Apotelesma:
     """Κάνει την τομή. FileNotFoundError / ValueError για λάθη εισόδου.
 
     `simeioseis`: προσθέτει διαστάσεις / κείμενα / γραμμές στο σχέδιο πριν από την έξοδο (π.χ. αναπτύγματα ΣΧΕ-01).
+    `plaisio`: τίτλος «ΤΟΜΗ <όνομα> · 1:<κλίμακα>» και κατακόρυφη αλυσίδα διαστάσεων ανάμεσα στις στάθμες (ISO 129-1,
+    ΤΟΜ-02.3)· τα αναπτύγματα το κλείνουν γιατί βάζουν δικές τους διαστάσεις.
     """
     pachos(NARROW, orismos.klimaka)  # κλίμακα χωρίς πάχη γραμμών ⇒ ValueError πριν από κάθε δουλειά
     if not _ANATHEORISI.fullmatch(anatheorisi):
@@ -198,6 +203,7 @@ def tome(
     z.akmes.extend((piso.LAYER, g) for g in akmes)
 
     staxmes_dedomena: list[dict[str, Any]] = []
+    plaisio_dedomena: dict[str, Any] | None = None
     if z.grammes:
         bs = [p.bounds for _, _, p in z.grammes]
         ymin, ymax = min(b[1] for b in bs), max(b[3] for b in bs)
@@ -210,6 +216,12 @@ def tome(
             staxmes_dedomena.append(
                 {"onoma": o.Name, "ypsometro_m": round(y, 6), "sxetiko_m": round(y - miden, 6), "keimeno": keimeno}
             )
+        if plaisio:
+            xmax = max(b[2] for b in bs)
+            ypsometra = [d["ypsometro_m"] for d in staxmes_dedomena]
+            alysida = katheti_alysida(z, round(xmax + APOSTASI_APO_SXEDIO_MM / 1000 * orismos.klimaka, 6), ypsometra)
+            keimeno_titlou = titlos(z, orismos.onoma, xmin, ymin - APOSTASI_TITLOU_MM / 1000 * orismos.klimaka)
+            plaisio_dedomena = {"titlos": keimeno_titlou, **alysida}
 
     if simeioseis is not None:
         simeioseis(z)
@@ -292,6 +304,8 @@ def tome(
         "paraleipseis": {k: paraleipseis[k] for k in sorted(paraleipseis)},
         "anafores": anafores,
     }
+    if plaisio_dedomena is not None:
+        dedomena["plaisio"] = plaisio_dedomena
     evrimata = epikyrosi(dedomena)
     if evrimata:
         raise ValueError("το αποτέλεσμα δεν ταιριάζει στο σχήμα: " + "; ".join(evrimata[:5]))

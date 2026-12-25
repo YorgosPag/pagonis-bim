@@ -17,7 +17,7 @@ import pytest
 from pagonis_bim.cli import main
 from pagonis_bim.ids import elegxos
 from pagonis_bim.koufomata_fora import Rythmiseis, arxeio_anaforas, efarmose, fortose_rythmiseis
-from pagonis_bim.koufomata_fora.fora import _stripse
+from pagonis_bim.koufomata_fora.fora import _stripse, _strofi
 from test_koufomata_apografi import Kouti, Mont
 
 IDS = Path(__file__).resolve().parents[1] / "ids" / "ARTHROSEIS.ids"
@@ -302,6 +302,141 @@ def test_loxo_plaisio_paraleipetai(tmp_path: Path) -> None:
     assert g["katastasi"] == "paraleipsi" and "ούτε κάθετο ούτε παράλληλο" in g["logos"]
 
 
+def _kato_2d(ifc: Path, onoma: str) -> None:
+    """Προσθέτει στο κούφωμα `onoma` κάτοψη (Plan / FootPrint / Curve2D) με ασύμμετρη τεθλασμένη: η καθρεφτισμένη
+    κάτοψη δεν πέφτει πάνω της."""
+    f = ifcopenshell.open(str(ifc))
+    e = next(x for x in f.by_type("IfcProduct") if x.Name == onoma)
+    plan = f.create_entity(
+        "IfcGeometricRepresentationContext",
+        ContextType="Plan",
+        CoordinateSpaceDimension=2,
+        Precision=1e-5,
+        WorldCoordinateSystem=f.create_entity(
+            "IfcAxis2Placement2D", Location=f.create_entity("IfcCartesianPoint", (0.0, 0.0))
+        ),
+    )
+    grammi = f.create_entity(
+        "IfcPolyline", Points=[f.create_entity("IfcCartesianPoint", xy) for xy in ((0.1, 0.0), (0.9, 0.0), (0.9, 0.3))]
+    )
+    rep2d = f.create_entity(
+        "IfcShapeRepresentation",
+        ContextOfItems=plan,
+        RepresentationIdentifier="FootPrint",
+        RepresentationType="Curve2D",
+        Items=[grammi],
+    )
+    e.Representation.Representations = [*e.Representation.Representations, rep2d]
+    f.write(str(ifc))
+
+
+def _kato_ston_kosmo(ifc: Path, onoma: str) -> np.ndarray[Any, Any]:
+    """Σημεία της κάτοψης `onoma` στον κόσμο (x, y): τοποθέτηση × τελεστής 2D (Axis1, Axis2, LocalOrigin) × σημείο."""
+    f = ifcopenshell.open(str(ifc))
+    e = next(x for x in f.by_type("IfcProduct") if x.Name == onoma)
+    rep = next(r for r in e.Representation.Representations if r.RepresentationIdentifier == "FootPrint")
+    item = rep.Items[0]
+    t = np.eye(3)
+    if item.is_a("IfcMappedItem"):
+        op = item.MappingTarget
+        assert op.is_a("IfcCartesianTransformationOperator2D") and op.Scale == 1.0
+        assert item.MappingSource.MappingOrigin.is_a("IfcAxis2Placement2D")
+        assert np.allclose(item.MappingSource.MappingOrigin.Location.Coordinates, [0.0, 0.0])
+        a1 = np.array(op.Axis1.DirectionRatios, dtype=float)
+        a2 = np.array(op.Axis2.DirectionRatios, dtype=float)
+        t[:2, 0], t[:2, 1] = a1 / np.linalg.norm(a1), a2 / np.linalg.norm(a2)
+        t[:2, 2] = op.LocalOrigin.Coordinates
+        assert np.linalg.det(t[:2, :2]) > 0  # στροφή, όχι κατοπτρισμός
+        item = item.MappingSource.MappedRepresentation.Items[0]
+    xy = np.array([[*pt.Coordinates, 1.0] for pt in item.Points]) @ t.T
+    m = np.array(upl.get_local_placement(e.ObjectPlacement))
+    kosmos: np.ndarray[Any, Any] = np.c_[xy[:, :2], np.zeros(len(xy)), np.ones(len(xy))] @ m.T
+    return kosmos[:, :2]
+
+
+@pytest.mark.parametrize(("morfi", "moires"), [("x", 180), ("y+", 270), ("y-", 90)])
+def test_kato_2d_axones_kai_arxi(tmp_path: Path, morfi: str, moires: int) -> None:
+    """Σ1: ο τελεστής 2D της κάτοψης (Axis1, Axis2, LocalOrigin) κρατά κάθε σημείο της στη θέση του στον κόσμο, στις
+    180°, 270° και 90°· άξονες ανάποδα ή αρχή λάθος θα έδιναν καθρεφτισμένη ή μετατοπισμένη κάτοψη."""
+    if morfi == "x":
+        ifc, onoma = _ergo(tmp_path, mesa_pros=-1, xeroulia=-1), "ΜΠΑΛΚΟΝΟΠΟΡΤΑ"
+    else:
+        ifc, onoma = _toixos_y(tmp_path, 1 if morfi == "y+" else -1), "ΠΟΡΤΑ"
+    _kato_2d(ifc, onoma)
+    prin = _kato_ston_kosmo(ifc, onoma)
+    g = _ana_onoma(efarmose(ifc, tmp_path / "n.ifc"))[onoma]
+    assert g["strofi"] is True and g["strofi_moires"] == moires
+    assert np.abs(_kato_ston_kosmo(tmp_path / "n.ifc", onoma) - prin).max() < 1e-9
+    # ο τελεστής 2D συμφωνεί με τον 3D του Body στο επίπεδο XY
+    f = ifcopenshell.open(str(tmp_path / "n.ifc"))
+    e = next(x for x in f.by_type("IfcProduct") if x.Name == onoma)
+    op = {r.RepresentationIdentifier: r.Items[0].MappingTarget for r in e.Representation.Representations}
+    for a in ("Axis1", "Axis2"):
+        assert list(getattr(op["FootPrint"], a).DirectionRatios) == list(getattr(op["Body"], a).DirectionRatios)[:2]
+    assert list(op["FootPrint"].LocalOrigin.Coordinates) == list(op["Body"].LocalOrigin.Coordinates)[:2]
+
+
+def _strepse_orofo(ifc: Path, moires: float) -> None:
+    """Όλο το μοντέλο στραμμένο `moires` γύρω από το Z (τοποθέτηση του ορόφου)· τα στοιχεία μένουν σχετικά ίδια."""
+    f = ifcopenshell.open(str(ifc))
+    orofos = f.by_type("IfcBuildingStorey")[0]
+    th = np.radians(moires)
+    pl = orofos.ObjectPlacement.RelativePlacement
+    pl.Axis = f.create_entity("IfcDirection", (0.0, 0.0, 1.0))
+    pl.RefDirection = f.create_entity("IfcDirection", (float(np.cos(th)), float(np.sin(th)), 0.0))
+    f.write(str(ifc))
+
+
+@pytest.mark.parametrize(("mesa", "moires"), [(1, 270), (-1, 90)])
+def test_loxos_toixos_30_moires(tmp_path: Path, mesa: int, moires: int) -> None:
+    """Σ2: μοντέλο στραμμένο 30° (λοξός τοίχος στον κόσμο, το +Y έχει και x και y συνιστώσα). Ίδια απόφαση με τον
+    ευθύ τοίχο: στροφή 90° / 270° ως τη φορά, φορά = κάθετη στον τοίχο προς το σαλόνι, τίποτα δεν κινείται."""
+    ifc = _toixos_y(tmp_path, mesa)
+    _strepse_orofo(ifc, 30.0)
+    _kato_2d(ifc, "ΠΟΡΤΑ")
+    prin = _kato_ston_kosmo(ifc, "ΠΟΡΤΑ")
+    y0 = _y(ifc, "ΠΟΡΤΑ")
+    assert abs(y0[0]) > 0.4 and abs(y0[1]) > 0.8  # λοξό +Y
+    ap = efarmose(ifc, tmp_path / "n.ifc")
+    g = _ana_onoma(ap)["ΠΟΡΤΑ"]
+    c, s = np.cos(np.pi / 6), np.sin(np.pi / 6)
+    assert g["katastasi"] == "grafike" and g["strofi"] is True and g["strofi_moires"] == moires
+    assert np.allclose(g["fora"], [mesa * c, mesa * s, 0.0], atol=1e-6) and "diafonia" not in g
+    assert g["leitourgia"] == ("SINGLE_SWING_RIGHT" if mesa > 0 else "SINGLE_SWING_LEFT")
+    assert np.allclose(_y(tmp_path / "n.ifc", "ΠΟΡΤΑ"), [mesa * c, mesa * s, 0.0])
+    _idio_ston_kosmo(ifc, tmp_path / "n.ifc")
+    assert np.abs(_kato_ston_kosmo(tmp_path / "n.ifc", "ΠΟΡΤΑ") - prin).max() < 1e-9
+
+
+@pytest.mark.parametrize("moires", [0, 90, 180, 270])
+def test_strofi_xoris_arnitiko_miden(moires: int) -> None:
+    """Ο πίνακας της στροφής δεν έχει −0.0 (θα γραφόταν «-0.» στο IFC και θα άλλαζε το sha256 χωρίς λόγο)."""
+    xy = np.array([[0.0, 1.96], [0.2, 2.88]])
+    t = _strofi(moires, xy)
+    assert not np.signbit(t[t == 0.0]).any()
+
+
+def test_exairesi_pou_agnoithike(tmp_path: Path) -> None:
+    """Εξαίρεση σε κούφωμα που σταματά πριν από αυτήν (χωρίς φύλλο) και εξαίρεση σε GlobalId που δεν είναι κούφωμα:
+    γράφονται στην αναφορά, όχι σιωπηλά."""
+    m = Mont()
+    m.stoixeio("IfcWall", "Τ", [(0, 0, 0, 0.2, 10, 3)])
+    m.stoixeio("IfcSpace", "ΣΑΛΟΝΙ", [(0.2, 0, 0, 5, 10, 0.01)])
+    d = m.stoixeio("IfcDoor", "ΠΟΡΤΑ_ΑΝΕΛΚΥΣΤΗΡΑ", [(0, 1.96, 0, 0.2, 2.0, 2.1), (0, 2.84, 0, 0.2, 2.88, 2.1)])
+    ifc = m.grapse(tmp_path / "m.ifc")
+    r = Rythmiseis(exaireseis=((d.GlobalId, "exo"), ("ΑΓΝΩΣΤΟ", "mesa")))
+    ap = efarmose(ifc, tmp_path / "n.ifc", r)
+    g = _ana_onoma(ap)["ΠΟΡΤΑ_ΑΝΕΛΚΥΣΤΗΡΑ"]
+    assert g["katastasi"] == "paraleipsi" and g["exairesi_agnoithike"] == "exo"
+    assert ap.anafora["exaireseis_xoris_koufoma"] == ["ΑΓΝΩΣΤΟ"]
+    assert ap.anafora["synopsi"]["exaireseis_agnoithikan"] == 2
+    # εξαίρεση που εφαρμόστηκε: κανένα σημάδι
+    ifc = _toixos_y(tmp_path, 1)
+    gid = ifcopenshell.open(str(ifc)).by_type("IfcDoor")[0].GlobalId
+    ap = efarmose(ifc, tmp_path / "n2.ifc", Rythmiseis(exaireseis=((gid, "exo"),)))
+    assert "exairesi_agnoithike" not in _ana_onoma(ap)["ΠΟΡΤΑ"] and ap.anafora["synopsi"]["exaireseis_agnoithikan"] == 0
+
+
 def test_rythmiseis_kai_exodos(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="fora_exoterikon"):
         Rythmiseis(fora_exoterikon="pantou").elegxos()
@@ -330,6 +465,7 @@ def test_entoli(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     assert main(["koufomata-fora", str(ifc), str(exodos), "--exairesi", "X=exo"]) == 0
     out = capsys.readouterr().out
     assert "στροφή 2" in out  # μπαλκονόπορτα + παράθυρο
+    assert "εξαιρέσεις που αγνοήθηκαν 1" in out  # το X δεν είναι κούφωμα
     an = json.loads(arxeio_anaforas(exodos).read_text(encoding="utf-8"))
     assert an["rythmiseis"]["exaireseis"] == {"X": "exo"}
     assert main(["koufomata-fora", str(ifc), str(exodos)]) == 2

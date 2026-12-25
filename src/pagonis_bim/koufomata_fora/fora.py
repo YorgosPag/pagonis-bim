@@ -483,6 +483,11 @@ def efarmose(eisodos: Path, exodos: Path, r: Rythmiseis | None = None, *, antika
 
     exodos.parent.mkdir(parents=True, exist_ok=True)
     f.write(str(exodos))
+    # εξαιρέσεις που δεν εφαρμόστηκαν: το κούφωμα σταμάτησε πριν από αυτές, ή το GlobalId δεν είναι κούφωμα του IFC
+    for gr in grammes:
+        if gr["gid"] in exaireseis and "pigi_foras" not in gr:
+            gr["exairesi_agnoithike"] = exaireseis[gr["gid"]]
+    xoris_koufoma = sorted(set(exaireseis) - {gr["gid"] for gr in grammes})
     plithos: dict[str, int] = {}
     for gr in grammes:
         plithos[gr["katastasi"]] = plithos.get(gr["katastasi"], 0) + 1
@@ -500,7 +505,9 @@ def efarmose(eisodos: Path, exodos: Path, r: Rythmiseis | None = None, *, antika
             "yparxei": plithos.get("yparxei", 0),
             "paraleipsi": plithos.get("paraleipsi", 0),
             "diafonies": sum(1 for x in grammes if "diafonia" in x),
+            "exaireseis_agnoithikan": sum(1 for x in grammes if "exairesi_agnoithike" in x) + len(xoris_koufoma),
         },
+        "exaireseis_xoris_koufoma": xoris_koufoma,
         "koufomata": grammes,
     }
     return Apotelesma(exodos, anafora)

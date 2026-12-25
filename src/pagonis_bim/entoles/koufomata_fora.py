@@ -60,6 +60,7 @@ def trexe(a: argparse.Namespace) -> int:
     print(
         f"{ap.arxeio.name}: κουφώματα {s['koufomata']} · γράφτηκαν {s['grafike']} (στροφή {s['strofi']},"
         f" με τρόπο λειτουργίας {s['me_leitourgia']}) · είχαν ήδη {s['yparxei']} · παράκαμψη {s['paraleipsi']}"
-        f" · διαφωνίες {s['diafonies']} · αναφορά {anafora.name}"
+        f" · διαφωνίες {s['diafonies']} · εξαιρέσεις που αγνοήθηκαν {s['exaireseis_agnoithikan']}"
+        f" · αναφορά {anafora.name}"
     )
     return 0

@@ -1,0 +1,124 @@
+"""ΠΡΟΣΒ-01 μέρος 1, `portes-dxf`: τόξα πορτών DXF ↔ IfcDoor (μόνο συνθετικά IFC / DXF στο tmp_path)."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from pathlib import Path
+
+import pytest
+from ezdxf.filemanagement import new as neo_dxf
+
+from pagonis_bim.cli import main
+from pagonis_bim.koufomata import portes_dxf as pd
+from test_koufomata_apografi import Mont
+
+PROTYPO = r"^F(\d+)\.dxf$"
+
+
+def _porta(m: Mont, onoma: str, x0: float, platos: float, tag: str) -> None:
+    """Μονόφυλλη πόρτα με μέρη: μεντεσέδες στο x0, χερούλι προς +y (ανοίγει προς ΣΑΛΟΝΙ)."""
+    d = m.stoixeio("IfcDoor", onoma, [], tag=tag)
+    x1 = x0 + platos
+    m.stoixeio("IfcMember", f"ΑΝΟΙΓΟΜΕΝΟ_ΦΥΛΛΟ_{tag}", [(x0, 0.05, 0, x1, 0.15, 2.1)], gonios=d)
+    m.stoixeio("IfcDiscreteAccessory", f"ΜΕΝΤΕΣΕΣ_ΕΠΑΝΩ_{tag}", [(x0, 0.15, 1.8, x0 + 0.03, 0.18, 1.9)], gonios=d)
+    m.stoixeio("IfcDiscreteAccessory", f"ΜΕΝΤΕΣΕΣ_ΚΑΤΩ_{tag}", [(x0, 0.15, 0.3, x0 + 0.03, 0.18, 0.4)], gonios=d)
+    m.stoixeio("IfcDiscreteAccessory", f"ΧΕΡΟΥΛΙ_{tag}", [(x1 - 0.1, 0.15, 1.0, x1 - 0.05, 0.2, 1.1)], gonios=d)
+
+
+def _ergo(tmp_path: Path) -> tuple[Path, Path, Path]:
+    m = Mont()
+    m.stoixeio("IfcWall", "ΤΟΙΧΟΣ", [(0, 0, 0, 17, 0.2, 3)])
+    m.stoixeio("IfcSpace", "ΣΑΛΟΝΙ", [(0, 0.2, 0, 17, 5, 0.01)])
+    m.stoixeio("IfcSpace", "ΕΞΩ", [(0, -5, 0, 17, 0, 0.01)])
+    _porta(m, "ΠΟΡΤΑ_ΣΩΣΤΗ", 1.0, 0.9, "Π1")
+    _porta(m, "ΠΟΡΤΑ_ΠΛΑΤΟΣ", 3.0, 0.9, "Π2")
+    _porta(m, "ΠΟΡΤΑ_ΧΩΡΙΣ_ΤΟΞΟ", 5.0, 0.9, "Π3")
+    _porta(m, "ΠΟΡΤΑ_ΜΕΤΑΤΟΠΙΣΜΕΝΗ", 10.0, 0.9, "Π4")
+    _porta(m, "ΠΟΡΤΑ_ΦΟΡΑ", 13.0, 0.9, "Π5")
+    m.stoixeio("IfcWindow", "ΠΑΡΑΘΥΡΟ", [(15.0, 0.05, 1.0, 16.0, 0.15, 2.2)], tag="Π6")
+    ifc = m.grapse(tmp_path / "m.ifc")
+
+    dx = tmp_path / "dxf"
+    dx.mkdir()
+    d = neo_dxf()
+    msp = d.modelspace()
+    msp.add_arc((1.0, 0.2), 0.9, 0, 90, dxfattribs={"layer": "A-DOOR"})  # σωστή
+    msp.add_arc((3.0, 0.2), 0.8, 0, 90, dxfattribs={"layer": "A-DOOR"})  # άλλο πλάτος
+    msp.add_arc((8.0, 0.2), 0.9, 0, 90, dxfattribs={"layer": "A-DOOR"})  # λείπει από το μοντέλο
+    msp.add_arc((11.3, 0.2), 0.9, 0, 90, dxfattribs={"layer": "A-DOOR"})  # 0,40 μ. έξω από την Π4
+    msp.add_arc((13.0, 0.0), 0.9, 270, 360, dxfattribs={"layer": "A-DOOR"})  # ανοίγει προς ΕΞΩ
+    msp.add_arc((15.0, 0.2), 0.5, 0, 90, dxfattribs={"layer": "A-GLAZ"})  # παράθυρο: αγνοείται
+    d.saveas(dx / "F1.dxf")
+    isxyon = tmp_path / "ISXYON.sha256"
+    isxyon.write_text(f"{hashlib.sha256((dx / 'F1.dxf').read_bytes()).hexdigest()}  F1.dxf\n", encoding="utf-8")
+    return ifc, dx, isxyon
+
+
+def _ana_eidos(sy: pd.Sygkrisi) -> dict[str, list[pd.Eyrima]]:
+    res: dict[str, list[pd.Eyrima]] = {}
+    for e in sy.eyrimata:
+        res.setdefault(e.eidos, []).append(e)
+    return res
+
+
+def test_ena_evrima_ana_eidos(tmp_path: Path) -> None:
+    ifc, dx, isxyon = _ergo(tmp_path)
+    sy = pd.sygkrine(ifc, dx, isxyon, protypo=PROTYPO)
+    e = _ana_eidos(sy)
+    assert sy.metrisi() == {
+        pd.E_LEIPEI: 1,
+        pd.E_PERISSEYEI: 1,
+        pd.E_ALLI_THESI: 1,
+        pd.E_PLATOS: 1,
+        pd.E_FORA: 1,
+        pd.E_AGNOSTI_FORA: 0,
+    }
+    assert e[pd.E_PERISSEYEI][0].tag == "Π3"
+    assert e[pd.E_PLATOS][0].tag == "Π2" and e[pd.E_PLATOS][0].platos_dxf == pytest.approx(0.8)
+    assert e[pd.E_ALLI_THESI][0].tag == "Π4" and e[pd.E_ALLI_THESI][0].apostasi == pytest.approx(0.4, abs=0.01)
+    assert e[pd.E_FORA][0].tag == "Π5" and "ΕΞΩ" in e[pd.E_FORA][0].fora_dxf
+    assert 7.9 < e[pd.E_LEIPEI][0].x < 8.9
+    assert all(x.tag != "Π1" for x in sy.eyrimata)  # η σωστή πόρτα δεν δίνει εύρημα
+    assert sy.portes == 5 and sy.toxa == 6
+    p = sy.pigies[0]
+    assert (p.orofos, p.arxeio, p.sha256) == ("01", "F1.dxf", hashlib.sha256((dx / "F1.dxf").read_bytes()).hexdigest())
+    assert p.imerominia.endswith("+00:00")
+
+
+def test_anoxes_einai_parametroi(tmp_path: Path) -> None:
+    ifc, dx, isxyon = _ergo(tmp_path)
+    # μεγαλύτερη ανοχή πλάτους: η Π2 περνά· μικρότερη ανοχή θέσης: η Π4 γίνεται «λείπει» + «περισσεύει»
+    sy = pd.sygkrine(ifc, dx, isxyon, protypo=PROTYPO, anoxes=pd.Anoxes(platos=0.15, thesi=0.2))
+    m = sy.metrisi()
+    assert (m[pd.E_PLATOS], m[pd.E_ALLI_THESI], m[pd.E_LEIPEI], m[pd.E_PERISSEYEI]) == (0, 0, 2, 2)
+
+
+def test_stasi_se_allo_sxedio(tmp_path: Path) -> None:
+    ifc, dx, isxyon = _ergo(tmp_path)
+    isxyon.write_text(f"{'0' * 64}  F1.dxf\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="άλλο αρχείο από το ισχύον"):
+        pd.sygkrine(ifc, dx, isxyon, protypo=PROTYPO)
+    isxyon.write_text(f"{'0' * 64}  F9.dxf\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="δεν είναι δηλωμένο") as e:
+        pd.sygkrine(ifc, dx, isxyon, protypo=PROTYPO)
+    assert "F9.dxf: δηλώνεται ως ισχύον αλλά δεν βρέθηκε" in str(e.value)
+    isxyon.write_text("όχι sha\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="γραμμή 1"):
+        pd.sygkrine(ifc, dx, isxyon, protypo=PROTYPO)
+
+
+def test_entoli(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    ifc, dx, isxyon = _ergo(tmp_path)
+    out = tmp_path / "out"
+    args = ["portes-dxf", str(ifc), str(dx), str(out), "--isxyon", str(isxyon), "--dxf-protypo", PROTYPO]
+    assert main(args) == 0
+    assert "λείπει 1" in capsys.readouterr().out
+    d = json.loads((out / pd.ARXEIO_JSON).read_text(encoding="utf-8"))
+    assert d["pigies_dxf"][0]["arxeio"] == "F1.dxf" and d["metrisi"][pd.E_PERISSEYEI] == 1
+    assert (out / pd.ARXEIO_CSV).read_bytes().startswith(b"\xef\xbb\xbf")
+    assert "F1.dxf" in (out / pd.ARXEIO_MD).read_text(encoding="utf-8")
+    assert main(args) == 2  # υπάρχει ήδη
+    isxyon.write_text(f"{'1' * 64}  F1.dxf\n", encoding="utf-8")
+    assert main([*args, "--force"]) == 2
+    assert "δεν είναι η ισχύουσα" in capsys.readouterr().err

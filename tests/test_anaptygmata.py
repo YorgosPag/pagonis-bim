@@ -141,6 +141,7 @@ def test_sxedia_me_diastaseis(ap: Any) -> None:
     keimena = {t.dxf.text for t in doc.modelspace().query("TEXT") if t.dxf.layer == "A-ANNO-DIMS"}
     assert {"230", "90", "80", "400", "210", "70"} <= keimena
     assert doc.modelspace().query('LWPOLYLINE[layer=="A-ANNO-DIMS"]')
+    assert not doc.modelspace().query('TEXT[layer=="A-ANNO-TTLB"]')  # τα αναπτύγματα δεν παίρνουν τον τίτλο της τομής
     svg_g = ap.sxedia["anaptygma_Saloni_G.svg"].decode("utf-8")
     assert 'data-layer="A-ANNO-EQPM"' in svg_g and "Outlet h=30" in svg_g
 

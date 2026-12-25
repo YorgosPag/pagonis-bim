@@ -298,7 +298,11 @@ def exagogi(
         exo = _exoplismos(f, rythmiseis, pl, vathos, dapedo)
         orismos = pl.orismos(f"{onoma}_{pl.kodikos}", vathos, klimaka, dapedo)
         tom = tome(
-            ifc, orismos, anatheorisi=anatheorisi, simeioseis=_simeioseis(pl, dapedo, orofi - dapedo, anoigmata, exo)
+            ifc,
+            orismos,
+            anatheorisi=anatheorisi,
+            simeioseis=_simeioseis(pl, dapedo, orofi - dapedo, anoigmata, exo),
+            plaisio=False,
         )
         basi = f"anaptygma_{onoma}_{pl.kodikos}"
         arxeia = {}

@@ -1,15 +1,17 @@
 """Η ταυτότητα ενός ευρήματος μελέτης (``evrimata``), μία για όλους: θέματα BCF και σύγκριση μελετών.
 
 Κλειδί = ``(elegxos, refs ταξινομημένα)``. Το κείμενο ``t`` δεν ανήκει στην ταυτότητα: άλλη διατύπωση είναι το ίδιο
-εύρημα. Ευρήματα με ίδιο κλειδί ξεχωρίζουν από τη θέση τους (``bbox``).
+εύρημα. Ευρήματα με ίδιο κλειδί ξεχωρίζουν από τη θέση τους: το κέντρο του ``bbox`` στρογγυλεμένο σε κάνναβο.
 """
 
 from __future__ import annotations
 
+import math
 from collections.abc import Mapping, Sequence
 from typing import Any
 
 Kleidi = tuple[str, tuple[str, ...]]
+Keli = tuple[int, int]
 
 
 def kleidi(e: Mapping[str, Any]) -> Kleidi:
@@ -17,17 +19,29 @@ def kleidi(e: Mapping[str, Any]) -> Kleidi:
     return str(e["elegxos"]), tuple(sorted(str(r) for r in e.get("refs") or []))
 
 
-def ayxontes(evrimata: Sequence[Mapping[str, Any]]) -> list[int]:
-    """Αύξων αριθμός (από 1) κάθε ευρήματος ανάμεσα σε όσα έχουν το ίδιο κλειδί, κατά ``bbox``.
+def kentro(bbox: Sequence[float]) -> tuple[float, float]:
+    x0, z0, x1, z1 = (float(v) for v in bbox)
+    return (x0 + x1) / 2, (z0 + z1) / 2
 
-    Η σειρά της λίστας μετρά μόνο όταν συμπίπτει και το ``bbox``. Εύρημα χωρίς ``bbox`` μπαίνει τελευταίο.
+
+def keli(bbox: Sequence[float] | None, vima: float) -> Keli | None:
+    """Το κελί του καννάβου (βήμα ``vima``) με το κέντρο του ``bbox``· ``None`` χωρίς ``bbox``.
+
+    Εξαρτάται μόνο από το ίδιο το εύρημα, ποτέ από τα υπόλοιπα της λίστας.
     """
-    omades: dict[Kleidi, list[int]] = {}
+    if vima <= 0:
+        raise ValueError(f"το βήμα του καννάβου πρέπει να είναι θετικό: {vima}")
+    if not bbox:
+        return None
+    x, z = kentro(bbox)
+    return math.floor(x / vima + 0.5), math.floor(z / vima + 0.5)
+
+
+def omades_theseis(evrimata: Sequence[Mapping[str, Any]], vima: float) -> dict[tuple[Kleidi, Keli | None], list[int]]:
+    """Θέσεις στη λίστα ανά (κλειδί, κελί). Ομάδα με > 1 = πανομοιότυπα που δεν ξεχωρίζουν· σειρά κατά ``bbox``."""
+    out: dict[tuple[Kleidi, Keli | None], list[int]] = {}
     for i, e in enumerate(evrimata):
-        omades.setdefault(kleidi(e), []).append(i)
-    out = [0] * len(evrimata)
-    for theseis in omades.values():
-        theseis.sort(key=lambda i: (not evrimata[i].get("bbox"), [float(v) for v in evrimata[i].get("bbox") or []]))
-        for n, i in enumerate(theseis, 1):
-            out[i] = n
+        out.setdefault((kleidi(e), keli(e.get("bbox"), vima)), []).append(i)
+    for theseis in out.values():
+        theseis.sort(key=lambda i: [float(v) for v in evrimata[i].get("bbox") or []])
     return out

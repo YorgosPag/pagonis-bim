@@ -15,7 +15,7 @@
  ],
  "properties": {
   "ekdosi_sxhmatos": {
-   "const": 1
+   "const": 2
   },
   "prosarmogeas": {
    "type": "string"
@@ -81,6 +81,7 @@
     "apaitisi",
     "pigi_apaitisis",
     "syntelestis_syntirisis",
+    "empodia",
     "methodos"
    ],
    "properties": {
@@ -115,6 +116,13 @@
      "exclusiveMinimum": 0,
      "maximum": 1
     },
+    "empodia": {
+     "type": "array",
+     "uniqueItems": true,
+     "items": {
+      "type": "string"
+     }
+    },
     "methodos": {
      "type": "string"
     }
@@ -134,6 +142,8 @@
      "onoma",
      "orofos",
      "simeia",
+     "simeia_kato_apo_stereo",
+     "simeia_me_skia",
      "vima_m",
      "em_lx",
      "emin_lx",
@@ -160,6 +170,14 @@
      "simeia": {
       "type": "integer",
       "minimum": 1
+     },
+     "simeia_kato_apo_stereo": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "simeia_me_skia": {
+      "type": "integer",
+      "minimum": 0
      },
      "vima_m": {
       "type": "number"

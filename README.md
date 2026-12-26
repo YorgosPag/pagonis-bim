@@ -515,7 +515,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\antigrafo_bim.ps1
 
 `python -m pagonis_bim symfiliosi <φάκελος DXF> <μοντέλο.ifc> <μητρώο.json> <έξοδος>` → συμφιλίωση κατόψεων DWG (DXF) με το IFC: νέο μητρώο διαφορών με καταστάσεις, αναφορά πριν / μετά (md + json) και PNG επικάλυψης ανά όροφο· οι είσοδοι δεν αλλάζουν. Περιγραφή: `docs/entoles/symfiliosi.md`.
 
-`python -m pagonis_bim katopseis-dxf <μοντέλο.ifc> <φάκελος εξόδου> [--png]` → μία κάτοψη DXF ανά όροφο από το IFC (τομή στο ύψος κάτοψης, πόρτες / παράθυρα με σύμβολα, στρώσεις των προκαταρκτικών κατόψεων, ώστε να τις διαβάζουν ο ΝΟΚ και η `symfiliosi`) + `katopseis.json`· το IFC δεν αλλάζει. Περιγραφή: `docs/entoles/katopseis-dxf.md`.
+`python -m pagonis_bim katopseis-dxf <μοντέλο.ifc> <φάκελος εξόδου> [--png] [--apothiki <αρχείο.sqlite>] [--orofos 05 …]` → μία κάτοψη DXF ανά όροφο από το IFC (τομή στο ύψος κάτοψης, πόρτες / παράθυρα με σύμβολα, στρώσεις των προκαταρκτικών κατόψεων, ώστε να τις διαβάζουν ο ΝΟΚ και η `symfiliosi`) + `katopseis.json`· το IFC δεν αλλάζει. Περιγραφή: `docs/entoles/katopseis-dxf.md`.
 
 `python -m pagonis_bim fyllo-katopsis <μοντέλο.ifc> <φάκελος εξόδου> --orofos <όνομα> [--klimaka 100] [--xarti auto] [--prosanatolismos auto]` → φύλλο σχεδίου κάτοψης SVG σε κλίμακα κατά ISO 128 / 216 / 5457 / 7200 (πάχη γραμμών, πλαίσιο, πινακίδα, γραφική κλίμακα) + `fyllo.json`· το IFC δεν αλλάζει. Περιγραφή: `docs/entoles/fyllo-katopsis.md`.
 

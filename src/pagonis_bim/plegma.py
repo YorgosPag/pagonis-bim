@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import os
+from collections.abc import Iterator
 from typing import Any
 
 import ifcopenshell
@@ -18,6 +19,35 @@ import numpy as np
 from numpy.typing import NDArray
 
 Trigono = tuple[tuple[float, float, float], tuple[float, float, float], tuple[float, float, float]]
+
+
+def rythmiseis(*, xoris_anoigmata: bool = False) -> Any:
+    """Οι ρυθμίσεις του τριγωνιστή (μπαίνουν και στο κλειδί του `plegma_apothiki`)."""
+    ry = ifcopenshell.geom.settings()
+    ry.set("use-world-coords", True)
+    if xoris_anoigmata:
+        ry.set("disable-opening-subtractions", True)
+    return ry
+
+
+def roi_plegmaton(
+    f: Any, stoixeia: list[Any], *, nimata: int | None = None, xoris_anoigmata: bool = False
+) -> Iterator[tuple[int, NDArray[np.float64], NDArray[np.int64]]]:
+    """(step id, κορυφές, τρίγωνα) ένα ένα, όπως βγαίνουν από τον iterator, και όσα δεν έχουν τρίγωνα."""
+    lista = [e for e in stoixeia if getattr(e, "Representation", None) is not None]
+    if not lista:
+        return
+    ry = rythmiseis(xoris_anoigmata=xoris_anoigmata)
+    it = ifcopenshell.geom.iterator(ry, f, nimata or max(1, os.cpu_count() or 1), include=lista)
+    if it.initialize():
+        while True:
+            forma = it.get()
+            g = forma.geometry
+            v = np.asarray(g.verts, dtype=np.float64).reshape(-1, 3)
+            t = np.asarray(g.faces, dtype=np.int64).reshape(-1, 3)
+            yield int(forma.id), v, t
+            if not it.next():
+                break
 
 
 def plegmata(
@@ -30,26 +60,8 @@ def plegmata(
 ) -> dict[int, tuple[NDArray[np.float64], NDArray[np.int64]]]:
     """(κορυφές N × 3, τρίγωνα M × 3) ανά step id. `nimata`: προεπιλογή όλοι οι πυρήνες. Πλέγματα χωρίς τρίγωνα
     μόνο με `kai_kena`. `xoris_anoigmata`: χωρίς αφαίρεση των ανοιγμάτων (``disable-opening-subtractions``)."""
-    lista = [e for e in stoixeia if getattr(e, "Representation", None) is not None]
-    ap: dict[int, tuple[NDArray[np.float64], NDArray[np.int64]]] = {}
-    if not lista:
-        return ap
-    ry = ifcopenshell.geom.settings()
-    ry.set("use-world-coords", True)
-    if xoris_anoigmata:
-        ry.set("disable-opening-subtractions", True)
-    it = ifcopenshell.geom.iterator(ry, f, nimata or max(1, os.cpu_count() or 1), include=lista)
-    if it.initialize():
-        while True:
-            forma = it.get()
-            g = forma.geometry
-            v = np.asarray(g.verts, dtype=np.float64).reshape(-1, 3)
-            t = np.asarray(g.faces, dtype=np.int64).reshape(-1, 3)
-            if len(t) or kai_kena:
-                ap[forma.id] = (v, t)
-            if not it.next():
-                break
-    return ap
+    roi = roi_plegmaton(f, stoixeia, nimata=nimata, xoris_anoigmata=xoris_anoigmata)
+    return {i: (v, t) for i, v, t in roi if len(t) or kai_kena}
 
 
 def trigona(f: Any, stoixeia: list[Any]) -> dict[int, list[Trigono]]:

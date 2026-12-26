@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from ..plegma_apothiki import Metrisi
 from ..symfiliosi import dxf as dxf_anagnosi
 from ..symfiliosi import eikona
 from ..symfiliosi.geometria import enosi
@@ -28,6 +29,7 @@ EKDOSI = 1
 class Apotelesma:
     anafora: dict[str, Any]
     arxeia: list[Path]
+    apothiki: Metrisi | None = None
 
 
 # Μεταγραφή ελληνικών σε λατινικά για ονόματα αρχείων (απλοποιημένο ΕΛΟΤ 743· πρότυπο επί πληρωμής, μόνο
@@ -102,6 +104,24 @@ def _sha256(p: Path) -> str:
     return hashlib.sha256(p.read_bytes()).hexdigest()
 
 
+def epilexe_orofous(orofoi: list[Orofos], zitoumenoi: tuple[str, ...]) -> list[int]:
+    """Θέσεις των ορόφων που ζητήθηκαν (όνομα όπως στο IFC· για αριθμούς «05» = «5»), κατά στάθμη, χωρίς διπλούς."""
+
+    def arithmos(s: str) -> str:
+        return str(int(s)) if re.fullmatch(r"\d+", s) else s
+
+    onomata = [o.onoma.strip() for o in orofoi]
+    ap: set[int] = set()
+    for z in (x.strip() for x in zitoumenoi):
+        theseis = [i for i, n in enumerate(onomata) if n == z] or [
+            i for i, n in enumerate(onomata) if arithmos(n) == arithmos(z)
+        ]
+        if not theseis:
+            raise ValueError(f"δεν υπάρχει όροφος {z!r} στο IFC (υπάρχουν: {', '.join(onomata)})")
+        ap.update(theseis)
+    return sorted(ap)
+
+
 def eikona_dxf(arxeio_dxf: Path, arxeio_png: Path) -> None:
     """PNG προεπισκόπησης από το DXF που γράφτηκε (τομές γκρι / κόκκινες, γραμμές ανά στρώση)."""
     k = dxf_anagnosi.diavase(arxeio_dxf)
@@ -132,23 +152,35 @@ def exagage(
     force: bool = False,
     montelo: Montelo | None = None,
     meri_skalas: tuple[str, ...] = sxedio.ANTIKEIMENA_MERON_SKALAS,
+    apothiki: Path | None = None,
+    orofoi: tuple[str, ...] = (),
 ) -> Apotelesma:
-    """Ένα DXF ανά όροφο στο `fakelos` + `katopseis.json` (+ PNG). Υπάρχοντα αρχεία μόνο με `force`."""
+    """Ένα DXF ανά όροφο στο `fakelos` + `katopseis.json` (+ PNG). Υπάρχοντα αρχεία μόνο με `force`.
+
+    `apothiki`: αρχείο με έτοιμα πλέγματα (ΚΑΤΟΨ-ΑΠΟΘ-01)· αλλάζει μόνο ο χρόνος, ποτέ το αποτέλεσμα. `orofoi`: μόνο
+    αυτοί οι όροφοι (κενό = όλοι)· κάθε DXF βγαίνει ίδιο με της πλήρους εξαγωγής."""
     ifc, fakelos = Path(ifc), Path(fakelos)
     if not ypsi or any(y <= 0 for y in ypsi):
         raise ValueError("τα ύψη τομής πρέπει να είναι θετικά (μέτρα από τη στάθμη του ορόφου)")
-    m = montelo if montelo is not None else diavase(ifc, nimata=nimata)
+    m = (
+        montelo
+        if montelo is not None
+        else diavase(ifc, nimata=nimata, apothiki=apothiki, elegxos_orofon=lambda o: epilexe_orofous(o, orofoi))
+    )
     if not m.orofoi:
         raise ValueError("το IFC δεν έχει ορόφους (IfcBuildingStorey)")
     onomata = [onoma_arxeiou(o, ifc) for o in m.orofoi]
     if len(set(onomata)) != len(onomata):
         raise ValueError(f"δύο όροφοι δίνουν το ίδιο όνομα αρχείου: {', '.join(sorted(onomata))}")
-    exodoi = [fakelos / n for n in onomata] + [fakelos / ARXEIO_ANAFORAS]
+    theseis = epilexe_orofous(m.orofoi, orofoi) if orofoi else list(range(len(m.orofoi)))
+    exodoi = [fakelos / onomata[i] for i in theseis] + [fakelos / ARXEIO_ANAFORAS]
     if png:
-        exodoi += [fakelos / (Path(n).stem + ".png") for n in onomata]
+        exodoi += [fakelos / (Path(onomata[i]).stem + ".png") for i in theseis]
     for p in exodoi:
         if p.exists() and p.resolve() == ifc.resolve():
             raise ValueError(f"η έξοδος θα έγραφε πάνω στην είσοδο: {p}")
+        if apothiki is not None and p.resolve() == Path(apothiki).resolve():
+            raise ValueError(f"η έξοδος θα έγραφε πάνω στην αποθήκη: {p}")
     ypar = [p for p in exodoi if p.exists()]
     if ypar and not force:
         raise ValueError(f"υπάρχει ήδη: {ypar[0]} (χρειάζεται --force)")
@@ -156,7 +188,8 @@ def exagage(
 
     arxeia: list[Path] = []
     orofoi_anaf: list[dict[str, Any]] = []
-    for i, (o, onoma) in enumerate(zip(m.orofoi, onomata, strict=True)):
+    for i in theseis:
+        o, onoma = m.orofoi[i], onomata[i]
         k = sxedio.katopsi(m, i, ypsi, meri_skalas)
         p = fakelos / onoma
         ypsi_txt = " / ".join(f"+{y:.2f}".replace(".", ",") for y in ypsi)
@@ -201,7 +234,15 @@ def exagage(
         "den_sxediastikan": dict(sorted(paraleipsi.items())),
         "xoris_geometria": m.xoris_geometria,
     }
+    if orofoi:
+        ektos = [i for i in range(len(m.orofoi)) if i not in theseis]
+        anafora["epilogi_orofon"] = {
+            "grafikan": [m.orofoi[i].onoma for i in theseis],
+            "den_grafikan": [m.orofoi[i].onoma for i in ektos],
+            # DXF άλλων ορόφων που ήταν ήδη στον φάκελο: μπορεί να είναι από άλλη αναθεώρηση
+            "proyparxoun_dxf": [onomata[i] for i in ektos if (fakelos / onomata[i]).exists()],
+        }
     q = fakelos / ARXEIO_ANAFORAS
     q.write_text(json.dumps(anafora, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     arxeia.append(q)
-    return Apotelesma(anafora, arxeia)
+    return Apotelesma(anafora, arxeia, m.apothiki)

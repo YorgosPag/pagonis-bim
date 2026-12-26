@@ -12,8 +12,9 @@
 from __future__ import annotations
 
 import math
-from collections.abc import Iterable, Iterator, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass, field
+from functools import partial
 from typing import Any
 
 from shapely.geometry import LineString, Point, Polygon
@@ -66,21 +67,86 @@ def _orth(t: Toixos, s0: float, s1: float, d0: float, d1: float) -> Polygon:
     return Polygon([(ax + ux * s + nx * d, ay + uy * s + ny * d) for s, d in ((s0, d0), (s1, d0), (s1, d1), (s0, d1))])
 
 
-def _toixoi(q: Polygon, elaxisto: float) -> list[Toixos]:
+Akmh = tuple[tuple[float, ...], tuple[float, ...]]
+
+
+def _toixoi(q: Polygon, elaxisto: float, skali: float = 0.0) -> list[Toixos]:
+    """Οι τοίχοι του χώρου, ο μακρύτερος πρώτος.
+
+    Διαδοχικές ομόρροπες πλευρές με σκαλί έως ``skali`` (#549: κολόνα ή σοβάς που προεξέχει ελάχιστα) λογίζονται
+    ένας τοίχος, στη γραμμή της πλευράς που προεξέχει προς τα μέσα: κανένα έπιπλο δεν μπαίνει μέσα σε τοίχο.
+    """
     c = list(q.exterior.coords)[:-1]
-    ap = []
-    for i, a in enumerate(c):
-        b = c[(i + 1) % len(c)]
+    akmes = [(c[i], c[(i + 1) % len(c)]) for i in range(len(c))]
+    akmes = [(a, b) for a, b in akmes if math.dist(a, b) > 1e-9]
+    arxh = _arxh(q, akmes, skali)
+    ap: list[tuple[int, Toixos]] = []
+    k = 0
+    while k < len(akmes):
+        i = (arxh + k) % len(akmes)
+        a, b = akmes[i]
         mhkos = math.dist(a, b)
-        if mhkos < elaxisto:
+        u, n = _aksones(q, a, b)
+        simeia = [a, b]
+        vimata = 1
+        while (epomenh := _akolouthei(akmes, i, vimata, u, n, simeia, skali)) is not None:
+            vimata, b = epomenh
+            simeia += [akmes[(i + vimata - 1) % len(akmes)][0], b]
+        if len(simeia) > 2:
+            exw = max((p[0] - a[0]) * n[0] + (p[1] - a[1]) * n[1] for p in simeia)
+            mhkos = (b[0] - a[0]) * u[0] + (b[1] - a[1]) * u[1]
+            a = (a[0] + n[0] * exw, a[1] + n[1] * exw)
+        if mhkos >= elaxisto:
+            ap.append((i, Toixos((a[0], a[1]), u, n, mhkos)))
+        k += vimata
+    return [t for _, t in sorted(ap, key=lambda it: (-it[1].mhkos, it[0]))]
+
+
+def _aksones(q: Polygon, a: tuple[float, ...], b: tuple[float, ...]) -> tuple[Simeio, Simeio]:
+    """Μοναδιαίο κατά μήκος της πλευράς και μοναδιαίο προς το εσωτερικό του χώρου."""
+    mhkos = math.dist(a, b)
+    u = ((b[0] - a[0]) / mhkos, (b[1] - a[1]) / mhkos)
+    n = (-u[1], u[0])
+    mesi = ((a[0] + b[0]) / 2 + n[0] * 0.5, (a[1] + b[1]) / 2 + n[1] * 0.5)
+    return u, n if q.contains(Point(mesi)) else (u[1], -u[0])
+
+
+def _arxh(q: Polygon, akmes: list[Akmh], skali: float) -> int:
+    """Πρώτη πλευρά που δεν συνεχίζει προηγούμενη: τοίχος δεν κόβεται στην αρχή του δακτυλίου."""
+    synexeies: set[int] = set()
+    for i, (a, b) in enumerate(akmes):
+        u, n = _aksones(q, a, b)
+        epomenh = _akolouthei(akmes, i, 1, u, n, [a, b], skali)
+        if epomenh is not None:
+            synexeies.update((i + j) % len(akmes) for j in range(1, epomenh[0]))
+    return next((i for i in range(len(akmes)) if i not in synexeies), 0)
+
+
+def _akolouthei(
+    akmes: list[Akmh],
+    i: int,
+    vimata: int,
+    u: Simeio,
+    n: Simeio,
+    simeia: list[tuple[float, ...]],
+    skali: float,
+) -> tuple[int, tuple[float, ...]] | None:
+    """Η επόμενη πλευρά του ίδιου τοίχου (μετά από το πολύ ένα κοντό σκαλί), ως (πλευρές ως εδώ, τέλος της)."""
+    a0 = simeia[0]
+    for alma in (0, 1):
+        m = vimata + alma
+        if m >= len(akmes):
+            return None
+        if alma and math.dist(*akmes[(i + vimata) % len(akmes)]) > skali + 1e-9:
+            return None
+        a, b = akmes[(i + m) % len(akmes)]
+        mhkos = math.dist(a, b)
+        if ((b[0] - a[0]) * u[0] + (b[1] - a[1]) * u[1]) / mhkos < 0.999:
             continue
-        u = ((b[0] - a[0]) / mhkos, (b[1] - a[1]) / mhkos)
-        n = (-u[1], u[0])
-        mesi = ((a[0] + b[0]) / 2 + n[0] * 0.5, (a[1] + b[1]) / 2 + n[1] * 0.5)
-        if not q.contains(Point(mesi)):
-            n = (u[1], -u[0])
-        ap.append(Toixos((a[0], a[1]), u, n, mhkos))
-    return sorted(ap, key=lambda t: -t.mhkos)
+        apo = [(p[0] - a0[0]) * n[0] + (p[1] - a0[1]) * n[1] for p in [*simeia, a, b]]
+        if max(apo) - min(apo) <= skali + 1e-9:
+            return m + 1, b
+    return None
 
 
 def _ypsos(r: Mapping[str, Any], proepilogi: float) -> float:
@@ -115,7 +181,10 @@ class Topothetis:
     # ---------------------------------------------------------------- χώρος
     def xoros(self, r: Mapping[str, Any], anoigmata: list[Mapping[str, Any]]) -> Xoros:
         q = Polygon([tuple(p) for p in r["p"]]).buffer(0)
-        toixoi = _toixoi(q, self.cm(self.t("topothetisi", "elaxisto_mhkos_toixou_cm")))
+        elax, skali = (
+            self.cm(self.t("topothetisi", k)) for k in ("elaxisto_mhkos_toixou_cm", "anoxi_skaliou_toixou_cm")
+        )
+        toixoi = _toixoi(q, elax, skali)
         portes, parathyra, plaisia = [], [], []
         lim = self.cm(self.t("genika", "apostasi_apo_plaisio_portas_cm"))
         lim_syr = self.cm(self.t("genika", "apostasi_apo_syromenh_mpalkonoporta_cm"))
@@ -519,12 +588,11 @@ class Topothetis:
 
         def dokimi(plevres: int, me_ntoulapa: bool) -> str | None:
             for n in onomata:
-                s = self._katastasi(x)
-                if self.krevati(x, ana[n], kom, plevres, podia) and (
-                    not me_ntoulapa or ntoul is None or self.ntoulapa(x, ana[ntoul], mono_me_apostasi=True)
-                ):
+                kai = None
+                if me_ntoulapa and ntoul is not None:
+                    kai = partial(self.ntoulapa, x, ana[ntoul], mono_me_apostasi=True)
+                if self.krevati(x, ana[n], kom, plevres, podia, kai):
                     return n
-                self._epanafora(x, s)
             return None
 
         n = dokimi(plevres, True)
@@ -561,8 +629,14 @@ class Topothetis:
         komodino: Mapping[str, Any] | None,
         plevres: int = 2,
         podia: bool = True,
+        kai: Callable[[], bool] | None = None,
     ) -> bool:
-        """Κεφάλι στον τοίχο· ζώνες σε ``plevres`` πλάγια (2 ή 1) και στα πόδια· κομοδίνα στις πλευρές με ζώνη."""
+        """Κεφάλι στον τοίχο· ζώνες σε ``plevres`` πλάγια (2 ή 1) και στα πόδια· κομοδίνα στις πλευρές με ζώνη.
+
+        Με ``kai`` (π.χ. η ντουλάπα) η θέση κρατιέται μόνο αν πετύχει και αυτό· αλλιώς δοκιμάζεται η επόμενη,
+        με την ίδια πάντα σειρά και το πολύ ``megistes_theseis_krevatiou`` θέσεις.
+        """
+        apomenoun = int(self.t("topothetisi", "megistes_theseis_krevatiou"))
         w, d = self.cm(e["platos"]), self.cm(e["vathos"])
         zp, zpod = self.cm(e["zwnes"]["plai"]), self.cm(e["zwnes"]["podia"])
         kd = self.cm(komodino["vathos"]) if komodino else 0.0
@@ -588,6 +662,7 @@ class Topothetis:
                 zwnes = [g for _, g in plagies] + ([zpo] if zpo is not None else [])
                 if not self._xwraei(x, [k, *kom], zwnes, False):
                     continue
+                prin = self._katastasi(x)
                 self._epiplo(x, str(e["n"]), k, [float(v) for v in e["y"]])
                 x.krevatia.append(k)
                 for i, g in enumerate(kom):
@@ -597,7 +672,12 @@ class Topothetis:
                     self._zwnh(x, f"ΖΩΝΗ_ΚΡΕΒΑΤΙΟΥ_{pl} {e['zwnes']['plai']}", g)
                 if zpo is not None:
                     self._zwnh(x, f"ΖΩΝΗ_ΠΟΔΙΩΝ {e['zwnes']['podia']}", zpo)
-                return True
+                if kai is None or kai():
+                    return True
+                self._epanafora(x, prin)
+                apomenoun -= 1
+                if apomenoun <= 0:
+                    return False
         return False
 
     def ntoulapa(self, x: Xoros, e: Mapping[str, Any], mono_me_apostasi: bool = False) -> bool:

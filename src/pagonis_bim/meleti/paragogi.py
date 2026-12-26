@@ -5,7 +5,7 @@
 A-DI-2.03.json). Χωρίς έπιπλα και Η/Μ: οι πίνακές τους μένουν κενοί, με σημείωση «χωρίς επίπλωση ακόμη».
 Δεν επινοείται τίποτα: ό,τι δεν υπάρχει στο IFC καταγράφεται ανά ακίνητο στο `elleipsi`.
 
-Από το IFC, ανά ακίνητο (IfcSpace χωρίς ObjectType) και τον όροφο του (κατώτερου) επιπέδου του:
+Από το IFC, ανά ακίνητο (IfcSpace χωρίς ObjectType) και ανά όροφό του (μεζονέτα: μία μελέτη ανά επίπεδο, ``epipeda``):
 
 - **rooms**: τα IfcSpace «ΔΩΜΑΤΙΟ» με τον ίδιο `Κωδικός_ακινήτου` (αποτύπωμα, NetFloorArea, Height, Category).
 - **walls / walls3d**: τομή τοίχων / κολονών στο ύψος τομής, κομμένη στο ακίνητο (+ περιθώριο). Υλικό σελίδας από
@@ -48,6 +48,7 @@ from ..symfiliosi.geometria import Plegma, apotyposa, enosi, kommatia, orthogoni
 from . import dokos_toixos as dkt
 from . import themata as thm
 from .elegxoi import Evrima
+from .epipeda import Epipedo, enose
 from .prothema import typos_onomatos
 from .xwroi import Xwroi, polygono
 
@@ -617,6 +618,15 @@ class Meleti:
     dedomena: dict[str, Any]
     elleipsi: list[str]
     leipoun_id: list[str]
+    orofos: str = ""
+    z: float = 0.0  # στάθμη του ορόφου στο IFC
+    pano: list[Meleti] = field(
+        default_factory=list
+    )  # τα επόμενα επίπεδα (μεζονέτα), από κάτω προς τα πάνω
+
+    @property
+    def epipeda(self) -> list[Meleti]:
+        return [self, *self.pano]
 
 
 def _orofos_info(orofoi: list[Orofos], onoma: str | None, ypsos_default: float) -> tuple[float, float]:
@@ -627,13 +637,16 @@ def _orofos_info(orofoi: list[Orofos], onoma: str | None, ypsos_default: float) 
     raise ValueError(f"ο όροφος {onoma} δεν υπάρχει στο IFC")
 
 
-def _onoma_orofou(onoma: str, z: float) -> str:
+def _lektiko_orofou(onoma: str) -> str:
     try:
         n = int(onoma)
     except ValueError:
-        return f"{onoma} · στάθμη IFC {z:+.2f}".replace(".", ",")
-    lex = "Ισόγειο" if n == 0 else f"{n}ος"
-    return f"{lex} · στάθμη IFC {z:+.2f}".replace(".", ",")
+        return onoma
+    return "Ισόγειο" if n == 0 else f"{n}ος"
+
+
+def _onoma_orofou(onoma: str, z: float) -> str:
+    return f"{_lektiko_orofou(onoma)} · στάθμη IFC {z:+.2f}".replace(".", ",")
 
 
 def _syntomo(longname: str | None, kodikos: str) -> str:
@@ -982,23 +995,31 @@ def zwnes_epiplon_ifc(d: dict[str, Any], kanones: Mapping[str, Any], ana_metro: 
     return ap
 
 
-def _thesi_akinitou(m: Montelo, kodikos: str, par: Mapping[str, Any]) -> tuple[list[Xoros], Any, float, float, Any]:
-    """Επίπεδα του ακινήτου (κατά z), ο όροφος της σελίδας (το κατώτερο), z δαπέδου / επόμενου, περίγραμμα."""
-    epipeda = sorted(
-        (a for a in m.akinita if a.kodikos == kodikos),
-        key=lambda a: _orofos_info(m.orofoi, a.orofos, par["ypsos_orofou_m"])[0],
-    )
-    if not epipeda:
+def orofoi_akinitou(m: Montelo, kodikos: str, par: Mapping[str, Any]) -> list[str]:
+    """Οι όροφοι του ακινήτου (IfcBuildingStorey), από κάτω προς τα πάνω· μεζονέτα: δύο ή περισσότεροι."""
+    orofoi = {str(a.orofos) for a in m.akinita if a.kodikos == kodikos}
+    if not orofoi:
         raise ValueError(f"το ακίνητο {kodikos} δεν υπάρχει στο IFC")
-    orofos = epipeda[0].orofos
+    return sorted(orofoi, key=lambda o: _orofos_info(m.orofoi, o, par["ypsos_orofou_m"])[0])
+
+
+def _thesi_akinitou(
+    m: Montelo, kodikos: str, par: Mapping[str, Any], orofos: str | None = None
+) -> tuple[list[Xoros], str, float, float, Any]:
+    """Οι χώροι του ακινήτου στον ``orofos`` (χωρίς όρισμα: στο κατώτερο επίπεδο), z δαπέδου / επόμενου, περίγραμμα."""
+    orofoi = orofoi_akinitou(m, kodikos, par)
+    if orofos is None:
+        orofos = orofoi[0]
+    elif orofos not in orofoi:
+        raise ValueError(f"το ακίνητο {kodikos} δεν έχει επίπεδο στον όροφο {orofos}")
+    xoroi = [a for a in m.akinita if a.kodikos == kodikos and str(a.orofos) == orofos]
     z, z_epomenou = _orofos_info(m.orofoi, orofos, par["ypsos_orofou_m"])
-    kato = enosi([a.kato for a in epipeda if a.orofos == orofos])
-    return epipeda, orofos, z, z_epomenou, kato
+    return xoroi, orofos, z, z_epomenou, enosi([a.kato for a in xoroi])
 
 
-def evrimata_dokou_toixou(m: Montelo, kodikos: str, par: Mapping[str, Any]) -> list[Evrima]:
+def evrimata_dokou_toixou(m: Montelo, kodikos: str, par: Mapping[str, Any], orofos: str | None = None) -> list[Evrima]:
     """Κενά και σχισμές ανάμεσα σε έκκεντρη δοκό και τοίχο στον όροφο της σελίδας (``dokos_toixos``)."""
-    _, _, z, z_epomenou, kato = _thesi_akinitou(m, kodikos, par)
+    _, _, z, z_epomenou, kato = _thesi_akinitou(m, kodikos, par, orofos)
     h = z + par["ypsos_tomis_m"]
     ektos = [*par["onomata"]["dokoi_ektos"], *par["onomata"]["dokides"]]
     dokoi = [t for t in m.dokoi if h < t.zmin < z_epomenou and not _exei(str(t.e.Name or ""), ektos)]
@@ -1024,13 +1045,13 @@ def themata_apo_bcf(
     anoixta = thm.anoixta(ola, par["bcf_katastaseis_anoixtes"])
     akinita = []
     for ml in meletes:
-        _, _, z, z_epomenou, kato = _thesi_akinitou(m, ml.kodikos, par)
-        akinita.append(thm.Akinito(ml.kodikos, kato, z, z_epomenou))
+        _, _, z, z_epomenou, kato = _thesi_akinitou(m, ml.kodikos, par, ml.orofos)
+        akinita.append(thm.Akinito(ml.dedomena["arithmos"], kato, z, z_epomenou))  # ένα κλειδί ανά επίπεδο
     top = thm.topothetise(anoixta, m.f, akinita, Plaisio(par["plaisio"]), nimata=nimata)
     for ml in meletes:
         d = ml.dedomena
-        d["themata"] = top.themata.get(ml.kodikos, [])
-        prosoxes = top.prosoxes.get(ml.kodikos, [])
+        d["themata"] = top.themata.get(d["arithmos"], [])
+        prosoxes = top.prosoxes.get(d["arithmos"], [])
         d["res"].extend(["ΠΡΟΣΟΧΗ", t] for t in prosoxes)
         d["summary"]["PROSOXH"] = int(d["summary"].get("PROSOXH", 0)) + len(prosoxes)
     return {
@@ -1052,8 +1073,9 @@ def meleti_akinitou(
     protypo: Mapping[str, Any] | None = None,
     pigi: Mapping[str, str] | None = None,
     hmeromhnia: str = "",
+    orofos: str | None = None,
 ) -> Meleti:
-    """Το JSON της σελίδας για ένα ακίνητο (το κατώτερο επίπεδό του)."""
+    """Το JSON της σελίδας για ένα επίπεδο του ακινήτου· χωρίς ``orofos`` το κατώτερο (``meleti_epipedon``: όλα)."""
     pl = Plaisio(par["plaisio"])
     por = par["portes"]
     on = par["onomata"]
@@ -1061,16 +1083,19 @@ def meleti_akinitou(
     pr = elegxos_protypou(protypo)
     elleipsi: list[str] = []
 
-    epipeda, orofos, z, z_epomenou, kato = _thesi_akinitou(m, kodikos, par)
-    if len({a.orofos for a in epipeda}) > 1:
-        alloi = sorted({str(a.orofos) for a in epipeda if a.orofos != orofos})
-        elleipsi.append(f"επίπεδο σε όροφο {', '.join(alloi)}: δεν σχεδιάζεται ακόμη (η σελίδα δείχνει έναν όροφο)")
+    xoroi, orofos, z, z_epomenou, kato = _thesi_akinitou(m, kodikos, par, orofos)
+    orofoi = orofoi_akinitou(m, kodikos, par)
+    arithmos = f"{kodikos}-ΚΜ-{orofoi.index(orofos) + 1:02d}"  # ένα σχέδιο ανά επίπεδο
     zona = kato.buffer(par["perithorio_akinitou_m"], join_style=2)
     h = z + par["ypsos_tomis_m"]
 
     # ---- δωμάτια
     dom = [d for d in m.domatia if d.kodikos == kodikos and d.orofos == orofos]
     rooms, leipoun_id = _domatia_selidas(dom, par, pl)
+    for allos in orofoi if leipoun_id else []:  # λείπει μόνο ό,τι δεν υπάρχει σε κανένα επίπεδο του ακινήτου
+        if allos != orofos:
+            alla_dom = [d for d in m.domatia if d.kodikos == kodikos and d.orofos == allos]
+            leipoun_id = [i for i in leipoun_id if i in _domatia_selidas(alla_dom, par, pl)[1]]
     if not rooms:
         elleipsi.append("κανένα δωμάτιο (IfcSpace «ΔΩΜΑΤΙΟ») στο IFC")
     for idd in leipoun_id:
@@ -1268,7 +1293,7 @@ def meleti_akinitou(
     # ---- κείμενα
     synolo = round(sum(r["area"] for r in rooms), 2)
     balc_emb = round((balc_g.area if balc_g is not None else 0.0), 2)
-    akinito = epipeda[0]
+    akinito = xoroi[0]
     syntomo = _syntomo(akinito.e.LongName, kodikos)
     ok_x: dict[str, float] = par["oikodomikh_x_cm"]
     if kodikos in ok_x:
@@ -1286,10 +1311,11 @@ def meleti_akinitou(
         ["ΕΜΒΑΔΟΝ", f"{_dekadiko(synolo)} τ.μ. καθαρό · εξώστης {_dekadiko(balc_emb)} τ.μ."],
     ]
     pigi = pigi or {}
-    st, elleipsi_st = stoixeia_meletis(akinito.e, m.f)
+    # τα στοιχεία της μελέτης είναι του ακινήτου, όχι του επιπέδου: μία πηγή, ο χώρος του κατώτερου επιπέδου
+    st, elleipsi_st = stoixeia_meletis(_thesi_akinitou(m, kodikos, par)[0][0].e, m.f)
     elleipsi += elleipsi_st
     fields = [
-        ["Αρ. σχεδίου", f"{kodikos}-ΚΜ-01 (προσωρινός)", "Έκδοση", f"{st['ekdosi']} · {hmeromhnia}".strip(" ·")],
+        ["Αρ. σχεδίου", f"{arithmos} (προσωρινός)", "Έκδοση", f"{st['ekdosi']} · {hmeromhnia}".strip(" ·")],
         ["Κλίμακα", "γραφική (βλ. 1 μ.)", "Γλώσσα", "el"],
         ["Συνέταξε", st["meletitis"], "Έλεγξε / ενέκρινε", st["elegxe"]],
         ["Αποφάσεις", st["apofaseis"], "Πρότυπα", st["protypa"]],
@@ -1323,7 +1349,7 @@ def meleti_akinitou(
         alla_simeia += balc_p
     d: dict[str, Any] = {
         "ekdosh": st["ekdosi"],
-        "arithmos": f"{kodikos}-ΚΜ-01",
+        "arithmos": arithmos,
         "hmeromhnia": hmeromhnia,
     }
     if "etaireia" in pr:
@@ -1375,7 +1401,14 @@ def meleti_akinitou(
         d["paragogi"]["vorras"] = se.vorras
     if dwmatia_ifc:
         d["paragogi"]["epipla_ifc"] = dwmatia_ifc
-    return Meleti(kodikos, d, elleipsi, leipoun_id)
+    return Meleti(kodikos, d, elleipsi, leipoun_id, orofos, z)
+
+
+def meleti_epipedon(m: Montelo, kodikos: str, par: Mapping[str, Any], **k: Any) -> Meleti:
+    """Η μελέτη του ακινήτου με όλα τα επίπεδά του: το κατώτερο, με τα επόμενα στο ``pano`` (ADR-0009)."""
+    proto, *pano = [meleti_akinitou(m, kodikos, par, orofos=o, **k) for o in orofoi_akinitou(m, kodikos, par)]
+    proto.pano = pano
+    return proto
 
 
 def _pisw(p: list[list[float]], pl: Plaisio) -> list[tuple[float, float]]:
@@ -1428,6 +1461,23 @@ def _synopsi_sygkrisis(xeir: Mapping[str, Any], parag: Mapping[str, Any]) -> dic
     }
 
 
+def _grammi_anaforas(ml: Meleti) -> dict[str, Any]:
+    """Τα πλήθη ενός επιπέδου για την αναφορά."""
+    d = ml.dedomena
+    return {
+        "kodikos": ml.kodikos,
+        "orofos": ml.orofos,
+        "domatia": len(d["rooms"]),
+        "toixoi": len(d["walls"]),
+        "anoigmata": len(d["anoigmata"]),
+        "epipla": len(d["epipla"]),
+        "symvola": sum(1 for s in d.get("symvola", []) if s.get("t") != "dim"),
+        "sygkrouseis": sum(1 for e in d.get("evrimata", []) if e["k"] == "ΣΥΓΚΡΟΥΣΗ"),
+        "prosoxi": sum(1 for e in d.get("evrimata", []) if e["k"] == "ΠΡΟΣΟΧΗ"),
+        "elleipsi": ml.elleipsi,
+    }
+
+
 def _md(anafora: Mapping[str, Any]) -> str:
     gr = [
         "# Κατόψεις μελέτης από το IFC — αναφορά (ΜΕΛ-ΟΛΑ, φάση 1)",
@@ -1439,7 +1489,7 @@ def _md(anafora: Mapping[str, Any]) -> str:
         "| Ακίνητο | Όροφος | Δωμάτια | Τοίχοι | Ανοίγματα | Λείπει |",
         "|---|---|---|---|---|---|",
     ]
-    for a in anafora["akinita"]:
+    for a in [g for ak in anafora["akinita"] for g in (ak, *ak.get("epipeda", []))]:
         leipei = "<br>".join(a["elleipsi"]) or "—"
         gr.append(f"| {a['kodikos']} | {a['orofos']} | {a['domatia']} | {a['toixoi']} | {a['anoigmata']} | {leipei} |")
     s = anafora.get("sygkrisi")
@@ -1517,14 +1567,15 @@ def ektelese(
             raise ValueError(f"δεν υπάρχουν στο IFC: {', '.join(agnosta)}")
         kodikoi = zitoumena
     pigi = {"arxeio": ifc.name, "sha256": sha}
-    meletes = [meleti_akinitou(m, k, par, protypo=protypo, pigi=pigi, hmeromhnia=hmeromhnia) for k in kodikoi]
-    anafora_bcf = themata_apo_bcf(m, meletes, par, bcf_thematon, nimata=nimata) if bcf_thematon else None
+    meletes = [meleti_epipedon(m, k, par, protypo=protypo, pigi=pigi, hmeromhnia=hmeromhnia) for k in kodikoi]
+    fylla = [e for ml in meletes for e in ml.epipeda]  # μία μελέτη ανά επίπεδο: ίδιοι κανόνες και έλεγχοι σε όλες
+    anafora_bcf = themata_apo_bcf(m, fylla, par, bcf_thematon, nimata=nimata) if bcf_thematon else None
     if kanones is not None:
         from . import anaptygmata, elegxoi, metopa, symvola
         from .topothetisi import efarmose
 
         xoris = par["keimena"]["xoris_epiplosi"]
-        for ml in meletes:
+        for ml in fylla:
             d = ml.dedomena
             d["res"] = [r for r in d["res"] if r[1] != xoris]
             d["apofash"] = [a for a in d["apofash"] if a != xoris]
@@ -1540,7 +1591,7 @@ def ektelese(
             elegxoi.efarmose(d, kanones, float(par["plaisio"]["ana_metro"]))
             metopa.efarmose(d, kanones, float(par["plaisio"]["ana_metro"]))
             anaptygmata.efarmose(d, kanones, float(par["plaisio"]["ana_metro"]))
-            dkt.grapse(d, evrimata_dokou_toixou(m, ml.kodikos, par))
+            dkt.grapse(d, evrimata_dokou_toixou(m, ml.kodikos, par, ml.orofos))
             grammi_elegxou(d, par["keimena"], str(kanones.get("ekdosh", "")))
     xoris_kleidi: list[str] = []
     if thesi is not None:
@@ -1551,7 +1602,7 @@ def ektelese(
         info = kl.plirofories(thesi, kp, par["typoi_akiniton"], None if vorras is None else vorras["moires"])
         kti = kl.plirofories_ktirion(thesi, info)
         lista = [ml.kodikos for ml in meletes]
-        for ml in meletes:
+        for ml in fylla:
             k = kl.kleidi_akinitou(
                 thesi,
                 ml.kodikos,
@@ -1560,9 +1611,11 @@ def ektelese(
                 info=info,
                 ktiria_info=kti,
                 meletes=lista,
+                orofos=ml.orofos,
             )
             if k is None:
-                xoris_kleidi.append(ml.kodikos)
+                if ml.kodikos not in xoris_kleidi:
+                    xoris_kleidi.append(ml.kodikos)
                 continue
             if sfalmata := kl.elegxos(k):
                 raise ValueError(f"kleidi του {ml.kodikos} εκτός σχήματος: {'; '.join(sfalmata[:3])}")
@@ -1571,9 +1624,10 @@ def ektelese(
     arxeia = []
     for ml in meletes:
         p = fakelos / f"{ml.kodikos}.json"
-        p.write_bytes(se_bytes(ml.dedomena))
+        epipeda = [Epipedo(e.orofos, _lektiko_orofou(e.orofos), e.z, e.dedomena) for e in ml.epipeda]
+        p.write_bytes(se_bytes(enose(epipeda)))
         arxeia.append(p)
-    leipoun = sorted({i for ml in meletes for i in ml.leipoun_id})
+    leipoun = sorted({i for ml in fylla for i in ml.leipoun_id})
     anafora: dict[str, Any] = {
         "ifc": ifc.name,
         "sha256_ifc": sha,
@@ -1582,18 +1636,7 @@ def ektelese(
             str(kanones["genika"]["endeixi"]["timi"]) if kanones is not None else par["keimena"]["xoris_epiplosi"]
         ),
         "akinita": [
-            {
-                "kodikos": ml.kodikos,
-                "orofos": ml.dedomena["paragogi"]["orofos"],
-                "domatia": len(ml.dedomena["rooms"]),
-                "toixoi": len(ml.dedomena["walls"]),
-                "anoigmata": len(ml.dedomena["anoigmata"]),
-                "epipla": len(ml.dedomena["epipla"]),
-                "symvola": sum(1 for s in ml.dedomena.get("symvola", []) if s.get("t") != "dim"),
-                "sygkrouseis": sum(1 for e in ml.dedomena.get("evrimata", []) if e["k"] == "ΣΥΓΚΡΟΥΣΗ"),
-                "prosoxi": sum(1 for e in ml.dedomena.get("evrimata", []) if e["k"] == "ΠΡΟΣΟΧΗ"),
-                "elleipsi": ml.elleipsi,
-            }
+            _grammi_anaforas(ml) | ({"epipeda": [_grammi_anaforas(e) for e in ml.pano]} if ml.pano else {})
             for ml in meletes
         ],
         "ekkremotites_selidas": (
@@ -1643,8 +1686,8 @@ def ektelese(
         # τα ευρήματα κρατούν το GUID της προηγούμενης παραγωγής· όσα δεν το κρατούν γράφονται στην αναφορά
         try:
             yparxonta = bcf.diavase(p) if p.is_file() else []
-            allages = elegxoi.allages_guid(yparxonta, [ml.dedomena for ml in meletes], vima)
-            themata = [th for ml in meletes for th in elegxoi.themata_bcf(ml.dedomena, vima, prin=yparxonta)]
+            allages = elegxoi.allages_guid(yparxonta, [ml.dedomena for ml in fylla], vima)
+            themata = [th for ml in fylla for th in elegxoi.themata_bcf(ml.dedomena, vima, prin=yparxonta)]
         except (zipfile.BadZipFile, ET.ParseError) as e:
             raise ValueError(f"το προηγούμενο {p} δεν διαβάζεται ως BCF ({e})· μετακινήστε το πρώτα") from e
         p.unlink(missing_ok=True)
@@ -1652,7 +1695,7 @@ def ektelese(
         anafora["bcf"] = {"arxeio": p.name, "themata": len(themata)}
         if allages:
             anafora["bcf"]["allages_guid"] = allages
-        if idia := [x for ml in meletes for x in elegxoi.idia_kleidia(ml.dedomena, vima)]:
+        if idia := [x for ml in fylla for x in elegxoi.idia_kleidia(ml.dedomena, vima)]:
             anafora["bcf"]["idia_kleidia"] = idia
         arxeia.append(p)
     p = fakelos / ARXEIO_ANAFORAS

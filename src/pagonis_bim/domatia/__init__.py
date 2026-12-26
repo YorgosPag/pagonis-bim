@@ -33,9 +33,9 @@ from .diaxorismos import (
 from .exodoi import eikona, pinakas_csv, pinakas_md
 from .grafi import apotyposma_nok, grapse
 from .onomata import onomase, syndese
-from .perasmata import PROEPILOGI, ParametroiPerasmaton
+from .perasmata import PROEPILOGI, ParametroiPerasmaton, grammes_toixon
 from .perioxes import Domatio, akinito, antistoixise, arithmise, kleistes, ypsi
-from .prosvasi import Exetasi
+from .prosvasi import Exetasi, simeiosi_mikron
 from .prosvasi import elegxe as elegxe_prosvasi
 from .prosvasi import synopsi as synopsi_prosvasis
 
@@ -76,6 +76,7 @@ class Evresi:
     grammes: list[GrammiDiaxorismou] = field(default_factory=list)
     portes: dict[str, list[Any]] = field(default_factory=dict)  # όροφος → περιβλήματα IfcDoor (ΠΡΟΣΒ-01)
     xamila: dict[str, Any] = field(default_factory=dict)  # όροφος → στερεά στο ύψος ποδιάς (ΠΡΟΣΒ-01)
+    toixoi_dxf: dict[str, Any] = field(default_factory=dict)  # όροφος → γραμμές τοίχου της κάτοψης (ΠΡΟΣΒ-01)
 
 
 def vres_domatia(
@@ -118,11 +119,15 @@ def vres_domatia(
             sterea,
             toixoi=toixoi,
             tmimata=[t for s, t in tm if s.casefold() in diax_s],
+            stroseis=[s for s, _ in tm if s.casefold() in diax_s],
             ktirio=ktirio,
         )
         an = antistoixise(dx.perigrammata, kat[n], ktirio=ktirio)
         if an.syxonevmena:
-            dx2 = xorise_dipla(dx, toixoi=toixoi, tmimata=[t for s, t in tm if s.casefold() in xor_s], etiketes=kat[n])
+            xor = [(s, t) for s, t in tm if s.casefold() in xor_s]
+            dx2 = xorise_dipla(
+                dx, toixoi=toixoi, tmimata=[t for _, t in xor], stroseis=[s for s, _ in xor], etiketes=kat[n]
+            )
             if dx2 is not dx:
                 dx = dx2
                 an = antistoixise(dx.perigrammata, kat[n], ktirio=ktirio)
@@ -133,6 +138,7 @@ def vres_domatia(
             ypsi(d, o.z, z_ep, plakes)
         ev.portes[o.onoma] = list(getattr(dedomena, "portes", {}).get(o.onoma, []))
         ev.xamila[o.onoma] = getattr(dedomena, "xamila", {}).get(o.onoma)
+        ev.toixoi_dxf[o.onoma] = grammes_toixon([(s, t) for s, t in tm if s.casefold() in diax_s], par)
         syndese(
             pr.domatia,
             ev.portes[o.onoma],
@@ -140,6 +146,7 @@ def vres_domatia(
             grammes=dx.grammes,
             xamila=ev.xamila[o.onoma],
             sterea=sterea,
+            toixoi_dxf=ev.toixoi_dxf[o.onoma],
             par=par,
         )
         ev.domatia.extend(pr.domatia)
@@ -173,8 +180,8 @@ def vres_domatia(
 
 
 def _anelegkta(ev: Evresi, dedomena: Any, kat: Iterable[int], par: ParametroiPerasmaton) -> list[str]:
-    """Ό,τι δεν μπήκε στον έλεγχο πρόσβασης: όροφοι που παραλείφθηκαν, κατόψεις χωρίς όροφο, ακίνητα ή κομμάτια
-    ακινήτων χωρίς χώρο, ετικέτες που δεν έπεσαν σε χώρο."""
+    """Ό,τι δεν μπήκε στον έλεγχο πρόσβασης: όροφοι που παραλείφθηκαν ή έμειναν χωρίς χώρο, κατόψεις
+    χωρίς όροφο, ακίνητα ή κομμάτια ακινήτων χωρίς χώρο, ετικέτες που δεν έπεσαν σε χώρο."""
     kat = set(kat)
     ap = []
     for on in ev.xoris_katopsi:
@@ -195,7 +202,13 @@ def _anelegkta(ev: Evresi, dedomena: Any, kat: Iterable[int], par: ParametroiPer
                 ap.append(
                     f"ακίνητο {a.kodikos}, όροφος {a.orofos}: {q.area:.2f} m² χωρίς χώρο, στο ({s.x:.2f}, {s.y:.2f})"
                 )
+    ap += [
+        f"IfcSpace ακινήτου {kodikos}, όροφος {orofos or 'άγνωστος'}: χωρίς γεωμετρία στο IFC"
+        for kodikos, orofos in getattr(dedomena, "xoris_geometria", [])
+    ]
     for o in ev.ana_orofo:
+        if not o["domatia"]:
+            ap.append(f"όροφος {o['orofos']}: κανένας κλειστός χώρος")
         for e in [*o["xoris_kleisimo"], *o["se_mikres"]]:
             ap.append(f"όροφος {o['orofos']}: «{e['keimeno']}» χωρίς κλειστό χώρο")
         if o["ektos_etiketes"]:
@@ -215,8 +228,10 @@ def exetase_prosvasi(
         anoigmata={o: gf for o, (_, gf) in ev.geometria.items()},
         xamila=ev.xamila,
         sterea={o: st for o, (st, _) in ev.geometria.items()},
+        toixoi_katopsis=ev.toixoi_dxf,
         par=par,
     )
+    ap.eyrimata += [simeiosi_mikron(o["orofos"], o["mikres_perioxes"]) for o in ev.ana_orofo if o["mikres_perioxes"]]
     return ap, synopsi_prosvasis(ap, _anelegkta(ev, dedomena, kat, par), par)
 
 

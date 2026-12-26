@@ -77,6 +77,7 @@ class DedomenaIfc:
     toixoi: dict[str, list[Any]] = field(default_factory=dict)  # όροφος → τομή κάθε τοίχου χωριστά (για γέφυρες)
     portes: dict[str, list[Any]] = field(default_factory=dict)  # όροφος → περίβλημα κάτοψης κάθε IfcDoor (ΠΡΟΣΒ-01)
     xamila: dict[str, Any] = field(default_factory=dict)  # όροφος → τομή τοίχων / κολονών στο ύψος ποδιάς (ΠΡΟΣΒ-01)
+    xoris_geometria: list[tuple[str, str | None]] = field(default_factory=list)  # IfcSpace ακινήτου: (όνομα, όροφος)
 
 
 @dataclass
@@ -149,7 +150,8 @@ def diavase_ifc(f: Any, *, nimata: int | None = None, ypsos_podias: float = YPSO
     orofoi = orofoi_ifc(f)
     toixoi = [e for k in KLASEIS_TOIXON for e in f.by_type(k)]
     monades = monades_koufomaton(f)
-    xoroi = [s for s in f.by_type("IfcSpace") if s.ObjectType is None and s.Representation is not None]
+    xoroi_ola = [s for s in f.by_type("IfcSpace") if s.ObjectType is None]
+    xoroi = [s for s in xoroi_ola if s.Representation is not None]
     plakes_e = list(f.by_type("IfcSlab"))
     mere = [m for _, ms in monades for m in ms]
     pl = plegmata(f, toixoi + mere + xoroi + plakes_e, nimata=nimata)
@@ -194,11 +196,11 @@ def diavase_ifc(f: Any, *, nimata: int | None = None, ypsos_podias: float = YPSO
     sterea = {k: enosi(v) for k, v in kommatia_orofou.items()}
 
     akinita = []
-    for s in xoroi:
-        if s.id() not in pl:
-            continue
-        kato = apotyposa(pl[s.id()])
-        if kato.is_empty:
+    xoris_geometria = []
+    for s in xoroi_ola:
+        kato = apotyposa(pl[s.id()]) if s.id() in pl else None
+        if kato is None or kato.is_empty:
+            xoris_geometria.append((str(s.Name), _orofos_tou(s)))
             continue
         akinita.append(Akinito(str(s.Name), s.LongName, _orofos_tou(s), kato))
 
@@ -211,7 +213,9 @@ def diavase_ifc(f: Any, *, nimata: int | None = None, ypsos_podias: float = YPSO
         if not kato.is_empty:
             plakes.append(Plaka(str(e.GlobalId), zmin, zmax, kato))
     xamila = {k: enosi(v) for k, v in xamila_orofou.items()}
-    return DedomenaIfc(klimaka, orofoi, sterea, akinita, plakes, anafores, toixoi_orofou, portes_orofou, xamila)
+    return DedomenaIfc(
+        klimaka, orofoi, sterea, akinita, plakes, anafores, toixoi_orofou, portes_orofou, xamila, xoris_geometria
+    )
 
 
 def _keimeno(e: Any) -> str:

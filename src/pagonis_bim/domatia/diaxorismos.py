@@ -23,7 +23,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from itertools import pairwise
 from pathlib import Path
@@ -58,6 +58,7 @@ class GrammiDiaxorismou:
     geom: Any  # LineString, συντεταγμένες κόσμου σε m
     domatia: list[Domatio] = field(default_factory=list)
     eidos: str = "άνοιγμα"  # «άνοιγμα» (κλείνει δωμάτιο) ή «διπλό» (χωρίζει δωμάτιο με δύο ετικέτες)
+    strosi: str = ""  # στρώση της κάτοψης: γραμμή τοίχου δεν είναι πέρασμα (ADR-0008)· κενό = άγνωστη
 
 
 @dataclass
@@ -90,13 +91,20 @@ def diavase_tmimata(arxeio: Path, stroseis: Iterable[str]) -> list[tuple[str, Tm
     return ap
 
 
-def _kommatia_grammon(tmimata: Iterable[Tmima], empodia: Any) -> list[Any]:
+def _me_strosi(tmimata: Iterable[Tmima], stroseis: Sequence[str]) -> list[tuple[Tmima, str]]:
+    tm = list(tmimata)
+    if stroseis and len(stroseis) != len(tm):
+        raise ValueError("μία στρώση ανά τμήμα της κάτοψης")
+    return list(zip(tm, stroseis or [""] * len(tm), strict=True))
+
+
+def _kommatia_grammon(tmimata: Iterable[tuple[Tmima, str]], empodia: Any) -> list[tuple[Any, str]]:
     ap = []
-    for a, b in tmimata:
+    for (a, b), strosi in tmimata:
         r = LineString([a, b]).difference(empodia)
         for q in getattr(r, "geoms", [r]) if not r.is_empty else []:
             if q.geom_type == "LineString" and ELAX_KOMMATI <= q.length <= MEGISTO_KOMMATI:
-                ap.append(q)
+                ap.append((q, strosi))
     return ap
 
 
@@ -145,12 +153,15 @@ def me_grammes(sterea: Any, grammes: Iterable[Any]) -> Any:
     return enosi([sterea, *[g.buffer(PACHOS, cap_style=2) for g in grammes]])
 
 
-def _antistoixa(orofos: str, kom: list[Any], pr: Perigrammata, sx: Any, eidos: str) -> list[GrammiDiaxorismou]:
+def _antistoixa(
+    orofos: str, kom: list[Any], pr: Perigrammata, sx: Any, eidos: str, strosi: dict[int, str]
+) -> list[GrammiDiaxorismou]:
+    """`strosi`: id γραμμής → στρώση της κάτοψης."""
     ap = []
     for q in sorted(kom, key=lambda g: (round(g.bounds[0], 3), round(g.bounds[1], 3), round(g.length, 3))):
         s0, s1 = plevres(q, pr.domatia, sx)
         dom = [pr.domatia[i] for i in (s0, s1) if i is not None]
-        ap.append(GrammiDiaxorismou(orofos, q, dom, eidos))
+        ap.append(GrammiDiaxorismou(orofos, q, dom, eidos, strosi[id(q)]))
     return ap
 
 
@@ -160,15 +171,19 @@ def diaxorise(
     *,
     toixoi: list[Any] | None,
     tmimata: Iterable[Tmima],
+    stroseis: Sequence[str] = (),
     ktirio: Any = None,
 ) -> Diaxorismos:
-    """Τα δωμάτια ενός ορόφου με τις γραμμές διαχωρισμού από τα `tmimata` της κάτοψης."""
+    """Τα δωμάτια ενός ορόφου με τις γραμμές διαχωρισμού από τα `tmimata` της κάτοψης (`stroseis`: η στρώση του
+    καθενός, με την ίδια σειρά)."""
     pr0 = kleistes(orofos, sterea, toixoi=toixoi)
-    tm = list(tmimata)
+    tm = _me_strosi(tmimata, stroseis)
     if not tm:
         return Diaxorismos(pr0, [], sterea)
     stereo_gefyron = enosi([sterea, *pr0.gefyres])
-    kom = _kommatia_grammon(tm, stereo_gefyron.buffer(ANOXI_STEREON))
+    me_strosi = _kommatia_grammon(tm, stereo_gefyron.buffer(ANOXI_STEREON))
+    strosi = {id(q): s for q, s in me_strosi}
+    kom = [q for q, _ in me_strosi]
     mesa = enosi([pr0.kelyfos, ktirio]).buffer(-0.05)
     kom = [q for q in kom if mesa.covers(q.interpolate(0.5, normalized=True))]
     kom = _kladema(kom, stereo_gefyron.buffer(ANOXI_AKROU))
@@ -185,7 +200,7 @@ def diaxorise(
         pr = kleistes(orofos, sx, toixoi=toixoi)
     if not kom:
         return Diaxorismos(pr0, [], sterea)
-    return Diaxorismos(pr, _antistoixa(orofos, kom, pr, sx, "άνοιγμα"), sx)
+    return Diaxorismos(pr, _antistoixa(orofos, kom, pr, sx, "άνοιγμα", strosi), sx)
 
 
 def _etiketes_mesa(g: Any, etiketes: list[tuple[str, float, float]]) -> int:
@@ -198,18 +213,20 @@ def xorise_dipla(
     toixoi: list[Any] | None,
     tmimata: Iterable[Tmima],
     etiketes: list[tuple[str, float, float]],
+    stroseis: Sequence[str] = (),
 ) -> Diaxorismos:
     """Δωμάτια με ≥ 2 ετικέτες: μία γραμμή των `tmimata` που τα κόβει σε δύο μέρη με ετικέτα το καθένα γίνεται
     γραμμή διαχωρισμού (η πιο κοντή από όσες κάνουν). Τα `dx.perigrammata` πρέπει να έχουν ήδη ετικέτες."""
-    tm = list(tmimata)
+    tm = _me_strosi(tmimata, stroseis)
     dipla = [d for d in dx.perigrammata.domatia if len(d.etiketes) > 1]
     if not tm or not dipla:
         return dx
     nees: list[Any] = []
+    strosi = {id(g.geom): g.strosi for g in dx.grammes}
     for d in dipla:
         perioxi = d.poly.buffer(0.05)
         ypopsifia = []
-        for a, b in tm:
+        for (a, b), s in tm:
             g = LineString([a, b])
             if not g.intersects(d.poly):
                 continue
@@ -223,6 +240,7 @@ def xorise_dipla(
                 and all(_etiketes_mesa(m, etiketes) >= 1 for m in mere[:2])
             ):
                 ypopsifia.append(q)
+                strosi[id(q)] = s
         if ypopsifia:
             nees.append(min(ypopsifia, key=_kleidi_tmimatos))
     if not nees:
@@ -233,6 +251,6 @@ def xorise_dipla(
     pr = kleistes(orofos, sx, toixoi=toixoi)
     return Diaxorismos(
         pr,
-        _antistoixa(orofos, palies, pr, sx, "άνοιγμα") + _antistoixa(orofos, nees, pr, sx, "διπλό"),
+        _antistoixa(orofos, palies, pr, sx, "άνοιγμα", strosi) + _antistoixa(orofos, nees, pr, sx, "διπλό", strosi),
         sx,
     )

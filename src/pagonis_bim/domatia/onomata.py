@@ -8,7 +8,7 @@
 1. μικρό (< `FREATIO_MEGISTO`) και στην ίδια θέση σε ≥ 2 άλλους ορόφους → «Φρεάτιο»
 2. στενόμακρο (πλάτος ≤ `DIADROMOS_PLATOS`, μήκος ≥ 3 × πλάτος) → «Διάδρομος»
 3. μικρό (< `FREATIO_MEGISTO`) → «Φρεάτιο»
-4. έως `WC_MEGISTO` και δίπλα σε υπνοδωμάτιο / λουτρό → «WC», αλλιώς → «Αποθήκη»
+4. έως `WC_MEGISTO`, μέσα σε ακίνητο και δίπλα σε υπνοδωμάτιο / λουτρό → «WC», αλλιώς → «Αποθήκη»
 5. εκτός ακινήτου (κοινόχρηστο) → «Κοινόχρηστος χώρος»
 6. δίπλα σε ≥ 3 δωμάτια → «Χωλ»
 7. αλλιώς → «Βοηθητικός χώρος»
@@ -22,7 +22,7 @@ from typing import Any
 from shapely.geometry import Point
 
 from .lekseis import EXOTERIKOS, YGRA, exei, exei_rolo, kleidi
-from .perasmata import PORTA, PROEPILOGI, ParametroiPerasmaton, perasmata
+from .perasmata import DXF_TOIXOS, PORTA, PROEPILOGI, ParametroiPerasmaton, perasmata
 from .perioxes import Domatio
 
 PIGI_ETIKETA = "ετικέτα DWG"
@@ -102,13 +102,15 @@ def syndese(
     grammes: Iterable[Any] = (),
     xamila: Any = None,
     sterea: Any = None,
+    toixoi_dxf: Any = None,
     par: ParametroiPerasmaton = PROEPILOGI,
 ) -> None:
     """Πόσες πόρτες και ανοίγματα έχει κάθε δωμάτιο του ορόφου και σε πόσους άλλους χώρους οδηγούν (ΠΡΟΣΒ-01).
 
     Ποια πόρτα ανήκει σε ποιον χώρο το λέει το `perasmata`. Πόρτα προς τα έξω ή προς εξώστη / ημιυπαίθριο δεν οδηγεί
     σε χώρο: μια μπαλκονόπορτα δεν κάνει ένα δωμάτιο «Χωλ»."""
-    ola = perasmata(domatia, portes, anoigmata, grammes, xamila=xamila, sterea=sterea, par=par)
+    ola = perasmata(domatia, portes, anoigmata, grammes, xamila=xamila, sterea=sterea, toixoi_dxf=toixoi_dxf, par=par)
+    ola = [p for p in ola if p.eidos != DXF_TOIXOS]
     for d in domatia:
         mou = [p for p in ola if any(x is d for x in p.xoroi())]
         d.portes = sum(1 for p in mou if p.eidos == PORTA)
@@ -135,7 +137,7 @@ def protasi(d: Domatio, ola: list[Domatio]) -> tuple[str, str]:
     geit = _geitones(d, orofou)
     if e <= WC_MEGISTO:
         ygra = [g for g in geit if exei(g.onoma, GEITONES_WC) and g.etiketes]
-        if ygra:
+        if ygra and d.akinito is not None:  # εκτός ακινήτου: φρέαρ ασανσέρ με πόρτα, όχι υγρός χώρος
             return "WC", f"{e:.2f} m², δίπλα σε {ygra[0].onoma}"
         return "Αποθήκη", f"{e:.2f} m²"
     if d.akinito is None:

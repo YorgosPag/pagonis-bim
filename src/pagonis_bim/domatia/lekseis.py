@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from collections.abc import Iterable
 
 # Υγροί χώροι (στεγάνωση): λουτρό, WC, μπάνιο, τουαλέτα, ντους (απόφαση συντονιστή, χωρίς πηγή στο repo).
 # Το σκέτο «ΔΩΜΑΤΙΟ», το «ΥΠΝΟΔΩΜΑΤΙΟ» και η «ΚΟΥΖΙΝΑ» ΔΕΝ είναι υγροί χώροι.
@@ -28,6 +29,8 @@ EXOTERIKOS: Rolos = (
     ("ΕΞΩΣΤ", "ΜΠΑΛΚΟΝ", "ΗΜΙΥΠΑΙΘΡ", "ΤΕΡΑΣΑ", "ΒΕΡΑΝΤ", "ΤΑΡΑΤΣ", "ΔΩΜΑ$"),
     ("ΚΟΙΝΟΧΡ", "ΣΤΕΓΑΣΜΕΝ", "ΑΝΟΙΧΤ", "ΑΝΟΙΚΤ", "ΑΚΑΛΥΠΤ"),
 )
+# κοινόχρηστος ή κλιμακοστάσιο ακόμη και μέσα σε ακίνητο (ο «ΔΙΑΔΡΟΜΟΣ» και το «ΧΩΛ» εκεί είναι του διαμερίσματος)
+KOINO_PANTOU = ("ΚΟΙΝΟΧΡ", "ΚΛΙΜΑΚ", "ΣΚΑΛ")
 # ολόκληρες λέξεις (όχι ρίζες) που δεν αλλάζουν κανέναν ρόλο
 OUDETERES = (
     *("ΚΤΙΡΙΟΥ", "ΚΤΗΡΙΟΥ", "ΠΟΛΥΚΑΤΟΙΚΙΑΣ", "ΟΡΟΦΟΥ", "ΙΣΟΓΕΙΟΥ", "ΥΠΟΓΕΙΟΥ"),
@@ -58,4 +61,15 @@ def exei_rolo(keimeno: str, rolos: Rolos) -> bool:
     einai = [x.startswith(rizes) or f"{x}$" in rizes for x in lexeis]
     return any(einai) and all(
         r or x in oudeteres or x.startswith(epitrepta) for x, r in zip(lexeis, einai, strict=True)
+    )
+
+
+def thelei_toixo(etiketes: Iterable[str], ektos_akinitou: bool) -> bool:
+    """Κάποια ετικέτα είναι υγρός χώρος, υπνοδωμάτιο ή κοινόχρηστος: χωρίζεται πάντα με τοίχο από τον διπλανό του, άρα
+    όπου το μοντέλο δεν έχει τοίχο δεν αποδεικνύεται πέρασμα (ADR-0008)."""
+    return any(
+        exei(e, (*YGRA, *YPNOS, *KOINO_PANTOU))
+        or exei(re.sub(r"[\W_]+", "", e), YGRA)  # «W.C.»
+        or (ektos_akinitou and exei_rolo(e, KOINOXRISTOS))
+        for e in etiketes
     )

@@ -111,6 +111,16 @@ def pinakas_md(domatia: list[Domatio], anafora: dict[str, Any]) -> str:
             f"| {o['orofos']} | {o['domatia']} | {o['xoris_etiketa']} | {len(o['syxonevmena'])}"
             f" | {len(o['xoris_kleisimo'])} | {o.get('grammes_diaxorismou', 0)} | {o.get('mikos_grammon_m', 0)} |"
         )
+    pr = anafora.get("prosvasi", [])
+    g += ["", "## Πρόσβαση (ΠΡΟΣΒ-01)", ""]
+    if not pr:
+        g.append("Κάθε χώρος έχει πόρτα ή ανοιχτό πέρασμα και φτάνεται από την είσοδο.")
+    else:
+        g += ["| όροφος | ακίνητο | αριθμός | χώρος | βαθμός | αιτία |", "|---|---|---|---|---|---|"]
+        g += [
+            f"| {e['orofos']} | {e['akinito']} | {e['arithmos']} | {_md(e['onoma'])} | {e['vathmos']} | {e['aitia']} |"
+            for e in pr
+        ]
     g += ["", "## Πηγή ονόματος", ""]
     for k, v in anafora.get("ana_pigi", {}).items():
         g.append(f"- {k}: {v}")

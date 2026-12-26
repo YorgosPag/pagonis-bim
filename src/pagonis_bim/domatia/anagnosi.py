@@ -74,6 +74,7 @@ class DedomenaIfc:
     plakes: list[Plaka]
     anafores: list[str] = field(default_factory=list)
     toixoi: dict[str, list[Any]] = field(default_factory=dict)  # όροφος → τομή κάθε τοίχου χωριστά (για γέφυρες)
+    portes: dict[str, list[Any]] = field(default_factory=dict)  # όροφος → περίβλημα κάτοψης κάθε IfcDoor (ΠΡΟΣΒ-01)
 
 
 @dataclass
@@ -154,6 +155,7 @@ def diavase_ifc(f: Any, *, nimata: int | None = None) -> DedomenaIfc:
 
     kommatia_orofou: dict[str, list[Any]] = {o.onoma: [] for o in orofoi}
     toixoi_orofou: dict[str, list[Any]] = {o.onoma: [] for o in orofoi}
+    portes_orofou: dict[str, list[Any]] = {o.onoma: [] for o in orofoi}
     for e in toixoi:
         if e.id() not in pl:
             continue
@@ -181,6 +183,8 @@ def diavase_ifc(f: Any, *, nimata: int | None = None) -> DedomenaIfc:
                     )
                 if not g.is_empty:
                     kommatia_orofou[o.onoma].append(g)
+                    if e.is_a("IfcDoor"):
+                        portes_orofou[o.onoma].append(g)
     sterea = {k: enosi(v) for k, v in kommatia_orofou.items()}
 
     akinita = []
@@ -200,7 +204,7 @@ def diavase_ifc(f: Any, *, nimata: int | None = None) -> DedomenaIfc:
         kato = apotyposa(pl[e.id()])
         if not kato.is_empty:
             plakes.append(Plaka(str(e.GlobalId), zmin, zmax, kato))
-    return DedomenaIfc(klimaka, orofoi, sterea, akinita, plakes, anafores, toixoi_orofou)
+    return DedomenaIfc(klimaka, orofoi, sterea, akinita, plakes, anafores, toixoi_orofou, portes_orofou)
 
 
 def _keimeno(e: Any) -> str:

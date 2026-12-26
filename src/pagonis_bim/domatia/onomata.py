@@ -3,8 +3,8 @@
 Η πρόταση είναι μόνο πρόταση: γράφεται «πρόταση» στον πίνακα και στο IFC και την επιβεβαιώνει ο μελετητής.
 Κανόνες (με σειρά), από εμβαδό, σχήμα, θέση, πόρτες και γειτονικά δωμάτια:
 
-0. έως `FREATIO_MEGISTO` με πόρτες προς ≥ 2 χώρους → «Χωλ» (ΠΡΟΣΒ-01: φρεάτιο δεν έχει πόρτες· η επανάληψη
-   σε ορόφους δεν φτάνει). Οι κανόνες «Φρεάτιο» ισχύουν μόνο για χώρο που δεν ακουμπά καμία πόρτα.
+0. έως `FREATIO_MEGISTO` με πόρτες ή ανοίγματα προς ≥ 2 χώρους → «Χωλ» (ΠΡΟΣΒ-01: φρεάτιο δεν έχει πόρτες· η
+   επανάληψη σε ορόφους δεν φτάνει). Οι κανόνες «Φρεάτιο» ισχύουν μόνο για χώρο χωρίς πόρτα και χωρίς άνοιγμα.
 1. μικρό (< `FREATIO_MEGISTO`) και στην ίδια θέση σε ≥ 2 άλλους ορόφους → «Φρεάτιο»
 2. στενόμακρο (πλάτος ≤ `DIADROMOS_PLATOS`, μήκος ≥ 3 × πλάτος) → «Διάδρομος»
 3. μικρό (< `FREATIO_MEGISTO`) → «Φρεάτιο»
@@ -16,11 +16,14 @@
 
 from __future__ import annotations
 
-import unicodedata
+from collections.abc import Iterable
 from typing import Any
 
 from shapely.geometry import Point
 
+from .katigoria import einai_exoterikos
+from .lekseis import YGRA, exei, kleidi
+from .perasmata import PORTA, PROEPILOGI, ParametroiPerasmaton, perasmata
 from .perioxes import Domatio
 
 PIGI_ETIKETA = "ετικέτα DWG"
@@ -45,9 +48,6 @@ DIADROMOS_PLATOS = 1.6  # m
 WC_MEGISTO = 4.5  # m²
 GEITONIA = 0.35  # m· δύο δωμάτια είναι γειτονικά αν απέχουν λιγότερο από ένα πάχος τοίχου
 ANOXI_EMVADOU = 0.35  # ±35 %: «ίδιο» δωμάτιο σε άλλο όροφο
-# Υγροί χώροι (στεγάνωση): λουτρό, WC, μπάνιο, τουαλέτα, ντους (απόφαση συντονιστή, χωρίς πηγή στο repo).
-# Το σκέτο «ΔΩΜΑΤΙΟ», το «ΥΠΝΟΔΩΜΑΤΙΟ» και η «ΚΟΥΖΙΝΑ» ΔΕΝ είναι υγροί χώροι.
-YGRA = ("ΛΟΥΤΡΟ", "WC", "ΜΠΑΝΙΟ", "ΤΟΥΑΛΕΤΑ", "ΝΤΟΥΣ")
 # Γειτονικά δωμάτια που κάνουν ένα μικρό δωμάτιο πρόταση «WC» (ευρετικό ονοματοδοσίας, όχι υγρός χώρος).
 GEITONES_WC = ("ΥΠΝΟ", "ΔΩΜΑΤΙΟ", *YGRA)
 
@@ -95,19 +95,26 @@ def _epanalamvanetai(d: Domatio, ola: list[Domatio]) -> int:
     return len(orofoi)
 
 
-def syndese(domatia: list[Domatio], portes: list[Any]) -> None:
-    """Πόσες πόρτες ακουμπά κάθε δωμάτιο του ορόφου και σε πόσους άλλους χώρους οδηγούν (ΠΡΟΣΒ-01).
+def syndese(
+    domatia: list[Domatio],
+    portes: list[Any],
+    *,
+    anoigmata: Iterable[Any] = (),
+    grammes: Iterable[Any] = (),
+    par: ParametroiPerasmaton = PROEPILOGI,
+) -> None:
+    """Πόσες πόρτες και ανοίγματα έχει κάθε δωμάτιο του ορόφου και σε πόσους άλλους χώρους οδηγούν (ΠΡΟΣΒ-01).
 
-    `portes`: περιβλήματα κάτοψης των IfcDoor του ορόφου. Μια πόρτα ακουμπά ένα δωμάτιο όταν απέχει λιγότερο
-    από `GEITONIA` (ένα πάχος τοίχου). Μια πόρτα που ακουμπά ένα μόνο δωμάτιο οδηγεί έξω / σε κοινόχρηστο:
-    μετρά ως ένας χώρος."""
-    ana_porta = [[d for d in domatia if d.poly.distance(g) < GEITONIA] for g in portes]
+    Ποια πόρτα ανήκει σε ποιον χώρο το λέει το `perasmata`. Πόρτα προς τα έξω ή προς εξώστη / ημιυπαίθριο δεν οδηγεί
+    σε χώρο: μια μπαλκονόπορτα δεν κάνει ένα δωμάτιο «Χωλ»."""
+    ola = perasmata(domatia, portes, anoigmata, grammes, par=par)
     for d in domatia:
-        mou = [ds for ds in ana_porta if any(x is d for x in ds)]
-        alloi = {id(x) for ds in mou for x in ds if x is not d}
-        exo = sum(1 for ds in mou if len(ds) == 1)
-        d.portes = len(mou)
-        d.syndeseis = len(alloi) + min(exo, 1)
+        mou = [p for p in ola if any(x is d for x in p.xoroi())]
+        d.portes = sum(1 for p in mou if p.eidos == PORTA)
+        d.anoigmata = len(mou) - d.portes
+        d.syndeseis = len(
+            {id(x) for p in mou if not p.asafes for x in p.xoroi() if x is not d and not einai_exoterikos(x.onoma)}
+        )
 
 
 def protasi(d: Domatio, ola: list[Domatio]) -> tuple[str, str]:
@@ -115,17 +122,18 @@ def protasi(d: Domatio, ola: list[Domatio]) -> tuple[str, str]:
     orofou = [o for o in ola if o.orofos == d.orofos]
     platos, mikos = _diastaseis(d)
     e = d.emvado
+    xoris_perasma = e < FREATIO_MEGISTO and not d.portes and not d.anoigmata
     if e <= FREATIO_MEGISTO and d.syndeseis >= 2:
-        return "Χωλ", f"{e:.2f} m², πόρτες προς {d.syndeseis} χώρους"
-    if e < FREATIO_MEGISTO and not d.portes and _epanalamvanetai(d, ola) >= 2:
+        return "Χωλ", f"{e:.2f} m², {'πόρτες / ανοίγματα' if d.anoigmata else 'πόρτες'} προς {d.syndeseis} χώρους"
+    if xoris_perasma and _epanalamvanetai(d, ola) >= 2:
         return "Φρεάτιο", f"{e:.2f} m², ίδια θέση σε {_epanalamvanetai(d, ola)} άλλους ορόφους"
     if platos <= DIADROMOS_PLATOS and mikos >= 3 * platos:
         return "Διάδρομος", f"στενόμακρο {platos:.2f} × {mikos:.2f} m"
-    if e < FREATIO_MEGISTO and not d.portes:
+    if xoris_perasma:
         return "Φρεάτιο", f"{e:.2f} m² (μικρό)"
     geit = _geitones(d, orofou)
     if e <= WC_MEGISTO:
-        ygra = [g for g in geit if any(y in g.onoma.upper() for y in GEITONES_WC) and g.etiketes]
+        ygra = [g for g in geit if exei(g.onoma, GEITONES_WC) and g.etiketes]
         if ygra:
             return "WC", f"{e:.2f} m², δίπλα σε {ygra[0].onoma}"
         return "Αποθήκη", f"{e:.2f} m²"
@@ -136,11 +144,6 @@ def protasi(d: Domatio, ola: list[Domatio]) -> tuple[str, str]:
     return "Βοηθητικός χώρος", f"{e:.2f} m²"
 
 
-def _kleidi(etiketa: str) -> str:
-    """Κείμενο ετικέτας για σύγκριση: χωρίς τόνους, κενά στις άκρες, πεζά."""
-    return "".join(c for c in unicodedata.normalize("NFD", etiketa.strip()) if not unicodedata.combining(c)).casefold()
-
-
 def onomase(domatia: list[Domatio], diplo_prin: dict[str, list[Any]]) -> None:
     """Συμπληρώνει πηγή και (για όσα δεν έχουν ετικέτα) πρόταση ονόματος σε όλα τα δωμάτια."""
     for d in domatia:
@@ -148,7 +151,7 @@ def onomase(domatia: list[Domatio], diplo_prin: dict[str, list[Any]]) -> None:
         if d.pigi == PIGI_PROTASI:
             d.protasi, d.aitiologia = protasi(d, domatia)
         elif d.pigi == PIGI_ENIAIO:
-            apofasi = APOFASEIS_ENIAIA.get(frozenset(_kleidi(e) for e in d.etiketes))
+            apofasi = APOFASEIS_ENIAIA.get(frozenset(kleidi(e) for e in d.etiketes))
             if apofasi is not None and len(d.etiketes) == 2:
                 d.pigi = PIGI_ENIAIO_APOFASI
                 d.onoma_apofasis, d.egkrisi, d.aitiologia = apofasi

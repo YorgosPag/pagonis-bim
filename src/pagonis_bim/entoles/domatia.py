@@ -10,6 +10,7 @@ from typing import Any
 import ifcopenshell
 
 from ..domatia import ARXEIO_ANAFORAS, ektelese
+from ..domatia.perasmata import PROEPILOGI, ParametroiPerasmaton
 
 ONOMA = "domatia"
 PERIGRAFI = (
@@ -29,6 +30,24 @@ def parser(sub: Any) -> argparse.ArgumentParser:
         " / .json, domatia_orofos_nn.png",
     )
     p.add_argument("--nimata", type=int, default=None, help="νήματα τριγωνισμού (προεπιλογή: όλοι οι πυρήνες)")
+    p.add_argument(
+        "--porta-vathos",
+        type=float,
+        default=PROEPILOGI.vathos,
+        help="m κάθετα στην πόρτα όπου ψάχνεται ο χώρος κάθε πλευράς (προεπιλογή: %(default)s· χωρίς πηγή)",
+    )
+    p.add_argument(
+        "--porta-epikalypsi",
+        type=float,
+        default=PROEPILOGI.elax_epikalypsi,
+        help="μέρος του πλάτους της πόρτας που πρέπει να πιάνει ο χώρος, 0–1 (προεπιλογή: %(default)s· χωρίς πηγή)",
+    )
+    p.add_argument(
+        "--anoigma-platos",
+        type=float,
+        default=PROEPILOGI.elax_platos,
+        help="ελάχιστο πλάτος (m) ανοίγματος χωρίς κούφωμα για να είναι πέρασμα (προεπιλογή: %(default)s· χωρίς πηγή)",
+    )
     p.add_argument("--force", action="store_true", help="αντικατάσταση υπαρχόντων αρχείων εξόδου (ποτέ της εισόδου)")
     return p
 
@@ -61,7 +80,8 @@ def trexe(a: argparse.Namespace) -> int:
         if not dxf.is_dir():
             raise ValueError(f"δεν βρέθηκε ο φάκελος των κατόψεων: {dxf}")
         elegxos_exodou(ifc, fakelos)
-        ap = ektelese(ifc, dxf, fakelos, nimata=a.nimata, force=a.force)
+        par = ParametroiPerasmaton(a.porta_vathos, a.porta_epikalypsi, a.anoigma_platos)
+        ap = ektelese(ifc, dxf, fakelos, nimata=a.nimata, force=a.force, par=par)
     except (OSError, ValueError, RuntimeError, ifcopenshell.Error) as e:
         print(f"✗ {e}", file=sys.stderr)
         return 2
@@ -70,6 +90,7 @@ def trexe(a: argparse.Namespace) -> int:
             f"όροφος {o['orofos']}: {o['domatia']} δωμάτια ({o['xoris_etiketa']} χωρίς ετικέτα,"
             f" {len(o['xoris_kleisimo'])} ετικέτες χωρίς κλειστό χώρο)"
         )
+    print("πρόσβαση: " + " · ".join(f"{k} {v}" for k, v in ap.anafora["prosvasi_synopsi"]["ana_vathmo"].items()))
     nok = ap.anafora["nok"]
     print(
         f"ΝΟΚ: {nok['xoroi_nok']} χώροι / {nok['zones_nok']} ζώνες, αποτύπωμα ίδιο πριν και μετά ({nok['prin'][:12]})"

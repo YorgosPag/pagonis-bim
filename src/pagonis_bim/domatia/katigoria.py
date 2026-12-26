@@ -3,7 +3,7 @@
 Καθαρή συνάρτηση, χωρίς IFC: `katigoria(onoma)` → (κατηγορία, υγρός χώρος). Η κατηγορία πάει στο
 `Pset_SpaceCommon.Category` (φάση β). Κλειστή λίστα· ό,τι δεν αναγνωρίζεται γίνεται `ΛΟΙΠΑ` και το
 επιστρέφει η `agnosta()` για την αναφορά, χωρίς εικασίες. Η σημαία «υγρός χώρος» έρχεται από τη σταθερά
-`YGRA` του `onomata.py` (μία πηγή, όχι αντίγραφο).
+`YGRA` του `lekseis.py` (μία πηγή, όχι αντίγραφο).
 """
 
 from __future__ import annotations
@@ -12,7 +12,7 @@ import re
 import unicodedata
 from collections.abc import Iterable
 
-from .onomata import YGRA
+from .lekseis import YGRA
 
 DIAMONI = "ΔΙΑΜΟΝΗ"
 YPNODOMATIO = "ΥΠΝΟΔΩΜΑΤΙΟ"
@@ -66,7 +66,7 @@ def einai_ygro(onoma: str) -> bool:
 
 # Εξωτερικοί χώροι (IsExternal = True): ρίζες χωρίς τόνους· το «ΔΩΜΑ» (δώμα) μόνο ως ολόκληρη λέξη, γιατί
 # αλλιώς ταιριάζει στο «ΔΩΜΑΤΙΟ».
-_EXOTERIKA = ("ΕΞΩΣΤ", "ΜΠΑΛΚΟΝ", "ΗΜΙΥΠΑΙΘΡ", "ΤΕΡΑΣΑ", "ΒΕΡΑΝΤΑ")
+_EXOTERIKA = ("ΕΞΩΣΤ", "ΜΠΑΛΚΟΝ", "ΗΜΙΥΠΑΙΘΡ", "ΤΕΡΑΣΑ", "ΤΑΡΑΤΣ", "ΒΕΡΑΝΤ")
 _EXOTERIKES_LEXEIS = ("ΔΩΜΑ",)
 
 

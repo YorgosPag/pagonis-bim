@@ -329,12 +329,12 @@ def test_mia_porta_den_kanei_xol_alla_oute_freatio() -> None:
     assert protasi(x, [x, s])[0] not in ("Χωλ", "Φρεάτιο")
 
 
-def test_adr_0004_epivoli() -> None:
-    """Τα τεστ που ονομάζει η «Επιβολή» του ADR-0004 υπάρχουν στον φάκελο των τεστ."""
+def test_adr_0008_epivoli() -> None:
+    """Τα τεστ που ονομάζει η «Επιβολή» του ADR-0008 υπάρχουν στον φάκελο των τεστ."""
     import re
 
     riza = Path(__file__).resolve().parents[1]
-    adr = (riza / "docs" / "adr" / "0004-portes-prosvasi-xol.md").read_text(encoding="utf-8")
+    adr = (riza / "docs" / "adr" / "0008-portes-prosvasi-xol.md").read_text(encoding="utf-8")
     epivoli = adr.split("## Επιβολή", 1)[1].split("## ", 1)[0]
     onomata = set(re.findall(r"`(test_\w+)`", epivoli))
     assert onomata

@@ -18,6 +18,7 @@ from ..symfiliosi.eikona import GKRI, KOKKINO, MAVRO, MPLE, ROZ, Kamvas
 from . import grammatoseira
 from .onomata import PIGI_ENIAIO, PIGI_PROTASI
 from .perioxes import XORIS_ETIKETA, Domatio
+from .prosvasi import keimeno_synopsis
 
 STILES = (
     "όροφος",
@@ -113,10 +114,9 @@ def pinakas_md(domatia: list[Domatio], anafora: dict[str, Any]) -> str:
         )
     pr = anafora.get("prosvasi", [])
     g += ["", "## Πρόσβαση (ΠΡΟΣΒ-01)", ""]
-    if not pr:
-        g.append("Κάθε χώρος έχει πόρτα ή ανοιχτό πέρασμα και φτάνεται από την είσοδο.")
-    else:
-        g += ["| όροφος | ακίνητο | αριθμός | χώρος | βαθμός | αιτία |", "|---|---|---|---|---|---|"]
+    g += keimeno_synopsis(anafora.get("prosvasi_synopsi"))
+    if pr:
+        g += ["", "| όροφος | ακίνητο | αριθμός | χώρος | βαθμός | αιτία |", "|---|---|---|---|---|---|"]
         g += [
             f"| {e['orofos']} | {e['akinito']} | {e['arithmos']} | {_md(e['onoma'])} | {e['vathmos']} | {e['aitia']} |"
             for e in pr

@@ -620,9 +620,7 @@ class Meleti:
     leipoun_id: list[str]
     orofos: str = ""
     z: float = 0.0  # στάθμη του ορόφου στο IFC
-    pano: list[Meleti] = field(
-        default_factory=list
-    )  # τα επόμενα επίπεδα (μεζονέτα), από κάτω προς τα πάνω
+    pano: list[Meleti] = field(default_factory=list)  # τα επόμενα επίπεδα (μεζονέτα), από κάτω προς τα πάνω
 
     @property
     def epipeda(self) -> list[Meleti]:

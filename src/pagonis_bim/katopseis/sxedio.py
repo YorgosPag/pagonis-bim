@@ -122,6 +122,7 @@ class Katopsi:
     keimena: list[Keimeno] = field(default_factory=list)
     plithos: dict[str, int] = field(default_factory=dict)  # τι σχεδιάστηκε (για την αναφορά)
     xoris_symvolo: list[str] = field(default_factory=list)  # GlobalId κουφωμάτων με απίθανες διαστάσεις
+    keni_tomi: list[str] = field(default_factory=list)  # GlobalId όσων κόβονται αλλά η τομή τους βγήκε κενή
 
     def metra(self, eidos: str, n: int = 1) -> None:
         self.plithos[eidos] = self.plithos.get(eidos, 0) + n
@@ -359,12 +360,54 @@ def _plakes(k: Katopsi, plakes: list[Stoixeio], z: float, z_epomenou: float) -> 
     k.metra("plakes", sum(1 for st in plakes if abs(st.zmax - z) <= 0.45))
 
 
+def _anoixta_tmimata(p: Plegma, h: float) -> list[Any]:
+    """Αποτυπώματα των συνεκτικών τμημάτων που κόβονται στο h, έχουν ανοιχτές ακμές (λείπει όψη) και δίνουν κενή τομή.
+
+    Εκεί η τομή δεν βρίσκει «μέσα» και το τμήμα θα χανόταν σιωπηλά. Κλειστά τμήματα, ή τμήματα που δεν φτάνουν στο h,
+    δεν επιστρέφονται ποτέ: η κενή τομή τους είναι σωστή."""
+    korifes, trigona = p
+    if not len(trigona):
+        return []
+    _, idio = np.unique(np.round(korifes, 5), axis=0, return_inverse=True)
+    t = idio.reshape(-1)[trigona]
+    etiketa = np.arange(int(t.max()) + 1)
+    while True:
+        mikro = etiketa[t].min(1)
+        nea = etiketa.copy()
+        np.minimum.at(nea, t.reshape(-1), np.repeat(mikro, 3))
+        if np.array_equal(nea, etiketa):
+            break
+        etiketa = nea
+    z = korifes[trigona][:, :, 2]
+    out: list[Any] = []
+    for e in np.unique(etiketa[t[:, 0]]):
+        m = etiketa[t[:, 0]] == e
+        if not z[m].min() < h < z[m].max():
+            continue
+        akmes = np.sort(np.vstack([t[m][:, [0, 1]], t[m][:, [1, 2]], t[m][:, [2, 0]]]), axis=1)
+        _, plithos = np.unique(akmes, axis=0, return_counts=True)
+        if not (plithos % 2).any() or not tomi((korifes, trigona[m]), h).is_empty:
+            continue
+        g = _provoli([(korifes, trigona[m])])
+        if g.is_empty:  # λείπουν και οι οριζόντιες όψεις: το περίγραμμα των κορυφών του
+            g = MultiPoint([tuple(x) for x in korifes[trigona[m]].reshape(-1, 3)[:, :2]]).minimum_rotated_rectangle
+        if g.geom_type in ("Polygon", "MultiPolygon"):
+            out.append(g)
+    return out
+
+
 def _loipa(k: Katopsi, st: Stoixeio, z: float, z_epomenou: float) -> None:
     stroma, provoli, pano = LOIPA[st.klasi]
     h = k.ypsi[0]
     pl = [p for _, p in st.plegmata]
     if st.zmin < h < st.zmax:
-        k.perigramma(stroma, enosi(tomi(p, h) for p in pl))
+        t = enosi(tomi(p, h) for p in pl)
+        anoixta = [g for p in pl for g in _anoixta_tmimata(p, h)]
+        if anoixta:
+            t = enosi([t, *anoixta])
+            k.keni_tomi.append(st.gid)
+            k.metra("loipa_keni_tomi")
+        k.perigramma(stroma, t)
         k.metra("loipa_tomi")
     elif provoli is not None and st.zmax <= h and st.zmin >= z - 0.05:
         k.perigramma(provoli, _provoli(pl))

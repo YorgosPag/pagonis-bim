@@ -122,6 +122,7 @@ class Katopsi:
     keimena: list[Keimeno] = field(default_factory=list)
     plithos: dict[str, int] = field(default_factory=dict)  # τι σχεδιάστηκε (για την αναφορά)
     xoris_symvolo: list[str] = field(default_factory=list)  # GlobalId κουφωμάτων με απίθανες διαστάσεις
+    keni_tomi: list[str] = field(default_factory=list)  # GlobalId όσων κόβονται αλλά η τομή τους βγήκε κενή
 
     def metra(self, eidos: str, n: int = 1) -> None:
         self.plithos[eidos] = self.plithos.get(eidos, 0) + n
@@ -364,7 +365,13 @@ def _loipa(k: Katopsi, st: Stoixeio, z: float, z_epomenou: float) -> None:
     h = k.ypsi[0]
     pl = [p for _, p in st.plegmata]
     if st.zmin < h < st.zmax:
-        k.perigramma(stroma, enosi(tomi(p, h) for p in pl))
+        t = enosi(tomi(p, h) for p in pl)
+        if t.is_empty and provoli is not None:
+            # ανοιχτό πλέγμα (λείπει όψη): η τομή δεν βρίσκει «μέσα»· μπαίνει το αποτύπωμα, αλλιώς θα χανόταν σιωπηλά
+            t = _provoli(pl)
+            k.keni_tomi.append(st.gid)
+            k.metra("loipa_keni_tomi")
+        k.perigramma(stroma, t)
         k.metra("loipa_tomi")
     elif provoli is not None and st.zmax <= h and st.zmin >= z - 0.05:
         k.perigramma(provoli, _provoli(pl))

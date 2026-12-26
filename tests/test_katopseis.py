@@ -208,6 +208,26 @@ def _stoixeio(
     return Stoixeio("X", klasi, None, "x", op, np.eye(4), [(klasi, pl)], pl)
 
 
+@pytest.mark.parametrize("kata_y", [True, False])
+def test_tzami_me_anoixto_plegma_den_xanetai(kata_y: bool) -> None:
+    """#556: τζάμι με δύο φύλλα που ακουμπούν και μία όψη που λείπει."""
+    from pagonis_bim.katopseis.ifc import Stoixeio
+
+    def kouti(p0: float, p1: float) -> tuple[float, ...]:
+        return (p0, 0.0, 0.1, p1, 3.0, 1.3) if kata_y else (0.0, p0, 0.1, 3.0, p1, 1.3)
+
+    v, f = _plegma([kouti(0.0, 0.01), kouti(0.01, 0.02)])  # type: ignore[list-item]
+    axonas = 0 if kata_y else 1
+    exo = np.isclose(v[f][:, :, axonas], 0.02).all(1)
+    assert exo.sum() == 2
+    pl = (v, f[~exo])
+    k = sx.Katopsi(Orofos("1", 0.0), [1.2037, 1.7037])
+    sx._loipa(k, Stoixeio("G", "IfcRailing", None, "x", None, np.eye(4), [("IfcRailing", pl)], pl), 0.0, 3.0)
+    xy = np.array([p for g in k.grammes if g.stroma == "A-FLOR-HRAL" for p in g.simeia])
+    assert np.ptp(xy[:, 1 if kata_y else 0]) == pytest.approx(3.0, abs=0.002)
+    assert k.keni_tomi == (["G"] if kata_y else []) and k.plithos["loipa_tomi"] == 1
+
+
 def test_onomata_arxeion() -> None:
     assert onoma_arxeiou(Orofos("5", 12.0), Path("Μοντέλο.ifc")) == "A-FP05_Montelo.dxf"
     assert onoma_arxeiou(Orofos("05", 12.0), Path("KOLEVO A.ifc")) == "A-FP05_KOLEVO_A.dxf"

@@ -173,6 +173,8 @@ def exagage(
         }
         if k.xoris_symvolo:
             eggrafi["xoris_symvolo"] = sorted(k.xoris_symvolo)
+        if k.keni_tomi:
+            eggrafi["keni_tomi"] = sorted(k.keni_tomi)
         if png:
             q = fakelos / (Path(onoma).stem + ".png")
             eikona_dxf(p, q)

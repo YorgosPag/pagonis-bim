@@ -347,6 +347,75 @@ def test_arxeio_pou_den_einai_apothiki(vasi: tuple[Path, Path], tmp_path: Path) 
     assert sorted(tmp_path.iterdir()) == sorted(prin)  # ούτε -wal / -shm δίπλα τους
 
 
+def _fakelos(p: Path) -> dict[str, bytes]:
+    return {x.name: x.read_bytes() for x in p.iterdir()}
+
+
+def test_xeni_vasi_se_wal(vasi: tuple[Path, Path], tmp_path: Path) -> None:
+    """Ξένη βάση σε λειτουργία WAL: ούτε αλλάζει ούτε μένουν -wal / -shm δίπλα της, και όταν οι πίνακές της είναι
+    ακόμη μόνο στο -wal (πρόγραμμα που διακόπηκε)."""
+    f = ifcopenshell.open(str(vasi[0]))
+    w = [_onoma(f, "W00")]
+    kleisti, diakopi, dika = (tmp_path / x for x in ("kleisti", "diakopi", "dika"))
+    for d in (kleisti, diakopi, dika):
+        d.mkdir()
+    c = sqlite3.connect(kleisti / "x.sqlite")
+    c.execute("PRAGMA journal_mode = WAL")
+    c.execute("CREATE TABLE simeioseis (keimeno TEXT)")
+    c.close()
+    for d, sql in ((diakopi, "CREATE TABLE simeioseis (keimeno TEXT)"), (dika, None)):
+        proto = tmp_path / f"{d.name}_proto.sqlite"
+        c = sqlite3.connect(proto, isolation_level=None)
+        c.execute("PRAGMA journal_mode = WAL")
+        if sql is None:
+            sql = f"CREATE TABLE {pa.PINAKAS} (kleidi TEXT PRIMARY KEY, korifes BLOB, trigona BLOB, athroisma TEXT)"
+        c.execute(sql)
+        for x in ("", "-wal"):  # αντίγραφο όσο η σύνδεση είναι ανοιχτή: ό,τι αφήνει μια διακοπή
+            (d / f"x.sqlite{x}").write_bytes(proto.with_name(proto.name + x).read_bytes())
+        c.close()
+    for d in (kleisti, diakopi):
+        prin = _fakelos(d)
+        m = pa.plegmata_me_apothiki(f, w, d / "x.sqlite", nimata=1)[1]
+        assert m.sfalma and m.nea == 1
+        assert _fakelos(d) == prin
+    for m in (pa.Metrisi(nea=1), pa.Metrisi(etoima=1)):  # η δική μας, μετά από διακοπή, χρησιμοποιείται
+        assert pa.plegmata_me_apothiki(f, w, dika / "x.sqlite", nimata=1)[1] == m
+
+
+def test_thesi_se_kanavo_xoris_kleidi(vasi: tuple[Path, Path]) -> None:
+    """Στοιχείο με πραγματικό `IfcGridPlacement`: η θέση του εξαρτάται από τον κάναβο, που δεν φαίνεται από το ίδιο."""
+
+    def allagi(f: Any) -> None:
+        def axonas(tag: str, a: tuple[float, float], b: tuple[float, float]) -> Any:
+            grammi = f.create_entity("IfcPolyline", [f.create_entity("IfcCartesianPoint", x) for x in (a, b)])
+            return f.create_entity("IfcGridAxis", tag, grammi, True)
+
+        u, v = axonas("A", (0.0, 1.0), (9.0, 1.0)), axonas("1", (2.0, 0.0), (2.0, 9.0))
+        kanavos = ifcopenshell.api.root.create_entity(f, ifc_class="IfcGrid", name="KAN")
+        kanavos.UAxes, kanavos.VAxes = [u], [v]
+        ifcopenshell.api.geometry.edit_object_placement(f, product=kanavos)
+        tomi = f.create_entity("IfcVirtualGridIntersection", [u, v], (0.0, 0.0, 0.0))
+        _onoma(f, "F000").ObjectPlacement = f.create_entity("IfcGridPlacement", None, tomi)
+
+    f = ifcopenshell.open(str(vasi[0]))
+    allagi(f)
+    assert None not in pa.kleidia(f, [_onoma(f, "F001")]).values()
+    assert pa.kleidia(f, [_onoma(f, "F000")]) == {_onoma(f, "F000").id(): None}
+
+
+@pytest.mark.parametrize("se", ["W00", "G00"])  # στο ίδιο το στοιχείο · στον γονέα του μέρους C00
+@pytest.mark.parametrize("sxesi", ["IfcRelProjectsElement", "IfcRelAdheresToElement"])
+def test_prostheta_xoris_kleidi(vasi: tuple[Path, Path], se: str, sxesi: str) -> None:
+    f = ifcopenshell.open(str(vasi[0]))
+    stoixeio = _onoma(f, "W00" if se == "W00" else "C00")
+    assert None not in pa.kleidia(f, [stoixeio]).values()
+    klasi = "IfcProjectionElement" if sxesi == "IfcRelProjectsElement" else "IfcSurfaceFeature"
+    x = ifcopenshell.api.root.create_entity(f, ifc_class=klasi)
+    r = f.create_entity(sxesi, GlobalId=ifcopenshell.guid.new())
+    r[4], r[5] = _onoma(f, se), x if sxesi == "IfcRelProjectsElement" else [x]
+    assert pa.kleidia(f, [stoixeio]) == {stoixeio.id(): None}
+
+
 def test_apothiki_se_yparxon_arxeio(vasi: tuple[Path, Path], tmp_path: Path) -> None:
     """Κενό αρχείο και αρχείο που έχει ήδη την αποθήκη του glb-orofon χρησιμοποιούνται κανονικά."""
     keno, glb = tmp_path / "keno.sqlite", tmp_path / "glb.sqlite"
@@ -423,8 +492,21 @@ def test_merikh_exagogi_mono_se_diko_tis_fakelo(vasi: tuple[Path, Path], tmp_pat
         exagage(ifc, enas, nimata=1, orofoi=("01",), force=True)
     # η αποθήκη πλεγμάτων μέσα στον φάκελο δεν είναι σχέδιο
     me = tmp_path / "me"
-    for _ in range(2):
-        exagage(ifc, me, nimata=1, orofoi=("01",), force=True, apothiki=me / "a.sqlite")
+    for a in (me / "a.sqlite", tmp_path / "ypo" / "db" / "x" / "a.sqlite"):
+        fak = me if a.parent == me else tmp_path / "ypo"
+        for _ in range(2):
+            exagage(ifc, fak, nimata=1, orofoi=("01",), force=True, apothiki=a)
+    (tmp_path / "ypo" / "db" / "allo.dxf").touch()  # ο υποφάκελος της αποθήκης εξαιρείται μόνο αν δεν έχει άλλο
+    with pytest.raises(ValueError, match="db"):
+        exagage(ifc, tmp_path / "ypo", nimata=1, orofoi=("01",), force=True, apothiki=a)
+
+
+def test_montelo_kai_apothiki_mazi(vasi: tuple[Path, Path], tmp_path: Path) -> None:
+    """Με έτοιμο μοντέλο δεν γίνεται τριγωνισμός: η αποθήκη δεν αγνοείται σιωπηλά."""
+    m = diavase(vasi[0], nimata=1)
+    with pytest.raises(ValueError, match="apothiki"):
+        exagage(vasi[0], tmp_path / "x", montelo=m, apothiki=tmp_path / "a.sqlite")
+    assert not (tmp_path / "x").exists() and not (tmp_path / "a.sqlite").exists()
 
 
 def test_elegxos_exodon_prin_apo_ton_trigonismo(

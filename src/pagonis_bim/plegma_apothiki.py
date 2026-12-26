@@ -20,9 +20,11 @@ import contextlib
 import hashlib
 import marshal
 import platform
+import shutil
 import sqlite3
 import struct
 import sys
+import tempfile
 from dataclasses import dataclass
 from importlib import metadata
 from pathlib import Path
@@ -206,13 +208,10 @@ _GNOSTOI_PINAKES = {
 }
 
 
-def _elegxos_arxeiou(arxeio: Path) -> None:
-    """Σφάλμα αν το αρχείο υπάρχει και δεν είναι αποθήκη. Ανοίγει μόνο για ανάγνωση: ξένη βάση δεν αλλάζει ούτε byte
-    (και το `PRAGMA journal_mode = WAL` γράφει στο αρχείο)."""
-    if not arxeio.exists() or arxeio.stat().st_size == 0:
-        return
+def _einai_apothiki(arxeio: Path, tropos: str) -> bool | None:
+    """True αποθήκη πλεγμάτων, False ξένη βάση, None βάση χωρίς πίνακες και χωρίς σήμανση άλλου προγράμματος."""
     s = arxeio.resolve().as_posix()
-    db = sqlite3.connect(f"file://{'' if s.startswith('/') else '/'}{quote(s)}?mode=ro", uri=True, timeout=60)
+    db = sqlite3.connect(f"file://{'' if s.startswith('/') else '/'}{quote(s)}?{tropos}", uri=True, timeout=60)
     try:
         pinakes = {str(r[0]) for r in db.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
         stiles = {
@@ -221,9 +220,27 @@ def _elegxos_arxeiou(arxeio: Path) -> None:
         simansi = [db.execute(f"PRAGMA {x}").fetchone()[0] for x in ("application_id", "user_version")]
     finally:
         db.close()
-    if not pinakes and not any(simansi):  # διακοπή αμέσως μετά τη δημιουργία
+    if not pinakes and not any(simansi):
+        return None
+    return bool(stiles) and all(_GNOSTOI_PINAKES[p] == v for p, v in stiles.items())
+
+
+def _elegxos_arxeiou(arxeio: Path) -> None:
+    """Σφάλμα αν το αρχείο υπάρχει και δεν είναι αποθήκη. Ξένη βάση δεν αλλάζει και δεν μένει τίποτα δίπλα της.
+
+    Σε λειτουργία WAL και η απλή ανάγνωση αφήνει -wal / -shm· με `immutable` η SQLite δεν τα αγγίζει, αλλά ούτε διαβάζει
+    το -wal. Αν λοιπόν το κύριο αρχείο δεν έχει ακόμη πίνακες (διακοπή μετά τη δημιουργία), διαβάζεται αντίγραφο."""
+    if not arxeio.exists() or arxeio.stat().st_size == 0:
         return
-    if not stiles or any(_GNOSTOI_PINAKES[p] != v for p, v in stiles.items()):
+    dika_mas = _einai_apothiki(arxeio, "mode=ro&immutable=1")
+    wal = arxeio.with_name(arxeio.name + "-wal")
+    if dika_mas is None and wal.exists():
+        with tempfile.TemporaryDirectory() as t:
+            antigrafo = Path(t) / "a.sqlite"
+            shutil.copyfile(arxeio, antigrafo)
+            shutil.copyfile(wal, antigrafo.with_name("a.sqlite-wal"))
+            dika_mas = _einai_apothiki(antigrafo, "mode=rw")
+    if dika_mas is False:
         raise ValueError(f"το αρχείο δεν είναι αποθήκη πλεγμάτων, δεν αλλάζει: {arxeio.name}")
 
 

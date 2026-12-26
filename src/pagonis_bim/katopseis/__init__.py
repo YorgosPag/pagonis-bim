@@ -174,7 +174,15 @@ def _exodoi(
         if apothiki is not None:
             a = apothiki.resolve()
             dika_mas |= {a, *(a.with_name(a.name + x) for x in ("-wal", "-shm", "-journal"))}
-        xena = sorted(p.name for p in fakelos.iterdir() if p.resolve() not in dika_mas)
+
+        def einai_diko_mas(p: Path) -> bool:
+            r = p.resolve()
+            if not p.is_dir():
+                return r in dika_mas
+            # υποφάκελος που έχει μόνο την αποθήκη
+            return any(r in x.parents for x in dika_mas) and all(einai_diko_mas(q) for q in p.iterdir())
+
+        xena = sorted(p.name for p in fakelos.iterdir() if not einai_diko_mas(p))
         if xena:
             raise ValueError(
                 f"εξαγωγή κάποιων ορόφων μόνο σε κενό ή δικό της φάκελο (ADR-0007)· ο {fakelos} έχει ήδη: "
@@ -208,6 +216,8 @@ def exagage(
     if not ypsi or any(y <= 0 for y in ypsi):
         raise ValueError("τα ύψη τομής πρέπει να είναι θετικά (μέτρα από τη στάθμη του ορόφου)")
     apothiki = Path(apothiki) if apothiki is not None else None
+    if montelo is not None and apothiki is not None:
+        raise ValueError("με έτοιμο montelo δεν γίνεται τριγωνισμός: η apothiki δίνεται στη diavase, όχι εδώ")
     theseis: list[int] = []
     onomata: list[str] = []
 

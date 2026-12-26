@@ -56,6 +56,7 @@ ARXEIO_ANAFORAS = "anafora_meletis.json"
 ARXEIO_BCF = "elegxoi_epiplosis.bcf"
 SXHMA_SELIDAS = "meleti_selida.schema.json"
 TYPOS_PORTAS = "ΑΝΟΙΓΟΜΕΝΗ"  # όπως στη χειροποίητη A-DI-2.03 (χωρίς τόνο: η σελίδα / ο elegxoi ελέγχουν πρόθεμα)
+TYPOS_SYROMENHS = "ΣΥΡΟΜΕΝΗ"  # #547: χωρίς h / c / o και τόξο
 TYPOS_PARATHYROU = "ΠΑΡΑΘΥΡΟ"
 PSET_EPIPLOU = "Pagonis_Epiplo"  # #448: ιδιότητες επίπλου στο IFC (έλεγχος: ids/EPIPLA.ids)
 PSET_MELETIS_AKINITOU = "Pagonis_MeletiAkinitou"  # #467: στοιχεία μελέτης στο IfcSpace του ακινήτου (ids/MELETI.ids)
@@ -223,6 +224,9 @@ FORES_PORTAS: dict[str, tuple[int, str]] = {
     "DOUBLE_DOOR_SINGLE_SWING": (2, ""),
     "DOUBLE_DOOR_DOUBLE_SWING": (2, ""),
 }
+
+# Συρόμενες (IfcDoorTypeOperationEnum): κανένα φύλλο δεν ανοίγει μέσα στον χώρο (#547).
+FORES_SYROMENES = frozenset({"SLIDING_TO_LEFT", "SLIDING_TO_RIGHT", "DOUBLE_DOOR_SLIDING"})
 
 
 @dataclass
@@ -1228,19 +1232,23 @@ def meleti_akinitou(
             if e.is_a("IfcDoor"):
                 onoma = str(e.Name or "")
                 fora = fora_portas(e)
-                if apo_ifc_portas(fora, _monadiaio(line)) is None:
-                    elleipsi.append(
-                        f"πόρτα {kod}: OperationType {fora.operation or 'λείπει'} — πρόταση: η φορά από τον κανόνα"
-                        " (προς το μεγαλύτερο δωμάτιο), όχι από το IFC"
-                    )
-                fylla = _fylla_portas(line, rooms, bool(re.search(por["diplo_onoma"], onoma)), por, fora)
-                for j, fy in enumerate(fylla):
-                    a: dict[str, Any] = {"n": kod if len(fylla) == 1 else f"{kod} φύλλο {j + 1}", "typos": TYPOS_PORTAS}
-                    a |= {"sec": fy["sec"], "line": line if j == 0 else None, **koino}
-                    a |= {"h": fy["h"], "c": fy["c"], "o": fy["o"]}
-                    if re.search(por["eisodos_onoma"], onoma):
-                        a["eisodos"] = True
-                    anoigmata.append(a)
+                eisodos = {"eisodos": True} if re.search(por["eisodos_onoma"], onoma) else {}
+                if fora.operation in FORES_SYROMENES:
+                    syr = {"n": kod, "typos": TYPOS_SYROMENHS, "sec": pl.polygono(q), "line": line}
+                    anoigmata.append({**syr, **koino, **eisodos})
+                else:
+                    if apo_ifc_portas(fora, _monadiaio(line)) is None:
+                        elleipsi.append(
+                            f"πόρτα {kod}: OperationType {fora.operation or 'λείπει'} — πρόταση: η φορά από τον κανόνα"
+                            " (προς το μεγαλύτερο δωμάτιο), όχι από το IFC"
+                        )
+                    fylla = _fylla_portas(line, rooms, bool(re.search(por["diplo_onoma"], onoma)), por, fora)
+                    for j, fy in enumerate(fylla):
+                        n = kod if len(fylla) == 1 else f"{kod} φύλλο {j + 1}"
+                        a: dict[str, Any] = {"n": n, "typos": TYPOS_PORTAS}
+                        a |= {"sec": fy["sec"], "line": line if j == 0 else None, **koino}
+                        a |= {"h": fy["h"], "c": fy["c"], "o": fy["o"], **eisodos}
+                        anoigmata.append(a)
             else:
                 sec = pl.polygono(q)
                 anoigmata.append({"n": kod, "typos": TYPOS_PARATHYROU, "sec": sec, "line": line, **koino})

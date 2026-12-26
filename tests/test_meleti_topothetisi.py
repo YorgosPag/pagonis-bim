@@ -286,3 +286,15 @@ def test_paralipsi_ifc_yperisxyei_kai_metraei_ston_typo() -> None:
     assert _krevatia(ap, "Μ") == []
     assert _krevatia(ap, "Ν") == ["ΚΡΕΒΑΤΙ_150"]  # το Μ είναι το κύριο (από το IFC), το Ν άλλο διπλό
     assert all(e["protasi"] == ENDEIXI for e in ap.epipla)
+
+
+def test_syromenh_balkonoporta_den_desmeuei_tomea() -> None:
+    """#547: δωμάτιο 3 × 3 μ. με δίφυλλη συρόμενη 1,80 μ. ⇒ κανένας τομέας, το κρεβάτι μπαίνει κοντά της."""
+    porta = {"n": "ΜΠΑΛΚΟΝΟΠΟΡΤΑ", "typos": "ΣΥΡΟΜΕΝΗ", "line": [60, 300, 240, 300]}
+    d = {"rooms": [_r("Υ", "ΥΠΝΟΔΩΜΑΤΙΟ", 0, 0, 300, 300)], "anoigmata": [porta]}
+    assert _anoixta(d) == []
+    ap = topothetise(d)
+    (kr,) = _krevatia(ap, "Υ")
+    krevati = next(Polygon(e["p"]) for e in ap.epipla if e["n"] == kr)
+    assert krevati.distance(LineString([(60, 300), (240, 300)])) < 180  # μέσα στον παλιό τομέα των 1,80 μ.
+    assert _anoixta({**d, "anoigmata": [{**porta, "typos": "ΑΝΟΙΓΟΜΕΝΗ"}]})

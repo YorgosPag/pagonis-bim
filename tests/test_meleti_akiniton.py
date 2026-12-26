@@ -335,3 +335,17 @@ def test_entoli(ifc: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -
     assert main(["meleti-akiniton", str(ifc), str(tmp_path / "public" / "x")]) == 2
     assert main(["meleti-akiniton", str(ifc), str(tmp_path), "--sygkrisi", str(par)]) == 2
     assert "✗" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("leitourgia", ["DOUBLE_DOOR_SLIDING", "SLIDING_TO_LEFT", "SLIDING_TO_RIGHT"])
+def test_syromenh_porta_xwris_toxa(tmp_path: Path, leitourgia: str) -> None:
+    """#547: συρόμενο ``OperationType`` ⇒ μία «ΣΥΡΟΜΕΝΗ», χωρίς ``h`` / ``c`` / ``o`` και τόξο."""
+    m = _montelo()
+    m.f.by_type("IfcDoor")[0].OperationType = leitourgia
+    par = parametroi(ALLAGES)
+    mont = diavase(ifcopenshell.open(str(m.grapse(tmp_path / "syromeni.ifc"))), par, nimata=1)
+    d = meleti_akinitou(mont, AK, par, hmeromhnia="01/01/2026").dedomena
+    (a,) = d["anoigmata"]
+    assert a["typos"] == "ΣΥΡΟΜΕΝΗ" and a["code"] == "ΜΠΑΛΚΟΝΟΠΟΡΤΑ_1"
+    assert not {"h", "c", "o"} & set(a) and len(a["line"]) == 4
+    assert not any("OperationType" in r[1] for r in d["res"])

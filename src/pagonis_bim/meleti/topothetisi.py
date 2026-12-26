@@ -131,13 +131,14 @@ class Topothetis:
             if str(a.get("typos", "")).upper().startswith("ΠΑΡΑΘ"):
                 parathyra.append(g.buffer(zp, cap_style="flat").intersection(q))
             else:
-                # φύλλο άγνωστης φοράς: τετράγωνο πλευράς = πλάτος (τόξο) και τουλάχιστον η διάβαση
-                b = max(g.length, diavasi)
-                portes.append(g.buffer(b, cap_style="flat").intersection(q))
+                syromeni = "ΣΥΡΟΜ" in str(a.get("typos", "")).upper()
+                if not syromeni:
+                    # φύλλο άγνωστης φοράς: τετράγωνο πλευράς = πλάτος (τόξο) και τουλάχιστον η διάβαση
+                    b = max(g.length, diavasi)
+                    portes.append(g.buffer(b, cap_style="flat").intersection(q))
                 # ίδιο κριτήριο με τον έλεγχο 5 (meleti.elegxoi): συρόμενη μπαλκονόπορτα με δικό της όριο
                 onoma = str(a.get("n") or a.get("code") or "").upper()
-                syr = "ΣΥΡΟΜ" in str(a.get("typos", "")).upper() and "ΜΠΑΛΚΟΝΟ" in onoma
-                plaisia.append((g, lim_syr if syr else lim))
+                plaisia.append((g, lim_syr if syromeni and "ΜΠΑΛΚΟΝΟ" in onoma else lim))
         # το ύψος του χώρου σε μονάδες της σελίδας, όπως τα κουτιά (ana_metro ≠ 100 κλιμακώνεται)
         ypsos = self.cm(_ypsos(r, float(self.t("topothetisi", "ypsos_xwris_tavani_cm"))))
         kat = str(r.get("katigoria") or "")

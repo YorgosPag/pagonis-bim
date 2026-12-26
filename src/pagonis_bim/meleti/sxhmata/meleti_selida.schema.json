@@ -136,6 +136,19 @@
    }
   },
   "metopes": {"type": "array"},
-  "metopes_elegxos": {"type": "array"}
+  "metopes_elegxos": {"type": "array"},
+  "epipeda": {
+   "description": "Μόνο όταν το ακίνητο έχει δύο ή περισσότερους ορόφους (ADR-0009): όλα τα επίπεδα, από κάτω προς τα πάνω. Το πρώτο είναι το ίδιο το αρχείο· τα άλλα έχουν τη μελέτη τους στο meleti.",
+   "type": "array",
+   "minItems": 2,
+   "items": {
+    "type": "object",
+    "required": ["orofos", "onoma", "stathmi_m", "arithmos", "emvado"],
+    "properties": {
+     "orofos": {"type": "string"}, "onoma": {"type": "string"}, "stathmi_m": {"type": "number"},
+     "arithmos": {"type": "string"}, "emvado": {"type": "number"}, "meleti": {"$ref": "#"}
+    }
+   }
+  }
  }
 }

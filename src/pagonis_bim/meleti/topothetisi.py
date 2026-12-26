@@ -49,6 +49,7 @@ class Xoros:
     plaisia: list[tuple[LineString, float]] = field(default_factory=list)  # πόρτα, ελάχιστη απόσταση (έλεγχος 5)
     kouti: list[Polygon] = field(default_factory=list)
     zwnes: list[Polygon] = field(default_factory=list)
+    platyskala: list[Polygon] = field(default_factory=list)  # ελεύθερο δάπεδο μπροστά σε σκάλα (ADR-0010)
     krevatia: list[Polygon] = field(default_factory=list)  # για την κρίσιμη απόσταση κρεβάτι – ντουλάπα
 
 
@@ -169,6 +170,7 @@ class Topothetis:
         self.endeixi = str(kn.timi(dict(kan), "genika", "endeixi"))
         self.ap = Apotelesma()
         self._kwd: dict[str, int] = {}
+        self.skales: list[Mapping[str, Any]] = []  # οι εσωτερικές σκάλες του επιπέδου (ADR-0010)
         # id υπνοδωματίου → (ρόλος kyrio / diplo / mono, εμβαδόν τ.μ., πλάτος εκ.) — orise_rolous (#528)
         self.roloi: dict[str, tuple[str, float, float]] = {}
 
@@ -210,7 +212,12 @@ class Topothetis:
         # το ύψος του χώρου σε μονάδες της σελίδας, όπως τα κουτιά (ana_metro ≠ 100 κλιμακώνεται)
         ypsos = self.cm(_ypsos(r, float(self.t("topothetisi", "ypsos_xwris_tavani_cm"))))
         kat = str(r.get("katigoria") or "")
-        return Xoros(str(r["name"]), str(r["id"]), kat, q, toixoi, portes, parathyra, ypsos, plaisia)
+        x = Xoros(str(r["name"]), str(r["id"]), kat, q, toixoi, portes, parathyra, ypsos, plaisia)
+        for s in self.skales:  # το κενό / ίχνος είναι εμπόδιο και για τις ζώνες χρήσης· το πλατύσκαλο μόνο για κουτιά
+            x.kouti += [g for p in s["perigramma"] if (g := Polygon(p).buffer(0)).intersects(q)]
+            if s["platyskalo"] and (g := Polygon(s["platyskalo"]).buffer(0)).intersects(q):
+                x.platyskala.append(g)
+        return x
 
     def _makria_apo_portes(self, x: Xoros, kouti: list[Polygon]) -> bool:
         """Έλεγχος 5: κάθε κουτί σε απόσταση τουλάχιστον ``apostasi_apo_plaisio_portas_cm`` από τις πόρτες."""
@@ -226,7 +233,7 @@ class Topothetis:
                 return False
         if not self._makria_apo_portes(x, kouti):
             return False
-        empodia_k = x.kouti + x.zwnes + x.portes + (x.parathyra if psilo else [])
+        empodia_k = x.kouti + x.zwnes + x.portes + x.platyskala + (x.parathyra if psilo else [])
         for g in kouti:
             if any(g.intersection(e).area > self.tol for e in empodia_k):
                 return False
@@ -419,6 +426,8 @@ class Topothetis:
                     karekles.append(Polygon([(cx, y0), (cx + kw, y0), (cx + kw, y0 + kd), (cx, y0 + kd)]))
             if not self._makria_apo_portes(x, karekles):
                 continue
+            if any(g.intersection(p).area > self.tol for g in karekles for p in x.platyskala):
+                continue  # η ζώνη των καρεκλών επιτρέπεται στο πλατύσκαλο, οι ίδιες οι καρέκλες όχι
             self._epiplo(x, str(e["n"]), k, [float(v) for v in e["y"]])
             self._zwnh(x, f"ΖΩΝΗ_ΚΑΡΕΚΛΩΝ_Ν {round(kz / self.k)}", zn)
             self._zwnh(x, f"ΖΩΝΗ_ΚΑΡΕΚΛΩΝ_Β {round(kz / self.k)}", zb)
@@ -820,6 +829,7 @@ def topothetise(
     ``paralipsi``: ids δωματίων που δεν παίρνουν αυτόματη πρόταση (#448: έχουν ήδη έπιπλα από το IFC).
     """
     tp = Topothetis(kan if kan is not None else kn.diavase(), ana_metro)
+    tp.skales = list(d.get("skales", []))
     ektos = set(paralipsi)
     tp.orise_rolous(d.get("rooms", []))
     for r in d.get("rooms", []):

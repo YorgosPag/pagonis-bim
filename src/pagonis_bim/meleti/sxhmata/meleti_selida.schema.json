@@ -30,7 +30,7 @@
   "summary": {
    "type": "object",
    "required": ["SYGKROUSEIS", "PROSOXH"],
-   "properties": {"SYGKROUSEIS": {"type": "integer"}, "PROSOXH": {"type": "integer"}}
+   "properties": {"SYGKROUSEIS": {"type": "integer"}, "PROSOXH": {"type": "integer"}, "DEN_ELEGXTHIKE": {"type": "integer"}}
   },
   "res": {
    "type": "array",
@@ -137,6 +137,37 @@
   },
   "metopes": {"type": "array"},
   "metopes_elegxos": {"type": "array"},
+  "skales": {
+   "description": "Μόνο σε επίπεδο ακινήτου με εσωτερική σκάλα (ADR-0010). rolos: «αφετηρία» = από εδώ ανεβαίνει (perigramma = ίχνος σκαλιών), «άφιξη» = εδώ φτάνει (perigramma = κενό πλάκας). patimata από κάτω προς τα πάνω, y = εκ. από το δάπεδο αυτού του επιπέδου (στην άφιξη αρνητικό). fora = γραμμή ανόδου, από το πρώτο ως το τελευταίο πάτημα. platyskalo = ελεύθερο δάπεδο, κενό αν δεν βγαίνει σε δωμάτιο.",
+   "type": "array",
+   "minItems": 1,
+   "items": {
+    "type": "object",
+    "required": ["rolos", "apo", "pros", "global_id", "perigramma", "pigi_perigrammatos", "patimata", "fora", "platyskalo"],
+    "properties": {
+     "rolos": {"enum": ["αφετηρία", "άφιξη"]}, "apo": {"type": "string"}, "pros": {"type": "string"},
+     "global_id": {"type": "string"}, "onoma": {"type": "string"},
+     "perigramma": {"type": "array", "items": {"$ref": "#/$defs/poly"}, "minItems": 1},
+     "pigi_perigrammatos": {"enum": ["IfcOpeningElement", "ίχνος σκαλιών"]},
+     "patimata": {
+      "type": "array",
+      "minItems": 2,
+      "items": {"type": "object", "required": ["p", "y"], "properties": {"p": {"$ref": "#/$defs/poly"}, "y": {"type": "number"}}}
+     },
+     "fora": {"type": "array", "items": {"$ref": "#/$defs/pt"}, "minItems": 2},
+     "platyskalo": {"oneOf": [{"$ref": "#/$defs/poly"}, {"type": "array", "maxItems": 0}]},
+     "vathos_platyskalou_cm": {"type": "number"}
+    }
+   }
+  },
+  "diadromh_apo": {
+   "description": "Μόνο σε ακίνητο με πολλά επίπεδα (ADR-0010): από πού ξεκινά ο έλεγχος 6b. Κενό eidos = ΔΕΝ ΕΛΕΓΧΘΗΚΕ, με την aitia.",
+   "type": "object",
+   "required": ["eidos"],
+   "properties": {
+    "eidos": {"enum": ["εξώπορτα", "σκάλα", ""]}, "rolos": {"enum": ["αφετηρία", "άφιξη"]}, "aitia": {"type": "string"}
+   }
+  },
   "epipeda": {
    "description": "Μόνο όταν το ακίνητο έχει δύο ή περισσότερους ορόφους (ADR-0009): όλα τα επίπεδα, από κάτω προς τα πάνω. Το πρώτο είναι το ίδιο το αρχείο· τα άλλα έχουν τη μελέτη τους στο meleti.",
    "type": "array",

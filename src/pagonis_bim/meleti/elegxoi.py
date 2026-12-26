@@ -7,6 +7,7 @@
 - 4 φύλλο πόρτας × κουτί / ζώνη · 5 απόσταση από το πλαίσιο πόρτας · 5b φύλλα ανοιγόμενης ντουλάπας
 - 5c πόρτες συσκευών κουζίνας · τρίγωνο κουζίνας · 6b διαδρομές από την είσοδο · 6c διαδρομές με καθισμένο
 - 7 ελάχιστα πλάτη χώρων (ο 8, εμβαδά, γράφεται ήδη από την ``paragogi``)
+- 9 έπιπλο / ζώνη πάνω στην εσωτερική σκάλα, έπιπλο στο πλατύσκαλό της (ADR-0010)
 
 Κάθε αποτυχία γίνεται εύρημα ``{k, t, elegxos, refs, bbox}`` στο ``evrimata`` της σελίδας, μια γραμμή στο ``res``
 και (με ``themata_bcf``) ένα νέο θέμα BCF· τίποτα δεν κρύβεται. Μονάδες: συντεταγμένες της σελίδας· οι τιμές
@@ -37,6 +38,7 @@ from .prothema import typos_onomatos as _typos
 from .xwroi import Xwroi
 
 SYGKROUSI, PROSOXI, INFO, OK = "ΣΥΓΚΡΟΥΣΗ", "ΠΡΟΣΟΧΗ", "INFO", "OK"
+DEN_ELEGXTHIKE = "ΔΕΝ ΕΛΕΓΧΘΗΚΕ"
 TYPOS_BCF = {SYGKROUSI: "Clash", PROSOXI: "Issue"}
 Simeio = tuple[float, float]
 
@@ -216,6 +218,10 @@ class Elegktis:
         self.syskeyes = [
             (str(s.get("n")), g) for s in d.get("portes_syskeywn", []) if (g := _poly(s.get("p"))) is not None
         ]
+
+        self.skales: list[Mapping[str, Any]] = list(d.get("skales", []))
+        self.keno_skalas = unary_union([g for s in self.skales for p in s["perigramma"] if (g := _poly(p)) is not None])
+        self.diadromh_apo: Mapping[str, str] | None = d.get("diadromh_apo")  # μόνο σε ακίνητο με πολλά επίπεδα
 
     # ---------------------------------------------------------------- βοηθητικά
     def t(self, *kleidia: str) -> Any:
@@ -507,6 +513,18 @@ class Elegktis:
             if len(mesa) == 1:
                 exwterikes.append((a, str(mesa[0][1]), mesa[0][0]))
         eisodoi = [e for e in exwterikes if e[0].eisodos]
+        apo = self.diadromh_apo
+        if apo is not None and not (len(eisodoi) == 1 if apo["eidos"] == "εξώπορτα" else apo["eidos"]):
+            aitia = apo.get("aitia") or f"{len(eisodoi)} εξώπορτες που ανοίγουν σε δωμάτιο του επιπέδου"
+            t = f"{DEN_ELEGXTHIKE}: διαδρομές από την είσοδο — {aitia}"
+            self.evrima(DEN_ELEGXTHIKE, "6b", t, [e[0].n for e in eisodoi], [e[0].line for e in eisodoi])
+            return
+        if apo is not None and apo["eidos"] == "σκάλα":
+            s = next(s for s in self.skales if s["rolos"] == apo["rolos"] and s["platyskalo"])
+            self._diadromes_apo(
+                f"την {apo['rolos']} της σκάλας", Polygon(s["platyskalo"]).centroid, [], exwterikes, gef, anoxi, r
+            )
+            return
         if not eisodoi:
             eisodoi = [e for e in exwterikes if self.rooms[e[1]][1] == "ΚΥΚΛΟΦΟΡΙΑ"] or exwterikes
         if len(eisodoi) != 1:
@@ -518,11 +536,26 @@ class Elegktis:
             return
         eisodos = eisodoi[0]
         mpalkonoportes = [e for e in exwterikes if e is not eisodos]
+        self._diadromes_apo("την είσοδο", eisodos[2], [eisodos[0].n], mpalkonoportes, gef, anoxi, r)
+
+    def _diadromes_apo(
+        self,
+        apo: str,
+        arxi: Point,
+        refs: list[str],
+        mpalkonoportes: list[tuple[Anoigma, str, Point]],
+        gef: float,
+        anoxi: float,
+        r: float,
+    ) -> None:
+        """6b και 6c από το σημείο ``arxi`` (εξώπορτα ή πλατύσκαλο σκάλας, ``apo`` = το όνομά του στα κείμενα)."""
         gefyres = [a.line.buffer(gef, cap_style="flat") for a in self.portes]
         empodia = unary_union([e.g for e in self.epipla if self.kato(e)])
-        free = unary_union([q for q, _ in self.rooms.values()] + gefyres).difference(empodia)
+        kelyfos = unary_union([q for q, _ in self.rooms.values()] + gefyres)
+        xwris_epipla = kelyfos.difference(self.keno_skalas) if self.skales else kelyfos
+        free = xwris_epipla.difference(empodia)
 
-        stasi: dict[str, tuple[BaseGeometry, list[str]]] = {"είσοδος": (eisodos[2], [eisodos[0].n])}
+        stasi: dict[str, tuple[BaseGeometry, list[str]]] = {"είσοδος": (arxi, refs)}
         simeia = dict(self.t("diadromes", "simeia_prosvasis"))
         stoxoi = dict(self.t("diadromes", "stoxoi"))
         for xwros, (q, katig) in self.rooms.items():
@@ -548,22 +581,26 @@ class Elegktis:
 
         def ftanei(eleuthero: BaseGeometry) -> tuple[list[str], list[Polygon]]:
             pyrines = _kommatia(eleuthero.buffer(-r, join_style="mitre"))
-            ent = [c for c in pyrines if c.distance(eisodos[2]) <= anoxi]
+            ent = [c for c in pyrines if c.distance(arxi) <= anoxi]
             xamena = [k for k, (p, _) in stasi.items() if not any(c.distance(p) <= anoxi for c in ent)]
             return xamena, ent
 
         xamena, ent = ftanei(free)
         # ό,τι δεν φτάνεται ούτε χωρίς έπιπλα: η αιτία είναι το κέλυφος (λείπει πόρτα / άνοιγμα), όχι η επίπλωση
-        xoris_epipla = set(ftanei(unary_union([q for q, _ in self.rooms.values()] + gefyres))[0]) if xamena else set()
+        xoris_epipla = set(ftanei(xwris_epipla)[0]) if xamena else set()
+        xoris_skala = set(ftanei(kelyfos)[0]) if xoris_epipla and self.skales else xoris_epipla
         for kl in xamena:
             etik = kl.split(": ", 1)[-1].rstrip(" 0123456789")
             k = SYGKROUSI if etik in ypoxr else PROSOXI
-            aitia = self.t("diadromes", "aitia_kelyfos" if kl in xoris_epipla else "aitia_epipla")
-            t = f"διαδρομή ≥ {self.ek(2 * r) + 1} εκ. από την είσοδο ως «{kl}» δεν υπάρχει ({aitia})"
+            aitia = self.t(
+                "diadromes",
+                "aitia_kelyfos" if kl in xoris_skala else "aitia_skala" if kl in xoris_epipla else "aitia_epipla",
+            )
+            t = f"διαδρομή ≥ {self.ek(2 * r) + 1} εκ. από {apo} ως «{kl}» δεν υπάρχει ({aitia})"
             self.evrima(k, "6b", t, stasi[kl][1], [stasi[kl][0].buffer(anoxi)])
         if not xamena:
             self.ap.res.append(
-                [OK, f"διαδρομές ≥ {self.ek(2 * r) + 1} εκ. από την είσοδο: {len(stasi) - 1} σημεία, όλα ελεύθερα"]
+                [OK, f"διαδρομές ≥ {self.ek(2 * r) + 1} εκ. από {apo}: {len(stasi) - 1} σημεία, όλα ελεύθερα"]
             )
         for c in ent:
             for g in _kommatia(c.buffer(r, join_style="mitre").intersection(free)):
@@ -594,6 +631,27 @@ class Elegktis:
             else:
                 self.ap.res.append([OK, f"{xwros}: πλάτος {platos} ≥ {lim:.0f} εκ."])
 
+    # ---------------------------------------------------------------- 9
+    def skala(self) -> None:
+        """Κανένα έπιπλο και καμία ζώνη πάνω στο κενό / ίχνος της σκάλας, κανένα έπιπλο στο πλατύσκαλο (ADR-0010)."""
+        prin = len(self.ap.evrimata)
+        for s in self.skales:
+            onoma = f"{s['rolos']} σκάλας {s['onoma']}".strip()
+            plat = _poly(s["platyskalo"])
+            for g in [g for p in s["perigramma"] if (g := _poly(p)) is not None]:
+                for e in [*self.epipla, *self.zwnes]:
+                    ov = e.g.intersection(g)
+                    if ov.area > self.tol:
+                        t = f"{e.n} πάνω στη σκάλα ({onoma}, {self.ek2(ov.area)} εκ.²)"
+                        self.evrima(SYGKROUSI, "9", t, [e.n], [ov])
+            for e in self.epipla if plat is not None else []:
+                ov = e.g.intersection(plat)
+                if self.kato(e) and ov.area > self.tol:
+                    t = f"{e.n} στο πλατύσκαλο ({onoma}, {self.ek2(ov.area)} εκ.²)"
+                    self.evrima(SYGKROUSI, "9", t, [e.n], [ov])
+        if self.skales and len(self.ap.evrimata) == prin:
+            self.ap.res.append([OK, "εσωτερική σκάλα: κανένα έπιπλο πάνω της ή στο πλατύσκαλό της"])
+
     def ola(self) -> Apotelesma:
         self.mesa()
         self.kouti_kouti()
@@ -605,6 +663,7 @@ class Elegktis:
         self.trigono()
         self.diadromes()
         self.plath()
+        self.skala()
         return self.ap
 
 
@@ -631,6 +690,8 @@ def efarmose(d: dict[str, Any], kan: Mapping[str, Any] | None = None, ana_metro:
         s = d["summary"]
         s["SYGKROUSEIS"] = int(s.get("SYGKROUSEIS", 0)) + sum(1 for e in ap.evrimata if e.k == SYGKROUSI)
         s["PROSOXH"] = int(s.get("PROSOXH", 0)) + sum(1 for e in ap.evrimata if e.k == PROSOXI)
+        if den := sum(1 for e in ap.evrimata if e.k == DEN_ELEGXTHIKE):
+            s["DEN_ELEGXTHIKE"] = den
     d.setdefault("paragogi", {})["elegxoi"] = {"apo": "pagonis_bim.meleti.elegxoi", "evrimata": len(ap.evrimata)}
     return ap
 

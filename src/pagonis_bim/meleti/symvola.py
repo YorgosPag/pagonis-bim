@@ -456,7 +456,8 @@ class Ilektrologos:
         )
         thesi, logos, megistos_toixos = ex.vres_thesi(d, balc, eswterikes, di)
         if thesi is None:
-            perigrafi = f"η εξωτερική μονάδα για {plithos} εσωτερικές ({platos:g} × {vathos:g} cm)"
+            eswt_lx = "εσωτερική" if plithos == 1 else "εσωτερικές"
+            perigrafi = f"η εξωτερική μονάδα για {plithos} {eswt_lx} ({platos:g} × {vathos:g} cm)"
             if logos == ex.LOGOS_TOIXOS and megistos_toixos is not None:
                 xreiazetai = platos
                 diathesimo = megistos_toixos / self.k

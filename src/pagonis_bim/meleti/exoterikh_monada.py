@@ -200,21 +200,36 @@ def _kleinei(eleythera: BaseGeometry, monada: BaseGeometry, di: Diastaseis) -> b
     return any(sum(m.intersects(q) for m in meta) != 1 for q in _polygona(eleythera.buffer(-misi)))
 
 
+def _megalyteri_grammi(g: BaseGeometry) -> float:
+    """Το μήκος του πιο μακριού συνεχόμενου κομματιού ευθείας μέσα στο ``g`` (όχι το άθροισμα ασύνδετων κομματιών)."""
+    if g.is_empty:
+        return 0.0
+    if isinstance(g, LineString):
+        return float(g.length)
+    return max((float(m.length) for m in getattr(g, "geoms", []) if isinstance(m, LineString)), default=0.0)
+
+
 def _megistos_toixos(ktirio: BaseGeometry, domatia: BaseGeometry, exwsths: Polygon, di: Diastaseis) -> float | None:
-    """Το μεγαλύτερο μήκος τοίχου πάνω στον εξώστη με δωμάτιο του ακινήτου πίσω του, χωρίς το κατώτατο όριο μήκους
-    της μονάδας (``_akmes`` με ``elaxisto=0``). ``None`` όταν κανένας τοίχος δεν βλέπει τον εξώστη με δωμάτιο πίσω."""
+    """Το πιο μακρύ συνεχόμενο μήκος τοίχου πάνω στον εξώστη με δωμάτιο του ακινήτου πίσω του σε όλο του το μήκος,
+    χωρίς το κατώτατο όριο μήκους της μονάδας (``_akmes`` με ``elaxisto=0``). Κάθε πλευρά κρίνεται με την πραγματική
+    τομή «πάνω στον εξώστη» ∩ «δωμάτιο πίσω»· κρατιέται το πιο μακρύ συνεχόμενο κομμάτι, όχι το άθροισμα ασύνδετων.
+    ``None`` όταν κανένας τοίχος δεν βλέπει τον εξώστη με δωμάτιο πίσω, ή όταν βρέθηκε αρκετό μήκος (οπότε ο λόγος
+    ``LOGOS_TOIXOS`` δεν θα έπρεπε να ισχύει και το μήνυμα μένει χωρίς αριθμό)."""
     megisto = 0.0
     vrethike = False
     for a, b, n in _akmes(ktirio, di, elaxisto=0.0):
-        g = box(*_lorida(a, b, n, di.piso, di.piso + di.vathos))
-        if g.intersection(exwsths).area < g.area / 2:
+        pros = box(*_lorida(a, b, n, di.piso, di.piso + di.vathos)).intersection(exwsths)
+        if pros.is_empty:
             continue
         piso = box(*_lorida(a, b, n, -di.paxos_toixou, 0.0)).intersection(domatia)
         if piso.is_empty:
             continue
         vrethike = True
-        megisto = max(megisto, LineString([a, b]).intersection(_skia(piso, n, di)).length)
-    return megisto if vrethike else None
+        koino = LineString([a, b]).intersection(_skia(pros, n, di)).intersection(_skia(piso, n, di))
+        megisto = max(megisto, _megalyteri_grammi(koino))
+    if not vrethike:
+        return None
+    return megisto if megisto < di.mhkos else None
 
 
 def vres_thesi(

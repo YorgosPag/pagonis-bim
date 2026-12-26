@@ -184,6 +184,42 @@ def test_eksoteriki_monada_xwris_thesi(balc: list[int], walls: list[dict[str, An
     assert len(grammes) == 1 and logos in grammes[0]
 
 
+def test_eksoteriki_monada_stenos_toixos_akribes_minyma() -> None:
+    """LOGOS_TOIXOS: το μήνυμα δίνει τι χρειάζεται, τι υπάρχει και πόσο λείπει, σε εκατοστά."""
+    d = _me_epipla(_diamerisma())
+    ap = sm.symvola(d | {"balc": [0, -170, 70, -20], "walls": [{"p": [[0, -20], [70, -20], [70, 0], [0, 0]]}]})
+    assert not any(s["t"] == "acext" for s in ap.symvola)
+    grammes = [r[1] for r in ap.res if r[0] == "ΠΡΟΣΟΧΗ" and "εξωτερική μονάδα" in r[1]]
+    assert len(grammes) == 1
+    assert "χρειάζεται 85.2 cm" in grammes[0]
+    assert "ο μεγαλύτερος διαθέσιμος τοίχος έχει 70.0 cm" in grammes[0]
+    assert "λείπουν 15.2 cm" in grammes[0]
+
+
+def test_eksoteriki_monada_mia_eswteriki_stenos_toixos() -> None:
+    """Ενικός «1 εσωτερική» (όχι «εσωτερικές») όταν η μονάδα δεν χωράει και υπάρχει μία εσωτερική."""
+    d = _me_epipla(_diamerisma())
+    d["epipla"] = [e for e in d["epipla"] if not e["n"].startswith("ΚΡΕΒΑΤΙ")]
+    ap = sm.symvola(d | {"balc": [0, -170, 60, -20], "walls": [{"p": [[0, -20], [60, -20], [60, 0], [0, 0]]}]})
+    assert not any(s["t"] == "acext" for s in ap.symvola)
+    grammes = [r[1] for r in ap.res if r[0] == "ΠΡΟΣΟΧΗ" and "εξωτερική μονάδα" in r[1]]
+    assert len(grammes) == 1
+    assert "για 1 εσωτερική (65.8 × 27.5 cm)" in grammes[0]
+    assert "χρειάζεται 65.8 cm" in grammes[0]
+    assert "ο μεγαλύτερος διαθέσιμος τοίχος έχει 60.0 cm" in grammes[0]
+    assert "λείπουν 5.8 cm" in grammes[0]
+
+
+def test_eksoteriki_monada_stenos_exwstis_platy_toixo() -> None:
+    """Regression: ο εξώστης καλύπτει μέρος μόνο της ακμής του τοίχου, αλλά η μονάδα χωράει κανονικά
+    (παλιό bug: απόρριψη όλης της ακμής αν ο εξώστης κάλυπτε λιγότερο από το μισό της επιφάνειάς της)."""
+    d = _me_epipla(_diamerisma())
+    walls = [{"p": [[0, -20], [600, -20], [600, 0], [0, 0]]}]
+    ap = sm.symvola(d | {"balc": [0, -170, 120, -20], "walls": walls})
+    assert any(s["t"] == "acext" for s in ap.symvola)
+    assert not [r[1] for r in ap.res if "εξωτερική μονάδα" in r[1]]
+
+
 @pytest.mark.parametrize(
     ("orio", "timi", "keimeno"),
     [

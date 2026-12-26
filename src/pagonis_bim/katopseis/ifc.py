@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import hashlib
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -19,6 +20,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from ..plegma import plegmata
+from ..plegma_apothiki import Metrisi, plegmata_me_apothiki
 from ..symfiliosi.geometria import Plegma
 from ..xoroi_domation import xoroi_akiniton
 
@@ -83,6 +85,7 @@ class Montelo:
     stoixeia: list[Stoixeio]
     xoroi: list[Xoros]
     xoris_geometria: dict[str, int]  # κλάση → πλήθος στοιχείων χωρίς τρίγωνα
+    apothiki: Metrisi | None = None  # μόνο αν δόθηκε αποθήκη πλεγμάτων
 
 
 def sha256(arxeio: Path) -> str:
@@ -111,8 +114,14 @@ def _einai_meros(e: Any) -> bool:
     return g is not None and g.is_a("IfcElement")
 
 
-def diavase(arxeio: Path, nimata: int | None = None) -> Montelo:
-    """Διαβάζει το IFC και τριγωνίζει ό,τι χρειάζεται η κάτοψη. Δεν γράφει τίποτα."""
+def diavase(
+    arxeio: Path,
+    nimata: int | None = None,
+    apothiki: Path | None = None,
+    elegxos_orofon: Callable[[list[Orofos]], object] | None = None,
+) -> Montelo:
+    """Διαβάζει το IFC και τριγωνίζει ό,τι χρειάζεται η κάτοψη. Γράφει μόνο στην `apothiki`, αν δοθεί (έτοιμα πλέγματα
+    όσων δεν άλλαξαν, ΚΑΤΟΨ-ΑΠΟΘ-01). `elegxos_orofon`: τρέχει πριν από τον τριγωνισμό, που παίρνει όλο τον χρόνο."""
     arxeio = Path(arxeio)
     f = ifcopenshell.open(str(arxeio))
     klimaka = uun.calculate_unit_scale(f)
@@ -124,6 +133,8 @@ def diavase(arxeio: Path, nimata: int | None = None) -> Montelo:
             z = float(s.Elevation or 0.0) * klimaka
         orofoi.append(Orofos(str(s.Name), z))
     orofoi.sort(key=lambda o: (o.z, o.onoma))
+    if elegxos_orofon is not None:
+        elegxos_orofon(orofoi)
 
     koryfaia: list[Any] = [
         e for e in f.by_type("IfcElement") if not any(e.is_a(k) for k in XORIS_SXEDIO) and not _einai_meros(e)
@@ -135,7 +146,12 @@ def diavase(arxeio: Path, nimata: int | None = None) -> Montelo:
     xoroi_e: list[Any] = xoroi_akiniton(f)  # χωρίς τα δωμάτια (ΔΩΜ-02): μόνο οι χώροι των ακινήτων
     oles = {e.id(): e for e in koryfaia + xoroi_e}
     oles.update({x.id(): x for lista in meri.values() for x in lista})
-    pl = plegmata(f, sorted(oles.values(), key=lambda e: e.id()), nimata=nimata)
+    lista = sorted(oles.values(), key=lambda e: e.id())
+    metrisi: Metrisi | None = None
+    if apothiki is None:
+        pl = plegmata(f, lista, nimata=nimata)
+    else:
+        pl, metrisi = plegmata_me_apothiki(f, lista, apothiki, nimata=nimata)
 
     stoixeia: list[Stoixeio] = []
     xoris: dict[str, int] = {}
@@ -162,4 +178,4 @@ def diavase(arxeio: Path, nimata: int | None = None) -> Montelo:
         for e in sorted(xoroi_e, key=lambda e: e.GlobalId)
         if e.id() in pl and len(pl[e.id()][1])
     ]
-    return Montelo(arxeio, sha256(arxeio), orofoi, stoixeia, xoroi, dict(sorted(xoris.items())))
+    return Montelo(arxeio, sha256(arxeio), orofoi, stoixeia, xoroi, dict(sorted(xoris.items())), metrisi)

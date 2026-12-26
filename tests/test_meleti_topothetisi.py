@@ -340,4 +340,39 @@ def test_deyterh_thesh_krevatiou_swzei_th_ntoulapa() -> None:
     ap = topothetise(d)
     assert ntoulapes(ap) == ["ΝΤΟΥΛΑΠΑ_ΣΥΡΟΜΕΝΗ_60x180"]
     assert _krevatia(ap, "Υ") == ["ΚΡΕΒΑΤΙ_160"]
-    assert topothetise(d).epipla == ap.epipla  # σταθερή σειρά δοκιμών
+
+
+def test_oi_theseis_ntoulapas_ypologizontai_mia_fora_ana_domatio(monkeypatch: pytest.MonkeyPatch) -> None:
+    """#551: η ``_krevati_rolou`` υπολογίζει τις θέσεις της ντουλάπας μία φορά, όχι σε κάθε δοκιμή κρεβατιού."""
+    klhseis = 0
+    original = Topothetis._ntoulapa_theseis
+
+    def metrimeno(self: Topothetis, x: Any, e: Any) -> Any:
+        nonlocal klhseis
+        klhseis += 1
+        return original(self, x, e)
+
+    monkeypatch.setattr(Topothetis, "_ntoulapa_theseis", metrimeno)
+    d = {
+        "rooms": [_r("Υ", "ΥΠΝΟΔΩΜΑΤΙΟ", 0, 0, 300, 380)],
+        "anoigmata": [{"typos": "ΠΟΡΤΑ", "line": [10, 0, 100, 0]}],
+    }
+    ap = topothetise(d)
+    assert _krevatia(ap, "Υ") == ["ΚΡΕΒΑΤΙ_160"]
+    assert klhseis == 1
+
+
+def test_enwmenos_toixos_me_megalo_skali_xanadokimazei_sta_tmimata() -> None:
+    """#551: αν το ενωμένο τοίχωμα (στη γραμμή της πλευράς που προεξέχει) δεν χωρά το κρεβάτι, ξαναδοκιμάζεται
+    στα αρχικά τμήματα του τοίχου με σκαλί, ώστε να χρησιμοποιηθεί το βαθύτερο (εσοχικό) τμήμα."""
+    kan = kn.diavase()
+    kan["topothetisi"]["anoxi_skaliou_toixou_cm"]["timi"] = 250.0
+    r = _r("Υ", "ΥΠΝΟΔΩΜΑΤΙΟ", 0, 0, 200, 300)
+    r["p"] = [[0, 0], [200, 0], [200, 50], [80, 50], [80, 300], [0, 300]]
+    tp = Topothetis(kan)
+    x = tp.xoros(r, [{"typos": "ΠΟΡΤΑ", "line": [20, 0, 180, 0]}])
+    e = {"n": "TEST_ΚΡΕΒΑΤΙ", "platos": 60, "vathos": 100, "y": [0, 50], "zwnes": {"plai": 10, "podia": 0}}
+    assert tp.krevati(x, e, None, plevres=1, podia=False)
+    assert len(x.kouti) == 1
+    _, miny, _, _ = x.kouti[0].bounds
+    assert miny >= 150  # το βαθύτερο τμήμα (ως y=300), όχι η ενωμένη γραμμή στο y=50

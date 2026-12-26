@@ -1,7 +1,7 @@
 """Θέση της εξωτερικής μονάδας κλιματισμού: σε εξωτερικό τοίχο του ακινήτου πάνω στον εξώστη, ποτέ στο στηθαίο.
 
-Διαβάζει μόνο ό,τι έγραψε ο παραγωγός από το IFC (``balc``, ``walls``, ``etics``, ``parapets``, ``rooms``,
-``anoigmata``) και τις εσωτερικές μονάδες που μόλις μπήκαν. Μία θέση είναι δεκτή όταν:
+Διαβάζει μόνο ό,τι έγραψε ο παραγωγός από το IFC (``balc_p`` ή ``balc``, ``walls``, ``etics``,
+``parapets``, ``rooms``, ``anoigmata``) και τις εσωτερικές μονάδες που μόλις μπήκαν. Μία θέση είναι δεκτή όταν:
 
 - **ολόκληρη** η πλάτη βλέπει τοίχο (ή τη μόνωσή του) που έχει πίσω του δωμάτιο του ακινήτου, στην απόσταση που
   ζητά ο κατασκευαστής·
@@ -101,6 +101,12 @@ def _orth(r: Sequence[float]) -> Polygon:
     return box(min(r[0], r[2]), min(r[1], r[3]), max(r[0], r[2]), max(r[1], r[3]))
 
 
+def _exwsths(d: Mapping[str, Any], balc: Sequence[float]) -> BaseGeometry:
+    """Όλο το σχήμα του εξώστη (``balc_p``)· σε παλιότερο αρχείο χωρίς αυτό, το ορθογώνιο ``balc``."""
+    p = d.get("balc_p") or []
+    return Polygon(p).buffer(0) if len(p) >= 3 else _orth(balc)
+
+
 def _ktirio(d: Mapping[str, Any], domatia: BaseGeometry, di: Diastaseis) -> BaseGeometry:
     """Τοίχοι και μόνωση ως ένα σχήμα· οι αρμοί ανάμεσα στα κομμάτια κλείνουν.
 
@@ -140,7 +146,11 @@ def _anoigmata(d: Mapping[str, Any]) -> list[LineString]:
 
 
 def _eleythera(
-    balc: Polygon, ktirio: BaseGeometry, domatia: BaseGeometry, sthithaia: BaseGeometry, anoigmata: list[LineString]
+    balc: BaseGeometry,
+    ktirio: BaseGeometry,
+    domatia: BaseGeometry,
+    sthithaia: BaseGeometry,
+    anoigmata: list[LineString],
 ) -> BaseGeometry:
     """Το κομμάτι του εξώστη όπου μπορεί να σταθεί κάτι· αν ένα άνοιγμα του ακινήτου βγάζει σε αυτό, μόνο εκείνο."""
     ola = _polygona(balc.difference(ktirio).difference(domatia).difference(sthithaia))
@@ -216,14 +226,14 @@ def vres_thesi(
     ktirio = _ktirio(d, domatia, di)
     anoigmata = _anoigmata(d)
     sthithaia = _sthithaia(d, ktirio, di)
-    eleythera = _eleythera(_orth(balc), ktirio, domatia, sthithaia, anoigmata)
+    exwsths = _exwsths(d, balc)
+    eleythera = _eleythera(exwsths, ktirio, domatia, sthithaia, anoigmata)
     mprosta = [
         a.buffer(a.distance(eleythera) + di.diadromi, cap_style=2)
         for a in anoigmata
         if a.distance(eleythera) <= di.paxos_toixou
     ]
     kentra = [((e[0] + e[2]) / 2, (e[1] + e[3]) / 2) for e in eswterikes]
-    exwsths = _orth(balc)
     kalyteri: tuple[tuple[float, float, float], Thesi] | None = None
     vathmos = 0  # πόσους ελέγχους πέρασε η καλύτερη απορριφθείσα θέση
     for a, b, n in _akmes(ktirio, di):

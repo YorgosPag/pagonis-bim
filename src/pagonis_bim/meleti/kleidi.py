@@ -215,9 +215,11 @@ def _opseis(
 
 
 def plirofories(
-    thesi: Mapping[str, Any], kp: Mapping[str, Any], typoi: Mapping[str, str], vorras_deg: float = 0.0
+    thesi: Mapping[str, Any], kp: Mapping[str, Any], typoi: Mapping[str, str], vorras_deg: float | None
 ) -> dict[str, dict[str, Any]]:
-    """Ανά ακίνητο: όνομα, τύπος, κτίριο, όροφοι, εμβαδόν περιγράμματος και όψεις (για το hover του σκαριφήματος)."""
+    """Ανά ακίνητο: όνομα, τύπος, κτίριο, όροφοι, εμβαδόν περιγράμματος και όψεις (για το hover του σκαριφήματος).
+
+    ``vorras_deg`` None = ο βορράς δεν είναι γνωστός: οι όψεις μένουν κενές, όχι υπολογισμένες με βορρά 0."""
     op = kp["opseis"]
     onomata: Mapping[str, str] = kp["onomata_orofon"]
     o = thesi["oikopedo"]["oria"]
@@ -247,6 +249,8 @@ def plirofories(
             inf["orofoi"].append(onomata.get(str(F["fp"]), str(F["fp"])))
             inf["emb"] = round(inf["emb"] + Polygon(u["poly"]).area, 1)
             sp = pros.setdefault(kw, {})
+            if vorras_deg is None:
+                continue
             for k, v in _opseis(u, alla, oikopedo, vorras_deg, op).items():
                 sp[k] = round(sp.get(k, 0) + v, 1)
     for kw, inf in info.items():

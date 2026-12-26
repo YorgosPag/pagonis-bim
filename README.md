@@ -90,7 +90,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tests\powershell\trexe_peste
 Τα αρχεία πηγαίνουν στη βάση, **όχι** στο `public/`: η εντολή αρνείται φάκελο εξόδου κάτω από `public`.
 
 ## Κλάση IFC, τύπος και γονέας στα GLB (ΚΛΑΣΗ-01, #130)
-Η εντολή `glb-klasi` παίρνει τον φάκελο με τα `montelo_3d_*.glb` και το IFC από το οποίο βγήκαν, και γράφει **νέο**
+Η εντολή `glb-klasi` παίρνει τον φάκελο με τα `montelo_3d_*.glb` και το IFC του εμπλουτισμού, και γράφει **νέο**
 φάκελο όπου κάθε feature με `gid` έχει και:
 - `ifc` — `Κλάση.PredefinedType`, όπως ο παραγωγός των GLB (`IfcWall.STANDARD`, `IfcSlab.NOTDEFINED`, …· σκέτη κλάση μόνο χωρίς PredefinedType)·
 - `typos` — όνομα του IfcTypeObject (IfcRelDefinesByType), αλλιώς `ObjectType`, αλλιώς `""`·
@@ -104,8 +104,15 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tests\powershell\trexe_peste
 Η είσοδος δεν αλλάζει· η εντολή αρνείται έξοδο μέσα στην είσοδο ή κάτω από `public`.
 
 ```bash
-python -m pagonis_bim glb-klasi <φάκελος GLB> <μοντέλο.ifc> <νέος φάκελος>
+python -m pagonis_bim glb-klasi <φάκελος GLB> <μοντέλο.ifc> <νέος φάκελος> [--ifc-geometrias <γεωμετρία.ifc>]
 ```
+
+**Πηγή γεωμετρίας (GLB-SHA-02):** στο index, `pigi.sha256` = το IFC από το οποίο βγήκε η γεωμετρία και `pigi_ifc` = το
+IFC του εμπλουτισμού. Ο εμπλουτισμός δεν γράφει ποτέ το δικό του IFC ως πηγή γεωμετρίας. Αν το index δεν δηλώνει έγκυρο
+`pigi.sha256`, η πηγή μένει άγνωστη (`pigi_ifc.sha256` = null, η σελίδα γράφει ότι δεν επιβεβαιώνεται η έκδοση), εκτός
+αν δηλωθεί με `--ifc-geometrias`· δήλωση που αντιφάσκει με το index ⇒ κωδικός 2. Παλιό εμπλουτισμένο index (`goneis`
+χωρίς `pigi_ifc`) χάνει το `pigi.sha256` του, γιατί ήταν του εμπλουτισμού. Η αναφορά γράφει `pigi_geometrias`,
+`idia_pigi` (true / false / null) και `proeidopoiiseis`· οι προειδοποιήσεις βγαίνουν στο stderr, με κωδικό 0.
 
 Μόνιμη λύση: τα ίδια πεδία να τα γράφει ο παραγωγός (`montelo_3d_glb.py`, κώδικας του Claude) — πρόταση στο PR.
 
@@ -259,7 +266,7 @@ PDF (κριτήριο του #109 «CSV + PDF ανά όροφο»), χωρίς �
 
 ### Φωτισμός εξωστών (ΦΩΤ-02, φάση 2, EN 12464-2)
 
-`python -m pagonis_bim fotismos <μοντέλο.ifc> <φάκελος> [--fotometria <φάκελος .ldt/.ies>] [--katigoria 5.1.1] [--mf 0.8] [--anatheorisi P04]` → `fotismos.json` (σχήμα, sha256 του IFC και κάθε αρχείου φωτομετρίας), `fotismos.md`, `fotismos.html` (σελίδα εκτύπωσης A4 οριζόντια για PDF· ίδια εντολή Edge με τον πίνακα φωτιστικών, με `fotismos.html`) και `fotismos.json.sha256`. Υπολογισμός σημείο προς σημείο στον κώδικα, χωρίς οθόνη (Κ-097), χωρίς DIALux. Επιφάνειες = `IfcSlab` με `IsExternal = TRUE`· σημεία στα πάνω τρίγωνα σε κάναβο p = 0,2 × 5^log10(d) (EN 12464-1 §5.2.3). Φωτιστικά = `IfcLightFixture` με `IfcLightSourceGoniometric` (στοιχείου ή τύπου): φωτομετρία από `IfcLightIntensityDistribution` (TYPE_C, cd/lm × `LuminousFlux`) ή από το αρχείο EULUMDAT / IES LM-63 που ονομάζει το `LightDistributionDataSource`, μέσα στον φάκελο `--fotometria`. Θέση = `ObjectPlacement` × (για πηγή τύπου: `MappingTarget` × αντίστροφο `MappingOrigin` του `IfcMappedItem`) × `Position`· γ = 0 προς το −Z της πηγής, C0 κατά +X. Ανά επιφάνεια: Ēm, Emin, Emax, Uo, έναντι EN 12464-2 Πίν. 5.1 (5.1.1 πεζόδρομοι 5 lx / 0,25 · 5.1.2 οχήματα ≤ 10 km/h 10 lx / 0,40 · 5.1.4 50 lx / 0,40· τιμές από δευτερογενή πηγή, επαλήθευση στο ΠΗΓ-01). MF 0,8 = παραδοχή (CIE 154). Αναφορές: `FOT-XORIS-PIGI`, `FOT-XORIS-THESI` (φωτιστικό χωρίς `ObjectPlacement`), `FOT-XORIS-FOTOMETRIA`, `FOT-ROI-DIAFORA` (ροή IFC ≠ αρχείου > 5 %), `FOT-XORIS-FOS` (μία ανά `GlobalId` σκοτεινής πλάκας), `FOT-MAPPING-2D` (`MappingTarget` που δεν είναι 3D: δεν εφαρμόζεται, αντί για σιωπή). Πολλά `IfcMappedItem` στο ίδιο map του τύπου δίνουν μία πηγή το καθένα. Όρια: μόνο άμεσο φως, χωρίς σκιές (κάγκελα, στηθαία) και ανακλάσεις· μόνο φωτομετρία τύπου C και `TILT=NONE`· PDF από το `.html`. Το πραγματικό τρέξιμο θέλει στο P04 φωτιστικά με πηγή φωτός και τα αρχεία του κατασκευαστή.
+`python -m pagonis_bim fotismos <μοντέλο.ifc> <φάκελος> [--fotometria <φάκελος .ldt/.ies>] [--katigoria 5.1.1] [--mf 0.8] [--empodia IfcSlab,IfcWall,…] [--xoris-skies] [--anatheorisi P04]` → `fotismos.json` (σχήμα, sha256 του IFC και κάθε αρχείου φωτομετρίας), `fotismos.md`, `fotismos.html` (σελίδα εκτύπωσης A4 οριζόντια για PDF· ίδια εντολή Edge με τον πίνακα φωτιστικών, με `fotismos.html`) και `fotismos.json.sha256`. Υπολογισμός σημείο προς σημείο στον κώδικα, χωρίς οθόνη (Κ-097), χωρίς DIALux. Επιφάνειες = `IfcSlab` με `IsExternal = TRUE`· σημεία στα πάνω τρίγωνα σε κάναβο p = 0,2 × 5^log10(d) (EN 12464-1 §5.2.3). Φωτιστικά = `IfcLightFixture` με `IfcLightSourceGoniometric` (στοιχείου ή τύπου): φωτομετρία από `IfcLightIntensityDistribution` (TYPE_C, cd/lm × `LuminousFlux`) ή από το αρχείο EULUMDAT / IES LM-63 που ονομάζει το `LightDistributionDataSource`, μέσα στον φάκελο `--fotometria`. Θέση = `ObjectPlacement` × (για πηγή τύπου: `MappingTarget` × αντίστροφο `MappingOrigin` του `IfcMappedItem`) × `Position`· γ = 0 προς το −Z της πηγής, C0 κατά +X. Ανά επιφάνεια: Ēm, Emin, Emax, Uo, έναντι EN 12464-2 Πίν. 5.1 (5.1.1 πεζόδρομοι 5 lx / 0,25 · 5.1.2 οχήματα ≤ 10 km/h 10 lx / 0,40 · 5.1.4 50 lx / 0,40· τιμές από δευτερογενή πηγή, επαλήθευση στο ΠΗΓ-01). MF 0,8 = παραδοχή (CIE 154). Αναφορές: `FOT-XORIS-PIGI`, `FOT-XORIS-THESI` (φωτιστικό χωρίς `ObjectPlacement`), `FOT-XORIS-FOTOMETRIA`, `FOT-ROI-DIAFORA` (ροή IFC ≠ αρχείου > 5 %), `FOT-XORIS-FOS` (μία ανά `GlobalId` σκοτεινής πλάκας), `FOT-MAPPING-2D` (`MappingTarget` που δεν είναι 3D: δεν εφαρμόζεται, αντί για σιωπή). Πολλά `IfcMappedItem` στο ίδιο map του τύπου δίνουν μία πηγή το καθένα. Σκιές: η πηγή δεν μετρά στο σημείο όταν στοιχείο κλάσης `--empodia` κόβει την ευθεία τους (προεπιλογή, χωρίς πηγή: `IfcBeam`, `IfcColumn`, `IfcRampFlight`, `IfcRoof`, `IfcSlab`, `IfcStairFlight`, `IfcWall` και τα `IfcBuildingElementPart` τους)· `simeia_me_skia` = σημεία που χάνουν τουλάχιστον μία πηγή, `simeia_kato_apo_stereo` = σημεία μέσα σε στερεό (κάτω από τοίχο), που δεν μετρούν στο Ēm και στο Uo. Αναφορές σκιών: `FOT-PIGI-MESA` (πηγή πάνω από 1 mm μέσα σε στερεό χωρίς οπή: το στερεό αυτό δεν την κόβει· πηγή κολλημένη στην όψη ή ως 1 mm μέσα: δεν την κόβει μόνο αυτή η όψη), `FOT-KALYMMENI` (πλάκα ολόκληρη μέσα σε άλλο στερεό), `FOT-EMPODIO-XORIS-SXHMA`. `--xoris-skies` = χωρίς εμπόδια. Όρια: μόνο άμεσο φως, χωρίς ανακλάσεις· κάγκελα, τζάμια και `IfcCovering` δεν σκιάζουν· μόνο φωτομετρία τύπου C και `TILT=NONE`· PDF από το `.html`. Το πραγματικό τρέξιμο θέλει στο P04 φωτιστικά με πηγή φωτός και τα αρχεία του κατασκευαστή.
 
 ### Σύγκριση εκδόσεων IFC (ΕΚΔ-01)
 
@@ -329,8 +336,10 @@ python -m pagonis_bim epipla <κάτοψη.dxf> <μοντέλο.ifc> <φάκελ
 Αρχή «strangler»: το παραγόμενο από το IFC αρχείο μελέτης πρέπει να βγαίνει ίδιο με το χειροποίητο `<κωδικός>.json`,
 και η πηγή αλλάζει μόνο με μηδέν ανεξήγητες διαφορές. `pagonis_bim.meleti.sygkrise_arxeia(χειροποίητο, παραγόμενο)`
 → `meleti_sygkrisi.json` (σχήμα `meleti/sxhmata/meleti_sygkrisi.schema.json`, επικύρωση πριν την εγγραφή, `.sha256`).
-Αριθμοί ίσοι με ανοχή 0,01 (1 εκ. / 0,01 τ.μ.)· λίστες ανά κλειδί (`global_id`, `GlobalId`, `id`, `kodikos`, `name`,
-το πρώτο μοναδικό), αλλιώς ανά θέση· είδη διαφοράς `timi`, `typos`, `mono_xeiropoiito`, `mono_paragomeno`, και
+Αριθμοί ίσοι με ανοχή ανά είδος πεδίου (η σελίδα είναι σε εκατοστά): μήκη 1 εκ., εμβαδά 0,01 τ.μ., πλήθη ακριβώς,
+γωνίες 0,1°, γεωγραφικό πλάτος / μήκος 0,00001° (περίπου 1 μ.), κάθε άλλο πεδίο 0,01. Λίστες ανά κλειδί (`global_id`, `GlobalId`, `id`, `kodikos`, `name`, το πρώτο
+μοναδικό), αλλιώς ανά κοντινότερο κέντρο ως 30 εκ. (τοίχοι, ΕΤΙΣ, δοκοί, υπέρθυρα, στηθαία, χώροι, έπιπλα, ανοίγματα),
+αλλιώς ανά σειρά. Όλα είναι παράμετροι `sygkrisi_*` στο `parametroi_meletis.json` (ΠΑΡ-01)· είδη διαφοράς `timi`, `typos`, `mono_xeiropoiito`, `mono_paragomeno`, και
 μετρητές ανά πεδίο πρώτου επιπέδου (`rooms`, `walls`, …). Η εντολή `meleti sygkrisi` στο `cli.py` μένει για επόμενο PR.
 
 ## Τομές (ΤΟΜ-02, Φάσεις 1–2)

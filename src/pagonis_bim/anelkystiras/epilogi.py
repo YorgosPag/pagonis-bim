@@ -55,7 +55,38 @@ class Apotelesma:
     elegxoi: list[dict[str, Any]]
 
 
-def epilogi(fr: Freatio, typoi: list[Typos], typos_anaforas: str, apolixi_max_mm: float) -> Apotelesma:
+def prosoxi(fr: Freatio, pit_min_mm: float | None, anoxi_D_mm: float | None) -> list[str]:
+    """Ευρήματα προσοχής του φρεατίου (#440), ανεξάρτητα από τον τύπο: δεν αλλάζουν την επιλογή και δεν σταματούν την
+    παραγωγή (οι τιμές είναι «χωρίς πηγή»). ``None`` ⇒ ο έλεγχος δεν γίνεται. Τα «λείπουν mm» ανά τύπο μένουν στο
+    ``elegxos``· η ανοχή **δεν** χρησιμοποιείται ποτέ για να χωρέσει ένας τύπος."""
+    ev: list[str] = []
+    if pit_min_mm is not None and fr.pit_mm is not None and fr.pit_mm < pit_min_mm:
+        ev.append(f"προσοχή: pit {fr.pit_mm:.0f} mm κάτω από το ελάχιστο {pit_min_mm:.0f} mm (pit_min_mm)")
+    if anoxi_D_mm is not None:
+        metrimena = [d for d in fr.D_ana_stasi_mm if d is not None]
+        ametrites = [s.orofos for s, d in zip(fr.staseis, fr.D_ana_stasi_mm, strict=True) if d is None]
+        if ametrites:
+            ev.append(
+                f"προσοχή: το D δεν μετρήθηκε στη στάση {', '.join(ametrites)}:"
+                " η κατακορυφότητα του φρεατίου δεν ελέγχθηκε εκεί"
+            )
+        apoklisi = round(max(metrimena) - min(metrimena), 1) if metrimena else 0.0
+        if apoklisi > anoxi_D_mm:
+            ev.append(
+                f"προσοχή: το D αλλάζει {apoklisi:.1f} mm ανάμεσα στις στάσεις, πάνω από την ανοχή"
+                f" {anoxi_D_mm:.0f} mm (anoxi_D_mm· κατακορυφότητα φρεατίου)"
+            )
+    return ev
+
+
+def epilogi(
+    fr: Freatio,
+    typoi: list[Typos],
+    typos_anaforas: str,
+    apolixi_max_mm: float,
+    pit_min_mm: float | None = None,
+    anoxi_D_mm: float | None = None,
+) -> Apotelesma:
     el = [elegxos(fr, t, apolixi_max_mm) for t in typoi]
     xorane = [e for e in el if e.xora]
     me_en81 = [e for e in xorane if e.typos.en81_70 is not None]
@@ -73,6 +104,7 @@ def epilogi(fr: Freatio, typoi: list[Typos], typos_anaforas: str, apolixi_max_mm
         anafora = {"id": anaf.typos.id, "vrethike": True, "xora": anaf.xora, "leipoun_mm": anaf.leipoun_mm}
         for k, v in anaf.leipoun_mm.items():
             evrimata.append(f"τύπος αναφοράς {anaf.typos.id}: λείπουν {v:.0f} mm ({k})")
+    evrimata += prosoxi(fr, pit_min_mm, anoxi_D_mm)
     return Apotelesma(
         xorane=[e.typos.id for e in xorane],
         proepilogi=proepilogi,

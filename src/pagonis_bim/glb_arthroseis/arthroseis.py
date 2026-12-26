@@ -21,6 +21,11 @@ IfcShadingDevice ή έχει το σύνολο `PAGONIS_Arthrosi`:
   κούφωμα
   (IfcDoor / IfcWindow) και σε πρόγονο άλλης κλάσης με άρθρωση· έτσι π.χ. τα μέρη του θαλάμου ανελκυστήρα δεν γίνονται
   χωριστοί θάλαμοι (pagonis-elegxoi `anelkystiras.js`). Οι άξονες είναι ήδη σε κόσμο: το `arth` αντιγράφεται ως έχει.
+- `rolo` (ΡΟΛΟ-ΠΑΡ-04, #505) = οι παράμετροι του παραμετρικού ρολού από το `PAGONIS_Rolo` του τύπου
+  (IfcShadingDeviceType) του ρολού, όπως τις διαβάζει το `rolo_parametriko.js` της σελίδας: μήκη σε μέτρα, διατομές ως
+  ζεύγη [βάθος, ύψος] σε μέτρα, `DepthDirection` από το τοπικό σύστημα του ρολού σε κόσμο του 3D (Y πάνω). Γράφεται
+  στο ρολό και σε κάθε IfcShadingDevice κάτω από αυτό (κόμβος κουρτίνας, φυλλαράκια), ως το κούφωμα. Τα
+  FirstSlat* / BottomBar* περνούν και τα τέσσερα ή κανένα· ελλιπές σύνολο ⇒ `provlimata`.
 Αλλάζει μόνο το JSON chunk· τα υπόλοιπα chunks μένουν ίδια. Η είσοδος δεν αλλάζει ποτέ.
 Βάση: ISO 16739-1:2024 (IFC 4.3) · pagonis-elegxoi `docs/adr/0014-arthroseis-kiniton.md`.
 """
@@ -42,11 +47,16 @@ import ifcopenshell.util.unit
 import numpy as np
 
 from ..glb_klasi import emploutismos as _k
+from ..glb_klasi.proelefsi import ypologise as _ypologise
 
 ANAFORA = "glb_arthroseis.json"
 PSET = "PAGONIS_Arthrosi"
 STOPS = "Stops"  # στάσεις ανελκυστήρα (ΚΙΝ-06, #435)
-PEDIA = ["operationType", "plaisio", "arth", "fora"]
+PEDIA = ["operationType", "plaisio", "arth", "fora", "rolo"]
+# Παραμετρικό ρολό (ΡΟΛΟ-ΠΑΡ-04, #505): Pset του IfcShadingDeviceType, όπως το γράφει η `rola-parametriko`.
+PSET_ROLO = "PAGONIS_Rolo"
+ROLO_MIKI = ("SlatHeight", "SlatThickness", "SlatPitch", "GuideWidth")
+ROLO_AKRA = ("FirstSlatHeight", "FirstSlatProfile", "BottomBarHeight", "BottomBarProfile")
 # Ανοιγόμενο φύλλο (ίδιος κανόνας με το `einaiFyllo` του fylla_ifc.js του pagonis-elegxoi)· παράμετρος `fyllo`.
 FYLLO = r"^ΑΝΟΙΓΟΜΕΝΟ_ΦΥΛΛΟ(_|\.|$)"
 # Τρόποι λειτουργίας με άνοιγμα γύρω από άξονα, όπου μετράει η φορά (+Y). Πηγή: IFC 4.3, IfcDoorTypeOperationEnum
@@ -276,6 +286,70 @@ def _klironomia(
             x = ifcopenshell.util.element.get_aggregate(x)
 
 
+def _rolo_typou(e: Any, k: float) -> tuple[dict[str, Any] | None, str | None]:
+    """Το `PAGONIS_Rolo` του τύπου του `e` ως πεδίο `rolo` (μέτρα, κόσμος 3D) ή (None, πρόβλημα / None)."""
+    t = ifcopenshell.util.element.get_type(e)
+    if t is None:
+        return None, None
+    pset = next((p for p in t.HasPropertySets or [] if p.Name == PSET_ROLO), None)
+    if pset is None:
+        return None, None
+    ido = {p.Name: _times(p, k, 1.0) for p in pset.HasProperties}
+    lathos = [n for n in ROLO_MIKI if len(ido.get(n) or []) != 1]
+    if lathos:
+        return None, f"{PSET_ROLO}: λείπει ή δεν είναι μία τιμή: {', '.join(lathos)}"
+    d: dict[str, Any] = {n: round(float(ido[n][0]), 6) for n in ROLO_MIKI}
+
+    def diatomi(n: str) -> list[list[float]] | None:
+        v = ido.get(n) or []
+        if len(v) < 6 or len(v) % 2:
+            return None
+        return [[round(float(v[i]), 6), round(float(v[i + 1]), 6)] for i in range(0, len(v), 2)]
+
+    if (sp := diatomi("SlatProfile")) is None:
+        return None, f"{PSET_ROLO}: το SlatProfile δεν είναι λίστα ζευγών [βάθος, ύψος] (≥ 3)"
+    d["SlatProfile"] = sp
+    dd = ido.get("DepthDirection") or []
+    if len(dd) != 3:
+        return None, f"{PSET_ROLO}: το DepthDirection δεν είναι 3 αριθμοί"
+    m = (
+        np.array(ifcopenshell.util.placement.get_local_placement(e.ObjectPlacement), dtype=float)
+        if getattr(e, "ObjectPlacement", None) is not None
+        else np.eye(4)
+    )
+    v = m[:3, :3] @ np.array([float(x) for x in dd])
+    d["DepthDirection"] = _y_pano(v / (np.linalg.norm(v) or 1.0))
+    akra = {n: ido.get(n) for n in ROLO_AKRA if ido.get(n)}
+    if akra and len(akra) != len(ROLO_AKRA):
+        return d, f"{PSET_ROLO}: τα {', '.join(ROLO_AKRA)} θέλουν και τα τέσσερα ή κανένα (βρέθηκαν {', '.join(akra)})"
+    for n in ROLO_AKRA if akra else ():
+        if n.endswith("Profile"):
+            if (dt := diatomi(n)) is None:
+                return {kk: vv for kk, vv in d.items() if kk not in ROLO_AKRA}, f"{PSET_ROLO}: άκυρο {n}"
+            d[n] = dt
+        else:
+            d[n] = round(float(akra[n][0]), 6)  # type: ignore[index]
+    return d, None
+
+
+def _rolo(model: Any, apo: dict[str, dict[str, Any]], k: float, provlimata: list[dict[str, Any]]) -> None:
+    """Το `rolo` του ρολού (τύπος με `PAGONIS_Rolo`) στο ρολό και σε κάθε IfcShadingDevice κάτω από αυτό (#505)."""
+    rola: dict[int, dict[str, Any] | None] = {}
+    for e in model.by_type("IfcShadingDevice"):
+        r, provlima = _rolo_typou(e, k)
+        if provlima is not None:
+            provlimata.append({"gid": e.GlobalId, "onoma": e.Name, "provlima": provlima})
+        rola[e.id()] = r
+    for e in model.by_type("IfcShadingDevice"):
+        x: Any = e
+        while x is not None and not (x.is_a("IfcDoor") or x.is_a("IfcWindow")):
+            r = rola.get(x.id())
+            if r is not None:
+                apo.setdefault(e.GlobalId, {})["rolo"] = r
+                break
+            x = ifcopenshell.util.element.get_aggregate(x)
+
+
 def arthroseis_ifc(
     model: Any,
     provlimata: list[dict[str, Any]] | None = None,
@@ -283,8 +357,8 @@ def arthroseis_ifc(
     klironomia: tuple[str, ...] = KLIRONOMIA,
     rolos_komvou: tuple[str, ...] = ROLOS_KOMVOU,
 ) -> dict[str, dict[str, Any]]:
-    """GlobalId → {operationType?, plaisio?, arth?, fora?} για πόρτες, παράθυρα, ρολά, στοιχεία με PAGONIS_Arthrosi
-    και ανοιγόμενα φύλλα (`fyllo`: κανονική έκφραση στο Name των IfcMember)."""
+    """GlobalId → {operationType?, plaisio?, arth?, fora?, rolo?} για πόρτες, παράθυρα, ρολά, στοιχεία με
+    PAGONIS_Arthrosi και ανοιγόμενα φύλλα (`fyllo`: κανονική έκφραση στο Name των IfcMember)."""
     apo: dict[str, dict[str, Any]] = {}
     provlimata = [] if provlimata is None else provlimata
     k = float(ifcopenshell.util.unit.calculate_unit_scale(model))  # μονάδα μήκους του IFC → μέτρα
@@ -317,7 +391,13 @@ def arthroseis_ifc(
         if gon is not None and _anoigei(gon) and (fo := _fora(gon)) is not None:
             apo.setdefault(e.GlobalId, {})["fora"] = fo
     _klironomia(model, apo, klironomia, rolos_komvou)
+    _rolo(model, apo, k, provlimata)
     return apo
+
+
+def _agnosta(model: Any, gids: set[str]) -> int:
+    """Πόσα GlobalId των GLB δεν υπάρχουν στο IFC."""
+    return len(gids - {e.GlobalId for e in model.by_type("IfcRoot")})
 
 
 def efarmose(
@@ -329,7 +409,7 @@ def efarmose(
     klironomia: tuple[str, ...] = KLIRONOMIA,
     rolos_komvou: tuple[str, ...] = ROLOS_KOMVOU,
 ) -> Apotelesma:
-    """Γράφει στα `montelo_3d_*.glb` του `eisodos` τα operationType / plaisio / arth / fora και τα αποθηκεύει στο
+    """Γράφει στα `montelo_3d_*.glb` του `eisodos` τα operationType / plaisio / arth / fora / rolo και τα αποθηκεύει στο
     `exodos`."""
     eisodos, exodos = Path(eisodos).resolve(), Path(exodos).resolve()
     if not eisodos.is_dir():
@@ -343,7 +423,11 @@ def efarmose(
         raise ValueError(f"κανένα montelo_3d_*.glb στο {eisodos}")
     ifc_bytes = Path(ifc).read_bytes()
     provlimata: list[dict[str, Any]] = []
-    apo = arthroseis_ifc(ifcopenshell.open(str(ifc)), provlimata, fyllo, klironomia, rolos_komvou)
+    idx = _k.diavase_index(eisodos) or {}
+    proelefsi = _ypologise(idx, Path(ifc).name, _k._sha(ifc_bytes), symplirosi=True)
+    model = ifcopenshell.open(str(ifc))
+    gids: set[str] = set()
+    apo = arthroseis_ifc(model, provlimata, fyllo, klironomia, rolos_komvou)
     exodos.mkdir(parents=True, exist_ok=True)
     grammena: list[Path] = []
     nea: dict[str, tuple[int, str]] = {}
@@ -355,6 +439,7 @@ def efarmose(
         n = dict.fromkeys(PEDIA, 0)
         for ft in _k._features(js):
             gid = ft.get("gid")
+            gids |= {x for x in (gid if isinstance(gid, list) else [gid]) if isinstance(x, str) and x}
             for kleidi, timi in (apo.get(gid, {}) if isinstance(gid, str) else {}).items():
                 ft[kleidi] = timi
                 n[kleidi] += 1
@@ -367,13 +452,11 @@ def efarmose(
         nea[p.name] = (len(neo), sha)
         ana.append({"arxeio": p.name, "features_me": n, "sha256_prin": _k._sha(palio), "sha256_meta": sha})
     # το βήμα τρέχει πάνω στην έξοδο του glb-klasi: γονείς και κουφώματα του index μένουν όπως είναι
-    pi = eisodos / _k.INDEX_JSON
-    idx = json.loads(pi.read_text(encoding="utf-8")) if pi.is_file() else {}
     grammena += _k._index(
         eisodos,
         exodos,
         nea,
-        _k._sha(ifc_bytes),
+        proelefsi,
         list(idx.get("goneis") or []),
         list(idx.get("koufomata") or []),
         pedia=PEDIA,
@@ -388,6 +471,7 @@ def efarmose(
         "v": 1,
         "ergaleio": "pagonis_bim glb-arthroseis (ΚΙΝ-01-Α, #338)",
         "pigi_ifc": {"arxeio": Path(ifc).name, "sha256": _k._sha(ifc_bytes)},
+        **proelefsi.anafora(Path(ifc).name, _agnosta(model, gids)),
         "pedia": PEDIA,
         "glb": ana,
         "stoixeia_ifc": len(apo),

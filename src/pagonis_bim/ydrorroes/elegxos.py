@@ -70,7 +70,10 @@ ARXEIO = "ydrorroes_elegxos.json"
 SXHMA = "ydrorroes_elegxos.schema.json"
 ESOXI_GONIAS = 0.001  # οι γωνίες της διατομής δοκιμάζονται 1 χιλ. προς τα μέσα (ανοχή ανοίγματος)
 LEXEIS_DIASTOLIS = ("διαστολ", "expansion")
-PIGI_DIASTOLIS = "Εγχειρίδιο κτιρίου: υδρορροή PVC, μούφα διαστολής ανά όροφο (#85, σχόλιο 20/12/2026)"
+PIGI_DIASTOLIS = (
+    "Εγχειρίδιο κτιρίου: υδρορροή PVC, μούφα διαστολής ανά όροφο (#85, σχόλιο 20/12/2026)· όροφος = χωρική ένταξη"
+    " + αναφορές IfcRelReferencedInSpatialStructure (#519)"
+)
 _APAGOREYMENOS_FAKELOS = "public"
 
 SFALMATA = ("DIK-ASYNDETO", "DIK-GONIA", "DIK-KLISI", "DIK-PLAKA")
@@ -98,6 +101,15 @@ def _md(p: Path, alg: str) -> str:
 def _orofos(e: Any) -> str:
     c = ifcopenshell.util.element.get_container(e)
     return str(c.Name) if c is not None and c.Name else "—"
+
+
+def _orofoi_xorou(e: Any) -> set[str]:
+    """Ο όροφος του στοιχείου μαζί με όσους το αναφέρουν (IfcRelReferencedInSpatialStructure, #519)."""
+    return {_orofos(e)} | {
+        str(r.RelatingStructure.Name)
+        for r in getattr(e, "ReferencedInStructures", ()) or ()
+        if r.RelatingStructure.is_a("IfcBuildingStorey") and r.RelatingStructure.Name
+    }
 
 
 def _ylika(e: Any) -> list[str]:
@@ -687,11 +699,16 @@ def elegxos(ifc: Path, klisi: float = ELAXISTI_KLISI, anatheorisi: str | None = 
 
     # μούφα διαστολής ανά όροφο (PVC)
     orofoi_pvc = sorted(
-        {_orofos(t.stoixeio) for t in katakoryfa if any("pvc" in y.casefold() for y in _ylika(t.stoixeio))}
+        {
+            o
+            for t in katakoryfa
+            if any("pvc" in y.casefold() for y in _ylika(t.stoixeio))
+            for o in _orofoi_xorou(t.stoixeio)
+        }
     )
     for orofos in orofoi_pvc:
         if not any(
-            _orofos(x) == orofos
+            orofos in _orofoi_xorou(x)
             and any(
                 lexi in " ".join(str(getattr(x, a, "") or "") for a in ("Name", "ObjectType", "Description")).casefold()
                 for lexi in LEXEIS_DIASTOLIS

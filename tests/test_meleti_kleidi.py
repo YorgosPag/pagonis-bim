@@ -182,7 +182,7 @@ def _thesi_ifc(f: Path) -> Path:
 def test_ektelese_grafei_kleidi(ifc: Path, tmp_path: Path) -> None:
     par = parametroi({"plaisio": {"x0": 0.0, "y0": 0.0, "ana_metro": 100.0}, "kleidi_thesis": _kp()})
     thesi = kl.diavase_thesi(_thesi_ifc(tmp_path / "dxf"), par["kleidi_thesis"])
-    ap = ektelese(ifc, tmp_path / "out", par=par, thesi=thesi, protypo={"geo": {"vorras_deg": 0}}, nimata=1)
+    ap = ektelese(ifc, tmp_path / "out", par=par, thesi=thesi, nimata=1)
     k = ap.anafora["kleidi"]
     assert k["me_kleidi"] == 1 and k["xoris_kleidi"] == [GEITONAS] and set(k["arxeia"]) == {"A-FP02_DOKIMI.dxf"}
     d = json.loads((tmp_path / "out" / f"{AK}.json").read_text("utf-8"))

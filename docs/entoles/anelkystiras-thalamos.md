@@ -17,9 +17,9 @@ python -m pagonis_bim anelkystiras-thalamos <μοντέλο.ifc> <ανελκυσ
 | Στοιχείο | IFC |
 |---|---|
 | ανελκυστήρας | `IfcTransportElement` (ELEVATOR) στον όροφο της κατώτερης στάσης, με `ObjectPlacement` στο κέντρο του δαπέδου του θαλάμου στην κατώτερη στάση και σώμα το ίδιο το δάπεδο του θαλάμου (έτσι γίνεται feature στο 3D και φτάνει εκεί το `arth`, #435), με `IfcTransportElementType` (όνομα = id τύπου) και `Pset_ManufacturerTypeInformation` |
-| θάλαμος | `IfcRelAggregates`: οροφή, πίσω και δύο πλάγια τοιχώματα, μέτωπο και υπέρθυρο (`IfcBuildingElementProxy`), πόρτα `IfcDoor`, μπουτονιέρα, καθρέφτης· όλα με `PAG_Anelkystiras.Meros = THALAMOS` |
+| θάλαμος | `IfcRelAggregates`: οροφή, πίσω και δύο πλάγια τοιχώματα, μέτωπο και υπέρθυρο (`IfcBuildingElementProxy`), πόρτα `IfcDoor` με `OperationType` = `porta_leitourgia` (A01 του `ids/ARTHROSEIS.ids`, #440), μπουτονιέρα, καθρέφτης· όλα με `PAG_Anelkystiras.Meros = THALAMOS` |
 | ράγες | δύο `IfcMember` από τον πάτο του pit ως την κάτω παρειά της πλάκας, `Meros = RAGA`, **nested** (`IfcRelNests`) στον ανελκυστήρα: δεν είναι μέρη του aggregate, άρα στο 3D δεν κινούνται με τον θάλαμο (ΚΙΝ-06, #435) |
-| άρθρωση | `PAGONIS_Arthrosi` στον ανελκυστήρα (ΚΙΝ-06, #435): `JointType` PRISMATIC, `AxisDirection` (0, 0, 1), `AxisLocation` (0, 0, 0) στο τοπικό σύστημα του ανελκυστήρα (= κέντρο του δαπέδου στην κατώτερη στάση), `LowerLimit` 0, `UpperLimit` η διαδρομή ως την ανώτερη στάση, `DefaultValue` 0, `Mode` = `arthrosi_leitourgia`, `Stops` = οι διακριτές στάθμες των στάσεων (IfcLengthMeasure, Z του κόσμου). Με λιγότερες από δύο διακριτές στάθμες δεν γράφεται (εύρημα) |
+| άρθρωση | `PAGONIS_Arthrosi` στον ανελκυστήρα (ΚΙΝ-06, #435): `JointType` PRISMATIC, `AxisDirection` (0, 0, 1), `AxisLocation` (0, 0, 0) στο τοπικό σύστημα του ανελκυστήρα (= κέντρο του δαπέδου στην κατώτερη στάση), `LowerLimit` 0, `UpperLimit` η διαδρομή ως την ανώτερη στάση, `DefaultValue` 0, `Mode` = `arthrosi_leitourgia`, `Stops` = οι διακριτές στάθμες των στάσεων (IfcLengthMeasure, Z του κόσμου). Με λιγότερες από δύο διακριτές στάθμες δεν γράφεται (εύρημα). Ό,τι δεν ελέγχει το IDS (A07: το IDS 1.0 δεν ελέγχει τιμές λίστας, π.χ. άξονας (0, 1, 0)) το ελέγχει η `elegxos_arthrosis` (κατακόρυφος άξονας, αύξουσες `Stops`, όρια, `DefaultValue` 0, `UpperLimit` που λείπει)· σφάλμα της ⇒ εύρημα (#440). Το ίδιο και για την πόρτα του θαλάμου χωρίς τυποποιημένο `OperationType` (`elegxos_portas`) |
 | στάσεις | ένας `IfcBuildingStorey` ανά στάση (στάθμη = κάτω πλευρά θύρας), ταξινομημένες κατά στάθμη όποια κι αν είναι η σειρά της μέτρησης· φρεάτιο χωρίς στάσεις = σφάλμα |
 | στοιχεία τύπου / μέτρησης | `PAG_Anelkystiras` στον ανελκυστήρα: τύπος, πηγή κατασκευαστή (URL), φορτίο, θάλαμος, πόρτα, ταχύτητα, τύπος EN 81-70, μέτρηση φρεατίου (W, D, pit, headroom, διαδρομή, πλευρά θύρας) και οι παράμετροι που χρησιμοποιήθηκαν· `Pset_TransportElementElevator` |
 
@@ -27,13 +27,21 @@ python -m pagonis_bim anelkystiras-thalamos <μοντέλο.ifc> <ανελκυσ
 στο πλάτος του φρεατίου· οι ράγες στα πλάγια. Γεωμετρία `IfcTriangulatedFaceSet` (μόνο αυτή περνά στο 3D της σελίδας). Συντεταγμένες αρχείου σε m, τιμές Pset σε mm. Τα `Meros` προετοιμάζουν
 το βήμα GLB (ο θάλαμος ως ένας κόμβος που κινείται κατακόρυφα, όπως οι μεντεσέδες του #338). Ίδια είσοδος ⇒ ίδια bytes.
 
+**Έλεγχοι pit / headroom:** η μέτρηση του φρεατίου συγκρίνεται με τα ελάχιστα του τύπου (`Pit_Min_mm`,
+`Headroom_Min_mm` στο `PAG_Anelkystiras`, πηγή στο `PigiOrion`: EN 81-20/50 + κατάλογος κατασκευαστή, μη επαληθευμένα με
+PDF, ADR-0002). Όταν υπολείπεται ή λείπει η μέτρηση, βγαίνει εύρημα με την πηγή· το `--json` γράφει κάτω από `thesi.orion`
+κάθε έλεγχο (`kritirio`, `timi_mm`, `orio_mm`, `ok`, `pigi`). Όταν ο τύπος δεν χωρά (ή δεν υπάρχει προεπιλογή) δεν
+δημιουργείται IFC (έξοδος 1), αλλά τα ευρήματα με την πηγή τυπώνονται και το `--json` γράφει `orion` και `evrimata` για τον
+τύπο του `--typos`, αλλιώς τον τύπο αναφοράς· χωρίς μέτρηση το εύρημα λέει ότι η μέτρηση λείπει. Συμπληρώνει το εύρημα προσοχής `pit_min_mm` του
+`anelkystiras-freatio` (#454), που είναι γενικό όριο γραφείου χωρίς πηγή.
+
 Ευρήματα (μη θανατηφόρα): πόρτα που δεν χωρά στο μέτωπο, πλάγιο κενό μικρότερο από το βάθος της ράγας, μία μόνο
 στάθμη στάσης (χωρίς άρθρωση).
-Δεν περιέχει ακόμα: θύρες ορόφου (υπάρχουν στο IFC του έργου), αντίβαρο, μηχανή, ελέγχους pit / headroom με εύρημα (βήμα 6).
+Δεν περιέχει ακόμα: θύρες ορόφου (υπάρχουν στο IFC του έργου), αντίβαρο, μηχανή.
 
 ## Παράμετροι (ΠΑΡ-01)
 
 Στο `src/pagonis_bim/anelkystiras/parametroi.json`, καθεμία με πηγή ή «χωρίς πηγή»: `keno_katofliou_mm` 30 (EN 81-20,
 παραπομπή, όριο 35), `reil_platos_mm` 90, `reil_vathos_mm` 62, `thalamos_pachos_toichou_mm` 30, `portas_ypsos_mm` 2000
-(κατάλογος), `mpoutoniera_*` (ύψος 1100, EN 81-70 παραπομπή 900–1200), `kathreftis_*`, `arthrosi_leitourgia` «ANELKYSTIRAS» (χωρίς πηγή: το `Mode` της άρθρωσης). Οι τιμές του καταλόγου δεν έχουν
+(κατάλογος), `mpoutoniera_*` (ύψος 1100, EN 81-70 παραπομπή 900–1200), `kathreftis_*`, `arthrosi_leitourgia` «ANELKYSTIRAS» (χωρίς πηγή: το `Mode` της άρθρωσης), `porta_leitourgia` «DOUBLE_DOOR_SLIDING» (χωρίς πηγή: τρόπος λειτουργίας της πόρτας του θαλάμου· μόνο τυποποιημένη τιμή του `IfcDoorTypeOperationEnum`, όχι USERDEFINED / NOTDEFINED, αλλιώς σφάλμα εισόδου). Οι τιμές του καταλόγου δεν έχουν
 ακόμα επαληθευτεί με PDF ([ADR-0002](../adr/0002-anelkystiras-katalogos-kataskevasti.md)).

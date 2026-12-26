@@ -46,6 +46,7 @@
   "etics": {"type": "array", "items": {"$ref": "#/$defs/rect"}},
   "beams": {"type": "array", "items": {"$ref": "#/$defs/rect"}},
   "balc": {"$ref": "#/$defs/rect"},
+  "balc_p": {"$ref": "#/$defs/poly"},
   "parapets": {"type": "array", "items": {"$ref": "#/$defs/rect"}},
   "oikodomikh_x": {"type": "number"},
   "mat": {"type": "object", "additionalProperties": {"type": "object"}},
@@ -131,7 +132,7 @@
    "items": {
     "type": "object",
     "required": ["b", "t"],
-    "properties": {"b": {"type": "array", "items": {"type": "number"}, "minItems": 6, "maxItems": 6}, "t": {"type": "string"}}
+    "properties": {"b": {"type": "array", "items": {"type": "number"}, "minItems": 6, "maxItems": 6}, "t": {"type": "string"}, "elegxos": {"type": "string"}, "refs": {"$ref": "#/$defs/keimena"}}
    }
   },
   "metopes": {"type": "array"},

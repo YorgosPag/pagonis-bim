@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from ..entoles_koina import bcf
 from ..meleti import elegxoi
 from ..meleti import themata as thm
 from ..meleti.paragogi import Plaisio, parametroi
@@ -35,6 +36,11 @@ def parser(sub: Any) -> argparse.ArgumentParser:
         action="store_true",
         help="αντί για τα themata: ένα θέμα ανά κωδικό ελέγχου από τα evrimata, με όλα τα στοιχεία στο viewpoint",
     )
+    p.add_argument(
+        "--prin",
+        default=None,
+        help="προηγούμενο .bcf της ίδιας σελίδας (μόνο ανάγνωση): τα θέματα κρατούν το GUID τους· γράφει τι άλλαξε",
+    )
     p.add_argument("--katastasi", default="Open", help="TopicStatus των νέων θεμάτων (προεπιλογή: Open)")
     return p
 
@@ -46,19 +52,35 @@ def _json(p: Path) -> dict[str, Any]:
     return d
 
 
+def _allages(al: dict[str, Any]) -> list[str]:
+    return [
+        *(f"  GUID: {x['palio']} → {x['neo']}" for x in al.get("antistoixia", [])),
+        *(f"  {x['guid']}: άλλαξε το κείμενο: {x['palio']} → {x['neo']}" for x in al.get("allages_keimenou", [])),
+        *(f"  χωρίς αντιστοίχιση: {x['guid']} · {x['titlos']}" for x in al.get("xoris_antistoixia", [])),
+    ]
+
+
 def trexe(a: argparse.Namespace) -> int:
     try:
         selida, exodos = Path(a.selida), Path(a.exodos)
         if exodos.exists():
             raise ValueError(f"δεν γράφεται πάνω σε υπάρχον αρχείο: {exodos}")
         d = _json(selida)
+        grammes: list[str] = []
         if a.ana_aitia:
+            if a.prin:
+                raise ValueError("το --prin δεν έχει νόημα με --ana-aitia (εκεί το GUID δεν άλλαξε)")
             nea = elegxoi.themata_ana_aitia(d, a.katastasi)
         else:
             if a.z_orofou is None:
                 raise ValueError("το --z-orofou είναι υποχρεωτικό (εκτός από το --ana-aitia)")
             par = parametroi(_json(Path(a.parametroi)) if a.parametroi else None)
-            nea = thm.apo_selida(d, Plaisio(par["plaisio"]), a.z_orofou, a.katastasi)
+            vima = float(par["bcf_kannavos_thesis_cm"]) * float(par["plaisio"]["ana_metro"]) / 100.0
+            prin = bcf.diavase(Path(a.prin)) if a.prin else []
+            nea = thm.apo_selida(d, Plaisio(par["plaisio"]), a.z_orofou, vima, a.katastasi, prin)
+            grammes = [f"  ΠΡΟΣΟΧΗ: δεν ξεχωρίζουν (ίδιο κελί): {' | '.join(x)}" for x in thm.idia_kleidia(d, vima)]
+            if a.prin:
+                grammes += _allages(thm.allages_guid(prin, nea))
         if not nea:
             raise ValueError(f"η σελίδα {selida.name} δεν έχει θέματα προς εξαγωγή")
         elegxoi.grapse_bcf(nea, exodos)
@@ -66,4 +88,6 @@ def trexe(a: argparse.Namespace) -> int:
         print(f"✗ {e}", file=sys.stderr)
         return 2
     print(f"{len(nea)} θέματα → {exodos}")
+    for g in grammes:
+        print(g)
     return 0

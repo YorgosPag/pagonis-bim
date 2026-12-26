@@ -81,7 +81,10 @@ def trexe(a: argparse.Namespace) -> int:
         if fakelos.resolve() in (ifc.resolve().parent, Path(a.dxf).resolve()):
             raise ValueError("ο φάκελος εξόδου πρέπει να είναι άλλος από τον φάκελο του IFC και των DXF")
         anoxes = Anoxes(a.anoxi_platous, a.perithorio, a.anoxi_thesis, a.r_min, a.r_max, a.perigramma)
-        if min(anoxes.platos, anoxes.perithorio, anoxes.thesi, anoxes.r_min) < 0 or anoxes.r_min > anoxes.r_max:
+        if (
+            min(anoxes.platos, anoxes.perithorio, anoxes.thesi, anoxes.r_min, anoxes.perigramma) < 0
+            or anoxes.r_min > anoxes.r_max
+        ):
             raise ValueError("οι ανοχές θέλουν μη αρνητικές τιμές και r-min ≤ r-max")
         yparxoun = [fakelos / n for n in (ARXEIO_CSV, ARXEIO_MD, ARXEIO_JSON) if (fakelos / n).exists()]
         if yparxoun and not a.force:

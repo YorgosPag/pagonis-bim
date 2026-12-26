@@ -235,15 +235,18 @@ def geoanafora_ifc(f: Any) -> dict[str, Any] | None:
 
 
 def _true_north(f: Any) -> list[float] | None:
-    """Το TrueNorth του πλαισίου «Model» (αλλιώς του πρώτου πλαισίου που το έχει), ως (x, y) του IFC."""
+    """Το TrueNorth του πλαισίου «Model» (αλλιώς του πρώτου πλαισίου που το έχει), ως (x, y) του IFC. Διάνυσμα
+    μηδενικού μήκους λογίζεται σαν να λείπει (#555, IfcDirection.MagnitudeGreaterZero): συνεχίζει στο επόμενο
+    πλαίσιο που το έχει."""
     plaisia = [
         p for p in f.by_type("IfcGeometricRepresentationContext", include_subtypes=False) if p.TrueNorth is not None
     ]
     plaisia.sort(key=lambda p: (p.ContextType != "Model", p.id()))
-    if not plaisia:
-        return None
-    x, y = (*plaisia[0].TrueNorth.DirectionRatios, 0.0)[:2]
-    return [float(x), float(y)]
+    for p in plaisia:
+        x, y = (*p.TrueNorth.DirectionRatios, 0.0)[:2]
+        if x or y:
+            return [float(x), float(y)]
+    return None
 
 
 def voras(f: Any, geoanafora: dict[str, Any] | None) -> dict[str, Any]:

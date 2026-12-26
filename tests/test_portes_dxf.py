@@ -6,6 +6,10 @@ import hashlib
 import json
 from pathlib import Path
 
+import ifcopenshell.api.aggregate
+import ifcopenshell.api.geometry
+import ifcopenshell.api.root
+import numpy as np
 import pytest
 from ezdxf.filemanagement import new as neo_dxf
 from ezdxf.filemanagement import readfile
@@ -76,6 +80,7 @@ def test_ena_evrima_ana_eidos(tmp_path: Path) -> None:
         pd.E_FORA: 1,
         pd.E_AGNOSTI_FORA: 0,
         pd.E_EKTOS: 0,
+        pd.E_DEN_SYGKRITHIKE: 0,
     }
     assert e[pd.E_PERISSEYEI][0].tag == "Π3"
     assert e[pd.E_PLATOS][0].tag == "Π2" and e[pd.E_PLATOS][0].platos_dxf == pytest.approx(0.8)
@@ -162,6 +167,58 @@ def test_perioxi_apo_entoli(tmp_path: Path) -> None:
     assert d["perioxi"] == [None, None, 9.0, None] and d["metrisi"][pd.E_EKTOS] == 3
     assert main([*args, "--perioxi", "1,2,3", "--force"]) == 2
     assert main([*args, "--perioxi", "α,,,", "--force"]) == 2
+
+
+def test_perigramma_arnitiko_apo_entoli(tmp_path: Path) -> None:
+    """Αρνητικό --perigramma απορρίπτεται όπως οι υπόλοιπες ανοχές (#544)."""
+    ifc, dx, isxyon = _ergo(tmp_path)
+    args = ["portes-dxf", str(ifc), str(dx), str(tmp_path / "o"), "--isxyon", str(isxyon), "--dxf-protypo", PROTYPO]
+    assert main([*args, "--perigramma", "-1", "--force"]) == 2
+
+
+def test_orofos_ifc_xoris_dxf(tmp_path: Path) -> None:
+    """Όροφος του IFC χωρίς αρχείο DXF: γράφεται εύρημα «δεν συγκρίθηκε», δεν παραλείπεται σιωπηλά (#544)."""
+    m = Mont()
+    m.stoixeio("IfcWall", "ΤΟΙΧΟΣ", [(0, 0, 0, 10, 0.2, 3)])
+    m.stoixeio("IfcSpace", "ΣΑΛΟΝΙ", [(0, 0.2, 0, 10, 5, 0.01)])
+    _porta(m, "ΠΟΡΤΑ_01", 1.0, 0.9, "Π1")
+    kt = m.f.by_type("IfcBuilding")[0]
+    orofos_09 = ifcopenshell.api.root.create_entity(m.f, ifc_class="IfcBuildingStorey", name="09")
+    ifcopenshell.api.aggregate.assign_object(m.f, products=[orofos_09], relating_object=kt)
+    ifcopenshell.api.geometry.edit_object_placement(m.f, product=orofos_09, matrix=np.eye(4), is_si=True)
+    m.orofos = orofos_09
+    _porta(m, "ΠΟΡΤΑ_09", 1.0, 0.9, "Π9")
+    ifc = m.grapse(tmp_path / "m.ifc")
+
+    dx = tmp_path / "dxf"
+    dx.mkdir()
+    d = neo_dxf()
+    d.modelspace().add_arc((1.0, 0.2), 0.9, 0, 90, dxfattribs={"layer": "A-DOOR"})
+    d.saveas(dx / "F1.dxf")
+    isxyon = tmp_path / "ISXYON.sha256"
+    isxyon.write_text(f"{hashlib.sha256((dx / 'F1.dxf').read_bytes()).hexdigest()}  F1.dxf\n", encoding="utf-8")
+
+    sy = pd.sygkrine(ifc, dx, isxyon, protypo=PROTYPO)
+    e = _ana_eidos(sy)
+    xoris = [x for x in e.get(pd.E_DEN_SYGKRITHIKE, []) if x.orofos == "09"]
+    assert len(xoris) == 1 and "DXF" in xoris[0].leptomeries
+    assert "## Όροφοι χωρίς αντιστοιχία" in pd.md_bytes(sy).decode("utf-8")
+
+
+def test_dxf_xoris_orofo_ifc(tmp_path: Path) -> None:
+    """DXF δηλωμένο για όροφο χωρίς αντίστοιχο όροφο IFC: γράφεται εύρημα «δεν συγκρίθηκε» (#544)."""
+    ifc, dx, isxyon = _ergo(tmp_path)
+    d = neo_dxf()
+    d.modelspace().add_arc((1.0, 0.2), 0.9, 0, 90, dxfattribs={"layer": "A-DOOR"})
+    d.saveas(dx / "F9.dxf")
+    isxyon.write_text(
+        isxyon.read_text(encoding="utf-8") + f"{hashlib.sha256((dx / 'F9.dxf').read_bytes()).hexdigest()}  F9.dxf\n",
+        encoding="utf-8",
+    )
+    sy = pd.sygkrine(ifc, dx, isxyon, protypo=PROTYPO)
+    e = _ana_eidos(sy)
+    xoris = [x for x in e.get(pd.E_DEN_SYGKRITHIKE, []) if x.tag == "F9.dxf"]
+    assert len(xoris) == 1 and xoris[0].orofos == "9" and "IFC" in xoris[0].leptomeries
 
 
 def test_stasi_se_allo_sxedio(tmp_path: Path) -> None:

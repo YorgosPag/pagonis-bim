@@ -43,7 +43,8 @@ E_PLATOS = "πλάτος"
 E_FORA = "φορά"
 E_AGNOSTI_FORA = "φορά άγνωστη στο μοντέλο"
 E_EKTOS = "εκτός μοντέλου"
-EIDI = (E_LEIPEI, E_PERISSEYEI, E_ALLI_THESI, E_PLATOS, E_FORA, E_AGNOSTI_FORA, E_EKTOS)
+E_DEN_SYGKRITHIKE = "δεν συγκρίθηκε"
+EIDI = (E_LEIPEI, E_PERISSEYEI, E_ALLI_THESI, E_PLATOS, E_FORA, E_AGNOSTI_FORA, E_EKTOS, E_DEN_SYGKRITHIKE)
 
 # περιοχή σύγκρισης (xmin, ymin, xmax, ymax)· None = χωρίς όριο από αυτή την πλευρά
 Perioxi = tuple[float | None, float | None, float | None, float | None]
@@ -434,16 +435,42 @@ def sygkrine(
     elegxe_pigi(arxeia, diavase_isxyon(Path(isxyon)))
     a = apografi(Path(ifc), None, nimata=nimata)
     sy = Sygkrisi(str(Path(ifc).name), a.ifc_sha256, [], ax, stroseis=tuple(stroseis), perioxi=perioxi)
+    antistoixismenoi: set[int] = set()
     for onoma in sorted(a.orofoi):
-        if not re.fullmatch(r"-?\d+", onoma.strip()) or int(onoma) not in arxeia:
+        if not re.fullmatch(r"-?\d+", onoma.strip()):
             continue
-        p = arxeia[int(onoma)]
+        n = int(onoma)
+        if n not in arxeia:
+            sy.eyrimata.append(
+                Eyrima(
+                    onoma,
+                    E_DEN_SYGKRITHIKE,
+                    0.0,
+                    0.0,
+                    leptomeries=f"όροφος IFC «{onoma}» χωρίς DXF (πρότυπο {protypo})",
+                )
+            )
+            continue
+        antistoixismenoi.add(n)
+        p = arxeia[n]
         sy.pigies.append(pigi_dxf(onoma, p))
         ks = diavase_dxf(p, stroseis)
         o = a.orofoi[onoma]
         sy.portes += sum(1 for k in o.koufomata if k.klasi == "IfcDoor")
         sy.toxa += sum(1 for t in ks.toxa if ax.r_min <= t.r <= ax.r_max)
         sy.eyrimata += sygkrine_orofo(onoma, o.koufomata, ks, ax, perioxi)
+    for n, p in sorted(arxeia.items()):
+        if n not in antistoixismenoi:
+            sy.eyrimata.append(
+                Eyrima(
+                    str(n),
+                    E_DEN_SYGKRITHIKE,
+                    0.0,
+                    0.0,
+                    tag=p.name,
+                    leptomeries=f"DXF «{p.name}» χωρίς όροφο IFC {n}",
+                )
+            )
     if not sy.pigies:
         raise ValueError("κανένας όροφος του IFC δεν αντιστοιχεί σε DXF (έλεγξε το --dxf-protypo)")
     return sy
@@ -510,6 +537,11 @@ def md_bytes(sy: Sygkrisi) -> bytes:
         *[f"- {k}: {v}" for k, v in sy.metrisi().items()],
         "",
     ]
+    den_sygkrithikan = [e for e in sy.eyrimata if e.eidos == E_DEN_SYGKRITHIKE]
+    if den_sygkrithikan:
+        out += ["## Όροφοι χωρίς αντιστοιχία", ""]
+        out += [f"- {e.orofos}: {e.leptomeries}" for e in den_sygkrithikan]
+        out.append("")
     for p in sy.pigies:
         ev = [e for e in sy.eyrimata if e.orofos == p.orofos]
         out += [f"## Όροφος {p.orofos}", ""]

@@ -323,16 +323,40 @@ def test_arxeio_pou_den_einai_apothiki(vasi: tuple[Path, Path], tmp_path: Path) 
     xoris = diavase(vasi[0], nimata=1)
     xeno = tmp_path / "simeioseis.txt"
     xeno.write_text("δεν είμαι βάση\n" * 100, encoding="utf-8")
-    prin = xeno.read_bytes()
     alli = tmp_path / "alli.sqlite"
     c = sqlite3.connect(alli)
     c.execute(f"CREATE TABLE {pa.PINAKAS} (allo TEXT)")
     c.close()
-    for p in (xeno, alli):
+    # έγκυρη βάση άλλου προγράμματος, με ό,τι χαρακτήρες έχει η διαδρομή της
+    pelates = tmp_path / "άλλη βάση #1 100%.sqlite"
+    c = sqlite3.connect(pelates)
+    c.execute("CREATE TABLE simeioseis (keimeno TEXT)")
+    c.execute("INSERT INTO simeioseis VALUES ('α')")
+    c.commit()
+    c.close()
+    keni = tmp_path / "keni.sqlite"  # χωρίς πίνακες, αλλά δηλωμένη από άλλο πρόγραμμα
+    c = sqlite3.connect(keni)
+    c.execute("PRAGMA application_id = 7")
+    c.close()
+    prin = {p: p.read_bytes() for p in (xeno, alli, pelates, keni)}
+    for p in prin:
         me = diavase(vasi[0], nimata=1, apothiki=p)
         assert me.apothiki is not None and me.apothiki.sfalma and me.apothiki.nea == SYNOLO
         _idia(me, xoris)
-    assert xeno.read_bytes() == prin
+    assert {p: p.read_bytes() for p in prin} == prin
+    assert sorted(tmp_path.iterdir()) == sorted(prin)  # ούτε -wal / -shm δίπλα τους
+
+
+def test_apothiki_se_yparxon_arxeio(vasi: tuple[Path, Path], tmp_path: Path) -> None:
+    """Κενό αρχείο και αρχείο που έχει ήδη την αποθήκη του glb-orofon χρησιμοποιούνται κανονικά."""
+    keno, glb = tmp_path / "keno.sqlite", tmp_path / "glb.sqlite"
+    keno.touch()
+    c = sqlite3.connect(glb)
+    c.execute("CREATE TABLE plegmata (kleidi TEXT PRIMARY KEY, typos TEXT, trigona BLOB, metrites TEXT)")
+    c.close()
+    for p in (keno, glb):
+        assert diavase(vasi[0], nimata=1, apothiki=p).apothiki == pa.Metrisi(nea=SYNOLO)
+        assert diavase(vasi[0], nimata=1, apothiki=p).apothiki == pa.Metrisi(etoima=SYNOLO)
 
 
 def test_diakopi_krata_osa_eginan(vasi: tuple[Path, Path], tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -380,12 +404,47 @@ def test_mono_kapoioi_orofoi(vasi: tuple[Path, Path], tmp_path: Path) -> None:
     assert _dxf(enas / "A-FP01_m.dxf") == _dxf(oloi / "A-FP01_m.dxf")
     an = json.loads((enas / ARXEIO_ANAFORAS).read_text(encoding="utf-8"))
     assert [o["orofos"] for o in an["orofoi"]] == ["01"]
-    assert an["epilogi_orofon"] == {"grafikan": ["01"], "den_grafikan": ["00"], "proyparxoun_dxf": []}
-    # οι άλλοι όροφοι του φακέλου δεν αγγίζονται και γράφονται στην αναφορά
-    prin = (oloi / "A-FP00_m.dxf").read_bytes()
-    an = exagage(ifc, oloi, nimata=1, orofoi=("01",), force=True).anafora
-    assert an["epilogi_orofon"]["proyparxoun_dxf"] == ["A-FP00_m.dxf"]
-    assert (oloi / "A-FP00_m.dxf").read_bytes() == prin
+    assert an["epilogi_orofon"] == {"grafikan": ["01"], "den_grafikan": ["00"]}
+    exagage(ifc, enas, nimata=1, orofoi=("01",), force=True)  # ο ίδιος όροφος ξαναγράφεται
+
+
+def test_merikh_exagogi_mono_se_diko_tis_fakelo(vasi: tuple[Path, Path], tmp_path: Path) -> None:
+    """ADR-0007: η `orofoi` δεν γράφει δίπλα σε ό,τι δεν ξαναγράφει η ίδια, ούτε με `force`."""
+    ifc, oloi = vasi[0], tmp_path / "oloi"
+    exagage(ifc, oloi, nimata=1)
+    prin = {p.name: p.read_bytes() for p in oloi.iterdir()}
+    with pytest.raises(ValueError, match=r"A-FP00_m\.dxf"):
+        exagage(ifc, oloi, nimata=1, orofoi=("01",), force=True)
+    assert {p.name: p.read_bytes() for p in oloi.iterdir()} == prin
+    # και δύο μερικές στη σειρά: ο πρώτος όροφος θα έμενε από παλιά αναθεώρηση
+    enas = tmp_path / "enas"
+    exagage(ifc, enas, nimata=1, orofoi=("00",))
+    with pytest.raises(ValueError, match=r"A-FP00_m\.dxf"):
+        exagage(ifc, enas, nimata=1, orofoi=("01",), force=True)
+    # η αποθήκη πλεγμάτων μέσα στον φάκελο δεν είναι σχέδιο
+    me = tmp_path / "me"
+    for _ in range(2):
+        exagage(ifc, me, nimata=1, orofoi=("01",), force=True, apothiki=me / "a.sqlite")
+
+
+def test_elegxos_exodon_prin_apo_ton_trigonismo(
+    vasi: tuple[Path, Path], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Αποθήκη με όνομα εξόδου ή αρχείο που υπάρχει: σφάλμα πριν γραφτεί οτιδήποτε και πριν από τον τριγωνισμό."""
+
+    def oxi(*_: Any, **__: Any) -> Any:
+        raise AssertionError("δεν έπρεπε να τριγωνίσει")
+
+    monkeypatch.setattr(plegma, "roi_plegmaton", oxi)
+    ex = tmp_path / "ex"
+    for onoma in ("A-FP00_m.dxf", "A-FP00_m.png", ARXEIO_ANAFORAS):
+        with pytest.raises(ValueError, match="πάνω στην αποθήκη"):
+            exagage(vasi[0], ex, png=True, apothiki=ex / onoma)
+        assert not ex.exists()
+    ex.mkdir()
+    (ex / "A-FP00_m.dxf").write_text("παλιό", encoding="utf-8")
+    with pytest.raises(ValueError, match="--force"):
+        exagage(vasi[0], ex)
 
 
 def test_agnostos_orofos_prin_apo_ton_trigonismo(
@@ -408,8 +467,9 @@ def test_entoli(vasi: tuple[Path, Path], tmp_path: Path, capsys: pytest.CaptureF
     assert main(["katopseis-dxf", ifc, str(ex), *koina, "--orofos", "00", "--orofos", "01"]) == 0
     r = capsys.readouterr()
     assert f"αποθήκη πλεγμάτων: {SYNOLO} έτοιμα · 0 υπολογίστηκαν" in r.out and "2 κατόψεις" in r.out and not r.err
-    assert main(["katopseis-dxf", ifc, str(ex), *koina, "--orofos", "00"]) == 0
+    assert main(["katopseis-dxf", ifc, str(ex), *koina, "--orofos", "00"]) == 2
     assert "A-FP01_m.dxf" in capsys.readouterr().err
+    assert main(["katopseis-dxf", ifc, str(tmp_path / "enas"), *koina, "--orofos", "00"]) == 0
     (tmp_path / "repo" / ".git").mkdir(parents=True)
     prin = vasi[0].read_bytes()
     kakes = (ifc, tmp_path, tmp_path / "public" / "a.sqlite", tmp_path / "repo" / "a.sqlite", ex / "A-FP00_m.dxf")

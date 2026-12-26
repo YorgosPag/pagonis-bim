@@ -143,6 +143,50 @@ def eikona_dxf(arxeio_dxf: Path, arxeio_png: Path) -> None:
     arxeio_png.write_bytes(kv.png())
 
 
+def _exodoi(
+    orofoi_ifc: list[Orofos],
+    ifc: Path,
+    fakelos: Path,
+    orofoi: tuple[str, ...],
+    png: bool,
+    force: bool,
+    apothiki: Path | None,
+) -> tuple[list[int], list[str]]:
+    """(θέσεις ορόφων που θα γραφτούν, όνομα DXF κάθε ορόφου), ή σφάλμα αν κάποιο αρχείο εξόδου δεν επιτρέπεται.
+
+    Δεν γράφει τίποτα και θέλει μόνο τους ορόφους: τρέχει πριν ανοίξει η αποθήκη και πριν από τον τριγωνισμό."""
+    if not orofoi_ifc:
+        raise ValueError("το IFC δεν έχει ορόφους (IfcBuildingStorey)")
+    onomata = [onoma_arxeiou(o, ifc) for o in orofoi_ifc]
+    if len(set(onomata)) != len(onomata):
+        raise ValueError(f"δύο όροφοι δίνουν το ίδιο όνομα αρχείου: {', '.join(sorted(onomata))}")
+    theseis = epilexe_orofous(orofoi_ifc, orofoi) if orofoi else list(range(len(orofoi_ifc)))
+    exodoi = [fakelos / onomata[i] for i in theseis] + [fakelos / ARXEIO_ANAFORAS]
+    if png:
+        exodoi += [fakelos / (Path(onomata[i]).stem + ".png") for i in theseis]
+    for p in exodoi:
+        if p.exists() and p.resolve() == ifc.resolve():
+            raise ValueError(f"η έξοδος θα έγραφε πάνω στην είσοδο: {p}")
+        if apothiki is not None and p.resolve() == apothiki.resolve():
+            raise ValueError(f"η έξοδος θα έγραφε πάνω στην αποθήκη: {p}")
+    if orofoi and fakelos.is_dir():  # ADR-0007: μερική εξαγωγή ποτέ δίπλα σε ό,τι δεν ξαναγράφει η ίδια
+        dika_mas = {p.resolve() for p in exodoi}
+        if apothiki is not None:
+            a = apothiki.resolve()
+            dika_mas |= {a, *(a.with_name(a.name + x) for x in ("-wal", "-shm", "-journal"))}
+        xena = sorted(p.name for p in fakelos.iterdir() if p.resolve() not in dika_mas)
+        if xena:
+            raise ValueError(
+                f"εξαγωγή κάποιων ορόφων μόνο σε κενό ή δικό της φάκελο (ADR-0007)· ο {fakelos} έχει ήδη: "
+                + ", ".join(xena[:5])
+                + (" …" if len(xena) > 5 else "")
+            )
+    ypar = [p for p in exodoi if p.exists()]
+    if ypar and not force:
+        raise ValueError(f"υπάρχει ήδη: {ypar[0]} (χρειάζεται --force)")
+    return theseis, onomata
+
+
 def exagage(
     ifc: Path,
     fakelos: Path,
@@ -158,32 +202,23 @@ def exagage(
     """Ένα DXF ανά όροφο στο `fakelos` + `katopseis.json` (+ PNG). Υπάρχοντα αρχεία μόνο με `force`.
 
     `apothiki`: αρχείο με έτοιμα πλέγματα (ΚΑΤΟΨ-ΑΠΟΘ-01)· αλλάζει μόνο ο χρόνος, ποτέ το αποτέλεσμα. `orofoi`: μόνο
-    αυτοί οι όροφοι (κενό = όλοι)· κάθε DXF βγαίνει ίδιο με της πλήρους εξαγωγής."""
+    αυτοί οι όροφοι (κενό = όλοι), μόνο σε κενό ή δικό τους φάκελο (ADR-0007)· κάθε DXF βγαίνει ίδιο με της πλήρους
+    εξαγωγής."""
     ifc, fakelos = Path(ifc), Path(fakelos)
     if not ypsi or any(y <= 0 for y in ypsi):
         raise ValueError("τα ύψη τομής πρέπει να είναι θετικά (μέτρα από τη στάθμη του ορόφου)")
-    m = (
-        montelo
-        if montelo is not None
-        else diavase(ifc, nimata=nimata, apothiki=apothiki, elegxos_orofon=lambda o: epilexe_orofous(o, orofoi))
-    )
-    if not m.orofoi:
-        raise ValueError("το IFC δεν έχει ορόφους (IfcBuildingStorey)")
-    onomata = [onoma_arxeiou(o, ifc) for o in m.orofoi]
-    if len(set(onomata)) != len(onomata):
-        raise ValueError(f"δύο όροφοι δίνουν το ίδιο όνομα αρχείου: {', '.join(sorted(onomata))}")
-    theseis = epilexe_orofous(m.orofoi, orofoi) if orofoi else list(range(len(m.orofoi)))
-    exodoi = [fakelos / onomata[i] for i in theseis] + [fakelos / ARXEIO_ANAFORAS]
-    if png:
-        exodoi += [fakelos / (Path(onomata[i]).stem + ".png") for i in theseis]
-    for p in exodoi:
-        if p.exists() and p.resolve() == ifc.resolve():
-            raise ValueError(f"η έξοδος θα έγραφε πάνω στην είσοδο: {p}")
-        if apothiki is not None and p.resolve() == Path(apothiki).resolve():
-            raise ValueError(f"η έξοδος θα έγραφε πάνω στην αποθήκη: {p}")
-    ypar = [p for p in exodoi if p.exists()]
-    if ypar and not force:
-        raise ValueError(f"υπάρχει ήδη: {ypar[0]} (χρειάζεται --force)")
+    apothiki = Path(apothiki) if apothiki is not None else None
+    theseis: list[int] = []
+    onomata: list[str] = []
+
+    def elegxos(o: list[Orofos]) -> None:
+        theseis[:], onomata[:] = _exodoi(o, ifc, fakelos, orofoi, png, force, apothiki)
+
+    if montelo is not None:
+        elegxos(montelo.orofoi)
+        m = montelo
+    else:
+        m = diavase(ifc, nimata=nimata, apothiki=apothiki, elegxos_orofon=elegxos)
     fakelos.mkdir(parents=True, exist_ok=True)
 
     arxeia: list[Path] = []
@@ -235,12 +270,9 @@ def exagage(
         "xoris_geometria": m.xoris_geometria,
     }
     if orofoi:
-        ektos = [i for i in range(len(m.orofoi)) if i not in theseis]
         anafora["epilogi_orofon"] = {
             "grafikan": [m.orofoi[i].onoma for i in theseis],
-            "den_grafikan": [m.orofoi[i].onoma for i in ektos],
-            # DXF άλλων ορόφων που ήταν ήδη στον φάκελο: μπορεί να είναι από άλλη αναθεώρηση
-            "proyparxoun_dxf": [onomata[i] for i in ektos if (fakelos / onomata[i]).exists()],
+            "den_grafikan": [m.orofoi[i].onoma for i in range(len(m.orofoi)) if i not in theseis],
         }
     q = fakelos / ARXEIO_ANAFORAS
     q.write_text(json.dumps(anafora, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")

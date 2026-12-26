@@ -27,6 +27,7 @@ from dataclasses import dataclass
 from importlib import metadata
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 
 import ifcopenshell
 import numpy as np
@@ -198,6 +199,34 @@ def _athroisma(kleidi: str, v: bytes, t: bytes) -> str:
     return h.hexdigest()
 
 
+# πίνακες που δείχνουν ότι ένα αρχείο SQLite είναι αποθήκη πλεγμάτων (η δική μας ή του glb-orofon), με τις στήλες τους
+_GNOSTOI_PINAKES = {
+    PINAKAS: ("kleidi", "korifes", "trigona", "athroisma"),
+    "plegmata": ("kleidi", "typos", "trigona", "metrites"),
+}
+
+
+def _elegxos_arxeiou(arxeio: Path) -> None:
+    """Σφάλμα αν το αρχείο υπάρχει και δεν είναι αποθήκη. Ανοίγει μόνο για ανάγνωση: ξένη βάση δεν αλλάζει ούτε byte
+    (και το `PRAGMA journal_mode = WAL` γράφει στο αρχείο)."""
+    if not arxeio.exists() or arxeio.stat().st_size == 0:
+        return
+    s = arxeio.resolve().as_posix()
+    db = sqlite3.connect(f"file://{'' if s.startswith('/') else '/'}{quote(s)}?mode=ro", uri=True, timeout=60)
+    try:
+        pinakes = {str(r[0]) for r in db.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+        stiles = {
+            p: tuple(str(r[1]) for r in db.execute(f"PRAGMA table_info({p})")) for p in _GNOSTOI_PINAKES if p in pinakes
+        }
+        simansi = [db.execute(f"PRAGMA {x}").fetchone()[0] for x in ("application_id", "user_version")]
+    finally:
+        db.close()
+    if not pinakes and not any(simansi):  # διακοπή αμέσως μετά τη δημιουργία
+        return
+    if not stiles or any(_GNOSTOI_PINAKES[p] != v for p, v in stiles.items()):
+        raise ValueError(f"το αρχείο δεν είναι αποθήκη πλεγμάτων, δεν αλλάζει: {arxeio.name}")
+
+
 class _Apothiki:
     """Το αρχείο SQLite. Κάθε σφάλμα του γράφεται στο `m.sfalma` και η αποθήκη σταματά να χρησιμοποιείται."""
 
@@ -205,6 +234,7 @@ class _Apothiki:
         self.m = m
         self.db: sqlite3.Connection | None = None
         try:
+            _elegxos_arxeiou(arxeio)
             arxeio.parent.mkdir(parents=True, exist_ok=True)
             self.db = sqlite3.connect(arxeio, timeout=60, isolation_level=None)  # ό,τι γράφτηκε μένει σε διακοπή
             self.db.execute("PRAGMA journal_mode = WAL")
@@ -213,7 +243,7 @@ class _Apothiki:
                 f"CREATE TABLE IF NOT EXISTS {PINAKAS}"
                 " (kleidi TEXT PRIMARY KEY, korifes BLOB NOT NULL, trigona BLOB NOT NULL, athroisma TEXT NOT NULL)"
             )
-        except (sqlite3.Error, OSError) as e:
+        except (sqlite3.Error, OSError, ValueError) as e:
             self._sfalma(e)
 
     def _sfalma(self, e: Exception) -> None:

@@ -58,7 +58,8 @@ def parser(sub: Any) -> argparse.ArgumentParser:
         "--orofos",
         action="append",
         default=[],
-        help="μόνο αυτός ο όροφος (IfcBuildingStorey.Name· επαναλαμβάνεται για περισσότερους, προεπιλογή όλοι)",
+        help="μόνο αυτός ο όροφος (IfcBuildingStorey.Name· επαναλαμβάνεται για περισσότερους, προεπιλογή όλοι)·"
+        " μόνο σε κενό ή δικό του φάκελο εξόδου (ADR-0007)",
     )
     p.add_argument("--force", action="store_true", help="αντικατάσταση υπαρχόντων αρχείων εξόδου (ποτέ της εισόδου)")
     return p
@@ -111,6 +112,4 @@ def trexe(a: argparse.Namespace) -> int:
     for o in ap.anafora["orofoi"]:
         print(f"όροφος {o['orofos']} (στάθμη {o['stathmi']:+.2f}) → {o['dxf']}")
     print(f"{len(ap.anafora['orofoi'])} κατόψεις → {fakelos} ({ARXEIO_ANAFORAS})")
-    if palia := ap.anafora.get("epilogi_orofon", {}).get("proyparxoun_dxf"):
-        print(f"⚠ ο φάκελος έχει και κατόψεις που δεν γράφτηκαν τώρα: {', '.join(palia)}", file=sys.stderr)
     return 0

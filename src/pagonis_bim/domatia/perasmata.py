@@ -6,7 +6,8 @@
 τουλάχιστον `elax_epikalypsi` του πλάτους. Από όσους πιάνουν, μετρά ο πλησιέστερος στην πόρτα.
 
 Πόρτα που δεν δείχνει καθαρά τις πλευρές της (περίβλημα σχεδόν τετράγωνο, π.χ. ανοιχτό φύλλο, ή ο ίδιος χώρος και
-από τις δύο πλευρές) είναι **ασαφής**: δεν συνδέει τίποτα και ο έλεγχος το γράφει.
+από τις δύο πλευρές, ή δύο χώροι που τη μοιράζονται εξίσου) είναι **ασαφής**: δεν συνδέει
+τίποτα και ο έλεγχος το γράφει.
 
 Καθαρή γεωμετρία (shapely), σε μέτρα· χωρίς IFC.
 """
@@ -26,6 +27,8 @@ from .perioxes import Domatio
 PORTA = "πόρτα"
 ANOIGMA = "άνοιγμα"  # γέφυρα: κενό στον τοίχο χωρίς κούφωμα στο μοντέλο
 GRAMMI = "γραμμή διαχωρισμού"  # δηλωμένο ανοιχτό πέρασμα (IfcVirtualElement BOUNDARY)
+ANOXI_ISOPALIAS = 0.1  # μέρος του πλάτους· δύο χώροι με τόση ή μικρότερη διαφορά μοιράζονται την πόρτα
+ANOXI_STEREOU = 0.02  # m· γραμμή πάνω στην παρειά μιας ποδιάς πατά στην ποδιά
 ANOXI_VATHOUS = 0.05  # m· χώροι με τόση διαφορά απόστασης από την πόρτα είναι «το ίδιο κοντά»
 
 
@@ -100,7 +103,11 @@ def _plevra(
     arketa = [x for x in vrethikan if x[1] >= par.elax_epikalypsi - 1e-6]
     if arketa:
         kontinoteri = min(x[0] for x in arketa)
-        return max((x for x in arketa if x[0] <= kontinoteri + ANOXI_VATHOUS), key=lambda x: x[1])[2], []
+        proto = max((x for x in arketa if x[0] <= kontinoteri + ANOXI_VATHOUS), key=lambda x: x[1])
+        isopala = [
+            x for x in vrethikan if x[0] <= proto[0] + ANOXI_VATHOUS and x[1] >= proto[1] - ANOXI_ISOPALIAS - 1e-6
+        ]
+        return (None, [x[2] for x in isopala]) if len(isopala) > 1 else (proto[2], [])
     if sum(x[1] for x in vrethikan) >= par.elax_epikalypsi:
         return None, [x[2] for x in vrethikan]
     return None, []
@@ -117,16 +124,38 @@ def _porta(g: Any, domatia: list[Domatio], par: ParametroiPerasmaton) -> Perasma
     return Perasma(PORTA, (a, b))
 
 
-def _anoigma(g: Any, domatia: list[Domatio], par: ParametroiPerasmaton) -> Perasma | None:
+def _eleythero(ax: tuple[np.ndarray, np.ndarray, float, float], g: Any, xamila: Any) -> float:
+    """Το μεγαλύτερο συνεχόμενο πλάτος του ανοίγματος `g` χωρίς στερεό χαμηλά (ποδιά, πεζούλι)."""
+    c, u, L, _ = ax
+    telos, kalytero = -L / 2, 0.0
+    empodia = kommatia(xamila.intersection(g)) if xamila is not None else []
+    provoles = [(np.asarray(q.exterior.coords) - c) @ u for q in empodia if q.area > 1e-6]
+    for a, b in sorted((float(p.min()), float(p.max())) for p in provoles):
+        kalytero = max(kalytero, a - telos)
+        telos = max(telos, b)
+    return max(kalytero, L / 2 - telos)
+
+
+def _anoigma(g: Any, domatia: list[Domatio], xamila: Any, par: ParametroiPerasmaton) -> Perasma | None:
     """Η γέφυρα έχει στερεό στα δύο άκρα της, άρα μόνο κάθετα στο άνοιγμα βρίσκονται δύο χώροι: όταν είναι πιο
     κοντή από το πάχος του τοίχου, η σωστή διεύθυνση είναι η δεύτερη."""
+    konta: dict[int, Domatio] = {}
     for ax in _aksones(g):
-        if ax[2] < par.elax_platos:
+        if _eleythero(ax, g, xamila) < par.elax_platos:
             continue
-        a, b = (_plevra(ax, s, domatia, par)[0] for s in (1.0, -1.0))
+        (a, ma), (b, mb) = (_plevra(ax, s, domatia, par) for s in (1.0, -1.0))
         if a is not None and b is not None and a is not b:
             return Perasma(ANOIGMA, (a, b))
-    return None
+        if (a is not None or ma) and (b is not None or mb) and (ma or mb):
+            konta |= {id(d): d for d in (a, b, *ma, *mb) if d is not None}
+    return Perasma(ANOIGMA, asafes=True, konta=list(konta.values())) if konta else None
+
+
+def _mikos_grammis(geom: Any, xamila: Any) -> float:
+    """Το μεγαλύτερο κομμάτι γραμμής διαχωρισμού που δεν πατά σε στερεό χαμηλά."""
+    if xamila is not None:
+        geom = geom.difference(xamila.buffer(ANOXI_STEREOU))
+    return max((float(q.length) for q in getattr(geom, "geoms", [geom])), default=0.0)
 
 
 def _kommatia_portas(g: Any, par: ParametroiPerasmaton) -> list[Any]:
@@ -146,15 +175,17 @@ def perasmata(
     anoigmata: Iterable[Any] = (),
     grammes: Iterable[Any] = (),
     *,
+    xamila: Any = None,
     par: ParametroiPerasmaton = PROEPILOGI,
 ) -> list[Perasma]:
     """Τα περάσματα **ενός ορόφου**. `portes`: περιβλήματα κάτοψης των `IfcDoor`· `anoigmata`: γέφυρες των κενών χωρίς
-    κούφωμα (`perioxes.gefyres`)· `grammes`: γραμμές διαχωρισμού με `.geom` και `.domatia`."""
+    κούφωμα (`perioxes.gefyres`)· `grammes`: γραμμές διαχωρισμού με `.geom` και `.domatia`· `xamila`: στερεά
+    κοντά στο δάπεδο: άνοιγμα με ποδιά δεν είναι πέρασμα."""
     ap = [_porta(q, domatia, par) for g in portes for q in _kommatia_portas(g, par)]
-    ap += [p for g in anoigmata for p in [_anoigma(g, domatia, par)] if p is not None]
+    ap += [p for g in anoigmata for p in [_anoigma(g, domatia, xamila, par)] if p is not None]
     ids = {id(d) for d in domatia}
     for gr in grammes:
         ds = [d for d in gr.domatia if id(d) in ids]
-        if len(ds) == 2 and ds[0] is not ds[1] and gr.geom.length >= par.elax_platos:
+        if len(ds) == 2 and ds[0] is not ds[1] and _mikos_grammis(gr.geom, xamila) >= par.elax_platos:
             ap.append(Perasma(GRAMMI, (ds[0], ds[1])))
     return ap

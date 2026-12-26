@@ -66,8 +66,10 @@ def einai_ygro(onoma: str) -> bool:
 
 # Εξωτερικοί χώροι (IsExternal = True): ρίζες χωρίς τόνους· το «ΔΩΜΑ» (δώμα) μόνο ως ολόκληρη λέξη, γιατί
 # αλλιώς ταιριάζει στο «ΔΩΜΑΤΙΟ».
-_EXOTERIKA = ("ΕΞΩΣΤ", "ΜΠΑΛΚΟΝ", "ΗΜΙΥΠΑΙΘΡ", "ΤΕΡΑΣΑ", "ΤΑΡΑΤΣ", "ΒΕΡΑΝΤ")
+_EXOTERIKA = ("ΕΞΩΣΤ", "ΜΠΑΛΚΟΝ", "ΗΜΙΥΠΑΙΘΡ", "ΤΕΡΑΣΑ", "ΒΕΡΑΝΤΑ")
 _EXOTERIKES_LEXEIS = ("ΔΩΜΑ",)
+# μόνο ως πρώτη λέξη: η «ΑΠΟΘΗΚΗ ΤΑΡΑΤΣΑΣ» και το «ΚΛΙΜΑΚΟΣΤΑΣΙΟ ΤΑΡΑΤΣΑΣ» είναι κλειστοί χώροι
+_EXOTERIKES_PROTES = ("ΤΑΡΑΤΣΑ",)
 
 
 def einai_exoterikos(onoma: str | None) -> bool:
@@ -76,7 +78,11 @@ def einai_exoterikos(onoma: str | None) -> bool:
         return False
     k = _kanonika(onoma)
     lexeis = [x for x in re.split(r"[^A-ZΑ-Ω0-9]+", k) if x]
-    return any(r in k for r in _EXOTERIKA) or any(w in lexeis for w in _EXOTERIKES_LEXEIS)
+    return (
+        any(r in k for r in _EXOTERIKA)
+        or any(w in lexeis for w in _EXOTERIKES_LEXEIS)
+        or lexeis[:1] == [*_EXOTERIKES_PROTES]
+    )
 
 
 def katigoria(onoma: str | None, *, oroi: Oroi = OROI) -> tuple[str, bool]:

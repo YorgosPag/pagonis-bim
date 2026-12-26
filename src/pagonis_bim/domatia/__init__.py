@@ -72,6 +72,7 @@ class Evresi:
     geometria: dict[str, tuple[Any, list[Any]]]  # όροφος → (στερεά, γέφυρες)
     grammes: list[GrammiDiaxorismou] = field(default_factory=list)
     portes: dict[str, list[Any]] = field(default_factory=dict)  # όροφος → περιβλήματα IfcDoor (ΠΡΟΣΒ-01)
+    xamila: dict[str, Any] = field(default_factory=dict)  # όροφος → στερεά στο ύψος ποδιάς (ΠΡΟΣΒ-01)
 
 
 def vres_domatia(
@@ -128,7 +129,15 @@ def vres_domatia(
             d.akinito = akinito(d, akin)
             ypsi(d, o.z, z_ep, plakes)
         ev.portes[o.onoma] = list(getattr(dedomena, "portes", {}).get(o.onoma, []))
-        syndese(pr.domatia, ev.portes[o.onoma], anoigmata=pr.gefyres, grammes=dx.grammes, par=par)
+        ev.xamila[o.onoma] = getattr(dedomena, "xamila", {}).get(o.onoma)
+        syndese(
+            pr.domatia,
+            ev.portes[o.onoma],
+            anoigmata=pr.gefyres,
+            grammes=dx.grammes,
+            xamila=ev.xamila[o.onoma],
+            par=par,
+        )
         ev.domatia.extend(pr.domatia)
         syxonevmena.append(an.syxonevmena)
         ev.grammes.extend(dx.grammes)
@@ -206,7 +215,7 @@ def ektelese(
     tmimata = {n: diavase_tmimata(p, stroseis) for n, p in dxf.items()}
     ev = vres_domatia(dedomena, kat, tmimata, par=par)
     anoigmata = {o: gf for o, (_, gf) in ev.geometria.items()}
-    prosvasi = elegxe_prosvasi(ev.domatia, ev.portes, ev.grammes, anoigmata=anoigmata, par=par)
+    prosvasi = elegxe_prosvasi(ev.domatia, ev.portes, ev.grammes, anoigmata=anoigmata, xamila=ev.xamila, par=par)
     domatia = ev.domatia
     pigi = f"ΔΩΜ-02: {ifc.name} (sha256 {sha_prin}) + κατόψεις DXF {', '.join(p.name for p in dxf.values())}"
     grapse(f, domatia, sha_pigis=sha_prin, pigi=pigi, klimaka=dedomena.klimaka, grammes=ev.grammes)
@@ -245,8 +254,9 @@ def ektelese(
         "orofoi": ev.ana_orofo,
         "paraleiftikan": ev.xoris_katopsi,
         "anafores_anagnosis": dedomena.anafores,
-        "prosvasi": [e.grammi() for e in prosvasi],
-        "prosvasi_synopsi": synopsi_prosvasis(domatia, prosvasi, _anelegkta(ev, dedomena.akinita), par),
+        "prosvasi": [e.grammi() for e in prosvasi.eyrimata],
+        "prosvasi_xoroi": [k.grammi() for k in prosvasi.katastaseis],
+        "prosvasi_synopsi": synopsi_prosvasis(prosvasi, _anelegkta(ev, dedomena.akinita), par),
     }
     arxeia = [ypopsifio]
     arxeia.append(_grapse_arxeio(exodos / ARXEIO_CSV, pinakas_csv(domatia), force))

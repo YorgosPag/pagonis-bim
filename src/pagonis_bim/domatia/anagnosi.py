@@ -32,6 +32,7 @@ from ..symfiliosi.geometria import Plegma, apotyposa, enosi, orthogonio, tomi
 
 YPSOS_TOMIS = 1.10  # τομή τοίχων από τη στάθμη του ορόφου (ίδια με την κάτοψη της symfiliosi)
 METATOPISI_TOMIS = 0.0037  # λίγο πάνω από στρογγυλά ύψη, ώστε η τομή να μην πέφτει πάνω σε ακμή
+YPSOS_PODIAS = 0.30  # m από τη στάθμη· τοίχος που υπάρχει εκεί μέσα σε άνοιγμα = ποδιά, όχι πέρασμα (χωρίς πηγή)
 KOUFOMA_APO, KOUFOMA_EOS = 0.3, 2.0  # κούφωμα του ορόφου: τέμνει τη ζώνη [z+0,3, z+2,0]
 MEGISTO_PACHOS_KOUFOMATOS = 0.6  # m· πιο «χοντρό» περίβλημα = σύνθετο στοιχείο ή ανοιχτό φύλλο → τομή + αποτύπωμα
 STROSEIS_ONOMATON = ("A-AREA-IDEN",)  # ονόματα χώρων στις κατόψεις (ΣΑΛΟΝΙ, ΚΟΥΖΙΝΑ, ΔΩΜΑΤΙΟ…)
@@ -75,6 +76,7 @@ class DedomenaIfc:
     anafores: list[str] = field(default_factory=list)
     toixoi: dict[str, list[Any]] = field(default_factory=dict)  # όροφος → τομή κάθε τοίχου χωριστά (για γέφυρες)
     portes: dict[str, list[Any]] = field(default_factory=dict)  # όροφος → περίβλημα κάτοψης κάθε IfcDoor (ΠΡΟΣΒ-01)
+    xamila: dict[str, Any] = field(default_factory=dict)  # όροφος → τομή τοίχων / κολονών στο ύψος ποδιάς (ΠΡΟΣΒ-01)
 
 
 @dataclass
@@ -141,7 +143,7 @@ def monades_koufomaton(f: Any) -> list[tuple[Any, list[Any]]]:
     return ap
 
 
-def diavase_ifc(f: Any, *, nimata: int | None = None) -> DedomenaIfc:
+def diavase_ifc(f: Any, *, nimata: int | None = None, ypsos_podias: float = YPSOS_PODIAS) -> DedomenaIfc:
     """Ό,τι χρειάζεται η εύρεση δωματίων από ανοιχτό IFC. Δεν αλλάζει το αρχείο."""
     klimaka = uun.calculate_unit_scale(f)
     orofoi = orofoi_ifc(f)
@@ -156,6 +158,7 @@ def diavase_ifc(f: Any, *, nimata: int | None = None) -> DedomenaIfc:
     kommatia_orofou: dict[str, list[Any]] = {o.onoma: [] for o in orofoi}
     toixoi_orofou: dict[str, list[Any]] = {o.onoma: [] for o in orofoi}
     portes_orofou: dict[str, list[Any]] = {o.onoma: [] for o in orofoi}
+    xamila_orofou: dict[str, list[Any]] = {o.onoma: [] for o in orofoi}
     for e in toixoi:
         if e.id() not in pl:
             continue
@@ -167,6 +170,9 @@ def diavase_ifc(f: Any, *, nimata: int | None = None) -> DedomenaIfc:
                 if not g.is_empty:
                     kommatia_orofou[o.onoma].append(g)
                     toixoi_orofou[o.onoma].append(g)
+            h = o.z + ypsos_podias + METATOPISI_TOMIS
+            if zmin < h < zmax:
+                xamila_orofou[o.onoma].append(tomi(pl[e.id()], h))
     for e, ms in monades:
         pm = [pl[m.id()] for m in ms if m.id() in pl]
         if not pm:
@@ -204,7 +210,8 @@ def diavase_ifc(f: Any, *, nimata: int | None = None) -> DedomenaIfc:
         kato = apotyposa(pl[e.id()])
         if not kato.is_empty:
             plakes.append(Plaka(str(e.GlobalId), zmin, zmax, kato))
-    return DedomenaIfc(klimaka, orofoi, sterea, akinita, plakes, anafores, toixoi_orofou, portes_orofou)
+    xamila = {k: enosi(v) for k, v in xamila_orofou.items()}
+    return DedomenaIfc(klimaka, orofoi, sterea, akinita, plakes, anafores, toixoi_orofou, portes_orofou, xamila)
 
 
 def _keimeno(e: Any) -> str:

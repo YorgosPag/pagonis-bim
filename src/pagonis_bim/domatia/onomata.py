@@ -101,13 +101,14 @@ def syndese(
     *,
     anoigmata: Iterable[Any] = (),
     grammes: Iterable[Any] = (),
+    xamila: Any = None,
     par: ParametroiPerasmaton = PROEPILOGI,
 ) -> None:
     """Πόσες πόρτες και ανοίγματα έχει κάθε δωμάτιο του ορόφου και σε πόσους άλλους χώρους οδηγούν (ΠΡΟΣΒ-01).
 
     Ποια πόρτα ανήκει σε ποιον χώρο το λέει το `perasmata`. Πόρτα προς τα έξω ή προς εξώστη / ημιυπαίθριο δεν οδηγεί
     σε χώρο: μια μπαλκονόπορτα δεν κάνει ένα δωμάτιο «Χωλ»."""
-    ola = perasmata(domatia, portes, anoigmata, grammes, par=par)
+    ola = perasmata(domatia, portes, anoigmata, grammes, xamila=xamila, par=par)
     for d in domatia:
         mou = [p for p in ola if any(x is d for x in p.xoroi())]
         d.portes = sum(1 for p in mou if p.eidos == PORTA)

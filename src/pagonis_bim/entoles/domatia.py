@@ -11,6 +11,7 @@ import ifcopenshell
 
 from ..domatia import ARXEIO_ANAFORAS, ektelese
 from ..domatia.perasmata import PROEPILOGI, ParametroiPerasmaton
+from ..domatia.prosvasi import grammi_synopsis
 
 ONOMA = "domatia"
 PERIGRAFI = (
@@ -90,7 +91,9 @@ def trexe(a: argparse.Namespace) -> int:
             f"όροφος {o['orofos']}: {o['domatia']} δωμάτια ({o['xoris_etiketa']} χωρίς ετικέτα,"
             f" {len(o['xoris_kleisimo'])} ετικέτες χωρίς κλειστό χώρο)"
         )
-    print("πρόσβαση: " + " · ".join(f"{k} {v}" for k, v in ap.anafora["prosvasi_synopsi"]["ana_vathmo"].items()))
+    print(f"πρόσβαση: {grammi_synopsis(ap.anafora['prosvasi_synopsi'])}")
+    for x in ap.anafora["prosvasi_synopsi"]["anelegkta"]:
+        print(f"  εκτός ελέγχου: {x}")
     nok = ap.anafora["nok"]
     print(
         f"ΝΟΚ: {nok['xoroi_nok']} χώροι / {nok['zones_nok']} ζώνες, αποτύπωμα ίδιο πριν και μετά ({nok['prin'][:12]})"

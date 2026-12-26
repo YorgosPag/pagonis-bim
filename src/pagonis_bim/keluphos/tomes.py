@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 import numpy as np
@@ -175,31 +175,46 @@ def tomes(somata: Iterable[Soma], z: float) -> Any:
 
 @dataclass(frozen=True)
 class Anoigma:
-    """Κούφωμα: ορθογώνιο κάτοψης στους δικούς του άξονες (γωνία σε μοίρες, όρια στο στραμμένο σύστημα)."""
+    """Κούφωμα: ορθογώνιο κάτοψης στους δικούς του άξονες (γωνία σε μοίρες, όρια στο στραμμένο σύστημα).
+
+    Με ``ixnos`` (υαλοπέτασμα σε Π ή Γ, καμπύλο κ.λπ.) μετρά το πραγματικό αποτύπωμα, όχι το ορθογώνιο γύρω του."""
 
     kleidi: str
     gonia: float
     oria: tuple[float, float, float, float]  # x0, y0, x1, y1 μετά από στροφή κατά -gonia γύρω από το (0, 0)
     kato: float
     pano: float
+    ixnos: Any = None
 
     def orthogonio(self, kata_mikos: float = 0.0, kata_platos: float = 0.0) -> Any:
-        """Το αποτύπωμα, μεγαλωμένο κατά μήκος του τοίχου και κάθετα σε αυτόν."""
+        """Το αποτύπωμα, μεγαλωμένο κατά μήκος του τοίχου και κάθετα σε αυτόν.
+
+        Σε πραγματικό αποτύπωμα δεν υπάρχει ένας άξονας: μεγαλώνει ολόγυρα, μόνο όσο το ``kata_mikos``."""
+        if self.ixnos is not None:
+            return self.ixnos.buffer(kata_mikos, join_style="mitre") if kata_mikos else self.ixnos
         x0, y0, x1, y1 = self.oria
         a, b = (kata_mikos, kata_platos) if x1 - x0 >= y1 - y0 else (kata_platos, kata_mikos)
         return rotate(box(x0 - a, y0 - b, x1 + a, y1 + b), self.gonia, origin=(0, 0))
 
-    def se_olo_to_paxos(self, toixos: Any, kata_mikos: float, kata_platos: float, perithorio: float) -> Any:
-        """Το αποτύπωμα σε όλο το πάχος του τοίχου του: οι παρειές του ανοίγματος δεν μετρούν ως όψη."""
+    def se_olo_to_paxos(
+        self, toixos: Any, kata_mikos: float, kata_platos: float, perithorio: float, proexoxi: bool = True
+    ) -> Any:
+        """Το αποτύπωμα σε όλο το πάχος του τοίχου του: οι παρειές του ανοίγματος δεν μετρούν ως όψη.
+
+        Χωρίς ``proexoxi`` κόβεται στα πρόσωπα του τοίχου: κούφωμα που εξέχει δεν κρύβει την όψη πάνω και κάτω του."""
+        if self.ixnos is not None:
+            return self.orthogonio(perithorio) if proexoxi else self.ixnos
         g = toixos.intersection(self.orthogonio(kata_mikos, kata_platos))
         if g.is_empty or g.area == 0:
             return self.orthogonio()
         b = rotate(g, -self.gonia, origin=(0, 0)).bounds
         x0, y0, x1, y1 = self.oria
         if x1 - x0 >= y1 - y0:
-            k = box(x0 - perithorio, min(y0, b[1]), x1 + perithorio, max(y1, b[3]))
+            ya, yb = (min(y0, b[1]), max(y1, b[3])) if proexoxi else (b[1], b[3])
+            k = box(x0 - perithorio, ya, x1 + perithorio, yb)
         else:
-            k = box(min(x0, b[0]), y0 - perithorio, max(x1, b[2]), y1 + perithorio)
+            xa, xb = (min(x0, b[0]), max(x1, b[2])) if proexoxi else (b[0], b[2])
+            k = box(xa, y0 - perithorio, xb, y1 + perithorio)
         return rotate(k, self.gonia, origin=(0, 0))
 
 
@@ -218,3 +233,19 @@ def anoigma(kleidi: str, v: Pinakas, gonia_topiki: float) -> Anoigma:
         ypopsifia.append((emv * (_PROTIMISI_AXONA if i == 2 else 1.0), i, g, b))
     _, _, g, b = min(ypopsifia)
     return Anoigma(kleidi, g, b, float(v[:, 2].min()), float(v[:, 2].max()))
+
+
+def me_ixnos(a: Anoigma, tri: Pinakas, megisto_vathos: float, elaxisti_plirosi: float, kleisimo: float) -> Anoigma:
+    """Το ίδιο κούφωμα με το πραγματικό του αποτύπωμα, αν το ορθογώνιο θα έκλεινε και ό,τι δεν είναι κούφωμα.
+
+    Ορθογώνιο ως ``megisto_vathos`` βαθύ, ή γεμάτο κατά ``elaxisti_plirosi``, μένει ως έχει. Το αποτύπωμα είναι η
+    προβολή όλων των τριγώνων (τα κατακόρυφα ως γραμμές), με τους αρμούς ως το διπλάσιο του ``kleisimo`` κλειστούς."""
+    x0, y0, x1, y1 = a.oria
+    if min(x1 - x0, y1 - y0) <= megisto_vathos:
+        return a
+    t = tri[:, :, :2]
+    emvada = shapely.area(shapely.polygons(t))
+    akmes = shapely.multilinestrings(t[:, [[0, 1], [1, 2], [2, 0]]].reshape(-1, 2, 2))
+    g = shapely.union_all([*shapely.polygons(t[emvada > 1e-9]), shapely.union_all(akmes).buffer(0.001)])
+    g = g.buffer(kleisimo, join_style="mitre").buffer(-kleisimo, join_style="mitre")
+    return a if g.area >= elaxisti_plirosi * (x1 - x0) * (y1 - y0) else replace(a, ixnos=g)

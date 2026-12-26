@@ -495,3 +495,145 @@ def test_keklimeni_kato_pareia_dokou(tmp_path: Path) -> None:
     assert {e["kodikos"] for e in _ev(p, Parametroi(megisti_klisi_opsis_moires=70.0))} == {"KEL-MONOSI-LEIPEI"}
     with pytest.raises(ValueError, match="megisti_klisi"):
         Parametroi(megisti_klisi_opsis_moires=90.0).elegxos()
+
+
+@pytest.mark.parametrize(
+    ("koufoma", "mon", "z"),
+    [
+        # παράθυρο 8 εκ. έξω από το πρόσωπο: λείπει η μόνωση στην ποδιά · στο πρέκι
+        (("IfcWindow", "ΠΑΡΑΘΥΡΟ", [(5850, 2030, 1000, 6080, 2970, 2170)], None), "M_Α_ΠΟΔΙΑ", [0.0, 1.0]),
+        (("IfcWindow", "ΠΑΡΑΘΥΡΟ", [(5850, 2030, 1000, 6080, 2970, 2170)], None), "M_Α_ΠΡΕΚΙ", [2.2, 2.8]),
+        # πόρτα 6 εκ. έξω από το πρόσωπο: λείπει στο πρέκι
+        (("IfcDoor", "ΠΟΡΤΑ", [(2030, -60, 0, 2970, 150, 2170)], None), "M_Ν_ΠΡΕΚΙ", [2.2, 2.8]),
+    ],
+)
+def test_koufoma_pou_proexei_den_kryvei_ti_monosi(tmp_path: Path, koufoma: St, mon: str, z: list[float]) -> None:
+    """Το κούφωμα που εξέχει από τον τοίχο κρύβει την όψη μόνο στο δικό του ύψος."""
+    leipei = {
+        "M_Α_ΠΟΔΙΑ": (6000, 2000, 0, 6100, 3000, 1000),
+        "M_Α_ΠΡΕΚΙ": (6000, 2000, 2200, 6100, 3000, 2800),
+        "M_Ν_ΠΡΕΚΙ": (2000, -100, 2200, 3000, 0, 2800),
+    }[mon]
+    st = _me(koufoma, [*TOIXOI, *MONOSI])
+    assert _ev(ftiaxe(tmp_path, st)) == []
+    st = [(k, o, [x for x in kk if x != leipei], t) for k, o, kk, t in st]
+    (e,) = _ev(ftiaxe(tmp_path, st))
+    assert e["kodikos"] == "KEL-MONOSI-LEIPEI" and e["z_m"] == pytest.approx(z, abs=0.035)  # ζώνες ως elaxisto_ypsos_m
+
+
+def _allakse(p: Path, allagi: Any) -> Path:
+    f = ifcopenshell.open(str(p))
+    allagi(f)
+    f.write(str(p))
+    return p
+
+
+def test_orofos_xoris_stathmi(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Όροφος με Elevation = None: κωδικός 2, δεν παραλείπεται σιωπηλά, και το όνομά του είναι γνωστό."""
+
+    def allagi(f: Any) -> None:
+        next(o for o in f.by_type("IfcBuildingStorey") if o.Name == "Β").Elevation = None
+
+    p, ex = str(_allakse(ftiaxe(tmp_path, [*TOIXOI, *MONOSI]), allagi)), str(tmp_path / "ex")
+    assert main(["kelyfos-kanonas", p, ex]) == 2
+    assert "KEL-XORIS-STATHMI" in capsys.readouterr().err
+    d = json.loads((tmp_path / "ex" / ARXEIO).read_text("utf-8"))
+    assert d["den_elegxthikan"] == ["Β"] and [o["onoma"] for o in d["orofoi"]] == ["Α"]
+    assert main(["kelyfos-kanonas", p, ex, "--orofos", "Α"]) == 0
+    assert main(["kelyfos-kanonas", p, ex, "--orofos", "Β"]) == 2
+    assert "KEL-XORIS-STATHMI" in capsys.readouterr().err
+
+
+def test_ypsos_xoris_kanena_empodio(tmp_path: Path) -> None:
+    """Τοίχοι 1,40 γύρω από χώρο 2,80: στο 1,90 δεν υπάρχει τίποτα. Εύρημα, και ο επόμενος όροφος ελέγχεται."""
+    xoros = (250, 250, 0, 3750, 3750, 2800)
+    pano: list[St] = [(k, f"{o}2", [(*x[:2], 3000, *x[3:5], 5800) for x in kk], t) for k, o, kk, t in _xamilo(2800)]
+    p = ftiaxe(
+        tmp_path, [*_xamilo(1400), *pano], [("X", xoros, False), ("Y", (*xoros[:2], 3000, 3750, 3750, 5800), False)]
+    )
+    d, _, md = exagogi(p)
+    assert [o["onoma"] for o in d["orofoi"]] == ["Α", "Β"]
+    ev = [e for e in d["evrimata"] if e["kodikos"] == "KEL-ANOIXTO"]
+    assert [(e["orofos"], e["ypsos_tomis_m"], e["stenotero_m"]) for e in ev] == [("Α", 1.9, None)]
+    assert ev[0]["xoroi"][0]["onoma"] == "X" and "κανένα εμπόδιο" in ev[0]["keimeno"]
+    assert "| 1.90 |" in md.decode("utf-8")
+
+
+P_YALOPETASMA: St = (
+    "IfcCurtainWall",
+    "ΥΑΛΟΠΕΤΑΣΜΑ",
+    [(0, 0, 0, 100, 5000, 2800), (5900, 0, 0, 6000, 5000, 2800), (100, 4900, 0, 5900, 5000, 2800)],
+    None,
+)
+
+
+@pytest.mark.parametrize("moires", [0.0, 30.0])
+def test_mi_orthogonio_koufoma(tmp_path: Path, moires: float) -> None:
+    """Υαλοπέτασμα σε σχήμα Π: κλείνει μόνο εκεί που υπάρχει, όχι όλο το ορθογώνιό του."""
+    xoros = [("X", (100, 0, 0, 5900, 4900, 2800), False)]
+    d = exagogi(ftiaxe(tmp_path, [P_YALOPETASMA], xoros, moires=moires))[0]
+    ev = [e for e in d["evrimata"] if e["kodikos"] == "KEL-ANOIXTO"]
+    assert [e["stenotero_m"] for e in ev] == pytest.approx(
+        [5.8] * 3, abs=0.1
+    )  # το αποτύπωμα μεγαλώνει ολόγυρα κατά τον αρμό
+    assert any("KEL-KOUFOMA-SXHMA" in a for a in d["anafores"])
+    notos: St = ("IfcWall", "ΤΟΙΧΟΣ_Ν", [(0, -250, 0, 6000, 0, 2800)], None)
+    mon: St = ("IfcCovering", "M_Ν", [(-100, -350, 0, 6100, -250, 2800)], "INSULATION")
+    akres: St = ("IfcCovering", "M_ΑΚ", [(-100, -250, 0, 0, 0, 2800), (6000, -250, 0, 6100, 0, 2800)], "INSULATION")
+    assert _ev(ftiaxe(tmp_path, [P_YALOPETASMA, notos, mon, akres], xoros, moires=moires)) == []
+
+
+def test_dokos_pano_apo_yalopetasma_pou_proexei(tmp_path: Path) -> None:
+    """Και το μη ορθογώνιο κούφωμα κρύβει ό,τι είναι πίσω του μόνο στο δικό του ύψος."""
+    yalo: St = ("IfcCurtainWall", "Y", [(k[0], k[1], 0, k[3], k[4], 2300) for k in P_YALOPETASMA[2]], None)
+    dokos: St = ("IfcBeam", "ΔΟΚΟΣ", [(80, 4670, 2300, 5920, 4920, 2800)], None)
+    notos: St = ("IfcWall", "ΤΟΙΧΟΣ_Ν", [(0, -250, 0, 6000, 0, 2800)], None)
+    ev = _ev(ftiaxe(tmp_path, [yalo, dokos, notos], [("X", (100, 0, 0, 5900, 4670, 2800), False)]))
+    assert any(e["kodikos"] == "KEL-MONOSI-LEIPEI" and e["y_m"] == pytest.approx([4.92, 5.02], abs=0.01) for e in ev)
+
+
+@pytest.mark.parametrize("ektos", [False, True])
+def test_xoros_xoris_geometria(tmp_path: Path, capsys: pytest.CaptureFixture[str], ektos: bool) -> None:
+    """Χώρος του ορόφου χωρίς γεωμετρία: κωδικός 2, και το Markdown δεν λέει σκέτο «κανένα εύρημα»."""
+
+    def allagi(f: Any) -> None:
+        next(x for x in f.by_type("IfcSpace") if x.Name == "ΤΥΦΛΟΣ").Representation = None
+
+    xoroi = [XOROS, IMI, ("ΤΥΦΛΟΣ", (8000, 0, 0, 9000, 1000, 2800), ektos)]
+    p = _allakse(ftiaxe(tmp_path, [*TOIXOI, *MONOSI], xoroi), allagi)
+    assert main(["kelyfos-kanonas", str(p), str(tmp_path / "ex")]) == 2
+    assert "ΤΥΦΛΟΣ" in capsys.readouterr().err
+    d, _, md = exagogi(p)
+    assert d["den_elegxthikan"] == ["Α"]
+    assert d["orofoi"][0]["xoroi_xoris_elegxo"] == [{"onoma": "ΤΥΦΛΟΣ", "aitia": "χωρίς γεωμετρία"}]
+    keimeno = md.decode("utf-8")
+    assert "Μόνωση: κανένα εύρημα." not in keimeno and "Κέλυφος: κλειστό." not in keimeno
+    assert keimeno.count("δεν ελέγχθηκαν: ΤΥΦΛΟΣ (χωρίς γεωμετρία)") == 2
+
+
+def test_mikros_xoros_xoris_perigramma_sto_markdown(tmp_path: Path) -> None:
+    """Χώρος κάτω από το ελάχιστο εμβαδό δίπλα σε κανονικό: κωδικός 0, αλλά η αναφορά λέει ότι δεν ελέγχθηκε."""
+    mikro: list[St] = [
+        ("IfcWall", "m", [(8000, 0, 0, 9000, 250, 2800), (8000, 750, 0, 9000, 1000, 2800)], None),
+        ("IfcWall", "n", [(8000, 250, 0, 8250, 750, 2800), (8750, 250, 0, 9000, 750, 2800)], None),
+    ]
+    xoroi = [XOROS, IMI, ("ΦΡΕΑΤΙΟ", (8250, 250, 0, 8750, 750, 2800), False)]
+    d, _, md = exagogi(ftiaxe(tmp_path, [*TOIXOI, *MONOSI, *mikro], xoroi))
+    assert d["evrimata"] == [] and d["den_elegxthikan"] == []
+    assert "δεν ελέγχθηκαν: ΦΡΕΑΤΙΟ (χωρίς κλειστό περίγραμμα)" in md.decode("utf-8")
+    assert "Μόνωση: κανένα εύρημα." not in md.decode("utf-8")
+    assert "Κέλυφος: κλειστό." in md.decode("utf-8")
+
+
+def test_perigramma_pou_den_kalyptetai_olo(tmp_path: Path) -> None:
+    """Διαμέρισμα που το 63 % του είναι δωμάτιο με IfcSpace: δεν μετρά ως χώρος, και το υπόλοιπο γράφεται."""
+    xoroi = [("ΔΩΜΑΤΙΟ", (250, 250, 0, 3750, 4750, 2800), False), IMI, ("ΔΙΑΜ", XOROS[1], False)]
+    d, _, md = exagogi(ftiaxe(tmp_path, [*TOIXOI, *MONOSI], xoroi))
+    (a,) = [a for a in d["anafores"] if "KEL-PERIGRAMMA-XOROU" in a]
+    assert "ΔΙΑΜ" in a and "9.00 m²" in a and "x 3.750 … 5.750" in a
+    assert "ΔΙΑΜ (ακάλυπτο κομμάτι 9.00 m²)" in md.decode("utf-8")
+    # καλυμμένο ολόκληρο, εκτός από τοίχους και ημιυπαίθριο: αναφέρεται χωρίς ακάλυπτο κομμάτι
+    xoroi = [XOROS, IMI, ("ΔΙΑΜ", (-1850, 0, 0, 6000, 5000, 2800), False)]
+    d = exagogi(ftiaxe(tmp_path, [*TOIXOI, *MONOSI], xoroi))[0]
+    assert ["0.00 m²" in a for a in d["anafores"] if "KEL-PERIGRAMMA-XOROU" in a] == [True]
+    assert d["orofoi"][0]["xoroi_xoris_elegxo"] == []

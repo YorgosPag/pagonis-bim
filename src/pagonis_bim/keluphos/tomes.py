@@ -40,29 +40,43 @@ def _psifoi(seg: Pinakas, x: float, y: float) -> int:
     return ap
 
 
+def _tmimata(tri: Pinakas, z: float) -> tuple[Pinakas, Pinakas]:
+    """(τμήματα n × 2 × 2 όπου τα τρίγωνα τέμνουν το επίπεδο z, |z| της κάθετης του τριγώνου κάθε τμήματος).
+
+    Κάθε ακμή παρεμβάλλεται από την κορυφή κάτω από το επίπεδο προς αυτήν που είναι πάνω: δύο τρίγωνα με κοινή ακμή
+    κάνουν ακριβώς τις ίδιες πράξεις, άρα δίνουν το ίδιο σημείο και μετά το στρογγύλεμα."""
+    d = tri[:, :, 2] - z
+    d = np.where(d == 0.0, 1e-9, d)
+    s = (d.min(axis=1) < 0) & (d.max(axis=1) > 0)
+    if not s.any():
+        return np.zeros((0, 2, 2)), np.zeros(0)
+    t, d = tri[s], d[s]
+    akra = []
+    for i in range(3):
+        j = (i + 1) % 3
+        alli = d[:, i] * d[:, j] < 0
+        i_kato = d[:, i] < 0
+        a, b = (np.where(i_kato[:, None], t[:, x, :2], t[:, y, :2]) for x, y in ((i, j), (j, i)))
+        da, db = np.where(i_kato, d[:, i], d[:, j]), np.where(i_kato, d[:, j], d[:, i])
+        l_ = np.where(alli, da / np.where(alli, da - db, 1.0), np.nan)
+        akra.append(a + (b - a) * l_[:, None])
+    ola = np.stack(akra, axis=1)
+    # ακριβώς δύο από τις τρεις πλευρές τέμνονται: πρώτα οι έγκυρες
+    seira = np.argsort(np.isnan(ola[:, :, 0]), axis=1, kind="stable")[:, :2]
+    seg = np.round(np.take_along_axis(ola, seira[:, :, None], axis=1), _PSIFIA) + 0.0
+    n = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])
+    nz = np.abs(n[:, 2]) / np.maximum(np.linalg.norm(n, axis=1), 1e-12)
+    w = np.any(seg[:, 0] != seg[:, 1], axis=1)
+    return seg[w], nz[w]
+
+
 def tomi_stereou(tri: Pinakas, z: float) -> tuple[Any, bool]:
     """Η τομή ενός κλειστού στερεού με το επίπεδο z (κανόνας ισοτιμίας, άρα και με οπές).
 
     Η ισοτιμία δεν θέλει ραμμένο πλέγμα (T-junctions), που είναι συνηθισμένο σε εξαγωγές από άλλα προγράμματα.
     Σε πλέγμα που λείπουν όψεις οι ακτίνες διαφωνούν: μέσα μετρά ό,τι λένε τρεις από τις τέσσερις, και το δεύτερο
     αποτέλεσμα είναι True (η τομή είναι αβέβαιη)."""
-    d = tri[:, :, 2] - z
-    d = np.where(d == 0.0, 1e-9, d)
-    s = (d.min(axis=1) < 0) & (d.max(axis=1) > 0)
-    if not s.any():
-        return Polygon(), False
-    t, d = tri[s], d[s]
-    akra = []
-    for i in range(3):
-        j = (i + 1) % 3
-        alli = d[:, i] * d[:, j] < 0
-        l_ = np.where(alli, d[:, i] / np.where(alli, d[:, i] - d[:, j], 1.0), np.nan)
-        akra.append(t[:, i, :2] + (t[:, j, :2] - t[:, i, :2]) * l_[:, None])
-    ola = np.stack(akra, axis=1)
-    # ακριβώς δύο από τις τρεις πλευρές τέμνονται: πρώτα οι έγκυρες
-    seira = np.argsort(np.isnan(ola[:, :, 0]), axis=1, kind="stable")[:, :2]
-    seg = np.round(np.take_along_axis(ola, seira[:, :, None], axis=1), _PSIFIA) + 0.0
-    seg = seg[np.any(seg[:, 0] != seg[:, 1], axis=1)]
+    seg, _ = _tmimata(tri, z)
     if not len(seg):
         return Polygon(), False
     grammes = unary_union(MultiLineString([s_ for s_ in seg.tolist()]))
@@ -75,6 +89,47 @@ def tomi_stereou(tri: Pinakas, z: float) -> tuple[Any, bool]:
         if n >= 3:
             mesa.append(p)
     return enosi(mesa), asafes
+
+
+def kelyfi(v: Pinakas, t: NDArray[np.int64]) -> list[Pinakas]:
+    """Ένα πλέγμα του πυρήνα γεωμετρίας (κορυφές, τρίγωνα) → ένα στερεό ανά συνεκτικό κέλυφος.
+
+    Ο πυρήνας δίνει όλα τα γεωμετρικά αντικείμενα ενός στοιχείου μαζί· σε μία κοινή ισοτιμία όσα επικαλύπτονται θα
+    ακυρώνονταν. Κέλυφος με αντίθετη φορά μέσα σε άλλο είναι κοιλότητά του και μένει μαζί του. Όσα κελύφη δεν κλείνουν
+    με κοινές κορυφές (T-junctions, χωριστές κορυφές ανά όψη) μένουν όλα μαζί, σε ένα στερεό."""
+    if not len(t):
+        return []
+    omada = np.arange(len(v))
+    while True:  # κάθε κορυφή παίρνει τη μικρότερη ετικέτα που φτάνει από τα τρίγωνά της
+        nea = omada.copy()
+        np.minimum.at(nea, t.ravel(), np.repeat(omada[t].min(axis=1), 3))
+        nea = nea[nea]
+        if np.array_equal(nea, omada):
+            break
+        omada = nea
+    anoixta: list[Pinakas] = []
+    kleista: list[tuple[float, Pinakas]] = []  # (όγκος με πρόσημο φοράς, τρίγωνα)
+    etiketa = omada[t[:, 0]]
+    seira = np.argsort(etiketa, kind="stable")
+    for tk in np.split(t[seira], np.nonzero(np.diff(etiketa[seira]))[0] + 1):
+        akmes = np.sort(tk[:, [[0, 1], [1, 2], [2, 0]]].reshape(-1, 2), axis=1)
+        tri = v[tk]
+        if np.any(np.unique(akmes, axis=0, return_counts=True)[1] % 2):
+            anoixta.append(tri)
+            continue
+        w = tri - tri[0, 0]
+        kleista.append((float(np.einsum("ij,ij->", w[:, 0], np.cross(w[:, 1], w[:, 2]))) / 6, tri))
+    exo: list[tuple[bool, Pinakas, Pinakas, list[Pinakas]]] = []  # (φορά, κάτω και πάνω άκρο του κουτιού, κελύφη)
+    for ogkos, tri in sorted(kleista, key=lambda x: -abs(x[0])):
+        kato, pano = tri.min(axis=(0, 1)), tri.max(axis=(0, 1))
+        for fora, a, b, meri in reversed(exo):  # από το μικρότερο που το περιέχει
+            if fora != (ogkos > 0) and np.all(a <= kato) and np.all(pano <= b):
+                meri.append(tri)
+                break
+        else:
+            exo.append((ogkos > 0, kato, pano, [tri]))
+    ap = [np.concatenate(meri) for *_, meri in exo]
+    return [*ap, np.concatenate(anoixta)] if anoixta else ap
 
 
 @dataclass
@@ -102,6 +157,16 @@ class Soma:
             self.asafes |= any(a for _, a in meri)
             self._tomes[z] = enosi(g for g, _ in meri)
         return self._tomes[z]
+
+    def stathmes(self) -> list[float]:
+        """Τα ύψη των κορυφών: εκεί μόνο μπορεί να αλλάζει η μορφή της τομής."""
+        return [float(x) for x in np.unique(np.round(np.concatenate([s[:, :, 2].ravel() for s in self.sterea]), 3))]
+
+    def akmes(self, z: float, orio_nz: float) -> tuple[Pinakas, Pinakas]:
+        """Τα τμήματα της τομής από (κατακόρυφες, κεκλιμένες) όψεις· κεκλιμένη: |z| της κάθετης πάνω από το όριο."""
+        meri = [_tmimata(s, z) for s in self.sterea]
+        seg, nz = (np.concatenate(x) for x in zip(*meri, strict=True))
+        return seg[nz <= orio_nz], seg[nz > orio_nz]
 
 
 def tomes(somata: Iterable[Soma], z: float) -> Any:

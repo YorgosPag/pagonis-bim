@@ -2,7 +2,8 @@
 
 Λογική στο ``pagonis_bim.keluphos.kanonas``. Το IFC μόνο διαβάζεται· γράφει ``kelyfos_kanonas.json`` / ``.md`` και
 ``.sha256`` στον φάκελο εξόδου (ποτέ κάτω από «public»).
-Κωδικοί εξόδου: 0 χωρίς σφάλμα · 1 με σφάλμα (KEL-ANOIXTO, KEL-MONOSI-LEIPEI, KEL-MONOSI-ORFANI) · 2 είσοδος / έξοδος.
+Κωδικοί εξόδου: 0 χωρίς σφάλμα · 1 με σφάλμα (KEL-ANOIXTO, KEL-MONOSI-LEIPEI, KEL-MONOSI-ORFANI) · 2 είσοδος / έξοδος, ή
+όροφος που δεν ελέγχθηκε (ζητήθηκε και δεν έχει χώρους, ή δεν βγαίνει κλειστό περίγραμμα)· η αναφορά γράφεται.
 """
 
 from __future__ import annotations
@@ -44,6 +45,11 @@ def trexe(a: argparse.Namespace) -> int:
         return 2
     for o in d["orofoi"]:
         print(f"όροφος {o['onoma']}: " + " · ".join(f"{k} {n}" for k, n in o["ana_kodiko"].items()))
+    for x in d["anafores"]:
+        print(f"⚠ {x}", file=sys.stderr)
     s = d["synopsi"]
     print(f"{ONOMA}: όροφοι {s['orofoi']} · σφάλματα {s['sfalmata']} · προειδοποιήσεις {s['proeidopoiiseis']}")
+    if d["den_elegxthikan"]:
+        print(f"✗ {ONOMA}: δεν ελέγχθηκαν πλήρως: {', '.join(map(str, d['den_elegxthikan']))}", file=sys.stderr)
+        return 2
     return 1 if s["sfalmata"] else 0

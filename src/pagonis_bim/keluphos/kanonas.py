@@ -15,6 +15,7 @@
 from __future__ import annotations
 
 import json
+import math
 from collections.abc import Iterable
 from dataclasses import asdict, dataclass, fields
 from itertools import pairwise
@@ -32,7 +33,7 @@ from shapely.geometry import Polygon, box
 from ..dedomena3d.stathmes import orofoi_kosmou
 from ..plegma import plegmata
 from .elegxos import _keli, _md, _se_bytes, einai_monosi
-from .tomes import Anoigma, Pinakas, Soma, anoigma, enosi, meli, tomes
+from .tomes import Anoigma, Pinakas, Soma, anoigma, enosi, kelyfi, meli, tomes
 
 PROSARMOGEAS = "pagonis_bim.keluphos.kanonas 1.0"
 ARXEIO = "kelyfos_kanonas.json"
@@ -47,6 +48,7 @@ _METATOPISI_M = 0.0013  # η τομή αποφεύγει τις στρογγυλ
 
 _PERITHORIO_LAIMOU_M = 0.004
 _MEGISTA_ANOIGMATA = 50  # ανά ύψος τομής
+_EPAFI_AKMIS_M = 0.002  # δείγμα πάνω σε ακμή της τομής (στρογγυλεμένη στο χιλιοστό)
 
 
 @dataclass(frozen=True)
@@ -77,6 +79,16 @@ class Parametroi:
     vathos_klistou_m: float = 0.30
     # τμήμα του περιγράμματος στενότερο από αυτό είναι πτερύγιο, όχι κλειστός χώρος
     platos_pterygiou_m: float = 0.40
+    # αρμοί ως το διπλάσιο αυτού ανάμεσα σε τοίχους, κουφώματα και χώρους κλείνουν στο κλειστό περίγραμμα
+    kleisimo_perigrammatos_m: float = 0.04
+    # κλειστό περίγραμμα με λιγότερο εσωτερικό χώρο από αυτό δεν μετρά
+    elaxisto_emvado_klistou_m2: float = 0.5
+    # το άνοιγμα ψάχνει τον τοίχο του ως τόσο κατά μήκος και κάθετα από το κούφωμα, και γεμίζει με αυτό το περιθώριο
+    anoigma_kata_mikos_m: float = 0.08
+    anoigma_kata_platos_m: float = 0.22
+    anoigma_perithorio_m: float = 0.05
+    # επιφάνεια με μεγαλύτερη κλίση από την κατακόρυφο (π.χ. κεκλιμένη κάτω παρειά δοκού) δεν είναι όψη
+    megisti_klisi_opsis_moires: float = 30.0
     # στοιχείο με άνω παρειά χαμηλότερα από αυτό (από το δάπεδο), χωρίς τίποτα από πάνω, είναι χαμηλό στηθαίο
     ypsos_stithaiou_m: float = 1.50
     # μπροστά και πίσω από κούφωμα, στο πλάτος του, δεν ζητείται μόνωση
@@ -91,9 +103,11 @@ class Parametroi:
     def elegxos(self) -> None:
         if not self.ypsi_tomis_m or min(self.ypsi_tomis_m) <= 0:
             raise ValueError("ypsi_tomis_m: θέλει τουλάχιστον ένα θετικό ύψος")
+        if not 0.0 <= self.megisti_klisi_opsis_moires < 90.0:
+            raise ValueError(f"megisti_klisi_opsis_moires εκτός [0, 90): {self.megisti_klisi_opsis_moires}")
         for f in fields(self):
             v = getattr(self, f.name)
-            if isinstance(v, float) and not 0.0 <= v <= 5.0:
+            if f.name != "megisti_klisi_opsis_moires" and isinstance(v, float) and not 0.0 <= v <= 5.0:
                 raise ValueError(f"{f.name} εκτός [0, 5]: {v}")
         for onoma in ("vima_m", "apostasi_monosis_m", "paxos_monosis_m", "elaxisto_ypsos_m"):
             if getattr(self, onoma) < 0.005:
@@ -244,19 +258,26 @@ def anoixto_kelyfos(e: _Epipedo) -> list[dict[str, Any]]:
 class _Perigramma:
     """Ό,τι ισχύει για όλο τον όροφο: κλειστό περίγραμμα, ανοίγματα σε όλο το πάχος, χαμηλά και ελεύθερα στοιχεία."""
 
-    def __init__(self, m: Montelo, p: Parametroi, o: Orofos, plaisio: Any) -> None:
+    def __init__(self, m: Montelo, p: Parametroi, o: Orofos) -> None:
         z = o.kato + max(p.ypsi_tomis_m) + _METATOPISI_M
         self.anoigmata = [a for a in m.anoigmata if a.kato < z and a.pano > o.kato + 0.05]
         domika = tomes(m.domika, z)
         self.gemista = enosi(
-            _gemisma(a, tomes(m.domika, round((a.kato + a.pano) / 2, 2) + _METATOPISI_M)) for a in self.anoigmata
+            _gemisma(p, a, tomes(m.domika, round((a.kato + a.pano) / 2, 2) + _METATOPISI_M)) for a in self.anoigmata
         )
-        mesa, imi = tomes(m.esoterikoi, z), tomes(m.exoterikoi, z)
-        olo = enosi([domika, self.gemista, mesa]).buffer(0.04, join_style="mitre").buffer(-0.04, join_style="mitre")
-        gemato = enosi(Polygon(g.exterior) for g in meli(olo)).difference(imi)
-        miso = p.platos_pterygiou_m / 2
-        anoigmeno = gemato.buffer(-miso, join_style="mitre").buffer(miso, join_style="mitre")
-        self.kleisto = enosi(g for g in meli(anoigmeno) if g.intersection(mesa).area > 0.5)
+        # κάθε χώρος στο ψηλότερο ύψος τομής που τον κόβει: χώρος χαμηλότερος από το ψηλότερο ύψος δεν χάνεται
+        ana_ypsos: dict[float, list[Soma]] = {}
+        for s in m.esoterikoi:
+            ypsi = [y for y in (o.kato + h + _METATOPISI_M for h in p.ypsi_tomis_m) if s.kato < y < s.pano]
+            if ypsi:
+                ana_ypsos.setdefault(max(ypsi), []).append(s)
+        self.kleisto = enosi(self._kleisto(m, p, y, xoroi) for y, xoroi in sorted(ana_ypsos.items()))
+        self.xoris_perigramma = [
+            s
+            for y, xoroi in sorted(ana_ypsos.items())
+            for s in xoroi
+            if s.tomi(y).intersection(self.kleisto).area < 0.5 * s.tomi(y).area or s.tomi(y).is_empty
+        ]
         pano = enosi([domika, self.gemista])
         self.xamila: set[str] = set()
         self.eleythera: set[str] = set()
@@ -267,24 +288,35 @@ class _Perigramma:
             if ixnos.is_empty:
                 continue
             if o.kato - 0.5 < s.kato and s.pano < o.kato + p.ypsos_stithaiou_m:
-                if ixnos.intersection(pano).area < 0.5 * ixnos.area:
+                # τοίχος χαμηλού χώρου ανήκει στο κλειστό περίγραμμα: δεν είναι στηθαίο
+                if ixnos.intersection(enosi([pano, self.kleisto])).area < 0.5 * ixnos.area:
                     self.xamila.add(s.kleidi)
             elif s.klasi.startswith("IfcColumn") and ixnos.intersection(self.kleisto).area < 0.1 * ixnos.area:
                 self.eleythera.add(s.kleidi)
 
+    def _kleisto(self, m: Montelo, p: Parametroi, z: float, xoroi: list[Soma]) -> Any:
+        """Το γεμάτο περίγραμμα γύρω από αυτούς τους χώρους στο ύψος z, χωρίς ημιυπαίθριους και πτερύγια."""
+        mesa, imi, d = tomes(xoroi, z), tomes(m.exoterikoi, z), p.kleisimo_perigrammatos_m
+        olo = enosi([tomes(m.domika, z), self.gemista, mesa])
+        olo = olo.buffer(d, join_style="mitre").buffer(-d, join_style="mitre")
+        gemato = enosi(Polygon(g.exterior) for g in meli(olo)).difference(imi)
+        miso = p.platos_pterygiou_m / 2
+        anoigmeno = gemato.buffer(-miso, join_style="mitre").buffer(miso, join_style="mitre")
+        return enosi(g for g in meli(anoigmeno) if g.intersection(mesa).area > p.elaxisto_emvado_klistou_m2)
 
-def _gemisma(a: Anoigma, domika: Any) -> Any:
-    return a.se_olo_to_paxos(domika, 0.08, 0.22, 0.05)
+
+def _gemisma(p: Parametroi, a: Anoigma, domika: Any) -> Any:
+    return a.se_olo_to_paxos(domika, p.anoigma_kata_mikos_m, p.anoigma_kata_platos_m, p.anoigma_perithorio_m)
 
 
 def _zones(m: Montelo, p: Parametroi, o: Orofos) -> list[tuple[float, float]]:
-    """Ζώνες ύψους του ορόφου ανάμεσα στις στάθμες όπου αλλάζει κάποιο στοιχείο."""
-    psila = [s.pano for s in (*m.domika, *m.esoterikoi) if s.kato < o.kato + max(p.ypsi_tomis_m) < s.pano]
+    """Ζώνες ύψους του ορόφου ανάμεσα στις στάθμες όπου αλλάζει κάποιο στοιχείο, και στο εσωτερικό του (κορυφές)."""
+    psila = [s.pano for s in (*m.domika, *m.esoterikoi) if any(s.kato < o.kato + y < s.pano for y in p.ypsi_tomis_m)]
     telos = o.pano - p.zoni_plakas_m if o.pano is not None else max(psila, default=o.kato + 2.8)
     stathmes = {
         round(v, 3)
         for v in (
-            *(x for s in (*m.domika, *m.monoseis) for x in (s.kato, s.pano)),
+            *(x for s in (*m.domika, *m.monoseis) if s.kato < telos and s.pano > o.kato for x in s.stathmes()),
             *(x for a in m.anoigmata for x in (a.kato, a.pano)),
         )
         if o.kato + 0.05 < v < telos - 0.02
@@ -331,11 +363,25 @@ def _mesa(g: Any, q: Pinakas) -> Any:
     return shapely.contains_xy(g, q[:, 0], q[:, 1])
 
 
+def _se_keklimeni(somata: Iterable[Soma], z: float, orio_nz: float, q: Pinakas) -> Any:
+    """Ποια σημεία του ορίου της τομής βρίσκονται μόνο σε κεκλιμένη επιφάνεια, δηλαδή όχι σε όψη τοίχου."""
+    meri = [s.akmes(z, orio_nz) for s in somata if s.kato < z < s.pano]
+    ap = np.zeros(len(q), dtype=bool)
+    if not any(len(k) for _, k in meri):
+        return ap
+    simeia = shapely.points(q)
+    kathetes, keklimenes = (shapely.multilinestrings(list(np.concatenate(x))) for x in zip(*meri, strict=True))
+    for g in (kathetes, keklimenes):
+        shapely.prepare(g)
+    return shapely.dwithin(keklimenes, simeia, _EPAFI_AKMIS_M) & ~shapely.dwithin(kathetes, simeia, _EPAFI_AKMIS_M)
+
+
 def _akalyptes(m: Montelo, p: Parametroi, k: _Perigramma, z: float, plaisio: Any) -> list[Any]:
     """Λωρίδες μπροστά από όψεις που θέλουν μόνωση και δεν έχουν, στο ύψος z."""
     ektos = k.xamila | k.eleythera
     e = _Epipedo(m, p, z, plaisio)
-    kyria = tomes((s for s in m.domika if s.kleidi not in ektos), z)
+    domika = [s for s in m.domika if s.kleidi not in ektos]
+    kyria = tomes(domika, z)
     if kyria.is_empty:
         return []
     akra, n, mikos, arxes = _deigmata(
@@ -345,11 +391,14 @@ def _akalyptes(m: Montelo, p: Parametroi, k: _Perigramma, z: float, plaisio: Any
         return []
     mesa = akra.mean(axis=1)
     q = mesa + n * p.apostasi_monosis_m
-    anoigmata = enosi([*(_gemisma(a, e.domika) for a in e.anoigmata), k.gemista.difference(e.domika)])
+    anoigmata = enosi([*(_gemisma(p, a, e.domika) for a in e.anoigmata), k.gemista.difference(e.domika)])
     plai = enosi(a.orthogonio(0.0, p.zoni_koufomatos_m) for a in e.anoigmata)
     ok = _mesa(e.exo(e.empodia), q) & _mesa(k.kleisto, mesa - n * p.vathos_klistou_m)
     for g in (k.kleisto, e.domika, e.mesa, plai, anoigmata.buffer(0.01)):
         ok &= ~_mesa(g, q)
+    if ok.any():
+        i = np.nonzero(ok)[0]
+        ok[i] = ~_se_keklimeni(domika, z, math.sin(math.radians(p.megisti_klisi_opsis_moires)), mesa[i])
     monosi = tomes(m.monoseis, z)
     if ok.any() and not monosi.is_empty:
         shapely.prepare(monosi)
@@ -396,9 +445,10 @@ def _enose_zones(kommatia: list[tuple[float, float, dict[str, Any]]], anoxi: flo
     return anoixta
 
 
-def monosi_orofou(m: Montelo, p: Parametroi, o: Orofos, plaisio: Any) -> dict[str, list[dict[str, Any]]]:
+def monosi_orofou(
+    m: Montelo, p: Parametroi, o: Orofos, k: _Perigramma, plaisio: Any
+) -> dict[str, list[dict[str, Any]]]:
     """Κομμάτια που λείπουν, ορφανά και περιττά, ως κουτιά x / y / z."""
-    k = _Perigramma(m, p, o, plaisio)
     ektos = k.xamila | k.eleythera
     leipei: list[tuple[float, float, dict[str, Any]]] = []
     orfana: list[tuple[float, float, dict[str, Any]]] = []
@@ -452,8 +502,8 @@ _KEIMENA = {
 }
 
 
-def elegxos_orofou(m: Montelo, p: Parametroi, o: Orofos) -> list[dict[str, Any]]:
-    """Ευρήματα ενός ορόφου, σε σταθερή σειρά."""
+def elegxos_orofou(m: Montelo, p: Parametroi, o: Orofos) -> tuple[list[dict[str, Any]], list[str], bool]:
+    """(ευρήματα ενός ορόφου σε σταθερή σειρά, αναφορές, αν η μόνωση μπόρεσε να ελεγχθεί)."""
     ola = [t[:, :, :2].reshape(-1, 2) for s in (*m.domika, *m.esoterikoi, *m.exoterikoi) for t in s.sterea]
     kato = np.min([x.min(axis=0) for x in ola], axis=0) - 2.0
     pano = np.max([x.max(axis=0) for x in ola], axis=0) + 2.0
@@ -473,7 +523,8 @@ def elegxos_orofou(m: Montelo, p: Parametroi, o: Orofos) -> list[dict[str, Any]]
                     "keimeno": f"άνοιγμα {ekat:.1f} εκ. στο στενότερο σημείο· από έξω φτάνει κανείς: {xoroi}",
                 }
             )
-    for kodikos, kommatia in monosi_orofou(m, p, o, plaisio).items():
+    k = _Perigramma(m, p, o)
+    for kodikos, kommatia in monosi_orofou(m, p, o, k, plaisio).items():
         for x in kommatia:
             if x["z"][1] - x["z"][0] < p.elaxisto_ypsos_m - 1e-9:
                 continue
@@ -491,7 +542,12 @@ def elegxos_orofou(m: Montelo, p: Parametroi, o: Orofos) -> list[dict[str, Any]]
     for e in ap:
         e["varytita"] = "proeidopoiisi" if e["kodikos"] in _PROEIDOPOIISEIS else "sfalma"
     ap.sort(key=lambda e: (KODIKOI.index(e["kodikos"]), json.dumps(e, ensure_ascii=False, sort_keys=True)))
-    return ap
+    anafores = [
+        f"KEL-XORIS-PERIGRAMMA: ο χώρος {s.onoma or s.kleidi} ({s.kleidi}) του ορόφου {o.onoma} δεν έχει κλειστό "
+        "περίγραμμα γύρω του, η μόνωσή του δεν ελέγχθηκε"
+        for s in k.xoris_perigramma
+    ]
+    return ap, anafores, not k.kleisto.is_empty
 
 
 # ---------------------------------------------------------------- IFC → αποτέλεσμα
@@ -540,18 +596,31 @@ def xoris_perigrammata(xoroi: list[Soma]) -> list[Soma]:
     return ap
 
 
-def _plegmata(f: Any, stoixeia: list[Any]) -> dict[int, list[Pinakas]]:
-    """Τρίγωνα κόσμου (μ.) ανά step id, ένας πίνακας ανά γεωμετρικό αντικείμενο.
+def _exei_anoigmata(e: Any) -> bool:
+    """Άνοιγμα στο ίδιο ή σε γονέα του: ο πυρήνας γεωμετρίας κόβει και τα μέρη με τα ανοίγματα του συνόλου."""
+    x: Any = e
+    for _ in range(32):
+        if x is None:
+            return False
+        if getattr(x, "HasOpenings", None):
+            return True
+        x = uel.get_aggregate(x) or uel.get_nest(x)
+    return False
 
-    Όσα έχουν ήδη τρίγωνα στο IFC (IfcTriangulatedFaceSet, χωρίς ανοίγματα) διαβάζονται απευθείας: σε μοντέλο 80+ MB
-    ο πυρήνας γεωμετρίας θέλει πολλά λεπτά για να ξαναφτιάξει τα ίδια τρίγωνα. Τα υπόλοιπα με το `plegmata`."""
+
+def _plegmata(f: Any, stoixeia: list[Any]) -> dict[int, list[Pinakas]]:
+    """Τρίγωνα κόσμου (μ.) ανά step id, ένας πίνακας ανά γεωμετρικό αντικείμενο ή κέλυφος.
+
+    Όσα έχουν ήδη τρίγωνα στο IFC (IfcTriangulatedFaceSet, χωρίς ανοίγματα δικά τους ή των γονέων τους) διαβάζονται
+    απευθείας: σε μοντέλο 80+ MB ο πυρήνας γεωμετρίας θέλει πολλά λεπτά για να ξαναφτιάξει τα ίδια τρίγωνα.
+    Τα υπόλοιπα με το `plegmata`."""
     monada = float(uu.calculate_unit_scale(f))
     ap: dict[int, list[Pinakas]] = {}
     ypoloipa = []
     for e in stoixeia:
         soma = [r for r in e.Representation.Representations if r.RepresentationIdentifier == "Body"]
         items = [i for r in soma for i in r.Items]
-        if not items or getattr(e, "HasOpenings", None) or not all(_einai(i, "IfcTriangulatedFaceSet") for i in items):
+        if not items or _exei_anoigmata(e) or not all(_einai(i, "IfcTriangulatedFaceSet") for i in items):
             ypoloipa.append(e)
             continue
         w = placement.get_local_placement(e.ObjectPlacement) if e.ObjectPlacement is not None else np.eye(4)
@@ -563,7 +632,7 @@ def _plegmata(f: Any, stoixeia: list[Any]) -> dict[int, list[Pinakas]]:
             v = (c @ w[:3, :3].T + w[:3, 3]) * monada
             sterea.append(v[np.asarray(pn, dtype=np.int64)[t] - 1 if pn else t])
         ap[e.id()] = sterea
-    return ap | {k: [v[t]] for k, (v, t) in plegmata(f, ypoloipa).items()}
+    return ap | {k: kelyfi(v, t) for k, (v, t) in plegmata(f, ypoloipa).items()}
 
 
 def diavase(f: Any) -> tuple[Montelo, list[str]]:
@@ -641,7 +710,7 @@ def exagogi(
     if orofoi is not None and set(orofoi) - onomata:
         raise ValueError(f"άγνωστοι όροφοι: {sorted(set(orofoi) - onomata)} (υπάρχουν {sorted(onomata)})")
     m, anafores = diavase(f)
-    apotelesmata, evrimata = [], []
+    apotelesmata, evrimata, den_elegxthikan = [], [], []
     for o, z in stathmes:
         epomeni = next((y for _, y in stathmes if y > z + 1.0), None)
         orofos = Orofos(str(o.GlobalId), str(o.Name) if o.Name else None, z, epomeni)
@@ -649,8 +718,14 @@ def exagogi(
             continue
         if not any(s.kato < z + y < s.pano for s in m.esoterikoi for y in p.ypsi_tomis_m):
             anafores.append(f"KEL-XORIS-XOROUS: ο όροφος {o.Name} δεν έχει εσωτερικό IfcSpace, δεν ελέγχθηκε")
+            if orofoi is not None:  # ζητήθηκε ρητά
+                den_elegxthikan.append(orofos.onoma)
             continue
-        ev = [{"orofos": orofos.onoma, **e} for e in elegxos_orofou(m, p, orofos)]
+        ev_orofou, an_orofou, plires = elegxos_orofou(m, p, orofos)
+        ev = [{"orofos": orofos.onoma, **e} for e in ev_orofou]
+        anafores += an_orofou
+        if not plires:
+            den_elegxthikan.append(orofos.onoma)
         apotelesmata.append(
             {
                 "global_id": orofos.global_id,
@@ -666,7 +741,7 @@ def exagogi(
                 f"KEL-ANOIXTO-PLEGMA: το στερεό του {s.onoma or s.klasi} ({s.kleidi}) δεν κλείνει, αβέβαιη τομή"
             )
     if not apotelesmata:
-        raise ValueError("κανένας όροφος με εσωτερικό IfcSpace: δεν ελέγχθηκε τίποτα")
+        raise ValueError("\n".join(["κανένας όροφος με εσωτερικό IfcSpace: δεν ελέγχθηκε τίποτα", *sorted(anafores)]))
     dedomena: dict[str, Any] = {
         "prosarmogeas": PROSARMOGEAS,
         "pigi_ifc": {"arxeio": ifc.name, "sha256": _md(ifc, "sha256"), "anatheorisi": anatheorisi},
@@ -682,6 +757,8 @@ def exagogi(
             "proeidopoiiseis": sum(1 for e in evrimata if e["varytita"] == "proeidopoiisi"),
         },
         "orofoi": apotelesmata,
+        # όροφοι που ζητήθηκαν και δεν έχουν χώρους, ή που η μόνωσή τους δεν μπόρεσε να ελεγχθεί: κωδικός εξόδου 2
+        "den_elegxthikan": den_elegxthikan,
         "evrimata": evrimata,
         "anafores": sorted(anafores),
     }
@@ -702,6 +779,8 @@ def se_md(d: dict[str, Any]) -> str:
         "",
         f"Όροφοι {s['orofoi']} · σφάλματα {s['sfalmata']} · προειδοποιήσεις {s['proeidopoiiseis']}",
     ]
+    if d["den_elegxthikan"]:
+        gr += ["", f"**Δεν ελέγχθηκαν πλήρως οι όροφοι: {', '.join(map(_keli, d['den_elegxthikan']))}** (βλ. Αναφορές)"]
     for o in d["orofoi"]:
         gr += ["", f"## Όροφος {_keli(o['onoma'])} ({o['stathmi_m']:+.2f} μ.)", ""]
         ev = [e for e in d["evrimata"] if e["orofos"] == o["onoma"]]
@@ -724,7 +803,8 @@ def se_md(d: dict[str, Any]) -> str:
                     f"{_keli(e.get('onoma'))} |"
                 )
         else:
-            gr.append("Μόνωση: κανένα εύρημα.")
+            plires = o["onoma"] not in d["den_elegxthikan"]
+            gr.append("Μόνωση: κανένα εύρημα." if plires else "Μόνωση: δεν ελέγχθηκε.")
     if d["anafores"]:
         gr += ["", "## Αναφορές", "", *(f"- {a}" for a in d["anafores"])]
     return "\n".join(gr) + "\n"

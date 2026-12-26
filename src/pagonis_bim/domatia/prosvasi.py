@@ -10,20 +10,23 @@
 - δεν φτάνεται: εύρημα ΣΥΓΚΡΟΥΣΗ για υπνοδωμάτιο ή υγρό χώρο, ΠΡΟΣΟΧΗ για άλλον·
 - δεν ελέγχθηκε, με αιτία: άγνωστη ή αμφίβολη είσοδος, ακίνητο σε πολλούς ορόφους (η σκάλα δεν είναι γνωστή
   σύνδεση), ασαφής πόρτα, χώρος εκτός ακινήτου, «Φρεάτιο» μόνο από πρόταση·
-- εξαιρείται, **μόνο με ετικέτα σχεδίου**: φρεάτιο, κοινόχρηστος, εξώστης εκτός ακινήτου.
+- εξαιρείται, **μόνο με ετικέτα σχεδίου** που ανήκει ολόκληρη στον ρόλο (`lekseis.exei_rolo`): φρεάτιο, κοινόχρηστος,
+  εξώστης εκτός ακινήτου.
 
-Ευρήματα που δεν αλλάζουν την κατάσταση: υπνοδωμάτιο με πόρτα κατευθείαν στο σαλόνι ενώ υπάρχει διάδρομος (ΠΡΟΣΟΧΗ),
-άνοιγμα χωρίς πόρτα στο μοντέλο (ΣΗΜΕΙΩΣΗ· μετρά ως πέρασμα).
+Ευρήματα που δεν αλλάζουν την κατάσταση: η μόνη διαδρομή περνά μέσα από άλλο δωμάτιο (ΠΡΟΣΟΧΗ),
+υπνοδωμάτιο με πόρτα κατευθείαν στο σαλόνι ενώ υπάρχει διάδρομος (ΠΡΟΣΟΧΗ),
+άνοιγμα χωρίς πόρτα στο μοντέλο (ΣΗΜΕΙΩΣΗ· μετρά ως πέρασμα), χώρος χωρίς ετικέτα που φτάνεται (ΣΗΜΕΙΩΣΗ).
 """
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections import deque
+from collections.abc import Callable, Iterable
 from dataclasses import asdict, dataclass
 from typing import Any
 
 from .katigoria import einai_exoterikos
-from .lekseis import YGRA, exei, kleidi
+from .lekseis import EXOTERIKOS, FREATIO, KOINOXRISTOS, YGRA, YPNOS, Rolos, exei, exei_rolo
 from .perasmata import ANOIGMA, GRAMMI, PORTA, PROEPILOGI, ParametroiPerasmaton, perasmata
 from .perioxes import Domatio
 
@@ -31,14 +34,11 @@ SYGKROUSI = "ΣΥΓΚΡΟΥΣΗ"
 PROSOXI = "ΠΡΟΣΟΧΗ"
 XORIS_ELEGXO = "ΔΕΝ ΕΛΕΓΧΘΗΚΕ"
 SIMEIOSI = "ΣΗΜΕΙΩΣΗ"
-YPNOS = ("ΥΠΝΟ", "ΔΩΜΑΤΙΟ")
 SALONI = ("ΣΑΛΟΝΙ", "ΚΑΘΙΣΤΙΚΟ")
 DIADROMOS = ("ΔΙΑΔΡΟΜ", "ΧΩΛ", "HALL")
-FREATIO = ("ΦΡΕΑΤ",)
-KOINA = ("ΚΟΙΝΟΧΡ", "ΚΛΙΜΑΚ", "ΣΚΑΛ", "ΕΙΣΟΔ", "ΠΡΟΘΑΛ", *DIADROMOS)  # κοινόχρηστα, μόνο εκτός ακινήτου
+KOUZINA = ("ΚΟΥΖΙΝΑ",)
+LOUTRO = ("ΛΟΥΤΡΟ", "ΜΠΑΝΙΟ", "ΝΤΟΥΣ")  # όχι σκέτο WC
 SKALA = ("ΚΛΙΜΑΚ", "ΣΚΑΛ")
-# «ΚΟΙΝΟΧΡΗΣΤΟ WC», «ΑΠΟΘΗΚΗ ΚΛΙΜΑΚΟΣΤΑΣΙΟΥ», «ΚΟΙΝΟΧΡΗΣΤΗ ΤΑΡΑΤΣΑ»: από εκεί δεν μπαίνεις σε διαμέρισμα
-OXI_EISODOS = ("ΑΠΟΘΗΚ", "ΤΑΡΑΤΣ", *YPNOS, *YGRA)
 
 FTANETAI = "φτάνεται"
 DEN_FTANETAI = "δεν φτάνεται"
@@ -65,26 +65,35 @@ def _krisimo(d: Domatio) -> bool:
     return exei(d.onoma, YPNOS) or exei(d.onoma, YGRA)
 
 
-def _ola(d: Domatio, lekseis: tuple[str, ...]) -> bool:
-    """Όλες οι ετικέτες σχεδίου του χώρου έχουν κάποια από τις λέξεις. Μια πρόταση ονόματος δεν μετρά, και χώρος
-    «ΦΡΕΑΤΙΟ / ΛΟΥΤΡΟ» δεν είναι φρεάτιο."""
-    return bool(d.etiketes) and all(exei(e, lekseis) for e in d.etiketes)
+def _oxi_diadromi(d: Domatio, lekseis: tuple[str, ...]) -> bool:
+    """«Δεν περνάς από μέσα» (`ParametroiPerasmaton.oxi_diadromi`). Ενιαίος χώρος με σαλόνι ή κουζίνα («ΣΑΛΟΝΙ /
+    ΔΩΜΑΤΙΟ») είναι χώρος διημέρευσης: από εκεί περνάς, εκτός αν έχει μέσα και υγρό χώρο."""
+    diimereysi = tuple(x for x in (*SALONI, *KOUZINA) if x not in lekseis)
+    return exei(d.onoma, lekseis) and (exei(d.onoma, YGRA) or not exei(d.onoma, diimereysi))
+
+
+def _rolos(d: Domatio, rolos: Rolos) -> bool:
+    """Κάθε ετικέτα σχεδίου του χώρου ανήκει ολόκληρη στον ρόλο. Μια πρόταση ονόματος δεν μετρά."""
+    return bool(d.etiketes) and all(exei_rolo(e, rolos) for e in d.etiketes)
 
 
 def _koino(d: Domatio) -> bool:
     """Κοινόχρηστος χώρος ή κλιμακοστάσιο με ετικέτα σχεδίου, εκτός ακινήτου (η σκάλα ενός ακινήτου είναι δική του)."""
-    if d.akinito is not None or not _ola(d, KOINA) or any(einai_exoterikos(e) for e in d.etiketes):
-        return False
-    return all(kleidi(e).startswith(kleidi("ΚΛΙΜΑΚ")) or not exei(e, OXI_EISODOS) for e in d.etiketes)
+    return d.akinito is None and _rolos(d, KOINOXRISTOS)
+
+
+def _mikto_exo(d: Domatio) -> bool:
+    """Η ετικέτα αναφέρει και εξώστη και κάτι άλλο: ο χώρος ελέγχεται, αλλά διαδρομή από μέσα του είναι αμφίβολη."""
+    return einai_exoterikos(d.onoma) and not _rolos(d, EXOTERIKOS)
 
 
 def _eksaireitai(d: Domatio) -> str | None:
     """Η αιτία εξαίρεσης από τον έλεγχο, μόνο από ετικέτα σχεδίου."""
-    if _ola(d, FREATIO):
+    if _rolos(d, FREATIO):
         return "φρεάτιο (ετικέτα σχεδίου)"
     if _koino(d):
         return "κοινόχρηστος χώρος (ετικέτα σχεδίου)"
-    if d.akinito is None and d.etiketes and all(einai_exoterikos(e) for e in d.etiketes):
+    if d.akinito is None and _rolos(d, EXOTERIKOS):
         return "εξωτερικός χώρος εκτός ακινήτου (ετικέτα σχεδίου)"
     return None
 
@@ -121,11 +130,12 @@ def elegxe(
     *,
     anoigmata: dict[str, list[Any]] | None = None,
     xamila: dict[str, Any] | None = None,
+    sterea: dict[str, Any] | None = None,
     par: ParametroiPerasmaton = PROEPILOGI,
 ) -> Exetasi:
     """Κατάσταση κάθε χώρου και ευρήματα πρόσβασης. `portes`: όροφος → περιβλήματα κάτοψης `IfcDoor`· `grammes`: γραμμές
     διαχωρισμού (`.orofos`, `.domatia`, `.geom`)· `anoigmata`: όροφος → γέφυρες των κενών χωρίς κούφωμα·
-    `xamila`: όροφος → στερεά κοντά στο δάπεδο (ποδιές)."""
+    `xamila`: όροφος → στερεά κοντά στο δάπεδο (ποδιές)· `sterea`: όροφος → στερεά στην τομή."""
     kata_id = {id(d): d for d in domatia}
     seira = {id(d): n for n, d in enumerate(domatia)}
     akmes: dict[int, set[int]] = {i: set() for i in kata_id}
@@ -144,6 +154,7 @@ def elegxe(
             (anoigmata or {}).get(orofos, []),
             [g for g in grammes if g.orofos == orofos],
             xamila=(xamila or {}).get(orofos),
+            sterea=(sterea or {}).get(orofos),
             par=par,
         ):
             if p.eidos == PORTA:
@@ -176,26 +187,34 @@ def elegxe(
 
     def odigei(d: Domatio) -> bool:
         """Περνά διαδρομή από μέσα του; Από εξώστη, ημιυπαίθριο ή φρεάτιο όχι."""
-        return eksaireseis[id(d)] is None and not einai_exoterikos(d.onoma)
+        return eksaireseis[id(d)] is None and not _rolos(d, EXOTERIKOS)
 
-    def ftanomena(arxes: Iterable[int]) -> set[int]:
-        """Όσα φτάνονται μέσα στο ίδιο ακίνητο· εξώστης / ημιυπαίθριος φτάνεται αλλά δεν οδηγεί αλλού."""
-        ap: set[int] = set()
-        stoiva = [i for i in arxes if odigei(kata_id[i])]
-        while stoiva:
-            i = stoiva.pop()
-            if i not in ap:
-                ap.add(i)
-                if odigei(kata_id[i]):
-                    stoiva += [j for j in akmes[i] if kata_id[j].akinito == kata_id[i].akinito]
+    def ftanomena(arxes: Iterable[int], stop: Callable[[Domatio], bool] | None = None) -> dict[int, int | None]:
+        """Όσα φτάνονται μέσα στο ίδιο ακίνητο → ο προηγούμενος χώρος στη συντομότερη διαδρομή. Εξώστης /
+        ημιυπαίθριος, και όποιος κάνει `stop`, φτάνεται αλλά δεν οδηγεί αλλού."""
+        ap: dict[int, int | None] = {i: None for i in sorted(arxes, key=seira.__getitem__) if odigei(kata_id[i])}
+        oura = deque(ap)
+        while oura:
+            i = oura.popleft()
+            if not odigei(kata_id[i]) or (stop is not None and stop(kata_id[i])):
+                continue
+            for j in sorted(akmes[i], key=seira.__getitem__):
+                if j not in ap and kata_id[j].akinito == kata_id[i].akinito:
+                    ap[j] = i
+                    oura.append(j)
         return ap
 
-    ftanei, isos = ftanomena(eisodoi), ftanomena(amfivoles)
+    ftanei = ftanomena(eisodoi, _mikto_exo)
+    isos = ftanomena(eisodoi | amfivoles)
+    # χωρίς να περάσεις από υπνοδωμάτιο ή υγρό χώρο (`par.oxi_diadromi`)
+    kanonika = ftanomena(eisodoi, lambda d: _mikto_exo(d) or _oxi_diadromi(d, par.oxi_diadromi))
 
     def katastasi(d: Domatio) -> Katastasi:
         i = id(d)
         aitia = eksaireseis[i]
         if aitia is not None:
+            if d.akinito is not None and all(eksaireseis[id(x)] is not None for x in ana_akinito[d.akinito]):
+                return Katastasi(d, ANELEGKTOS, "το ακίνητο δεν έχει κανέναν χώρο εκτός από φρεάτια")
             return Katastasi(d, EXAIREITAI, aitia)
         if d.akinito is None:
             return Katastasi(d, ANELEGKTOS, "χώρος εκτός ακινήτου· δεν ελέγχθηκε η πρόσβαση")
@@ -210,7 +229,7 @@ def elegxe(
             True,
         )
         geitones = [kata_id[j] for j in akmes[i]]
-        if not einai_exoterikos(d.onoma):
+        if not _rolos(d, EXOTERIKOS):
             geitones = [x for x in geitones if x.akinito == d.akinito and odigei(x)]
         if not geitones and i not in eisodoi | amfivoles:
             if i in asafi:
@@ -218,7 +237,7 @@ def elegxe(
             if polloi_orofoi and (exei(d.onoma, SKALA) or not _krisimo(d)):
                 return mezoneta  # ίσως εδώ φτάνει η σκάλα
             if i not in me_porta and not akmes[i]:
-                if not d.etiketes and exei(d.onoma, FREATIO):
+                if not d.etiketes and exei_rolo(d.onoma, FREATIO):
                     return Katastasi(d, ANELEGKTOS, "«Φρεάτιο» μόνο από πρόταση, χωρίς ετικέτα σχεδίου και χωρίς πόρτα")
                 return Katastasi(d, DEN_FTANETAI, "καμία πόρτα και κανένα ανοιχτό πέρασμα")
             if sum(1 for x in ds if odigei(x)) > 1:
@@ -229,16 +248,16 @@ def elegxe(
             return Katastasi(
                 d,
                 ANELEGKTOS,
-                "η μόνη είσοδος που οδηγεί εδώ βγαίνει σε χώρο χωρίς ετικέτα εκτός ακινήτου· να επιβεβαιωθεί",
+                "φτάνεται μόνο μέσα από χώρο χωρίς ετικέτα εκτός ακινήτου ή με μικτή ετικέτα εξώστη· να επιβεβαιωθεί",
                 True,
             )
-        if ftanomena([i]) & asafi:
+        if ftanomena([i]).keys() & asafi:
             return Katastasi(
                 d, ANELEGKTOS, "πόρτα με ασαφείς πλευρές στη διαδρομή· δεν ελέγχθηκε αν φτάνεται από την είσοδο"
             )
         if polloi_orofoi:
             return mezoneta
-        if not any(id(x) in ftanei | isos for x in ds):
+        if not any(id(x) in isos for x in ds):
             return Katastasi(
                 d,
                 ANELEGKTOS,
@@ -248,11 +267,35 @@ def elegxe(
         return Katastasi(d, DEN_FTANETAI, "δεν φτάνεται από την είσοδο του διαμερίσματος")
 
     katastaseis = [katastasi(d) for d in domatia]
-    return Exetasi(katastaseis, _eyrimata(katastaseis, ektos_grammis, simeioseis))
+
+    def mesa_apo(d: Domatio) -> str | None:
+        """Η διαδρομή, όταν ο μόνος δρόμος περνά από υπνοδωμάτιο ή υγρό χώρο. Το λουτρό ενός υπνοδωματίου (en suite)
+        είναι κανονικό όταν το ακίνητο έχει και άλλο λουτρό με κανονική πρόσβαση."""
+        i = id(d)
+        if i not in ftanei or i in kanonika or not odigei(d):  # εξώστης ή φρεάτιο από υπνοδωμάτιο: κανονικό
+            return None
+        ypnodomatio = any(
+            j in kanonika and exei(kata_id[j].onoma, YPNOS) and not exei(kata_id[j].onoma, YGRA) for j in akmes[i]
+        )
+        if exei(d.onoma, YGRA) and ypnodomatio:
+            ds = ana_akinito[d.akinito or ""]
+            if any(x is not d and id(x) in kanonika and exei(x.onoma, LOUTRO) for x in ds):
+                return None
+        diadromi, j = [d.onoma], ftanei[i]
+        while j is not None:
+            diadromi.append(kata_id[j].onoma)
+            j = ftanei[j]
+        return " → ".join(reversed(diadromi))
+
+    diadromes = {id(d): x for d in domatia for x in [mesa_apo(d)] if x is not None}
+    return Exetasi(katastaseis, _eyrimata(katastaseis, ektos_grammis, simeioseis, diadromes))
 
 
 def _eyrimata(
-    katastaseis: list[Katastasi], ektos_grammis: dict[int, set[int]], simeioseis: Iterable[tuple[int, int]]
+    katastaseis: list[Katastasi],
+    ektos_grammis: dict[int, set[int]],
+    simeioseis: Iterable[tuple[int, int]],
+    diadromes: dict[int, str],
 ) -> list[EyrimaProsvasis]:
     """Οι γραμμές του πίνακα: ό,τι δεν φτάνεται ή δεν ελέγχθηκε, και όσα ευρήματα δεν αλλάζουν την κατάσταση."""
     kata_id = {id(k.domatio): k.domatio for k in katastaseis}
@@ -267,7 +310,7 @@ def _eyrimata(
             omades.setdefault((k.domatio.akinito or "", k.aitia), []).append(k.domatio)
     for (akinito, aitia), ds in sorted(omades.items(), key=lambda x: x[0]):
         orofoi = ", ".join(dict.fromkeys(d.orofos for d in ds))
-        xoroi = ", ".join(d.onoma for d in ds)
+        xoroi = ", ".join(f"{d.arithmos} {d.onoma}".strip() for d in ds)
         res.append(EyrimaProsvasis(orofoi, akinito, "", "", XORIS_ELEGXO, f"{aitia} (χώροι: {xoroi})"))
     me_diadromo = {d.akinito for d in kata_id.values() if d.akinito is not None and exei(d.onoma, DIADROMOS)}
     for k in katastaseis:
@@ -276,6 +319,10 @@ def _eyrimata(
             ev(d, SYGKROUSI if _krisimo(d) else PROSOXI, k.aitia)
         elif k.katastasi == ANELEGKTOS and not k.akinitou:
             ev(d, XORIS_ELEGXO, k.aitia)
+        elif id(d) in diadromes:
+            ev(d, PROSOXI, f"η μόνη διαδρομή από την είσοδο περνά μέσα από άλλο δωμάτιο: {diadromes[id(d)]}")
+        if k.katastasi == FTANETAI and not d.etiketes:
+            ev(d, SIMEIOSI, "χώρος χωρίς ετικέτα σχεδίου· φτάνεται, αλλά το όνομα είναι πρόταση")
         sto_saloni = any(exei(kata_id[j].onoma, SALONI) for j in ektos_grammis[id(d)])
         if d.akinito in me_diadromo and exei(d.onoma, YPNOS) and sto_saloni:
             ev(d, PROSOXI, "υπνοδωμάτιο με πόρτα κατευθείαν στο σαλόνι, ενώ υπάρχει διάδρομος / χωλ")
@@ -309,7 +356,9 @@ def keimeno_synopsis(s: dict[str, Any] | None) -> list[str]:
     if s is None:
         return ["Η πρόσβαση δεν ελέγχθηκε."]
     if s["ola_ftanontai"]:
-        g = ["Όλα φτάνονται: κάθε χώρος έχει πόρτα ή ανοιχτό πέρασμα και φτάνεται από την είσοδο."]
+        n = s["ana_vathmo"][PROSOXI]
+        me = f", με {n} {'προσοχή' if n == 1 else 'προσοχές'}" if n else ""
+        g = [f"Όλα φτάνονται{me}: κάθε χώρος έχει πόρτα ή ανοιχτό πέρασμα και φτάνεται από την είσοδο."]
     elif not s["akinita"]:
         g = ["Κανένας χώρος δεν ανήκει σε ακίνητο: η πρόσβαση δεν ελέγχθηκε."]
     else:

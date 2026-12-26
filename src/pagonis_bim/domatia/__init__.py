@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -18,8 +19,8 @@ from typing import Any
 import ifcopenshell
 
 from ..symfiliosi import vres_dxf
-from ..symfiliosi.geometria import enosi
-from .anagnosi import Akinito, diavase_etiketes, diavase_ifc
+from ..symfiliosi.geometria import anoigma, enosi, kommatia
+from .anagnosi import diavase_etiketes, diavase_ifc
 from .diaxorismos import (
     STROSEIS_DIAXORISMOU,
     STROSEIS_XORISMATOS,
@@ -34,12 +35,14 @@ from .grafi import apotyposma_nok, grapse
 from .onomata import onomase, syndese
 from .perasmata import PROEPILOGI, ParametroiPerasmaton
 from .perioxes import Domatio, akinito, antistoixise, arithmise, kleistes, ypsi
+from .prosvasi import Exetasi
 from .prosvasi import elegxe as elegxe_prosvasi
 from .prosvasi import synopsi as synopsi_prosvasis
 
 ARXEIO_ANAFORAS = "domatia.json"
 ARXEIO_CSV = "domatia.csv"
 ARXEIO_MD = "domatia.md"
+MISO_PLATOS_AKALYPTOU = 0.15  # m· στενότερη λωρίδα (έως 30 εκ.) δίπλα σε τοίχο δεν είναι ακάλυπτο τμήμα
 KATALIXI_YPOPSIFIOU = "_DOMATIA_ypopsifio.ifc"
 
 
@@ -136,6 +139,7 @@ def vres_domatia(
             anoigmata=pr.gefyres,
             grammes=dx.grammes,
             xamila=ev.xamila[o.onoma],
+            sterea=sterea,
             par=par,
         )
         ev.domatia.extend(pr.domatia)
@@ -156,6 +160,7 @@ def vres_domatia(
                 "se_mikres": [{"keimeno": k, "x": x, "y": y} for k, x, y in an.se_mikra],
                 "syxonevmena": [],
                 "etiketes_ektos_ktiriou": an.ektos,
+                "ektos_etiketes": [{"keimeno": k, "x": x, "y": y} for k, x, y in an.ektos_etiketes],
             }
         )
     arithmise(ev.domatia)  # μία φορά για όλο το κτίριο: το «<ακίνητο>-NN» συνεχίζει από όροφο σε όροφο
@@ -167,18 +172,52 @@ def vres_domatia(
     return ev
 
 
-def _anelegkta(ev: Evresi, akinita: list[Akinito]) -> list[str]:
-    """Ό,τι δεν μπήκε στον έλεγχο πρόσβασης: ακίνητα χωρίς κανένα δωμάτιο και ετικέτες χωρίς κλειστό χώρο."""
+def _anelegkta(ev: Evresi, dedomena: Any, kat: Iterable[int], par: ParametroiPerasmaton) -> list[str]:
+    """Ό,τι δεν μπήκε στον έλεγχο πρόσβασης: όροφοι που παραλείφθηκαν, κατόψεις χωρίς όροφο, ακίνητα ή κομμάτια
+    ακινήτων χωρίς χώρο, ετικέτες που δεν έπεσαν σε χώρο."""
+    kat = set(kat)
+    ap = []
+    for on in ev.xoris_katopsi:
+        aitia = "χωρίς τοίχους στο IFC" if _arithmos_orofou(on) in kat else "χωρίς κάτοψη DXF"
+        ap.append(f"όροφος {on}: παραλείφθηκε, {aitia}")
+    gnostoi = {_arithmos_orofou(o.onoma) for o in dedomena.orofoi}
+    ap += [f"κάτοψη DXF ορόφου {n:02d}: δεν υπάρχει τέτοιος όροφος στο IFC" for n in sorted(kat - gnostoi)]
     me_domatia = {(d.akinito, d.orofos) for d in ev.domatia}
-    ap = [
-        f"ακίνητο {a.kodikos}, όροφος {a.orofos}: κανένα δωμάτιο (χωρίς κάτοψη ή χωρίς κλειστό χώρο)"
-        for a in akinita
-        if (a.kodikos, a.orofos) not in me_domatia
-    ]
+    for a in dedomena.akinita:
+        if (a.kodikos, a.orofos) not in me_domatia:
+            ap.append(f"ακίνητο {a.kodikos}, όροφος {a.orofos}: κανένα δωμάτιο (χωρίς κάτοψη ή χωρίς κλειστό χώρο)")
+            continue
+        sterea, gefyres = ev.geometria[a.orofos]
+        gemato = enosi([sterea, *gefyres, *(d.poly for d in ev.domatia if d.orofos == a.orofos)])
+        for q in kommatia(anoigma(a.kato.difference(gemato), MISO_PLATOS_AKALYPTOU)):
+            if q.area >= par.elax_akalypto:
+                s = q.representative_point()
+                ap.append(
+                    f"ακίνητο {a.kodikos}, όροφος {a.orofos}: {q.area:.2f} m² χωρίς χώρο, στο ({s.x:.2f}, {s.y:.2f})"
+                )
     for o in ev.ana_orofo:
         for e in [*o["xoris_kleisimo"], *o["se_mikres"]]:
             ap.append(f"όροφος {o['orofos']}: «{e['keimeno']}» χωρίς κλειστό χώρο")
+        if o["ektos_etiketes"]:
+            onomata = ", ".join(f"«{e['keimeno']}»" for e in o["ektos_etiketes"])
+            ap.append(f"όροφος {o['orofos']}: ετικέτες έξω από κάθε περίγραμμα: {onomata}")
     return ap
+
+
+def exetase_prosvasi(
+    ev: Evresi, dedomena: Any, kat: Iterable[int], *, par: ParametroiPerasmaton = PROEPILOGI
+) -> tuple[Exetasi, dict[str, Any]]:
+    """Ο έλεγχος πρόσβασης όλου του κτιρίου και η σύνοψή του (ΠΡΟΣΒ-01). `kat`: οι αριθμοί ορόφων με κάτοψη DXF."""
+    ap = elegxe_prosvasi(
+        ev.domatia,
+        ev.portes,
+        ev.grammes,
+        anoigmata={o: gf for o, (_, gf) in ev.geometria.items()},
+        xamila=ev.xamila,
+        sterea={o: st for o, (st, _) in ev.geometria.items()},
+        par=par,
+    )
+    return ap, synopsi_prosvasis(ap, _anelegkta(ev, dedomena, kat, par), par)
 
 
 def _grapse_arxeio(p: Path, periexomeno: bytes | str, force: bool) -> Path:
@@ -214,8 +253,7 @@ def ektelese(
     stroseis = (*STROSEIS_DIAXORISMOU, *STROSEIS_XORISMATOS)
     tmimata = {n: diavase_tmimata(p, stroseis) for n, p in dxf.items()}
     ev = vres_domatia(dedomena, kat, tmimata, par=par)
-    anoigmata = {o: gf for o, (_, gf) in ev.geometria.items()}
-    prosvasi = elegxe_prosvasi(ev.domatia, ev.portes, ev.grammes, anoigmata=anoigmata, xamila=ev.xamila, par=par)
+    prosvasi, synopsi = exetase_prosvasi(ev, dedomena, kat, par=par)
     domatia = ev.domatia
     pigi = f"ΔΩΜ-02: {ifc.name} (sha256 {sha_prin}) + κατόψεις DXF {', '.join(p.name for p in dxf.values())}"
     grapse(f, domatia, sha_pigis=sha_prin, pigi=pigi, klimaka=dedomena.klimaka, grammes=ev.grammes)
@@ -256,7 +294,7 @@ def ektelese(
         "anafores_anagnosis": dedomena.anafores,
         "prosvasi": [e.grammi() for e in prosvasi.eyrimata],
         "prosvasi_xoroi": [k.grammi() for k in prosvasi.katastaseis],
-        "prosvasi_synopsi": synopsi_prosvasis(prosvasi, _anelegkta(ev, dedomena.akinita), par),
+        "prosvasi_synopsi": synopsi,
     }
     arxeia = [ypopsifio]
     arxeia.append(_grapse_arxeio(exodos / ARXEIO_CSV, pinakas_csv(domatia), force))

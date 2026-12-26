@@ -3,7 +3,7 @@
 
 Μια πόρτα συνδέει τον χώρο **μπροστά** και τον χώρο **πίσω** της: μια λωρίδα στο πλάτος της, κάθετα στον τοίχο, σε
 βάθος `vathos` από κάθε παρειά της. Χώρος που είναι απλώς κοντά (γωνία, διπλανό δωμάτιο) δεν μετρά: πρέπει να πιάνει
-τουλάχιστον `elax_epikalypsi` του πλάτους. Από όσους πιάνουν, μετρά ο πλησιέστερος στην πόρτα.
+τουλάχιστον `elax_epikalypsi` του πλάτους, χωρίς στερεό ανάμεσα. Από όσους πιάνουν, μετρά ο πλησιέστερος στην πόρτα.
 
 Πόρτα που δεν δείχνει καθαρά τις πλευρές της (περίβλημα σχεδόν τετράγωνο, π.χ. ανοιχτό φύλλο, ή ο ίδιος χώρος και
 από τις δύο πλευρές, ή δύο χώροι που τη μοιράζονται εξίσου) είναι **ασαφής**: δεν συνδέει
@@ -16,12 +16,14 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from dataclasses import dataclass, field
+from itertools import pairwise
 from typing import Any
 
 import numpy as np
 from shapely.geometry import Polygon
 
-from ..symfiliosi.geometria import MITRE, kommatia
+from ..symfiliosi.geometria import MITRE, enosi, kommatia
+from .lekseis import YGRA, YPNOS
 from .perioxes import Domatio
 
 PORTA = "πόρτα"
@@ -29,6 +31,7 @@ ANOIGMA = "άνοιγμα"  # γέφυρα: κενό στον τοίχο χωρ�
 GRAMMI = "γραμμή διαχωρισμού"  # δηλωμένο ανοιχτό πέρασμα (IfcVirtualElement BOUNDARY)
 ANOXI_ISOPALIAS = 0.1  # μέρος του πλάτους· δύο χώροι με τόση ή μικρότερη διαφορά μοιράζονται την πόρτα
 ANOXI_STEREOU = 0.02  # m· γραμμή πάνω στην παρειά μιας ποδιάς πατά στην ποδιά
+ELAX_STEREO = 1e-4  # m²· μικρότερο κομμάτι στερεού είναι στρογγύλευση
 ANOXI_VATHOUS = 0.05  # m· χώροι με τόση διαφορά απόστασης από την πόρτα είναι «το ίδιο κοντά»
 
 
@@ -38,6 +41,8 @@ class ParametroiPerasmaton:
 
     vathos: float = 0.35  # m· πόσο μακριά από την παρειά της πόρτας αρχίζει το πολύ ο χώρος (ένα πάχος τοίχου)
     elax_epikalypsi: float = 0.5  # μέρος του πλάτους της πόρτας που πρέπει να πιάνει ο χώρος (0 … 1)
+    elax_akalypto: float = 1.0  # m²· κομμάτι ακινήτου χωρίς χώρο, από τόσο και πάνω, γράφεται ανέλεγκτο
+    oxi_diadromi: tuple[str, ...] = (*YPNOS, *YGRA)  # «δεν περνάς από μέσα»: ονόματα χώρων (απόφαση έργου, ADR-0008)
     elax_platos: float = 0.60  # m· στενότερο άνοιγμα χωρίς κούφωμα δεν είναι πέρασμα
     logos_saforous: float = 1.5  # μήκος / πάχος περιβλήματος πόρτας· κάτω από αυτό η διεύθυνση είναι ασαφής
     kleisimo: float = 0.04  # m· κλείνει χαραμάδες ανάμεσα σε κάσα και φύλλο της ίδιας πόρτας
@@ -45,8 +50,14 @@ class ParametroiPerasmaton:
     def __post_init__(self) -> None:
         if not 0 < self.elax_epikalypsi <= 1:
             raise ValueError("η ελάχιστη επικάλυψη πόρτας–χώρου είναι μέρος του πλάτους: 0 < τιμή ≤ 1")
-        if self.vathos <= 0 or self.elax_platos <= 0 or self.logos_saforous < 1 or self.kleisimo < 0:
-            raise ValueError("παράμετροι περασμάτων: βάθος και πλάτος > 0, λόγος ≥ 1, κλείσιμο ≥ 0")
+        if (
+            self.vathos <= 0
+            or self.elax_akalypto <= 0
+            or self.elax_platos <= 0
+            or self.logos_saforous < 1
+            or self.kleisimo < 0
+        ):
+            raise ValueError("παράμετροι περασμάτων: βάθος, πλάτος και ακάλυπτο > 0, λόγος ≥ 1, κλείσιμο ≥ 0")
 
 
 PROEPILOGI = ParametroiPerasmaton()
@@ -85,15 +96,44 @@ def _platos(diastimata: list[tuple[float, float]]) -> float:
     return float(synolo)
 
 
+def _orthogonio(p: np.ndarray, u: np.ndarray, n: np.ndarray, a: float, b: float, v0: float, v1: float) -> Polygon:
+    """Ορθογώνιο από `a` ως `b` κατά το u και από `v0` ως `v1` κατά το n, με αρχή το p."""
+    return Polygon([tuple(p + u * x + n * v) for x, v in ((a, v0), (b, v0), (b, v1), (a, v1))])
+
+
+def _skia(lorida: Any, sterea: Any, p: np.ndarray, u: np.ndarray, n: np.ndarray, vathos: float) -> list[Any]:
+    """Ό,τι κρύβει ένα στερεό μέσα στη λωρίδα: από την παρειά του και πέρα δεν περνάς. Χωρισμένο κατά μήκος της πόρτας
+    στις κορυφές του στερεού, ώστε ένα στερεό στην άκρη να μην κλείνει όλο το πλάτος."""
+    mesa = [k for k in kommatia(lorida.intersection(sterea)) if k.area > ELAX_STEREO]
+    simeia = sorted({round(float((np.asarray(x) - p) @ u), 4) for k in mesa for x in k.exterior.coords})
+    ap = []
+    for a, b in pairwise(simeia):
+        if b - a <= 1e-3:
+            continue
+        # λίγο στενότερη φέτα: ένα στερεό που τελειώνει στην κορυφή δεν ανήκει στη διπλανή
+        feta = _orthogonio(p, u, n, a + 1e-4, b - 1e-4, 0.0, vathos)
+        vathi = [
+            float(((np.asarray(k.exterior.coords) - p) @ n).min()) for m in mesa for k in kommatia(feta.intersection(m))
+        ]
+        if vathi:
+            ap.append(_orthogonio(p, u, n, a, b, max(min(vathi), 0.0), vathos))
+    return ap
+
+
 def _plevra(
-    aksonas: tuple[np.ndarray, np.ndarray, float, float], s: float, domatia: list[Domatio], par: ParametroiPerasmaton
+    aksonas: tuple[np.ndarray, np.ndarray, float, float],
+    s: float,
+    domatia: list[Domatio],
+    sterea: Any,
+    par: ParametroiPerasmaton,
 ) -> tuple[Domatio | None, list[Domatio]]:
     """(χώρος, χώροι που τη μοιράζονται χωρίς να φτάνει κανείς) στην πλευρά `s` = ±1 της πόρτας."""
     c, u, L, t = aksonas
     n = np.array([-u[1], u[0]]) * s
-    p, q = c + n * t / 2, c + n * (t / 2 + par.vathos)
-    h = u * L / 2
-    lorida = Polygon([tuple(p - h), tuple(p + h), tuple(q + h), tuple(q - h)])
+    p = c + n * t / 2
+    lorida: Any = _orthogonio(p, u, n, -L / 2, L / 2, 0.0, par.vathos)
+    if sterea is not None:
+        lorida = lorida.difference(enosi(_skia(lorida, sterea, p, u, n, par.vathos)))
     vrethikan: list[tuple[float, float, Domatio]] = []  # (απόσταση, μέρος του πλάτους, χώρος)
     for d in domatia:
         mere = [np.asarray(k.exterior.coords) - c for k in kommatia(lorida.intersection(d.poly)) if k.area > 1e-6]
@@ -113,11 +153,11 @@ def _plevra(
     return None, []
 
 
-def _porta(g: Any, domatia: list[Domatio], par: ParametroiPerasmaton) -> Perasma:
+def _porta(g: Any, domatia: list[Domatio], sterea: Any, par: ParametroiPerasmaton) -> Perasma:
     ax = _aksones(g)
     if not ax or ax[0][2] < par.logos_saforous * ax[0][3]:
         return Perasma(PORTA, asafes=True, konta=[d for d in domatia if d.poly.distance(g) < par.vathos])
-    (a, ma), (b, mb) = (_plevra(ax[0], s, domatia, par) for s in (1.0, -1.0))
+    (a, ma), (b, mb) = (_plevra(ax[0], s, domatia, sterea, par) for s in (1.0, -1.0))
     if ma or mb or (a is not None and a is b):
         konta = {id(d): d for d in (a, b, *ma, *mb) if d is not None}
         return Perasma(PORTA, asafes=True, konta=list(konta.values()))
@@ -136,14 +176,14 @@ def _eleythero(ax: tuple[np.ndarray, np.ndarray, float, float], g: Any, xamila: 
     return max(kalytero, L / 2 - telos)
 
 
-def _anoigma(g: Any, domatia: list[Domatio], xamila: Any, par: ParametroiPerasmaton) -> Perasma | None:
+def _anoigma(g: Any, domatia: list[Domatio], xamila: Any, sterea: Any, par: ParametroiPerasmaton) -> Perasma | None:
     """Η γέφυρα έχει στερεό στα δύο άκρα της, άρα μόνο κάθετα στο άνοιγμα βρίσκονται δύο χώροι: όταν είναι πιο
     κοντή από το πάχος του τοίχου, η σωστή διεύθυνση είναι η δεύτερη."""
     konta: dict[int, Domatio] = {}
     for ax in _aksones(g):
         if _eleythero(ax, g, xamila) < par.elax_platos:
             continue
-        (a, ma), (b, mb) = (_plevra(ax, s, domatia, par) for s in (1.0, -1.0))
+        (a, ma), (b, mb) = (_plevra(ax, s, domatia, sterea, par) for s in (1.0, -1.0))
         if a is not None and b is not None and a is not b:
             return Perasma(ANOIGMA, (a, b))
         if (a is not None or ma) and (b is not None or mb) and (ma or mb):
@@ -176,13 +216,18 @@ def perasmata(
     grammes: Iterable[Any] = (),
     *,
     xamila: Any = None,
+    sterea: Any = None,
     par: ParametroiPerasmaton = PROEPILOGI,
 ) -> list[Perasma]:
     """Τα περάσματα **ενός ορόφου**. `portes`: περιβλήματα κάτοψης των `IfcDoor`· `anoigmata`: γέφυρες των κενών χωρίς
     κούφωμα (`perioxes.gefyres`)· `grammes`: γραμμές διαχωρισμού με `.geom` και `.domatia`· `xamila`: στερεά
-    κοντά στο δάπεδο: άνοιγμα με ποδιά δεν είναι πέρασμα."""
-    ap = [_porta(q, domatia, par) for g in portes for q in _kommatia_portas(g, par)]
-    ap += [p for g in anoigmata for p in [_anoigma(g, domatia, xamila, par)] if p is not None]
+    κοντά στο δάπεδο: άνοιγμα με ποδιά δεν είναι πέρασμα· `sterea`: τοίχοι, κολόνες και κουφώματα στην τομή:
+    πόρτα με στερεό πίσω της δεν είναι πέρασμα."""
+    portes = list(portes)
+    if sterea is not None and portes:  # οι ίδιες οι πόρτες (και διπλή πόρτα στο ίδιο άνοιγμα) δεν εμποδίζουν
+        sterea = sterea.difference(enosi(portes).buffer(ANOXI_STEREOU))
+    ap = [_porta(q, domatia, sterea, par) for g in portes for q in _kommatia_portas(g, par)]
+    ap += [p for g in anoigmata for p in [_anoigma(g, domatia, xamila, sterea, par)] if p is not None]
     ids = {id(d) for d in domatia}
     for gr in grammes:
         ds = [d for d in gr.domatia if id(d) in ids]

@@ -2,22 +2,29 @@
 
 from __future__ import annotations
 
+import random
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
 import pytest
 from ezdxf.filemanagement import new as neo_dxf
-from shapely.geometry import LineString, box
+from shapely.geometry import LineString, Point, box
 
 from pagonis_bim.cli import main
-from pagonis_bim.domatia import ARXEIO_MD, ektelese
+from pagonis_bim.domatia import ARXEIO_MD, ektelese, exetase_prosvasi, vres_domatia
 from pagonis_bim.domatia import perioxes as pe
 from pagonis_bim.domatia import prosvasi as pr
+from pagonis_bim.domatia.anagnosi import Akinito, DedomenaIfc, Orofos
+from pagonis_bim.domatia.lekseis import EXOTERIKOS, FREATIO, KOINOXRISTOS, exei_rolo
 from pagonis_bim.domatia.onomata import PIGI_PROTASI, protasi, syndese
 from pagonis_bim.domatia.perasmata import ParametroiPerasmaton
+from pagonis_bim.symfiliosi.geometria import enosi
 from test_domatia import _xoros
 from test_symfiliosi import Mont, _perimetros
+
+# για τεστ που ελέγχουν κάτι άλλο: στο `_diamerisma` το μόνο λουτρό φτάνεται μέσα από το υπνοδωμάτιο (ΠΡΟΣΟΧΗ)
+XORIS_KANONA = ParametroiPerasmaton(oxi_diadromi=())
 
 
 def _d(x0: float, x1: float, onoma: str, akinito: str | None = "Α1", y0: float = 0.0, y1: float = 4.0) -> pe.Domatio:
@@ -72,12 +79,12 @@ def test_domatio_xoris_porta_einai_sygkrousi() -> None:
 
 
 def test_me_porta_katharo() -> None:
-    assert _ev(_diamerisma(), {"01": [_porta(3.1), _porta(5.1), _porta(9.1)]}) == []
+    assert _ev(_diamerisma(), {"01": [_porta(3.1), _porta(5.1), _porta(9.1)]}, par=XORIS_KANONA) == []
 
 
 def test_anoixto_perasma_metraei_san_prosvasi() -> None:
     ds = _diamerisma()
-    assert _ev(ds, {"01": [_porta(3.1), _porta(5.1)]}, [_Grammi("01", [ds[2], ds[3]])]) == []
+    assert _ev(ds, {"01": [_porta(3.1), _porta(5.1)]}, [_Grammi("01", [ds[2], ds[3]])], par=XORIS_KANONA) == []
 
 
 def test_den_ftanetai_apo_tin_eisodo() -> None:
@@ -101,7 +108,7 @@ def test_ypnodomatio_sto_saloni_me_diadromo_einai_prosoxi() -> None:
 
 def test_freatio_kai_koinoxrista_den_elegxontai() -> None:
     ds = [*_diamerisma(), _d(11.2, 12.0, "ΦΡΕΑΤΙΟ"), _d(20.0, 22.0, "ΔΙΑΔΡΟΜΟΣ", None)]
-    assert _ev(ds, {"01": [_porta(3.1), _porta(5.1), _porta(9.1)]}) == []
+    assert _ev(ds, {"01": [_porta(3.1), _porta(5.1), _porta(9.1)]}, par=XORIS_KANONA) == []
 
 
 # ------------------------------------------------------------------ 1. είσοδος = μόνο προς κοινόχρηστο
@@ -209,7 +216,7 @@ def test_asafis_porta_den_ginetai_oute_katharo_oute_sygkrousi() -> None:
 
 def test_syntheto_koufoma_me_polles_portes() -> None:
     """Ένα IfcDoor με όλες τις πόρτες του ορόφου: κάθε κομμάτι είναι χωριστή πόρτα."""
-    assert _ev(_diamerisma(), {"01": [_porta(3.1).union(_porta(5.1)).union(_porta(9.1))]}) == []
+    assert _ev(_diamerisma(), {"01": [_porta(3.1).union(_porta(5.1)).union(_porta(9.1))]}, par=XORIS_KANONA) == []
 
 
 # ------------------------------------------------------------------ 3. ό,τι δεν ελέγχθηκε γράφεται
@@ -247,7 +254,7 @@ def test_mezoneta_einai_rito_eyrima() -> None:
 def test_ola_ftanontai_mono_otan_elegxthikan_ola() -> None:
     ds = _diamerisma()
     portes = {"01": [_porta(3.1), _porta(5.1), _porta(9.1)]}
-    assert _ev(ds, portes) == [] and "Όλα φτάνονται" in _titlos(ds, portes)
+    assert _ev(ds, portes, par=XORIS_KANONA) == [] and "Όλα φτάνονται" in _titlos(ds, portes)
     k = _titlos(ds, portes, ("όροφος 02: χωρίς κάτοψη",))
     assert "Όλα φτάνονται" not in k and "όροφος 02" in k
     assert "Όλα φτάνονται" not in _titlos(ds[:1], {})  # κανένα ακίνητο
@@ -266,7 +273,7 @@ def test_amfivoli_eisodos_den_kryvetai_piso_apo_sosti() -> None:
 def test_protinomeno_freatio_den_exaireitai() -> None:
     portes = {"01": [_porta(3.1), _porta(5.1), _porta(9.1)]}
     ds = [*_diamerisma(), _protasi(11.2, 11.6, "Φρεάτιο")]
-    assert [(e.onoma, e.vathmos) for e in _ev(ds, portes)] == [("Φρεάτιο", pr.XORIS_ELEGXO)]
+    assert [(e.onoma, e.vathmos) for e in _ev(ds, portes, par=XORIS_KANONA)] == [("Φρεάτιο", pr.XORIS_ELEGXO)]
     assert "Όλα φτάνονται" not in _titlos(ds, portes)
     # με ετικέτα σχεδίου εξαιρείται· με δεύτερη ετικέτα («ΛΟΥΤΡΟ») όχι
     assert "Όλα φτάνονται" in _titlos([*_diamerisma(), _d(11.2, 11.6, "ΦΡΕΑΤΙΟ")], portes)
@@ -279,14 +286,14 @@ def test_xoros_ektos_akinitou_den_xanetai() -> None:
     portes = {"01": [_porta(3.1), _porta(5.1), _porta(9.1)]}
     for onoma in ("ΣΑΛΟΝΙ", "ΚΟΥΖΙΝΑ", "ΑΠΟΘΗΚΗ", "ΥΠΝΟΔΩΜΑΤΙΟ", "ΚΟΙΝΟΧΡΗΣΤΟ WC"):
         ds = [*_diamerisma(), _d(20.0, 23.0, onoma, None)]
-        assert [(e.onoma, e.vathmos) for e in _ev(ds, portes)] == [(onoma, pr.XORIS_ELEGXO)]
+        assert [(e.onoma, e.vathmos) for e in _ev(ds, portes, par=XORIS_KANONA)] == [(onoma, pr.XORIS_ELEGXO)]
         assert "Όλα φτάνονται" not in _titlos(ds, portes)
 
 
 def test_akinito_mono_me_protinomeno_freatio_den_xanetai() -> None:
     portes = {"01": [_porta(3.1), _porta(5.1), _porta(9.1)]}
     ds = [*_diamerisma(), _protasi(20.0, 20.4, "Φρεάτιο", "Α2")]
-    assert [(e.akinito, e.vathmos) for e in _ev(ds, portes)] == [("Α2", pr.XORIS_ELEGXO)]
+    assert [(e.akinito, e.vathmos) for e in _ev(ds, portes, par=XORIS_KANONA)] == [("Α2", pr.XORIS_ELEGXO)]
     assert "Όλα φτάνονται" not in _titlos(ds, portes)
 
 
@@ -361,7 +368,7 @@ def test_anoigma_xoris_koufoma_einai_perasma_me_simeiosi() -> None:
     ds = _diamerisma()
     portes = {"01": [_porta(3.1), _porta(5.1)]}
     # δύο γέφυρες για το ίδιο άνοιγμα (μία από κάθε άκρο τοίχου) → μία σημείωση
-    ev = _ev(ds, portes, anoigmata={"01": [_porta(9.1), _porta(9.1)]})
+    ev = _ev(ds, portes, anoigmata={"01": [_porta(9.1), _porta(9.1)]}, par=XORIS_KANONA)
     assert [(e.vathmos, e.onoma) for e in ev] == [(pr.SIMEIOSI, "ΥΠΝΟΔΩΜΑΤΙΟ")]
     assert "άνοιγμα χωρίς πόρτα στο μοντέλο" in ev[0].aitia and "ΛΟΥΤΡΟ" in ev[0].aitia
     assert "Όλα φτάνονται" in _titlos(ds, portes, anoigmata={"01": [_porta(9.1)]})
@@ -409,7 +416,7 @@ def _ifc_dxf(
 ) -> tuple[Path, Path]:
     """Κλιμακοστάσιο | διάδρομος | υπνοδωμάτιο | λουτρό, σε έναν όροφο· τοίχοι παντού εκτός από τις πόρτες και
     τα `kena` (ανοίγματα χωρίς κούφωμα). `akinito_02`: και ένα ακίνητο σε όροφο χωρίς κάτοψη."""
-    m = Mont([("01", 3.0), ("02", 6.0)])
+    m = Mont([("01", 3.0), ("02", 6.0)] if akinito_02 else [("01", 3.0)])
     toixoi = [*_perimetros(0, 0, 12, 4)]
     for x in (3.0, 5.0, 9.0):
         anoigma = [p for p in [*portes, *kena] if p[0] < x + 0.1 < p[2]]
@@ -459,7 +466,9 @@ def test_ektelese_apo_ifcdoor_os_tin_anafora(tmp_path: Path) -> None:
     grammes = [g for g in enotites["xoris"].splitlines() if pr.SYGKROUSI in g and g.startswith("| 01")]
     assert len(grammes) == 1 and "ΛΟΥΤΡΟ" in grammes[0]
     assert "Όλα φτάνονται" not in enotites["xoris"]
-    assert "Όλα φτάνονται" in enotites["me"] and "| 01" not in enotites["me"]
+    # το μόνο λουτρό φτάνεται μέσα από το υπνοδωμάτιο
+    assert "Όλα φτάνονται, με 1 προσοχή:" in enotites["me"]
+    assert [g.split(" | ")[4] for g in enotites["me"].splitlines() if g.startswith("| 01")] == [pr.PROSOXI]
     assert "Όλα φτάνονται" in enotites["keno"] and enotites["keno"].count("άνοιγμα χωρίς πόρτα στο μοντέλο") == 1
     assert "Όλα φτάνονται" not in enotites["podia"] and "| ΛΟΥΤΡΟ | ΣΥΓΚΡΟΥΣΗ |" in enotites["podia"]
     assert "Όλα φτάνονται" not in enotites["allos_orofos"] and "ακίνητο Α2, όροφος 02" in enotites["allos_orofos"]
@@ -470,5 +479,218 @@ def test_entoli_grafei_kai_ta_anelegkta(tmp_path: Path, capsys: pytest.CaptureFi
     ifc, dxf = _ifc_dxf(tmp_path, portes, [], True, False)
     assert main(["domatia", str(ifc), str(dxf), str(tmp_path / "out"), "--nimata", "1"]) == 0
     s = capsys.readouterr().out
-    assert "φτάνεται 3" in s and "εξαιρείται 1" in s and "Εκτός ελέγχου: 1" in s
+    assert "φτάνεται 3" in s and "εξαιρείται 1" in s and "Εκτός ελέγχου: 2" in s
+    assert "εκτός ελέγχου: όροφος 02: παραλείφθηκε, χωρίς κάτοψη DXF" in s
     assert "εκτός ελέγχου: ακίνητο Α2, όροφος 02" in s
+
+
+# ------------------------------------------------------------------ 8. όλη η ετικέτα, στερεό πίσω, διαδρομή
+
+
+def test_rolos_mono_apo_oli_tin_etiketa() -> None:
+    nai = {
+        FREATIO: ("ΦΡΕΑΤΙΟ", "Φρεάτιο αερισμού", "ΦΡΕΑΤΙΟ ΑΝΕΛΚΥΣΤΗΡΑ 2"),
+        KOINOXRISTOS: ("ΚΛΙΜΑΚΟΣΤΑΣΙΟ", "Κοινόχρηστος διάδρομος Α", "ΕΙΣΟΔΟΣ ΚΤΙΡΙΟΥ", "ΚΛΙΜΑΚΟΣΤΑΣΙΟ ΤΑΡΑΤΣΑΣ"),
+        EXOTERIKOS: ("ΕΞΩΣΤΗΣ", "Στεγασμένη βεράντα", "ΤΑΡΑΤΣΑ", "ΔΩΜΑ"),
+    }
+    for rolos, keimena in nai.items():
+        assert all(exei_rolo(k, rolos) for k in keimena)
+    oxi = {
+        FREATIO: ("ΛΟΥΤΡΟ ΦΡΕΑΤΙΟ", "ΛΟΥΤΡΟ (ΦΡΕΑΤΙΟ)", "ΑΠΟΘΗΚΗ ΦΡΕΑΤΙΟΥ", "W.C. ΦΡΕΑΤΙΟ", "W/C ΦΡΕΑΤΙΟ", ""),
+        KOINOXRISTOS: (
+            "ΣΑΛΟΝΙ ΕΙΣΟΔΟΣ",
+            "ΤΟΥΑΛΕΤΑ ΕΙΣΟΔΟΥ",
+            "ΚΟΙΝΟΧΡΗΣΤΟ WC",
+            "ΚΟΙΝΟΧΡΗΣΤΗ ΤΑΡΑΤΣΑ",
+            "ΛΕΒΗΤΟΣΤΑΣΙΟ ΕΙΣΟΔΟΥ",
+        ),
+        EXOTERIKOS: ("ΥΠΝΟΔΩΜΑΤΙΟ ΜΕ ΕΞΩΣΤΗ", "ΛΟΥΤΡΟ ΜΠΑΛΚΟΝΙΟΥ", "ΣΑΛΟΝΙ - ΒΕΡΑΝΤΑ", "ΔΩΜΑΤΙΟ"),
+    }
+    for rolos, keimena in oxi.items():
+        assert not any(exei_rolo(k, rolos) for k in keimena)
+
+
+def test_mikti_etiketa_elegxetai_kanonika() -> None:
+    portes = {"01": [_porta(3.1), _porta(5.1), _porta(9.1)]}
+    for onoma in ("ΛΟΥΤΡΟ ΦΡΕΑΤΙΟ", "ΛΟΥΤΡΟ (ΦΡΕΑΤΙΟ)", "ΑΠΟΘΗΚΗ ΦΡΕΑΤΙΟΥ"):
+        ds = [*_diamerisma(), _d(11.2, 14.0, onoma)]
+        assert _katastaseis(ds, portes)[-1] == pr.DEN_FTANETAI and "Όλα φτάνονται" not in _titlos(ds, portes)
+    for onoma in ("ΣΑΛΟΝΙ ΕΙΣΟΔΟΣ", "ΥΠΝΟΔΩΜΑΤΙΟ ΜΕ ΕΞΩΣΤΗ", "ΤΟΥΑΛΕΤΑ ΕΙΣΟΔΟΥ"):
+        ds = _diamerisma()
+        ds[0].etiketes = [onoma]  # στη θέση του κλιμακοστασίου: δεν είναι είσοδος
+        assert set(_katastaseis(ds, portes)) == {pr.ANELEGKTOS}
+
+
+def test_diadromi_mesa_apo_mikto_exosti_einai_amfivoli() -> None:
+    ds = _diamerisma()
+    ds[2].etiketes = ["ΣΑΛΟΝΙ - ΒΕΡΑΝΤΑ"]
+    portes = {"01": [_porta(3.1), _porta(5.1), _porta(9.1)]}
+    assert _katastaseis(ds, portes) == [pr.EXAIREITAI, pr.FTANETAI, pr.FTANETAI, pr.ANELEGKTOS]
+
+
+def test_akinito_mono_me_freatio_den_elegxthike() -> None:
+    portes = {"01": [_porta(3.1), _porta(5.1), _porta(9.1)]}
+    ds = [*_diamerisma(), _d(20.0, 21.0, "ΦΡΕΑΤΙΟ", "Α2")]
+    assert _katastaseis(ds, portes)[-1] == pr.ANELEGKTOS and "Όλα φτάνονται" not in _titlos(ds, portes)
+
+
+def test_porta_me_stereo_piso_tis_den_einai_perasma() -> None:
+    ds = _diamerisma()
+    portes = {"01": [_porta(3.1), _porta(5.1), box(9.0, 1.5, 9.1, 2.4)]}
+    assert _ev(ds, portes, par=XORIS_KANONA) == []
+    toixos = box(9.12, 0, 9.2, 4)
+    assert [(e.onoma, e.vathmos) for e in _ev(ds, portes, sterea={"01": toixos}, par=XORIS_KANONA)] == [
+        ("ΛΟΥΤΡΟ", pr.SYGKROUSI)
+    ]
+    # στερεό μόνο στην άκρη του πλάτους (παραστάδα) δεν εμποδίζει
+    parastada = box(9.1, 0, 9.2, 1.6)
+    assert _ev(ds, portes, sterea={"01": parastada}, par=XORIS_KANONA) == []
+
+
+def test_diadromi_mesa_apo_domatio_einai_prosoxi() -> None:
+    """Κανόνας έργου: δωμάτιο μόνο μέσα από άλλο δωμάτιο = ΠΡΟΣΟΧΗ, όχι σύγκρουση· ο τίτλος λέει πόσες."""
+    ds = _diamerisma()
+    ds[3].etiketes = ["ΓΡΑΦΕΙΟ"]
+    portes = {"01": [_porta(3.1), _porta(5.1), _porta(9.1)]}
+    ev = _ev(ds, portes)
+    assert [(e.onoma, e.vathmos) for e in ev] == [("ΓΡΑΦΕΙΟ", pr.PROSOXI)]
+    assert "ΔΙΑΔΡΟΜΟΣ → ΥΠΝΟΔΩΜΑΤΙΟ → ΓΡΑΦΕΙΟ" in ev[0].aitia
+    assert "Όλα φτάνονται, με 1 προσοχή:" in _titlos(ds, portes)
+    # οι κατηγορίες «δεν περνάς από μέσα» είναι παράμετρος
+    assert _ev(ds, portes, par=ParametroiPerasmaton(oxi_diadromi=("ΛΟΥΤΡΟ",))) == []
+    # ενιαίος χώρος «ΣΑΛΟΝΙ / ΔΩΜΑΤΙΟ» είναι χώρος διημέρευσης
+    ds[2].etiketes = ["ΣΑΛΟΝΙ", "ΔΩΜΑΤΙΟ"]
+    assert not any("μόνη διαδρομή" in e.aitia for e in _ev(ds, portes))
+
+
+def test_exostis_kai_freatio_apo_ypnodomatio_den_einai_prosoxi() -> None:
+    portes = {"01": [_porta(3.1), _porta(5.1), _porta(9.1)]}
+    for onoma in ("ΕΞΩΣΤΗΣ", "ΦΡΕΑΤΙΟ"):
+        ds = _diamerisma()
+        ds[3].etiketes = [onoma]
+        assert _ev(ds, portes) == [], onoma
+
+
+def test_en_suite_mono_me_allo_kanoniko_loutro() -> None:
+    portes = {"01": [_porta(3.1), _porta(5.1), _porta(9.1)]}
+    ds = _diamerisma()  # το μόνο λουτρό του ακινήτου, μέσα από το υπνοδωμάτιο
+    assert [(e.onoma, e.vathmos) for e in _ev(ds, portes)] == [("ΛΟΥΤΡΟ", pr.PROSOXI)]
+    ds.append(_d(3.2, 5.0, "ΜΠΑΝΙΟ", y0=4.2, y1=7.0))
+    portes["01"].append(box(3.6, 4.0, 4.5, 4.2))
+    assert _ev(ds, portes) == [] and "Όλα φτάνονται:" in _titlos(ds, portes)
+
+
+# ------------------------------------------------------------------ 9. καμία γνωστή έλλειψη δεν χάνεται
+
+ELLEIPSEIS = (
+    "porta",  # τοίχος στη θέση της πόρτας
+    "stereo",  # πόρτα με συμπαγή τοίχο πίσω της
+    "mikti",  # δωμάτιο χωρίς πόρτα με ετικέτα «… ΦΡΕΑΤΙΟ»
+    "etiketa",  # δωμάτιο με πόρτα, χωρίς ετικέτα
+    "etiketa_xoris_porta",
+    "etiketa_klimakostasiou",
+    "orofos_ifc",  # όροφος του IFC χωρίς κάτοψη
+    "orofos_dxf",  # κάτοψη χωρίς όροφο στο IFC
+    "orofos_xoris_toixous",
+    "akalypto",  # το ακίνητο συνεχίζει εκεί που το μοντέλο δεν έχει τοίχους
+    "akinito_idios_kodikos",
+    "etiketa_ektos",
+    "anoigma",  # κενό στον τοίχο αντί για πόρτα
+)
+
+
+def _katopsi(r: random.Random, elleipseis: set[str]) -> tuple[DedomenaIfc, dict[int, Any], list[tuple[str, Any]]]:
+    """Κλιμακοστάσιο αριστερά, διάδρομος κάτω, δωμάτια στη σειρά πάνω του. Επιστρέφει και, για κάθε έλλειψη, ό,τι
+    πρέπει να φανεί: κείμενο ή σημείο μέσα στο δωμάτιο που αφορά."""
+    onomata = ["ΣΑΛΟΝΙ", "ΛΟΥΤΡΟ", "ΥΠΝΟΔΩΜΑΤΙΟ", "ΚΟΥΖΙΝΑ", "ΓΡΑΦΕΙΟ", "ΑΠΟΘΗΚΗ", "ΜΠΑΝΙΟ", "ΥΠΝΟΔΩΜΑΤΙΟ 2"]
+    r.shuffle(onomata)
+    onomata = onomata[: r.randint(6, 8)]
+    sta_domatia = [e for e in ELLEIPSEIS if e in elleipseis and e in _STA_DOMATIA]
+    theseis = dict(zip(r.sample(range(len(onomata)), len(sta_domatia)), sta_domatia, strict=True))
+    et: list[tuple[str, float, float]] = []
+    prepei: list[tuple[str, Any]] = []
+    x, toixoi, portes = 3.0, [], []
+    for i, onoma in enumerate(onomata):
+        platos, e = round(r.uniform(2.2, 4.0), 2), theseis.get(i)
+        x0, x1 = x + 0.2, x + 0.2 + platos
+        p0 = round(r.uniform(x0 + 0.3, x1 - 1.2), 2)
+        kentro = ((x0 + x1) / 2, 3.2)
+        toixoi.append(box(x, 1.6, x0, 4.8))
+        if e in ("porta", "mikti", "etiketa_xoris_porta"):
+            toixoi.append(box(x, 1.4, x1, 1.6))
+        else:
+            toixoi += [box(x, 1.4, p0, 1.6), box(p0 + 0.9, 1.4, x1, 1.6)]
+            if e != "anoigma":
+                portes.append(box(p0, 1.45, p0 + 0.9, 1.55))
+            if e == "stereo":
+                toixoi.append(box(x0, 1.6, x1, 1.75))
+        if e == "mikti":
+            onoma = f"{onoma} ΦΡΕΑΤΙΟ"
+        if e in ("etiketa", "etiketa_xoris_porta"):
+            prepei.append((e, kentro))
+        else:
+            et.append((onoma, *kentro))
+            if e is not None:
+                prepei.append((e, kentro))
+        x = x1
+    telos = x + 0.2
+    toixoi += [box(0, 0, telos, 0.2), box(0, 4.8, telos, 5.0), box(0, 0, 0.2, 5.0), box(x, 0, telos, 5.0)]
+    toixoi += [box(3.0, 0.2, 3.2, 0.4), box(3.0, 1.3, 3.2, 4.8)]
+    portes.append(box(3.05, 0.4, 3.15, 1.3))
+    et.append(("ΔΙΑΔΡΟΜΟΣ", telos / 2, 0.8))
+    if "etiketa_klimakostasiou" in elleipseis:
+        prepei.append(("etiketa_klimakostasiou", (1.5, 2.5)))
+    else:
+        et.append(("ΚΛΙΜΑΚΟΣΤΑΣΙΟ", 1.5, 2.5))
+    akinita = [Akinito("Α1", None, "01", box(3.1, 0, telos, 5.0))]
+    if "akalypto" in elleipseis:
+        akinita = [Akinito("Α1", None, "01", box(3.1, 0, telos + r.uniform(1.0, 5.0), 5.0))]
+        prepei.append(("akalypto", "χωρίς χώρο"))
+    if "akinito_idios_kodikos" in elleipseis:
+        akinita.append(Akinito("Α1", None, "01", box(telos + 10, 0, telos + 14, 5.0)))
+        prepei.append(("akinito_idios_kodikos", "χωρίς χώρο"))
+    if "etiketa_ektos" in elleipseis:
+        et.append(("ΝΤΟΥΣ", telos + 30, 2.0))
+        prepei.append(("etiketa_ektos", "«ΝΤΟΥΣ»"))
+    sterea = {"01": enosi([*toixoi, *portes])}
+    orofoi, kat = [Orofos("01", 3.0)], {1: et}
+    if "orofos_ifc" in elleipseis:
+        orofoi.append(Orofos("02", 6.0))
+        sterea["02"] = box(0, 0, 5, 0.2)
+        prepei.append(("orofos_ifc", "όροφος 02: παραλείφθηκε"))
+    if "orofos_dxf" in elleipseis:
+        kat[3] = [("ΛΟΥΤΡΟ", 1.0, 1.0)]
+        prepei.append(("orofos_dxf", "κάτοψη DXF ορόφου 03"))
+    if "orofos_xoris_toixous" in elleipseis:
+        orofoi.append(Orofos("04", 9.0))
+        kat[4] = [("ΛΟΥΤΡΟ", 1.0, 1.0)]
+        prepei.append(("orofos_xoris_toixous", "όροφος 04: παραλείφθηκε"))
+    return DedomenaIfc(1.0, orofoi, sterea, akinita, [], [], {"01": toixoi}, {"01": portes}), kat, prepei
+
+
+_STA_DOMATIA = ("porta", "stereo", "mikti", "etiketa", "etiketa_xoris_porta", "anoigma")
+_MONO_SIMEIOSI = {"etiketa", "anoigma"}  # φαίνονται, αλλά ο χώρος φτάνεται: δεν κόβουν τον τίτλο
+
+
+def test_kamia_gnosti_elleipsi_den_xanetai() -> None:
+    """Πολλές συνθετικές κατόψεις με γνωστές ελλείψεις: καθεμία φαίνεται στα ευρήματα ή στα ανέλεγκτα, και ο τίτλος
+    «Όλα φτάνονται» βγαίνει μόνο όταν καμία δεν εμποδίζει τον έλεγχο."""
+    r = random.Random(541)
+    senaria: list[set[str]] = [set(), set(), set()]
+    senaria += [{e} for e in ELLEIPSEIS for _ in range(3)]
+    senaria += [set(r.sample(ELLEIPSEIS, r.randint(2, 5))) for _ in range(40)]
+    for n, elleipseis in enumerate(senaria):
+        dedomena, kat, prepei = _katopsi(r, elleipseis)
+        assert {e for e, _ in prepei} == elleipseis
+        ev = vres_domatia(dedomena, kat)
+        ap, synopsi = exetase_prosvasi(ev, dedomena, kat)
+        grammes = [" | ".join(e.grammi().values()) for e in ap.eyrimata] + synopsi["anelegkta"]
+        for e, ti in prepei:
+            if isinstance(ti, str):
+                assert any(ti in g for g in grammes), (n, elleipseis, e, grammes)
+                continue
+            d = next(d for d in ev.domatia if d.poly.covers(Point(ti)))
+            lekseis = (d.arithmos, f"«{d.onoma}»") if e == "anoigma" else (d.arithmos,)
+            assert any(x in g for g in grammes for x in lekseis), (n, elleipseis, e, d.onoma, grammes)
+        titlos = "Όλα φτάνονται" in "\n".join(pr.keimeno_synopsis(synopsi))
+        assert titlos == (elleipseis <= _MONO_SIMEIOSI), (n, elleipseis, grammes)

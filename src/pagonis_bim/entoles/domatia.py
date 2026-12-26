@@ -49,6 +49,17 @@ def parser(sub: Any) -> argparse.ArgumentParser:
         default=PROEPILOGI.elax_platos,
         help="ελάχιστο πλάτος (m) ανοίγματος χωρίς κούφωμα για να είναι πέρασμα (προεπιλογή: %(default)s· χωρίς πηγή)",
     )
+    p.add_argument(
+        "--akalypto",
+        type=float,
+        default=PROEPILOGI.elax_akalypto,
+        help="m²: κομμάτι ακινήτου χωρίς χώρο, από τόσο και πάνω, γράφεται ανέλεγκτο (προεπιλογή: %(default)s)",
+    )
+    p.add_argument(
+        "--oxi-diadromi",
+        default=",".join(PROEPILOGI.oxi_diadromi),
+        help="ονόματα χώρων, με κόμμα, από όπου δεν περνάς για άλλον χώρο· αλλιώς ΠΡΟΣΟΧΗ (προεπιλογή: %(default)s)",
+    )
     p.add_argument("--force", action="store_true", help="αντικατάσταση υπαρχόντων αρχείων εξόδου (ποτέ της εισόδου)")
     return p
 
@@ -81,7 +92,13 @@ def trexe(a: argparse.Namespace) -> int:
         if not dxf.is_dir():
             raise ValueError(f"δεν βρέθηκε ο φάκελος των κατόψεων: {dxf}")
         elegxos_exodou(ifc, fakelos)
-        par = ParametroiPerasmaton(a.porta_vathos, a.porta_epikalypsi, a.anoigma_platos)
+        par = ParametroiPerasmaton(
+            vathos=a.porta_vathos,
+            elax_epikalypsi=a.porta_epikalypsi,
+            elax_platos=a.anoigma_platos,
+            elax_akalypto=a.akalypto,
+            oxi_diadromi=tuple(x.strip() for x in a.oxi_diadromi.split(",") if x.strip()),
+        )
         ap = ektelese(ifc, dxf, fakelos, nimata=a.nimata, force=a.force, par=par)
     except (OSError, ValueError, RuntimeError, ifcopenshell.Error) as e:
         print(f"✗ {e}", file=sys.stderr)

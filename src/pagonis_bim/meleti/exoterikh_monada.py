@@ -166,14 +166,18 @@ def _vgazei(a: LineString, q: Polygon, ktirio: BaseGeometry) -> bool:
     return apostasi <= float(a.length) and float(LineString([m, n]).intersection(ktirio).length) <= apostasi / 2
 
 
-def _akmes(ktirio: BaseGeometry, di: Diastaseis) -> Iterator[Akmi]:
-    """Οι ευθείες πλευρές (παράλληλες στους άξονες της σελίδας) που χωρούν τη μονάδα, με το κάθετο προς τα έξω."""
+def _akmes(ktirio: BaseGeometry, di: Diastaseis, elaxisto: float | None = None) -> Iterator[Akmi]:
+    """Οι ευθείες πλευρές (παράλληλες στους άξονες της σελίδας) που χωρούν τη μονάδα, με το κάθετο προς τα έξω.
+
+    ``elaxisto``: κατώτατο μήκος πλευράς· προεπιλογή το μήκος της μονάδας (``di.mhkos``).
+    """
+    katofli = di.mhkos if elaxisto is None else elaxisto
     for q in _polygona(ktirio):
         for dakt in (q.exterior, *q.interiors):
             c = list(dakt.coords)
             for a, b in pairwise(c):
                 dx, dz = b[0] - a[0], b[1] - a[1]
-                if max(abs(dx), abs(dz)) < di.mhkos or min(abs(dx), abs(dz)) > 0.5 * di.ek:
+                if max(abs(dx), abs(dz)) < katofli or min(abs(dx), abs(dz)) > 0.5 * di.ek:
                     continue
                 n = (0.0, 1.0) if abs(dx) > abs(dz) else (1.0, 0.0)
                 m = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
@@ -196,10 +200,40 @@ def _kleinei(eleythera: BaseGeometry, monada: BaseGeometry, di: Diastaseis) -> b
     return any(sum(m.intersects(q) for m in meta) != 1 for q in _polygona(eleythera.buffer(-misi)))
 
 
+def _megalyteri_grammi(g: BaseGeometry) -> float:
+    """Το μήκος του πιο μακριού συνεχόμενου κομματιού ευθείας μέσα στο ``g`` (όχι το άθροισμα ασύνδετων κομματιών)."""
+    if g.is_empty:
+        return 0.0
+    if isinstance(g, LineString):
+        return float(g.length)
+    return max((float(m.length) for m in getattr(g, "geoms", []) if isinstance(m, LineString)), default=0.0)
+
+
+def _megistos_toixos(ktirio: BaseGeometry, domatia: BaseGeometry, exwsths: Polygon, di: Diastaseis) -> float | None:
+    """Το πιο μακρύ συνεχόμενο μήκος τοίχου πάνω στον εξώστη με δωμάτιο του ακινήτου πίσω του σε όλο του το μήκος,
+    χωρίς το κατώτατο όριο μήκους της μονάδας (``_akmes`` με ``elaxisto=0``). Κάθε πλευρά κρίνεται με την πραγματική
+    τομή «πάνω στον εξώστη» ∩ «δωμάτιο πίσω»· κρατιέται το πιο μακρύ συνεχόμενο κομμάτι, όχι το άθροισμα ασύνδετων.
+    Ο εξώστης μετρά με τα ακριβή του άκρα, γιατί δεν συνεχίζει μετά από αυτά.
+    ``None`` όταν κανένας τοίχος δεν βλέπει τον εξώστη με δωμάτιο πίσω (κοινό μήκος κάτω από ``di.ek``), ή όταν
+    βρέθηκε αρκετό μήκος (οπότε ο λόγος ``LOGOS_TOIXOS`` δεν θα έπρεπε να ισχύει και το μήνυμα μένει χωρίς αριθμό)."""
+    megisto = 0.0
+    for a, b, n in _akmes(ktirio, di, elaxisto=0.0):
+        pros = box(*_lorida(a, b, n, di.piso, di.piso + di.vathos)).intersection(exwsths)
+        if pros.is_empty:
+            continue
+        piso = box(*_lorida(a, b, n, -di.paxos_toixou, 0.0)).intersection(domatia)
+        if piso.is_empty:
+            continue
+        koino = LineString([a, b]).intersection(_skia(pros, n, di, platos=0.0)).intersection(_skia(piso, n, di))
+        megisto = max(megisto, _megalyteri_grammi(koino))
+    return megisto if di.ek <= megisto < di.mhkos else None
+
+
 def vres_thesi(
     d: Mapping[str, Any], balc: Sequence[float], eswterikes: Sequence[Orth], di: Diastaseis
-) -> tuple[Thesi | None, str]:
-    """Η καλύτερη θέση και κενός λόγος, ή ``None`` και ο λόγος που δεν βρέθηκε."""
+) -> tuple[Thesi | None, str, float | None]:
+    """Η καλύτερη θέση και κενός λόγος, ή ``None`` και ο λόγος που δεν βρέθηκε. Το τρίτο στοιχείο είναι το
+    μεγαλύτερο διαθέσιμο μήκος τοίχου όταν ο λόγος είναι ``LOGOS_TOIXOS``, αλλιώς ``None``."""
     domatia = unary_union([Polygon(r["p"]).buffer(0) for r in d.get("rooms") or [] if len(r.get("p") or []) >= 3])
     ktirio = _ktirio(d, domatia, di)
     anoigmata = _anoigmata(d)
@@ -253,14 +287,20 @@ def vres_thesi(
             if kalyteri is None or seira < kalyteri[0]:
                 kalyteri = (seira, Thesi(monada, zwnh, grammes))
     if kalyteri is not None:
-        return kalyteri[1], ""
-    return None, LOGOI[vathmos]
+        return kalyteri[1], "", None
+    logos = LOGOI[vathmos]
+    megistos = _megistos_toixos(ktirio, domatia, exwsths, di) if logos == LOGOS_TOIXOS else None
+    return None, logos, megistos
 
 
-def _skia(piso: BaseGeometry, n: tuple[float, float], di: Diastaseis) -> BaseGeometry:
-    """Το κομμάτι δωματίου πίσω από τον τοίχο, προβεβλημένο ως την όψη· κλείνει τα πάχη των εσωτερικών τοίχων."""
+def _skia(piso: BaseGeometry, n: tuple[float, float], di: Diastaseis, platos: float | None = None) -> BaseGeometry:
+    """Το κομμάτι δωματίου πίσω από τον τοίχο, προβεβλημένο ως την όψη· κλείνει τα πάχη των εσωτερικών τοίχων.
+
+    ``platos``: πόσο φαρδαίνει κάθε άκρο· προεπιλογή το μισό πάχος τοίχου, 0 για ακριβή άκρα.
+    """
     orth = [q.bounds for q in _polygona(piso)]
-    platos = di.paxos_toixou / 2
+    if platos is None:
+        platos = di.paxos_toixou / 2
     return unary_union(
         [
             box(o[0] - platos, o[1] - di.paxos_toixou, o[2] + platos, o[3] + di.paxos_toixou)

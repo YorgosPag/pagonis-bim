@@ -228,6 +228,30 @@ def test_tzami_me_anoixto_plegma_den_xanetai(kata_y: bool) -> None:
     assert k.keni_tomi == (["G"] if kata_y else []) and k.plithos["loipa_tomi"] == 1
 
 
+def test_kleista_me_keno_kai_mikta_stin_tomi() -> None:
+    """#556: κλειστά κομμάτια κάτω και πάνω από την τομή μένουν έξω· σε μικτό στοιχείο μπαίνει και το ανοιχτό τζάμι."""
+    from pagonis_bim.katopseis.ifc import Stoixeio
+
+    def sxediase(pl: Any) -> Any:
+        k = sx.Katopsi(Orofos("1", 0.0), [1.2037, 1.7037])
+        sx._loipa(k, Stoixeio("G", "IfcRailing", None, "x", None, np.eye(4), [("IfcRailing", pl)], pl), 0.0, 3.0)
+        return k
+
+    keno = sxediase(_plegma([(0, 0, 0, 0.5, 0.5, 0.3), (0, 0, 2.0, 3, 3, 2.2)]))
+    assert not keno.grammes and not keno.keni_tomi
+    v, f = _plegma([(0, 0, 0.1, 0.01, 3, 1.3), (0.01, 0, 0.1, 0.02, 3, 1.3), (0, 5, 0, 0.1, 5.1, 1.3)])
+    orizontia = np.ptp(v[f][:, :, 2], axis=1) < 1e-9
+    exo = np.isclose(v[f][:, :, 0], 0.02).all(1)
+    for leipei in (exo, exo | (orizontia & (v[f][:, :, 1].max(1) < 4))):
+        mikto = sxediase((v, f[~leipei]))
+        y = np.array([p[1] for g in mikto.grammes for p in g.simeia])
+        assert (
+            mikto.keni_tomi == ["G"]
+            and y.min() == pytest.approx(0, abs=0.002)
+            and y.max() == pytest.approx(5.1, abs=0.002)
+        )
+
+
 def test_onomata_arxeion() -> None:
     assert onoma_arxeiou(Orofos("5", 12.0), Path("Μοντέλο.ifc")) == "A-FP05_Montelo.dxf"
     assert onoma_arxeiou(Orofos("05", 12.0), Path("KOLEVO A.ifc")) == "A-FP05_KOLEVO_A.dxf"

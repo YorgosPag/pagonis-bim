@@ -265,6 +265,8 @@ class Elegktis:
         """Το τόξο του φύλλου· χωρίς τόξο στα δεδομένα, το τετράγωνο του τοποθετητή (πλευρά = πλάτος, ≥ διάβαση)."""
         if a.sec is not None:
             return a.sec
+        if "ΣΥΡΟΜ" in a.typos:
+            return Polygon()  # #547: συρόμενη, κανένα φύλλο δεν ανοίγει μέσα στον χώρο
         b = max(a.line.length, self.cm(self.t("genika", "elaxisto_platos_diadromhs_cm")))
         return a.line.buffer(b, cap_style="flat").intersection(q)
 

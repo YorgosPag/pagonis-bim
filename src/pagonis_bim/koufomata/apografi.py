@@ -456,12 +456,13 @@ class KatopsiSymvolon:
     grammes: list[tuple[Vec, Vec]] = field(default_factory=list)
 
 
-def diavase_dxf(arxeio: Path) -> KatopsiSymvolon:
-    """Τόξα και γραμμές των στρώσεων κουφωμάτων (`A-DOOR*`, `A-GLAZ*`), σε συντεταγμένες κόσμου (WCS)."""
+def diavase_dxf(arxeio: Path, stroseis: tuple[str, ...] = STROSEIS_DXF) -> KatopsiSymvolon:
+    """Τόξα και γραμμές των στρώσεων κουφωμάτων (αρχή ονόματος, προεπιλογή `A-DOOR*`, `A-GLAZ*`), σε WCS."""
     doc = readfile(str(arxeio))
     ks = KatopsiSymvolon(Path(arxeio), _sha256(Path(arxeio)))
+    arxes = tuple(s.upper() for s in stroseis)
     for e in doc.modelspace():
-        if not str(e.dxf.layer).upper().startswith(STROSEIS_DXF):
+        if not str(e.dxf.layer).upper().startswith(arxes):
             continue
         t = e.dxftype()
         try:

@@ -1,0 +1,113 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://github.com/YorgosPag/pagonis-bim/kouzines.schema.json",
+ "title": "ΚΟΥΖ-01: κουζίνες της προμελέτης (DXF) ως IfcFurniture σε νέο IFC (αναφορά)",
+ "type": "object",
+ "additionalProperties": false,
+ "required": ["ekdosi_sxhmatos", "prosarmogeas", "dxf", "eisodos", "orofos", "parametroi", "kouzines", "diamerismata", "prosoxi", "pros_elegxo", "exodos"],
+ "$defs": {
+  "arxeio": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": ["arxeio", "sha256"],
+   "properties": {"arxeio": {"type": "string"}, "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}}
+  },
+  "guid": {"type": "string", "minLength": 22, "maxLength": 22},
+  "simeio": {"type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2}
+ },
+ "properties": {
+  "ekdosi_sxhmatos": {"const": 1},
+  "prosarmogeas": {"type": "string"},
+  "dxf": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": ["arxeio", "sha256", "monada_m"],
+   "properties": {
+    "arxeio": {"type": "string"},
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "monada_m": {"type": "number", "exclusiveMinimum": 0}
+   }
+  },
+  "eisodos": {"$ref": "#/$defs/arxeio"},
+  "exodos": {"$ref": "#/$defs/arxeio"},
+  "orofos": {"type": "string"},
+  "parametroi": {"type": "object"},
+  "kouzines": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["kodikos", "morfi", "mikos_m", "xoros", "akinita", "kentro_m", "kommatia"],
+    "properties": {
+     "kodikos": {"type": "string", "pattern": "^K[0-9]{2,}$"},
+     "morfi": {"enum": ["ΕΥΘΕΙΑ", "Γ", "Π", "ΔΙΠΛΗ", "ΑΛΛΗ"]},
+     "mikos_m": {"type": "number", "exclusiveMinimum": 0},
+     "xoros": {"type": ["string", "null"]},
+     "akinita": {"type": "array", "items": {"type": "string"}},
+     "kentro_m": {"$ref": "#/$defs/simeio"},
+     "kommatia": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": ["global_id", "kommati", "onoma", "platos_m", "vathos_m", "gonia", "rolos", "kanonas_rolou", "gonies_m"],
+       "properties": {
+        "global_id": {"$ref": "#/$defs/guid"},
+        "kommati": {"type": "integer", "minimum": 1},
+        "onoma": {"type": "string", "pattern": "^(ΚΟΥΖ_|ΨΥΓΕΙΟ)"},
+        "platos_m": {"type": "number", "exclusiveMinimum": 0},
+        "vathos_m": {"type": "number", "exclusiveMinimum": 0},
+        "gonia": {"type": "boolean"},
+        "rolos": {"type": "string"},
+        "kanonas_rolou": {"type": ["string", "null"]},
+        "gonies_m": {"type": "array", "items": {"$ref": "#/$defs/simeio"}, "minItems": 4, "maxItems": 4}
+       }
+      }
+     }
+    }
+   }
+  },
+  "diamerismata": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["akinito", "kouzines", "katastasi"],
+    "properties": {
+     "akinito": {"type": "string"},
+     "kouzines": {"type": "array", "items": {"type": "string"}},
+     "katastasi": {"enum": ["ok", "prosoxi"]},
+     "keimeno": {"type": "string"}
+    }
+   }
+  },
+  "prosoxi": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["kodikos", "kouzina", "keimeno"],
+    "properties": {
+     "kodikos": {"enum": ["KOUZ-XORIS-XORO", "KOUZ-XORIS-AKINITO"]},
+     "kouzina": {"type": "string"},
+     "keimeno": {"type": "string"}
+    }
+   }
+  },
+  "pros_elegxo": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["kentro_m", "mikos_m", "kommatia", "logos"],
+    "properties": {
+     "kentro_m": {"$ref": "#/$defs/simeio"},
+     "mikos_m": {"type": "number"},
+     "kommatia": {"type": "integer"},
+     "logos": {"type": "string"}
+    }
+   }
+  }
+ }
+}

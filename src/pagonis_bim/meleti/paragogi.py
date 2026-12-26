@@ -289,6 +289,10 @@ def stoixeia_ergou(f: Any) -> StoixeiaErgou:
 
     ``vorras_deg`` = το αζιμούθιο του «πάνω» (+Y) της κάτοψης, δεξιόστροφα από τον βορρά = η γωνία του βορρά από τον +Y,
     αριστερόστροφα. Μισό ``geo`` δεν γράφεται: η σελίδα υπολογίζει τον ήλιο από το ``lat`` / ``lon`` χωρίς έλεγχο.
+
+    Ο βορράς από ``IfcMapConversion`` είναι ο βορράς του κανάβου (στροφή, χωρίς σύγκλιση μεσημβρινών, Κ-071): γράφεται
+    στις ελλείψεις, χωρίς να γίνει ``None`` (η οριστική λύση είναι το ``TrueNorth`` στο IFC, όχι διόρθωση εδώ). Θέση
+    (0°, 0°) και στα δύο είναι η συνηθισμένη κενή τιμή εργαλείων, όχι πραγματική θέση· γράφεται ως έλλειψη «θέση».
     """
     elleipsi: list[str] = []
     project = next(iter(f.by_type("IfcProject")), None)
@@ -300,8 +304,10 @@ def stoixeia_ergou(f: Any) -> StoixeiaErgou:
     vorras = None if v["pigi"] == "axonas_Y" else {"moires": float(v["gonia_moires"]), "pigi": v["pigi"]}
     if vorras is None:
         elleipsi.append("βορράς: λείπει TrueNorth ή IfcMapConversion (χωρίς προσανατολισμό όψεων)")
+    elif v["pigi"] == "MapConversion":
+        elleipsi.append("βορράς κανάβου (IfcMapConversion): λείπει TrueNorth (χωρίς σύγκλιση μεσημβρινών, Κ-071)")
     theseis = ((_moires(s.RefLatitude), _moires(s.RefLongitude)) for s in f.by_type("IfcSite"))
-    lat, lon = next((t for t in theseis if None not in t), (None, None))
+    lat, lon = next((t for t in theseis if None not in t and t != (0.0, 0.0)), (None, None))
     if lat is None or lon is None:
         elleipsi.append("θέση: λείπει IfcSite.RefLatitude / RefLongitude (ο ήλιος της σελίδας δεν είναι του έργου)")
     geo = None

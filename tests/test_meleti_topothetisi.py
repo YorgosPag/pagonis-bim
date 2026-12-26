@@ -286,3 +286,58 @@ def test_paralipsi_ifc_yperisxyei_kai_metraei_ston_typo() -> None:
     assert _krevatia(ap, "Μ") == []
     assert _krevatia(ap, "Ν") == ["ΚΡΕΒΑΤΙ_150"]  # το Μ είναι το κύριο (από το IFC), το Ν άλλο διπλό
     assert all(e["protasi"] == ENDEIXI for e in ap.epipla)
+
+
+def _me_skali(skali: int) -> dict[str, Any]:
+    """Δωμάτιο 360×300 με σκαλί ``skali`` εκ. στη μέση περίπου του απέναντι από την πόρτα τοίχου (#549)."""
+    r = _r("Υ", "ΥΠΝΟΔΩΜΑΤΙΟ", 0, 0, 360, 300)
+    if skali:
+        r["p"] = [[0, 0], [360, 0], [360, 300 - skali], [170, 300 - skali], [170, 300], [0, 300]]
+    return {"rooms": [r], "anoigmata": [{"typos": "ΠΟΡΤΑ", "line": [200, 0, 290, 0]}]}
+
+
+def _toixoi_tou(skali: int, anoxi: float = 2.0) -> list[tuple[float, float]]:
+    """(μήκος, y της αρχής) των οριζόντιων τοίχων στην πλευρά του σκαλιού."""
+    kan = kn.diavase()
+    kan["topothetisi"]["anoxi_skaliou_toixou_cm"]["timi"] = anoxi
+    x = Topothetis(kan).xoros(_me_skali(skali)["rooms"][0], [])
+    return sorted((round(t.mhkos), round(t.a[1])) for t in x.toixoi if abs(t.u[1]) < 1e-9 and t.a[1] > 150)
+
+
+def test_skali_1_ek_enwnetai_sth_grammh_pou_proexexei() -> None:
+    assert _toixoi_tou(1) == [(360, 299)]
+
+
+def test_skali_5_ek_den_enwnetai_kai_h_anoxi_einai_parametros() -> None:
+    assert _toixoi_tou(5) == [(170, 300), (190, 295)]
+    assert _toixoi_tou(5, anoxi=5.0) == [(360, 295)]
+
+
+def test_skali_1_ek_den_allazei_to_krevati() -> None:
+    apotelesmata = {s: topothetise(_me_skali(s)) for s in (0, 1, 5)}
+    assert {s: _krevatia(a, "Υ") for s, a in apotelesmata.items()} == {
+        0: ["ΚΡΕΒΑΤΙ_160"],
+        1: ["ΚΡΕΒΑΤΙ_160"],
+        5: ["ΚΡΕΒΑΤΙ_150"],
+    }
+    # κανένα έπιπλο μέσα στον τοίχο που προεξέχει
+    x = Topothetis(kn.diavase()).xoros(_me_skali(1)["rooms"][0], [])
+    assert all(Polygon(e["p"]).difference(x.q).area < 1.0 for e in apotelesmata[1].epipla)
+
+
+def test_deyterh_thesh_krevatiou_swzei_th_ntoulapa() -> None:
+    d = {
+        "rooms": [_r("Υ", "ΥΠΝΟΔΩΜΑΤΙΟ", 0, 0, 300, 380)],
+        "anoigmata": [{"typos": "ΠΟΡΤΑ", "line": [10, 0, 100, 0]}],
+    }
+    mia_thesh = kn.diavase()
+    mia_thesh["topothetisi"]["megistes_theseis_krevatiou"]["timi"] = 1
+
+    def ntoulapes(ap: Any) -> list[str]:
+        return [e["n"] for e in ap.epipla if e["n"].startswith("ΝΤΟΥΛΑΠΑ")]
+
+    assert ntoulapes(topothetise(d, mia_thesh)) == []
+    ap = topothetise(d)
+    assert ntoulapes(ap) == ["ΝΤΟΥΛΑΠΑ_ΣΥΡΟΜΕΝΗ_60x180"]
+    assert _krevatia(ap, "Υ") == ["ΚΡΕΒΑΤΙ_160"]
+    assert topothetise(d).epipla == ap.epipla  # σταθερή σειρά δοκιμών

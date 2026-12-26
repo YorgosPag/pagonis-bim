@@ -267,8 +267,10 @@ class Topothetis:
         self.ap.res.append(["ΠΡΟΣΟΧΗ", f"{x.onoma}: {keimeno} ({self.endeixi})"])
 
     # ---------------------------------------------------------------- αναζήτηση
-    def _theseis(self, x: Xoros, platos: float, gwnia: bool = False) -> Iterator[tuple[Toixos, float]]:
-        for t in x.toixoi:
+    def _theseis(
+        self, x: Xoros, platos: float, gwnia: bool = False, toixoi: Iterable[Toixos] | None = None
+    ) -> Iterator[tuple[Toixos, float]]:
+        for t in x.toixoi if toixoi is None else toixoi:
             if t.mhkos < platos:
                 continue
             if gwnia:
@@ -585,12 +587,17 @@ class Topothetis:
         plevres, podia = int(r["plevres"]), bool(r["podia"])
         if not onomata:
             return False
+        # #551: ο χώρος δεν αλλάζει (κάθε αποτυχημένη δοκιμή κρεβατιού επαναφέρεται) ως τη στιγμή που κάποιο
+        # κρεβάτι τελικά χωρέσει· η λίστα θέσεων της ντουλάπας χωρίς κρεβάτι υπολογίζεται λοιπόν μία φορά.
+        ntoul_theseis = self._ntoulapa_theseis(x, ana[ntoul]) if ntoul is not None else None
 
         def dokimi(plevres: int, me_ntoulapa: bool) -> str | None:
             for n in onomata:
                 kai = None
                 if me_ntoulapa and ntoul is not None:
-                    kai = partial(self.ntoulapa, x, ana[ntoul], mono_me_apostasi=True)
+                    kai = partial(
+                        self.ntoulapa, x, ana[ntoul], mono_me_apostasi=True, theseis_xwris_krevati=ntoul_theseis
+                    )
                 if self.krevati(x, ana[n], kom, plevres, podia, kai):
                     return n
             return None
@@ -634,7 +641,10 @@ class Topothetis:
         """Κεφάλι στον τοίχο· ζώνες σε ``plevres`` πλάγια (2 ή 1) και στα πόδια· κομοδίνα στις πλευρές με ζώνη.
 
         Με ``kai`` (π.χ. η ντουλάπα) η θέση κρατιέται μόνο αν πετύχει και αυτό· αλλιώς δοκιμάζεται η επόμενη,
-        με την ίδια πάντα σειρά και το πολύ ``megistes_theseis_krevatiou`` θέσεις.
+        με την ίδια πάντα σειρά και το πολύ ``megistes_theseis_krevatiou`` θέσεις. Αν δεν χωρά σε κανέναν
+        (ενωμένο) τοίχο, δοκιμάζεται ξανά στα επιμέρους τμήματα ενός τοίχου με σκαλί (#551: η ένωση κρατά τη
+        γραμμή της πλευράς που προεξέχει, χάνοντας ως το ``anoxi_skaliou_toixou_cm`` στο εσοχικό τμήμα),
+        πριν γυρίσει ``False`` και προκαλέσει υποχώρηση σε μικρότερο κρεβάτι.
         """
         apomenoun = int(self.t("topothetisi", "megistes_theseis_krevatiou"))
         w, d = self.cm(e["platos"]), self.cm(e["vathos"])
@@ -643,61 +653,113 @@ class Topothetis:
         kw = self.cm(komodino["platos"]) if komodino else 0.0
         span = w + plevres * zp
         parallages = [(True, True)] if plevres >= 2 else [(True, False), (False, True)]
-        protimisi = sorted(self._theseis(x, span), key=lambda ts: abs(ts[1] + span / 2 - ts[0].mhkos / 2))
-        for t, s in protimisi:
-            for aristera, dexia in parallages:
-                sk = s + (zp if aristera else 0.0)
-                k = _orth(t, sk, sk + w, 0, d)
-                plagies = []
-                kom = []
-                if aristera:
-                    plagies.append(("Α", _orth(t, s, sk, kd, d)))
-                    if komodino:
-                        kom.append(_orth(t, sk - kw, sk, 0, kd))
-                if dexia:
-                    plagies.append(("Δ", _orth(t, sk + w, sk + w + zp, kd, d)))
-                    if komodino:
-                        kom.append(_orth(t, sk + w, sk + w + kw, 0, kd))
-                zpo = _orth(t, s, s + span, d, d + zpod) if podia else None
-                zwnes = [g for _, g in plagies] + ([zpo] if zpo is not None else [])
-                if not self._xwraei(x, [k, *kom], zwnes, False):
-                    continue
-                prin = self._katastasi(x)
-                self._epiplo(x, str(e["n"]), k, [float(v) for v in e["y"]])
-                x.krevatia.append(k)
-                for i, g in enumerate(kom):
-                    assert komodino is not None
-                    self._epiplo(x, f"{komodino['n']}_{i + 1}", g, [float(v) for v in komodino["y"]])
-                for pl, g in plagies:
-                    self._zwnh(x, f"ΖΩΝΗ_ΚΡΕΒΑΤΙΟΥ_{pl} {e['zwnes']['plai']}", g)
-                if zpo is not None:
-                    self._zwnh(x, f"ΖΩΝΗ_ΠΟΔΙΩΝ {e['zwnes']['podia']}", zpo)
-                if kai is None or kai():
-                    return True
-                self._epanafora(x, prin)
-                apomenoun -= 1
-                if apomenoun <= 0:
-                    return False
-        return False
 
-    def ntoulapa(self, x: Xoros, e: Mapping[str, Any], mono_me_apostasi: bool = False) -> bool:
-        """Ντουλάπα στον τοίχο, όσο πιο μακριά χωρά (ως το μέγιστο), ως το ταβάνι.
+        def dokimh(toixoi: Iterable[Toixos]) -> bool:
+            nonlocal apomenoun
+            protimisi = sorted(
+                self._theseis(x, span, toixoi=toixoi), key=lambda ts: abs(ts[1] + span / 2 - ts[0].mhkos / 2)
+            )
+            for t, s in protimisi:
+                for aristera, dexia in parallages:
+                    sk = s + (zp if aristera else 0.0)
+                    k = _orth(t, sk, sk + w, 0, d)
+                    plagies = []
+                    kom = []
+                    if aristera:
+                        plagies.append(("Α", _orth(t, s, sk, kd, d)))
+                        if komodino:
+                            kom.append(_orth(t, sk - kw, sk, 0, kd))
+                    if dexia:
+                        plagies.append(("Δ", _orth(t, sk + w, sk + w + zp, kd, d)))
+                        if komodino:
+                            kom.append(_orth(t, sk + w, sk + w + kw, 0, kd))
+                    zpo = _orth(t, s, s + span, d, d + zpod) if podia else None
+                    zwnes = [g for _, g in plagies] + ([zpo] if zpo is not None else [])
+                    if not self._xwraei(x, [k, *kom], zwnes, False):
+                        continue
+                    prin = self._katastasi(x)
+                    self._epiplo(x, str(e["n"]), k, [float(v) for v in e["y"]])
+                    x.krevatia.append(k)
+                    for i, g in enumerate(kom):
+                        assert komodino is not None
+                        self._epiplo(x, f"{komodino['n']}_{i + 1}", g, [float(v) for v in komodino["y"]])
+                    for pl, g in plagies:
+                        self._zwnh(x, f"ΖΩΝΗ_ΚΡΕΒΑΤΙΟΥ_{pl} {e['zwnes']['plai']}", g)
+                    if zpo is not None:
+                        self._zwnh(x, f"ΖΩΝΗ_ΠΟΔΙΩΝ {e['zwnes']['podia']}", zpo)
+                    if kai is None or kai():
+                        return True
+                    self._epanafora(x, prin)
+                    apomenoun -= 1
+                    if apomenoun <= 0:
+                        return False
+            return False
 
-        Προτιμά θέσεις που κρατούν την κρίσιμη απόσταση ``krisimes_apostaseis.krevati_ntoulapa`` από το
-        κρεβάτι· μόνο αν δεν υπάρχει καμία, κρατά την καλύτερη θέση και το εύρημα το γράφει το ``meleti.metopa``.
-        Με ``mono_me_apostasi`` δεν μπαίνει αν καμία θέση δεν κρατά την απόσταση (#528: πρώτο βήμα της κλιμάκωσης).
+        if dokimh(x.toixoi):
+            return True
+        if apomenoun <= 0:
+            return False
+        tmimata = _toixoi(x.q, self.cm(self.t("topothetisi", "elaxisto_mhkos_toixou_cm")), 0.0)
+        if len(tmimata) <= len(x.toixoi):
+            return False
+        return dokimh(tmimata)
+
+    def _ntoulapa_theseis(self, x: Xoros, e: Mapping[str, Any]) -> list[tuple[Toixos, float, float]]:
+        """Θέσεις όπου χωρά η ντουλάπα ``e`` στον χώρο όπως είναι τώρα, με το μέγιστο μήκος σε καθεμιά.
+
+        Το να προστεθεί κρεβάτι στον χώρο μόνο μειώνει (ποτέ αυξάνει) το μέγιστο μήκος που χωρά σε κάθε
+        θέση, οπότε αυτός ο κατάλογος είναι ασφαλές πάνω όριο για να ξεκινά από εκεί η αναζήτηση με κρεβάτι
+        ήδη τοποθετημένο (#551: η ``ntoulapa`` δεν ξανασαρώνει από το ``megisto_mhkos_ntoulapas_cm`` σε κάθε
+        δοκιμή κρεβατιού της ``_krevati_rolou``).
         """
         d = self.cm(e["vathos"])
         zd = self.cm(e.get("zwnh", 0))
         elax = self.cm(e["elaxisto_mhkos"])
         meg = self.cm(self.t("topothetisi", "megisto_mhkos_ntoulapas_cm"))
+        theseis: list[tuple[Toixos, float, float]] = []
+        for t, s in self._theseis(x, elax):
+            mhkos = min(meg, t.mhkos - s)
+            while mhkos >= elax - 1e-9:
+                k = _orth(t, s, s + mhkos, 0, d)
+                z = _orth(t, s, s + mhkos, d, d + zd)
+                if self._xwraei(x, [k], [z], True):
+                    theseis.append((t, s, mhkos))
+                    break
+                mhkos -= self.vima
+        return theseis
+
+    def ntoulapa(
+        self,
+        x: Xoros,
+        e: Mapping[str, Any],
+        mono_me_apostasi: bool = False,
+        theseis_xwris_krevati: list[tuple[Toixos, float, float]] | None = None,
+    ) -> bool:
+        """Ντουλάπα στον τοίχο, όσο πιο μακριά χωρά (ως το μέγιστο), ως το ταβάνι.
+
+        Προτιμά θέσεις που κρατούν την κρίσιμη απόσταση ``krisimes_apostaseis.krevati_ntoulapa`` από το
+        κρεβάτι· μόνο αν δεν υπάρχει καμία, κρατά την καλύτερη θέση και το εύρημα το γράφει το ``meleti.metopa``.
+        Με ``mono_me_apostasi`` δεν μπαίνει αν καμία θέση δεν κρατά την απόσταση (#528: πρώτο βήμα της κλιμάκωσης).
+
+        Με ``theseis_xwris_krevati`` (#551: ο καλών τις υπολόγισε μία φορά στον χώρο χωρίς το κρεβάτι, π.χ. η
+        ``_krevati_rolou`` που δοκιμάζει πολλά κρεβάτια στον ίδιο χώρο) η αναζήτηση ξεκινά από το ήδη γνωστό
+        μέγιστο μήκος κάθε θέσης αντί να σαρώνει ξανά από το ``megisto_mhkos_ntoulapas_cm``· άδεια λίστα
+        σημαίνει ότι δεν χωρά πουθενά, οπότε επιστρέφει αμέσως.
+        """
+        d = self.cm(e["vathos"])
+        zd = self.cm(e.get("zwnh", 0))
+        elax = self.cm(e["elaxisto_mhkos"])
         y = [0.0, round(x.ypsos / self.k, 1)]
         orio = self.cm(float(self.t("krisimes_apostaseis", "krevati_ntoulapa")))
         anoxi = self.cm(float(self.t("krisimes_apostaseis", "anoxi_cm")))
+        if theseis_xwris_krevati is None:
+            theseis_xwris_krevati = self._ntoulapa_theseis(x, e)
+        if not theseis_xwris_krevati:
+            return False
         # (κρατά την απόσταση, μήκος) — πρώτα η απόσταση, μετά το μήκος
         kalyterh: tuple[bool, float, Toixos, float] | None = None
-        for t, s in self._theseis(x, elax):
-            mhkos = min(meg, t.mhkos - s)
+        for t, s, meg_xwris in theseis_xwris_krevati:
+            mhkos = meg_xwris
             while mhkos >= elax - 1e-9:
                 k = _orth(t, s, s + mhkos, 0, d)
                 z = _orth(t, s, s + mhkos, d, d + zd)

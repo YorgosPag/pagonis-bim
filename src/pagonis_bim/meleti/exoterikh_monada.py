@@ -213,10 +213,10 @@ def _megistos_toixos(ktirio: BaseGeometry, domatia: BaseGeometry, exwsths: Polyg
     """Το πιο μακρύ συνεχόμενο μήκος τοίχου πάνω στον εξώστη με δωμάτιο του ακινήτου πίσω του σε όλο του το μήκος,
     χωρίς το κατώτατο όριο μήκους της μονάδας (``_akmes`` με ``elaxisto=0``). Κάθε πλευρά κρίνεται με την πραγματική
     τομή «πάνω στον εξώστη» ∩ «δωμάτιο πίσω»· κρατιέται το πιο μακρύ συνεχόμενο κομμάτι, όχι το άθροισμα ασύνδετων.
-    ``None`` όταν κανένας τοίχος δεν βλέπει τον εξώστη με δωμάτιο πίσω, ή όταν βρέθηκε αρκετό μήκος (οπότε ο λόγος
-    ``LOGOS_TOIXOS`` δεν θα έπρεπε να ισχύει και το μήνυμα μένει χωρίς αριθμό)."""
+    Ο εξώστης μετρά με τα ακριβή του άκρα, γιατί δεν συνεχίζει μετά από αυτά.
+    ``None`` όταν κανένας τοίχος δεν βλέπει τον εξώστη με δωμάτιο πίσω (κοινό μήκος κάτω από ``di.ek``), ή όταν
+    βρέθηκε αρκετό μήκος (οπότε ο λόγος ``LOGOS_TOIXOS`` δεν θα έπρεπε να ισχύει και το μήνυμα μένει χωρίς αριθμό)."""
     megisto = 0.0
-    vrethike = False
     for a, b, n in _akmes(ktirio, di, elaxisto=0.0):
         pros = box(*_lorida(a, b, n, di.piso, di.piso + di.vathos)).intersection(exwsths)
         if pros.is_empty:
@@ -224,12 +224,9 @@ def _megistos_toixos(ktirio: BaseGeometry, domatia: BaseGeometry, exwsths: Polyg
         piso = box(*_lorida(a, b, n, -di.paxos_toixou, 0.0)).intersection(domatia)
         if piso.is_empty:
             continue
-        vrethike = True
-        koino = LineString([a, b]).intersection(_skia(pros, n, di)).intersection(_skia(piso, n, di))
+        koino = LineString([a, b]).intersection(_skia(pros, n, di, platos=0.0)).intersection(_skia(piso, n, di))
         megisto = max(megisto, _megalyteri_grammi(koino))
-    if not vrethike:
-        return None
-    return megisto if megisto < di.mhkos else None
+    return megisto if di.ek <= megisto < di.mhkos else None
 
 
 def vres_thesi(
@@ -296,10 +293,14 @@ def vres_thesi(
     return None, logos, megistos
 
 
-def _skia(piso: BaseGeometry, n: tuple[float, float], di: Diastaseis) -> BaseGeometry:
-    """Το κομμάτι δωματίου πίσω από τον τοίχο, προβεβλημένο ως την όψη· κλείνει τα πάχη των εσωτερικών τοίχων."""
+def _skia(piso: BaseGeometry, n: tuple[float, float], di: Diastaseis, platos: float | None = None) -> BaseGeometry:
+    """Το κομμάτι δωματίου πίσω από τον τοίχο, προβεβλημένο ως την όψη· κλείνει τα πάχη των εσωτερικών τοίχων.
+
+    ``platos``: πόσο φαρδαίνει κάθε άκρο· προεπιλογή το μισό πάχος τοίχου, 0 για ακριβή άκρα.
+    """
     orth = [q.bounds for q in _polygona(piso)]
-    platos = di.paxos_toixou / 2
+    if platos is None:
+        platos = di.paxos_toixou / 2
     return unary_union(
         [
             box(o[0] - platos, o[1] - di.paxos_toixou, o[2] + platos, o[3] + di.paxos_toixou)

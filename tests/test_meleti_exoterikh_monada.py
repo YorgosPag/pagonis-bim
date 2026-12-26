@@ -127,6 +127,25 @@ def test_megistos_toixos_otan_o_toixos_einai_steno() -> None:
     assert megistos == pytest.approx(89, abs=1)
 
 
+def test_megistos_toixos_den_athroizei_xorista_domatia() -> None:
+    """Δύο χωριστά δωμάτια πίσω από τον ίδιο τοίχο: μετρά το μεγαλύτερο συνεχόμενο κομμάτι, όχι το άθροισμα."""
+    d = _spiti(walls=_toixos((0, -20, 600, 0)), rooms=[{"p": _o(100, 0, 110, 400)}, {"p": _o(400, 0, 420, 400)}])
+    _, logos, megistos = ex.vres_thesi(d, BALC, [AC], DI)
+    assert logos == ex.LOGOS_TOIXOS
+    assert megistos == pytest.approx(20 + DI.paxos_toixou)
+
+
+@pytest.mark.parametrize(("plevra", "perimenoume"), [(DI.mhkos - 1, DI.mhkos - 1), (DI.mhkos, None), (600, None)])
+def test_megistos_toixos_mono_mikrotero_apo_ti_monada(plevra: float, perimenoume: float | None) -> None:
+    """Μήκος που φτάνει για τη μονάδα δεν γυρνά ποτέ ως «διαθέσιμο»: θα έδινε αρνητικό «λείπουν»."""
+    ktirio, domatio, exwsths = (
+        box(0, -20, 600, 400),
+        box(0, 0, 600, 400),
+        box(0, -170, plevra, -20),
+    )
+    assert ex._megistos_toixos(ktirio, domatio, exwsths, DI) == (perimenoume and pytest.approx(perimenoume))
+
+
 def test_megistos_toixos_xwris_kanenan_toixo_toy_akinhtou() -> None:
     """Εξώστης χωρίς κανέναν τοίχο του ακινήτου: δεν υπάρχει μήκος να μετρηθεί."""
     d = _spiti(walls=[])

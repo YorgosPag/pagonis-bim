@@ -182,6 +182,8 @@ def test_eksoteriki_monada_xwris_thesi(balc: list[int], walls: list[dict[str, An
     assert not any(s["t"] == "acext" for s in ap.symvola)
     grammes = [r[1] for r in ap.res if r[0] == "ΠΡΟΣΟΧΗ" and "εξωτερική μονάδα" in r[1]]
     assert len(grammes) == 1 and logos in grammes[0]
+    assert walls == [] or "η εξωτερική μονάδα για 2 εσωτερικές (85.2 × " in grammes[0]
+    assert "λείπουν" not in grammes[0]
 
 
 def test_eksoteriki_monada_stenos_toixos_akribes_minyma() -> None:
@@ -208,6 +210,32 @@ def test_eksoteriki_monada_mia_eswteriki_stenos_toixos() -> None:
     assert "χρειάζεται 65.8 cm" in grammes[0]
     assert "ο μεγαλύτερος διαθέσιμος τοίχος έχει 60.0 cm" in grammes[0]
     assert "λείπουν 5.8 cm" in grammes[0]
+
+
+@pytest.mark.parametrize(
+    ("balc", "toixos", "mikos"),
+    [
+        ([100, -170, 120, -20], (0, 600), "20.0"),
+        ([-180, -170, 40, -20], (0, 600), "40.0"),
+        ([-180, -170, 1, -20], (0, 600), "1.0"),
+        ([-180, -170, 0, -20], (0, 600), None),  # μόνο αγγίζει τη γωνία: δεν υπάρχει τοίχος, άρα ούτε αριθμός
+        ([-180, -170, -10, -20], (-180, 120), "20.0"),  # παλιό σφάλμα: «λείπουν -64.8 cm»
+    ],
+)
+def test_eksoteriki_monada_metra_mono_pano_ston_exwsti(
+    balc: list[int], toixos: tuple[int, int], mikos: str | None
+) -> None:
+    """Το διαθέσιμο μήκος σταματά στην άκρη του εξώστη και η διαφορά δεν βγαίνει ποτέ αρνητική."""
+    a, b = toixos
+    d = _me_epipla(_diamerisma())
+    ap = sm.symvola(d | {"balc": balc, "walls": [{"p": [[a, -20], [b, -20], [b, 0], [a, 0]]}]})
+    assert not any(s["t"] == "acext" for s in ap.symvola)
+    (grammi,) = [r[1] for r in ap.res if r[0] == "ΠΡΟΣΟΧΗ" and "εξωτερική μονάδα" in r[1]]
+    assert "λείπουν -" not in grammi
+    if mikos is None:
+        assert "λείπουν" not in grammi and "κανένας εξωτερικός τοίχος" in grammi
+    else:
+        assert f"έχει {mikos} cm, λείπουν {85.2 - float(mikos):.1f} cm" in grammi
 
 
 def test_eksoteriki_monada_stenos_exwstis_platy_toixo() -> None:

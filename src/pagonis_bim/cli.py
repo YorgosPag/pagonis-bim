@@ -31,7 +31,7 @@ katalogos-kopis <μοντέλο.ifc> <φάκελος εξόδου> [--anatheoris
 fora     <μοντέλο.ifc|.glb> [--diorthosi <νέο.ifc>] [--anafora <αναφορά.json>]           (ΦΟΡΑ-01)
 tomi     <μοντέλο.ifc> (<ορισμός.json> | --axonas x|y --thesi μ --fora +|- --vathos μ) <φάκελος εξόδου>
          [--anatheorisi P01]                                                       (ΤΟΜ-02.1 / 02.2)
-glb-klasi <φάκελος GLB> <μοντέλο.ifc> <φάκελος εξόδου>                                  (ΚΛΑΣΗ-01)
+glb-klasi <φάκελος GLB> <μοντέλο.ifc> <φάκελος εξόδου> [--synoda <α.ifc> <β.ifc> …]     (ΚΛΑΣΗ-01, #581)
 """
 
 from __future__ import annotations
@@ -619,7 +619,8 @@ def _tomi(a: argparse.Namespace) -> int:
 def _glb_klasi(a: argparse.Namespace) -> int:
     try:
         geo = Path(a.ifc_geometrias) if a.ifc_geometrias else None
-        ap = glb_klasi_emploutise(Path(a.glb), Path(a.ifc), Path(a.exodos), ifc_geometrias=geo).anafora
+        synoda = [Path(s) for s in a.synoda]
+        ap = glb_klasi_emploutise(Path(a.glb), Path(a.ifc), Path(a.exodos), ifc_geometrias=geo, synoda=synoda).anafora
     except (OSError, ValueError, RuntimeError) as e:  # λείπει φάκελος / IFC, χαλασμένο GLB, έξοδος = είσοδος ή public
         print(f"✗ glb-klasi: {e}", file=sys.stderr)
         return 2
@@ -629,7 +630,10 @@ def _glb_klasi(a: argparse.Namespace) -> int:
             f"γεωμετρία ίδια {'ναι' if g['alla_chunks_idia'] else 'ΟΧΙ'} · sha256 {g['sha256_meta']}"
         )
     s = ap["synolo"]
-    print(f"σύνολο: {s['glb']} GLB · {s['me_gid']}/{s['features']} features · άγνωστα gid {s['agnosta_gid']}")
+    print(
+        f"σύνολο: {s['glb']} GLB · {s['me_gid']}/{s['features']} features · άγνωστα gid {s['agnosta_gid']} "
+        f"(χωρίς τιμή {s['agnosta_kena']})"
+    )
     for m in ap["proeidopoiiseis"]:
         print(f"⚠ {m}", file=sys.stderr)
     return 0 if s["alla_chunks_idia"] else 1
@@ -876,6 +880,13 @@ def kataskevi_parser() -> argparse.ArgumentParser:
     gk.add_argument(
         "--ifc-geometrias",
         help="το .ifc από το οποίο βγήκε η γεωμετρία των GLB, όταν το index δεν δηλώνει pigi.sha256 (GLB-SHA-02)",
+    )
+    gk.add_argument(
+        "--synoda",
+        nargs="+",
+        default=[],
+        metavar="IFC",
+        help="συνοδά .ifc (δίκτυα, εκσκαφές) για τα πακέτα που δεν βγήκαν από το κύριο· διπλό GlobalId = σφάλμα",
     )
     gk.set_defaults(synartisi=_glb_klasi)
     prosthese_entoles(sub, MITROO_PROEPILOGI)

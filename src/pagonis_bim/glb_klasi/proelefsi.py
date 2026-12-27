@@ -6,6 +6,7 @@
 - `pigi_ifc` = `{arxeio, sha256}` του IFC **εμπλουτισμού**. Όταν η γεωμετρία είναι άγνωστη, το `sha256` του είναι null:
   ο αναγνώστης της σελίδας (`elegxosEkdosis`), όταν λείπει το `pigi.sha256`, διαβάζει το `pigi_ifc.sha256` ως πηγή
   γεωμετρίας, και θα επιβεβαίωνε έκδοση που κανείς δεν ξέρει. Το πραγματικό sha256 μένει στην αναφορά.
+  Με συνοδά IFC (#581) έχει και `synoda`: `[{arxeio, sha256}]`. Το glb-arthroseis, που ακολουθεί, τα κρατά.
 
 Index που εμπλουτίστηκε πριν από τον διαχωρισμό (έχει `goneis`, δεν έχει `pigi_ifc`) έχει στο `pigi.sha256` το IFC του
 εμπλουτισμού: δεν είναι τεκμήριο γεωμετρίας, άρα αφαιρείται με προειδοποίηση.
@@ -60,6 +61,7 @@ def ypologise(
     """
     palio, prin = index.get("pigi"), index.get("pigi_ifc")
     pigi: dict[str, Any] = dict(palio) if isinstance(palio, dict) else {}
+    synoda = {"synoda": prin["synoda"]} if symplirosi and isinstance(prin, dict) and "synoda" in prin else {}
     minymata: list[str] = []
     if "goneis" in index and not isinstance(prin, dict) and pigi.pop("sha256", None) is not None:
         minymata.append(
@@ -77,8 +79,8 @@ def ypologise(
         minymata.append(
             "άγνωστη πηγή γεωμετρίας: το index δεν δηλώνει έγκυρο pigi.sha256· δήλωσέ την με glb-klasi --ifc-geometrias"
         )
-        return Proelefsi(pigi, {"arxeio": arxeio, "sha256": None}, None, None, minymata)
-    pigi_ifc: dict[str, Any] = {"arxeio": arxeio, "sha256": sha_ifc}
+        return Proelefsi(pigi, {"arxeio": arxeio, "sha256": None, **synoda}, None, None, minymata)
+    pigi_ifc: dict[str, Any] = {"arxeio": arxeio, "sha256": sha_ifc, **synoda}
     sha_prin = _sha(prin.get("sha256")) if isinstance(prin, dict) else None
     if symplirosi and isinstance(prin, dict) and sha_prin not in (None, sha_ifc.lower()):
         minymata.append(f"ο προηγούμενος εμπλουτισμός έγινε από άλλο IFC ({prin.get('arxeio')})")

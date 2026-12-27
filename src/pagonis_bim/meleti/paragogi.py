@@ -1001,9 +1001,11 @@ def _zwnh_mprosta(
     a0 = (mx - ux * zw / 2, my - uy * zw / 2)
     b0 = (mx + ux * zw / 2, my + uy * zw / 2)
     zwnh = Polygon([a0, b0, (b0[0] + nx * zd, b0[1] + ny * zd), (a0[0] + nx * zd, a0[1] + ny * zd)])
-    ap = zwnh.intersection(q)
-    if not isinstance(ap, Polygon) or ap.is_empty:
+    # η τομή έχει και σκέτες γραμμές όταν ο τοίχος είναι στην ευθεία του επίπλου: μένει το κομμάτι που έχει εμβαδόν
+    meri = [k for k in kommatia(zwnh.intersection(q)) if k.area > 0]
+    if len(meri) != 1:
         return None
+    ap = meri[0]
     return ap, onoma, _komena(zwnh, q, (a0, (ux, uy), (nx, ny)), (zw, zd), ana_cm, anoxi)
 
 
@@ -1021,19 +1023,28 @@ def _komena(
     """
     (ax, ay), (ux, uy), (nx, ny) = systhma
     platos, vathos = zitei
-    menei, sto_plai = vathos, 0.0
-    olo_to_platos = False
-    for k in kommatia(zwnh.difference(q)):
-        t = [(x - ax) * ux + (y - ay) * uy for x, y in k.exterior.coords]
-        v = min((x - ax) * nx + (y - ay) * ny for x, y in k.exterior.coords)
-        fardos = max(t) - min(t)
-        if fardos <= anoxi:
-            continue
-        if v <= anoxi and fardos < platos - anoxi:  # από δίπλα του: στενεύει τη ζώνη
-            sto_plai += fardos
-        else:
-            menei = min(menei, v)
-            olo_to_platos |= fardos >= platos - anoxi
+    komena = [
+        Polygon([((x - ax) * ux + (y - ay) * uy, (x - ax) * nx + (y - ay) * ny) for x, y in k.exterior.coords])
+        for k in kommatia(zwnh.difference(q))
+    ]
+    oria = sorted({0.0, platos, *(min(max(t, 0.0), platos) for k in komena for t, _ in k.exterior.coords)})
+    lorides = [  # πλάτος και βάθος που μένει σε κάθε λωρίδα της ζώνης, από τη μία πλευρά ως την άλλη
+        (
+            b - a,
+            min(
+                (k.bounds[1] for g in komena for k in kommatia(g.intersection(box(a, -1, b, vathos + 1)))),
+                default=vathos,
+            ),
+        )
+        for a, b in itertools.pairwise(oria)
+        if b - a > anoxi / 100
+    ]
+    sto_plai = 0.0
+    for akri in (0, -1):  # λωρίδες δίχως καθόλου βάθος στις δύο πλευρές: στενεύουν τη ζώνη
+        while len(lorides) > 1 and lorides[akri][1] <= anoxi:
+            sto_plai += lorides.pop(akri)[0]
+    menei = min((v for fardos, v in lorides if fardos > anoxi), default=vathos)
+    olo_to_platos = all(v < vathos - anoxi for _, v in lorides)
     out = []
     if menei < vathos - anoxi:
         pou = "" if olo_to_platos else " σε μέρος του πλάτους της ζώνης"

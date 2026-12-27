@@ -257,6 +257,28 @@ def test_zwnh_pou_kovetai_en_merei_grafetai(xwros: Any, lekani: Any, keimeno: st
     assert keimeno in r and "75" in r
 
 
+def test_zwnh_pou_kovetai_mprosta_kai_apo_to_plai() -> None:
+    """Τοίχος γύρω από τη γωνία της ζώνης (Γ): μετριέται χωριστά το βάθος μπροστά και το πλάτος."""
+    q = [[0, 0], [100, 0], [100, 110], [20, 110], [20, 70], [0, 70]]
+    d: dict[str, Any] = {"rooms": [_r("Λ", "ΛΟΥΤΡΟ/WC", 0, 0, 1, 1) | {"p": q}], "res": []}
+    d["epipla"] = [_ep("ΛΕΚΑΝΗ", "Λ", (22.5, 0, 62.5, 70), (0, 40))]
+    zwnes_epiplon_ifc(d, kn.diavase(), 100.0)
+    t = [r[1] for r in d["res"] if r[0] == "ΠΡΟΣΟΧΗ"]
+    assert len(t) == 2 and "μένουν 40 εκ." in t[0] and "πλάτος 60 εκ." in t[1]
+
+
+def test_porta_dipla_se_leipon_toixo_kratei_to_platos_tis() -> None:
+    """Λουτρό με πόρτα 70 εκ. και, κολλητά της, κομμάτι χωρίς τοίχο: η πόρτα χωρά ακόμη το ελάχιστο πέρασμα."""
+    exo = {"n": "ΕΞΩΠΟΡΤΑ", "typos": "ΑΝΟΙΓΟΜΕΝΗ", "line": [0, -110, 0, -20], "eisodos": True}
+    porta = {"n": "Π", "typos": "ΑΝΟΙΓΟΜΕΝΗ", "line": [100, -5, 170, -5]}
+    walls = [{"p": _orth(-10, -10, 100, 0), "m": "Τ"}, {"p": _orth(270, -10, 310, 0), "m": "Τ"}]
+    rooms = [_r("Χ", "ΚΥΚΛΟΦΟΡΙΑ", 0, -150, 300, -10), _r("Λ", "ΛΟΥΤΡΟ/WC", 0, 0, 300, 300)]
+    d = _kena() | {"rooms": rooms, "walls": walls, "anoigmata": [exo, porta]}
+    ev = elegxoi.elegxe(d).evrimata
+    assert [e.t for e in ev if "λείπει τοίχος ή πόρτα (100 εκ.)" in e.t]
+    assert _sygk(d, "6b") == []
+
+
 def test_oloklhrh_zwnh_den_grafetai() -> None:
     d: dict[str, Any] = {"rooms": [_r("Λ", "ΛΟΥΤΡΟ/WC", 0, 0, 200, 200)], "res": []}
     d["epipla"] = [_ep("ΛΕΚΑΝΗ", "Λ", (80, 0, 120, 70), (0, 40))]

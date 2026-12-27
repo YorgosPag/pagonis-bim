@@ -614,7 +614,7 @@ class Elegktis:
         empodia = unary_union([e.g for e in self.epipla if self.kato(e)])
         # χώροι που ακουμπούν χωρίς τοίχο ή πόρτα εκεί που χρειάζεται: η επαφή τους δεν είναι πέρασμα
         kleista = unary_union([o.g for o in self.anoikta if not o.perasma])
-        kelyfos = unary_union([q for q, _ in self.rooms.values()] + gefyres).difference(kleista)
+        kelyfos = unary_union([unary_union([q for q, _ in self.rooms.values()]).difference(kleista), *gefyres])
         xwris_epipla = kelyfos.difference(self.keno_skalas) if self.skales else kelyfos
         free = xwris_epipla.difference(empodia)
 

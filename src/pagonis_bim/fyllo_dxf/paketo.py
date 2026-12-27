@@ -1,8 +1,9 @@
 """Όλα τα φύλλα ενός πακέτου σχεδίων σε DXF, και η λίστα τους (ΣΧΕΔ-02, ADR-0017).
 
-Η λίστα (lista.json) λέει για κάθε φύλλο από ποιο SVG βγήκε. Στο επόμενο τρέξιμο ξαναβγαίνουν μόνο όσα άλλαξαν: άλλο
-sha256 του SVG, ή νέα έκδοση του προγράμματος και δεν υπάρχει ακόμη DWG που πέρασε τον έλεγχο. Φύλλο χωρίς ημερολόγιο
-που να είναι του ίδιου SVG μένει έξω, με την αιτία.
+Η λίστα (lista.json) λέει για κάθε φύλλο από ποιο SVG βγήκε (`svg_sha256_dxf`) και με ποιο ζωντανό ταιριάζει σήμερα
+(`svg_sha256`). Στο επόμενο τρέξιμο ξαναβγαίνουν μόνο όσα άλλαξαν: άλλο αποτύπωμα σχεδίου (`apotypoma`), ή νέα έκδοση
+του προγράμματος και δεν υπάρχει ακόμη DWG που πέρασε τον έλεγχο. Φύλλο χωρίς ημερολόγιο που να είναι του ίδιου SVG
+μένει έξω, με την αιτία.
 Ο φάκελος έχει μόνο ό,τι ισχύει: τα αρχεία φύλλου που άλλαξε ή έφυγε από το πακέτο σβήνονται, και το DWG μπαίνει σε
 αυτόν μόνο αφού περάσει τον έλεγχο.
 """
@@ -22,7 +23,7 @@ from . import idiotites
 from .dxf import ftiaxe
 from .elegxos import elegxos, simeioseis, synopsi
 from .imerologio import LathosImerologiou, diavase
-from .pigi import tairiase
+from .pigi import orato, tairiase
 
 INDEX, LISTA = "sxedia_index.json", "lista.json"
 EKDOSI = 2  # ανεβαίνει όταν αλλάζει ο τρόπος που γράφεται το DXF: ξαναβγαίνουν όσα δεν έχουν ελεγμένο DWG
@@ -91,10 +92,33 @@ def _vgale_palio(fakelos: Path, lista: dict[str, Any], kleidi: str) -> None:
     grapse_lista(fakelos, lista)
 
 
-def _isxyei(e: dict[str, Any] | None, s: dict[str, Any], fakelos: Path) -> bool:
-    """Ισχύει μόνο ό,τι υπάρχει και στον φάκελο: λίστα που ήρθε χωρίς τα αρχεία της δεν είναι παράδοση."""
-    if e is None or e["svg_sha256"] != s["sha256"]:
+def apotypoma(j: dict[str, Any], s: dict[str, Any], svg: bytes, symvola: dict[str, Any]) -> str:
+    """sha256 όσων κάνουν το σχέδιο: ημερολόγιο, στοιχεία πινακίδας, σύμβολα, και ό,τι ζωγραφίζει το SVG. Μένουν έξω
+    μόνο το όνομα του αρχείου SVG και το sha256 του. Χωρίς στρογγύλεμα: στην αμφιβολία το σχέδιο είναι άλλο."""
+    eikones = {q["arxeio"] for q in j["stoixeia"] if q["e"] == "eikona"}
+    ola = {
+        "imerologio": {k: v for k, v in j.items() if k != "svg"},
+        "stoixeia": {k: v for k, v in idiotites(s, svg).items() if k != "SVG sha256"},
+        "symvola": {a: symvola.get(a) for a in eikones},
+        "svg": orato(svg.decode("utf-8")),
+    }
+    return sha(json.dumps(ola, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
+
+
+def _idio_sxedio(
+    e: dict[str, Any], s: dict[str, Any], svg: bytes, neo: dict[str, Any] | None, fakelos: Path, symvola: dict[str, Any]
+) -> bool:
+    """Το αρχείο της λίστας είναι του σημερινού φύλλου; `neo`: το ημερολόγιο του σημερινού SVG, αν αυτό άλλαξε. Χωρίς το
+    ημερολόγιο από το οποίο βγήκε το αρχείο, η απάντηση είναι όχι."""
+    try:
+        palio = diavase(fakelos / "IMEROLOGIA" / f"{Path(e['dxf']).stem}.json")
+    except (OSError, LathosImerologiou, json.JSONDecodeError):
         return False
+    return all(apotypoma(j, s, svg, symvola) == e.get("apotypoma") for j in (palio, neo) if j is not None)
+
+
+def _akeraio(e: dict[str, Any], fakelos: Path) -> bool:
+    """Ισχύει μόνο ό,τι υπάρχει και στον φάκελο: λίστα που ήρθε χωρίς τα αρχεία της δεν είναι παράδοση."""
     arxeia = [(fakelos / "DXF" / e["dxf"], e["dxf_sha256"])]
     if e["dwg"]:
         arxeia.append((fakelos / "DWG" / e["dwg"]["arxeio"], e["dwg"]["sha256"]))
@@ -125,11 +149,19 @@ def vgale(
     for s in F:
         n = onoma(s)
         dxf = fakelos / "DXF" / f"{n}.dxf"
-        if (mono and s["id"] not in mono) or (not ola and _isxyei(lista["fylla"].get(s["id"]), s, fakelos)):
+        if mono and s["id"] not in mono:
+            continue
+        svg, e = (paketo / s["arxeio"]).read_bytes(), lista["fylla"].get(s["id"])
+        ypopsifio = e is not None and not ola and _akeraio(e, fakelos)
+        if e and ypopsifio and e["svg_sha256"] == s["sha256"] and _idio_sxedio(e, s, svg, None, fakelos, symvola):
+            continue
+        j, aitia = imerologio(svg.decode("utf-8"), imerologia, (Path(s["arxeio"]).stem, s["id"], f"l-{s['kodikos']}"))
+        if e and ypopsifio and j is not None and _idio_sxedio(e, s, svg, j, fakelos, symvola):
+            e["svg_sha256"] = s["sha256"]
+            grapse_lista(fakelos, lista)
+            pes(f"= {n}: άλλο SVG, ίδιο σχέδιο, το αρχείο μένει")
             continue
         _vgale_palio(fakelos, lista, s["id"])
-        svg = (paketo / s["arxeio"]).read_bytes()
-        j, aitia = imerologio(svg.decode("utf-8"), imerologia, (Path(s["arxeio"]).stem, s["id"], f"l-{s['kodikos']}"))
         if j is None:
             exo[n] = aitia
             pes(f"✗ {n}: {aitia}")
@@ -137,9 +169,9 @@ def vgale(
         try:
             d, _ = ftiaxe({**j, "kodikos": s["kodikos"]}, symvola, idiotites(s, svg))
             audit = d.audit()
-            lathi = [e.message for e in [*audit.errors, *audit.fixes]] + elegxos(j, d, d)
-        except (ValueError, KeyError) as e:
-            lathi = [str(e)]
+            lathi = [m.message for m in [*audit.errors, *audit.fixes]] + elegxos(j, d, d)
+        except (ValueError, KeyError) as x:
+            lathi = [str(x)]
         if lathi:
             exo[n] = f"{len(lathi)} λάθη: {lathi[0]}"
             pes(f"✗ {n}: {' | '.join(lathi[:3])}")
@@ -152,6 +184,8 @@ def vgale(
             "anatheorisi": s["anatheorisi"],
             "onoma": s["onoma"],
             "svg_sha256": s["sha256"],
+            "svg_sha256_dxf": s["sha256"],
+            "apotypoma": apotypoma(j, s, svg, symvola),
             "ekdosi": EKDOSI,
             "dxf": dxf.name,
             "dxf_sha256": sha(dxf.read_bytes()),

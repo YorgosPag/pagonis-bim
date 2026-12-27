@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import shutil
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 from xml.sax.saxutils import escape
@@ -105,19 +106,24 @@ def test_gematos_kyklos_demenos_me_ti_grammi_tou(tmp_path: Path) -> None:
 
 
 # ---- είναι το ημερολόγιο αυτού του SVG; ------------------------------------------------------------------------------
+def _opsi(q: dict[str, Any]) -> str:
+    grammi = f'stroke="{q["col"]}" stroke-width="{q["pen"]}"' if q["pen"] else 'stroke="none"'
+    return f' fill="{q["fill"]}" {grammi}' + (f' stroke-dasharray="{q["dash"]}"' if q.get("dash") else "")
+
+
 def _svg(j: dict[str, Any]) -> str:
     S = []
     for q in j["stoixeia"]:
         if q["e"] == "poly":
             d = " ".join("M" + "L".join(f"{x} {y}" for x, y in r) + "Z" * q["kleisto"] for r in q["R"])
-            S.append(f'<path d="{d}"/>')
+            S.append(f'<path d="{d}"{_opsi(q)}/>')
         elif q["e"] == "kyklos":
-            S.append(f'<circle cx="{q["x"]}" cy="{q["y"]}" r="{q["r"]}"/>')
+            S.append(f'<circle cx="{q["x"]}" cy="{q["y"]}" r="{q["r"]}"{_opsi(q)}/>')
         elif q["e"] == "eikona":
             S.append(f'<image x="{q["x"]}" y="{q["y"]}" width="{q["w"]}" height="{q["h"]}"/>')
         else:
             m = f' data-metavlito="{q["metavlito"]}"' if q.get("metavlito") else ""
-            S.append(f'<text x="{q["x"]}" y="{q["y"]}"{m}>{escape(q["t"])}</text>')
+            S.append(f'<text x="{q["x"]}" y="{q["y"]}" fill="{q["col"]}"{m}>{escape(q["t"])}</text>')
     motivo = '<defs><path d="M0 0L1 1"/></defs>'
     return f'<svg xmlns="http://www.w3.org/2000/svg">{motivo}{"".join(S)}</svg>'
 
@@ -128,6 +134,10 @@ def test_imerologio_allou_fyllou_den_ginetai_dekto() -> None:
     allo = fyllo()
     allo["stoixeia"][17]["R"][0][0][0] += 0.02
     assert tairiase(j, _svg(allo))[1] == ["στοιχείο 17 (poly): άλλη θέση ή άλλο σχήμα"]
+    for pedio, timi in (("fill", "#123456"), ("col", "#123456"), ("pen", 0.7), ("dash", "2 1")):
+        allo = fyllo()
+        allo["stoixeia"][17][pedio] = timi
+        assert tairiase(j, _svg(allo))[1] == ["στοιχείο 17 (poly): άλλο χρώμα, γέμισμα ή γραμμή"], pedio
     allo = fyllo()
     allo["stoixeia"][1]["t"] = "ΑΛΛΟ"
     (t,) = tairiase(j, _svg(allo))[1]
@@ -239,6 +249,106 @@ def test_xanavgainoun_mono_osa_allaxan(p: _Paketo, capsys: pytest.CaptureFixture
     assert (p.arxeia("DXF"), p.arxeia("DWG")) == (["T-a_P02.dxf", "T-b_P01.dxf"], ["T-b_P01.dwg"])
     assert p.lista()["a"]["dwg"] is None
     assert p.lista()["b"] == b
+
+
+AORATO = '<path data-onoma="Τοίχος" d="M0 0L9 9" fill="none" stroke="none"/></svg>'
+
+
+def _allaxe_svg(p: _Paketo, i: str, palio: str, neo: str) -> str:
+    """Άλλο ζωντανό SVG για το φύλλο, με το ημερολόγιό του όπως ήταν."""
+    f = p.paketo / f"{i}.svg"
+    t = f.read_text(encoding="utf-8")
+    assert palio in t
+    f.write_text(t.replace(palio, neo, 1), encoding="utf-8", newline="")
+    p.fylla[i]["sha256"] = hashlib.sha256(f.read_bytes()).hexdigest()
+    p.grapse()
+    return str(p.fylla[i]["sha256"])
+
+
+def test_idio_sxedio_kratei_to_elegmeno_dwg(p: _Paketo, capsys: pytest.CaptureFixture[str]) -> None:
+    p.vgale()
+    p.metetrepse()
+    prin = p.lista()
+    neo = _allaxe_svg(p, "a", "</svg>", AORATO)
+    capsys.readouterr()
+    assert p.vgale() == 0
+    out = capsys.readouterr().out
+    assert "= T-a_P01: άλλο SVG, ίδιο σχέδιο" in out and "βγήκαν 0 DXF" in out
+    a = p.lista()["a"]
+    assert (a["svg_sha256"], a["svg_sha256_dxf"]) == (neo, prin["a"]["svg_sha256"])
+    assert neo != prin["a"]["svg_sha256"]
+    assert a == {**prin["a"], "svg_sha256": neo}
+    assert p.lista()["b"] == prin["b"]
+
+
+def _allo_imerologio(allagi: Callable[[dict[str, Any]], None]) -> Callable[[_Paketo], None]:
+    def kane(p: _Paketo) -> None:
+        j = json.loads((p.imer / "a.json").read_text(encoding="utf-8"))
+        allagi(j)
+        (p.imer / "a.json").write_text(json.dumps(j), encoding="utf-8")
+        svg = _svg(j).encode()
+        (p.paketo / "a.svg").write_bytes(svg)
+        p.fylla["a"]["sha256"] = hashlib.sha256(svg).hexdigest()
+
+    return kane
+
+
+def _pinakida(pedio: str, timi: Any) -> Callable[[_Paketo], None]:
+    return lambda p: p.fylla["a"].update({pedio: timi})
+
+
+ALLO_MONTELO = {"montela": [{"ktirio": "A", "arxeio": "allo.ifc", "sha256": "0" * 64}]}
+
+
+@pytest.mark.parametrize(
+    "allagi",
+    [
+        _allo_imerologio(
+            lambda j: j["stoixeia"][17]["R"][0][0].__setitem__(0, j["stoixeia"][17]["R"][0][0][0] + 0.001)
+        ),
+        _allo_imerologio(lambda j: j["stoixeia"][17].update(col="#123456")),
+        _allo_imerologio(lambda j: j["stoixeia"][1].update(t="Άλλο κείμενο")),
+        _allo_imerologio(lambda j: j["stoixeia"][1].update(h=2.6)),
+        _allo_imerologio(lambda j: j["simasies"][0].update(onoma="Άλλο υλικό")),
+        _pinakida("onoma", "Άλλο όνομα"),
+        _pinakida("imerominia", "2026-01-02"),
+        _pinakida("katastasi", "egkrisi"),
+        _pinakida("kataskevi", ALLO_MONTELO),
+    ],
+    ids=["ontotita", "xroma", "keimeno", "ypsos", "yliko", "onoma", "imerominia", "katastasi", "montelo"],
+)
+def test_mia_allagi_sto_sxedio_akyronei_to_dwg(p: _Paketo, allagi: Callable[[_Paketo], None]) -> None:
+    p.vgale()
+    p.metetrepse()
+    b = p.lista()["b"]
+    allagi(p)
+    p.grapse()
+    p.vgale()
+    a = p.lista().get("a")
+    assert a is None or a["dwg"] is None
+    assert p.arxeia("DWG") == ["T-b_P01.dwg"]
+    assert p.lista()["b"] == b
+
+
+def test_allagi_mono_sto_svg_den_kratei_to_dwg(p: _Paketo) -> None:
+    """Η εικόνα μέσα στο SVG δεν φαίνεται στο ημερολόγιο: και τότε το σχέδιο είναι άλλο."""
+    p.vgale()
+    p.metetrepse()
+    _allaxe_svg(p, "a", "<image ", '<image href="data:allo" ')
+    assert p.vgale() == 0
+    assert p.lista()["a"]["dwg"] is None
+
+
+@pytest.mark.parametrize("allo_svg", [False, True])
+def test_xoris_imerologio_to_dwg_den_isxyei(p: _Paketo, allo_svg: bool) -> None:
+    p.vgale()
+    p.metetrepse()
+    (p.exodos / "IMEROLOGIA" / "T-a_P01.json").unlink()
+    if allo_svg:
+        _allaxe_svg(p, "a", "</svg>", AORATO)
+    assert p.vgale() == 0
+    assert p.lista()["a"]["dwg"] is None
+    assert p.arxeia("DWG") == ["T-b_P01.dwg"]
 
 
 def test_dwg_tis_listas_pou_leipei_apo_ton_fakelo_xanavgainei(p: _Paketo) -> None:

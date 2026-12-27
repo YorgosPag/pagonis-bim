@@ -55,6 +55,37 @@ def _aorato(e: ElementTree.Element) -> bool:
     return e.tag == NS + "path" and e.get("fill") == "none" and e.get("stroke", "none") == "none" and sketo
 
 
+def _opsi(e: ElementTree.Element, eidos: str) -> list[Any]:
+    """Χρώμα, γέμισμα, πάχος και διακοπές: ίδια θέση με άλλη όψη είναι άλλο σχέδιο."""
+    if eidos == "eikona":
+        return []
+    if eidos == "text":
+        return [e.get("fill")]
+    fill, grammi = e.get("fill"), e.get("stroke", "none")
+    paxos = float(e.get("stroke-width", "1")) if grammi != "none" else 0.0
+    return [fill, grammi if paxos else "none", paxos, e.get("stroke-dasharray") if eidos == "poly" else None]
+
+
+def _opsi_imerologiou(q: dict[str, Any]) -> list[Any]:
+    if q["e"] == "eikona":
+        return []
+    if q["e"] == "text":
+        return [q["col"]]
+    pen = float(q["pen"] or 0)
+    return [q["fill"], q["col"] if pen else "none", pen, q["dash"] if q["e"] == "poly" else None]
+
+
+def orato(svg: str) -> str:
+    """Το SVG όπως ζωγραφίζεται: χωρίς τα αόρατα σχήματα και τα `data-*` που βάζει η σελίδα, όλα τα άλλα όπως είναι."""
+    riza = ElementTree.fromstring(svg)
+    for e in list(riza.iter()):
+        for c in [c for c in e if _aorato(c)]:
+            e.remove(c)
+        for k in [k for k in e.attrib if k.startswith("data-")]:
+            del e.attrib[k]
+    return ElementTree.canonicalize(ElementTree.tostring(riza, encoding="unicode"))
+
+
 def _keimeno(e: ElementTree.Element) -> str:
     return e.get("aria-label") or "".join(e.itertext())
 
@@ -76,6 +107,8 @@ def tairiase(j: dict[str, Any], svg: str) -> tuple[dict[str, Any], list[str]]:
             continue
         if _allou(_thesi(e, eidos), q):
             lathi.append(f"στοιχείο {i} ({eidos}): άλλη θέση ή άλλο σχήμα")
+        if _opsi(e, eidos) != _opsi_imerologiou(q):
+            lathi.append(f"στοιχείο {i} ({eidos}): άλλο χρώμα, γέμισμα ή γραμμή")
         if eidos == "text" and _keimeno(e) != q["t"]:
             if e.get("data-metavlito") and e.get("data-metavlito") == q.get("metavlito"):
                 neo["stoixeia"][i]["t"] = _keimeno(e)

@@ -13,7 +13,7 @@ Describe 'antigrafo_bim.ps1' {
     # Νέα πηγή + προορισμός με ελληνικά στη διαδρομή, μέσα στο $TestDrive.
     function NeaDokimi([string]$onoma) {
       $riza = Join-Path $TestDrive $onoma
-      $pigi = Join-Path $riza 'KOLEVO'
+      $pigi = Join-Path $riza 'DOKIMASTIKO'
       $proor = Join-Path $riza 'Αντίγραφα Δοκιμής\_BIM_ANTIGRAFA'
       New-Item -ItemType Directory -Force -Path (Join-Path $pigi '00_WIP\Όροφος 1'), (Join-Path $pigi 'LOGS'), $proor | Out-Null
       [IO.File]::WriteAllText((Join-Path $pigi '00_WIP\Όροφος 1\σημείωμα.txt'), 'γεια σου', [Text.Encoding]::UTF8)
@@ -113,6 +113,19 @@ Describe 'antigrafo_bim.ps1' {
   It 'πηγή που δεν υπάρχει ⇒ κωδικός 1' {
     $k = Trexe @('-Pigi', (Join-Path $TestDrive 'den_yparxei'), '-Proorismos', (Join-Path $TestDrive 'p'), '-Imerominia', $script:Imera)
     Prepei ($k -eq 1) "κωδικός $k"
+  }
+
+  It 'χωρίς -Pigi και -Proorismos: από την τοπική ρύθμιση, αλλιώς κωδικός 1 (ποτέ προεπιλεγμένο έργο, ADR-0015)' {
+    $d = NeaDokimi 'topiki_rythmisi'
+    $topika = Join-Path $TestDrive 'ergo_antigrafo.json'
+    Prepei ((Trexe @('-Imerominia', $script:Imera, '-Topika', $topika)) -eq 1) 'χωρίς ρύθμιση δεν σταμάτησε'
+    [IO.File]::WriteAllText($topika, (@{ antigrafo_pigi = $d.Pigi } | ConvertTo-Json), [Text.Encoding]::UTF8)
+    Prepei ((Trexe @('-Imerominia', $script:Imera, '-Topika', $topika)) -eq 1) 'μισή ρύθμιση δεν σταμάτησε'
+    Prepei (-not (Test-Path -LiteralPath $d.Stoxos)) 'φτιάχτηκε φάκελος'
+    [IO.File]::WriteAllText($topika, (@{ antigrafo_pigi = $d.Pigi; antigrafo_proorismos = $d.Proorismos } | ConvertTo-Json), [Text.Encoding]::UTF8)
+    $k = Trexe @('-Imerominia', $script:Imera, '-Topika', $topika)
+    Prepei ($k -eq 0) "κωδικός $k"
+    Prepei (Test-Path -LiteralPath (Join-Path $d.Stoxos '00_WIP\a.bin')) 'δεν αντιγράφηκε'
   }
 
   It 'μη έγκυρη ημερομηνία ⇒ κωδικός 1' {

@@ -254,7 +254,7 @@ def test_kleista_me_keno_kai_mikta_stin_tomi() -> None:
 
 def test_onomata_arxeion() -> None:
     assert onoma_arxeiou(Orofos("5", 12.0), Path("Μοντέλο.ifc")) == "A-FP05_Montelo.dxf"
-    assert onoma_arxeiou(Orofos("05", 12.0), Path("KOLEVO A.ifc")) == "A-FP05_KOLEVO_A.dxf"
+    assert onoma_arxeiou(Orofos("05", 12.0), Path("DOKIMASTIKO A.ifc")) == "A-FP05_DOKIMASTIKO_A.dxf"
     # ελληνικά ονόματα → λατινικά (#405): δύο ελληνικοί όροφοι δεν δίνουν πια το ίδιο αρχείο
     assert onoma_arxeiou(Orofos("Δώμα", 18.0), Path("m.ifc")) == "A-FP-Doma_m.dxf"
     assert onoma_arxeiou(Orofos("Υπόγειο", -3.0), Path("m.ifc")) == "A-FP-Ypogeio_m.dxf"

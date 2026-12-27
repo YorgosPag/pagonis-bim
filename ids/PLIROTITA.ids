@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <ids xmlns="http://standards.buildingsmart.org/IDS" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://standards.buildingsmart.org/IDS http://standards.buildingsmart.org/IDS/1.0/ids.xsd">
     <info>
-        <title>KOLEVO — πληρότητα μοντέλου για 3D και κατασκευαστικά σχέδια</title>
+        <title>Πληρότητα μοντέλου για 3D και κατασκευαστικά σχέδια</title>
         <version>1.0</version>
         <description>Επίπεδο πληροφορίας κατά EN ISO 7817-1:2024: ό,τι χρειάζεται για τον σκοπό, όχι περισσότερο. Αλλαγή μόνο με PR (ΔΕΔ-01).</description>
         <date>2026-12-18</date>

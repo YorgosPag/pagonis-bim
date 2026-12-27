@@ -54,9 +54,9 @@ STOIXEIA = [
 
 GEOANAFORA = {
     "stroph_deg": -0.2,
-    "metatopisi": [407868.8, 4503926.6],
-    "topiko_0_0_wgs84": [22.91, 40.68],
-    "ypsos": {"H_ref_abs": 99.15, "C4D_Y_ref_cm": -300.0},
+    "metatopisi": [400000.0, 4500000.0],
+    "topiko_0_0_wgs84": [23.5, 38.5],
+    "ypsos": {"H_ref_abs": 100.0, "C4D_Y_ref_cm": -300.0},
 }
 
 

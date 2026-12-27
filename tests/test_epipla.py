@@ -263,10 +263,10 @@ def test_vres_oloklires_lexeis() -> None:
 
 
 def test_ids_ergou_d09_d11_stin_exodo(eisodoi: tuple[Path, Path], tmp_path: Path) -> None:
-    """Το IDS του έργου (ids/KOLEVO.ids, D09–D11) πάνω στην έξοδο: κόβεται μόνο το έπιπλο χωρίς χώρο."""
+    """Το IDS του έργου (ids/PLIROTITA.ids, D09–D11) πάνω στην έξοδο: κόβεται μόνο το έπιπλο χωρίς χώρο."""
     dxf, ifc = eisodoi
     a = epipla(dxf, ifc, tmp_path / "a", orofos="01")
-    ergou = Path(__file__).resolve().parents[1] / "ids" / "KOLEVO.ids"
+    ergou = Path(__file__).resolve().parents[1] / "ids" / "PLIROTITA.ids"
     d = ids_elegxos(a.arxeio, ergou).dedomena
     ana = {p["onoma"][:3]: p for p in d["prodiagrafes"]}
     assert ana["D09"]["apotyxies"] == 1 and ana["D10"]["apotyxies"] == 0 and ana["D11"]["apotyxies"] == 0

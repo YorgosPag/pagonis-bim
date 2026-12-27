@@ -96,13 +96,13 @@ def test_elegxos_montelon_katharo(repo, capsys):
 
 def test_elegxos_montelon_vriskei_montela(repo, capsys):
     (repo / "fakelos").mkdir()
-    for onoma in ("ok.py", "fakelos/Kolevo.IFC", "sxedio.dwg"):
+    for onoma in ("ok.py", "fakelos/Dokimastiko.IFC", "sxedio.dwg"):
         (repo / onoma).write_bytes(b"x")
     (repo / "agnoeitai.blend").write_bytes(b"x")  # δεν μπαίνει στο git ⇒ δεν μετρά
-    _git(repo, "add", "ok.py", "fakelos/Kolevo.IFC", "sxedio.dwg")
+    _git(repo, "add", "ok.py", "fakelos/Dokimastiko.IFC", "sxedio.dwg")
     assert elegxos_montelon.main() == 1
     exodos = capsys.readouterr().out
-    assert "::error file=fakelos/Kolevo.IFC::" in exodos and "::error file=sxedio.dwg::" in exodos
+    assert "::error file=fakelos/Dokimastiko.IFC::" in exodos and "::error file=sxedio.dwg::" in exodos
     assert "agnoeitai.blend" not in exodos
     assert "2 αρχεία μοντέλου στο git" in exodos
 

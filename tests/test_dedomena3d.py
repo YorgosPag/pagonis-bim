@@ -57,9 +57,9 @@ def ftiaxe_plires(diadromi: Path, *, me_true_north: bool = True, me_xoris_orofo:
         r = math.radians(GONIA_VORA)
         model.TrueNorth = f.create_entity("IfcDirection", DirectionRatios=(-math.sin(r), math.cos(r)))
     oikopedo = _neo(f, "IfcSite", "ΟΙΚΟΠΕΔΟ")
-    oikopedo.RefElevation = 102150.0
-    oikopedo.RefLatitude = (40, 41, 1, 234680)
-    oikopedo.RefLongitude = (22, 54, 41, 427360)
+    oikopedo.RefElevation = 120500.0
+    oikopedo.RefLatitude = (38, 30, 1, 234680)
+    oikopedo.RefLongitude = (23, 30, 41, 427360)
     ktirio = _neo(f, "IfcBuilding", "Κτίριο")
     ifcopenshell.api.aggregate.assign_object(f, products=[oikopedo], relating_object=ergo)
     ifcopenshell.api.aggregate.assign_object(f, products=[ktirio], relating_object=oikopedo)
@@ -76,9 +76,9 @@ def ftiaxe_plires(diadromi: Path, *, me_true_north: bool = True, me_xoris_orofo:
         f,
         projected_crs={"Name": "EPSG:2100"},
         coordinate_operation={
-            "Eastings": 407868.8133,
-            "Northings": 4503926.5657,
-            "OrthogonalHeight": 102.15,
+            "Eastings": 400000.0,
+            "Northings": 4500000.0,
+            "OrthogonalHeight": 120.5,
             "XAxisAbscissa": math.cos(math.radians(-0.2)),
             "XAxisOrdinate": math.sin(math.radians(-0.2)),
             "Scale": 0.001,
@@ -299,15 +299,15 @@ def test_voras_apo_true_north_me_anoxi_0_1_moiras(plires: Path) -> None:
     g = d["geoanafora"]
     assert (g["crs"], g["anatolika"], g["voreia"], g["ypsometro"], g["klimaka"]) == (
         "EPSG:2100",
-        407868.8133,
-        4503926.5657,
-        102.15,
+        400000.0,
+        4500000.0,
+        120.5,
         0.001,
     )
     assert g["strofi_moires"] == pytest.approx(-0.2, abs=1e-6)
-    assert d["oikopedo"]["onoma"] == "ΟΙΚΟΠΕΔΟ" and d["oikopedo"]["ref_elevation_m"] == 102.15
-    assert d["oikopedo"]["geo_platos"] == pytest.approx(40 + 41 / 60 + 1.23468 / 3600, abs=1e-9)
-    assert d["oikopedo"]["geo_mikos"] == pytest.approx(22 + 54 / 60 + 41.42736 / 3600, abs=1e-9)
+    assert d["oikopedo"]["onoma"] == "ΟΙΚΟΠΕΔΟ" and d["oikopedo"]["ref_elevation_m"] == 120.5
+    assert d["oikopedo"]["geo_platos"] == pytest.approx(38 + 30 / 60 + 1.23468 / 3600, abs=1e-9)
+    assert d["oikopedo"]["geo_mikos"] == pytest.approx(23 + 30 / 60 + 41.42736 / 3600, abs=1e-9)
 
 
 def test_voras_apo_map_conversion_otan_leipei_to_true_north(tmp_path: Path) -> None:

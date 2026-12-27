@@ -11,8 +11,8 @@ from pathlib import Path
 from typing import Any
 
 from ezdxf.document import Drawing
-from ezdxf.entities import DXFEntity
 from ezdxf.entities.boundary_paths import ArcEdge, EllipseEdge, LineEdge, PolylinePath, SplineEdge
+from ezdxf.entities.dxfentity import DXFEntity
 from ezdxf.filemanagement import readfile
 from ezdxf.lldxf.const import DXFError
 
@@ -108,7 +108,7 @@ def sygkrine(prin: Drawing, meta: Drawing) -> tuple[dict[str, Any], list[str]]:
             kinithikan[t] += 1
         elif not _apexei(Sa, Sb, (0.0, 0.0)):
             alla[t] += 1
-    s = {
+    s: dict[str, Any] = {
         "antikeimena": len(A),
         "xathikan": sorted(set(A) - set(koina)),
         "nea": sorted(set(B) - set(koina)),

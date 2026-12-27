@@ -25,7 +25,7 @@ def sxedio() -> Drawing:
     h.paths.add_polyline_path([(0, 0), (40, 0), (40, 20), (0, 20)], is_closed=True)
     h.associate(h.paths[0], [p])
     x.add_mtext("Σοβάς", dxfattribs={"insert": (5, 5)})
-    x.add_linear_dim(base=(0, 70), p1=(0, 50), p2=(100, 50)).render()
+    x.add_linear_dim(base=(0, 70), p1=(0, 50), p2=(100, 50), override={"dimlfac": 1}).render()
     x.add_circle((10, 10), 3)
     return d
 

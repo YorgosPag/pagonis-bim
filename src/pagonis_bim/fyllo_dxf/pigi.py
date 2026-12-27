@@ -48,6 +48,13 @@ def _allou(a: list[float], q: dict[str, Any]) -> bool:
     return len(a) != len(b) or any(abs(x - y) > ANOXI for x, y in zip(a, b, strict=True))
 
 
+def _aorato(e: ElementTree.Element) -> bool:
+    """Σχήμα χωρίς γέμισμα και χωρίς γραμμή: κρατά το όνομα ενός στοιχείου για τη σελίδα, δεν ζωγραφίζει τίποτα. Αν
+    παίρνει γραμμή από αλλού (style, class ή ομάδα), το πλήθος δεν βγαίνει ίδιο και το φύλλο μένει έξω."""
+    sketo = not e.get("style") and not e.get("class")
+    return e.tag == NS + "path" and e.get("fill") == "none" and e.get("stroke", "none") == "none" and sketo
+
+
 def _keimeno(e: ElementTree.Element) -> str:
     return e.get("aria-label") or "".join(e.itertext())
 
@@ -57,7 +64,7 @@ def tairiase(j: dict[str, Any], svg: str) -> tuple[dict[str, Any], list[str]]:
     riza = ElementTree.fromstring(svg)
     E = [e for e in riza.iter() if e.tag.removeprefix(NS) in EIDOS]
     mesa = {c for d in riza.iter(NS + "defs") for c in d.iter()}
-    E = [e for e in E if e not in mesa]
+    E = [e for e in E if e not in mesa and not _aorato(e)]
     S = j["stoixeia"]
     if len(E) != len(S):
         return j, [f"το SVG έχει {len(E)} στοιχεία, το ημερολόγιο {len(S)}"]

@@ -136,6 +136,20 @@ def test_imerologio_allou_fyllou_den_ginetai_dekto() -> None:
     assert tairiase(j, _svg(allo))[1] == ["το SVG έχει 18 στοιχεία, το ημερολόγιο 19"]
 
 
+def test_aorato_sxima_tou_svg_den_metra() -> None:
+    """Η σελίδα βάζει στο SVG και σχήματα που κρατούν μόνο το όνομα ενός στοιχείου. Ό,τι ζωγραφίζει έστω κάτι μετρά."""
+    j = fyllo()
+
+    def me(gnorismata: str) -> list[str]:
+        return tairiase(j, _svg(j).replace("</defs>", f'</defs><path data-onoma="Τοίχος" d="M0 0L9 9" {gnorismata}/>'))[
+            1
+        ]
+
+    assert me('fill="none"') == me('fill="none" stroke="none"') == []
+    for g in ("", 'fill="#fff" stroke="none"', 'fill="none" stroke="#000"', 'fill="none" style="stroke:#000"'):
+        assert me(g) == ["το SVG έχει 20 στοιχεία, το ημερολόγιο 19"], g
+
+
 def test_metavlito_pedio_apo_to_svg() -> None:
     j, allo = fyllo(), fyllo()
     j["stoixeia"][1]["metavlito"] = allo["stoixeia"][1]["metavlito"] = "katastasi"

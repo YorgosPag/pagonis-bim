@@ -11,7 +11,8 @@ import pytest
 from pagonis_bim.meleti import dilomenes as dl
 from pagonis_bim.meleti import elegxoi
 from pagonis_bim.meleti import kanones as kn
-from pagonis_bim.meleti.paragogi import Plaisio, zwnes_epiplon_ifc
+from pagonis_bim.meleti.paragogi import Plaisio, ektelese, parametroi, zwnes_epiplon_ifc
+from test_meleti_akiniton import AK, ALLAGES, _montelo
 
 KAN = kn.diavase()
 PL = Plaisio({"x0": 0.0, "y0": 0.0, "ana_metro": 100.0})
@@ -27,7 +28,15 @@ def _e(n: str, k: tuple[float, float, float, float], y: tuple[float, float] = (0
 
 def _d(epipla: list[dict[str, Any]], platos: float = 300, vathos: float = 200, kat: str = "ΛΟΥΤΡΟ") -> dict[str, Any]:
     room = {"id": "X-01", "name": "ΧΩΡΟΣ", "katigoria": kat, "p": _p(0, 0, platos, vathos)}
-    return {"arithmos": "X", "rooms": [room], "epipla": epipla, "zwnes": [], "anoigmata": [], "res": [], "summary": {}}
+    return {
+        "arithmos": "X-ΣΧΕΔΙΟ-01",
+        "rooms": [room],
+        "epipla": epipla,
+        "zwnes": [],
+        "anoigmata": [],
+        "res": [],
+        "summary": {},
+    }
 
 
 def _theseis(*eidi: dict[str, Any]) -> dict[str, Any]:
@@ -37,7 +46,7 @@ def _theseis(*eidi: dict[str, Any]) -> dict[str, Any]:
 def test_mpainei_oti_leipei_apo_to_montelo() -> None:
     d = _d([], kat="ΚΟΥΖΙΝΑ")
     e = {"n": "ΚΑΝΑΠΕΣ_3", "kouti_m": [0, 0, 1.85, 0.85], "y": [0, 80], "vlepei": "Β"}
-    assert dl.prosthese(d, _theseis(e, {**e, "orofos": "99"}), PL, KAN, "01") == []
+    assert dl.prosthese(d, _theseis(e, {**e, "orofos": "99"}), PL, KAN, "X", "01") == []
     (x,) = d["epipla"]
     assert x["p"] and x["xwros"] == "ΧΩΡΟΣ" and x["y1"] == 80 and x["vlepei"] == "Β" and x["kwd"] == "ΔΘ01"
     assert "δοκιμή" in x["protasi"]
@@ -47,7 +56,7 @@ def test_mpainei_oti_leipei_apo_to_montelo() -> None:
 def test_to_montelo_kerdizei(dx: float, vlepei: str | None, prosoxi: int) -> None:
     d = _d([_e("ΛΕΚΑΝΗ", (0, 0, 36, 55), typos_ifc="TOILETPAN")])
     e = {"n": "ΛΕΚΑΝΗ", "typos_ifc": "TOILETPAN", "kouti_m": [dx, 0, dx + 0.36, 0.55], "vlepei": "Α"}
-    ap = dl.prosthese(d, _theseis(e), PL, KAN, "01")
+    ap = dl.prosthese(d, _theseis(e), PL, KAN, "X", "01")
     assert len(d["epipla"]) == 1 and d["epipla"][0].get("vlepei") == vlepei
     assert len(ap) == prosoxi == d["summary"]["PROSOXH"]
     assert all("30 εκ." in x for x in ap)
@@ -57,16 +66,16 @@ def test_pagkos_tou_montelou_den_diplonetai_kai_i_lekani_mpainei_sto_ntoulapi() 
     lekani = _e("ΝΕΡΟΧΥΤΗΣ_44x40", (10, 10, 54, 50), (0, 100), typos_ifc="SINK")
     ntoulapi = {"n": "ΚΟΥΖ_ΝΕΡΟΧΥΤΗΣ_60", "kouti_m": [0, 0, 0.6, 0.6], "y": [0, 90]}
     d = _d([dict(lekani)], kat="ΚΟΥΖΙΝΑ")
-    assert dl.prosthese(d, _theseis(ntoulapi), PL, KAN, "01") == []
+    assert dl.prosthese(d, _theseis(ntoulapi), PL, KAN, "X", "01") == []
     assert [e["n"] for e in d["epipla"]] == ["ΝΕΡΟΧΥΤΗΣ_44x40", "ΚΟΥΖ_ΝΕΡΟΧΥΤΗΣ_60"]
     d = _d([_e("ΚΟΥΖ_ΠΑΓΚΟΣ_60", (100, 0, 160, 60), (0, 90))], kat="ΚΟΥΖΙΝΑ")
-    ap = dl.prosthese(d, _theseis(ntoulapi), PL, KAN, "01")
+    ap = dl.prosthese(d, _theseis(ntoulapi), PL, KAN, "X", "01")
     assert len(d["epipla"]) == 1 and len(ap) == 1 and "έχει ήδη πάγκο" in ap[0]
 
 
 def test_exo_apo_tous_xorous_grafetai() -> None:
     d = _d([])
-    ap = dl.prosthese(d, _theseis({"n": "ΚΑΝΑΠΕΣ_3", "kouti_m": [9, 9, 10, 10]}), PL, KAN, "01")
+    ap = dl.prosthese(d, _theseis({"n": "ΚΑΝΑΠΕΣ_3", "kouti_m": [9, 9, 10, 10]}), PL, KAN, "X", "01")
     assert d["epipla"] == [] and "έξω από τους χώρους" in ap[0] and ["ΠΡΟΣΟΧΗ", ap[0]] in d["res"]
 
 
@@ -132,3 +141,18 @@ def test_10_mprosta_se_parathyro(n: str, y: tuple[float, float], k: str | None) 
     assert [e.k for e in elegxoi.elegxe(d, KAN).evrimata if e.elegxos == "10"] == ([k] if k else [])
     d["anoigmata"][0]["line"] = [200, 0, 290, 0]
     assert not [e for e in elegxoi.elegxe(d, KAN).evrimata if e.elegxos == "10"]
+
+
+def test_apo_akri_se_akri(tmp_path: Path) -> None:
+    """Από το IFC ως το JSON: η δηλωμένη θέση φτάνει στη σελίδα· αρχείο για άλλο έργο σταματά."""
+    ifc = tmp_path / "m.ifc"
+    _montelo().f.write(str(ifc))
+    e = {"n": "ΚΡΕΒΑΤΙ_160", "kouti_m": [5.6, 1.95, 7.2, 3.95], "y": [0, 50], "vlepei": "Ν"}
+    par = parametroi(ALLAGES)
+    theseis = {"pigi": "δοκιμή", "akinita": {AK: [e]}}
+    ektelese(ifc, tmp_path / "ex", par=par, kanones=KAN, theseis=theseis, akinita=[AK])
+    d = json.loads((tmp_path / "ex" / f"{AK}.json").read_text("utf-8"))
+    krevatia = [x for x in d["epipla"] if x["n"].startswith("ΚΡΕΒΑΤΙ")]
+    assert any("δηλωμένη θέση (δοκιμή)" in x["protasi"] for x in krevatia)
+    with pytest.raises(ValueError, match="κανένα ακίνητο"):
+        ektelese(ifc, tmp_path / "ex2", par=par, kanones=KAN, theseis={"pigi": "x", "akinita": {"ΑΛΛΟ": [e]}})

@@ -2204,6 +2204,10 @@ def ektelese(
         if agnosta:
             raise ValueError(f"δεν υπάρχουν στο IFC: {', '.join(agnosta)}")
         kodikoi = zitoumena
+    if theseis is not None and not set(theseis["akinita"]) & set(
+        kodikoi
+    ):  # λάθος αρχείο: σιωπηλά δεν θα έμπαινε τίποτα
+        raise ValueError("κανένα ακίνητο του αρχείου θέσεων δεν υπάρχει στο IFC")
     pigi = {"arxeio": ifc.name, "sha256": sha}
     if m.diktya is not None:
         katataxi_diktyon(m, par)  # πριν από κάθε μελέτη: μοντέλο που δεν ταιριάζει πουθενά σταματά εδώ
@@ -2222,7 +2226,7 @@ def ektelese(
             d["res"] = [r for r in d["res"] if r[1] != xoris]
             d["apofash"] = [a for a in d["apofash"] if a != xoris]
             if theseis is not None:
-                prosthese(d, theseis, Plaisio(par["plaisio"]), kanones, ml.orofos)
+                prosthese(d, theseis, Plaisio(par["plaisio"]), kanones, ml.kodikos, ml.orofos)
             apo_ifc = list(d["epipla"])
             if apo_ifc:
                 zw = zwnes_epiplon_ifc(d, kanones, float(par["plaisio"]["ana_metro"]))

@@ -65,15 +65,15 @@ def _idio_eidos(m: Mapping[str, Any], n: Mapping[str, Any], kan: Mapping[str, An
     return oikogeneia_syskeyis(m["n"], kan, typos) == oikogeneia_syskeyis(n["n"], kan, str(n.get("typos_ifc") or ""))
 
 
-def prosthese(d: dict[str, Any], theseis: Mapping[str, Any], pl: Any, kan: Mapping[str, Any], orofos: str) -> list[str]:
-    """Βάζει στη σελίδα ``d`` τα δηλωμένα είδη του ακινήτου της και επιστρέφει όσα δεν μπήκαν, με τον λόγο.
+def prosthese(
+    d: dict[str, Any], theseis: Mapping[str, Any], pl: Any, kan: Mapping[str, Any], kodikos: str, orofos: str
+) -> list[str]:
+    """Βάζει στη σελίδα ``d`` τα δηλωμένα είδη του ακινήτου ``kodikos`` και επιστρέφει όσα δεν μπήκαν, με τον λόγο.
 
     Κάθε γραμμή που επιστρέφεται γράφεται και στο ``res`` ως ΠΡΟΣΟΧΗ.
     """
     dika = [
-        e
-        for e in theseis["akinita"].get(str(d.get("arithmos", "")), [])
-        if e.get("orofos") is None or str(e["orofos"]) == str(orofos)
+        e for e in theseis["akinita"].get(kodikos, []) if e.get("orofos") is None or str(e["orofos"]) == str(orofos)
     ]
     k = dict(kan)
     enthetoi = kn.timi(k, "genika", "enthetoi_typoi_ifc")

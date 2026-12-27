@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from math import hypot
 from pathlib import Path
 from typing import Any
 
@@ -159,7 +160,16 @@ def test_stroseis_kai_ontotites(exodos: tuple[Path, Path, Any]) -> None:
     keimena = [e.dxf.text for e in msp.query("TEXT")]
     assert "Σαλόνι 00" in keimena and any(k.startswith("Ε = ") and "τ.μ." in k for k in keimena)
     pattern = [h.dxf.pattern_name for h in msp.query("HATCH") if h.dxf.layer.endswith("-50")]
-    assert set(pattern) == {"ANSI31"}
+    assert set(pattern) == {"PGH-TOUVLO", "PGH-SKYRODEMA"}
+    # σκυρόδεμα και τούβλο γέρνουν αντίθετα, όπως σε κάθε άλλο σχέδιο· οι τιμές είναι του κοινού πίνακα
+    grammes = {
+        h.dxf.pattern_name: [
+            (round(g.angle), round(hypot(*g.offset), 4), len(g.dash_length_items)) for g in h.pattern.lines
+        ]
+        for h in msp.query("HATCH")
+        if h.pattern is not None
+    }
+    assert grammes == {"PGH-SKYRODEMA": [(45, 0.16, 0), (45, 0.16, 2)], "PGH-TOUVLO": [(135, 0.1, 0)]}
     assert all(h.dxf.solid_fill for h in msp.query("HATCH") if not h.dxf.layer.endswith("-50"))
     # η κολόνα και το τοιχίο στο S-COLS-PATT (όπως τα διαβάζει η συμφιλίωση)
     k = dxf_anagnosi.diavase(ex / "A-FP00_m.dxf")

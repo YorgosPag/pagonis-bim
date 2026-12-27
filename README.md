@@ -536,4 +536,6 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\antigrafo_bim.ps1 [-Pi
 
 `python -m pagonis_bim fyllo-katopsis <μοντέλο.ifc> <φάκελος εξόδου> --orofos <όνομα> [--klimaka 100] [--xarti auto] [--prosanatolismos auto]` → φύλλο σχεδίου κάτοψης SVG σε κλίμακα κατά ISO 128 / 216 / 5457 / 7200 (πάχη γραμμών, πλαίσιο, πινακίδα, γραφική κλίμακα) + `fyllo.json`· το IFC δεν αλλάζει. Περιγραφή: `docs/entoles/fyllo-katopsis.md`.
 
+`python -m pagonis_bim fyllo-dxf-paketo <φάκελος> --paketo <πακέτο> --imerologia <φάκελος>` → τα φύλλα λεπτομερειών σε DXF R2018 που αλλάζει (διαστάσεις, οδηγοί, διαγραμμίσεις, πεδία πινακίδας), μόνο όσα άλλαξαν, με `lista.json`· με `--dwg <έξοδος>` ελέγχει τα DWG που βγήκαν από αυτά. Περιγραφή: `docs/entoles/fyllo-dxf-paketo.md`, ADR-0017.
+
 `python -m pagonis_bim domatia <μοντέλο.ifc> <φάκελος DXF> <φάκελος εξόδου>` → δωμάτια (σαλόνι, υπνοδωμάτιο, μπάνιο…) ως IfcSpace «ΔΩΜΑΤΙΟ» από τους τοίχους του IFC και τα ονόματα χώρων των κατόψεων, σε **υποψήφιο** IFC με πίνακα (csv / md), PNG ανά όροφο και αναφορά· το αρχικό IFC και ο ΝΟΚ δεν αλλάζουν (αποτύπωμα πριν / μετά). Περιγραφή: `docs/entoles/domatia.md`.

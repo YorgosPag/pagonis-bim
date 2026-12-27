@@ -1,8 +1,8 @@
-"""Ημερολόγιο σχεδίασης → DXF R2018 (ΣΧΕΔ-02, ADR-0016).
+"""Ημερολόγιο σχεδίασης → DXF R2018 (ΣΧΕΔ-02, ADR-0017).
 
-Model space: κάθε λεπτομέρεια σε πραγματικό μέγεθος, 1:1 σε mm, η μία δίπλα στην άλλη, με τις διαστάσεις και τις
-ετικέτες της. Layout: το φύλλο σε mm χαρτιού, με ένα κλειδωμένο viewport ανά λεπτομέρεια στην κλίμακά της,
-πινακίδα και πίνακες.
+Όλο το φύλλο είναι στο model space, σε οντότητες που αλλάζουν: κάθε λεπτομέρεια σε πραγματικό μέγεθος, 1:1 σε mm,
+κείμενα MTEXT, διαστάσεις που μετρούν οι ίδιες, οδηγοί MULTILEADER, διαγραμμίσεις δεμένες με το όριό τους, πινακίδα και
+υπόμνημα ως block με πεδία. Το layout έχει μόνο viewports, για εκτύπωση.
 """
 
 from __future__ import annotations
@@ -10,7 +10,7 @@ from __future__ import annotations
 import math
 import re
 from collections import Counter, defaultdict
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -20,15 +20,17 @@ from ezdxf.colors import RGB, rgb2int
 from ezdxf.document import Drawing
 from ezdxf.enums import TextEntityAlignment
 from ezdxf.filemanagement import new as neo_dxf
-from ezdxf.fonts import fonts
+from ezdxf.math import Vec2
 from ezdxf.render.arrows import ARROWS
-from shapely.geometry import LineString, MultiPolygon, Polygon
+from ezdxf.render.mleader import ConnectionSide, HorizontalConnection, TextAlignment
+from shapely import STRtree
+from shapely.geometry import LinearRing, LineString, Point, Polygon
 from shapely.geometry.base import BaseGeometry
-from shapely.ops import linemerge, unary_union
+from shapely.ops import linemerge, nearest_points, unary_union
 
+from .diataxi import Metatropi, Simeio, diataxi, platos_keimenou
 from .imerologio import einai_lefko, einai_svistra, elegxos_sximatos, keimeno
-
-Simeio = tuple[float, float]
+from .keimena import anadiplosi, mtext, paragrafoi, pedia
 
 
 @dataclass(frozen=True)
@@ -41,18 +43,21 @@ class Parametroi:
     # η στενή μόνο με το Office: με την Arial στο 0,82 το κείμενο πιάνει το ίδιο μήκος σε κάθε υπολογιστή.
     platos_grammaton: float = 0.82
     stroma_parathyron: str = "A-ANNO-NPLT"  # AIA/NCS: δεν τυπώνεται
-    perithorio_parathyrou: float = 2.0  # mm χαρτιού γύρω από ό,τι δείχνει το viewport
-    diakeno: float = 400.0  # mm ανάμεσα στις λεπτομέρειες στο model space
-    platos_seiras: float = 16000.0  # mm: από εκεί και πέρα αρχίζει νέα σειρά
     anoxi: float = 0.05  # mm: μικρότερη επικάλυψη είναι στρογγύλεμα, όχι κρυμμένη γραμμή
     simadi_diastasis: float = 1.8  # mm χαρτιού
     prooptiki: float = 1.2
+    diakeno_diastasis: float = 0.8
+    anoxi_simeiou: float = 1.0  # mm: τόσο μπορεί να μετακινηθεί ένα σημείο διάστασης για να πέσει πάνω στη γεωμετρία
+    anoxi_arithmou: float = 5.0  # mm: τόσο, όταν το φύλλο γράφει άλλον αριθμό και σε αυτή την απόσταση τον μετρά το CAD
+    megisti_prooptiki: float = 60.0  # mm χαρτιού: ως εδώ ψάχνει γεωμετρία κατά μήκος της βοηθητικής γραμμής
 
 
 PROEPILOGI = Parametroi()
 STYL, STYL_ENTONO = "GR-ARIAL-N", "GR-ARIAL-N-B"
 DIASTIXO_MTEXT = 5 / 3  # διάστιχο 1,0 του MTEXT = 5/3 του ύψους των γραμμάτων
 _STOIXISI = {"start": 1, "middle": 2, "end": 3}  # MTEXT: πάνω αριστερά, μέση, δεξιά
+ANALOGIA_OTHONIS, STENI_OTHONI = 1.7, 1.6
+BLOCKS = {"ANNO-TTLB": "PINAKIDA", "ANNO-LEGN": "YPOMNIMA"}  # τέλος του layer → block με πεδία
 _THESI = {
     "start": TextEntityAlignment.LEFT,
     "middle": TextEntityAlignment.CENTER,
@@ -66,20 +71,31 @@ class Anafora:
 
     egine: Counter[str] = field(default_factory=Counter)
     diastaseis_xoris_metrisi: list[str] = field(default_factory=list)
+    diastaseis_ston_aera: list[str] = field(default_factory=list)  # σημείο που δεν είναι πάνω σε γραμμή του σχεδίου
     eikones_pou_leipoun: list[str] = field(default_factory=list)
+
+    @property
+    def simeioseis(self) -> list[str]:
+        """Όσα δεν έγιναν όπως στο φύλλο και πρέπει να τα δει άνθρωπος."""
+        return [
+            *(f"διάσταση με κείμενο που δεν είναι η απόστασή της: {t}" for t in self.diastaseis_xoris_metrisi),
+            *(f"διάσταση με σημείο έξω από κάθε γραμμή του σχεδίου: {t}" for t in self.diastaseis_ston_aera),
+            *(f"εικόνα χωρίς διανυσματικό σύμβολο, λείπει από το DXF: {t}" for t in self.eikones_pou_leipoun),
+        ]
 
 
 class _Xoros:
-    """mm φύλλου → συντεταγμένες DXF: το χαρτί (κλίμακα 1) ή η λεπτομέρεια στο model space (mm του έργου)."""
+    """Πού γράφεται ένα στοιχείο: το model space, στη θέση της λεπτομέρειάς του, ή ένα block σε mm χαρτιού."""
 
-    def __init__(self, layout: Any, klimaka: float, x: float, y: float, ox: float = 0.0, oy: float = 0.0) -> None:
-        self.layout, self.k, self.x, self.y, self.ox, self.oy = layout, klimaka, x, y, ox, oy
+    def __init__(self, layout: Any, m: Metatropi) -> None:
+        self.layout, self.m, self.k = layout, m, m.k
+        self.grammes: list[BaseGeometry] = []  # η γεωμετρία της λεπτομέρειας, για τα σημεία των διαστάσεων
 
     def __call__(self, p: Sequence[float]) -> Simeio:
-        return self.ox + (p[0] - self.x) * self.k, self.oy + (self.y - p[1]) * self.k
+        return self.m(p)
 
     def ola(self, r: Iterable[Sequence[float]]) -> list[Simeio]:
-        return [self(p) for p in r]
+        return [self.m(p) for p in r]
 
 
 def _aci_rgb(xroma: str) -> tuple[int, int | None]:
@@ -95,11 +111,6 @@ def _pachos(mm: float) -> int:
     return min(const.VALID_DXF_LINEWEIGHTS, key=lambda v: abs(v - mm * 100))
 
 
-def _platos_keimenou(t: str, h: float, bold: bool, p: Parametroi) -> float:
-    f = fonts.make_font(p.grammata_entona if bold else p.grammata, h, p.platos_grammaton)
-    return f.text_width(t)
-
-
 def _polygona(g: BaseGeometry) -> list[Polygon]:
     return [q for q in getattr(g, "geoms", [g]) if isinstance(q, Polygon) and not q.is_empty]
 
@@ -113,9 +124,11 @@ class _Ktistis:
     def __init__(self, j: dict[str, Any], symvola: dict[str, Any], p: Parametroi) -> None:
         self.j, self.p, self.symvola = j, p, symvola
         self.anafora = Anafora()
+        self._dendra: dict[int, tuple[list[BaseGeometry], STRtree]] = {}
         self.d: Drawing = neo_dxf("R2018")
         h = self.d.header
         h["$INSUNITS"], h["$MEASUREMENT"], h["$LTSCALE"], h["$LWDISPLAY"] = 4, 1, 1.0, 1  # mm
+        h["$DIMASSOC"] = 2  # όσες διαστάσεις μπουν στο CAD δένουν με τη γεωμετρία
         for onoma, arxeio, entono in ((STYL, p.grammata, False), (STYL_ENTONO, p.grammata_entona, True)):
             st = self.d.styles.add(onoma, font=arxeio)
             st.dxf.width = p.platos_grammaton
@@ -142,7 +155,9 @@ class _Ktistis:
             if rgb is not None:
                 lay.dxf.true_color = rgb
             self.stroma[onoma] = (xroma, pachos)
-        self.d.layers.add(self.p.stroma_parathyron, color=8, lineweight=13).dxf.plot = 0
+        nplt = self.d.layers.add(self.p.stroma_parathyron, color=8, lineweight=13)
+        nplt.dxf.plot = 0
+        nplt.off()  # τα πλαίσια των viewports δεν φαίνονται, ό,τι δείχνουν φαίνεται
 
     def _idiotites(self, stroma: str, xroma: str, pena: float | None = None) -> dict[str, Any]:
         a: dict[str, Any] = {"layer": stroma}
@@ -155,7 +170,8 @@ class _Ktistis:
             a["lineweight"] = _pachos(pena)
         return a
 
-    def _typos_grammis(self, pavles: str | None) -> dict[str, str]:
+    def _typos_grammis(self, pavles: str | None, k: float) -> dict[str, Any]:
+        """Οι παύλες ορίζονται σε mm χαρτιού· η κλίμακα πάνω στη γραμμή τις δείχνει σωστά και στο Model."""
         if not pavles:
             return {}
         v = [float(x) for x in re.split(r"[ ,]+", pavles.strip())]
@@ -164,95 +180,88 @@ class _Ktistis:
         if onoma not in self.d.linetypes:
             motivo = [sum(v), *(x if i % 2 == 0 else -x for i, x in enumerate(v))]
             self.d.linetypes.add(onoma, pattern=motivo, description="mm χαρτιού")
-        return {"linetype": onoma}
+        return {"linetype": onoma, "ltscale": k}
 
     # ---- χώροι ------------------------------------------------------------------------------------------------------
-    def _oria(self) -> dict[int, tuple[float, float, float, float]]:
-        """Σε mm χαρτιού, ό,τι πιάνει κάθε λεπτομέρεια μαζί με τον τίτλο, τις διαστάσεις και τις ετικέτες της."""
-        s: dict[int, list[Simeio]] = defaultdict(list)
-        for i, w in enumerate(self.j["parathyra"]):
-            s[i] += [(w["x"], w["y"]), (w["x"] + w["w"], w["y"] + w["h"])]
-        for q in self.j["stoixeia"]:
-            if q["p"] is None:
-                continue
-            if q["e"] == "poly":
-                s[q["p"]] += [(x, y) for r in q["R"] for x, y in r]
-            elif q["e"] == "kyklos":
-                s[q["p"]] += [(q["x"] - q["r"], q["y"] - q["r"]), (q["x"] + q["r"], q["y"] + q["r"])]
-            elif q["e"] == "text":
-                pl = _platos_keimenou(q["t"], q["h"], q["bold"], self.p)
-                a = {"start": 0.0, "middle": -pl / 2, "end": -pl}[q["anchor"]]
-                c, z = math.cos(math.radians(q["rot"])), math.sin(math.radians(q["rot"]))
-                for u, v in ((a, 0.35 * q["h"]), (a + pl, 0.35 * q["h"]), (a + pl, -1.2 * q["h"]), (a, -1.2 * q["h"])):
-                    s[q["p"]].append((q["x"] + c * u - z * v, q["y"] + z * u + c * v))
-        m = self.p.perithorio_parathyrou
-        return {
-            i: (min(x for x, _ in v) - m, min(y for _, y in v) - m, max(x for x, _ in v) + m, max(y for _, y in v) + m)
-            for i, v in s.items()
-        }
+    def _platos(self, h: float, bold: bool) -> Any:
+        g = (self.p.grammata, self.p.grammata_entona)
+        return lambda t: platos_keimenou(t, h, bold, g, self.p.platos_grammaton)
 
     def _xoroi(self) -> None:
         kod = self.j.get("kodikos") or self.j["titlos"].split(" ")[0]
         self.d.layouts.rename("Layout1", kod)
-        fyllo = self.d.paperspace(kod)
+        fyllo, msp = self.d.paperspace(kod), self.d.modelspace()
         w, h = float(self.j["w"]), float(self.j["h"])
         fyllo.page_setup(size=(w, h), margins=(0, 0, 0, 0), units="mm")
-        fyllo.dxf_layout.dxf.plot_layout_flags |= 128  # PSLTSCALE στην τυπωμένη κλίμακα: οι παύλες μετρούν σε χαρτί
+        # PSLTSCALE 0: οι παύλες έχουν την κλίμακα πάνω τους, άρα δείχνουν ίδιες στο Model και στο layout
+        fyllo.dxf_layout.dxf.layout_flags = fyllo.dxf_layout.dxf.get("layout_flags", 1) & ~1
         self.d.layouts.set_active_layout(kod)
-        self.d.header["$TILEMODE"] = 0  # ανοίγει στο φύλλο, με την πινακίδα του, όχι στο model space
-        self.xarti = _Xoros(fyllo, 1.0, 0.0, h)
-        msp, oria = self.d.modelspace(), self._oria()
-        self.xoroi: list[_Xoros] = []
-        x = y = seira = 0.0
-        for i, q in enumerate(self.j["parathyra"]):
-            k = float(q["klimaka"])
-            a, b, c, d = oria[i]
-            pl, yp = (c - a) * k, (d - b) * k
-            if x and x + pl > self.p.platos_seiras:
-                x, y, seira = 0.0, y - seira - self.p.diakeno, 0.0
-            # η κάτω αριστερή γωνία της τομής πέφτει σε στρογγυλά 100 mm
-            ox = math.ceil((x + (q["x"] - a) * k) / 100) * 100.0
-            oy = math.floor((y - (q["y"] + q["h"] - b) * k) / 100) * 100.0
-            xo = _Xoros(msp, k, q["x"], q["y"] + q["h"], ox, oy)
-            self.xoroi.append(xo)
-            x, seira = xo((c, d))[0] + self.p.diakeno, max(seira, yp + 100)
-            (x0, y0), (x1, y1) = xo((a, d)), xo((c, b))
+        t = self.diataxi = diataxi(self.j, (self.p.grammata, self.p.grammata_entona), self.p.platos_grammaton)
+        self.fyllo = _Xoros(msp, t.fyllo)
+        self.leptomereies = [_Xoros(msp, m) for m in t.leptomereies]
+        self.block = {
+            onoma: _Xoros(self.d.blocks.new(onoma), Metatropi(1.0, 0.0, h, 0.0, 0.0))
+            for telos, onoma in BLOCKS.items()
+            if any(q["p"] is None and q["l"].endswith(telos) for q in self.j["stoixeia"])
+        }
+        for i, ((a, b, c, d), m) in enumerate(t.parathyra):
+            (x0, y0), (x1, y1) = m((a, d)), m((c, b))
             vp = fyllo.add_viewport(
-                center=self.xarti(((a + c) / 2, (b + d) / 2)),
+                center=((a + c) / 2, h - (b + d) / 2),
                 size=(c - a, d - b),
                 view_center_point=((x0 + x1) / 2, (y0 + y1) / 2),
                 view_height=y1 - y0,
                 status=i + 2,
                 dxfattribs={"layer": self.p.stroma_parathyron},
             )
-            vp.dxf.flags = vp.dxf.get("flags", 0) | 16384  # κλειδωμένη κλίμακα
-        msp.reset_extents()
+            vp.dxf.flags = vp.dxf.get("flags", 0) | const.VSF_LOCK_ZOOM
+        x0, y0, x1, y1 = t.ektasi
+        self.d.header["$TILEMODE"] = 1  # ανοίγει στο Model, με όλο το φύλλο στην οθόνη
+        # Όταν το παράθυρο έχει άλλες αναλογίες, το AutoCAD κρατά την αριστερή άκρη και το ύψος: κεντραρισμένο σε 16:10
+        ypsos = max(y1 - y0, (x1 - x0) / STENI_OTHONI) * 1.05
+        aristera = (x0 + x1 - STENI_OTHONI * ypsos) / 2
+        othoni = self.d.set_modelspace_vport(
+            height=ypsos, center=(aristera + ANALOGIA_OTHONIS * ypsos / 2, (y0 + y1) / 2)
+        )
+        othoni.dxf.aspect_ratio = ANALOGIA_OTHONIS
+        msp.reset_extents((x0, y0, 0), (x1, y1, 0))
 
-    def _xoros(self, p: int | None) -> _Xoros:
-        return self.xarti if p is None else self.xoroi[p]
+    def _onoma_block(self, q: dict[str, Any]) -> str | None:
+        if q["p"] is not None:
+            return None
+        return next((onoma for telos, onoma in BLOCKS.items() if q["l"].endswith(telos)), None)
+
+    def _xoros(self, q: dict[str, Any]) -> _Xoros:
+        onoma = self._onoma_block(q)
+        if onoma is not None:
+            return self.block[onoma]
+        return self.fyllo if q["p"] is None else self.leptomereies[q["p"]]
+
+    def _kleidi(self, q: dict[str, Any]) -> int | str | None:
+        """Τι ζωγραφίζεται στο ίδιο μέρος: μόνο αυτά σκεπάζουν το ένα το άλλο."""
+        return self._onoma_block(q) or q["p"]
 
     # ---- τι κρύβεται από κάτω ---------------------------------------------------------------------------------------
     def _kalymmata(self) -> None:
         """Στο SVG κάθε γέμισμα σκεπάζει ό,τι ζωγραφίστηκε πριν. Στο DWG δεν μένουν κρυμμένες γραμμές, ούτε άσπρα
         μπαλώματα: από κάθε στοιχείο αφαιρείται ό,τι σκεπάζουν τα επόμενα, και από τα περιγράμματα ό,τι έσβησε λευκή
         γραμμή."""
-        meta: dict[int | None, list[tuple[int, BaseGeometry, bool]]] = defaultdict(list)
+        meta: dict[int | str | None, list[tuple[int, BaseGeometry, bool]]] = defaultdict(list)
         eides: set[int] = set()
         for i, q in enumerate(self.j["stoixeia"]):
-            xo = self._xoros(q["p"])
+            xo, k = self._xoros(q), self._kleidi(q)
             if q["s"] is not None:
                 m = self.j["simasies"][q["s"]]
                 if m["e"] == "yliko" and q["s"] not in eides:
                     eides.add(q["s"])
-                    meta[q["p"]].append((i, self._sxima(m, xo), False))
+                    meta[k].append((i, self._sxima(m, xo), False))
             elif einai_svistra(q):
-                meta[q["p"]] += [(i, LineString(xo.ola(r)), True) for r in q["R"]]
+                meta[k] += [(i, LineString(xo.ola(r)), True) for r in q["R"]]
             elif q["p"] is not None and q["e"] == "poly" and q["fill"] != "none":
-                g = unary_union([Polygon(xo.ola(r)).buffer(0) for r in q["R"] if len(r) > 2])
-                meta[q["p"]].append((i, g, False))
+                meta[k].append((i, self._gemisma(xo, q), False))
             elif q["p"] is not None and q["e"] == "kyklos" and q["fill"] != "none":
                 x, y = xo((q["x"], q["y"]))
-                meta[q["p"]].append((i, Polygon(_kyklos(x, y, q["r"] * xo.k)), False))
+                meta[k].append((i, Polygon(_kyklos(x, y, q["r"] * xo.k)), False))
         self.meta = meta
 
     @staticmethod
@@ -261,83 +270,104 @@ class _Ktistis:
         g = Polygon(R[0], R[1:])
         return g if g.is_valid else g.buffer(0)
 
-    def _skepasma(self, i: int, p: int | None, g: BaseGeometry) -> BaseGeometry | None:
+    @staticmethod
+    def _gemisma(xo: _Xoros, q: dict[str, Any]) -> BaseGeometry:
+        P = [Polygon(xo.ola(r)) for r in q["R"] if len(r) > 2]
+        return P[0] if len(P) == 1 and P[0].is_valid else unary_union([g.buffer(0) for g in P])
+
+    def _skepasma(self, i: int, k: int | str | None, g: BaseGeometry) -> BaseGeometry | None:
         """Ό,τι σκεπάζει το `g` από όσα ζωγραφίστηκαν μετά το στοιχείο i, ή None όταν δεν σκεπάζεται ουσιαστικά."""
-        K = [q for j, q, svistra in self.meta[p] if j > i and not svistra and q.intersects(g)]
+        K = [q for j, q, svistra in self.meta[k] if j > i and not svistra and q.intersects(g)]
         if not K:
             return None
         u = unary_union(K).buffer(-self.p.anoxi, join_style="mitre")
         return None if u.is_empty or u.intersection(g).is_empty else u
 
-    def _orati_grammi(self, i: int, p: int | None, r: LineString) -> list[LineString] | None:
+    def _orati_grammi(self, i: int, k: int | str | None, r: LineString) -> list[LineString] | None:
         """Τα κομμάτια της γραμμής που φαίνονται, ή None όταν φαίνεται όλη."""
         g: BaseGeometry = r
-        u = self._skepasma(i, p, r)
+        u = self._skepasma(i, k, r)
         if u is not None:
             g = g.difference(u)
-        for j, s, svistra in self.meta[p]:
+        for j, s, svistra in self.meta[k]:
             if j > i and svistra:
                 g = g.difference(s.buffer(self.p.anoxi * 2, cap_style="flat"))
         if abs(g.length - r.length) < self.p.anoxi:
             return None
         return [q for q in _grammes(g) if q.length > self.p.anoxi * 10]
 
-    # ---- οντότητες --------------------------------------------------------------------------------------------------
-    def _grammi(self, xo: _Xoros, simeia: Sequence[Simeio], kleisti: bool, a: dict[str, Any]) -> None:
+    # ---- γραμμές και γεμίσματα --------------------------------------------------------------------------------------
+    def _grammi(self, xo: _Xoros, simeia: Sequence[Simeio], kleisti: bool, a: dict[str, Any]) -> Any:
         S = [s for j, s in enumerate(simeia) if j == 0 or math.dist(s, simeia[j - 1]) > 1e-6]
         if kleisti and len(S) > 2 and math.dist(S[0], S[-1]) <= 1e-6:
             S.pop()
         if len(S) < 2:
-            return
+            return None
+        if "-ANNO-" not in a["layer"] and "-BRKL" not in a["layer"]:
+            xo.grammes.append(LineString([*S, S[0]] if kleisti else S))
         if len(S) == 2:
-            xo.layout.add_line(S[0], S[1], dxfattribs=a)
-        else:
-            xo.layout.add_lwpolyline(S, close=kleisti, dxfattribs=a)
+            return xo.layout.add_line(S[0], S[1], dxfattribs=a)
+        return xo.layout.add_lwpolyline(S, close=kleisti, dxfattribs=a)
 
-    def _periechomeno(
-        self, xo: _Xoros, i: int, p: int | None, r: list[Simeio], kleisti: bool, a: dict[str, Any]
-    ) -> None:
-        dak = LineString([*r, r[0]] if kleisti else r)
-        K = self._orati_grammi(i, p, dak)
-        if K is None:
-            self._grammi(xo, r, kleisti, a)
-        else:
-            for q in K:
-                c = [(float(x), float(y)) for x, y in q.coords]
-                self._grammi(xo, c, q.is_ring, a)
+    def _perigramma(self, xo: _Xoros, i: int, q: dict[str, Any], kleisto: bool, a: dict[str, Any]) -> list[Any] | None:
+        """Τα περιγράμματα που φαίνονται. Επιστρέφει τα κλειστά, αν φαίνονται όλα ολόκληρα: τότε είναι και το όριο της
+        διαγράμμισης."""
+        R, k, olokliro = [], self._kleidi(q), kleisto
+        for r in (xo.ola(r) for r in q["R"]):
+            K = self._orati_grammi(i, k, LineString([*r, r[0]] if kleisto else r))
+            if K is None:
+                R.append(self._grammi(xo, r, kleisto, a))
+                continue
+            olokliro = False
+            for g in K:
+                self._grammi(xo, [(float(x), float(y)) for x, y in g.coords], g.is_ring, a)
+        return R if olokliro and all(e is not None and e.dxftype() == "LWPOLYLINE" for e in R) else None
 
-    def _hatch(self, xo: _Xoros, g: BaseGeometry, stroma: str, xroma: str) -> Any:
+    def _hatch(self, xo: _Xoros, g: Polygon, stroma: str, xroma: str) -> Any:
         a = self._idiotites(stroma, xroma)
         h = xo.layout.add_hatch(color=a.pop("color", 256), dxfattribs=a)
-        for q in _polygona(g):
-            for j, r in enumerate((q.exterior, *q.interiors)):
-                c = [(float(x), float(y)) for x, y in r.coords][:-1]
-                simaia = const.BOUNDARY_PATH_EXTERNAL if j == 0 else const.BOUNDARY_PATH_OUTERMOST
-                h.paths.add_polyline_path(c, is_closed=True, flags=simaia)
+        for j, r in enumerate((g.exterior, *g.interiors)):
+            simaia = const.BOUNDARY_PATH_EXTERNAL if j == 0 else const.BOUNDARY_PATH_OUTERMOST
+            h.paths.add_polyline_path(_koryfes(r), is_closed=True, flags=simaia)
         return h
 
+    def _orio(self, xo: _Xoros, g: Polygon, stroma: str, xroma: str) -> list[Any]:
+        """Το όριο μιας διαγράμμισης όπου το περίγραμμα δεν φαίνεται ολόκληρο: κλειστή γραμμή στο χρώμα του γεμίσματος,
+        άρα δεν αλλάζει την όψη, αλλά πιάνεται και η διαγράμμιση την ακολουθεί."""
+        a = {**self._idiotites(stroma, xroma), "lineweight": 0}
+        return [xo.layout.add_lwpolyline(_koryfes(r), close=True, dxfattribs=a) for r in (g.exterior, *g.interiors)]
+
+    @staticmethod
+    def _dese(H: Iterable[Any], oria: Sequence[Any]) -> None:
+        for h in H:
+            for path, e in zip(h.paths, oria, strict=True):
+                h.associate(path, [e])
+
     def _yliko(self, i: int, m: dict[str, Any], stoixeia: list[dict[str, Any]]) -> None:
-        xo, p = self._xoros(m["p"]), m["p"]
+        xo, k = self._xoros(m), self._kleidi(m)
         g = self._sxima(m, xo)
-        u = self._skepasma(i, p, g)
-        orato: BaseGeometry = g
-        if u is not None and u.intersection(g).buffer(-self.p.anoxi).area > 0:
-            orato = MultiPolygon([q for q in _polygona(g.difference(u)) if not q.buffer(-self.p.anoxi).is_empty])
-        if not orato.is_empty:
-            if m["fill"] != "none" and not einai_lefko(m["fill"]):
-                self._hatch(xo, orato, m["l"], m["fill"])
-            for f in m["diagrammiseis"]:
-                self._diagrammisi(xo, orato, m["l"], f)
+        u = self._skepasma(i, k, g)
+        orato = _polygona(g)
+        kommeno = u is not None and u.intersection(g).buffer(-self.p.anoxi).area > 0
+        if kommeno:
+            orato = [q for q in _polygona(g.difference(u)) if not q.buffer(-self.p.anoxi).is_empty]
+        fill = None if m["fill"] == "none" or einai_lefko(m["fill"]) else m["fill"]
+        D: list[tuple[Polygon, list[Any]]] = []
+        for q in orato if fill or m["diagrammiseis"] else ():
+            H = [self._hatch(xo, q, m["l"], fill)] if fill else []
+            D.append((q, H + [h for f in m["diagrammiseis"] for h in self._diagrammisi(xo, q, m["l"], f)]))
         for q in stoixeia:
             if q.get("kyma"):
-                for r in q["R"]:
-                    self._periechomeno(xo, i, p, xo.ola(r), False, self._idiotites(m["l"], q["col"], q["pen"]))
-        if m["pen"]:
-            for r in m["R"]:
-                self._periechomeno(xo, i, p, xo.ola(r), True, self._idiotites(m["l"], m["col"], m["pen"]))
+                self._perigramma(xo, i, q, False, self._idiotites(m["l"], q["col"], q["pen"]))
+        grammes = self._perigramma(xo, i, m, True, self._idiotites(m["l"], m["col"], m["pen"])) if m["pen"] else None
+        if grammes and not kommeno and len(D) == 1 and _idies_koryfes(D[0][0], grammes):
+            self._dese(D[0][1], grammes)
+        else:
+            for q, H in D:
+                self._dese(H, self._orio(xo, q, m["l"], fill or m["diagrammiseis"][0]["col"]))
         self.anafora.egine["yliko"] += 1
 
-    def _diagrammisi(self, xo: _Xoros, g: BaseGeometry, stroma: str, f: dict[str, Any]) -> None:
+    def _diagrammisi(self, xo: _Xoros, g: Polygon, stroma: str, f: dict[str, Any]) -> Iterator[Any]:
         """Οικογένεια παράλληλων γραμμών με ορισμό μέσα στο αρχείο: δεν χρειάζεται .pat στον άλλο υπολογιστή."""
         go, b = float(f["gonia"]), float(f["vima"]) * xo.k
         x, y = xo(f["arxi"])
@@ -359,51 +389,139 @@ class _Ktistis:
         h = self._hatch(xo, g, stroma, f["col"])
         h.set_pattern_fill(f"GR{go:g}", color=h.dxf.color, scale=1.0, style=0, pattern_type=2, definition=grammes)
         h.dxf.lineweight = _pachos(float(f["pen"]))
+        yield h
 
+    # ---- διαστάσεις και ετικέτες ------------------------------------------------------------------------------------
     def _diastasi(self, m: dict[str, Any]) -> None:
-        xo = self._xoros(m["p"])
+        xo = self._xoros(m)
         a, b = m["a"], m["b"]
         le = math.dist(a, b)
         v = ((b[1] - a[1]) / le, -(b[0] - a[0]) / le)
         A, B, T = xo(a), xo(b), xo((a[0] + v[0] * m["off"], a[1] + v[1] * m["off"]))
         metro = math.dist(A, B)
+        u = ((B[0] - A[0]) / metro, (B[1] - A[1]) / metro)
         grammes = [keimeno(q["t"]) for q in m["arithmoi"]]
-        akeraio = str(round(metro))
-        t, kato = "<>", ""
-        if not grammes:
-            t = " "
-        elif re.match(rf"{akeraio}(?!\d)", grammes[0]):
-            t = "<>" + grammes[0][len(akeraio) :]
-        else:
-            t = grammes[0]
+        t, noumero = metrisi_mesa(grammes[0], metro) if grammes else (" ", None)
+        if grammes and noumero is None:
+            # το φύλλο έδωσε σημεία λίγο πιο έξω από αυτό που γράφει: ισχύει ο αριθμός, αν τον μετρά το ίδιο το σχέδιο
+            t, noumero = metrisi_mesa(grammes[0], metro, self.p.anoxi_arithmou)
+            if noumero is not None:
+                zeygi = self._zeygi(xo, A, B, u, noumero, self.p.anoxi_arithmou)
+                if zeygi is None:
+                    t, noumero = grammes[0], None
+                else:
+                    A, B = zeygi
+        kato = " ".join(grammes[1:])
+        if grammes and noumero is None:
             self.anafora.diastaseis_xoris_metrisi.append(f"{grammes[0]} (απόσταση {metro:.1f} mm)")
-        if len(grammes) > 1:
-            kato = " ".join(grammes[1:])
         styl = self._styl_diastasis(xo.k, m["h"])
-        alla = {} if m["prooptikes"] else {"dimse1": 1, "dimse2": 1}
-        pros = (B[0] - A[0]) * (T[1] - A[1]) - (B[1] - A[1]) * (T[0] - A[0])
-        apostasi = math.dist(A, T) * (1 if pros >= 0 else -1)
-        dim = xo.layout.add_aligned_dim(
-            p1=A, p2=B, distance=apostasi, text=t, dimstyle=styl, override=alla, dxfattribs={"layer": m["l"]}
+        alla: dict[str, Any] = {} if m["prooptikes"] else {"dimse1": 1, "dimse2": 1}
+        if noumero is not None and (noumero.dec or noumero.lfac != 1):
+            alla |= {"dimdec": noumero.dec, "dimrnd": 10.0**-noumero.dec, "dimlfac": noumero.lfac, "dimzin": 0}
+        A, B, makria = self._simeia_diastasis(xo, A, B, u, noumero, " ".join(grammes))
+        prooptiki = abs(m["off"]) - self.p.prooptiki
+        if makria and m["prooptikes"] and prooptiki > 0:
+            # το σημείο είναι πάνω στο αντικείμενο, η βοηθητική γραμμή μένει όση στο φύλλο
+            alla |= {"dimfxlon": 1, "dimfxl": prooptiki}
+        metro = (B[0] - A[0]) * u[0] + (B[1] - A[1]) * u[1]
+        kentro = _kentro_arithmou(m["arithmoi"][0]) if grammes else None
+        # αριθμός στη συνηθισμένη του θέση μένει ελεύθερος: ακολουθεί τη διάσταση όταν τραβηχτεί
+        metakinimenos = kentro is not None and math.dist(kentro, self._kentro_ex_orismou(m, v)) > 0.5 * m["h"]
+        if metakinimenos:
+            alla["dimtmove"] = 2
+        dim = xo.layout.add_linear_dim(
+            base=T,
+            p1=A,
+            p2=B,
+            angle=math.degrees(math.atan2(u[1], u[0])),
+            text=t,
+            dimstyle=styl,
+            override=alla,
+            dxfattribs={"layer": m["l"]},
         )
-        if grammes:
-            q = m["arithmoi"][0]
-            r = math.radians(q["rot"])
-            kentro = xo((q["x"] + math.sin(r) * q["h"] / 2, q["y"] - math.cos(r) * q["h"] / 2))
-            dim.dimension.dxf.text_rotation = -float(q["rot"]) % 360
-            dim.set_location(kentro, leader=False, relative=False)
+        if metakinimenos:
+            assert kentro is not None
+            dim.dimension.dxf.text_rotation = -float(m["arithmoi"][0]["rot"]) % 360
+            dim.set_location(xo(kentro), leader=False, relative=False)
         dim.render()
         dim.dimension.dxf.actual_measurement = metro  # το AutoCAD το ξαναβγάζει μόνο όταν αλλάξει η διάσταση
         if kato:  # δεύτερη γραμμή κάτω από τη γραμμή διάστασης: \X του AutoCAD
             q = m["arithmoi"][1]
-            r = math.radians(q["rot"])
             block = dim.dimension.get_geometry_block()
             assert block is not None
-            kentro = xo((q["x"] + math.sin(r) * q["h"] / 2, q["y"] - math.cos(r) * q["h"] / 2))
             mt = block.add_mtext(kato, dxfattribs={"style": STYL, "char_height": q["h"] * xo.k, "attachment_point": 5})
-            mt.dxf.insert, mt.dxf.rotation = kentro, -float(q["rot"]) % 360
-            dim.dimension.dxf.text = f"{t}\\X{kato}"
+            mt.dxf.insert, mt.dxf.rotation = xo(_kentro_arithmou(q)), -float(q["rot"]) % 360
+            t = f"{t}\\X{kato}"
+        dim.dimension.dxf.text = "" if t == "<>" else t  # κενό: ο αριθμός είναι η μέτρηση
         self.anafora.egine["diastasi"] += 1
+
+    def _zeygi(
+        self, xo: _Xoros, A: Simeio, B: Simeio, u: Simeio, noumero: Noumero | None, anoxi: float
+    ) -> tuple[Simeio, Simeio] | None:
+        """Δύο σημεία πάνω στη γεωμετρία που δίνουν τον αριθμό του φύλλου."""
+        KA, KB = self._sti_geometria(xo, A, u, anoxi), self._sti_geometria(xo, B, u, anoxi)
+        return next(((a, b) for a in KA for b in KB if noumero is None or noumero.idio(_kata(a, b, u))), None)
+
+    def _simeia_diastasis(
+        self, xo: _Xoros, A: Simeio, B: Simeio, u: Simeio, noumero: Noumero | None, onoma: str
+    ) -> tuple[Simeio, Simeio, bool]:
+        """Τα δύο σημεία πάνω στη γεωμετρία, αρκεί η διάσταση να δείχνει τον ίδιο αριθμό με το φύλλο. Το τρίτο: αν
+        κάποιο βρέθηκε πιο μακριά, στην ίδια βοηθητική γραμμή."""
+
+        def idio(a: Simeio, b: Simeio) -> bool:
+            return noumero is None or noumero.idio(_kata(a, b, u))
+
+        anoxi = self.p.anoxi_simeiou
+        zeygi = self._zeygi(xo, A, B, u, noumero, anoxi)
+        if zeygi is None:
+            self.anafora.diastaseis_ston_aera.append(onoma or f"{_kata(A, B, u):.1f} mm")
+            ena = [(a, B) for a in self._sti_geometria(xo, A, u, anoxi)]
+            ena += [(A, b) for b in self._sti_geometria(xo, B, u, anoxi)]
+            zeygi = next((z for z in ena if idio(*z)), (A, B))
+        a, b = zeygi
+        if not idio(a, b):  # στο μισό χιλιοστό: το φύλλο στρογγύλεψε αλλού από το CAD
+            assert noumero is not None
+            d = math.copysign(self.p.anoxi / 2, noumero.timi - _kata(a, b, u) * noumero.lfac)
+            b = (b[0] + u[0] * d, b[1] + u[1] * d)
+        return a, b, max(math.dist(a, A), math.dist(b, B)) > self.p.anoxi_simeiou * 2
+
+    def _geometria(self, xo: _Xoros) -> tuple[list[BaseGeometry], STRtree]:
+        """Ό,τι είναι σχεδιασμένο στην ίδια κλίμακα και στην ίδια θέση με τη λεπτομέρεια."""
+        if id(xo) not in self._dendra:
+            idia = [y for y in (self.fyllo, *self.leptomereies) if y is xo or (y is self.fyllo and y.k == xo.k)]
+            G = [g for y in idia for g in y.grammes]
+            self._dendra[id(xo)] = G, STRtree(G)
+        return self._dendra[id(xo)]
+
+    def _sti_geometria(self, xo: _Xoros, p: Simeio, u: Simeio, anoxi: float) -> list[Simeio]:
+        """Πού μπορεί να πιαστεί το σημείο της διάστασης: στην πιο κοντινή γραμμή, ή σε κορυφές στην ίδια βοηθητική
+        γραμμή, πρώτα όσες δεν αλλάζουν τη μέτρηση."""
+        G, dendro = self._geometria(xo)
+        if not G:
+            return []
+        P = Point(p)
+        K: list[tuple[bool, float, float, Simeio]] = []
+        g = G[dendro.nearest(P)]
+        if g.distance(P) <= self.p.anoxi_simeiou:
+            q = nearest_points(g, P)[0]
+            K.append((False, g.distance(P), 0.0, (float(q.x), float(q.y))))
+        orio = self.p.megisti_prooptiki * xo.k
+        for i in dendro.query(P.buffer(orio)):
+            for x, y in G[i].coords:
+                kata, katheta = (x - p[0]) * u[0] + (y - p[1]) * u[1], (y - p[1]) * u[0] - (x - p[0]) * u[1]
+                if abs(kata) <= anoxi and abs(katheta) <= orio:
+                    K.append((abs(kata) > self.p.anoxi, abs(katheta), abs(kata), (float(x), float(y))))
+        return [k[3] for k in sorted(K)[:40]]
+
+    def _kentro_ex_orismou(self, m: dict[str, Any], v: Simeio) -> Simeio:
+        """Πού θα έγραφε μόνο του το CAD τον αριθμό, σε mm φύλλου: στη μέση και πάνω από τη γραμμή διάστασης."""
+        a, b = m["a"], m["b"]
+        r = math.radians(m["arithmoi"][0]["rot"])
+        d = self.p.diakeno_diastasis + m["h"] / 2
+        return (
+            (a[0] + b[0]) / 2 + v[0] * m["off"] + math.sin(r) * d,
+            (a[1] + b[1]) / 2 + v[1] * m["off"] - math.cos(r) * d,
+        )
 
     def _styl_diastasis(self, k: float, h: float) -> str:
         onoma = f"GR-1-{k:g}" + ("" if abs(h - self.h_diastasis) < 1e-6 else f"-H{h:.2f}".replace(".", "-"))
@@ -417,12 +535,12 @@ class _Ktistis:
                 ("dimasz", self.p.simadi_diastasis),
                 ("dimexo", self.p.prooptiki),
                 ("dimexe", self.p.prooptiki),
-                ("dimgap", 0.8),
+                ("dimgap", self.p.diakeno_diastasis),
                 ("dimtad", 1),
                 ("dimtih", 0),
                 ("dimtoh", 0),
                 ("dimtix", 1),
-                ("dimtmove", 2),
+                ("dimtmove", 0),
                 ("dimtfill", 1),  # φόντο κάτω από τον αριθμό, στο χρώμα της οθόνης ή του χαρτιού
                 ("dimdec", 0),
                 ("dimlunit", 2),
@@ -436,66 +554,137 @@ class _Ktistis:
                 s.dxf.set(kleidi, timi)
         return onoma
 
+    def _styl_odigou(self, k: float, m: dict[str, Any]) -> str:
+        onoma = f"GR-1-{k:g}" + ("" if m["h"] == self.h_etiketas else f"-H{m['h']:.2f}".replace(".", "-"))
+        if onoma not in self.d.mleader_styles:
+            s = self.d.mleader_styles.duplicate_entry("Standard", onoma)
+            s.dxf.char_height = m["h"] * k
+            s.dxf.text_style_handle = self.d.styles.get(STYL).dxf.handle
+            s.dxf.arrow_head_handle = ARROWS.arrow_handle(self.d.blocks, ARROWS.dot)
+            s.dxf.arrow_head_size = 2 * m["akro"] * k
+        return onoma
+
     def _etiketa(self, m: dict[str, Any]) -> None:
-        xo = self._xoros(m["p"])
+        """Κείμενο και οδηγός είναι ένα αντικείμενο: όποιο από τα δύο τραβηχτεί, το άλλο ακολουθεί."""
+        xo = self._xoros(m)
         a = self._idiotites(m["l"], m["col"])
-        h = m["h"] * xo.k
-        x, y = xo((m["x"], m["y"]))
-        mt = xo.layout.add_mtext(
-            "\\P".join(_mtext(t) for t in m["grammes"]),
-            dxfattribs={**a, "style": STYL, "char_height": h, "attachment_point": _STOIXISI[m["anchor"]]},
-        )
-        mt.dxf.insert = (x, y + h)
+        xroma = RGB.from_hex(f"#{a['true_color']:06x}") if "true_color" in a else a.get("color", 256)
+        h, dexia = m["h"] * xo.k, m["anchor"] != "end"  # το κείμενο είναι δεξιά από ό,τι δείχνει;
+        odigos = [p for j, p in enumerate(m["odigos"]) if j == 0 or math.dist(p, m["odigos"][j - 1]) > 1e-6]
+        b = xo.layout.add_multileader_mtext(self._styl_odigou(xo.k, m), dxfattribs=a)
+        # Οι σειρές γράφονται όπως είναι: στους οδηγούς το AutoCAD αναδιπλώνει αλλού από όσο στο MTEXT με το ίδιο πλάτος
+        t = "\\P".join(mtext(g) for g in m["grammes"])
         if m["vima"]:
-            mt.dxf.line_spacing_style = 2  # ακριβώς
-            mt.dxf.line_spacing_factor = round(m["vima"] / m["h"] / DIASTIXO_MTEXT, 4)
-        # ο οδηγός αρχίζει από τη μύτη, που είναι κουκκίδα
-        K = [p for j, p in enumerate(reversed(m["odigos"])) if j == 0 or math.dist(p, m["odigos"][-j]) > 1e-6]
-        xo.layout.add_leader(
-            xo.ola(K),
-            dimstyle=self._styl_diastasis(xo.k, m["h"]),
-            override={"dimldrblk": ARROWS.dot, "dimasz": 2 * m["akro"], "dimlwd": _pachos(m["pen"])},
-            dxfattribs=a,
-        )
+            # Το διάστιχο γράφεται μέσα στο κείμενο: το AutoCAD 2021 διαβάζει ανάποδα τα πεδία 45 και 170 του οδηγού
+            t = f"\\psm{m['vima'] / m['h'] / DIASTIXO_MTEXT:.4g};{t}"
+        b.set_content(t, xroma, h, TextAlignment.left if dexia else TextAlignment.right, STYL)
+        b.set_connection_types(HorizontalConnection.middle_of_top_line, HorizontalConnection.middle_of_top_line)
+        b.set_connection_properties(abs(odigos[0][0] - m["x"]) * xo.k, math.dist(odigos[0], odigos[1]) * xo.k)
+        b.set_leader_properties(xroma, "BYLAYER", _pachos(m["pen"]))
+        b.set_arrow_properties(ARROWS.dot, 2 * m["akro"] * xo.k)
+        b.add_leader_line(ConnectionSide.left if dexia else ConnectionSide.right, [Vec2(xo(odigos[-1]))])
+        mt = b.context.mtext
+        assert mt is not None
+        mt.width = 0.0
+        x, y = xo((m["x"], m["y"]))
+        b.build(Vec2(x, y + h))
         self.anafora.egine["etiketa"] += 1
 
-    def _text(self, q: dict[str, Any]) -> None:
-        xo = self._xoros(q["p"])
+    # ---- κείμενα και πεδία ------------------------------------------------------------------------------------------
+    def _text(self, grammes: list[dict[str, Any]]) -> None:
+        q = grammes[0]
+        xo = self._xoros(q)
+        h, r = q["h"] * xo.k, math.radians(q["rot"])
         a = {**self._idiotites(q["l"], q["col"]), "style": STYL_ENTONO if q["bold"] else STYL}
-        t, h, rot = keimeno(q["t"]), q["h"] * xo.k, -float(q["rot"]) % 360
+        t, platos = anadiplosi([g["t"] for g in grammes], q["h"], self._platos(q["h"], q["bold"]))
+        mt = xo.layout.add_mtext(t, dxfattribs={**a, "char_height": h, "rotation": -float(q["rot"]) % 360})
+        mt.dxf.attachment_point = _STOIXISI[q["anchor"]]
+        mt.dxf.insert = xo((q["x"] + math.sin(r) * q["h"], q["y"] - math.cos(r) * q["h"]))
+        if platos:
+            mt.dxf.width = platos * xo.k
+        if len(grammes) > 1:
+            mt.dxf.line_spacing_style = 2  # ακριβώς
+            mt.dxf.line_spacing_factor = round((grammes[1]["y"] - q["y"]) / q["h"] / DIASTIXO_MTEXT, 4)
         if q["maska"]:
-            mt = xo.layout.add_mtext(_mtext(t), dxfattribs={**a, "char_height": h, "rotation": rot})
-            mt.dxf.attachment_point = _STOIXISI[q["anchor"]] + 6  # κάτω
-            mt.dxf.insert = xo((q["x"], q["y"]))
             mt.set_bg_color("canvas", scale=1.2)
-        else:
-            # το TEXT δεν παίρνει μόνο του το πλάτος του στυλ, το γράφει πάνω του
-            tx = xo.layout.add_text(t, height=h, rotation=rot, dxfattribs={**a, "width": self.p.platos_grammaton})
-            tx.set_placement(xo((q["x"], q["y"])), align=_THESI[q["anchor"]])
-        self.anafora.egine["text"] += 1
+        self.anafora.egine["text"] += len(grammes)
 
+    def _pedio(self, q: dict[str, Any], onoma: str, timi: str) -> None:
+        """Πεδίο της πινακίδας (attribute): αλλάζει με διπλό κλικ, χωρίς να ανοίξει το block."""
+        xo = self._xoros(q)
+        a = {**self._idiotites(q["l"], q["col"]), "style": STYL_ENTONO if q["bold"] else STYL}
+        x, y = xo((q["x"], q["y"]))
+        e = xo.layout.add_attdef(
+            onoma, (x, y), timi, height=q["h"] * xo.k, dxfattribs={**a, "width": self.p.platos_grammaton}
+        )
+        e.dxf.prompt = onoma.replace("_", " ")
+        e.set_placement((x, y), align=_THESI[q["anchor"]])
+
+    def _vale_blocks(self) -> None:
+        for onoma, xo in self.block.items():
+            stroma = next(q["l"] for q in self.j["stoixeia"] if self._onoma_block(q) == onoma)
+            k = self.fyllo.k
+            # η αρχή του block είναι η κάτω αριστερή γωνία του φύλλου
+            i = self.fyllo.layout.add_blockref(
+                onoma, (0, 0), dxfattribs={"layer": stroma, "xscale": k, "yscale": k, "zscale": k}
+            )
+            if any(e.dxftype() == "ATTDEF" for e in xo.layout):
+                i.add_auto_attribs({})
+
+    # ---- τα υπόλοιπα στοιχεία ---------------------------------------------------------------------------------------
     def _poly(self, i: int, q: dict[str, Any]) -> None:
-        xo = self._xoros(q["p"])
+        xo = self._xoros(q)
+        D = []
         if q["fill"] != "none" and not einai_lefko(q["fill"]):
-            g = unary_union([Polygon(xo.ola(r)).buffer(0) for r in q["R"] if len(r) > 2])
-            if not g.is_empty:
-                self._hatch(xo, g, q["l"], q["fill"])
-        if q["pen"]:
-            a = {**self._idiotites(q["l"], q["col"], q["pen"]), **self._typos_grammis(q["dash"])}
-            for r in q["R"]:
-                self._periechomeno(xo, i, q["p"], xo.ola(r), q["kleisto"], a)
+            D = [(g, [self._hatch(xo, g, q["l"], q["fill"])]) for g in _polygona(self._gemisma(xo, q))]
+        a = {**self._idiotites(q["l"], q["col"], q["pen"]), **self._typos_grammis(q["dash"], xo.k)}
+        grammes = self._perigramma(xo, i, q, q["kleisto"], a) if q["pen"] else None
+        for g, H in D:
+            orio = grammes if grammes and len(D) == 1 and _idies_koryfes(g, grammes) else None
+            self._dese(H, orio or self._orio(xo, g, q["l"], q["fill"]))
         self.anafora.egine["poly"] += 1
 
+    def _pinakes(self) -> dict[int, list[int]]:
+        """Κελιά πίνακα (ορθογώνια που ακουμπούν) → πρώτο κελί και όλα τα κελιά: γίνονται ενιαίες γραμμές."""
+        omades: dict[tuple[Any, ...], list[int]] = defaultdict(list)
+        for i, q in enumerate(self.j["stoixeia"]):
+            aplo = q["e"] == "poly" and q["kleisto"] and q["fill"] == "none" and q["pen"] and not q["dash"]
+            if aplo and q["p"] is None and q["s"] is None and len(q["R"]) == 1 and _orthogonio(q["R"][0]):
+                omades[q["l"], q["pen"], q["col"]].append(i)
+        return {v[0]: v for v in omades.values() if len(v) > 1}
+
+    def _pinakas(self, kelia: list[int]) -> None:
+        q = self.j["stoixeia"][kelia[0]]
+        xo = self._xoros(q)
+        a = self._idiotites(q["l"], q["col"], q["pen"])
+        axones: dict[tuple[int, float], list[Simeio]] = defaultdict(list)
+        for i in kelia:
+            r = self.j["stoixeia"][i]["R"][0]
+            for p, e in zip(r, [*r[1:], r[0]], strict=True):
+                s = 0 if abs(p[1] - e[1]) < 1e-6 else 1  # οριζόντια, κατακόρυφη
+                axones[s, round(p[1 - s], 3)].append((min(p[s], e[s]), max(p[s], e[s])))
+        for (s, v), D in sorted(axones.items()):
+            for x0, x1 in _enose(D):
+                A, B = ((x0, v), (x1, v)) if s == 0 else ((v, x0), (v, x1))
+                xo.layout.add_line(xo(A), xo(B), dxfattribs=a)
+        self.anafora.egine["poly"] += len(kelia)
+
     def _kyklos(self, q: dict[str, Any]) -> None:
-        xo = self._xoros(q["p"])
+        xo = self._xoros(q)
         x, y = xo((q["x"], q["y"]))
         r = q["r"] * xo.k
-        if q["fill"] != "none" and not einai_lefko(q["fill"]):
+        gemato = q["fill"] != "none" and not einai_lefko(q["fill"])
+        if gemato:
             a = self._idiotites(q["l"], q["fill"])
             h = xo.layout.add_hatch(color=a.pop("color", 256), dxfattribs=a)
             h.paths.add_edge_path().add_arc((x, y), r)
-        if q["pen"]:
-            xo.layout.add_circle((x, y), r, dxfattribs=self._idiotites(q["l"], q["col"], q["pen"]))
+        if q["pen"] or gemato:
+            a = self._idiotites(q["l"], q["col"], q["pen"]) if q["pen"] else self._idiotites(q["l"], q["fill"])
+            e = xo.layout.add_circle((x, y), r, dxfattribs=a)
+            if gemato:
+                self._dese([h], [e])
+        if "-ANNO-" not in q["l"]:
+            xo.grammes += [LinearRing(_kyklos(x, y, r)), Point(x, y)]
         self.anafora.egine["kyklos"] += 1
 
     def _eikona(self, q: dict[str, Any]) -> None:
@@ -506,12 +695,12 @@ class _Ktistis:
             self.anafora.egine["eikona_leipei"] += 1
             return
         onoma = "SYMVOLO_" + re.sub(r"[^A-Za-z0-9_]", "_", Path(q["arxeio"]).stem).upper()
-        xo = self._xoros(q["p"])
+        xo = self._xoros(q)
         if onoma not in self.d.blocks:
-            b = _Xoros(self.d.blocks.new(onoma), 1.0, 0.0, 0.0)
+            b = self.d.blocks.new(onoma)
             for o in s["omades"]:
                 a = self._idiotites(q["l"], o["fill"])
-                h = b.layout.add_hatch(color=a.pop("color", 256), dxfattribs=a)
+                h = b.add_hatch(color=a.pop("color", 256), dxfattribs=a)
                 for r in o["R"]:
                     h.paths.add_polyline_path([(x * s["w"], -y * s["h"]) for x, y in r], is_closed=True, flags=0)
         k = min(q["w"] / s["w"], q["h"] / s["h"])
@@ -521,13 +710,23 @@ class _Ktistis:
         self.anafora.egine["eikona"] += 1
 
     # ---- όλα μαζί ---------------------------------------------------------------------------------------------------
+    def _keimena(self) -> tuple[dict[int, list[int]], dict[int, tuple[str, str]]]:
+        """Παράγραφοι (πρώτη σειρά → σειρές) και πεδία των blocks (κείμενο → όνομα πεδίου, τιμή)."""
+        S = self.j["stoixeia"]
+        pedio: dict[int, tuple[str, str]] = {}
+        for onoma in self.block:
+            timi, kena = pedia(S, [i for i, q in enumerate(S) if self._onoma_block(q) == onoma])
+            pedio |= {i: (t, keimeno(S[i]["t"])) for i, t in timi.items()} | {i: (t, "") for i, t in kena.items()}
+        xoris = [{**q, "s": -1} if i in pedio else q for i, q in enumerate(S)]
+        return paragrafoi(xoris), pedio
+
     def ftiaxe(self) -> tuple[Drawing, Anafora]:
         S, M = self.j["stoixeia"], self.j["simasies"]
-        D = [m["h"] for m in M if m["e"] == "diastasi"]
-        self.h_diastasis = Counter(D).most_common(1)[0][0] if D else 2.5
+        self.h_diastasis = _syxnotero((m["h"] for m in M if m["e"] == "diastasi"), 2.5)
+        self.h_etiketas = _syxnotero((m["h"] for m in M if m["e"] == "etiketa"), 2.5)
         self._xoroi()
         self._kalymmata()
-        maskes = {q["maska_tou"]: i for i, q in enumerate(S) if q.get("maska_tou") is not None}
+        maskes = {i for i, q in enumerate(S) if q.get("maska_tou") is not None}
         ana: dict[int, list[int]] = defaultdict(list)
         for i, q in enumerate(S):
             if q["s"] is not None:
@@ -535,6 +734,9 @@ class _Ktistis:
         adeies = [i for i in range(len(M)) if i not in ana]
         if adeies:
             raise ValueError(f"σημασίες χωρίς στοιχεία στο φύλλο: {adeies[:10]}")
+        pinakes = self._pinakes()
+        kelia = {i for v in pinakes.values() for i in v}
+        par, pedio = self._keimena()
         diastaseis: list[dict[str, Any]] = []
         for i, q in enumerate(S):
             if q["s"] is not None:
@@ -547,29 +749,120 @@ class _Ktistis:
                     self._etiketa(m)
                 else:
                     diastaseis.append(m)  # τελευταίες, πάνω από όλα, όπως στο φύλλο
-            elif i in maskes.values():
+            elif i in maskes:
                 self.anafora.egine["fonto_keimenou"] += 1
             elif einai_svistra(q):
                 self.anafora.egine["svistra"] += 1
+            elif i in kelia:
+                if i in pinakes:
+                    self._pinakas(pinakes[i])
             elif q["e"] == "poly":
                 self._poly(i, q)
             elif q["e"] == "text":
-                self._text(q)
+                self._keimeno(i, par, pedio)
             elif q["e"] == "kyklos":
                 self._kyklos(q)
             else:
                 self._eikona(q)
         for m in diastaseis:
             self._diastasi(m)
+        self._vale_blocks()
         return self.d, self.anafora
+
+    def _keimeno(self, i: int, par: dict[int, list[int]], pedio: dict[int, tuple[str, str]]) -> None:
+        q = self.j["stoixeia"][i]
+        onoma, timi = pedio.get(i, ("", ""))
+        if onoma and timi:
+            self._pedio(q, onoma, timi)
+            self.anafora.egine["pedio"] += 1
+            return
+        if onoma:  # τίτλος χωρίς τιμή: άδειο πεδίο από κάτω του, για να συμπληρωθεί
+            self._pedio({**q, "y": q["y"] + 5, "h": 2.0, "col": "#000", "bold": False}, onoma, "")
+            par = {i: [i]}
+        if i in par:
+            self._text([self.j["stoixeia"][k] for k in par[i]])
+
+
+def stroggylo(v: float, dec: int = 0) -> float:
+    """Όπως το γράφει το AutoCAD: το μισό πάει πάντα προς τα πάνω."""
+    return float(round(math.floor(v * 10**dec + 0.5 + 1e-9) / 10**dec, dec))
+
+
+@dataclass(frozen=True)
+class Noumero:
+    """Ο αριθμός που γράφει το φύλλο σε μια διάσταση: τιμή, δεκαδικά, και επί πόσο γίνονται τα mm του μοντέλου."""
+
+    timi: float
+    dec: int = 0
+    lfac: float = 1.0
+
+    def idio(self, metro: float) -> bool:
+        """Τον δείχνει το CAD για αυτή την απόσταση; Στο μισό το AutoCAD πάει πάνω, το ezdxf που γράφει τον αριθμό στον
+        ζυγό: εκεί δεν είναι βέβαιο."""
+        v = metro * self.lfac
+        return stroggylo(v, self.dec) == round(v, self.dec) == self.timi
+
+
+def _kata(a: Simeio, b: Simeio, u: Simeio) -> float:
+    return (b[0] - a[0]) * u[0] + (b[1] - a[1]) * u[1]
+
+
+def metrisi_mesa(t: str, metro: float, anoxi: float = 0.0) -> tuple[str, Noumero | None]:
+    """(κείμενο διάστασης, ο αριθμός που πρέπει να δείχνει). Ο αριθμός του φύλλου γίνεται <>, η μέτρηση του CAD, και
+    ό,τι γράφει το φύλλο γύρω του μένει. Σε mm ή, με δεκαδικά, και σε μέτρα. Αν το κείμενο δεν έχει την απόσταση, μένει
+    όπως είναι: (κείμενο, None)."""
+    for q in re.finditer(r"(?<![\d.,])\d+(?:,(\d+))?(?![\d]|[.,]\d)", t):
+        dec = len(q[1] or "")
+        for lfac in (1.0, 0.001) if dec else (1.0,):
+            n = Noumero(float(q[0].replace(",", ".")), dec, lfac)
+            if abs(n.timi - metro * lfac) <= max(0.51 * 10.0**-dec, anoxi * lfac):
+                return t[: q.start()] + "<>" + t[q.end() :], n
+    return t, None
+
+
+def _syxnotero(v: Iterable[float], alliws: float) -> float:
+    c = Counter(v)
+    return c.most_common(1)[0][0] if c else alliws
+
+
+def _koryfes(r: Any) -> list[Simeio]:
+    return [(float(x), float(y)) for x, y in r.coords][:-1]
+
+
+def _idies_koryfes(g: Polygon, grammes: Sequence[Any]) -> bool:
+    """Οι γραμμές είναι ακριβώς τα όρια του πολυγώνου, με την ίδια σειρά;"""
+    R = [_koryfes(r) for r in (g.exterior, *g.interiors)]
+    L = [[(p[0], p[1]) for p in e.get_points("xy")] for e in grammes]
+    return len(R) == len(L) and all(
+        len(a) == len(b) and all(math.dist(p, q) < 1e-6 for p, q in zip(a, b, strict=True))
+        for a, b in zip(R, L, strict=True)
+    )
+
+
+def _orthogonio(r: list[list[float]]) -> bool:
+    return len(r) == 4 and all(
+        min(abs(a[0] - b[0]), abs(a[1] - b[1])) < 1e-6 for a, b in zip(r, [*r[1:], r[0]], strict=True)
+    )
+
+
+def _enose(D: list[Simeio]) -> list[Simeio]:
+    R: list[Simeio] = []
+    for a, b in sorted(D):
+        if R and a <= R[-1][1] + 1e-3:
+            R[-1] = (R[-1][0], max(R[-1][1], b))
+        else:
+            R.append((a, b))
+    return R
+
+
+def _kentro_arithmou(q: dict[str, Any]) -> Simeio:
+    """Από το κάτω μέρος των γραμμάτων στη μέση τους, σε mm φύλλου."""
+    r = math.radians(q["rot"])
+    return q["x"] + math.sin(r) * q["h"] / 2, q["y"] - math.cos(r) * q["h"] / 2
 
 
 def _kyklos(x: float, y: float, r: float, n: int = 48) -> list[Simeio]:
     return [(x + r * math.cos(2 * math.pi * i / n), y + r * math.sin(2 * math.pi * i / n)) for i in range(n)]
-
-
-def _mtext(t: str) -> str:
-    return re.sub(r"([\\{}])", r"\\\1", keimeno(t))
 
 
 def ftiaxe(

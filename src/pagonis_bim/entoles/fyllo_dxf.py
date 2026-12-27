@@ -1,4 +1,4 @@
-"""Εντολή `fyllo-dxf`: φύλλο λεπτομερειών σε DXF R2018 από το ημερολόγιο σχεδίασής του (ΣΧΕΔ-02, ADR-0016)."""
+"""Εντολή `fyllo-dxf`: φύλλο λεπτομερειών σε DXF R2018 από το ημερολόγιο σχεδίασής του (ΣΧΕΔ-02, ADR-0017)."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ from typing import Any
 from ..fyllo_dxf import diavase, ftiaxe, idiotites, synopsi
 
 ONOMA = "fyllo-dxf"
-PERIGRAFI = "φύλλο λεπτομερειών σε DXF από το ημερολόγιο σχεδίασης: 1:1 στο model space, layout με viewports (ΣΧΕΔ-02)"
+PERIGRAFI = "φύλλο λεπτομερειών σε DXF: όλο στο model space, 1:1 σε mm, σε οντότητες που αλλάζουν (ΣΧΕΔ-02)"
 
 
 def parser(sub: Any) -> argparse.ArgumentParser:
@@ -45,8 +45,6 @@ def trexe(a: argparse.Namespace) -> int:
     d.saveas(exodos)
     s = synopsi(j, d)
     print(f"{exodos.name}: {s['stoixeia_fyllou']} στοιχεία φύλλου → {s['ontotites']}")
-    for t in anafora.diastaseis_xoris_metrisi:
-        print(f"⚠ διάσταση με κείμενο που δεν είναι η απόστασή της: {t}")
-    for t in anafora.eikones_pou_leipoun:
-        print(f"⚠ εικόνα χωρίς διανυσματικό σύμβολο, λείπει από το DXF: {t}")
-    return 1 if anafora.diastaseis_xoris_metrisi or anafora.eikones_pou_leipoun else 0
+    for t in anafora.simeioseis:
+        print(f"⚠ {t}")
+    return 1 if anafora.simeioseis else 0

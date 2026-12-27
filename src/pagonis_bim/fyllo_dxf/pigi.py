@@ -1,0 +1,77 @@
+"""Είναι το ημερολόγιο αυτού ακριβώς του φύλλου; Το ημερολόγιο γράφεται όταν σχεδιάζεται το SVG. Αν το φύλλο ξαναβγεί ή
+αλλάξει μετά, το DWG από παλιό ημερολόγιο θα ήταν άλλο σχέδιο με το ίδιο όνομα.
+
+Κάθε στοιχείο του SVG συγκρίνεται με τη σειρά του με το ίδιο στοιχείο του ημερολογίου: σημεία, κέντρα, κείμενο, θέση.
+Τα μεταβλητά πεδία της πινακίδας (data-metavlito) γράφονται ξανά όταν μπαίνει το φύλλο στο πακέτο: εκεί ισχύει το SVG.
+"""
+
+from __future__ import annotations
+
+import copy
+import re
+from typing import Any
+from xml.etree import ElementTree
+
+NS = "{http://www.w3.org/2000/svg}"
+EIDOS = {"path": "poly", "circle": "kyklos", "g": "text", "text": "text", "image": "eikona"}
+ANOXI = 0.0051  # το SVG γράφει τα mm με δύο δεκαδικά
+
+
+def _arithmoi(t: str) -> list[float]:
+    return [float(v) for v in re.findall(r"-?\d*\.?\d+(?:e-?\d+)?", t)]
+
+
+def _thesi(e: ElementTree.Element, eidos: str) -> list[float]:
+    if eidos == "poly":
+        return _arithmoi(e.get("d", ""))
+    if eidos == "kyklos":
+        return [float(e.get(k, "nan")) for k in ("cx", "cy", "r")]
+    if e.tag == NS + "g":
+        return _arithmoi(e.get("transform", "").partition("matrix(")[2])[4:6]
+    if eidos == "eikona":
+        return [float(e.get(k, "nan")) for k in ("x", "y", "width", "height")]
+    return [float(e.get(k, "nan")) for k in ("x", "y")]
+
+
+def _thesi_imerologiou(q: dict[str, Any]) -> list[float]:
+    if q["e"] == "poly":
+        return [v for r in q["R"] for p in r for v in p]
+    return [q[k] for k in (("x", "y", "r") if q["e"] == "kyklos" else ("x", "y"))]
+
+
+def _allou(a: list[float], q: dict[str, Any]) -> bool:
+    if q["e"] == "eikona":  # το ημερολόγιο δίνει το κουτί, το SVG την εικόνα μέσα σε αυτό με την αναλογία της
+        x, y, w, h = a
+        mesa = q["x"] - ANOXI <= x and x + w <= q["x"] + q["w"] + ANOXI
+        return not (mesa and q["y"] - ANOXI <= y and y + h <= q["y"] + q["h"] + ANOXI)
+    b = _thesi_imerologiou(q)
+    return len(a) != len(b) or any(abs(x - y) > ANOXI for x, y in zip(a, b, strict=True))
+
+
+def _keimeno(e: ElementTree.Element) -> str:
+    return e.get("aria-label") or "".join(e.itertext())
+
+
+def tairiase(j: dict[str, Any], svg: str) -> tuple[dict[str, Any], list[str]]:
+    """(ημερολόγιο με τα μεταβλητά πεδία του SVG, διαφορές). Αν υπάρχει έστω μία διαφορά, δεν είναι του ίδιου φύλλου."""
+    riza = ElementTree.fromstring(svg)
+    E = [e for e in riza.iter() if e.tag.removeprefix(NS) in EIDOS]
+    mesa = {c for d in riza.iter(NS + "defs") for c in d.iter()}
+    E = [e for e in E if e not in mesa]
+    S = j["stoixeia"]
+    if len(E) != len(S):
+        return j, [f"το SVG έχει {len(E)} στοιχεία, το ημερολόγιο {len(S)}"]
+    neo, lathi = copy.deepcopy(j), []
+    for i, (e, q) in enumerate(zip(E, S, strict=True)):
+        eidos = EIDOS[e.tag.removeprefix(NS)]
+        if eidos != q["e"]:
+            lathi.append(f"στοιχείο {i}: {eidos} στο SVG, {q['e']} στο ημερολόγιο")
+            continue
+        if _allou(_thesi(e, eidos), q):
+            lathi.append(f"στοιχείο {i} ({eidos}): άλλη θέση ή άλλο σχήμα")
+        if eidos == "text" and _keimeno(e) != q["t"]:
+            if e.get("data-metavlito") and e.get("data-metavlito") == q.get("metavlito"):
+                neo["stoixeia"][i]["t"] = _keimeno(e)
+            else:
+                lathi.append(f"στοιχείο {i}: «{_keimeno(e)}» στο SVG, «{q['t']}» στο ημερολόγιο")
+    return neo, lathi

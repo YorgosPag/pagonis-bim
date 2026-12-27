@@ -1,4 +1,4 @@
-"""Φύλλα λεπτομερειών σε DXF / DWG από τις ίδιες εντολές σχεδίασης που γράφουν το SVG (ΣΧΕΔ-02, ADR-0016)."""
+"""Φύλλα λεπτομερειών σε DXF / DWG από τις ίδιες εντολές σχεδίασης που γράφουν το SVG (ΣΧΕΔ-02, ADR-0017)."""
 
 from __future__ import annotations
 
@@ -33,5 +33,7 @@ def idiotites(stoixeia: dict[str, Any], svg: bytes) -> dict[str, str]:
         "SVG sha256": hashlib.sha256(svg).hexdigest(),
     }
     for m in (stoixeia.get("kataskevi") or {}).get("montela") or []:
-        a[f"Montelo {m['ktirio']}"] = f"{m['arxeio']} · {m['ekdosi']} · sha256 {m['sha256']}"
+        a[f"Montelo {m['ktirio']}"] = " · ".join(
+            [m["arxeio"], *([str(m["ekdosi"])] if m.get("ekdosi") else []), f"sha256 {m['sha256']}"]
+        )
     return a

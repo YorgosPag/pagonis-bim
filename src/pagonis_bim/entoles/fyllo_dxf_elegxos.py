@@ -1,4 +1,4 @@
-"""Εντολή `fyllo-dxf-elegxos`: το DXF που ξαναβγήκε από το DWG απέναντι στο φύλλο (ΣΧΕΔ-02, ADR-0016)."""
+"""Εντολή `fyllo-dxf-elegxos`: το DXF που ξαναβγήκε από το DWG απέναντι στο φύλλο (ΣΧΕΔ-02, ADR-0017)."""
 
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-"""ΣΧΕΔ-02, ADR-0016: φύλλο λεπτομερειών σε DXF από το ημερολόγιό του, και ο έλεγχος του DWG. Φανταστικό φύλλο."""
+"""ΣΧΕΔ-02, ADR-0017: φύλλο λεπτομερειών σε DXF από το ημερολόγιό του, και ο έλεγχος του DWG. Φανταστικό φύλλο."""
 
 from __future__ import annotations
 
@@ -151,23 +151,25 @@ def _dxf(tmp_path: Path, j: dict[str, Any] | None = None) -> tuple[dict[str, Any
 
 def test_model_space_se_pragmatiko_megethos(tmp_path: Path) -> None:
     _, d = _dxf(tmp_path)
-    assert (d.dxfversion, d.header["$INSUNITS"], d.header["$TILEMODE"]) == ("AC1032", 4, 0)
+    assert (d.dxfversion, d.header["$INSUNITS"], d.header["$TILEMODE"]) == ("AC1032", 4, 1)  # ανοίγει στο Model
     dim = d.modelspace().query("DIMENSION").first
     assert dim is not None
     assert dim.get_measurement() == pytest.approx(400)  # 40 mm χαρτιού σε 1:10
-    assert dim.dxf.text == "<>"
+    assert dim.dxf.text == ""  # ο αριθμός είναι η μέτρηση, όχι γραμμένο κείμενο
     parathyra = [v for v in d.paperspace("T-01").query("VIEWPORT") if v.dxf.id != 1]
-    assert sorted(v.dxf.view_height / v.dxf.height for v in parathyra) == pytest.approx([5, 10])
+    assert {round(v.dxf.view_height / v.dxf.height, 6) for v in parathyra} == {5, 10}
     assert all(v.dxf.flags & 16384 for v in parathyra)
-    assert not d.layers.get("A-ANNO-NPLT").dxf.plot
+    assert d.layers.get("A-ANNO-NPLT").is_off() and not d.layers.get("A-ANNO-NPLT").dxf.plot
+    assert {e.dxftype() for e in d.paperspace("T-01")} == {"VIEWPORT"}  # όλο το φύλλο είναι στο Model
 
 
 def test_keimena_diagrammiseis_layers(tmp_path: Path) -> None:
     _, d = _dxf(tmp_path)
     msp = d.modelspace()
-    assert [m.plain_text() for m in msp.query("MTEXT")] == ["Σκυρόδεμα, πάχος\n300 mm"]
-    assert "Λεπτομέρεια 1" in [t.dxf.text for t in msp.query("TEXT")]  # χωρίς δεσμευτικό κενό
-    assert len(msp.query("LEADER")) == 1
+    assert [m.plain_text() for m in msp.query("MTEXT")] == ["Λεπτομέρεια 1", "Λεπτομέρεια 2"]  # χωρίς δεσμευτικό κενό
+    (odigos,) = msp.query("MULTILEADER")
+    assert "Σκυρόδεμα, πάχος" in odigos.context.mtext.default_content
+    assert not msp.query("TEXT LEADER")
     motiva = [h for h in msp.query("HATCH") if h.pattern is not None and h.pattern.lines]
     assert [h.dxf.layer for h in motiva] == ["A-DETL-CONC"]
     f = motiva[0].pattern.lines[0]
@@ -259,7 +261,7 @@ def _monades(d: Drawing) -> None:
         (_vima, "διαγράμμιση «Σκυρόδεμα»"),
         (_diastasi, "διάσταση"),
         (_othoni, "στην οθόνη δείχνει «401»"),
-        (_keimeno, "κείμενα"),
+        (_keimeno, "λέξεις"),
         (_klimaka, "κλίμακες"),
         (_leipei, "CIRCLE"),
         (_grammi, "άλλαξε μέγεθος"),

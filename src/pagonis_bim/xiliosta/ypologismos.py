@@ -283,6 +283,14 @@ class _Ypologismos:
             self.leipei(k["kodikos"], "k_anelkystira", "υπόγειο: δεν υπάρχει συντελεστής ανελκυστήρα, δίνεται ρητά")
             return None, orofos, ""
         if orofos == 0:
+            if not self.p["k_anelkystira_isogeio"].allaxe:
+                self.evrima(
+                    "proeidopoiisi",
+                    k["kodikos"],
+                    "k_anelkystira_isogeio",
+                    f"ισόγειο με την προεπιλογή {_ar(self.timi('k_anelkystira_isogeio'))}, που ισχύει μόνο με βατό "
+                    "δώμα· δήλωσε στο parametroi την τιμή (0 αν δεν είναι βατό), με πηγή",
+                )
             return self.timi("k_anelkystira_isogeio"), orofos, self.p["k_anelkystira_isogeio"].pigi
         timi = self.timi("k_anelkystira_protos") + (orofos - 1) * self.timi("k_anelkystira_vima")
         return timi, orofos, self.p["k_anelkystira_vima"].pigi

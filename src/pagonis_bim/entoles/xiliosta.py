@@ -69,6 +69,9 @@ def trexe(a: argparse.Namespace) -> int:
             anafora.write_text(markdown(r), encoding="utf-8", newline="\n")
         else:
             print(markdown(r))
+    except OverflowError:
+        print("✗ αποτέλεσμα εκτός ορίων: κάποιος αριθμός της εισόδου είναι υπερβολικά μεγάλος", file=sys.stderr)
+        return 2
     except (OSError, ValueError, ifcopenshell.Error) as e:
         print(f"✗ {e}", file=sys.stderr)
         return 2

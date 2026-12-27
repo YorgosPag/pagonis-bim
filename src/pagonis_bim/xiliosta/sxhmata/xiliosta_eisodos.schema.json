@@ -31,7 +31,7 @@
     "required": ["kodikos"],
     "properties": {
      "kodikos": {"$ref": "#/$defs/kodikos"},
-     "se": {"type": ["number", "null"], "exclusiveMinimum": 0, "description": "Συντελεστής εμπορικότητας του δρόμου, από τους επίσημους πίνακες."},
+     "se": {"type": ["number", "null"], "minimum": 1, "description": "Συντελεστής εμπορικότητας του δρόμου, από τους επίσημους πίνακες. Ποτέ κάτω από 1 (ΠΟΛ.1149/1994 άρθρο 1 παρ. 4)."},
      "onoma_ifc": {"type": "string", "minLength": 1, "description": "Name του IfcBuilding, αν διαφέρει από τον κωδικό."},
      "orofoi_ifc": {
       "type": "object",

@@ -6,6 +6,7 @@ import ast
 import copy
 import json
 import re
+from collections.abc import Sequence
 from decimal import Decimal
 from fractions import Fraction
 from pathlib import Path
@@ -18,6 +19,7 @@ import ifcopenshell.api.project
 import ifcopenshell.api.pset
 import ifcopenshell.api.root
 import ifcopenshell.api.unit
+import ifcopenshell.util.element as uel
 import pytest
 from jsonschema import Draft202012Validator
 
@@ -26,6 +28,7 @@ from pagonis_bim.cli import main
 from pagonis_bim.xiliosta import (
     PROEPILOGES,
     SIMANSI,
+    apo_ifc,
     dianomi,
     diavase,
     markdown,
@@ -352,6 +355,68 @@ def test_lathos_anafores(d: dict[str, Any], allagi: Any, minima: str) -> None:
         ypologise(d)
 
 
+def test_exairesi_mazi_me_syntelesti_anelkystira_einai_sfalma(d: dict[str, Any]) -> None:
+    _katoikia(d, "Α-1").update(
+        exairesi_anelkystira={"logos": "x"}, k_anelkystira={"timi": Decimal("1.5"), "pigi": "δοκιμή"}
+    )
+    with pytest.raises(ValueError, match=r"«Α-1».*εξαίρεση από τον ανελκυστήρα και συντελεστής"):
+        ypologise(d)
+
+
+@pytest.mark.parametrize("se", ["0.1", "0.99", "0"])
+def test_se_kato_apo_ti_monada_einai_sfalma(d: dict[str, Any], tmp_path: Path, se: str) -> None:
+    d["ktiria"][0]["se"] = Decimal(se)
+    with pytest.raises(ValueError, match=r"ktiria\[0\]\.se"):
+        diavase(_arxeio(tmp_path, d))
+    d["ktiria"][0]["se"] = 1
+    diavase(_arxeio(tmp_path, d))
+
+
+@pytest.mark.parametrize("arithmos", ["1e999", "-1e999", "1e999999999", "1e-999999999", "1" + "0" * 400])
+def test_arithmos_ektos_orion_dinei_exodo_2(tmp_path: Path, capsys: pytest.CaptureFixture[str], arithmos: str) -> None:
+    keimeno = PARADEIGMA.read_text(encoding="utf-8")
+    assert '"exostes_m2": 15' in keimeno
+    p = tmp_path / "x.json"
+    p.write_text(keimeno.replace('"exostes_m2": 15', f'"exostes_m2": {arithmos}', 1), encoding="utf-8")
+    assert main(["xiliosta", str(p)]) == 2
+    assert "αριθμός εκτός ορίων" in capsys.readouterr().err
+
+
+def test_ginomeno_ektos_orion_dinei_exodo_2(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    keimeno = PARADEIGMA.read_text(encoding="utf-8")
+    p = tmp_path / "x.json"
+    p.write_text(
+        keimeno.replace('"kleisto_m2": 90', '"kleisto_m2": 1e300').replace(
+            '"exostes_m2": 15', '"exostes_m2": 15, "k_poiotitas": {"timi": 1e300, "pigi": "x"}'
+        ),
+        encoding="utf-8",
+    )
+    assert main(["xiliosta", str(p)]) == 2
+    assert "εκτός ορίων" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("omoios", ["A-1", "α-1", "Α\u20131", "\u0410-1"])  # λατινικό A, πεζό, παύλα –, κυριλλικό А
+def test_kodikoi_pou_moiazoun_einai_diploi(d: dict[str, Any], omoios: str) -> None:
+    k = copy.deepcopy(_katoikia(d, "Α-1"))
+    k["kodikos"] = omoios
+    d["katoikies"].append(k)
+    with pytest.raises(ValueError, match=r"διπλός κωδικός: ιδιοκτησία ή θέση .*μοιάζουν"):
+        ypologise(d)
+
+
+def test_isogeio_ston_anelkystira_xoris_dilosi_gia_vato_doma(d: dict[str, Any]) -> None:
+    def evrimata() -> set[str]:
+        r = ypologise(d)
+        assert r["katastasi"] == "protasi"
+        return {e["antikeimeno"] for e in r["evrimata"] if "βατό" in e["keimeno"]}
+
+    assert evrimata() == {"Α-0", "Β-0"}
+    _katoikia(d, "Α-0")["exairesi_anelkystira"] = {"logos": "δεν τον χρησιμοποιεί"}
+    assert evrimata() == {"Β-0"}
+    d["parametroi"]["k_anelkystira_isogeio"] = {"timi": Decimal("0.30"), "pigi": "βατό δώμα"}
+    assert evrimata() == set()
+
+
 def test_xoris_kamia_katoikia(d: dict[str, Any]) -> None:
     for lista in ("katoikies", "apothikes", "dianomes"):
         d[lista] = []
@@ -424,17 +489,19 @@ def test_kanenas_kryfos_arithmos_ston_ypologismo() -> None:
 # --- IFC ---
 
 
-def _ifc(diadromi: Path, *, katharo: bool = False, xenos: str | None = None) -> Path:
-    """Κτίριο «Α», όροφοι «00» και «01». Ακίνητο «Α-0»: δύο κύριοι χώροι και ένας ημιυπαίθριος."""
+Xoros = tuple[str, str | None, float, float | None]  # όροφος, ObjectType, GrossFloorArea, NetFloorArea
+XOROI: tuple[Xoros, ...] = (("00", None, 60.0, None), ("01", None, 60.0, None), ("01", "ΗΜΙΥΠΑΙΘΡΙΟΣ", 10.0, None))
+
+
+def _ifc(diadromi: Path, xoroi_: Sequence[Xoros] = XOROI, akinita: dict[str, list[int]] | None = None) -> Path:
+    """Κτίριο «Α», όροφοι «00» και «01». Ακίνητο «Α-0» με όλους τους χώρους, ή `akinita`: όνομα → θέσεις χώρων."""
     f = ifcopenshell.api.project.create_file(version="IFC4X3")
     ergo = ifcopenshell.api.root.create_entity(f, ifc_class="IfcProject", name="ΔΟΚΙΜΗ")
     ifcopenshell.api.unit.assign_unit(f)
     ktirio = ifcopenshell.api.root.create_entity(f, ifc_class="IfcBuilding", name="Α")
     ifcopenshell.api.aggregate.assign_object(f, products=[ktirio], relating_object=ergo)
     xoroi = []
-    for orofos, eidos, m2 in (("00", None, 60.0), ("01", None, 60.0), ("01", "ΗΜΙΥΠΑΙΘΡΙΟΣ", 10.0), ("01", xenos, 5.0)):
-        if m2 == 5.0 and xenos is None:
-            continue
+    for orofos, eidos, mikto, katharo in xoroi_:
         st = next((s for s in f.by_type("IfcBuildingStorey") if s.Name == orofos), None)
         if st is None:
             st = ifcopenshell.api.root.create_entity(f, ifc_class="IfcBuildingStorey", name=orofos)
@@ -442,13 +509,14 @@ def _ifc(diadromi: Path, *, katharo: bool = False, xenos: str | None = None) -> 
         x = ifcopenshell.api.root.create_entity(f, ifc_class="IfcSpace", name="Α-0")
         x.ObjectType = eidos
         q = ifcopenshell.api.pset.add_qto(f, product=x, name="Qto_SpaceBaseQuantities")
-        posotites = {"GrossFloorArea": m2} | ({"NetFloorArea": m2} if katharo else {})
+        posotites: dict[str, Any] = {"GrossFloorArea": mikto} | ({} if katharo is None else {"NetFloorArea": katharo})
         ifcopenshell.api.pset.edit_qto(f, qto=q, properties=posotites)
         ifcopenshell.api.aggregate.assign_object(f, products=[x], relating_object=st)
         xoroi.append(x)
-    z = ifcopenshell.api.root.create_entity(f, ifc_class="IfcZone", name="Α-0")
-    z.ObjectType = "AKINITO"
-    ifcopenshell.api.group.assign_group(f, products=xoroi, group=z)
+    for onoma, theseis in (akinita or {"Α-0": list(range(len(xoroi)))}).items():
+        z = ifcopenshell.api.root.create_entity(f, ifc_class="IfcZone", name=onoma)
+        z.ObjectType = "AKINITO"
+        ifcopenshell.api.group.assign_group(f, products=[xoroi[i] for i in theseis], group=z)
     f.write(str(diadromi))
     return diadromi
 
@@ -473,7 +541,7 @@ def test_ifc_symplironei_oti_leipei(d_ifc: dict[str, Any], tmp_path: Path) -> No
 
 
 def test_ifc_gross_den_einai_mikto_xoris_dilosi(d_ifc: dict[str, Any], tmp_path: Path) -> None:
-    ifc = _ifc(tmp_path / "a.ifc", katharo=True)
+    ifc = _ifc(tmp_path / "a.ifc", [(o, e, m2, m2) for o, e, m2, _ in XOROI])
     r = ypologise(*symplirose(d_ifc, [ifc]))  # δηλωμένο, αλλά ίσο με το καθαρό
     assert r["katastasi"] == "ellipes" and any("ίσο με το NetFloorArea" in e["keimeno"] for e in r["evrimata"])
     del d_ifc["ifc"]
@@ -484,7 +552,7 @@ def test_ifc_gross_den_einai_mikto_xoris_dilosi(d_ifc: dict[str, Any], tmp_path:
 
 
 def test_ifc_agnosto_eidos_xorou_kai_orofos(d_ifc: dict[str, Any], tmp_path: Path) -> None:
-    ifc = _ifc(tmp_path / "a.ifc", xenos="ΣΚΑΛΑ")
+    ifc = _ifc(tmp_path / "a.ifc", [*XOROI, ("01", "ΣΚΑΛΑ", 5.0, None)])
     r = ypologise(*symplirose(d_ifc, [ifc]))
     assert _leipoun(r) == {("Α-0", "ifc.eidi_xoron")}
     d_ifc["ifc"]["eidi_xoron"] = {"ΣΚΑΛΑ": "den_metra"}
@@ -521,6 +589,85 @@ def test_ifc_nea_katoikia_mpainei_ellipis(d_ifc: dict[str, Any], tmp_path: Path)
     d_ifc["katoikies"] = [k for k in d_ifc["katoikies"] if k["kodikos"] != "Α-0"]
     r = ypologise(*symplirose(d_ifc, [_ifc(tmp_path / "a.ifc")]))
     assert {("Α-0", "prosopsi"), ("Α-0", "exostes_m2")} <= _leipoun(r)
+
+
+@pytest.mark.parametrize(
+    "xoroi",
+    [
+        [*XOROI, ("00", None, -20.0, None)],  # το άθροισμα του ορόφου μένει θετικό
+        [("00", None, -60.0, None), *XOROI[1:]],
+        [*XOROI[:2], ("01", "ΗΜΙΥΠΑΙΘΡΙΟΣ", -10.0, None)],
+        [("00", None, 0.0, None), *XOROI[1:]],
+        [("00", None, 0.0, None), ("01", None, 0.0, None), XOROI[2]],  # ήταν ZeroDivisionError
+        [("00", None, 0.00001, None), *XOROI[1:]],  # μηδέν μετά τη στρογγυλοποίηση
+        [("00", None, 60.0, -55.0), *XOROI[1:]],  # άκυρο το εμβαδόν που δεν χρησιμοποιείται
+    ],
+)
+def test_ifc_emvado_miden_i_arnitiko_einai_sfalma(d_ifc: dict[str, Any], tmp_path: Path, xoroi: list[Xoros]) -> None:
+    with pytest.raises(ValueError, match="θέλει πεπερασμένο αριθμό > 0"):
+        symplirose(d_ifc, [_ifc(tmp_path / "a.ifc", xoroi)])
+
+
+@pytest.mark.parametrize("timi", [float("inf"), float("nan")])
+def test_ifc_emvado_mi_peperasmeno_einai_sfalma(
+    d_ifc: dict[str, Any], tmp_path: Path, monkeypatch: pytest.MonkeyPatch, timi: float
+) -> None:
+    ifc = _ifc(tmp_path / "a.ifc")
+    monkeypatch.setattr(uel, "get_psets", lambda *a, **k: {"Qto_SpaceBaseQuantities": {"GrossFloorArea": timi}})
+    with pytest.raises(ValueError, match="θέλει πεπερασμένο αριθμό > 0"):
+        symplirose(d_ifc, [ifc])
+
+
+def test_nea_epikyrosi_meta_ti_symplirosi(
+    d_ifc: dict[str, Any], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Ακόμη κι αν ξεφύγει κάτι από την ανάγνωση του IFC, το σχήμα ισχύει και για τις συμπληρωμένες τιμές."""
+    akyro = {"Α-0": {"kodikos": "Α-0", "ktirio": "Α", "epipeda": [{"orofos": 0, "kleisto_m2": Decimal(0)}]}}
+    monkeypatch.setattr(apo_ifc, "_diavase", lambda *a: (akyro, [], []))
+    with pytest.raises(ValueError, match=r"μετά τη συμπλήρωση από το IFC.*kleisto_m2"):
+        symplirose(d_ifc, [tmp_path / "a.ifc"])
+
+
+def test_ifc_mikto_mikrotero_apo_to_katharo_einai_sfalma(d_ifc: dict[str, Any], tmp_path: Path) -> None:
+    ifc = _ifc(tmp_path / "a.ifc", [("00", None, 60.0, 75.0), *XOROI[1:]])
+    with pytest.raises(ValueError, match="μικρότερο από το NetFloorArea"):
+        symplirose(d_ifc, [ifc])
+
+
+def test_ifc_mikto_prepei_na_xepernaei_to_katharo_me_anochi(d_ifc: dict[str, Any], tmp_path: Path) -> None:
+    for i, katharo in enumerate((60.00000001, 60.0001, 59.995)):  # ίσα, με σφάλμα στρογγυλοποίησης
+        ifc = _ifc(tmp_path / f"{i}.ifc", [("00", None, 60.0, katharo), *XOROI[1:]])
+        r = ypologise(*symplirose(d_ifc, [ifc]))
+        assert r["katastasi"] == "ellipes" and r["pinakes"] == [], katharo
+    ifc = _ifc(tmp_path / "ok.ifc", [("00", None, 60.0, 59.0), *XOROI[1:]])
+    assert ypologise(*symplirose(d_ifc, [ifc]))["katastasi"] == "protasi"
+    d_ifc["parametroi"]["anochi_mikto_katharo"] = {"timi": 2, "pigi": "δοκιμή"}
+    assert ypologise(*symplirose(d_ifc, [ifc]))["katastasi"] == "ellipes"
+
+
+def test_ifc_idios_xoros_se_dyo_akinita_einai_sfalma(d_ifc: dict[str, Any], tmp_path: Path) -> None:
+    for pedio in ("ktirio", "epipeda"):
+        del _katoikia(d_ifc, "Α-1")[pedio]
+    ena = _ifc(tmp_path / "a.ifc", akinita={"Α-0": [0, 1, 2], "Α-1": [1]})
+    with pytest.raises(ValueError, match="ανήκει σε δύο ακίνητα, «Α-0» και «Α-1»"):
+        symplirose(d_ifc, [ena])
+    # το ίδιο όταν τα δύο ακίνητα είναι σε χωριστά αρχεία: ίδιο GlobalId
+    for arxeio, onoma in (("b.ifc", "Α-1"), ("c.ifc", "Α-0")):
+        f = ifcopenshell.file.from_string(ena.read_text(encoding="utf-8"))
+        for z in f.by_type("IfcZone"):
+            if z.Name == onoma:
+                z.ObjectType = None  # δεν είναι πια ακίνητο
+        f.write(str(tmp_path / arxeio))
+    with pytest.raises(ValueError, match="ανήκει σε δύο ακίνητα"):
+        symplirose(d_ifc, [tmp_path / "b.ifc", tmp_path / "c.ifc"])
+
+
+def test_ifc_koinos_xoros_pou_den_metra_epitrepetai(d_ifc: dict[str, Any], tmp_path: Path) -> None:
+    d_ifc["ifc"]["eidi_xoron"] = {"ΣΚΑΛΑ": "den_metra"}
+    xoroi = [*XOROI, ("01", None, 90.0, None), ("01", "ΣΚΑΛΑ", 5.0, None)]
+    ifc = _ifc(tmp_path / "a.ifc", xoroi, {"Α-0": [0, 1, 2, 4], "Α-1": [3, 4]})
+    r = ypologise(*symplirose(d_ifc, [ifc]))
+    assert r["katastasi"] == "protasi" and _xiliosta(r, "P1")["Α-0"] == 176
 
 
 # --- εντολή ---

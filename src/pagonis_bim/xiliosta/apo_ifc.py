@@ -4,7 +4,10 @@
 
 - Τιμή και στο JSON και στο IFC που διαφέρουν → σφάλμα (δύο πηγές αλήθειας), ποτέ σιωπηλή επιλογή.
 - Το `GrossFloorArea` δεχόμαστε ως μικτό μόνο με ρητή δήλωση στο `ifc.mikto_apo_gross`, γιατί κάποιες εντολές γράφουν
-  εκεί το καθαρό. Όταν ο ίδιος χώρος έχει ίσα `Net` και `Gross`, δεν το δεχόμαστε ούτε με δήλωση.
+  εκεί το καθαρό. Όταν στον ίδιο χώρο δεν ξεπερνά το `Net` πάνω από την ανοχή `anochi_mikto_katharo`, δεν το δεχόμαστε
+  ούτε με δήλωση· όταν είναι μικρότερο, τα δεδομένα είναι αντιφατικά → σφάλμα.
+- Εμβαδόν χώρου μηδενικό, αρνητικό ή μη πεπερασμένο → σφάλμα, ακόμη κι αν το άθροισμα του ορόφου βγαίνει θετικό.
+- Χώρος που μετρά ανήκει σε ένα μόνο ακίνητο, σε όλα τα αρχεία μαζί → αλλιώς σφάλμα, γιατί θα μετρούσε δύο φορές.
 - Χώρος με άγνωστο `ObjectType` ή όροφος χωρίς αριθμό → λείπει, δεν μαντεύεται.
 
 Αποθήκες και θέσεις δεν διαβάζονται από το IFC: δεν υπάρχει ακόμη σύμβαση για τη σχέση τους με την κατοικία.
@@ -13,6 +16,7 @@
 from __future__ import annotations
 
 import copy
+import math
 from collections.abc import Sequence
 from decimal import Decimal
 from pathlib import Path
@@ -24,6 +28,8 @@ import ifcopenshell.util.unit as uun
 
 from ..emvada.exagogi import zoni_idioktisias
 from ..xoroi_domation import einai_domatio
+from .eisodos import elegxe_sxhma
+from .parametroi import rythmiseis
 
 ANOCHI_M2 = Decimal("0.01")  # διαφορά JSON – IFC που οφείλεται μόνο σε στρογγυλοποίηση· χωρίς πηγή
 _PSIFIA_M2 = 4
@@ -36,25 +42,42 @@ def _progonos(x: Any, klasi: str) -> Any:
     return x
 
 
-def _emvado(x: Any, vasi: str, gross_dilomeno: bool, kl: float) -> tuple[Decimal | None, str]:
-    """(τ.μ., λόγος αν λείπει)."""
+def _m2(q: dict[str, Any], onoma: str, kl: float) -> Decimal | None:
+    """Η ποσότητα σε τ.μ., ή None αν λείπει. ValueError αν δεν είναι πεπερασμένη και θετική, στρογγυλεμένη."""
+    if q.get(onoma) is None:
+        return None
+    timi = float(q[onoma]) * kl
+    if not math.isfinite(timi) or round(timi, _PSIFIA_M2) <= 0:
+        raise ValueError(f"{onoma} = {q[onoma]}: θέλει πεπερασμένο αριθμό > 0")
+    return Decimal(str(round(timi, _PSIFIA_M2)))
+
+
+def _emvado(x: Any, vasi: str, gross_dilomeno: bool, kl: float, anochi: Decimal) -> tuple[Decimal | None, str]:
+    """(τ.μ., λόγος αν λείπει). ValueError για άκυρη ποσότητα ή μικτό μικρότερο από το καθαρό."""
     q = uel.get_psets(x, qtos_only=True).get("Qto_SpaceBaseQuantities", {})
-    net, gross = q.get("NetFloorArea"), q.get("GrossFloorArea")
+    net, gross = _m2(q, "NetFloorArea", kl), _m2(q, "GrossFloorArea", kl)
+    if net is not None and gross is not None and gross < net - anochi:
+        raise ValueError(f"GrossFloorArea {gross} τ.μ. μικρότερο από το NetFloorArea {net} τ.μ.")
     if vasi == "katharo":
         timi, logos = net, "λείπει το NetFloorArea"
     elif gross is None:
         timi, logos = None, "λείπει το GrossFloorArea"
     elif not gross_dilomeno:
         timi, logos = None, "το GrossFloorArea δεν έχει δηλωθεί ως μικτό (ifc.mikto_apo_gross)"
-    elif net is not None and net == gross:
-        timi, logos = None, "GrossFloorArea ίσο με το NetFloorArea: είναι το καθαρό, όχι μικτό"
+    elif net is not None and gross <= net + anochi:
+        timi, logos = None, "GrossFloorArea ίσο με το NetFloorArea (με ανοχή): είναι το καθαρό, όχι μικτό"
     else:
         timi, logos = gross, ""
-    return (None, logos) if timi is None else (Decimal(str(round(float(timi) * kl, _PSIFIA_M2))), "")
+    return (None, logos) if timi is None else (timi, "")
 
 
-def _diavase(ifc: Path, d: dict[str, Any]) -> tuple[dict[str, dict[str, Any]], list[dict[str, str]], list[str]]:
-    """Κατοικίες του αρχείου με `ktirio`, `epipeda`, `hmiypaithrioi_m2`, `exostes_m2`· τι λείπει· λάθη."""
+def _diavase(
+    ifc: Path, d: dict[str, Any], anochi: Decimal, akinito_xorou: dict[str, str]
+) -> tuple[dict[str, dict[str, Any]], list[dict[str, str]], list[str]]:
+    """Κατοικίες του αρχείου με `ktirio`, `epipeda`, `hmiypaithrioi_m2`, `exostes_m2`· τι λείπει· λάθη.
+
+    `akinito_xorou`: GlobalId χώρου → ακίνητο που τον μέτρησε, κοινό για όλα τα αρχεία· συμπληρώνεται εδώ.
+    """
     f = ifcopenshell.open(str(ifc))
     kl = float(uun.calculate_unit_scale(f, "AREAUNIT"))
     ktiria = {k.get("onoma_ifc", k["kodikos"]): k for k in d["ktiria"]}
@@ -93,7 +116,15 @@ def _diavase(ifc: Path, d: dict[str, Any]) -> tuple[dict[str, dict[str, Any]], l
                 continue
             if eidos == "den_metra":
                 continue
-            timi, logos = _emvado(x, d["vasi_emvadou"], "mikto_apo_gross" in rythm, kl)
+            allo = akinito_xorou.setdefault(str(x.GlobalId), kod)
+            if allo != kod:
+                lathi.append(f"{ifc.name}: {onoma} ανήκει σε δύο ακίνητα, «{allo}» και «{kod}»: θα μετρούσε δύο φορές")
+                continue
+            try:
+                timi, logos = _emvado(x, d["vasi_emvadou"], "mikto_apo_gross" in rythm, kl, anochi)
+            except ValueError as e:
+                lathi.append(f"{ifc.name}: ακίνητο «{kod}», {onoma}: {e}")
+                continue
             if eidos == "kleisto":
                 onoma_orofou = None if orofos_ifc is None else orofos_ifc.Name
                 orofos = ktirio.get("orofoi_ifc", {}).get(onoma_orofou)
@@ -153,14 +184,17 @@ def _enose(json_k: dict[str, Any], ifc_k: dict[str, Any], lathi: list[str]) -> N
 
 
 def symplirose(d: dict[str, Any], arxeia: Sequence[Path]) -> tuple[dict[str, Any], list[dict[str, str]]]:
-    """Νέα είσοδος, συμπληρωμένη από τα IFC, και τι δεν μπόρεσε να διαβαστεί. ValueError αν JSON και IFC διαφωνούν."""
+    """Νέα είσοδος, συμπληρωμένη από τα IFC, και τι δεν μπόρεσε να διαβαστεί. ValueError αν JSON και IFC διαφωνούν
+    ή αν τα δεδομένα του IFC είναι άκυρα ή αντιφατικά."""
     d = copy.deepcopy(d)
+    anochi = Decimal(str(rythmiseis(d.get("parametroi", {}))["anochi_mikto_katharo"].timi))
+    akinito_xorou: dict[str, str] = {}
     ana_kodiko = {k["kodikos"]: k for k in d["katoikies"]}
     vrethikan: set[str] = set()
     sxolia: list[dict[str, str]] = []
     lathi: list[str] = []
     for arxeio in arxeia:
-        katoikies, leipoun, l_arxeiou = _diavase(Path(arxeio), d)
+        katoikies, leipoun, l_arxeiou = _diavase(Path(arxeio), d, anochi, akinito_xorou)
         sxolia += leipoun
         lathi += l_arxeiou
         for kod, k in katoikies.items():
@@ -174,6 +208,7 @@ def symplirose(d: dict[str, Any], arxeia: Sequence[Path]) -> tuple[dict[str, Any
                 d["katoikies"].append(k)
     if lathi:
         raise ValueError("; ".join(lathi))
+    elegxe_sxhma(d, "η είσοδος, μετά τη συμπλήρωση από το IFC,")
     # Όσα συμπλήρωσε τελικά το JSON δεν λείπουν πια
     ana_kodiko = {k["kodikos"]: k for k in d["katoikies"]}
     sxolia = [s for s in sxolia if s["pedio"] != "emvado" or not _plires(ana_kodiko[s["antikeimeno"]])]

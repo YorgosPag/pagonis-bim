@@ -149,6 +149,12 @@ PROEPILOGES: dict[str, Parametros] = {
         "auto: οι θέσεις μετρούν στην αξία εκτός αν όλες οι κατοικίες έχουν ισοδύναμες· panta· pote",
         _epilogi("auto", "panta", "pote"),
     ),
+    "anochi_mikto_katharo": Parametros(
+        Decimal("0.01"),
+        f"{XORIS_PIGI}· όση η στρογγυλοποίηση των εμβαδών",
+        "IFC: πόσα τ.μ. πρέπει να ξεπερνά το μικτό ενός χώρου το καθαρό του, για να μη θεωρηθούν ίσα",
+        _mi_arnitikos,
+    ),
     "k_anelkystira_isogeio": Parametros(
         Decimal("0.30"), f"{FEK_ANELKYSTIRA}· 0 αν το δώμα δεν είναι βατό", "ανελκυστήρας, ισόγειο", _mi_arnitikos
     ),

@@ -210,3 +210,63 @@ def test_epiplo_kato_apo_ti_skala(y1: float, kato: float | None, sygkrousi: bool
     }  # fmt: skip
     vrethikan = {e.elegxos for e in elegxoi.elegxe(d).evrimata if e.k == elegxoi.SYGKROUSI} & {"1", "9"}
     assert vrethikan == ({"1", "9"} if sygkrousi else set())
+
+
+# ---------------------------------------------------------------- άνοιγμα τοίχου χωρίς φύλλο
+def _me_anoigma(kat: str, kena: tuple[tuple[float, float], ...], toixoi: bool = True) -> dict[str, Any]:
+    """Σαλόνι με εξώπορτα και δεύτερος χώρος πίσω από τοίχο 10 εκ. με κενά ``kena`` (από, έως στον y)."""
+    y, w = 0.0, []
+    for a, b in (*kena, (400.0, 400.0)):
+        w.append({"p": _orth(400, y, 410, a), "m": "ΤΟΥΒΛΟ_10"})
+        y = b
+    porta = {"n": "ΕΞΩΠΟΡΤΑ", "typos": "ΑΝΟΙΓΟΜΕΝΗ", "line": [-10, 100, -10, 200], "eisodos": True}
+    return {
+        "rooms": [_r("ΣΑΛΟΝΙ", "ΚΟΥΖΙΝΑ", 0, 0, 400, 400), _r("ΠΙΣΩ", kat, 410, 0, 800, 400)],
+        "walls": [q for q in w if q["p"][0][1] < q["p"][2][1]] if toixoi else [],
+        "anoigmata": [porta],
+    }
+
+
+def _diadr(d: dict[str, Any]) -> tuple[list[str], list[str], list[str]]:
+    ap = elegxoi.elegxe(d)
+    ev = [(e.k, e.t) for e in ap.evrimata if e.elegxos == "6b"]
+    return [t for k, t in ev if k == "ΣΥΓΚΡΟΥΣΗ"], [t for k, t in ev if k == "ΠΡΟΣΟΧΗ"], [t for _, t in ap.res]
+
+
+def test_anoigma_xwris_fyllo_einai_perasma() -> None:
+    sygk, _, res = _diadr(_me_anoigma("ΥΠΝΟΔΩΜΑΤΙΟ", ((150, 250),)))
+    assert sygk == []
+    assert "πέρασμα χωρίς φύλλο: «ΣΑΛΟΝΙ» – «ΠΙΣΩ», 100 εκ." in res
+
+
+@pytest.mark.parametrize("kena", [(), ((150, 190),)])
+def test_xwris_perasma_leipei_porta(kena: tuple[tuple[float, float], ...]) -> None:
+    sygk, _, _ = _diadr(_me_anoigma("ΥΠΝΟΔΩΜΑΤΙΟ", kena))
+    assert [t for t in sygk if "ΠΙΣΩ" in t and "λείπει πόρτα" in t]
+
+
+def test_keno_pros_loutro_den_einai_perasma() -> None:
+    sygk, pros, _ = _diadr(_me_anoigma("ΛΟΥΤΡΟ/WC", ((150, 250),)))
+    assert [t for t in sygk if "ΠΙΣΩ" in t]
+    assert [t for t in pros if "λείπει τοίχος ή πόρτα (100 εκ.)" in t]
+
+
+def test_selida_xwris_toixous_den_apodeiknyei_perasma() -> None:
+    sygk, _, _ = _diadr(_me_anoigma("ΥΠΝΟΔΩΜΑΤΙΟ", (), toixoi=False))
+    assert [t for t in sygk if "ΠΙΣΩ" in t]
+
+
+def test_dwmatio_pano_ston_toixo_den_ftiaxnei_perasma() -> None:
+    d = _me_anoigma("ΥΠΝΟΔΩΜΑΤΙΟ", ())
+    d["rooms"][0]["p"] = _orth(0, 0, 409, 400)
+    d["walls"] = [{"p": _orth(399, 0, 409, 400), "m": "ΤΟΥΒΛΟ_10"}]
+    sygk, _, res = _diadr(d)
+    assert [t for t in sygk if "ΠΙΣΩ" in t]
+    assert not [t for t in res if "χωρίς φύλλο" in t]
+
+
+def test_sxismi_dipla_ston_toixo_den_einai_perasma() -> None:
+    d = _me_anoigma("ΥΠΝΟΔΩΜΑΤΙΟ", ())
+    d["walls"] = [{"p": _orth(400.5, 1, 408.5, 399), "m": "ΤΟΥΒΛΟ_10"}]
+    _, _, res = _diadr(d)
+    assert not [t for t in res if "χωρίς φύλλο" in t]

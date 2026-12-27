@@ -43,6 +43,8 @@ MAX_ZEVGI = 2_000_000  # ακτίνες × τρίγωνα ανά δόση (όρ�
 GEMISMA = ("IfcWall", "IfcBeam", "IfcSlab", "IfcColumn", "IfcMember")
 GEMISMA_KATO = (*GEMISMA, "IfcCovering")  # κάτω από πόρτα ή ποδιά το δάπεδο και η ποδιά κλείνουν τον αρμό
 ANOXI_KENOU_M = 0.05  # αρμός τοποθέτησης· μεγαλύτερο κενό γράφεται
+ELAXISTO_GEMISMA_M = 0.06  # λωρίδα πιο λεπτή, με κενό πίσω της, δεν είναι πρέκι ούτε τοίχος
+SYNEXEIA_M = 0.005  # στερεά που απέχουν ως τόσο μετρούν ως ένα
 MEXRI_M = 1.0  # πιο μακριά δεν υπάρχει γέμισμα στην πλευρά αυτή (π.χ. κούφωμα κάτω από ανοιχτό στέγαστρο)
 VATHI = (0.1, 0.3, 0.5, 0.7, 0.9)  # του πάχους του κουφώματος
 KONTA_M = 0.01  # τοίχος που απέχει ως τόσο από το βάθος του κουφώματος ανήκει στη θέση του
@@ -198,22 +200,45 @@ def koufomata(f: Any, nimata: int | None = None) -> list[Koufoma]:
     return [Koufoma(f, k, np.vstack(dika[k.id()])) for k in lista if dika[k.id()]]
 
 
-def _apostasi(vathi: NDArray[np.float64], akri: float, fora: int) -> float:
-    """Από την άκρη του κουφώματος ως το στερεό κατά τη φορά: 0 όταν η άκρη είναι μέσα του, άπειρο χωρίς στερεό."""
-    d = (vathi - akri) * fora
-    d = d[d > -KONTA_M]
-    if not len(d):
-        return np.inf
-    return 0.0 if len(d) % 2 else max(0.0, float(d.min()))
+def _diastimata(vathi: NDArray[np.float64], akri: float, fora: int) -> list[tuple[float, float]]:
+    """Πού είναι μέσα στο στερεό η ακτίνα, από την άκρη του κουφώματος και πέρα: (από, έως) σε μέτρα."""
+    d = np.sort((vathi - akri) * fora)
+    d = d[d > -KONTA_M].clip(0.0)
+    if len(d) % 2:  # η άκρη του κουφώματος είναι ήδη μέσα στο στερεό
+        d = np.r_[0.0, d]
+    return [(float(a), float(b)) for a, b in d.reshape(-1, 2)]
+
+
+def _keno(diastimata: list[tuple[float, float]], elaxisto: float) -> float:
+    """Πόσο κενό περνά η ακτίνα ως το πρώτο στερεό με πάχος ≥ `elaxisto`. Λεπτή λωρίδα με κενό πίσω της δεν κλείνει το
+    άνοιγμα. Αν δεν υπάρχει τέτοιο στερεό μετρά το πρώτο που βρίσκει· άπειρο χωρίς στερεό."""
+    enomena: list[list[float]] = []
+    for a, b in sorted(diastimata):
+        if enomena and a - enomena[-1][1] <= SYNEXEIA_M:
+            enomena[-1][1] = max(enomena[-1][1], b)
+        else:
+            enomena.append([a, b])
+    keno = thesi = 0.0
+    for a, b in enomena:
+        keno += a - thesi
+        if b - a >= elaxisto:
+            return keno
+        thesi = b
+    return enomena[0][0] if enomena else np.inf
 
 
 def kena(
-    k: Koufoma, stereo: list[tuple[bool, NDArray[np.float64]]], *, vima: float = VIMA_M, mexri: float = MEXRI_M
+    k: Koufoma,
+    stereo: list[tuple[bool, NDArray[np.float64]]],
+    *,
+    vima: float = VIMA_M,
+    mexri: float = MEXRI_M,
+    elaxisto_gemisma: float = ELAXISTO_GEMISMA_M,
 ) -> dict[str, float]:
-    """Μέτρα κενού από κάθε πλευρά του κουφώματος ως το πρώτο στερεό (διάμεσος των θέσεων κατά μήκος).
+    """Μέτρα κενού από κάθε πλευρά του κουφώματος ως το πρώτο γέμισμα (διάμεσος των θέσεων κατά μήκος).
 
-    Πλευρά χωρίς στερεό ως το `mexri` δεν γράφεται. `stereo`: (μετρά μόνο κάτω από το
-    κούφωμα;, τρίγωνα στο πλαίσιο του κουφώματος)."""
+    Γέμισμα = στερεό με πάχος ≥ `elaxisto_gemisma` προς τα έξω. Πλευρά χωρίς στερεό ως το `mexri` δεν γράφεται.
+    `stereo`: (μετρά μόνο κάτω από το κούφωμα;, τρίγωνα στο πλαίσιο του κουφώματος)."""
     n = int(np.argmin(k.hi - k.lo))
     z = 2 if n != 2 else 1
     u = 3 - n - z
@@ -229,10 +254,12 @@ def kena(
         theseis = k.lo[allos] + (k.hi[allos] - k.lo[allos]) * (np.arange(m) + 0.5) / m + 1.7e-4
         simeia = np.array([(x, y) for y in vathi for x in theseis])
         akri = float((k.hi if fora > 0 else k.lo)[kata])
-        d = np.full(len(simeia), np.inf)
+        mesa: list[list[tuple[float, float]]] = [[] for _ in simeia]
         for mono_kato, t in stereo:  # ένα ένα: δύο στερεά που αγγίζονται ή τέμνονται δεν μπερδεύουν το μέσα / έξω
             if not mono_kato or plevra == "kato":
-                d = np.minimum(d, [_apostasi(w, akri, fora) for w in diadromes(t[:, :, [allos, n, kata]], simeia)])
+                for i, w in enumerate(diadromes(t[:, :, [allos, n, kata]], simeia)):
+                    mesa[i] += _diastimata(w, akri, fora)
+        d = np.array([_keno(x, elaxisto_gemisma) for x in mesa])
         # το κούφωμα συχνά προεξέχει από τον τοίχο: αρκεί στερεό σε ένα από τα βάθη
         if (mesi := float(np.median(d.reshape(len(vathi), m).min(axis=0)))) <= mexri:
             ap[plevra] = round(mesi, 3)

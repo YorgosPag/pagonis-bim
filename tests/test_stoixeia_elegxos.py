@@ -220,6 +220,17 @@ def test_dokos_pano_apo_to_koufoma_kleinei_to_keno(tmp_path: Path) -> None:
     assert elegxos(m.grapse(tmp_path), nimata=1)["lathi"] == 0
 
 
+def test_lepti_lorida_me_keno_piso_tis_den_kleinei_to_anoigma(tmp_path: Path) -> None:
+    """Λωρίδα 3 εκ. πάνω από το κούφωμα και μετά κενό: δεν είναι πρέκι. Με δοκάρι κολλητά πίσω της, κλείνει."""
+    m = Montelo()
+    me_anoigma(m, 1.8)
+    m.neo("IfcWall", "Λ", (0.9, 0, 2.2, 1.2, 0.25, 0.03))
+    (x,) = elegxos(m.grapse(tmp_path), nimata=1)["keno_gyro_apo_koufoma"]
+    assert x["kena_m"]["pano"] == pytest.approx(0.57)
+    m.neo("IfcBeam", "Δ", (0.5, 0, 2.23, 2.0, 0.25, 0.6))
+    assert elegxos(m.grapse(tmp_path), nimata=1)["lathi"] == 0
+
+
 def test_koufoma_poy_proexei_apo_ton_toixo_den_einai_keno(tmp_path: Path) -> None:
     """Το μεγαλύτερο μέρος του πάχους βρίσκεται έξω από τον τοίχο, στη ζώνη της μόνωσης."""
     m = Montelo()

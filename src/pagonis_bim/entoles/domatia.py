@@ -57,6 +57,12 @@ def parser(sub: Any) -> argparse.ArgumentParser:
         " %(default)s· χωρίς πηγή)",
     )
     p.add_argument(
+        "--anoxi-kampylis",
+        type=float,
+        default=PROEPILOGI.anoxi_kampylis,
+        help="m: πόσο απέχουν το πολύ τα τμήματα από μια καμπύλη γραμμή τοίχου (προεπιλογή: %(default)s· χωρίς πηγή)",
+    )
+    p.add_argument(
         "--akalypto",
         type=float,
         default=PROEPILOGI.elax_akalypto,
@@ -105,6 +111,7 @@ def trexe(a: argparse.Namespace) -> int:
             elax_platos=a.anoigma_platos,
             elax_akalypto=a.akalypto,
             anoxi_toixou=a.anoxi_toixou,
+            anoxi_kampylis=a.anoxi_kampylis,
             oxi_diadromi=tuple(x.strip() for x in a.oxi_diadromi.split(",") if x.strip()),
         )
         ap = ektelese(ifc, dxf, fakelos, nimata=a.nimata, force=a.force, par=par)

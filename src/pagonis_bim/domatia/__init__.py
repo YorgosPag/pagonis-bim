@@ -25,14 +25,12 @@ from .diaxorismos import (
     STROSEIS_DIAXORISMOU,
     STROSEIS_XORISMATOS,
     GrammiDiaxorismou,
-    Tmima,
-    den_diavastikan,
-    diavase_tmimata,
     diaxorise,
     xorise_dipla,
 )
 from .exodoi import eikona, pinakas_csv, pinakas_md
 from .grafi import apotyposma_nok, arnisi_an_exei_domatia, grapse
+from .grammes_dxf import Tmima, diavase_grammes
 from .onomata import onomase, syndese
 from .perasmata import PROEPILOGI, ParametroiPerasmaton, einai_perasmatos, grammes_toixon
 from .perioxes import Domatio, akinito, antistoixise, arithmise, kleistes, ypsi
@@ -237,7 +235,7 @@ def exetase_prosvasi(
     par: ParametroiPerasmaton = PROEPILOGI,
 ) -> tuple[Exetasi, dict[str, Any]]:
     """Ο έλεγχος πρόσβασης όλου του κτιρίου και η σύνοψή του (ΠΡΟΣΒ-01). `kat`: οι αριθμοί ορόφων με κάτοψη DXF·
-    `adiavastes`: αριθμός ορόφου → οντότητες στρώσης τοίχου που δεν διαβάστηκαν (`den_diavastikan`)."""
+    `adiavastes`: αριθμός ορόφου → οντότητες στρώσης τοίχου που δεν διαβάστηκαν (`GrammesDxf`)."""
     ap = elegxe_prosvasi(
         ev.domatia,
         ev.portes,
@@ -250,10 +248,12 @@ def exetase_prosvasi(
         par=par,
     )
     ap.eyrimata += [simeiosi_mikron(o["orofos"], o["mikres_perioxes"]) for o in ev.ana_orofo if o["mikres_perioxes"]]
+    plithos = 0
     for on, x in ev.ixnos.items():
         alla = (adiavastes or {}).get(_arithmos_orofou(on) or 0, {})
+        plithos += sum(alla.values())
         ap.eyrimata += simeioseis_grammon(on, x.ypoloipa, alla, par)
-    return ap, synopsi_prosvasis(ap, _anelegkta(ev, dedomena, kat, par), par)
+    return ap, synopsi_prosvasis(ap, _anelegkta(ev, dedomena, kat, par), par, adiavastes=plithos)
 
 
 def _grapse_arxeio(p: Path, periexomeno: bytes | str, force: bool) -> Path:
@@ -288,9 +288,10 @@ def ektelese(
     dedomena = diavase_ifc(f, nimata=nimata)
     kat = {n: [(e.keimeno, e.x, e.y) for e in diavase_etiketes(p)] for n, p in dxf.items()}
     stroseis = (*STROSEIS_DIAXORISMOU, *STROSEIS_XORISMATOS)
-    tmimata = {n: diavase_tmimata(p, stroseis) for n, p in dxf.items()}
     toixon = [s for s in STROSEIS_DIAXORISMOU if not einai_perasmatos(s, par)]
-    adiavastes = {n: den_diavastikan(p, toixon) for n, p in dxf.items()}
+    grammes = {n: diavase_grammes(p, stroseis, toixon=toixon, anoxi=par.anoxi_kampylis) for n, p in dxf.items()}
+    tmimata = {n: g.tmimata for n, g in grammes.items()}
+    adiavastes = {n: g.adiavastes for n, g in grammes.items()}
     ev = vres_domatia(dedomena, kat, tmimata, par=par)
     prosvasi, synopsi = exetase_prosvasi(ev, dedomena, kat, adiavastes=adiavastes, par=par)
     domatia = ev.domatia

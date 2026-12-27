@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import json
+import math
 import random
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from itertools import pairwise
 from pathlib import Path
@@ -20,7 +22,7 @@ from pagonis_bim.domatia import perioxes as pe
 from pagonis_bim.domatia import prosvasi as pr
 from pagonis_bim.domatia import toixoi_katopsis as tk
 from pagonis_bim.domatia.anagnosi import Akinito, DedomenaIfc, Orofos, diavase_ifc
-from pagonis_bim.domatia.diaxorismos import Tmima, den_diavastikan
+from pagonis_bim.domatia.grammes_dxf import ANOXI_KAMPYLIS, GrammesDxf, Tmima, diavase_grammes
 from pagonis_bim.domatia.lekseis import EXOTERIKOS, FREATIO, KOINOXRISTOS, exei_rolo
 from pagonis_bim.domatia.onomata import PIGI_PROTASI, protasi, syndese
 from pagonis_bim.domatia.perasmata import ParametroiPerasmaton
@@ -1108,23 +1110,199 @@ def test_ifc_me_domatia_den_ksekina(tmp_path: Path, monkeypatch: pytest.MonkeyPa
         ektelese(ap.arxeia[0], dxf, tmp_path / "out2", nimata=1)
 
 
-def test_ontotites_toixou_pou_den_diavazontai_grafontai(tmp_path: Path) -> None:
-    ifc, dxf = _ifc_dxf(tmp_path, [(x + 0.05, 1.5, x + 0.15, 2.4) for x in (3.0, 5.0, 9.0)], [], False, False)
+# ------------------------------------------------------------------ 13. ανάγνωση γραμμών από αρχείο DXF
+
+TOIXOS = {"layer": "A-WALL"}
+Sxedio = Callable[[Any, Any], Any]
+
+
+def _dxf(p: Path, sxedio: Sxedio, etiketes: list[tuple[str, float, float]]) -> Path:
     d = neo_dxf("R2018")
-    for onoma, strosi in (("TOIXOS", "A-WALL"), ("EPIPLO", "A-EQPM")):
-        d.blocks.new(onoma).add_line((0, 0), (1, 0), dxfattribs={"layer": strosi})
-    d.blocks.new("EXO").add_blockref("TOIXOS", (0, 0), dxfattribs={"layer": "0"})
     ms = d.modelspace()
-    for k, x in (("ΚΛΙΜΑΚΟΣΤΑΣΙΟ", 1.5), ("ΔΙΑΔΡΟΜΟΣ", 4.0), ("ΥΠΝΟΔΩΜΑΤΙΟ", 7.0), ("ΛΟΥΤΡΟ", 10.0)):
-        ms.add_text(k, dxfattribs={"layer": "A-AREA-IDEN", "insert": (x, 2)})
-    ms.add_text("σχόλιο", dxfattribs={"layer": "A-WALL"})
-    ms.add_line((3.0, 0.2), (3.0, 1.5), dxfattribs={"layer": "A-WALL"})
-    for onoma in ("TOIXOS", "EXO", "EPIPLO"):  # το δεύτερο έχει τον τοίχο δύο επίπεδα μέσα
-        ms.add_blockref(onoma, (6, 2), dxfattribs={"layer": "0"})
-    ms.add_mline([(6, 1), (8, 1)], dxfattribs={"layer": "A-WALL"})
-    ms.add_arc((7, 2), 1, 0, 90, dxfattribs={"layer": "A-WALL-INTR"})
-    d.saveas(dxf / "A-FP01_m.dxf")
-    assert den_diavastikan(dxf / "A-FP01_m.dxf", ("A-WALL",)) == {"INSERT": 2, "MLINE": 1}
-    ap = ektelese(ifc, dxf, tmp_path / "out", nimata=1)
-    aities = [e["aitia"] for e in ap.anafora["prosvasi"] if e["vathmos"] == pr.SIMEIOSI]
-    assert len(aities) == 1 and "ARC 1, INSERT 2, MLINE 1" in aities[0]
+    for k, x, y in etiketes:
+        ms.add_text(k, dxfattribs={"layer": "A-AREA-IDEN", "insert": (x, y)})
+    sxedio(d, ms)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    d.saveas(p)
+    return p
+
+
+def _grammes(p: Path, sxedio: Sxedio, anoxi: float = ANOXI_KAMPYLIS) -> GrammesDxf:
+    return diavase_grammes(_dxf(p, sxedio, []), ("A-WALL", "A-DOOR", "A-EQPM"), toixon=("A-WALL",), anoxi=anoxi)
+
+
+B = math.tan(math.pi / 4)  # bulge ημικυκλίου
+
+
+def _mplok(onoma: str, strosi: str, mesa: Sxedio, **insert: Any) -> Sxedio:
+    def f(d: Any, ms: Any) -> None:
+        mesa(d, d.blocks.new(onoma))
+        ms.add_blockref(onoma, (7, 0.2), dxfattribs={"layer": strosi, **insert})
+
+    return f
+
+
+def _mplok_se_mplok(d: Any, ms: Any) -> None:
+    d.blocks.new("MESA").add_arc((0, 0), 2, 0, 180, dxfattribs={"layer": "0"})
+    d.blocks.new("EXO").add_blockref("MESA", (0, 0), dxfattribs={"layer": "0"})
+    ms.add_blockref("EXO", (7, 0.2), dxfattribs=TOIXOS)
+
+
+# ο ίδιος τοίχος (καμπύλος ή τεθλασμένος, από τον κάτω τοίχο ως τον κάτω τοίχο, γύρω από το (7, 0,2)) με κάθε οντότητα
+MORFES: dict[str, Sxedio] = {
+    "LWPOLYLINE με bulge": lambda d, ms: ms.add_lwpolyline(
+        [(5, 0.2, -B), (9, 0.2, 0)], format="xyb", dxfattribs=TOIXOS
+    ),
+    "LWPOLYLINE με bulge, κλειστή": lambda d, ms: ms.add_lwpolyline(
+        [(4.8, 0.2, -B), (9.2, 0.2, 0), (9.0, 0.2, B), (5.0, 0.2, 0)], format="xyb", close=True, dxfattribs=TOIXOS
+    ),
+    "POLYLINE": lambda d, ms: ms.add_polyline2d([(5, 0.2), (5, 3), (9, 3), (9, 0.2)], dxfattribs=TOIXOS),
+    "POLYLINE με bulge": lambda d, ms: ms.add_polyline2d([(5, 0.2, -B), (9, 0.2, 0)], format="xyb", dxfattribs=TOIXOS),
+    "ARC": lambda d, ms: ms.add_arc((7, 0.2), 2, 0, 180, dxfattribs=TOIXOS),
+    "CIRCLE": lambda d, ms: ms.add_circle((7, 3), 1.5, dxfattribs=TOIXOS),
+    "ELLIPSE": lambda d, ms: ms.add_ellipse((7, 0.2), (2, 0), 0.8, 0, math.pi, dxfattribs=TOIXOS),
+    "SPLINE": lambda d, ms: ms.add_spline([(5, 0.2), (5.5, 2), (7, 3), (8.5, 2), (9, 0.2)], dxfattribs=TOIXOS),
+    "MLINE": lambda d, ms: ms.add_mline([(5, 0.2), (5, 3), (9, 3), (9, 0.2)], dxfattribs=TOIXOS),
+    "HATCH": lambda d, ms: ms.add_hatch(dxfattribs=TOIXOS).paths.add_polyline_path(
+        [(5, 0.2), (5, 3), (9, 3), (9, 0.2), (8.8, 0.2), (8.8, 2.8), (5.2, 2.8), (5.2, 0.2)]
+    ),
+    "INSERT": _mplok("T", "0", lambda d, b: b.add_arc((0, 0), 2, 0, 180, dxfattribs=TOIXOS)),
+    "INSERT, στρώση 0 μέσα": _mplok("T", "A-WALL", lambda d, b: b.add_arc((0, 0), 2, 0, 180)),
+    "INSERT με άνιση κλίμακα": _mplok("T", "A-WALL", lambda d, b: b.add_arc((0, 0), 1, 0, 180), xscale=2, yscale=3),
+    "INSERT μέσα σε INSERT": _mplok_se_mplok,
+}
+
+
+@pytest.fixture(scope="module")
+def ifc_ena_domatio(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """Κλιμακοστάσιο και ένας χώρος 8 × 7,8 με πόρτα, ίδια με το `_ena_domatio`."""
+    m = Mont([("01", 3.0)])
+    toixoi = [(0, 0, 11.4, 0.2), (0, 8, 11.4, 8.2), (0, 0.2, 0.2, 8), (11.2, 0.2, 11.4, 8)]
+    toixoi += [(3, 0.2, 3.2, 1.5), (3, 2.4, 3.2, 8)]
+    for i, (x0, y0, x1, y1) in enumerate(toixoi):
+        m.stoixeio("IfcWall", f"T-{i}", "01", [(x0, y0, 3.0, x1, y1, 5.8)])
+    m.stoixeio("IfcDoor", "P", "01", [(3.05, 1.5, 3.0, 3.15, 2.4, 5.1)])
+    _xoros(m, "Α1", "01", (3.1, 0, 3.0, 11.4, 8.2, 5.8))
+    p = tmp_path_factory.mktemp("ifc") / "m.ifc"
+    m.grapse(p)
+    return p
+
+
+def _apo_dxf(ifc: Path, tmp_path: Path, sxedio: Sxedio, *, grafeio: bool = True, **par: Any) -> tuple[Any, str]:
+    etiketes = [("ΚΛΙΜΑΚΟΣΤΑΣΙΟ", 1.5, 2.0), ("ΣΑΛΟΝΙ", 6.0, 6.0), *([("ΓΡΑΦΕΙΟ", 7.0, 1.0)] if grafeio else [])]
+    dxf = _dxf(tmp_path / "dxf" / "A-FP01_m.dxf", sxedio, etiketes).parent
+    ap = ektelese(ifc, dxf, tmp_path / "out", nimata=1, par=ParametroiPerasmaton(**par)).anafora
+    md = (tmp_path / "out" / ARXEIO_MD).read_text(encoding="utf-8")
+    return ap, md.split("## Πρόσβαση", 1)[1].split("\n## ", 1)[0]
+
+
+@pytest.mark.parametrize("morfi", MORFES)
+def test_toixos_tis_katopsis_se_kathe_ontotita_dxf(morfi: str, ifc_ena_domatio: Path, tmp_path: Path) -> None:
+    """Τοίχος που λείπει από το IFC και πατά και στα δύο άκρα σε ευθύ τοίχο: φαίνεται όπως κι αν είναι σχεδιασμένος."""
+    ap, enotita = _apo_dxf(ifc_ena_domatio, tmp_path, MORFES[morfi])
+    s = ap["prosvasi_synopsi"]
+    assert s["adiavastes_ontotites_toixou"] == 0 and s["ola_ftanontai"] is False
+    assert any(e["vathmos"] == pr.XORIS_ELEGXO and "A-WALL" in e["aitia"] for e in ap["prosvasi"])
+    assert "Όλα φτάνονται" not in enotita
+
+
+def test_kampyles_me_parametriki_anoxi(tmp_path: Path) -> None:
+    """Τα τμήματα απέχουν από την καμπύλη έως την ανοχή, και τα άκρα της μένουν ακριβώς στη θέση τους."""
+    plithi = []
+    for i, anoxi in enumerate((0.1, 0.01, 0.001)):
+        tm = [t for _, t in _grammes(tmp_path / f"{i}.dxf", MORFES["ARC"], anoxi).tmimata]
+        meses = [math.dist(((a[0] + b[0]) / 2, (a[1] + b[1]) / 2), (7, 0.2)) for a, b in tm]
+        assert 2 - anoxi - 1e-6 <= min(meses) and max(meses) <= 2 + 1e-6
+        assert math.dist(tm[0][0], (9, 0.2)) < 1e-6 and math.dist(tm[-1][1], (5, 0.2)) < 1e-6
+        plithi.append(len(tm))
+    assert plithi[1] < plithi[2]
+
+
+def test_kampyles_mono_stis_stroseis_toixon(tmp_path: Path) -> None:
+    """Το τόξο ενός φύλλου πόρτας δεν γίνεται όριο χώρου, και δεν μετρά ως αδιάβαστος τοίχος."""
+
+    def sxedio(d: Any, ms: Any) -> None:
+        ms.add_arc((5, 2), 0.9, 0, 90, dxfattribs={"layer": "A-DOOR"})
+        ms.add_line((5, 2), (5, 2.9), dxfattribs={"layer": "A-DOOR"})
+        d.blocks.new("P").add_arc((0, 0), 0.9, 0, 90)
+        ms.add_blockref("P", (6, 2), dxfattribs={"layer": "A-DOOR"})
+
+    g = _grammes(tmp_path / "p.dxf", sxedio)
+    assert g.tmimata == [("A-DOOR", ((5.0, 2.0), (5.0, 2.9)))] and g.adiavastes == {}
+
+
+def test_idia_grammi_toixou_mia_fora(tmp_path: Path) -> None:
+    def sxedio(d: Any, ms: Any) -> None:
+        simeia = [(5, 1), (7, 1), (7, 1.2), (5, 1.2)]
+        ms.add_lwpolyline(simeia, close=True, dxfattribs=TOIXOS)
+        ms.add_hatch(dxfattribs=TOIXOS).paths.add_polyline_path(simeia)
+
+    assert len(_grammes(tmp_path / "i.dxf", sxedio).tmimata) == 4
+
+
+def test_ontotites_toixou_pou_den_diavazontai_kovoun_ton_titlo(ifc_ena_domatio: Path, tmp_path: Path) -> None:
+    def sxedio(d: Any, ms: Any) -> None:
+        ms.add_text("σχόλιο", dxfattribs={"layer": "A-WALL"})
+        ms.add_xline((6, 1), (1, 0), dxfattribs=TOIXOS)
+        ms.add_line((5, 4), (8, 4), dxfattribs={"layer": "A-WALL-FULL"})
+        for strosi in ("A-WALL-INSU", "a-wall-patt", "A-WALL-PATT-2", "A-FLOR"):
+            ms.add_line((5, 4), (8, 4), dxfattribs={"layer": strosi})
+        d.blocks.new("F").add_line((0, 0), (3, 0), dxfattribs={"layer": "A-WALL-FULL"})
+        ms.add_blockref("F", (5, 5), dxfattribs={"layer": "0"})
+
+    ap, enotita = _apo_dxf(ifc_ena_domatio, tmp_path, sxedio, grafeio=False)
+    s = ap["prosvasi_synopsi"]
+    assert s["adiavastes_ontotites_toixou"] == 3
+    assert s["ola_ftanontai"] is False and s["osa_elegxthikan_ftanontai"] is True
+    assert "Όλα φτάνονται" not in enotita and "3 οντότητες τοίχου της κάτοψης δεν διαβάστηκαν" in enotita
+    aities = [e["aitia"] for e in ap["prosvasi"] if e["vathmos"] == pr.SIMEIOSI]
+    assert len(aities) == 1 and "XLINE 1" in aities[0] and "στρώση A-WALL-FULL 2" in aities[0]
+
+
+def test_mplok_xoris_periexomeno_metraei_se_kathe_strosi(tmp_path: Path) -> None:
+    g = _grammes(tmp_path / "x.dxf", lambda d, ms: ms.add_blockref("LEIPEI", (0, 0), dxfattribs={"layer": "X"}))
+    assert sum(g.adiavastes.values()) == 1 and "xref" in next(iter(g.adiavastes))
+
+
+@pytest.mark.parametrize("vima", [0.004, 0.009, 0.05, 0.11])
+def test_alysida_apo_mikra_tmimata_metraei_olokliri(vima: float) -> None:
+    """Τοίχος σπασμένος σε τμήματα κάτω από 1 εκ. (ή κάτω από την ανοχή): μετρά το μήκος όλης της αλυσίδας."""
+    ded, kat = _ena_domatio()
+    for mikos, eyrimata in ((2.0, 1), (0.3, 0)):
+        n = round(mikos / vima)
+        tm = [("A-WALL", ((6 + i * vima, 3.0), (6 + (i + 1) * vima, 3.0))) for i in range(n)]
+        ap, _, titlos = _anafora(ded, kat, tm)
+        assert len(_xoris_elegxo(ap)) == eyrimata
+        if eyrimata:
+            assert "Όλα φτάνονται" not in titlos
+        else:
+            assert "1 κάτω από 0.60 m" in ap.eyrimata[0].aitia
+
+
+@pytest.mark.parametrize("platos", [0.04, 0.1, 0.15, 0.16, 0.2, 0.3])
+def test_porta_se_akopo_toixo_me_synexi_toixo_stin_katopsi(platos: float) -> None:
+    """Ο τοίχος του IFC δεν έχει κοπεί στην πόρτα: εύρημα όσο παχιά κι αν είναι η πόρτα, και με τοίχο Γ."""
+    for epipleon in (box(9.0, 0.2, 9.2, 0.2), box(9.0, 0.2, 11.0, 0.4)):
+        ded, kat = _dedomena((9.0,))
+        porta = box(9.1 - platos / 2, 1.5, 9.1 + platos / 2, 2.4)
+        ded.toixoi["01"].append(enosi([box(9.0, 0.2, 9.2, 3.8), epipleon]))
+        ded.portes["01"].append(porta)
+        ded.sterea["01"] = enosi([ded.sterea["01"], *ded.toixoi["01"], porta])
+        ap, _, titlos = _anafora(ded, kat, _toixos(9.0, 9.2, 0.2, 3.8, True))
+        assert _xoris_elegxo(ap) and "Όλα φτάνονται" not in titlos
+        # η κάτοψη δείχνει το άνοιγμα της πόρτας: κανένα εύρημα γραμμής
+        anoixti = _toixos(9.0, 9.2, 0.2, 1.5, True) + _toixos(9.0, 9.2, 2.4, 3.8, True)
+        assert not _xoris_elegxo(_anafora(ded, kat, anoixti)[0])
+
+
+@pytest.mark.parametrize("timi", ["nan", "inf", "-0.1"])
+@pytest.mark.parametrize("parametros", ["--anoxi-toixou", "--anoxi-kampylis"])
+def test_lathos_anoxi_dinei_katharo_minima(
+    parametros: str, timi: str, ifc_ena_domatio: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    (tmp_path / "dxf").mkdir()
+    ekt = ["domatia", str(ifc_ena_domatio), str(tmp_path / "dxf"), str(tmp_path / "out"), f"{parametros}={timi}"]
+    assert main(ekt) == 2
+    lathos = capsys.readouterr().err
+    assert lathos.startswith("✗ ") and timi in lathos and "ανοχή" in lathos.replace("anoxi", "ανοχή")
+    assert not (tmp_path / "out").exists()

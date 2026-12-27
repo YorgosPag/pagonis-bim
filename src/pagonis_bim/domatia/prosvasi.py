@@ -360,8 +360,8 @@ def _toixoi_xoris_ifc(
         stroseis = ", ".join(dict.fromkeys(f"«{t.strosi}»" for t in ts if t.strosi))
         allou = f"· δίπλα και: {', '.join(f'«{d.onoma}»' for d in dipla[1:])}" if dipla[1:] else ""
         aitia = (
-            f"γραμμή τοίχου {stroseis} της κάτοψης χωρίς τοίχο στο IFC (στο ύψος της τομής): {pou}{allou}·"
-            " δεν ελέγχθηκε τι χωρίζει"
+            f"γραμμή τοίχου {stroseis} της κάτοψης χωρίς τοίχο στο IFC, ή με πόρτα στη θέση του (στο ύψος της τομής):"
+            f" {pou}{allou}· δεν ελέγχθηκε τι χωρίζει"
         )
         d = dipla[0] if dipla else None
         ap.append(
@@ -439,28 +439,36 @@ def simeioseis_grammon(
         )
     if adiavastes:
         eidi = ", ".join(f"{k} {n}" for k, n in adiavastes.items())
-        ap.append(f"οντότητες στρώσης τοίχου στην κάτοψη που δεν διαβάζονται: {eidi}· δεν ελέγχθηκαν")
+        ap.append(f"οντότητες τοίχου στην κάτοψη που δεν διαβάζονται: {eidi}· δεν ελέγχθηκαν")
     return [EyrimaProsvasis(orofos, "", "", "", SIMEIOSI, x) for x in ap]
 
 
-def synopsi(exetasi: Exetasi, anelegkta: list[str], par: ParametroiPerasmaton = PROEPILOGI) -> dict[str, Any]:
+def synopsi(
+    exetasi: Exetasi, anelegkta: list[str], par: ParametroiPerasmaton = PROEPILOGI, *, adiavastes: int = 0
+) -> dict[str, Any]:
     """Τι ελέγχθηκε. `anelegkta`: ό,τι δεν έγινε καν χώρος (ακίνητο χωρίς κάτοψη, ετικέτα χωρίς κλειστό χώρο).
 
     «Όλα φτάνονται» = κάθε χώρος φτάνεται ή εξαιρείται με ετικέτα σχεδίου, κανένα εύρημα δεν λέει «ΔΕΝ ΕΛΕΓΧΘΗΚΕ»,
-    και δεν έμεινε τίποτα εκτός."""
+    και δεν έμεινε τίποτα εκτός. Με `adiavastes` οντότητες τοίχου της κάτοψης που δεν διαβάστηκαν ισχύει μόνο το
+    `osa_elegxthikan_ftanontai`: ο τίτλος γράφει το πλήθος τους."""
     ana_vathmo = {
         v: sum(1 for e in exetasi.eyrimata if e.vathmos == v) for v in (SYGKROUSI, PROSOXI, XORIS_ELEGXO, SIMEIOSI)
     }
     plithi = {k: sum(1 for x in exetasi.katastaseis if x.katastasi == k) for k in KATASTASEIS}
+    ftanontai = (
+        plithi[FTANETAI] > 0
+        and plithi[FTANETAI] + plithi[EXAIREITAI] == len(exetasi.katastaseis)
+        and not ana_vathmo[XORIS_ELEGXO]
+        and not anelegkta
+    )
     return {
         "akinita": len({k.domatio.akinito for k in exetasi.katastaseis if k.domatio.akinito is not None}),
         "katastaseis": plithi,
         "ana_vathmo": ana_vathmo,
         "anelegkta": anelegkta,
-        "ola_ftanontai": plithi[FTANETAI] > 0
-        and plithi[FTANETAI] + plithi[EXAIREITAI] == len(exetasi.katastaseis)
-        and not ana_vathmo[XORIS_ELEGXO]
-        and not anelegkta,
+        "adiavastes_ontotites_toixou": adiavastes,
+        "osa_elegxthikan_ftanontai": ftanontai,
+        "ola_ftanontai": ftanontai and not adiavastes,
         "parametroi": asdict(par),
     }
 
@@ -469,9 +477,12 @@ def keimeno_synopsis(s: dict[str, Any] | None) -> list[str]:
     """Οι γραμμές της αναφοράς πριν από τον πίνακα ευρημάτων. «Όλα φτάνονται» μόνο όταν ελέγχθηκαν όλα."""
     if s is None:
         return ["Η πρόσβαση δεν ελέγχθηκε."]
-    if s["ola_ftanontai"]:
-        n = s["ana_vathmo"][PROSOXI]
-        me = f", με {n} {'προσοχή' if n == 1 else 'προσοχές'}" if n else ""
+    n, a = s["ana_vathmo"][PROSOXI], s["adiavastes_ontotites_toixou"]
+    me = f", με {n} {'προσοχή' if n == 1 else 'προσοχές'}" if n else ""
+    if s["osa_elegxthikan_ftanontai"] and a:
+        ti = "οντότητα τοίχου της κάτοψης δεν διαβάστηκε" if a == 1 else "οντότητες τοίχου της κάτοψης δεν διαβάστηκαν"
+        g = [f"Φτάνονται όσα ελέγχθηκαν{me}, αλλά {a} {ti}: εκεί μπορεί να λείπει τοίχος."]
+    elif s["ola_ftanontai"]:
         g = [f"Όλα φτάνονται{me}: κάθε χώρος έχει πόρτα ή ανοιχτό πέρασμα και φτάνεται από την είσοδο."]
     elif not s["akinita"]:
         g = ["Κανένας χώρος δεν ανήκει σε ακίνητο: η πρόσβαση δεν ελέγχθηκε."]
@@ -487,4 +498,6 @@ def grammi_synopsis(s: dict[str, Any]) -> str:
     """Μία γραμμή, ίδια στην αναφορά και στο τερματικό: κατάσταση χώρων, όσα έμειναν εκτός, ευρήματα."""
     xoroi = " · ".join(f"{k} {v}" for k, v in s["katastaseis"].items())
     eyrimata = " · ".join(f"{k} {v}" for k, v in s["ana_vathmo"].items())
-    return f"Χώροι: {xoroi}. Εκτός ελέγχου: {len(s['anelegkta'])}. Ευρήματα: {eyrimata}."
+    a = s["adiavastes_ontotites_toixou"]
+    adiavastes = f" Οντότητες τοίχου που δεν διαβάστηκαν: {a}." if a else ""
+    return f"Χώροι: {xoroi}. Εκτός ελέγχου: {len(s['anelegkta'])}. Ευρήματα: {eyrimata}.{adiavastes}"

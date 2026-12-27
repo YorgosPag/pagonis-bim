@@ -14,6 +14,7 @@
 
 from __future__ import annotations
 
+import math
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 from itertools import pairwise
@@ -23,6 +24,7 @@ import numpy as np
 from shapely.geometry import LineString, Polygon
 
 from ..symfiliosi.geometria import MITRE, enosi, kommatia
+from .grammes_dxf import ANOXI_KAMPYLIS
 from .lekseis import YGRA, YPNOS, thelei_toixo
 from .perioxes import Domatio
 
@@ -52,10 +54,14 @@ class ParametroiPerasmaton:
     stroseis_perasmatos: tuple[str, ...] = (STROSI_PORTAS, "A-EQPM", "A-FLOR-STRS")
     # m· πόσο έξω από την παρειά του IFC, κάθετα στον τοίχο, μπορεί να είναι η γραμμή του στην κάτοψη (σοβάς, πάχος)
     anoxi_toixou: float = 0.10
+    anoxi_kampylis: float = ANOXI_KAMPYLIS  # m· απόκλιση των τμημάτων από μια καμπύλη της κάτοψης
     logos_saforous: float = 1.5  # μήκος / πάχος περιβλήματος πόρτας· κάτω από αυτό η διεύθυνση είναι ασαφής
     kleisimo: float = 0.04  # m· κλείνει χαραμάδες ανάμεσα σε κάσα και φύλλο της ίδιας πόρτας
 
     def __post_init__(self) -> None:
+        for onoma, timi in vars(self).items():
+            if isinstance(timi, float) and not math.isfinite(timi):
+                raise ValueError(f"παράμετρος περασμάτων {onoma}: θέλει πεπερασμένο αριθμό, όχι «{timi}»")
         if not 0 < self.elax_epikalypsi <= 1:
             raise ValueError("η ελάχιστη επικάλυψη πόρτας–χώρου είναι μέρος του πλάτους: 0 < τιμή ≤ 1")
         if (
@@ -64,11 +70,12 @@ class ParametroiPerasmaton:
             or self.elax_platos <= 0
             or self.logos_saforous < 1
             or self.kleisimo < 0
-            or self.anoxi_toixou < 0
         ):
-            raise ValueError(
-                "παράμετροι περασμάτων: βάθος, πλάτος και ακάλυπτο > 0, λόγος ≥ 1, κλείσιμο και ανοχή τοίχου ≥ 0"
-            )
+            raise ValueError("παράμετροι περασμάτων: βάθος, πλάτος και ακάλυπτο > 0, λόγος ≥ 1, κλείσιμο ≥ 0")
+        if self.anoxi_toixou < 0:
+            raise ValueError(f"η ανοχή τοίχου δεν γίνεται αρνητική: {self.anoxi_toixou}")
+        if self.anoxi_kampylis <= 0:
+            raise ValueError(f"η ανοχή καμπύλης πρέπει να είναι πάνω από 0: {self.anoxi_kampylis}")
 
 
 PROEPILOGI = ParametroiPerasmaton()
@@ -208,6 +215,16 @@ def _anoigma(
         if (a is not None or ma) and (b is not None or mb) and (ma or mb):
             konta |= {id(d): d for d in (a, b, *ma, *mb) if d is not None}
     return Perasma(ANOIGMA, asafes=True, konta=list(konta.values())) if konta else None
+
+
+def thesi_portas(g: Any, vathos: float, par: ParametroiPerasmaton) -> list[Any]:
+    """Το πλάτος κάθε πόρτας του `g`, απλωμένο κατά `vathos` κάθετα και από τις δύο μεριές."""
+    ap = []
+    for q in _kommatia_portas(g, par):
+        for c, u, L, t in _aksones(q)[:1]:
+            v = t / 2 + vathos
+            ap.append(_orthogonio(c, u, np.array([-u[1], u[0]]), -L / 2, L / 2, -v, v))
+    return ap
 
 
 def _syndeei(gr: Any, ds: list[Domatio], par: ParametroiPerasmaton) -> bool:

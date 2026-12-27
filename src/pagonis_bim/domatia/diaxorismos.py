@@ -18,22 +18,20 @@
 (πάγκοι, όρια εμβαδών): μία γραμμή που κόβει το δωμάτιο σε δύο μέρη (≥ `ELAX_MEROS`), με ετικέτα το καθένα,
 γίνεται γραμμή διαχωρισμού. Αλλιώς το δωμάτιο μένει ενιαίο με το σύνθετο όνομα (σημαία στον πίνακα).
 
-Καθαρή γεωμετρία (shapely) + ανάγνωση DXF (ezdxf, μόνο ανάγνωση).
+Καθαρή γεωμετρία (shapely)· τις γραμμές τις διαβάζει το `grammes_dxf`.
 """
 
 from __future__ import annotations
 
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
-from itertools import pairwise
-from pathlib import Path
 from typing import Any
 
 import numpy as np
-from ezdxf.filemanagement import readfile
 from shapely.geometry import LineString, Point
 
 from ..symfiliosi.geometria import enosi, kommatia
+from .grammes_dxf import Tmima
 from .perioxes import Domatio, Perigrammata, kleistes
 
 STROSEIS_DIAXORISMOU = ("A-WALL", "A-WALL-INTR", "A-GLAZ-SILL", "A-DOOR")
@@ -46,11 +44,6 @@ PACHOS = 0.01  # m· μισό πάχος της γραμμής όταν μπαί
 METATOPISEIS = (0.06, 0.15, 0.3, 0.5)  # m· δοκιμαστικά σημεία κάθετα στο κομμάτι
 EPANALIPSEIS = 4
 ELAX_MEROS = 2.0  # m²· ελάχιστο μέρος δωματίου όταν μια γραμμή το χωρίζει
-
-EIDI_GRAMMON = ("LINE", "LWPOLYLINE")  # όσα διαβάζει το `diavase_tmimata`
-EIDI_SXOLION = ("TEXT", "MTEXT", "DIMENSION", "LEADER", "MULTILEADER", "POINT")
-
-Tmima = tuple[tuple[float, float], tuple[float, float]]
 
 
 @dataclass
@@ -69,52 +62,6 @@ class Diaxorismos:
     perigrammata: Perigrammata  # τα τελικά δωμάτια
     grammes: list[GrammiDiaxorismou]
     sterea: Any  # στερεά + γραμμές (με πάχος)
-
-
-def diavase_tmimata(arxeio: Path, stroseis: Iterable[str]) -> list[tuple[str, Tmima]]:
-    """(στρώση, ευθύγραμμο τμήμα) από LINE / LWPOLYLINE στις `stroseis` (μόνο ανάγνωση)."""
-    sl = {s.casefold() for s in stroseis}
-    ap: list[tuple[str, Tmima]] = []
-    for e in readfile(str(arxeio)).modelspace():
-        layer = str(e.dxf.layer)
-        if layer.casefold() not in sl:
-            continue
-        t = e.dxftype()
-        x: Any = e
-        if t == "LINE":
-            a, b = e.dxf.start, e.dxf.end
-            sim = [(float(a[0]), float(a[1])), (float(b[0]), float(b[1]))]
-        elif t == "LWPOLYLINE":
-            sim = [(float(q[0]), float(q[1])) for q in x.get_points()]
-            if x.closed and sim:
-                sim.append(sim[0])
-        else:
-            continue
-        ap += [(layer, (a, b)) for a, b in pairwise(sim) if a != b]
-    return ap
-
-
-def _exei_strosi(e: Any, sl: set[str], eide: set[str]) -> bool:
-    """Στη στρώση το ίδιο, ή (για μπλοκ) κάτι από το περιεχόμενό του, όσο βαθιά κι αν είναι."""
-    if str(e.dxf.layer).casefold() in sl:
-        return True
-    if e.dxftype() != "INSERT" or e.dxf.name in eide:
-        return False
-    eide.add(e.dxf.name)
-    mplok = e.block()
-    return mplok is not None and any(_exei_strosi(x, sl, eide) for x in mplok)
-
-
-def den_diavastikan(arxeio: Path, stroseis: Iterable[str]) -> dict[str, int]:
-    """Είδος → πλήθος για τις οντότητες στις `stroseis` που το `diavase_tmimata` δεν διαβάζει (μπλοκ, MLINE, τόξα…).
-    Κείμενα και διαστάσεις δεν μετρούν."""
-    sl = {s.casefold() for s in stroseis}
-    ap: dict[str, int] = {}
-    for e in readfile(str(arxeio)).modelspace():
-        t = e.dxftype()
-        if t not in (*EIDI_GRAMMON, *EIDI_SXOLION) and _exei_strosi(e, sl, set()):
-            ap[t] = ap.get(t, 0) + 1
-    return dict(sorted(ap.items()))
 
 
 def _me_strosi(tmimata: Iterable[Tmima], stroseis: Sequence[str]) -> list[tuple[Tmima, str]]:

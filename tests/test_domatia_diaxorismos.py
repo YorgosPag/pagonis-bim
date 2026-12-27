@@ -18,11 +18,12 @@ from shapely.geometry import LineString, box
 
 from pagonis_bim.domatia import ARXEIO_ANAFORAS, ARXEIO_CSV, ARXEIO_MD, KATALIXI_YPOPSIFIOU, ektelese
 from pagonis_bim.domatia import perioxes as pe
-from pagonis_bim.domatia.diaxorismos import GrammiDiaxorismou, diavase_tmimata, diaxorise, xorise_dipla
+from pagonis_bim.domatia.diaxorismos import GrammiDiaxorismou, diaxorise, xorise_dipla
 from pagonis_bim.domatia.exodoi import STILES, diakekommeni, eikona, pinakas_csv, pinakas_md
 from pagonis_bim.domatia.grafi import apotyposma_nok, grapse
 from pagonis_bim.domatia.grammatoseira import grapse as grapse_keimeno
 from pagonis_bim.domatia.grammatoseira import kanoniko, platos_keimenou
+from pagonis_bim.domatia.grammes_dxf import diavase_grammes
 from pagonis_bim.domatia.onomata import (
     PIGI_ENIAIO,
     PIGI_ENIAIO_APOFASI,
@@ -93,7 +94,7 @@ def test_xorise_dipla_me_grammi_kai_eniaio_xoris() -> None:
     assert sorted(d.onoma for d in nea.perigrammata.domatia) == ["ΚΟΥΖΙΝΑ", "ΣΑΛΟΝΙ"]
 
 
-def test_diavase_tmimata(tmp_path: Path) -> None:
+def test_diavase_grammes(tmp_path: Path) -> None:
     d = neo_dxf("R2018")
     msp = d.modelspace()
     msp.add_line((0, 0), (1, 0), dxfattribs={"layer": "A-WALL"})
@@ -102,7 +103,7 @@ def test_diavase_tmimata(tmp_path: Path) -> None:
     msp.add_line((3, 3), (3, 3), dxfattribs={"layer": "A-WALL"})  # μηδενικό μήκος
     p = tmp_path / "t.dxf"
     d.saveas(p)
-    tm = diavase_tmimata(p, ("A-WALL", "A-EQPM"))
+    tm = diavase_grammes(p, ("A-WALL", "A-EQPM"), toixon=("A-WALL",)).tmimata
     assert [s for s, _ in tm].count("A-WALL") == 1
     assert sorted(len([1 for s, _ in tm if s == k]) for k in ("A-WALL", "a-eqpm")) == [1, 3]
 

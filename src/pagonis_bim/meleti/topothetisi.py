@@ -21,7 +21,7 @@ from shapely.geometry import LineString, Point, Polygon
 
 from . import anoikta as an
 from . import kanones as kn
-from .prothema import oikogeneia
+from .prothema import gnosti_oikogeneia, oikogeneia, oikogeneia_epiplou
 from .xwroi import Xwroi, polygono
 
 Simeio = tuple[float, float]
@@ -218,7 +218,9 @@ class Topothetis:
                 syromenh = "ΣΥΡΟΜ" in str(a.get("typos", "")).upper()
                 syr = syromenh and "ΜΠΑΛΚΟΝΟ" in onoma
                 if syromenh:
-                    diavaseis.append(g.buffer(zmp if syr else diavasi, cap_style="flat").intersection(q))
+                    diavaseis.append(an.diavasi_syromenis(g, q, zmp if syr else diavasi))
+                    if (fyllo := polygono(a.get("sec"))) is not None:  # εκεί που σταματά ανοιχτό (έλεγχος 4)
+                        diavaseis.append(fyllo.intersection(q))
                 else:  # φύλλο άγνωστης φοράς: τετράγωνο πλευράς = πλάτος (τόξο) και τουλάχιστον η διάβαση
                     portes.append(g.buffer(max(g.length, diavasi), cap_style="flat").intersection(q))
                 plaisia.append((g, lim_syr if syr else lim))
@@ -238,7 +240,7 @@ class Topothetis:
         for e in x.apo_ifc:
             if float(e.get("y0", 0)) < anw and (p := polygono(e.get("p"))) is not None:
                 x.kouti.append(p)
-                if self._oik(e["n"]) == "ΚΡΕΒΑΤΙ":
+                if oikogeneia_epiplou(e, self.kan) == "ΚΡΕΒΑΤΙ":
                     x.krevatia.append(p)
         x.zwnes += [p for z in self.zwnes_ifc.get(x.id, []) if (p := polygono(z.get("p"))) is not None]
         return x
@@ -256,7 +258,7 @@ class Topothetis:
         self._kwd_ifc = {str(e.get("kwd")) for e in epipla if e.get("kwd")}
 
     def _oik(self, n: object) -> str:
-        return oikogeneia(n, self.t("topothetisi", "isodynama_epiplwn"))
+        return oikogeneia(n, self.kan)
 
     def _exei(self, x: Xoros, n: object) -> bool:
         """Έχει ήδη ο χώρος, από το IFC, έπιπλο της ίδιας οικογένειας με το ``n``;"""
@@ -266,7 +268,14 @@ class Topothetis:
             if o in self.t("topothetisi", "ena_ana_epipedo")
             else x.apo_ifc
         )
-        return any(self._oik(e["n"]) == o for e in ola)
+        return any(oikogeneia_epiplou(e, self.kan) == o for e in ola)
+
+    def _agnosta(self, x: Xoros) -> None:
+        """Έπιπλο του IFC που δεν ανήκει σε καμία γνωστή οικογένεια: η πρόταση ίσως βάλει δεύτερο του ίδιου."""
+        agnosta = [e for e in x.apo_ifc if not gnosti_oikogeneia(e["n"], self.kan, str(e.get("typos_ifc") or ""))]
+        if agnosta:
+            onomata = ", ".join(sorted({str(e["n"]) for e in agnosta}))
+            self._prosoxh(x, f"άγνωστη οικογένεια επίπλου του IFC ({onomata}): έλεγχος μήπως η πρόταση το διπλασιάζει")
 
     def _makria_apo_portes(self, x: Xoros, kouti: list[Polygon]) -> bool:
         """Έλεγχος 5: κάθε κουτί σε απόσταση τουλάχιστον ``apostasi_apo_plaisio_portas_cm`` από τις πόρτες."""
@@ -503,7 +512,8 @@ class Topothetis:
         for ep in [*reversed(self.ap.epipla), *x.apo_ifc]:
             g = Polygon(ep["p"])
             # ίδιο όνομα σε δύο χώρους: μόνο ό,τι μπήκε σε αυτόν τον χώρο
-            if ep["xwros"] == x.onoma and str(ep["n"]).startswith(n) and g.intersection(x.q).area > g.area / 2:
+            idio = str(ep["n"]).startswith(n) or oikogeneia_epiplou(ep, self.kan) == n
+            if ep["xwros"] in (x.onoma, x.id) and idio and g.intersection(x.q).area > g.area / 2:
                 t = min(
                     x.toixoi,
                     key=lambda t: LineString([t.a, (t.a[0] + t.u[0] * t.mhkos, t.a[1] + t.u[1] * t.mhkos)]).distance(g),
@@ -517,7 +527,14 @@ class Topothetis:
         if vrika is None:
             return False
         g, t = vrika
-        zk = next((z for z in reversed(self.ap.zwnes) if z["xwros"] == x.id and "ΚΑΝΑΠΕΣ" in z["n"]), None)
+        zk = next(
+            (
+                z
+                for z in [*reversed(self.ap.zwnes), *self.zwnes_ifc.get(x.id, [])]
+                if z["xwros"] == x.id and Polygon(z["p"]).distance(g) <= self.cm(0.5) and "ΚΑΡΕΚΛ" not in z["n"]
+            ),
+            None,
+        )
         bathos_k = max((p[0] - t.a[0]) * t.n[0] + (p[1] - t.a[1]) * t.n[1] for p in g.exterior.coords)
         zd = 0.0
         if zk is not None:
@@ -884,6 +901,7 @@ class Topothetis:
             return
         x = self.xoros(r, anoigmata)
         katig = x.katigoria
+        prin = len(self.ap.epipla)
         if katig == "ΚΟΥΖΙΝΑ":
             self.kouzina(x, kt)
         elif katig == "ΥΠΝΟΔΩΜΑΤΙΟ":
@@ -892,6 +910,8 @@ class Topothetis:
             self.loutro(x, kt)
         elif katig == "ΚΥΚΛΟΦΟΡΙΑ":
             self.kykloforia(x, kt)
+        if len(self.ap.epipla) > prin:
+            self._agnosta(x)
 
 
 def topothetise(
@@ -909,17 +929,7 @@ def topothetise(
     """
     tp = Topothetis(kan if kan is not None else kn.diavase(), ana_metro)
     tp.skales = list(d.get("skales", []))
-    xwroi = Xwroi(d.get("rooms", []), polygono)
-    grammes = [
-        LineString([a["line"][:2], a["line"][2:]]) for a in d.get("anoigmata", []) if len(a.get("line") or []) == 4
-    ]
-    tp.anoikta = an.anoikta(
-        {k: (g, str(xwroi.room[k].get("katigoria") or "")) for k, g in xwroi.q.items()},
-        [g for w in d.get("walls", []) if (g := polygono(w.get("p"))) is not None],
-        grammes,
-        tp.kan,
-        ana_metro,
-    )
+    tp.anoikta = an.anoikta_selidas(d, tp.kan, ana_metro)
     ektos = set(paralipsi)
     tp.orise_yparxonta(d.get("rooms", []), *yparxonta)
     tp.orise_rolous(d.get("rooms", []))

@@ -43,6 +43,11 @@
    "type": "array",
    "items": {"type": "object", "required": ["m", "p"], "properties": {"m": {"type": "string"}, "p": {"$ref": "#/$defs/poly"}}}
   },
+  "toixoi_xamhloi": {
+   "description": "Τοίχοι ανάμεσα σε δύο δωμάτια, χαμηλότεροι από την τομή (στηθαίο, ποδιά σερβιρίσματος): κλείνουν το πέρασμα στους ελέγχους, δεν σχεδιάζονται",
+   "type": "array",
+   "items": {"type": "object", "required": ["p"], "properties": {"p": {"$ref": "#/$defs/poly"}, "global_id": {"type": "string"}}}
+  },
   "etics": {"type": "array", "items": {"$ref": "#/$defs/rect"}},
   "beams": {"type": "array", "items": {"$ref": "#/$defs/rect"}},
   "balc": {"$ref": "#/$defs/rect"},
@@ -66,7 +71,7 @@
    "items": {
     "type": "object",
     "required": ["n", "p", "xwros", "y0", "y1"],
-    "properties": {"n": {"type": "string"}, "p": {"$ref": "#/$defs/poly"}, "xwros": {"type": "string"}, "y0": {"type": "number"}, "y1": {"type": "number"}}
+    "properties": {"n": {"type": "string"}, "p": {"$ref": "#/$defs/poly"}, "xwros": {"type": "string"}, "y0": {"type": "number"}, "y1": {"type": "number"}, "typos_ifc": {"type": "string"}}
    }
   },
   "zwnes": {"type": "array", "items": {"$ref": "#/$defs/np"}},

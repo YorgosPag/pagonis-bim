@@ -35,6 +35,7 @@ from ..entoles_koina import bcf
 from . import anoikta as an
 from . import evrima_kleidi as ek
 from . import kanones as kn
+from .prothema import EIDH_YGIEINHS
 from .prothema import typos_onomatos as _typos
 from .xwroi import Xwroi
 
@@ -53,6 +54,7 @@ class Stoixeio:
     g: Polygon
     y0: float = 0.0
     y1: float = 0.0
+    typos_ifc: str = ""
 
 
 @dataclass
@@ -191,6 +193,7 @@ class Elegktis:
                 g,
                 float(e.get("y0") or 0),
                 float(e.get("y1") or 0),
+                str(e.get("typos_ifc") or ""),
             )
             for e in d.get("epipla", [])
             if (g := _poly(e.get("p"))) is not None
@@ -216,8 +219,7 @@ class Elegktis:
                 )
             )
         self.portes = [a for a in self.anoigmata if not a.typos.startswith("ΠΑΡΑΘ")]
-        toixoi = [g for w in d.get("walls", []) if (g := _poly(w.get("p"))) is not None]
-        self.anoikta = an.anoikta(self.rooms, toixoi, [a.line for a in self.anoigmata], kan, ana_metro)
+        self.anoikta = an.anoikta_selidas(d, kan, ana_metro)
         self.syskeyes = [
             (str(s.get("n")), g) for s in d.get("portes_syskeywn", []) if (g := _poly(s.get("p"))) is not None
         ]
@@ -301,13 +303,23 @@ class Elegktis:
                     [exw],
                 )
 
+    def enthetos(self, a: Stoixeio, b: Stoixeio) -> bool:
+        """Νιπτήρας ή νεροχύτης ``a`` χωνεμένος στο έπιπλο ``b``: μέσα στην κάτοψή του, ως την πάνω επιφάνειά του."""
+        return (
+            a.typos_ifc in self.t("genika", "enthetoi_typoi_ifc")
+            and b.typos_ifc not in EIDH_YGIEINHS
+            and a.g.difference(b.g).area <= self.tol
+            and a.y0 >= b.y0
+            and a.y1 >= b.y1
+        )
+
     def kouti_kouti(self) -> None:
         for i, a in enumerate(self.epipla):
             for b in self.epipla[i + 1 :]:
                 if a.xwros != b.xwros or a.y1 <= b.y0 or b.y1 <= a.y0:
                     continue
                 ov = a.g.intersection(b.g)
-                if ov.area > self.tol:
+                if ov.area > self.tol and not (self.enthetos(a, b) or self.enthetos(b, a)):
                     self.evrima(SYGKROUSI, "2", f"{a.n} × {b.n} ({self.ek2(ov.area)} εκ.²)", [a.n, b.n], [ov])
 
     def kouti_zwnh(self) -> None:
@@ -340,7 +352,16 @@ class Elegktis:
         for xwros, (q, _) in self.rooms.items():
             for a in self.portes_xwrou(q):
                 sec = self.fyllo(a, q)
+                # συρόμενη ανάμεσα σε χώρους: η διάβασή της, όπως την αφήνει η επίπλωση· η μπαλκονόπορτα έχει τον 5
+                diavasi: BaseGeometry = Polygon()
+                if "ΣΥΡΟΜ" in a.typos and "ΜΠΑΛΚΟΝΟ" not in a.n.upper():
+                    vathos = self.cm(self.t("genika", "elaxisto_platos_diadromhs_cm"))
+                    diavasi = an.diavasi_syromenis(a.line, q, vathos)
                 for e in self.tou_xwrou(xwros):
+                    ov = e.g.intersection(diavasi)
+                    if self.kato(e) and ov.area > self.tol:
+                        t = f"{e.n} μέσα στη διάβαση της συρόμενης {a.n} ({self.ek2(ov.area)} εκ.²)"
+                        self.evrima(SYGKROUSI, "4", t, [a.n, e.n], [ov])
                     ov = e.g.intersection(sec)
                     if self.kato(e) and ov.area > self.tol:
                         t = f"το φύλλο {a.n} χτυπά στο {e.n} ({self.ek2(ov.area)} εκ.²)"
@@ -591,7 +612,9 @@ class Elegktis:
         """6b και 6c από το σημείο ``arxi`` (εξώπορτα ή πλατύσκαλο σκάλας, ``apo`` = το όνομά του στα κείμενα)."""
         gefyres = [a.line.buffer(gef, cap_style="flat") for a in self.portes] + self.gefyres_anoiktes()
         empodia = unary_union([e.g for e in self.epipla if self.kato(e)])
-        kelyfos = unary_union([q for q, _ in self.rooms.values()] + gefyres)
+        # χώροι που ακουμπούν χωρίς τοίχο ή πόρτα εκεί που χρειάζεται: η επαφή τους δεν είναι πέρασμα
+        kleista = unary_union([o.g for o in self.anoikta if not o.perasma])
+        kelyfos = unary_union([q for q, _ in self.rooms.values()] + gefyres).difference(kleista)
         xwris_epipla = kelyfos.difference(self.keno_skalas) if self.skales else kelyfos
         free = xwris_epipla.difference(empodia)
 

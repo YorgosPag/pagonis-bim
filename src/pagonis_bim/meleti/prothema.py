@@ -1,8 +1,19 @@
-"""Ο τύπος ενός στοιχείου από το όνομά του (Kwdikos του IFC), κοινός για παραγωγή και ελέγχους (#448)."""
+"""Ο τύπος και η οικογένεια ενός επίπλου από το όνομά του (Kwdikos του IFC), κοινά για παραγωγή και ελέγχους (#448)."""
 
 from __future__ import annotations
 
+import re
+import unicodedata
 from collections.abc import Iterable, Mapping
+from typing import Any
+
+from ..epipla import pinakas
+from . import kanones as kn
+
+# IFC 4.3 IfcSanitaryTerminalTypeEnum
+EIDH_YGIEINHS = frozenset(
+    ("BATH", "BIDET", "CISTERN", "SANITARYFOUNTAIN", "SHOWER", "SINK", "TOILETPAN", "URINAL", "WASHHANDBASIN", "WCSEAT")
+)
 
 
 def typos_onomatos(n: str, onomata: Iterable[str]) -> str | None:
@@ -14,7 +25,40 @@ def typos_onomatos(n: str, onomata: Iterable[str]) -> str | None:
     return max((o for o in onomata if n == o or n.startswith(o + "_")), key=len, default=None)
 
 
-def oikogeneia(n: object, isodynama: Mapping[str, str] | None = None) -> str:
-    """Η οικογένεια ενός επίπλου: η πρώτη λέξη του ονόματός του (``ΚΡΕΒΑΤΙ_160`` → ``ΚΡΕΒΑΤΙ``), με τα ``isodynama``."""
-    o = str(n).upper().split("_")[0]
-    return (isodynama or {}).get(o, o)
+def _lexeis(n: object) -> str:
+    """Κεφαλαία χωρίς τόνους, λέξεις με ``_`` ανάμεσα: ``Κρεβάτι διπλό`` → ``ΚΡΕΒΑΤΙ_ΔΙΠΛΟ``."""
+    xoris = "".join(c for c in unicodedata.normalize("NFD", str(n)) if not unicodedata.combining(c))
+    return "_".join(re.findall(r"[^\W_]+", xoris.upper()))
+
+
+def gnosti_oikogeneia(n: object, kan: Mapping[str, Any], typos_ifc: str = "") -> str | None:
+    """Η οικογένεια ενός επίπλου όπως την ξέρουν οι κανόνες, ή ``None``.
+
+    Με σειρά: το όνομα (``topothetisi.isodynama_epiplwn``: ολόκληρες λέξεις, η μακρύτερη· αλλιώς η πρώτη λέξη, αν τη
+    γράφει τύπος των κανόνων), το ``PredefinedType`` του IFC, ο πίνακας ονομάτων της εντολής ``epipla``
+    (``topothetisi.oikogeneia_apo_typo_ifc``).
+    """
+    k = dict(kan)
+    isodynama: Mapping[str, str] = kn.timi(k, "topothetisi", "isodynama_epiplwn")
+    apo_typo: Mapping[str, str] = kn.timi(k, "topothetisi", "oikogeneia_apo_typo_ifc")
+    onoma = _lexeis(n)
+    if (o := typos_onomatos(onoma, isodynama)) is not None:
+        return isodynama[o]
+    prwti = onoma.split("_")[0]
+    onomata = [str(e["n"]) for t in kan.get("typoi", {}).values() for kl in ("epipla", "stasi") for e in t.get(kl, [])]
+    if prwti in {t.split("_")[0] for t in onomata if typos_onomatos(t, isodynama) is None}:
+        return prwti
+    if typos_ifc in apo_typo:
+        return apo_typo[typos_ifc]
+    grammi = pinakas.vres(str(n))
+    return apo_typo.get(grammi.object_type or grammi.typos) if grammi is not None else None
+
+
+def oikogeneia(n: object, kan: Mapping[str, Any], typos_ifc: str = "") -> str:
+    """Η οικογένεια ενός επίπλου· άγνωστη στους κανόνες → η πρώτη λέξη του ονόματός του."""
+    return gnosti_oikogeneia(n, kan, typos_ifc) or _lexeis(n).split("_")[0]
+
+
+def oikogeneia_epiplou(e: Mapping[str, Any], kan: Mapping[str, Any]) -> str:
+    """Η οικογένεια ενός επίπλου της σελίδας (``n`` και, από το IFC, ``typos_ifc``)."""
+    return oikogeneia(e["n"], kan, str(e.get("typos_ifc") or ""))

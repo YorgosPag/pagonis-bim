@@ -216,6 +216,9 @@ class Ilektrologos:
         ypsos = float(self.ypsos("diakoptis"))
         kontina = self.cm(30.0)
         theseis: dict[str, list[Thesi]] = {}
+        # συρόμενη: ο διακόπτης δεν μπαίνει εκεί που σταματά το ανοιχτό φύλλο
+        syromenes = [a for a in anoigmata if "ΣΥΡΟΜ" in str(a.get("typos", "")).upper()]
+        kouti = kouti + [g for a in syromenes if (g := polygono(a.get("sec"))) is not None]
         for i, a in enumerate(anoigmata):
             line = a.get("line") or []
             if len(line) != 4 or str(a.get("typos", "")).upper().startswith("ΠΑΡΑΘ"):

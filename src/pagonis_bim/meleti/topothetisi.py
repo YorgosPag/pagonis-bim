@@ -19,6 +19,7 @@ from typing import Any
 
 from shapely.geometry import LineString, Point, Polygon
 
+from . import anoikta as an
 from . import kanones as kn
 from .prothema import oikogeneia
 from .xwroi import Xwroi, polygono
@@ -177,6 +178,7 @@ class Topothetis:
         self.zwnes_ifc: dict[str, list[Mapping[str, Any]]] = {}
         self._kwd_ifc: set[str] = set()
         self.skales: list[Mapping[str, Any]] = []  # οι εσωτερικές σκάλες του επιπέδου (ADR-0010)
+        self.anoikta: list[an.Anoikto] = []  # ανοίγματα τοίχου χωρίς φύλλο (ADR-0012)
         # id υπνοδωματίου → (ρόλος kyrio / diplo / mono, εμβαδόν τ.μ., πλάτος εκ.) — orise_rolous (#528)
         self.roloi: dict[str, tuple[str, float, float]] = {}
 
@@ -229,6 +231,8 @@ class Topothetis:
             if s["platyskalo"] and (g := Polygon(s["platyskalo"]).buffer(0)).intersects(q):
                 x.platyskala.append(g)
         x.platyskala += diavaseis
+        # άνοιγμα χωρίς φύλλο: η διάβασή του μένει ελεύθερη όπως σε συρόμενη (ADR-0012)
+        x.platyskala += [o.diavasi(diavasi).intersection(q) for o in self.anoikta if o.perasma and x.id in (o.a, o.b)]
         x.apo_ifc = self.apo_ifc.get(x.id, [])
         anw = float(self.t("genika", "ypsos_anw_epiplwn_cm"))
         for e in x.apo_ifc:
@@ -905,6 +909,17 @@ def topothetise(
     """
     tp = Topothetis(kan if kan is not None else kn.diavase(), ana_metro)
     tp.skales = list(d.get("skales", []))
+    xwroi = Xwroi(d.get("rooms", []), polygono)
+    grammes = [
+        LineString([a["line"][:2], a["line"][2:]]) for a in d.get("anoigmata", []) if len(a.get("line") or []) == 4
+    ]
+    tp.anoikta = an.anoikta(
+        {k: (g, str(xwroi.room[k].get("katigoria") or "")) for k, g in xwroi.q.items()},
+        [g for w in d.get("walls", []) if (g := polygono(w.get("p"))) is not None],
+        grammes,
+        tp.kan,
+        ana_metro,
+    )
     ektos = set(paralipsi)
     tp.orise_yparxonta(d.get("rooms", []), *yparxonta)
     tp.orise_rolous(d.get("rooms", []))

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 import ifcopenshell
@@ -227,6 +228,11 @@ def _me_anoigma(kat: str, kena: tuple[tuple[float, float], ...], toixoi: bool = 
     }
 
 
+def _xwroun(t: str) -> int:
+    m = re.search(r"χωρούν περίπου (\d+) εκ\.", t)
+    return int(m[1]) if m else 0
+
+
 def _diadr(d: dict[str, Any]) -> tuple[list[str], list[str], list[str]]:
     ap = elegxoi.elegxe(d)
     ev = [(e.k, e.t) for e in ap.evrimata if e.elegxos == "6b"]
@@ -270,3 +276,48 @@ def test_sxismi_dipla_ston_toixo_den_einai_perasma() -> None:
     d["walls"] = [{"p": _orth(400.5, 1, 408.5, 399), "m": "ΤΟΥΒΛΟ_10"}]
     _, _, res = _diadr(d)
     assert not [t for t in res if "χωρίς φύλλο" in t]
+
+
+def test_stenotero_apo_diavasi_den_einai_perasma() -> None:
+    sygk, pros, _ = _diadr(_me_anoigma("ΥΠΝΟΔΩΜΑΤΙΟ", ((150, 215),)))
+    assert [t for t in pros if "λείπει τοίχος ή πόρτα (65 εκ.)" in t]
+    assert [t for t in sygk if "ΠΙΣΩ" in t]
+
+
+def test_steni_porta_den_grafetai_oti_leipei() -> None:
+    d = _me_anoigma("ΥΠΝΟΔΩΜΑΤΙΟ", ((150, 215),))
+    d["anoigmata"].append({"n": "ΠΟΡΤΑ", "typos": "ΑΝΟΙΓΟΜΕΝΗ", "line": [405, 150, 405, 215]})
+    sygk, pros, _ = _diadr(d)
+    assert not [t for t in pros if "λείπει τοίχος" in t]
+    t = next(t for t in sygk if "ΠΙΣΩ: δωμάτιο" in t)
+    assert "στενεύει ο τοίχος" in t and "λείπει πόρτα" not in t
+    assert 63 <= _xwroun(t) <= 65
+
+
+def test_epiplo_sto_anoigma_xwris_fyllo_einai_sygkroysi() -> None:
+    d = _me_anoigma("ΥΠΝΟΔΩΜΑΤΙΟ", ((150, 250),))
+    d["epipla"] = [_ep("ΨΥΓΕΙΟ", "ΣΑΛΟΝΙ", (335, 200, 400, 260), (0, 180))]
+    ev = [e.t for e in elegxoi.elegxe(d).evrimata if e.k == "ΣΥΓΚΡΟΥΣΗ" and e.elegxos == "4"]
+    assert len(ev) == 1 and ev[0].startswith("ΨΥΓΕΙΟ μέσα στη διάβαση του ανοίγματος «ΣΑΛΟΝΙ» – «ΠΙΣΩ»")
+    d["epipla"][0]["p"] = _orth(335, 260, 400, 320)
+    assert not [e for e in elegxoi.elegxe(d).evrimata if e.elegxos == "4"]
+
+
+@pytest.mark.parametrize("kena", [((150.0, 250.0),), ((0.0, 100.0),), ((300.0, 400.0),)])
+def test_i_epiplosi_afinei_elefthero_to_anoigma(kena: tuple[tuple[float, float], ...]) -> None:
+    d = _me_anoigma("ΥΠΝΟΔΩΜΑΤΙΟ", kena)
+    ap = topothetise(d)
+    diavasi = Polygon(_orth(330, kena[0][0], 480, kena[0][1]))
+    assert ap.epipla
+    assert not [e["n"] for e in ap.epipla if e["y0"] < 100 and Polygon(e["p"]).intersection(diavasi).area > 25]
+
+
+def test_xwroun_grafetai_poso_menei_apo_epipla() -> None:
+    d = _me_anoigma("ΥΠΝΟΔΩΜΑΤΙΟ", ((150, 250),))
+    d["epipla"] = [
+        _ep("ΚΑΝΑΠΕΣ_3", "ΣΑΛΟΝΙ", (150, 0, 240, 175), (0, 85)),
+        _ep("ΤΡΑΠΕΖΙ_4", "ΣΑΛΟΝΙ", (150, 225, 240, 400), (0, 75)),
+    ]
+    t = next(t for t in _diadr(d)[0] if "ΠΙΣΩ: δωμάτιο" in t)
+    assert "στενεύει από έπιπλα" in t
+    assert 48 <= _xwroun(t) <= 50

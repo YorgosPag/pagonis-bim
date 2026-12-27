@@ -22,9 +22,8 @@ import re
 import tempfile
 import uuid
 import zipfile
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
-from itertools import combinations
 from pathlib import Path
 from typing import Any
 
@@ -33,6 +32,7 @@ from shapely.geometry.base import BaseGeometry
 from shapely.ops import unary_union
 
 from ..entoles_koina import bcf
+from . import anoikta as an
 from . import evrima_kleidi as ek
 from . import kanones as kn
 from .prothema import typos_onomatos as _typos
@@ -216,7 +216,8 @@ class Elegktis:
                 )
             )
         self.portes = [a for a in self.anoigmata if not a.typos.startswith("ΠΑΡΑΘ")]
-        self.toixoi = [g for w in d.get("walls", []) if (g := _poly(w.get("p"))) is not None]
+        toixoi = [g for w in d.get("walls", []) if (g := _poly(w.get("p"))) is not None]
+        self.anoikta = an.anoikta(self.rooms, toixoi, [a.line for a in self.anoigmata], kan, ana_metro)
         self.syskeyes = [
             (str(s.get("n")), g) for s in d.get("portes_syskeywn", []) if (g := _poly(s.get("p"))) is not None
         ]
@@ -511,48 +512,33 @@ class Elegktis:
     def _mesa_se(self, p: Point) -> str | None:
         return next((x for x, (q, _) in self.rooms.items() if q.covers(p)), None)
 
-    def anoikta(self) -> list[tuple[str, str, BaseGeometry, float]]:
-        """Ανοίγματα χωρίς φύλλο: κενό δίχως τοίχο και δίχως πόρτα ανάμεσα σε δύο δωμάτια (ADR-0012).
-
-        Κάθε στοιχείο: τα δύο δωμάτια, το κενό, το πλάτος του. Σελίδα χωρίς τοίχους δεν αποδεικνύει τίποτα: κενή λίστα.
-        """
-        if not self.toixoi:
-            return []
-        mx = self.cm(self.t("diadromes", "anoikto_megisth_apostasi_cm"))
-        mn = self.cm(self.t("diadromes", "anoikto_elaxisto_platos_cm"))
-        epafi = self.cm(0.2)
-        toixoi = unary_union(self.toixoi)
-        # δωμάτιο που το πολύγωνό του πατά στον τοίχο: μετρά μόνο το μέρος του έξω από τον τοίχο
-        xwroi = {k: q.difference(toixoi) for k, (q, _) in self.rooms.items()}
-        olo = unary_union([q for q, _ in self.rooms.values()])
-        kleisto = unary_union([toixoi, *(a.line.buffer(mx, cap_style="flat") for a in self.anoigmata)])
-        out: list[tuple[str, str, BaseGeometry, float]] = []
-        for (a, qa), (b, qb) in combinations(xwroi.items(), 2):
-            apo = qa.distance(qb)
-            if not epafi < apo <= mx:
-                continue
-            zwnh = qa.buffer(mx, join_style="mitre").intersection(qb.buffer(mx, join_style="mitre"))
-            # μένουν μόνο κενά σε όλο το πάχος: η σχισμή ανάμεσα σε τοίχο και όριο δωματίου δεν είναι άνοιγμα
-            keno = zwnh.difference(olo).difference(kleisto).buffer(-0.4 * apo, join_style="mitre")
-            for c in _kommatia(keno.buffer(0.4 * apo, join_style="mitre")):
-                g = c.buffer(epafi, join_style="mitre")
-                platos = min(g.intersection(q.boundary).length for q in (qa, qb))
-                if platos >= mn:
-                    out.append((a, b, g, platos))
-        return out
-
     def gefyres_anoiktes(self) -> list[BaseGeometry]:
-        """Τα ανοίγματα χωρίς φύλλο που μετρούν ως πέρασμα· προς λουτρό λείπει τοίχος ή πόρτα και γράφεται ΠΡΟΣΟΧΗ."""
-        klistoi = set(self.t("diadromes", "anoikto_oxi_se"))
+        """Τα ανοίγματα χωρίς φύλλο που μετρούν ως πέρασμα· τα υπόλοιπα κενά γράφονται ΠΡΟΣΟΧΗ."""
         out: list[BaseGeometry] = []
-        for a, b, g, platos in self.anoikta():
-            if klistoi & {self.rooms[a][1], self.rooms[b][1]}:
-                t = f"ανάμεσα σε «{a}» και «{b}» λείπει τοίχος ή πόρτα ({self.ek(platos)} εκ.) — δεν μετρά ως πέρασμα"
-                self.evrima(PROSOXI, "6b", t, [a, b], [g])
+        for o in self.anoikta:
+            if o.perasma:
+                self.ap.res.append([INFO, f"πέρασμα χωρίς φύλλο: «{o.a}» – «{o.b}», {self.ek(o.platos)} εκ."])
+                out.append(o.g)
             else:
-                self.ap.res.append([INFO, f"πέρασμα χωρίς φύλλο: «{a}» – «{b}», {self.ek(platos)} εκ."])
-                out.append(g)
+                t = (
+                    f"ανάμεσα σε «{o.a}» και «{o.b}» λείπει τοίχος ή πόρτα ({self.ek(o.platos)} εκ.)"
+                    " — δεν μετρά ως πέρασμα"
+                )
+                self.evrima(PROSOXI, "6b", t, [o.a, o.b], [o.g])
         return out
+
+    def anoikta_elegxos(self) -> None:
+        """Έλεγχος 4 για άνοιγμα χωρίς φύλλο: κανένα έπιπλο μέσα του ή στη διάβαση μπροστά και πίσω του."""
+        vathos = self.cm(self.t("genika", "elaxisto_platos_diadromhs_cm"))
+        for o in self.anoikta:
+            if not o.perasma:
+                continue
+            zwnh = o.diavasi(vathos)
+            for e in self.epipla:
+                ov = e.g.intersection(zwnh)
+                if e.xwros in (o.a, o.b) and self.kato(e) and ov.area > self.tol:
+                    t = f"{e.n} μέσα στη διάβαση του ανοίγματος «{o.a}» – «{o.b}» ({self.ek2(ov.area)} εκ.²)"
+                    self.evrima(SYGKROUSI, "4", t, [e.n], [ov])
 
     def diadromes(self) -> None:
         if not self.rooms:
@@ -643,14 +629,36 @@ class Elegktis:
         # ό,τι δεν φτάνεται ούτε χωρίς έπιπλα: η αιτία είναι το κέλυφος (λείπει πόρτα / άνοιγμα), όχι η επίπλωση
         xoris_epipla = set(ftanei(xwris_epipla)[0]) if xamena else set()
         xoris_skala = set(ftanei(kelyfos)[0]) if xoris_epipla and self.skales else xoris_epipla
+
+        def xwroun(eleuthero: BaseGeometry, poia: Iterable[str]) -> dict[str, float]:
+            """Το μεγαλύτερο πλάτος που φτάνει σε κάθε σημείο, ανά ``vima_platous_cm``· 0 κάτω από το ελάχιστο."""
+            out = dict.fromkeys(poia, 0.0)
+            vima, w = self.cm(self.t("diadromes", "vima_platous_cm")), 2 * r
+            while not all(out.values()) and (w := w - vima) >= self.cm(self.t("diadromes", "elaxisto_xwroun_cm")):
+                ent = [c for c in _kommatia(eleuthero.buffer(-w / 2, join_style="mitre")) if c.distance(arxi) <= anoxi]
+                for k in [k for k, v in out.items() if not v]:
+                    if any(c.distance(stasi[k][0]) <= anoxi for c in ent):
+                        out[k] = w
+            return out
+
+        xwra = xwroun(free, xamena) if xamena else {}
+        steno = {k for k, v in (xwroun(kelyfos, xoris_skala) if xoris_skala else {}).items() if v}
         for kl in xamena:
             etik = kl.split(": ", 1)[-1].rstrip(" 0123456789")
             k = SYGKROUSI if etik in ypoxr else PROSOXI
             aitia = self.t(
                 "diadromes",
-                "aitia_kelyfos" if kl in xoris_skala else "aitia_skala" if kl in xoris_epipla else "aitia_epipla",
+                "aitia_steno"
+                if kl in steno
+                else "aitia_kelyfos"
+                if kl in xoris_skala
+                else "aitia_skala"
+                if kl in xoris_epipla
+                else "aitia_epipla",
             )
             t = f"διαδρομή ≥ {self.ek(2 * r) + 1} εκ. από {apo} ως «{kl}» δεν υπάρχει ({aitia})"
+            if xwra[kl]:
+                t += f", χωρούν περίπου {self.ek(xwra[kl])} εκ."
             self.evrima(k, "6b", t, stasi[kl][1], [stasi[kl][0].buffer(anoxi)])
         if not xamena:
             self.ap.res.append(
@@ -730,6 +738,7 @@ class Elegktis:
         self.kouti_kouti()
         self.kouti_zwnh()
         self.portes_elegxos()
+        self.anoikta_elegxos()
         self.fylla_ntoulapas()
         self.ragues()
         self.portes_syskeywn()

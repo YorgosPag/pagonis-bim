@@ -1,13 +1,16 @@
-"""GLB-ΚΛΑΣΗ-03 (#581) και GLB-ΚΛΑΣΗ-02 (#579): συνοδά IFC και άγνωστα GlobalId — συνθετικά IFC και GLB."""
+"""GLB-ΚΛΑΣΗ-03 (#581, #585) και GLB-ΚΛΑΣΗ-02 (#579): συνοδά IFC και άγνωστα GlobalId — συνθετικά IFC και GLB."""
 
 from __future__ import annotations
 
 import hashlib
 import json
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+import ifcopenshell
 import ifcopenshell.api.aggregate
+import ifcopenshell.api.feature
 import ifcopenshell.api.project
 import ifcopenshell.api.root
 import ifcopenshell.api.type
@@ -122,6 +125,84 @@ def test_koini_xoriki_domi_isxyei_to_kyrio(s: Stisimo) -> None:
     m = anoikse(s["kyrio"], [s["diktyo"]])
     assert m.by_guid(s["gid"]["orofos"]).Name == "Κύριος"
     assert m.by_guid(XENO) is None
+
+
+def test_koini_xoriki_domi_sta_features_isxyei_to_kyrio(s: Stisimo) -> None:
+    for k in ("kyrio", "diktyo"):
+        f = ifcopenshell.open(str(s[k]))
+        f.by_guid(s["gid"]["orofos"]).ObjectType = k
+        f.write(str(s[k]))
+    _grapse_glb(s["glb"] / "montelo_3d_dik.glb", [{"gid": s["gid"]["orofos"]}])
+    emploutise(s["glb"], s["kyrio"], s["tmp"] / "exo", synoda=[s["diktyo"]])
+    f0 = _features(s["tmp"] / "exo" / "montelo_3d_dik.glb")[0]
+    assert (f0["ifc"], f0["typos"]) == ("IfcBuildingStorey", "kyrio")
+
+
+def test_synoda_menoun_me_agnosti_pigi_geometrias(s: Stisimo) -> None:
+    p = s["glb"] / "montelo_3d_index.json"
+    index = json.loads(p.read_text(encoding="utf-8"))
+    del index["pigi"]
+    p.write_text(json.dumps(index), encoding="utf-8")
+    exo, exo2 = s["tmp"] / "exo", s["tmp"] / "exo2"
+    emploutise(s["glb"], s["kyrio"], exo, synoda=[s["diktyo"]])
+    efarmose(exo, s["kyrio"], exo2)
+    anamenomeno = {
+        "arxeio": "kyrio.ifc",
+        "sha256": None,
+        "synoda": [{"arxeio": "diktyo.ifc", "sha256": _sha(s["diktyo"])}],
+    }
+    for d in (exo, exo2):
+        assert json.loads((d / "montelo_3d_index.json").read_text(encoding="utf-8"))["pigi_ifc"] == anamenomeno
+
+
+def test_koufoma_apo_synodo_me_opi_kai_toixo(s: Stisimo) -> None:
+    f = ifcopenshell.open(str(s["diktyo"]))
+    toixos, opi, porta = (_stoixeio(f, k, "Χ") for k in ("IfcWall", "IfcOpeningElement", "IfcDoor"))
+    ifcopenshell.api.feature.add_feature(f, feature=opi, element=toixos)
+    ifcopenshell.api.feature.add_filling(f, opening=opi, element=porta)
+    f.write(str(s["diktyo"]))
+    _grapse_glb(s["glb"] / "montelo_3d_dik.glb", [{"gid": porta.GlobalId}])
+    emploutise(s["glb"], s["kyrio"], s["tmp"] / "exo", synoda=[s["diktyo"]])
+    index = json.loads((s["tmp"] / "exo" / "montelo_3d_index.json").read_text(encoding="utf-8"))
+    assert index["koufomata"] == [{"gid": porta.GlobalId, "opi": opi.GlobalId, "foreas": toixos.GlobalId}]
+
+
+def _miso(b: bytes) -> bytes:
+    return b[: len(b) // 2]
+
+
+@pytest.mark.parametrize("poio", ["kyrio", "diktyo"])
+@pytest.mark.parametrize(
+    ("xalase", "minyma"),
+    [
+        (lambda b: b"", "δεν διαβάζεται"),
+        (lambda b: "δεν είναι IFC".encode(), "δεν διαβάζεται"),
+        (lambda b: b.replace(b"IFC4X3", b"IFC9X9"), "δεν διαβάζεται"),
+        (_miso, "κομμένο"),
+        (lambda b: b.rstrip()[:-1], "κομμένο"),
+        (lambda b: b + bytes(8), "κομμένο"),  # αντιγραφή που σταμάτησε: η θέση του αρχείου γεμάτη μηδενικά
+    ],
+    ids=["adeio", "oxi_step", "agnosto_sxima", "miso", "xoris_telos", "midenika"],
+)
+def test_xalasmeno_ifc_kodikos_2_kai_onoma(
+    s: Stisimo, capsys: pytest.CaptureFixture[str], poio: str, xalase: Callable[[bytes], bytes], minyma: str
+) -> None:
+    s[poio].write_bytes(xalase(s[poio].read_bytes()))
+    exo = s["tmp"] / "exo"
+    assert main(["glb-klasi", str(s["glb"]), str(s["kyrio"]), str(exo), "--synoda", str(s["diktyo"])]) == 2
+    lathos = capsys.readouterr().err
+    assert str(s[poio]) in lathos and minyma in lathos and not exo.exists()
+
+
+def test_synoda_polles_fores_kratiountai_ola(s: Stisimo) -> None:
+    f, _ = _neo()
+    allo = s["tmp"] / "allo.ifc"
+    f.write(str(allo))
+    exo = s["tmp"] / "exo"
+    entoli = ["glb-klasi", str(s["glb"]), str(s["kyrio"]), str(exo)]
+    assert main([*entoli, "--synoda", str(s["diktyo"]), "--synoda", str(allo)]) == 0
+    synoda = json.loads((exo / ANAFORA).read_text(encoding="utf-8"))["synoda"]
+    assert [x["arxeio"] for x in synoda] == ["diktyo.ifc", "allo.ifc"]
 
 
 def test_diplo_globalid_stamata_prin_grapsei(s: Stisimo, capsys: pytest.CaptureFixture[str]) -> None:

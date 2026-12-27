@@ -3,6 +3,7 @@
 Κάθε ειδικότητα μένει στο δικό της αρχείο (ISO 19650: ομοσπονδία μοντέλων). Ένα στοιχείο ανήκει σε ένα μόνο αρχείο:
 ίδιο GlobalId στοιχείου σε δύο αρχεία = ValueError, πριν γραφτεί οτιδήποτε. Η χωρική δομή (έργο, οικόπεδο, κτίριο,
 όροφος, χώρος) επιτρέπεται να είναι κοινή, γιατί κάθε αρχείο την επαναλαμβάνει· ισχύει εκείνη του πρώτου αρχείου.
+Αρχείο που δεν διαβάζεται, ή κομμένο αρχείο STEP (ISO 10303-21), σταματά την εντολή με το όνομά του (#585).
 """
 
 from __future__ import annotations
@@ -17,6 +18,8 @@ import ifcopenshell
 
 XORIKA = ("IfcSpatialElement", "IfcSpatialStructureElement", "IfcContext")
 _DEIGMATA = 3  # πόσα διπλά GlobalId γράφει το μήνυμα
+_ARXI, _TELOS = b"ISO-10303-21", b"END-ISO-10303-21;"  # πρώτη και τελευταία γραμμή του STEP
+_AKRO = 256  # bytes σε κάθε άκρη του αρχείου όπου ψάχνονται (χωράει BOM στην αρχή, κενές γραμμές στο τέλος)
 
 
 def xoriko(e: Any) -> bool:
@@ -64,7 +67,8 @@ class Montela:
 
 
 def anoikse(ifc: Path, synoda: Sequence[Path] = ()) -> Montela:
-    """Ανοίγει το κύριο IFC και τα συνοδά. ValueError αν ένα αρχείο δόθηκε δύο φορές ή αν υπάρχει διπλό GlobalId."""
+    """Ανοίγει το κύριο IFC και τα συνοδά. ValueError αν ένα αρχείο δόθηκε δύο φορές, είναι κομμένο ή δεν διαβάζεται,
+    ή αν υπάρχει διπλό GlobalId."""
     diadromes = [Path(ifc), *(Path(s) for s in synoda)]
     idi: set[Path] = set()
     for p in diadromes:
@@ -72,8 +76,23 @@ def anoikse(ifc: Path, synoda: Sequence[Path] = ()) -> Montela:
             raise ValueError(f"το ίδιο IFC δόθηκε δύο φορές: {p}")
         idi.add(p.resolve())
     # πρώτα η ανάγνωση των bytes: αρχείο που λείπει δίνει OSError με τη διαδρομή του
-    shas = [hashlib.sha256(p.read_bytes()).hexdigest() for p in diadromes]
-    return Montela([ArxeioIfc(p, h, ifcopenshell.open(str(p))) for p, h in zip(diadromes, shas, strict=True)])
+    shas = [_apotypoma(p) for p in diadromes]
+    return Montela([ArxeioIfc(p, h, _diavase(p)) for p, h in zip(diadromes, shas, strict=True)])
+
+
+def _apotypoma(p: Path) -> str:
+    """sha256 του αρχείου· ValueError αν είναι κομμένο STEP, που το ifcopenshell το ανοίγει με όσα στοιχεία πρόλαβε."""
+    data = p.read_bytes()
+    if _ARXI in data[:_AKRO] and not data[-_AKRO:].rstrip().endswith(_TELOS):
+        raise ValueError(f"το IFC είναι κομμένο, δεν τελειώνει σε {_TELOS.decode()}: {p}")
+    return hashlib.sha256(data).hexdigest()
+
+
+def _diavase(p: Path) -> Any:
+    try:
+        return ifcopenshell.open(str(p))
+    except (OSError, RuntimeError, ifcopenshell.Error) as e:  # άδειο, όχι STEP, άγνωστο σχήμα
+        raise ValueError(f"το IFC δεν διαβάζεται: {p} ({e})") from e
 
 
 def _elegxos_diplon(arxeia: Sequence[ArxeioIfc]) -> None:

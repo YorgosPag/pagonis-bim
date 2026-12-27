@@ -72,7 +72,7 @@
         {"n": "ΚΑΝΑΠΕΣ_3", "platos": 185, "vathos": 85, "y": [0, 85], "zwnh": 45, "ston_toixo": true, "enallaktika": ["ΚΑΝΑΠΕΣ_2"], "pigi": "epipla_sxhmatika.py ΚΑΝΑΠΕΣ_3 / ΖΩΝΗ_ΚΑΝΑΠΕ 45"},
         {"n": "ΚΑΝΑΠΕΣ_2", "platos": 130, "vathos": 85, "y": [0, 85], "zwnh": 45, "ston_toixo": true, "pigi": "epipla_sxhmatika.py ΚΑΝΑΠΕΣ_2"},
         {"n": "ΤΡΑΠΕΖΑΚΙ", "platos": 105, "vathos": 50, "y": [0, 45], "mprosta_apo": "ΚΑΝΑΠΕΣ", "pigi": "epipla_sxhmatika.py ΤΡΑΠΕΖΑΚΙ"},
-        {"n": "ΕΠΙΠΛΟ_TV", "platos": 150, "vathos": 40, "y": [0, 60], "ston_toixo": true, "apenanti_apo": "ΚΑΝΑΠΕΣ", "pigi": "epipla_sxhmatika.py ΕΠΙΠΛΟ_TV (ΜΕΛΕΤΗ: βάθος 40)"}
+        {"n": "ΕΠΙΠΛΟ_TV", "platos": 150, "vathos": 40, "y": [0, 60], "ypsos_othonis": 130, "ston_toixo": true, "apenanti_apo": "ΚΑΝΑΠΕΣ", "pigi": "epipla_sxhmatika.py ΕΠΙΠΛΟ_TV (ΜΕΛΕΤΗ: βάθος 40)· ypsos_othonis: παραδοχή, οθόνη 65 ιντσών (81) πάνω στο έπιπλο, ADR-0017"}
       ]
     },
     "ΥΠΝΟΔΩΜΑΤΙΟ": {

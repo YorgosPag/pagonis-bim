@@ -1051,23 +1051,24 @@ def _skales_epipedou(
                 f"εσωτερική σκάλα από τον όροφο {apo} στον {pros}: δεν βρέθηκε IfcStair με πατήματα μέσα στο ακίνητο"
             )
         for a in dikes:
-            keno, pigi = a.ixnos, sk.APO_IXNOS
+            onoma = a.e.Name or a.e.GlobalId
+            keno = sk.Keno(a.ixnos, sk.APO_IXNOS, ())
             if rolos == sk.AFIXI:
-                anoigma, aitia = sk.keno_plakas(m.plakes_oles, a.ixnos, z, par)
-                if anoigma is None:
-                    elleipsi.append(
-                        f"κενό σκάλας {a.e.Name or a.e.GlobalId}: όροφος {pros}: {aitia} —"
-                        " γράφεται το ίχνος των σκαλιών"
-                    )
-                else:
-                    keno, pigi = anoigma, sk.APO_ANOIGMA
-            plat = sk.platyskalo(a, rolos, keno, domatia, par)
+                keno = sk.keno_plakas(m.plakes_oles, m.dokoi, a, z, domatia, par)
+                aities = list(keno.aities)
+                if keno.pigi == sk.APO_IXNOS:
+                    aities = aities or ["δεν υπάρχει IfcOpeningElement της πλάκας πάνω από τα σκαλιά"]
+                    aities[-1] += " — γράφεται το ίχνος των σκαλιών"
+                if aities:
+                    elleipsi.append(f"κενό σκάλας {onoma}: όροφος {pros}: {'· '.join(aities)}")
+            plat = sk.platyskalo(a, rolos, keno.q, domatia, par)
             if plat is None:
+                elaxisto = round(float(par["skala_elaxisto_vathos_platyskalou_m"]) * 100)
                 elleipsi.append(
-                    f"σκάλα {a.e.Name or a.e.GlobalId}: η {rolos} δεν ακουμπά σε δάπεδο δωματίου του"
-                    f" ορόφου {orofos} (τοίχος ή κενό ανάμεσα)"
+                    f"σκάλα {onoma}: η {rolos} δεν ακουμπά σε δάπεδο δωματίου του ορόφου {orofos} με βάθος τουλάχιστον"
+                    f" {elaxisto} εκ. (τοίχος ή κενό ανάμεσα)"
                 )
-            ap.append(sk.eggrafi(a, rolos, apo, pros, keno, pigi, plat, z, par, pl.polygono, pl.simeio))
+            ap.append(sk.eggrafi(a, rolos, apo, pros, keno, plat, z, par, pl.polygono, pl.simeio))
     return ap, elleipsi
 
 

@@ -638,23 +638,36 @@ class Elegktis:
         for s in self.skales:
             onoma = f"{s['rolos']} σκάλας {s['onoma']}".strip()
             plat = _poly(s["platyskalo"])
-            for g in [g for p in s["perigramma"] if (g := _poly(p)) is not None]:
+            perigramma = [g for p in s["perigramma"] if (g := _poly(p)) is not None]
+            if s.get("keno_anapodeikto"):
+                t = f"{DEN_ELEGXTHIKE}: κενό πλάκας ({onoma}) — {s['keno_anapodeikto']}"
+                self.evrima(DEN_ELEGXTHIKE, "9", t, [], perigramma)
+            for g in perigramma:
                 for e in [*self.epipla, *self.zwnes]:
                     ov = e.g.intersection(g)
                     if ov.area > self.tol:
                         t = f"{e.n} πάνω στη σκάλα ({onoma}, {self.ek2(ov.area)} εκ.²)"
                         self.evrima(SYGKROUSI, "9", t, [e.n], [ov])
             if plat is None:
-                t = f"{DEN_ELEGXTHIKE}: πλατύσκαλο ({onoma}) — η σκάλα δεν ακουμπά σε δάπεδο δωματίου του επιπέδου"
-                self.evrima(DEN_ELEGXTHIKE, "9", t, [], [g for p in s["perigramma"] if (g := _poly(p)) is not None])
+                t = f"{DEN_ELEGXTHIKE}: πλατύσκαλο ({onoma}) — η σκάλα δεν ακουμπά σε αρκετό δάπεδο δωματίου"
+                self.evrima(DEN_ELEGXTHIKE, "9", t, [], perigramma)
                 continue
+            if "vathos_elefthero_cm" in s:
+                t = (
+                    f"πλατύσκαλο ({onoma}): χωρά μέσο βάθος {s['vathos_elefthero_cm']:g} εκ. αντί για"
+                    f" {s['vathos_platyskalou_cm']:g} (τοίχος, κενό ή όριο δωματίου)"
+                )
+                self.evrima(PROSOXI, "9", t, [], [plat])
             for e in self.epipla:
                 ov = e.g.intersection(plat)
                 if self.kato(e) and ov.area > self.tol:
                     t = f"{e.n} στο πλατύσκαλο ({onoma}, {self.ek2(ov.area)} εκ.²)"
                     self.evrima(SYGKROUSI, "9", t, [e.n], [ov])
         if self.skales and len(self.ap.evrimata) == prin:
-            self.ap.res.append([OK, "εσωτερική σκάλα: κανένα έπιπλο πάνω της ή στο πλατύσκαλό της"])
+            t = "εσωτερική σκάλα: κανένα έπιπλο πάνω της ή στο πλατύσκαλό της"
+            if any(s["rolos"] == "άφιξη" and s["pigi_perigrammatos"] == "ίχνος σκαλιών" for s in self.skales):
+                t += " (μόνο ως προς το ίχνος των σκαλιών: η πλάκα δεν έχει IfcOpeningElement εκεί)"
+            self.ap.res.append([OK, t])
 
     def ola(self) -> Apotelesma:
         self.mesa()

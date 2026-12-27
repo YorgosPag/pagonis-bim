@@ -23,10 +23,11 @@ from shapely.geometry import LineString, Polygon
 from shapely.geometry.polygon import orient
 
 from ..plegma import rythmiseis
-from ..symfiliosi.geometria import Plegma, apotyposa, enosi, kommatia
+from ..symfiliosi.geometria import Plegma, anoigma, apotyposa, enosi, kommatia
 
 AFETIRIA, AFIXI = "αφετηρία", "άφιξη"  # ο ρόλος της σκάλας στο επίπεδο: από εδώ ανεβαίνει / εδώ φτάνει
 APO_ANOIGMA, APO_IXNOS = "IfcOpeningElement", "ίχνος σκαλιών"
+APO_MIKTO = "IfcOpeningElement και ίχνος σκαλιών"  # το άνοιγμα δεν καλύπτει όλα τα σκαλιά που το χρειάζονται
 _ORIZONTIA = 0.99  # συνημίτονο της κλίσης: αριθμητική ανοχή του «οριζόντιο», όχι σχεδιαστική τιμή
 _EPAFI_M2 = 1e-4  # μικρότερη κοινή επιφάνεια είναι επαφή ακμών: αριθμητική ανοχή
 
@@ -52,6 +53,18 @@ class Anodos:
     e: Any
     patimata: tuple[Patima, ...]
     ixnos: Any
+
+
+@dataclass(frozen=True)
+class Keno:
+    """Η δέσμευση στο πάνω επίπεδο. ``aities``: γιατί το κενό δεν αποδεικνύεται ολόκληρο από το IFC.
+
+    Χωρίς αιτίες το κενό αποδεικνύεται, ή δεν υπάρχει κανένα άνοιγμα και η ``pigi`` το λέει.
+    """
+
+    q: Any
+    pigi: str
+    aities: tuple[str, ...]
 
 
 def stoixeia_skalas(f: Any, par: Mapping[str, Any]) -> list[tuple[Any, list[Any]]]:
@@ -121,33 +134,67 @@ def anodos(s: SkalaIfc, z0: float, z1: float, kato: Any, par: Mapping[str, Any])
     return Anodos(s.e, pat, ixnos)
 
 
-def keno_plakas(plakes: Iterable[Any], ixnos: Any, z: float, par: Mapping[str, Any]) -> tuple[Any | None, str]:
-    """(κενό, αιτία): το κενό της σκάλας στη στάθμη ``z`` από τα ``IfcOpeningElement`` των πλακών.
+def keno_plakas(
+    plakes: Sequence[Any], dokoi: Iterable[Any], a: Anodos, z: float, domatia: Any, par: Mapping[str, Any]
+) -> Keno:
+    """Τι δεσμεύεται στο πάνω επίπεδο (στάθμη ``z``): ανοίγματα πλακών και όσα σκαλιά μένουν ακάλυπτα.
 
-    ``plakes``: στοιχεία με ``e``, ``zmin``, ``zmax``. Μοναδικό κριτήριο είναι πόσο ίχνος καλύπτουν τα ανοίγματα
-    (``skala_elaxisto_meridio_kenou``), όχι πόσο μεγάλα είναι: το κενό μπορεί να είναι πολύ φαρδύτερο από τη σκάλα, ενώ
-    οπή σωλήνα μέσα στο ίχνος δεν είναι κενό σκάλας. Χωρίς κενό (``None``) η αιτία λέει γιατί.
+    ``plakes``, ``dokoi``: στοιχεία με ``e``, ``zmin``, ``zmax``, ``plegma``. Το κενό μπορεί να είναι πολύ φαρδύτερο από
+    τη σκάλα. Σκαλί έξω από τα ανοίγματα μένει αδέσμευτο μόνο αν έχει πλάκα από πάνω του με ελεύθερο ύψος
+    ``skala_elefthero_ypsos_m``: τα χαμηλά σκαλιά περνούν νόμιμα κάτω από την πλάκα. Ανοίγματα που καλύπτουν μικρότερο
+    μέρος από ``skala_elaxisto_meridio_kenou`` (οπές σωλήνων) δεν είναι το κενό: δεσμεύεται όλο το ίχνος.
     """
-    akro = float(par["skala_megisti_apostasi_stathmis_m"])
+    akro, anoxi = float(par["skala_megisti_apostasi_stathmis_m"]), float(par["skala_anoxi_enosis_m"])
+    sti_stathmi = [t for t in plakes if abs(t.zmax - z) <= akro]
     kena, akyra = [], 0
-    for t in plakes:
-        if abs(t.zmax - z) > akro:
-            continue
+    for t in sti_stathmi:
         for rel in getattr(t.e, "HasOpenings", None) or ():
             q = _katopsi_anoigmatos(rel.RelatedOpeningElement)
             if q is None:
                 akyra += 1
-            elif q.intersection(ixnos).area > _EPAFI_M2:
+            elif q.intersection(a.ixnos).area > _EPAFI_M2:
                 kena.append(q)
-    keno = enosi(kena)
-    kalypsi, orio = keno.intersection(ixnos).area / ixnos.area, float(par["skala_elaxisto_meridio_kenou"])
+    anoigmata = enosi(kena)
+    kalypsi, orio = anoigmata.intersection(a.ixnos).area / a.ixnos.area, float(par["skala_elaxisto_meridio_kenou"])
+    katopseis = [(t.zmin, apotyposa(t.plegma)) for t in sti_stathmi]
+    aities = []
     if kena and kalypsi >= orio:
-        return keno, ""
-    if kena:
-        aitia = f"τα IfcOpeningElement της πλάκας καλύπτουν μόνο το {kalypsi:.0%} των σκαλιών (όριο {orio:.0%})"
+        xoris_ypsos = enosi(_xoris_ypsos(a, anoigmata, katopseis, float(par["skala_elefthero_ypsos_m"])))
+        pigi, keno = APO_ANOIGMA, enosi([anoigmata, xoris_ypsos])
+        leipei = anoigma(xoris_ypsos, anoxi / 2)  # λωρίδες ως την ανοχή δεσμεύονται αλλά δεν είναι έλλειψη
+        if not leipei.is_empty:
+            pigi, keno = APO_MIKTO, _kleise(keno, 0.002)  # ένα πολύγωνο, χωρίς ραφή στα όρια των σκαλιών
+            aities.append(
+                f"τα IfcOpeningElement της πλάκας καλύπτουν το {kalypsi:.0%} των σκαλιών· {leipei.area:.2f} τ.μ."
+                " σκαλιών μένουν χωρίς άνοιγμα και χωρίς ελεύθερο ύψος κάτω από την πλάκα"
+            )
     else:
-        aitia = "δεν υπάρχει IfcOpeningElement της πλάκας πάνω από τα σκαλιά"
-    return None, aitia + (f"· {akyra} χωρίς έγκυρη γεωμετρία" if akyra else "")
+        pigi, keno = APO_IXNOS, enosi([a.ixnos, *kena])
+        if kena:
+            aities.append(
+                f"τα IfcOpeningElement της πλάκας καλύπτουν μόνο το {kalypsi:.0%} των σκαλιών (όριο {orio:.0%})"
+            )
+    if akyra:
+        aities.append(f"{akyra} IfcOpeningElement της πλάκας χωρίς έγκυρη γεωμετρία")
+    stereo = _kleise(
+        enosi([q for _, q in katopseis] + [apotyposa(t.plegma) for t in dokoi if abs(t.zmax - z) <= akro]), anoxi
+    )
+    akalypto = anoigma(domatia.difference(stereo).difference(keno), anoxi)
+    exo = sum(g.area for g in kommatia(akalypto) if g.distance(keno) <= 2 * anoxi)
+    if exo > 0:
+        aities.append(f"δίπλα στη σκάλα {exo:.2f} τ.μ. δωματίου δεν έχουν πλάκα ούτε IfcOpeningElement")
+    return Keno(keno, pigi, tuple(aities))
+
+
+def _xoris_ypsos(a: Anodos, anoigmata: Any, plakes: Sequence[tuple[float, Any]], ypsos: float) -> list[Any]:
+    """Τα κομμάτια των πατημάτων έξω από τα ανοίγματα που δεν έχουν πλάκα από πάνω, ή έχουν πλάκα πιο χαμηλά."""
+    ap = []
+    ola = enosi([q for _, q in plakes])
+    for p in a.patimata:
+        ypoloipo = p.q.difference(anoigmata)
+        ap.append(ypoloipo.difference(ola))
+        ap += [ypoloipo.intersection(q) for kato, q in plakes if kato - p.z < ypsos]
+    return [g for q in ap for g in kommatia(q)]
 
 
 def _katopsi_anoigmatos(e: Any) -> Any | None:
@@ -162,12 +209,8 @@ def _katopsi_anoigmatos(e: Any) -> Any | None:
     return None if q.is_empty else q
 
 
-def platyskalo(a: Anodos, rolos: str, keno: Any, domatia: Any, par: Mapping[str, Any]) -> Any | None:
-    """Το ελεύθερο πλατύσκαλο μπροστά στο πρώτο (αφετηρία) ή μετά το τελευταίο (άφιξη) πάτημα.
-
-    Πλάτος = η ακμή του πατήματος, βάθος = παράμετρος, μέσα στα δωμάτια του επιπέδου. Κομμάτι πίσω από τοίχο δεν είναι
-    πλατύσκαλο. ``None`` ⇒ η ακμή δεν ακουμπά σε δάπεδο δωματίου (τοίχος ή κενό ανάμεσα).
-    """
+def _akmi(a: Anodos, rolos: str) -> tuple[tuple[Any, Any], tuple[Any, Any]]:
+    """Η ακμή του ακραίου πατήματος από όπου μπαίνεις στη σκάλα (αφετηρία) ή βγαίνεις (άφιξη)."""
     akro, epomeno = (a.patimata[0], a.patimata[1]) if rolos == AFETIRIA else (a.patimata[-1], a.patimata[-2])
     p, q = akro.q.centroid, epomeno.q.centroid
     dx, dy = p.x - q.x, p.y - q.y
@@ -178,7 +221,17 @@ def platyskalo(a: Anodos, rolos: str, keno: Any, domatia: Any, par: Mapping[str,
         (x0, y0), (x1, y1) = e
         return float((y1 - y0) * dx - (x1 - x0) * dy)
 
-    (x0, y0), (x1, y1) = max(((c[i], c[i + 1]) for i in range(len(c) - 1)), key=vathmos)
+    return max(((c[i], c[i + 1]) for i in range(len(c) - 1)), key=vathmos)
+
+
+def platyskalo(a: Anodos, rolos: str, keno: Any, domatia: Any, par: Mapping[str, Any]) -> Any | None:
+    """Το ελεύθερο πλατύσκαλο μπροστά στο πρώτο (αφετηρία) ή μετά το τελευταίο (άφιξη) πάτημα.
+
+    Πλάτος = η ακμή του πατήματος, βάθος = παράμετρος, μέσα στα δωμάτια του επιπέδου. Κομμάτι πίσω από τοίχο δεν είναι
+    πλατύσκαλο. ``None`` ⇒ η ακμή δεν ακουμπά σε δάπεδο δωματίου (τοίχος ή κενό ανάμεσα), ή μένει λωρίδα με μέσο βάθος
+    κάτω από ``skala_elaxisto_vathos_platyskalou_m``.
+    """
+    (x0, y0), (x1, y1) = _akmi(a, rolos)
     m = math.dist((x0, y0), (x1, y1))
     v = float(par["skala_vathos_platyskalou_m"])
     nx, ny = (y1 - y0) / m * v, -(x1 - x0) / m * v
@@ -186,7 +239,15 @@ def platyskalo(a: Anodos, rolos: str, keno: Any, domatia: Any, par: Mapping[str,
     akmi = LineString([(x0, y0), (x1, y1)])
     meri = kommatia(orth.intersection(domatia).difference(keno))
     konta = [g for g in meri if g.distance(akmi) <= float(par["skala_anoxi_enosis_m"])]
-    return max(konta, key=lambda g: g.area) if konta else None
+    if not konta:
+        return None
+    plat = max(konta, key=lambda g: g.area)
+    return plat if vathos_platyskalou(a, rolos, plat) >= float(par["skala_elaxisto_vathos_platyskalou_m"]) else None
+
+
+def vathos_platyskalou(a: Anodos, rolos: str, plat: Any) -> float:
+    """Το μέσο ελεύθερο βάθος (m): εμβαδόν προς πλάτος της ακμής, ώστε και μια γωνία που λείπει να το μικραίνει."""
+    return float(plat.area) / math.dist(*_akmi(a, rolos))
 
 
 def eggrafi(
@@ -194,8 +255,7 @@ def eggrafi(
     rolos: str,
     apo: str,
     pros: str,
-    keno: Any,
-    pigi: str,
+    keno: Keno,
     plat: Any | None,
     z: float,
     par: Mapping[str, Any],
@@ -207,18 +267,25 @@ def eggrafi(
     def kyrio(g: Any) -> list[list[float]]:
         return polygono(max(kommatia(g.simplify(0.002)), key=lambda q: q.area))
 
+    zitoumeno = float(par["skala_vathos_platyskalou_m"])
+    vathos = zitoumeno if plat is None else vathos_platyskalou(a, rolos, plat)
+    mikro = vathos < zitoumeno - float(par["skala_anoxi_enosis_m"])
+    # κομμάτι που η στρογγύλευση της σελίδας το κάνει γραμμή δεν είναι πολύγωνο
+    perigramma = [polygono(g) for g in kommatia(keno.q.simplify(0.002)) if g.area > _EPAFI_M2]
     return {
         "rolos": rolos,
         "apo": apo,
         "pros": pros,
         "global_id": str(a.e.GlobalId),
         "onoma": str(a.e.Name or ""),
-        "perigramma": [polygono(g) for g in kommatia(keno.simplify(0.002))],
-        "pigi_perigrammatos": pigi,
+        "perigramma": [p for p in perigramma if len(p) > 2],
+        "pigi_perigrammatos": keno.pigi,
+        **({"keno_anapodeikto": "· ".join(keno.aities)} if keno.aities else {}),
         "patimata": [{"p": kyrio(p.q), "y": round((p.z - z) * 100.0, 1)} for p in a.patimata],
         "fora": [simeio(p.q.centroid.x, p.q.centroid.y) for p in a.patimata],
         "platyskalo": [] if plat is None else kyrio(plat),
-        "vathos_platyskalou_cm": round(float(par["skala_vathos_platyskalou_m"]) * 100.0, 1),
+        "vathos_platyskalou_cm": round(zitoumeno * 100.0, 1),
+        **({"vathos_elefthero_cm": round(vathos * 100.0, 1)} if mikro else {}),
     }
 
 
@@ -243,7 +310,7 @@ def afetiria_diadromis(epipeda: Sequence[Mapping[str, Any]]) -> list[dict[str, s
         if not dikes:
             ap.append({"eidos": "", "aitia": "το επίπεδο δεν έχει εξώπορτα και η εσωτερική σκάλα δεν βρέθηκε"})
         elif not any(s["platyskalo"] for s in dikes):
-            ap.append({"eidos": "", "aitia": f"η {rolos} της σκάλας δεν ακουμπά σε δάπεδο δωματίου του επιπέδου"})
+            ap.append({"eidos": "", "aitia": f"η {rolos} της σκάλας δεν ακουμπά σε αρκετό δάπεδο δωματίου"})
         else:
             ap.append({"eidos": "σκάλα", "rolos": rolos})
     return ap

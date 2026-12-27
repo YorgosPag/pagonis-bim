@@ -50,6 +50,13 @@ def parser(sub: Any) -> argparse.ArgumentParser:
         help="ελάχιστο πλάτος (m) ανοίγματος χωρίς κούφωμα για να είναι πέρασμα (προεπιλογή: %(default)s· χωρίς πηγή)",
     )
     p.add_argument(
+        "--anoxi-toixou",
+        type=float,
+        default=PROEPILOGI.anoxi_toixou,
+        help="m κάθετα στον τοίχο: τόσο μπορεί να απέχει η γραμμή της κάτοψης από την παρειά του IFC (προεπιλογή:"
+        " %(default)s· χωρίς πηγή)",
+    )
+    p.add_argument(
         "--akalypto",
         type=float,
         default=PROEPILOGI.elax_akalypto,
@@ -97,6 +104,7 @@ def trexe(a: argparse.Namespace) -> int:
             elax_epikalypsi=a.porta_epikalypsi,
             elax_platos=a.anoigma_platos,
             elax_akalypto=a.akalypto,
+            anoxi_toixou=a.anoxi_toixou,
             oxi_diadromi=tuple(x.strip() for x in a.oxi_diadromi.split(",") if x.strip()),
         )
         ap = ektelese(ifc, dxf, fakelos, nimata=a.nimata, force=a.force, par=par)

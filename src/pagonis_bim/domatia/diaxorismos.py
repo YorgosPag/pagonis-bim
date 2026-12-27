@@ -47,6 +47,9 @@ METATOPISEIS = (0.06, 0.15, 0.3, 0.5)  # m· δοκιμαστικά σημεία
 EPANALIPSEIS = 4
 ELAX_MEROS = 2.0  # m²· ελάχιστο μέρος δωματίου όταν μια γραμμή το χωρίζει
 
+EIDI_GRAMMON = ("LINE", "LWPOLYLINE")  # όσα διαβάζει το `diavase_tmimata`
+EIDI_SXOLION = ("TEXT", "MTEXT", "DIMENSION", "LEADER", "MULTILEADER", "POINT")
+
 Tmima = tuple[tuple[float, float], tuple[float, float]]
 
 
@@ -89,6 +92,29 @@ def diavase_tmimata(arxeio: Path, stroseis: Iterable[str]) -> list[tuple[str, Tm
             continue
         ap += [(layer, (a, b)) for a, b in pairwise(sim) if a != b]
     return ap
+
+
+def _exei_strosi(e: Any, sl: set[str], eide: set[str]) -> bool:
+    """Στη στρώση το ίδιο, ή (για μπλοκ) κάτι από το περιεχόμενό του, όσο βαθιά κι αν είναι."""
+    if str(e.dxf.layer).casefold() in sl:
+        return True
+    if e.dxftype() != "INSERT" or e.dxf.name in eide:
+        return False
+    eide.add(e.dxf.name)
+    mplok = e.block()
+    return mplok is not None and any(_exei_strosi(x, sl, eide) for x in mplok)
+
+
+def den_diavastikan(arxeio: Path, stroseis: Iterable[str]) -> dict[str, int]:
+    """Είδος → πλήθος για τις οντότητες στις `stroseis` που το `diavase_tmimata` δεν διαβάζει (μπλοκ, MLINE, τόξα…).
+    Κείμενα και διαστάσεις δεν μετρούν."""
+    sl = {s.casefold() for s in stroseis}
+    ap: dict[str, int] = {}
+    for e in readfile(str(arxeio)).modelspace():
+        t = e.dxftype()
+        if t not in (*EIDI_GRAMMON, *EIDI_SXOLION) and _exei_strosi(e, sl, set()):
+            ap[t] = ap.get(t, 0) + 1
+    return dict(sorted(ap.items()))
 
 
 def _me_strosi(tmimata: Iterable[Tmima], stroseis: Sequence[str]) -> list[tuple[Tmima, str]]:

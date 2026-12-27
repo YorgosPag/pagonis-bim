@@ -31,6 +31,7 @@ ANOIGMA = "άνοιγμα"  # γέφυρα: κενό στον τοίχο χωρ�
 GRAMMI = "γραμμή διαχωρισμού"  # ανοιχτό πέρασμα από στρώση πόρτας, πάγκου ή σκάλας (`stroseis_perasmatos`)
 DXF_TOIXOS = "γραμμή χωρίς πέρασμα"  # η κάτοψη δείχνει τοίχο, υαλοστάσιο ή όριο που το IFC δεν έχει: δεν συνδέει
 STROSI_PORTAS = "A-DOOR"
+STROSI_YALOSTASIOU = "A-GLAZ-SILL"
 ANOXI_ISOPALIAS = 0.1  # μέρος του πλάτους· δύο χώροι με τόση ή μικρότερη διαφορά μοιράζονται την πόρτα
 ANOXI_STEREOU = 0.02  # m· γραμμή πάνω στην παρειά μιας ποδιάς πατά στην ποδιά
 ELAX_STEREO = 1e-4  # m²· μικρότερο κομμάτι στερεού είναι στρογγύλευση
@@ -49,6 +50,8 @@ class ParametroiPerasmaton:
     # στρώσεις της κάτοψης όπου μια γραμμή διαχωρισμού είναι ανοιχτό πέρασμα· κάθε άλλη (τοίχος, υαλοστάσιο, όριο
     # εμβαδού, άγνωστη) δεν συνδέει χώρους
     stroseis_perasmatos: tuple[str, ...] = (STROSI_PORTAS, "A-EQPM", "A-FLOR-STRS")
+    # m· πόσο έξω από την παρειά του IFC, κάθετα στον τοίχο, μπορεί να είναι η γραμμή του στην κάτοψη (σοβάς, πάχος)
+    anoxi_toixou: float = 0.10
     logos_saforous: float = 1.5  # μήκος / πάχος περιβλήματος πόρτας· κάτω από αυτό η διεύθυνση είναι ασαφής
     kleisimo: float = 0.04  # m· κλείνει χαραμάδες ανάμεσα σε κάσα και φύλλο της ίδιας πόρτας
 
@@ -61,8 +64,11 @@ class ParametroiPerasmaton:
             or self.elax_platos <= 0
             or self.logos_saforous < 1
             or self.kleisimo < 0
+            or self.anoxi_toixou < 0
         ):
-            raise ValueError("παράμετροι περασμάτων: βάθος, πλάτος και ακάλυπτο > 0, λόγος ≥ 1, κλείσιμο ≥ 0")
+            raise ValueError(
+                "παράμετροι περασμάτων: βάθος, πλάτος και ακάλυπτο > 0, λόγος ≥ 1, κλείσιμο και ανοχή τοίχου ≥ 0"
+            )
 
 
 PROEPILOGI = ParametroiPerasmaton()
@@ -187,14 +193,17 @@ def _anoigma(
 ) -> Perasma | None:
     """Η γέφυρα έχει στερεό στα δύο άκρα της, άρα μόνο κάθετα στο άνοιγμα βρίσκονται δύο χώροι: όταν είναι πιο
     κοντή από το πάχος του τοίχου, η σωστή διεύθυνση είναι η δεύτερη. Όπου η κάτοψη δείχνει τοίχο κατά μήκος του
-    ανοίγματος, λείπει τοίχος από το IFC και δεν είναι πέρασμα."""
+    ανοίγματος, έως `anoxi_toixou` έξω από τις παρειές του, λείπει τοίχος από το IFC και δεν είναι πέρασμα."""
     konta: dict[int, Domatio] = {}
     for ax in _aksones(g):
         if _eleythero(ax, g, xamila) < par.elax_platos:
             continue
         (a, ma), (b, mb) = (_plevra(ax, s, domatia, sterea, par) for s in (1.0, -1.0))
         if a is not None and b is not None and a is not b:
-            toixos = _eleythero(ax, g, toixoi_dxf) < par.elax_platos
+            c, u, L, t = ax
+            v = t / 2 + par.anoxi_toixou
+            zoni = _orthogonio(c, u, np.array([-u[1], u[0]]), -L / 2, L / 2, -v, v)
+            toixos = _eleythero(ax, zoni, toixoi_dxf) < par.elax_platos
             return Perasma(DXF_TOIXOS if toixos else ANOIGMA, (a, b))
         if (a is not None or ma) and (b is not None or mb) and (ma or mb):
             konta |= {id(d): d for d in (a, b, *ma, *mb) if d is not None}
@@ -204,10 +213,11 @@ def _anoigma(
 def _syndeei(gr: Any, ds: list[Domatio], par: ParametroiPerasmaton) -> bool:
     """Η γραμμή είναι ανοιχτό πέρασμα; Μόνο από στρώση πόρτας, ή από πάγκο / σκάλα ανάμεσα σε χώρους που μπορεί να
     είναι ενιαίοι (όχι υγρός χώρος, υπνοδωμάτιο ή κοινόχρηστος: εκεί λείπει τοίχος)."""
-    s = gr.strosi.casefold()
-    if s not in {x.casefold() for x in par.stroseis_perasmatos}:
+    if not einai_perasmatos(gr.strosi, par):
         return False
-    return s == STROSI_PORTAS.casefold() or not any(thelei_toixo(d.etiketes, d.akinito is None) for d in ds)
+    return gr.strosi.casefold() == STROSI_PORTAS.casefold() or not any(
+        thelei_toixo(d.etiketes, d.akinito is None) for d in ds
+    )
 
 
 def _mikos_grammis(geom: Any, *empodia: Any) -> float:
@@ -229,10 +239,14 @@ def _kommatia_portas(g: Any, par: ParametroiPerasmaton) -> list[Any]:
     return megala or mere
 
 
+def einai_perasmatos(strosi: str, par: ParametroiPerasmaton) -> bool:
+    """Στρώση της κάτοψης όπου μια γραμμή μπορεί να είναι ανοιχτό πέρασμα (πόρτα, πάγκος, σκάλα)· αλλιώς τοίχος."""
+    return strosi.casefold() in {x.casefold() for x in par.stroseis_perasmatos}
+
+
 def grammes_toixon(tmimata: Iterable[tuple[str, Any]], par: ParametroiPerasmaton = PROEPILOGI) -> Any:
     """Οι γραμμές τοίχου ή υαλοστασίου της κάτοψης με μικρό πάχος, από (στρώση, τμήμα) των στρώσεων διαχωρισμού."""
-    perasmatos = {x.casefold() for x in par.stroseis_perasmatos}
-    g = [LineString(t).buffer(ANOXI_STEREOU) for s, t in tmimata if s.casefold() not in perasmatos]
+    g = [LineString(t).buffer(ANOXI_STEREOU) for s, t in tmimata if not einai_perasmatos(s, par)]
     return enosi(g) if g else None
 
 

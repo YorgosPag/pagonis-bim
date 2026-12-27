@@ -26,18 +26,20 @@ from .diaxorismos import (
     STROSEIS_XORISMATOS,
     GrammiDiaxorismou,
     Tmima,
+    den_diavastikan,
     diavase_tmimata,
     diaxorise,
     xorise_dipla,
 )
 from .exodoi import eikona, pinakas_csv, pinakas_md
-from .grafi import apotyposma_nok, grapse
+from .grafi import apotyposma_nok, arnisi_an_exei_domatia, grapse
 from .onomata import onomase, syndese
-from .perasmata import PROEPILOGI, ParametroiPerasmaton, grammes_toixon
+from .perasmata import PROEPILOGI, ParametroiPerasmaton, einai_perasmatos, grammes_toixon
 from .perioxes import Domatio, akinito, antistoixise, arithmise, kleistes, ypsi
-from .prosvasi import Exetasi, simeiosi_mikron
+from .prosvasi import Exetasi, simeioseis_grammon, simeiosi_mikron
 from .prosvasi import elegxe as elegxe_prosvasi
 from .prosvasi import synopsi as synopsi_prosvasis
+from .toixoi_katopsis import IxnosToixon, ixnos_toixon
 
 ARXEIO_ANAFORAS = "domatia.json"
 ARXEIO_CSV = "domatia.csv"
@@ -77,6 +79,7 @@ class Evresi:
     portes: dict[str, list[Any]] = field(default_factory=dict)  # όροφος → περιβλήματα IfcDoor (ΠΡΟΣΒ-01)
     xamila: dict[str, Any] = field(default_factory=dict)  # όροφος → στερεά στο ύψος ποδιάς (ΠΡΟΣΒ-01)
     toixoi_dxf: dict[str, Any] = field(default_factory=dict)  # όροφος → γραμμές τοίχου της κάτοψης (ΠΡΟΣΒ-01)
+    ixnos: dict[str, IxnosToixon] = field(default_factory=dict)  # όροφος → όσες δεν έχουν αντίστοιχο στο IFC
 
 
 def vres_domatia(
@@ -139,6 +142,14 @@ def vres_domatia(
         ev.portes[o.onoma] = list(getattr(dedomena, "portes", {}).get(o.onoma, []))
         ev.xamila[o.onoma] = getattr(dedomena, "xamila", {}).get(o.onoma)
         ev.toixoi_dxf[o.onoma] = grammes_toixon([(s, t) for s, t in tm if s.casefold() in diax_s], par)
+        ev.ixnos[o.onoma] = ixnos_toixon(
+            [(s, t) for s, t in tm if s.casefold() in diax_s],
+            sterea,
+            toixoi=toixoi or [],
+            portes=ev.portes[o.onoma],
+            ktirio=enosi([pr.kelyfos, ktirio]),
+            par=par,
+        )
         syndese(
             pr.domatia,
             ev.portes[o.onoma],
@@ -218,9 +229,15 @@ def _anelegkta(ev: Evresi, dedomena: Any, kat: Iterable[int], par: ParametroiPer
 
 
 def exetase_prosvasi(
-    ev: Evresi, dedomena: Any, kat: Iterable[int], *, par: ParametroiPerasmaton = PROEPILOGI
+    ev: Evresi,
+    dedomena: Any,
+    kat: Iterable[int],
+    *,
+    adiavastes: dict[int, dict[str, int]] | None = None,
+    par: ParametroiPerasmaton = PROEPILOGI,
 ) -> tuple[Exetasi, dict[str, Any]]:
-    """Ο έλεγχος πρόσβασης όλου του κτιρίου και η σύνοψή του (ΠΡΟΣΒ-01). `kat`: οι αριθμοί ορόφων με κάτοψη DXF."""
+    """Ο έλεγχος πρόσβασης όλου του κτιρίου και η σύνοψή του (ΠΡΟΣΒ-01). `kat`: οι αριθμοί ορόφων με κάτοψη DXF·
+    `adiavastes`: αριθμός ορόφου → οντότητες στρώσης τοίχου που δεν διαβάστηκαν (`den_diavastikan`)."""
     ap = elegxe_prosvasi(
         ev.domatia,
         ev.portes,
@@ -229,9 +246,13 @@ def exetase_prosvasi(
         xamila=ev.xamila,
         sterea={o: st for o, (st, _) in ev.geometria.items()},
         toixoi_katopsis=ev.toixoi_dxf,
+        xoris_ifc={o: x.esoterikoi for o, x in ev.ixnos.items()},
         par=par,
     )
     ap.eyrimata += [simeiosi_mikron(o["orofos"], o["mikres_perioxes"]) for o in ev.ana_orofo if o["mikres_perioxes"]]
+    for on, x in ev.ixnos.items():
+        alla = (adiavastes or {}).get(_arithmos_orofou(on) or 0, {})
+        ap.eyrimata += simeioseis_grammon(on, x.ypoloipa, alla, par)
     return ap, synopsi_prosvasis(ap, _anelegkta(ev, dedomena, kat, par), par)
 
 
@@ -262,13 +283,16 @@ def ektelese(
     dxf = vres_dxf(dxf_fakelos)
     sha_prin = sha256(ifc)
     f = ifcopenshell.open(str(ifc))
+    arnisi_an_exei_domatia(f)  # πριν από τα πλέγματα, που θέλουν λεπτά
     nok_prin = apotyposma_nok(f)
     dedomena = diavase_ifc(f, nimata=nimata)
     kat = {n: [(e.keimeno, e.x, e.y) for e in diavase_etiketes(p)] for n, p in dxf.items()}
     stroseis = (*STROSEIS_DIAXORISMOU, *STROSEIS_XORISMATOS)
     tmimata = {n: diavase_tmimata(p, stroseis) for n, p in dxf.items()}
+    toixon = [s for s in STROSEIS_DIAXORISMOU if not einai_perasmatos(s, par)]
+    adiavastes = {n: den_diavastikan(p, toixon) for n, p in dxf.items()}
     ev = vres_domatia(dedomena, kat, tmimata, par=par)
-    prosvasi, synopsi = exetase_prosvasi(ev, dedomena, kat, par=par)
+    prosvasi, synopsi = exetase_prosvasi(ev, dedomena, kat, adiavastes=adiavastes, par=par)
     domatia = ev.domatia
     pigi = f"ΔΩΜ-02: {ifc.name} (sha256 {sha_prin}) + κατόψεις DXF {', '.join(p.name for p in dxf.values())}"
     grapse(f, domatia, sha_pigis=sha_prin, pigi=pigi, klimaka=dedomena.klimaka, grammes=ev.grammes)

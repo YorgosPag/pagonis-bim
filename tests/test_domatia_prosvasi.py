@@ -5,9 +5,11 @@ from __future__ import annotations
 import json
 import random
 from dataclasses import dataclass, field
+from itertools import pairwise
 from pathlib import Path
 from typing import Any
 
+import numpy as np
 import pytest
 from ezdxf.filemanagement import new as neo_dxf
 from shapely.geometry import LineString, Point, box
@@ -16,8 +18,9 @@ from pagonis_bim.cli import main
 from pagonis_bim.domatia import ARXEIO_ANAFORAS, ARXEIO_MD, ektelese, exetase_prosvasi, vres_domatia
 from pagonis_bim.domatia import perioxes as pe
 from pagonis_bim.domatia import prosvasi as pr
+from pagonis_bim.domatia import toixoi_katopsis as tk
 from pagonis_bim.domatia.anagnosi import Akinito, DedomenaIfc, Orofos, diavase_ifc
-from pagonis_bim.domatia.diaxorismos import Tmima
+from pagonis_bim.domatia.diaxorismos import Tmima, den_diavastikan
 from pagonis_bim.domatia.lekseis import EXOTERIKOS, FREATIO, KOINOXRISTOS, exei_rolo
 from pagonis_bim.domatia.onomata import PIGI_PROTASI, protasi, syndese
 from pagonis_bim.domatia.perasmata import ParametroiPerasmaton
@@ -932,3 +935,196 @@ def test_parametroi_tis_entolis_ftanoun_ston_elegxo(tmp_path: Path, capsys: pyte
         assert f"ΠΡΟΣΟΧΗ {prosoxes}" in capsys.readouterr().out
     s = json.loads((out / ARXEIO_ANAFORAS).read_text(encoding="utf-8"))["prosvasi_synopsi"]
     assert s["parametroi"]["elax_akalypto"] == 7.5 and s["parametroi"]["oxi_diadromi"] == []
+
+
+# ------------------------------------------------------------------ 11. κάθε γραμμή τοίχου αφήνει ίχνος
+
+
+def _me_keno() -> tuple[DedomenaIfc, dict[int, Any]]:
+    """Κενό 1 μ. χωρίς πόρτα στον τοίχο ανάμεσα σε υπνοδωμάτιο και λουτρό (x 9,0 … 9,2)."""
+    ded, kat = _dedomena((9.0,))
+    ded.toixoi["01"] += [box(9.0, 0.2, 9.2, 1.5), box(9.0, 2.5, 9.2, 3.8)]
+    ded.sterea["01"] = enosi([ded.sterea["01"], *ded.toixoi["01"]])
+    return ded, kat
+
+
+def _toixos(x0: float, x1: float, y0: float, y1: float, kleisto: bool = False) -> list[tuple[str, Tmima]]:
+    """Οι δύο παρειές ενός τοίχου της κάτοψης, ή όλο το περίγραμμά του."""
+    tm: list[Tmima] = [((x0, y0), (x0, y1)), ((x1, y0), (x1, y1))]
+    if kleisto:
+        tm += [((x0, y0), (x1, y0)), ((x0, y1), (x1, y1))]
+    return [("A-WALL", t) for t in tm]
+
+
+def _xoris_elegxo(ap: pr.Exetasi) -> list[str]:
+    return [e.aitia for e in ap.eyrimata if e.vathmos == pr.XORIS_ELEGXO]
+
+
+@pytest.mark.parametrize("exo", [0.0, 0.02, 0.025, 0.05, 0.10])
+@pytest.mark.parametrize("kleisto", [False, True])
+def test_keno_me_paxytero_toixo_stin_katopsi_den_einai_perasma(exo: float, kleisto: bool) -> None:
+    """Ο τοίχος της κάτοψης είναι παχύτερος κατά `exo` ανά παρειά: το κενό του IFC δεν γίνεται πέρασμα."""
+    ap, _, titlos = _anafora(*_me_keno(), _toixos(9.0 - exo, 9.2 + exo, 0.2, 3.8, kleisto))
+    assert not any("άνοιγμα χωρίς πόρτα" in e.aitia for e in ap.eyrimata)
+    assert [k.katastasi for k in ap.katastaseis if k.domatio.onoma == "ΛΟΥΤΡΟ"] == [pr.DEN_FTANETAI]
+    assert len(_xoris_elegxo(ap)) == 1 and "Όλα φτάνονται" not in titlos
+
+
+def test_anoxi_toixou_einai_parametros() -> None:
+    tm = _toixos(8.95, 9.25, 0.2, 3.8)
+    ap, _, titlos = _anafora(*_me_keno(), tm, anoxi_toixou=0.0)
+    # έξω από την ανοχή δεν αναιρεί το άνοιγμα, αλλά ο τοίχος που λείπει γράφεται ούτως ή άλλως
+    assert any("άνοιγμα χωρίς πόρτα" in e.aitia for e in ap.eyrimata)
+    assert _xoris_elegxo(ap) and "Όλα φτάνονται" not in titlos
+    with pytest.raises(ValueError, match="ανοχή"):
+        ParametroiPerasmaton(anoxi_toixou=-0.1)
+
+
+@pytest.mark.parametrize("kleisto", [False, True])
+@pytest.mark.parametrize(
+    ("kato", "pano"), [(0.05, 0.05), (0.0, 0.05), (0.05, 0.0), (0.035, 0.035), (0.1, 0.1), (0.6, 0.6)]
+)
+def test_toixos_me_konta_akra_grafetai(kato: float, pano: float, kleisto: bool) -> None:
+    """Τοίχος που λείπει από το IFC και οι γραμμές του σταματούν πριν από τον κάθετο τοίχο: δεν κλείνουν χώρο."""
+    ded, kat = _dedomena((9.0,))
+    kat[1] = [("ΣΑΛΟΝΙ" if k == "ΥΠΝΟΔΩΜΑΤΙΟ" else "ΓΡΑΦΕΙΟ" if k == "ΛΟΥΤΡΟ" else k, x, y) for k, x, y in kat[1]]
+    assert "Όλα φτάνονται" in _anafora(ded, kat)[2]  # χωρίς γραμμή, δύο ετικέτες που δεν θέλουν τοίχο
+    ap, _, titlos = _anafora(ded, kat, _toixos(9.0, 9.2, 0.2 + kato, 3.8 - pano, kleisto))
+    assert "Όλα φτάνονται" not in titlos
+    assert any("χωρίς τοίχο στο IFC" in x and "ύψος της τομής" in x for x in _xoris_elegxo(ap))
+
+
+def _ena_domatio(platos: float = 8.0) -> tuple[DedomenaIfc, dict[int, Any]]:
+    """Κλιμακοστάσιο και ένας χώρος `platos` × 8 με πόρτα· ό,τι γραμμές τοίχου κι αν έχει μέσα, λείπουν από το IFC."""
+    x1 = 3.2 + platos
+    toixoi = [box(0, 0, x1 + 0.2, 0.2), box(0, 8.0, x1 + 0.2, 8.2), box(0, 0, 0.2, 8.2), box(x1, 0, x1 + 0.2, 8.2)]
+    toixoi += [box(3.0, 0.2, 3.2, 1.5), box(3.0, 2.4, 3.2, 8.0)]
+    portes = [box(3.05, 1.5, 3.15, 2.4)]
+    akinita = [Akinito("Α1", None, "01", box(3.1, 0, x1 + 0.2, 8.2))]
+    sterea = {"01": enosi([*toixoi, *portes])}
+    ded = DedomenaIfc(1.0, [Orofos("01", 3.0)], sterea, akinita, [], [], {"01": toixoi}, {"01": portes})
+    return ded, {1: [("ΚΛΙΜΑΚΟΣΤΑΣΙΟ", 1.5, 2.0), ("ΣΑΛΟΝΙ", 5.0, 2.0)]}
+
+
+def test_kamia_grammi_toixou_mesa_se_xoro_den_xanetai() -> None:
+    """Η ίδια αιτία με άλλες μορφές: όποιος κι αν είναι ο λόγος που η γραμμή δεν έκλεισε χώρο, γράφεται."""
+    ded, kat = _ena_domatio()
+    assert "Όλα φτάνονται" in _anafora(ded, kat)[2]
+    kampyli = [(7 + 2 * np.cos(a), 4 + 2 * np.sin(a)) for a in np.linspace(0, 3, 40)]
+    morfes: dict[str, list[Tmima]] = {
+        "ελεύθερη": [((6.0, 3.0), (8.0, 3.0))],
+        "λοξή": [((5.0, 3.0), (7.0, 5.0))],
+        "πιο μακριά από 6 μ.": [((7.0, 0.2), (7.0, 8.0))],
+        "αγκυρωμένη στη μία άκρη": [((7.0, 0.2), (7.0, 3.0))],
+        "μόλις πάνω από το ελάχιστο πέρασμα": [((6.0, 3.0), (6.6, 3.0))],
+        "σπασμένη σε μικρά κομμάτια": [((6 + 0.2 * i, 3.0), (6.15 + 0.2 * i, 3.0)) for i in range(10)],
+        "καμπύλη": list(pairwise([(float(x), float(y)) for x, y in kampyli])),
+        "ανάποδη": [((8.0, 3.0), (6.0, 3.0))],
+    }
+    for morfi, tm in morfes.items():
+        for strosi in ("A-WALL", "a-wall-intr", "A-GLAZ-SILL"):
+            ap, _, titlos = _anafora(ded, kat, [(strosi, t) for t in tm])
+            assert len(_xoris_elegxo(ap)) == 1, (morfi, strosi)
+            assert "Όλα φτάνονται" not in titlos, (morfi, strosi)
+        # στρώση πόρτας ή πάγκου: όχι τοίχος
+        assert "Όλα φτάνονται" in _anafora(ded, kat, [("A-DOOR", t) for t in tm])[2], morfi
+
+
+def test_grammi_toixou_pou_exei_stereo_den_grafetai() -> None:
+    """Οι τοίχοι που υπάρχουν στο IFC, έως 10 εκ. παχύτεροι στην κάτοψη, δεν δίνουν κανένα εύρημα."""
+    ded, kat = _dedomena()
+    for exo in (0.0, 0.05, 0.10):
+        tm: list[tuple[str, Tmima]] = []
+        for x in (3.0, 5.0, 9.0):
+            tm += _toixos(x - exo, x + 0.2 + exo, 0.2, 1.5, True) + _toixos(x - exo, x + 0.2 + exo, 2.4, 3.8, True)
+        ap, _, titlos = _anafora(ded, kat, tm, oxi_diadromi=())
+        # οι στενές λωρίδες ανάμεσα στις παρειές μετριούνται μόνο ως κλειστές περιοχές κάτω από 1 τ.μ.
+        assert not [e for e in ap.eyrimata if "κλειστές περιοχές" not in e.aitia], exo
+        assert "Όλα φτάνονται:" in titlos, exo
+
+
+def test_porta_tou_ifc_pano_se_toixo_tis_katopsis_grafetai() -> None:
+    """Η κάτοψη δείχνει συνεχή τοίχο εκεί που το μοντέλο έχει πόρτα. Υαλοστάσιο πάνω σε πόρτα είναι κανονικό."""
+    paries = _toixos(9.05, 9.15, 0.2, 3.8)
+    ap, _, titlos = _anafora(*_dedomena(), paries)
+    assert _xoris_elegxo(ap) and "Όλα φτάνονται" not in titlos
+    assert "Όλα φτάνονται" in _anafora(*_dedomena(), [("A-GLAZ-SILL", t) for _, t in paries])[2]
+
+
+def test_mikres_kai_eksoterikes_grammes_metriountai() -> None:
+    """Κοντή γραμμή, γραμμή στον εξωτερικό τοίχο και γραμμή έξω από το κτίριο: ΣΗΜΕΙΩΣΗ με πλήθη, όχι σιωπή."""
+    tm: list[tuple[str, Tmima]] = [("A-WALL", ((6.0, 3.0), (6.3, 3.0))), ("A-WALL", ((20.0, 0.0), (25.0, 0.0)))]
+    ap, _, titlos = _anafora(*_ena_domatio(), tm)
+    assert [e.vathmos for e in ap.eyrimata] == [pr.SIMEIOSI] and "Όλα φτάνονται" in titlos
+    assert "1 στον εξωτερικό τοίχο ή έξω από το κτίριο, 1 κάτω από 0.60 m" in ap.eyrimata[0].aitia
+
+
+def test_tipota_den_leipei_apo_to_ixnos() -> None:
+    """Τυχαίες γραμμές: το μήκος που δεν καλύπτεται από στερεό φτάνει ολόκληρο στα ευρήματα ή στα πλήθη."""
+    r = random.Random(5410)
+    ded, _ = _ena_domatio()
+    st = ded.sterea["01"]
+    for _ in range(200):
+        a, b = ((r.uniform(3.5, 11), r.uniform(0.5, 7.7)) for _ in range(2))
+        ap = tk.ixnos_toixon([("A-WALL", (a, b))], st, ktirio=box(0, 0, 11.4, 8.2))
+        akalypto = LineString([a, b]).difference(st.buffer(0.2)).length
+        if akalypto >= 0.6:
+            assert len(ap.esoterikoi) == 1 and ap.esoterikoi[0].geom.length >= akalypto - 1e-6
+        else:
+            assert ap.esoterikoi or ap.ypoloipa.mikres == 1 or LineString([a, b]).distance(st) < 0.13
+
+
+# ------------------------------------------------------------------ 12. μηνύματα, «ΧΟΛ», άρνηση, αδιάβαστες οντότητες
+
+
+def test_diples_etiketes_onomazontai_me_ti_na_kaneis() -> None:
+    ds = _diamerisma()
+    ds[0].arithmos, ds[0].etiketes = "01-Κ-01", ["ΚΛΙΜΑΚΟΣΤΑΣΙΟ", "ΔΙΑΔΡΟΜΟΣ"]
+    ev = _ev(ds, {"01": [_porta(3.1), _porta(5.1), _porta(9.1)]})
+    assert [(e.akinito, e.vathmos) for e in ev] == [("Α1", pr.XORIS_ELEGXO), ("", pr.XORIS_ELEGXO)]
+    for e in ev:  # και στο εύρημα του διαμερίσματος και στου ίδιου του χώρου
+        assert "01-Κ-01 με ετικέτες «ΚΛΙΜΑΚΟΣΤΑΣΙΟ», «ΔΙΑΔΡΟΜΟΣ»" in e.aitia and "κράτα μία" in e.aitia
+
+
+def test_xol_me_omikron() -> None:
+    ds = [_d(0, 3, "ΚΛΙΜΑΚΟΣΤΑΣΙΟ", None), _d(3.2, 5, "Χολ"), _d(5.2, 9, "ΣΑΛΟΝΙ"), _d(9.2, 12, "ΥΠΝΟΔΩΜΑΤΙΟ")]
+    portes = {"01": [_porta(3.1), _porta(5.1), _porta(9.1)]}
+    assert [(e.onoma, e.vathmos) for e in _ev(ds, portes)] == [("ΥΠΝΟΔΩΜΑΤΙΟ", pr.PROSOXI)]
+    ds[1].etiketes = ["ΣΧΟΛΙΚΑ"]  # όχι μέρος λέξης
+    assert _ev(ds, portes) == []
+    assert exei_rolo("ΧΟΛ ΟΡΟΦΟΥ", KOINOXRISTOS) and not exei_rolo("ΧΟΛΗ", KOINOXRISTOS)
+
+
+def test_ifc_me_domatia_den_ksekina(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    ifc, dxf = _ifc_dxf(tmp_path, [(3.05, 1.5, 3.15, 2.4)], [], False, False)
+    ap = ektelese(ifc, dxf, tmp_path / "out", nimata=1)
+
+    def oxi(*_: Any, **__: Any) -> None:
+        raise AssertionError("διαβάστηκε το μοντέλο πριν από την άρνηση")
+
+    monkeypatch.setattr("pagonis_bim.domatia.diavase_ifc", oxi)
+    monkeypatch.setattr("pagonis_bim.domatia.apotyposma_nok", oxi)
+    with pytest.raises(ValueError, match="έχει ήδη δωμάτια"):
+        ektelese(ap.arxeia[0], dxf, tmp_path / "out2", nimata=1)
+
+
+def test_ontotites_toixou_pou_den_diavazontai_grafontai(tmp_path: Path) -> None:
+    ifc, dxf = _ifc_dxf(tmp_path, [(x + 0.05, 1.5, x + 0.15, 2.4) for x in (3.0, 5.0, 9.0)], [], False, False)
+    d = neo_dxf("R2018")
+    for onoma, strosi in (("TOIXOS", "A-WALL"), ("EPIPLO", "A-EQPM")):
+        d.blocks.new(onoma).add_line((0, 0), (1, 0), dxfattribs={"layer": strosi})
+    d.blocks.new("EXO").add_blockref("TOIXOS", (0, 0), dxfattribs={"layer": "0"})
+    ms = d.modelspace()
+    for k, x in (("ΚΛΙΜΑΚΟΣΤΑΣΙΟ", 1.5), ("ΔΙΑΔΡΟΜΟΣ", 4.0), ("ΥΠΝΟΔΩΜΑΤΙΟ", 7.0), ("ΛΟΥΤΡΟ", 10.0)):
+        ms.add_text(k, dxfattribs={"layer": "A-AREA-IDEN", "insert": (x, 2)})
+    ms.add_text("σχόλιο", dxfattribs={"layer": "A-WALL"})
+    ms.add_line((3.0, 0.2), (3.0, 1.5), dxfattribs={"layer": "A-WALL"})
+    for onoma in ("TOIXOS", "EXO", "EPIPLO"):  # το δεύτερο έχει τον τοίχο δύο επίπεδα μέσα
+        ms.add_blockref(onoma, (6, 2), dxfattribs={"layer": "0"})
+    ms.add_mline([(6, 1), (8, 1)], dxfattribs={"layer": "A-WALL"})
+    ms.add_arc((7, 2), 1, 0, 90, dxfattribs={"layer": "A-WALL-INTR"})
+    d.saveas(dxf / "A-FP01_m.dxf")
+    assert den_diavastikan(dxf / "A-FP01_m.dxf", ("A-WALL",)) == {"INSERT": 2, "MLINE": 1}
+    ap = ektelese(ifc, dxf, tmp_path / "out", nimata=1)
+    aities = [e["aitia"] for e in ap.anafora["prosvasi"] if e["vathmos"] == pr.SIMEIOSI]
+    assert len(aities) == 1 and "ARC 1, INSERT 2, MLINE 1" in aities[0]

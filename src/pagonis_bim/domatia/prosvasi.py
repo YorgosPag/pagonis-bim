@@ -14,7 +14,8 @@
 - εξαιρείται, **μόνο με ετικέτα σχεδίου** που ανήκει ολόκληρη στον ρόλο (`lekseis.exei_rolo`): φρεάτιο, κοινόχρηστος,
   εξώστης εκτός ακινήτου.
 
-Γραμμή τοίχου της κάτοψης που λείπει από το IFC δεν είναι πέρασμα: γράφεται ΔΕΝ ΕΛΕΓΧΘΗΚΕ και κόβει τον τίτλο.
+Γραμμή τοίχου της κάτοψης που λείπει από το IFC δεν είναι πέρασμα: γράφεται ΔΕΝ ΕΛΕΓΧΘΗΚΕ και κόβει τον τίτλο, είτε
+έκλεισε χώρο είτε όχι (`toixoi_katopsis`).
 
 Ευρήματα που δεν αλλάζουν την κατάσταση: η μόνη διαδρομή περνά μέσα από άλλο δωμάτιο (ΠΡΟΣΟΧΗ),
 υπνοδωμάτιο με πόρτα κατευθείαν στο σαλόνι ενώ υπάρχει διάδρομος (ΠΡΟΣΟΧΗ),
@@ -32,13 +33,14 @@ from .katigoria import einai_exoterikos
 from .lekseis import EXOTERIKOS, FREATIO, KOINOXRISTOS, YGRA, YPNOS, Rolos, exei, exei_rolo, thelei_toixo
 from .perasmata import DXF_TOIXOS, GRAMMI, PORTA, PROEPILOGI, ParametroiPerasmaton, perasmata
 from .perioxes import ELAX_DOMATIO, Domatio
+from .toixoi_katopsis import ToixosXorisIfc, Ypoloipa
 
 SYGKROUSI = "ΣΥΓΚΡΟΥΣΗ"
 PROSOXI = "ΠΡΟΣΟΧΗ"
 XORIS_ELEGXO = "ΔΕΝ ΕΛΕΓΧΘΗΚΕ"
 SIMEIOSI = "ΣΗΜΕΙΩΣΗ"
 SALONI = ("ΣΑΛΟΝΙ", "ΚΑΘΙΣΤΙΚΟ")
-DIADROMOS = ("ΔΙΑΔΡΟΜ", "ΧΩΛ", "HALL")
+DIADROMOS = ("ΔΙΑΔΡΟΜ", "ΧΩΛ", "ΧΟΛ$", "HALL")
 KOUZINA = ("ΚΟΥΖΙΝΑ",)
 LOUTRO = ("ΛΟΥΤΡΟ", "ΜΠΑΝΙΟ", "ΝΤΟΥΣ")  # όχι σκέτο WC
 SKALA = ("ΚΛΙΜΑΚ", "ΣΚΑΛ")
@@ -96,6 +98,13 @@ def _synenomenos(d: Domatio) -> bool:
     )
 
 
+def _kratise_mia(d: Domatio) -> str:
+    """Ο χώρος με τις ετικέτες του και τι κάνει ο μελετητής αν δεν λείπει τοίχος."""
+    etiketes = ", ".join(f"«{e}»" for e in d.etiketes)
+    ti = "μάλλον λείπει τοίχος· αν είναι ένας χώρος, κράτα μία ετικέτα στην κάτοψη"
+    return f"{d.arithmos} με ετικέτες {etiketes}: {ti}"
+
+
 def _mikto_exo(d: Domatio) -> bool:
     """Η ετικέτα αναφέρει και εξώστη και κάτι άλλο: ο χώρος ελέγχεται, αλλά διαδρομή από μέσα του είναι αμφίβολη."""
     return einai_exoterikos(d.onoma) and not _rolos(d, EXOTERIKOS)
@@ -146,12 +155,14 @@ def elegxe(
     xamila: dict[str, Any] | None = None,
     sterea: dict[str, Any] | None = None,
     toixoi_katopsis: dict[str, Any] | None = None,
+    xoris_ifc: dict[str, list[ToixosXorisIfc]] | None = None,
     par: ParametroiPerasmaton = PROEPILOGI,
 ) -> Exetasi:
     """Κατάσταση κάθε χώρου και ευρήματα πρόσβασης. `portes`: όροφος → περιβλήματα κάτοψης `IfcDoor`· `grammes`: γραμμές
     διαχωρισμού (`.orofos`, `.domatia`, `.geom`)· `anoigmata`: όροφος → γέφυρες των κενών χωρίς κούφωμα·
     `xamila`: όροφος → στερεά κοντά στο δάπεδο (ποδιές)· `sterea`: όροφος → στερεά στην τομή·
-    `toixoi_katopsis`: όροφος → γραμμές τοίχου της κάτοψης DXF."""
+    `toixoi_katopsis`: όροφος → γραμμές τοίχου της κάτοψης DXF· `xoris_ifc`: όροφος → όσες από αυτές δεν έχουν
+    αντίστοιχο στο IFC (`ixnos_toixon`)."""
     kata_id = {id(d): d for d in domatia}
     seira = {id(d): n for n, d in enumerate(domatia)}
     akmes: dict[int, set[int]] = {i: set() for i in kata_id}
@@ -241,9 +252,7 @@ def elegxe(
                 return Katastasi(d, ANELEGKTOS, "το ακίνητο δεν έχει κανέναν χώρο εκτός από φρεάτια")
             return Katastasi(d, EXAIREITAI, aitia)
         if _synenomenos(d) and (d.akinito is None or i in ftanei):
-            return Katastasi(
-                d, ANELEGKTOS, "ένας χώρος στο μοντέλο με δύο ή περισσότερες ετικέτες· μάλλον λείπει τοίχος"
-            )
+            return Katastasi(d, ANELEGKTOS, f"ένας χώρος στο μοντέλο, {_kratise_mia(d)}")
         if d.akinito is None:
             return Katastasi(d, ANELEGKTOS, "χώρος εκτός ακινήτου· δεν ελέγχθηκε η πρόσβαση")
         if i in ftanei:
@@ -273,11 +282,13 @@ def elegxe(
                     d, DEN_FTANETAI, "πόρτα μόνο προς τα έξω, εξώστη ή άλλο ακίνητο· καμία πρόσβαση από μέσα"
                 )
         if i in isos:
+            diples = {j: kata_id[j] for x in ds for j in (id(x), *akmes[id(x)]) if _synenomenos(kata_id[j])}
+            poioi = "".join(f"· {_kratise_mia(diples[j])}" for j in sorted(diples, key=seira.__getitem__))
             return Katastasi(
                 d,
                 ANELEGKTOS,
                 "φτάνεται μόνο μέσα από χώρο χωρίς ετικέτα εκτός ακινήτου, με μικτή ετικέτα εξώστη ή με ετικέτες που"
-                " θέλουν τοίχο ανάμεσα· να επιβεβαιωθεί",
+                f" θέλουν τοίχο ανάμεσα· να επιβεβαιωθεί{poioi}",
                 True,
             )
         if ftanomena([i]).keys() & asafi:
@@ -317,7 +328,48 @@ def elegxe(
         return " → ".join(reversed(diadromi))
 
     diadromes = {id(d): x for d in domatia for x in [mesa_apo(d)] if x is not None}
-    return Exetasi(katastaseis, _eyrimata(katastaseis, ektos_grammis, simeioseis, toixoi_dxf, diadromes))
+    eyrimata = _eyrimata(katastaseis, ektos_grammis, simeioseis, toixoi_dxf, diadromes)
+    grammena = {frozenset(z) for z in toixoi_dxf}
+    for orofos, toixoi in (xoris_ifc or {}).items():
+        orofou = [d for d in domatia if d.orofos == orofos]
+        eyrimata += _toixoi_xoris_ifc(orofos, toixoi, orofou, grammena, par)
+    return Exetasi(katastaseis, eyrimata)
+
+
+def _toixoi_xoris_ifc(
+    orofos: str,
+    toixoi: Iterable[ToixosXorisIfc],
+    orofou: list[Domatio],
+    grammena: set[frozenset[int]],
+    par: ParametroiPerasmaton,
+) -> list[EyrimaProsvasis]:
+    """Γραμμές τοίχου χωρίς στερεό στο IFC: ένα εύρημα για όσες (π.χ. οι δύο παρειές) έχουν δίπλα τους τους ίδιους
+    χώρους, στον χώρο όπου πέφτουν. Ζευγάρι χώρων που είναι ήδη γραμμένο (`grammena`) δεν ξαναγράφεται."""
+    omades: dict[frozenset[int], list[ToixosXorisIfc]] = {}
+    konta = par.vathos + par.anoxi_toixou  # η μακρινή παρειά ενός τοίχου που στην κάτοψη είναι παχύτερος
+    for t in toixoi:
+        omades.setdefault(frozenset(id(d) for d in orofou if d.poly.distance(t.geom) < konta), []).append(t)
+    ap = []
+    for ids, ts in omades.items():
+        if len(ids) == 2 and ids in grammena:
+            continue
+        mesa = {id(d): sum(d.poly.intersection(t.geom).length for t in ts) for d in orofou if id(d) in ids}
+        dipla = sorted((d for d in orofou if id(d) in ids), key=lambda d: (-round(mesa[id(d)], 3), d.akinito is None))
+        kentra = [(t.mikos, t.geom.centroid) for t in ts]
+        pou = ", ".join(f"{m:.2f} m στο ({c.x:.2f}, {c.y:.2f})" for m, c in kentra)
+        stroseis = ", ".join(dict.fromkeys(f"«{t.strosi}»" for t in ts if t.strosi))
+        allou = f"· δίπλα και: {', '.join(f'«{d.onoma}»' for d in dipla[1:])}" if dipla[1:] else ""
+        aitia = (
+            f"γραμμή τοίχου {stroseis} της κάτοψης χωρίς τοίχο στο IFC (στο ύψος της τομής): {pou}{allou}·"
+            " δεν ελέγχθηκε τι χωρίζει"
+        )
+        d = dipla[0] if dipla else None
+        ap.append(
+            EyrimaProsvasis(orofos, "", "", "", XORIS_ELEGXO, aitia)
+            if d is None
+            else EyrimaProsvasis(orofos, d.akinito or "", d.arithmos, d.onoma, XORIS_ELEGXO, aitia)
+        )
+    return ap
 
 
 def _eyrimata(
@@ -373,6 +425,22 @@ def simeiosi_mikron(orofos: str, plithos: int) -> EyrimaProsvasis:
     ti = "κλειστή περιοχή" if plithos == 1 else "κλειστές περιοχές"
     aitia = f"{plithos} {ti} κάτω από {ELAX_DOMATIO:.1f} m² (φρεάτιο, κενό ή πολύ μικρός χώρος)· δεν ελέγχθηκαν"
     return EyrimaProsvasis(orofos, "", "", "", SIMEIOSI, aitia)
+
+
+def simeioseis_grammon(
+    orofos: str, y: Ypoloipa, adiavastes: dict[str, int], par: ParametroiPerasmaton = PROEPILOGI
+) -> list[EyrimaProsvasis]:
+    """Γραμμές τοίχου της κάτοψης που δεν μπήκαν στον έλεγχο, και οντότητες που δεν διαβάστηκαν καθόλου."""
+    ap = []
+    if y.ektos or y.mikres:
+        ap.append(
+            f"γραμμές τοίχου της κάτοψης χωρίς αντίστοιχο στο IFC που δεν ελέγχθηκαν: {y.ektos} στον εξωτερικό τοίχο ή"
+            f" έξω από το κτίριο, {y.mikres} κάτω από {par.elax_platos:.2f} m"
+        )
+    if adiavastes:
+        eidi = ", ".join(f"{k} {n}" for k, n in adiavastes.items())
+        ap.append(f"οντότητες στρώσης τοίχου στην κάτοψη που δεν διαβάζονται: {eidi}· δεν ελέγχθηκαν")
+    return [EyrimaProsvasis(orofos, "", "", "", SIMEIOSI, x) for x in ap]
 
 
 def synopsi(exetasi: Exetasi, anelegkta: list[str], par: ParametroiPerasmaton = PROEPILOGI) -> dict[str, Any]:

@@ -107,7 +107,7 @@ def opsi(d: Drawing, e: Any) -> Opsi:
     pachos = e.dxf.get("lineweight", -1)
     onoma = e.dxf.get("linetype", "BYLAYER")
     onoma = lay.dxf.get("linetype", "Continuous") if onoma.upper() == "BYLAYER" else onoma
-    motivo = [t.value for t in d.linetypes.get(onoma).pattern_tags.tags if t.code == 49]  # type: ignore[attr-defined]
+    motivo = [t.value for t in d.linetypes.get(onoma).pattern_tags.tags if t.code == 49]
     k = float(e.dxf.get("ltscale", 1.0)) * float(d.header.get("$LTSCALE", 1.0))
     pavles = tuple(round(abs(v) * k, 3) for v in motivo)
     return xroma(d, e), int(pachos if pachos >= 0 else lay.dxf.get("lineweight", 25)), pavles

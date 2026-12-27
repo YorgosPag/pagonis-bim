@@ -188,7 +188,8 @@ def _sygkrine(Z: list[_Zitoumeno], D: list[tuple[tuple[Any, ...], BaseGeometry, 
         ana_layer[k[:2]].append(g)
     dendra = {k: STRtree(G) for k, G in dwg.items()}
     dendra_l = {k: STRtree(G) for k, G in ana_layer.items()}
-    leipoun, alli_opsi = [], []
+    leipoun: list[str] = []
+    alli_opsi: list[str] = []
     for z in Z:
         g = z.sigoura
         if g.is_empty:
@@ -206,9 +207,9 @@ def _sygkrine(Z: list[_Zitoumeno], D: list[tuple[tuple[Any, ...], BaseGeometry, 
     dendra_f = {k: STRtree(G) for k, G in fyllo.items()}
     perissevoun = []
     for k, g, onoma in D:
-        for z in kleidia:
-            if tairiazei(z, k):
-                g = _xoris(g, dendra_f[z], fyllo[z], ANOXI)
+        for kz in kleidia:
+            if tairiazei(kz, k):
+                g = _xoris(g, dendra_f[kz], fyllo[kz], ANOXI)
         if menei(g):
             perissevoun.append(onoma)
     for minyma, L in (
@@ -277,7 +278,8 @@ def _tou_motivou(h: Any) -> tuple[Any, ...]:
 
 def _motiva(j: dict[str, Any], d: Drawing, thesi: Thesi, orata: _Orata) -> Iterator[str]:
     """Κάθε διαγράμμιση του φύλλου γεμίζει όλο το υλικό της, με το δικό της βήμα, γωνία και παύλες, και καμία άλλη."""
-    Z, prota = [], {}
+    Z: list[_Zitoumeno] = []
+    prota: dict[int, int] = {}
     for i, q in enumerate(j["stoixeia"]):
         if q["s"] is not None:
             prota.setdefault(q["s"], i)
@@ -376,8 +378,8 @@ def _keimena(j: dict[str, Any], d: Drawing, thesi: Thesi, orata: _Orata) -> Iter
     """Κάθε σειρά του φύλλου στη θέση, στη στροφή και στο μέγεθός της. Και καμία άλλη."""
     R, tis_diastasis = _seires(d)
     ana: dict[str, list[Seira]] = defaultdict(list)
-    for s in R:
-        ana[s.t].append(s)
+    for x in R:
+        ana[x.t].append(x)
     brethikan: set[int] = set()
 
     def vres(L: Iterable[Seira], p: Simeio, h: float, rot: float, anoxi: float) -> Seira | None:
@@ -387,7 +389,9 @@ def _keimena(j: dict[str, Any], d: Drawing, thesi: Thesi, orata: _Orata) -> Iter
     zeygi, xamenes = _diastaseis_dwg(j, d, thesi)
     if xamenes:
         yield f"διάσταση του φύλλου λείπει ή είναι αλλού: {len(xamenes)}, π.χ. {'; '.join(xamenes[:3])}"
-    leipoun, alla = [], []
+    leipoun: list[str] = []
+    alla: list[str] = []
+    s: Seira | None
     for i, q in enumerate(j["stoixeia"]):
         t = kathara(q["t"]) if q["e"] == "text" else ""
         m = j["simasies"][q["s"]] if q["s"] is not None else None
@@ -511,7 +515,9 @@ def _deixnei(e: Any, p: Simeio) -> bool:
 
 
 def _grammes_odigou(e: Any) -> list[str]:
-    return [kathara(t) for t in plain_mtext(e.context.mtext.default_content).split("\n")] if e.context.mtext else []
+    return (
+        [kathara(t) for t in str(plain_mtext(e.context.mtext.default_content)).split("\n")] if e.context.mtext else []
+    )
 
 
 # ---- blocks ----------------------------------------------------------------------------------------------------------

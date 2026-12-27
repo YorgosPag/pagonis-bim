@@ -102,7 +102,7 @@ def _diastaseis(j: dict[str, Any], d: Drawing) -> Iterator[str]:
         if fainetai != t:
             yield f"διάσταση: μετρά {simeia:.3f}, στην οθόνη δείχνει «{fainetai}»"
         # και οι σειρές κάτω από τον αριθμό: ό,τι γράφει το πεδίο της, αυτό και στην οθόνη
-        kato = kathara(plain_mtext(str(e.dxf.get("text", "")).partition("\\X")[2]))
+        kato = kathara(str(plain_mtext(str(e.dxf.get("text", "")).partition("\\X")[2])))
         if kato != " ".join(q for q in K[1:] if q):
             yield f"διάσταση «{t}»: κάτω από τον αριθμό γράφει «{kato}», στην οθόνη δείχνει «{' '.join(K[1:])}»"
     fylla = Counter(arithmoi(m) for m in fyllo)

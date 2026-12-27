@@ -58,6 +58,39 @@ def _r(v: float) -> float:
     return round(v, 1)
 
 
+def _gyro_apo_anoigma(line: Sequence[float], mhkos: float, katheta: float) -> Polygon:
+    """Ορθογώνιο γύρω από τη γραμμή ανοίγματος: ``mhkos`` πιο πέρα στις άκρες της, ``katheta`` από κάθε πλευρά."""
+    (ax, ay), (bx, by) = line[:2], line[2:]
+    m = math.dist((ax, ay), (bx, by)) or 1.0
+    ux, uy = (bx - ax) / m * mhkos, (by - ay) / m * mhkos
+    return LineString([(ax - ux, ay - uy), (bx + ux, by + uy)]).buffer(katheta, cap_style="flat")
+
+
+def piso_apo_fyllo(a: Mapping[str, Any], anoigmata: Iterable[Mapping[str, Any]], vathos: float) -> list[Polygon]:
+    """Ο τοίχος που κρύβουν ανοιχτά τα υπόλοιπα φύλλα της πόρτας ``a``: από τον μεντεσέ προς τα έξω, όσο το φύλλο.
+
+    Δίφυλλη πόρτα γράφεται ως πρώτο φύλλο με ``line`` και δεύτερο χωρίς, με το ίδιο ``global_id``.
+    """
+    ap = []
+    for b in anoigmata:
+        if b is a or b.get("line") or not b.get("global_id") or b.get("global_id") != a.get("global_id"):
+            continue
+        h, c, o = (b.get(k) for k in ("h", "c", "o"))
+        if not (h and c and o) or not math.dist(h, c) or not math.dist(h, o):
+            continue
+        ux, uy = h[0] - c[0], h[1] - c[1]
+        nx, ny = ((o[i] - h[i]) / math.dist(h, o) * vathos for i in (0, 1))
+        ap.append(
+            Polygon(
+                [
+                    (h[0] - nx / 5 + ux * s + nx * d, h[1] - ny / 5 + uy * s + ny * d)
+                    for s, d in ((0, 0), (1, 0), (1, 1), (0, 1))
+                ]
+            )
+        )
+    return ap
+
+
 def _gwnia(n: Simeio) -> float:
     return round(math.degrees(math.atan2(n[1], n[0])) % 360.0, 1)
 
@@ -234,7 +267,7 @@ class Ilektrologos:
                     if alla:
                         stoxos = alla[0]
                 rs, qs = stoxos
-                thesi = self._thesi_diakopti(qs, g, apo_kasa, kouti, a)
+                thesi = self._thesi_diakopti(qs, g, apo_kasa, kouti + piso_apo_fyllo(a, anoigmata, self.cm(15.0)), a)
                 if thesi is None:
                     self._prosoxh(str(r["name"]), f"ο διακόπτης της πόρτας {onoma_an} δεν βρίσκει ελεύθερο τοίχο")
                     continue
@@ -405,7 +438,7 @@ class Ilektrologos:
         ypsos = self.ypsos("klimatistiko")
         kato = float(ypsos[0]) if isinstance(ypsos, list) else float(ypsos)
         empodia = [
-            LineString([a["line"][:2], a["line"][2:]]).buffer(self.cm(30.0), cap_style="flat")
+            _gyro_apo_anoigma(a["line"], *(self.cm(v) for v in self.th("klimatistiko_apo_anoigma_cm")))
             for a in anoigmata
             if len(a.get("line") or []) == 4
         ] + [Polygon(e["p"]) for e in epipla if float(e.get("y1", 0)) > kato]

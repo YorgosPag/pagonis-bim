@@ -7,7 +7,7 @@ import unicodedata
 from collections.abc import Iterable, Mapping
 from typing import Any, NamedTuple
 
-from shapely.geometry import Polygon
+from shapely.geometry.base import BaseGeometry
 
 from ..epipla import pinakas
 from . import kanones as kn
@@ -21,7 +21,7 @@ EIDH_YGIEINHS = frozenset(
 class Kouti(NamedTuple):
     """Έπιπλο ή είδος υγιεινής: κάτοψη, ύψη, ``PredefinedType`` του IFC."""
 
-    g: Polygon
+    g: BaseGeometry
     y0: float
     y1: float
     typos_ifc: str
@@ -87,3 +87,9 @@ def oikogeneia(n: object, kan: Mapping[str, Any], typos_ifc: str = "") -> str:
 def oikogeneia_epiplou(e: Mapping[str, Any], kan: Mapping[str, Any]) -> str:
     """Η οικογένεια ενός επίπλου της σελίδας (``n`` και, από το IFC, ``typos_ifc``)."""
     return oikogeneia(e["n"], kan, str(e.get("typos_ifc") or ""))
+
+
+def oikogeneia_syskeyis(n: object, kan: Mapping[str, Any], typos_ifc: str = "") -> str:
+    """Η συσκευή πίσω από το όνομα, όπου κι αν είναι γραμμένη: ``ΚΟΥΖ_ΠΛΥΝΤΗΡΙΟ_ΠΙΑΤΩΝ_60`` (κομμάτι του πάγκου) και
+    ``ΠΛΥΝΤΗΡΙΟ_ΠΙΑΤΩΝ_60x60`` (συσκευή των Η/Μ) είναι το ίδιο πράγμα."""
+    return oikogeneia(lexeis(n).removeprefix("ΚΟΥΖ_"), kan, typos_ifc)

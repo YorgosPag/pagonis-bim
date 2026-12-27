@@ -50,7 +50,7 @@ def _montelo_mezonetas() -> Mont:
         e.LongName = f"Μεζονέτα {ME}"
         _pset(m, e, "PGH_Χώρος_ακινήτου", {"Κωδικός_ακινήτου": ME})
         if orofos == "02":
-            _pset(m, e, PSET_MELETIS_AKINITOU, {"Parallagh": "Π1"})
+            _pset(m, e, PSET_MELETIS_AKINITOU, {"Parallagh": "Π1", "Ekdosi": "P07"})
         for onoma, k in {
             f"ΝΟΤΙΟΣ_{orofos}": (X0, -0.25, x1, 0),
             f"ΒΟΡΕΙΟΣ_{orofos}": (X0, y1, x1, y1 + 0.25),
@@ -141,6 +141,7 @@ def test_symvolaio_kai_stoixeia_akinitou(mezoneta: dict[str, Any]) -> None:
     lathos = json.loads(json.dumps(mezoneta))
     del lathos["epipeda"][1]["meleti"]["rooms"]
     assert elegxos_symvolaiou(lathos)
+    assert mezoneta["ekdosh"] == p["ekdosh"] == "P07"  # από τον χώρο του κατώτερου επιπέδου και στα δύο
     assert mezoneta["parallagh"] == p["parallagh"] == ""  # η επίπλωση είναι αυτόματη πρόταση (ADR-0016)
     for i, d in enumerate((mezoneta, p), 1):
         hier = dict(d["hier"])

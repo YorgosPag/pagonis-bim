@@ -33,7 +33,8 @@ mitroo/                  ΣΥΜΠ-03: ένα αρχείο ανά κανόνα (K
 vendor/c4d_snapshot/     αντίγραφο από το _CLAUDE\scripts (ΠΟΤΕ αλλαγή εδώ· md5 στο MD5SUMS)
 tests/                   pytest · tests/powershell/ = Pester
 tools/
-  antigrafo_bim.ps1      αντίγραφο ασφαλείας C:\PAGONIS_BIM\KOLEVO → F:\…\_BIM_ANTIGRAFA\<ημερομηνία>\ + manifest sha256
+  antigrafo_bim.ps1      αντίγραφο ασφαλείας C:\PAGONIS_BIM\<ΕΡΓΟ> → <δίσκος αντιγράφων>\<ημερομηνία>\ + manifest sha256
+  ergo_topika.ps1        τοπικές ρυθμίσεις του έργου εκτός git (%LOCALAPPDATA%\Pagonis\ergo.json, ADR-0015)
   aitimata_dwg.ps1       αιτήματα DXF → DWG του Claude (accoreconsole) · .vbs = ελαφρύς έλεγχος κάθε 1′ · _egkatastasi = Task Scheduler
   elegxos_montelon.py    έλεγχος CI: κανένα αρχείο μοντέλου στο git
   egkatastasi_venv.ps1   .venv με Python 3.13.17, πακέτα από το lock (με hashes) και pip install -e .
@@ -62,7 +63,7 @@ uv pip compile pyproject.toml --extra dev --universal --python-version 3.13 --ge
 
 ## Χρήση
 ```
-.venv\Scripts\python -m pagonis_bim roi --ergo KOLEVO --dokimi           # αναφορά στο C:\PAGONIS_BIM\KOLEVO\LOGS\
+.venv\Scripts\python -m pagonis_bim roi --ergo <ΕΡΓΟ> --dokimi           # αναφορά στο C:\PAGONIS_BIM\<ΕΡΓΟ>\LOGS\
 .venv\Scripts\python -m pagonis_bim kanones --md anafora.md              # διασταύρωση κανόνων (BLD-04) + JSON Schema (BLD-07)
 .venv\Scripts\python -m pagonis_bim mitroo paragogi --claude <_CLAUDE> --exodos <φάκελος>   # ΣΥΜΠ-03: παραγόμενα σε ΑΛΛΟ φάκελο
 .venv\Scripts\python -m pagonis_bim kanonas neos --prosxedio <πρόχειρο.json>                   # ΣΥΜΠ-03: νέος κανόνας → PR
@@ -168,10 +169,10 @@ Draft 2020-12 (`sxhmata/`), έκδοση **`ekdosi_ylikon`** κατά Semantic V
 στην ιστοσελίδα ή δίνεται σε τρίτους· στη σελίδα πηγαίνει μόνο το JSON του αποτελέσματος (δεδομένα).
 
 ## IDS του έργου (ΔΕΔ-01)
-Το `ids/KOLEVO.ids` (buildingSMART IDS 1.0, IFC4X3_ADD2) λέει **τι πληροφορία πρέπει να έχει το IFC** για να βγουν 3D,
+Το `ids/PLIROTITA.ids` (buildingSMART IDS 1.0, IFC4X3_ADD2) λέει **τι πληροφορία πρέπει να έχει το IFC** για να βγουν 3D,
 τομές, αναπτύγματα, πίνακες και ποσότητες· επίπεδο πληροφορίας κατά EN ISO 7817-1:2024 (ό,τι χρειάζεται, όχι περισσότερο).
 Δώδεκα προδιαγραφές: D01 τοίχοι, D02 πλάκες, D03 πόρτες, D04 παράθυρα, D05 χώροι, D06 όροφοι, D07 κάγκελα (`Pset_RailingCommon.Height`, ΚΑΓ-01), D08 φωτιστικά (`Pset_LightFixtureTypeCommon.TotalWattage`, `Pset_ElectricalDeviceCommon.IP_Code`, ΦΩΤ-02· στο στοιχείο ή στον τύπο του), D09 έπιπλα, D10 είδη υγιεινής και D11 φρεάτια (`IfcSpace` με ObjectType «Φρεάτιο»): μέσα σε `IfcSpace` (τα D09–D10) και με `PGN_Meleti.Katastasi` = `PROTASI` / `EGKEKRIMENO` (ΕΠΙΠ-01, #75· δεν εφαρμόζονται σε μοντέλο χωρίς τέτοια στοιχεία)· D12 σιφώνια / στόμια ομβρίων (`IfcWasteTerminal` μέσα σε `IfcDistributionSystem`, ΔΙΚ-01 #85): ό,τι μένει ασύνδετο βγαίνει ανά GlobalId. Κάθε απαίτηση έχει στο
-`instructions` το **γιατί** (ποια έξοδος τη χρειάζεται). Τρέξιμο: `pagonis-bim ids <μοντέλο.ifc> ids/KOLEVO.ids <φάκελος εξόδου>`.
+`instructions` το **γιατί** (ποια έξοδος τη χρειάζεται). Τρέξιμο: `pagonis-bim ids <μοντέλο.ifc> ids/PLIROTITA.ids <φάκελος εξόδου>`.
 Δεν μπαίνουν στο IDS (το IDS 1.0 δεν τα εκφράζει): κλάση της συσχέτισης υλικού (στρώσεις ή σκέτο υλικό) και
 `IfcDoor/WindowLiningProperties`· τα καλύπτει η αναφορά του ΔΕΔ-02 (`ylika`).
 **Αλλαγή μόνο με PR** (το `.ids` δεν αλλάζει με το χέρι εκτός PR)· τεστ: `tests/test_ids_ergou.py`.
@@ -274,7 +275,7 @@ PDF (κριτήριο του #109 «CSV + PDF ανά όροφο»), χωρίς �
 
 ### Κλίσεις και λιμνάσματα (ΛΙΜ-01)
 
-`python -m pagonis_bim limnasmata <μοντέλο.ifc> <φάκελος> [--elaxisti-klisi 2] [--anatheorisi P03] [--ektethimena auto|isexternal|ouranos] [--xoris-plagia] [--plagia-ypsos 1.2] [--plagia-apostasi 20] [--plagia-kateythynseis 8] [--plagia-vima 0.5] [--pergola ΛΕΞΗ]` → `limnasmata.json` (σχήμα έκδ. 4, sha256). Σκεπαστοί εξώστες από τη γεωμετρία (πλάγια βροχή) και πέργκολα που δεν σκεπάζει: απόφαση 21/12/2026 (#88), `docs/limnasmata_apoxeteusi.md` §2α. Ελέγχονται τα στοιχεία με `IsExternal = TRUE`· όταν το μοντέλο δεν έχει καθόλου `IsExternal` (όπως το ΚΟΛΟΚΥΘΑ P04) ή με `--ektethimena ouranos`, ελέγχεται η πάνω επιφάνεια που **βλέπει τον ουρανό** (δείγματα ≤ 0,25 μ. χωρίς κανένα στοιχείο, ούτε το ίδιο, από πάνω· έπιπλα και γεωγραφικά δεν σκεπάζουν· `parametroi.ektethimena`, σκίαση ανά στοιχείο στο `skiasi`, αναφορά `LIM-OURANOS`): τρίγωνα πάνω επιφάνειας (κλίση < 45°) με κλίση κάτω από το ελάχιστο ⇒ εύρημα `klisi` (εμβαδό, μέση κλίση)· περιοχή απ' όπου το νερό δεν βρίσκει έξοδο (χαμηλότερο γειτονικό τρίγωνο, ελεύθερη ακμή ή `IfcWasteTerminal` στο ίδιο ύψος και πάνω στην περιοχή) ⇒ `limnasma` (εμβαδό, βάθος = άνω όριο ως την κορυφή του στηθαίου, θέση· `klisi_pct` null). Στοιχεία χωρίς `IsExternal` δεν ελέγχονται και γράφονται στις `anafores`. Όριο: στηθαίο που είναι ξεχωριστό στοιχείο δεν φαίνεται από την πλάκα. Ελάχιστη κλίση 2 % από τον κανόνα Κ-105 (DIN 18531, Flachdachrichtlinie §2.2: ρύσεις ≥ 2 % στη μελέτη, ώστε στο έργο να μη μένει κλίση κάτω από 1:80 = 1,25 % κατά BS 6229). Ύψος σχάρας = το πάνω όριο της γεωμετρίας της· χωρίς γεωμετρία, η αρχή του `ObjectPlacement`. Καμία υπόθεση ορθογώνιου ή επίπεδου σχήματος: κάθε τρίγωνο κρίνεται με τη δική του κάθετη, άρα ο έλεγχος ισχύει και σε καμπύλες, κυκλικές και στρεβλές επιφάνειες (`tests/test_limnasmata_kampyles.py`: τεταρτοκύκλιο από οριζόντιο σε κατακόρυφο, γούβα δαπέδου με κοίλο διακοσμητικό, κυκλική πλάκα κυρτή και λεκάνη, υπερβολικό παραβολοειδές, σέλα). Η κλίση βγαίνει από τα τρίγωνα του IFC, άρα εξαρτάται από την πυκνότητα του πλέγματος: σε αραιή καμπύλη η σχεδόν οριζόντια κορυφή μπορεί να μη φανεί. Αποχέτευση (ΛΙΜ-01β, σχήμα έκδ. 2, προδιαγραφή στο `docs/limnasmata_apoxeteusi.md`): κλειστή επιφάνεια με λιγότερα από δύο σημεία απορροής ή ένα + υπερχειλιστή ⇒ `apoxeteusi`· επιφάνεια μπροστά από `IfcDoor` (ως 0,30 m) που δεν κατηφορίζει μακριά της ⇒ `pros_porta`· υπερχειλιστής (`IfcWasteTerminal` `USERDEFINED`, `ObjectType` `OVERFLOW` / `EMERGENCYOVERFLOW` / `SCUPPER`) όχι κάτω από το κατώφλι ⇒ `yperxeilistis_psila`. Ύψος σχάρας = το πάνω όριο της γεωμετρίας της· χωρίς γεωμετρία, η αρχή του `ObjectPlacement`. Τιμές `ObjectType` υπερχειλιστή (με `PredefinedType = USERDEFINED`, χωρίς διάκριση πεζών και τόνων): `OVERFLOW`, `EMERGENCYOVERFLOW`, `SCUPPER`, `ΥΠΕΡΧΕΙΛΙΣΤΗΣ`.
+`python -m pagonis_bim limnasmata <μοντέλο.ifc> <φάκελος> [--elaxisti-klisi 2] [--anatheorisi P03] [--ektethimena auto|isexternal|ouranos] [--xoris-plagia] [--plagia-ypsos 1.2] [--plagia-apostasi 20] [--plagia-kateythynseis 8] [--plagia-vima 0.5] [--pergola ΛΕΞΗ]` → `limnasmata.json` (σχήμα έκδ. 4, sha256). Σκεπαστοί εξώστες από τη γεωμετρία (πλάγια βροχή) και πέργκολα που δεν σκεπάζει: απόφαση 21/12/2026 (#88), `docs/limnasmata_apoxeteusi.md` §2α. Ελέγχονται τα στοιχεία με `IsExternal = TRUE`· όταν το μοντέλο δεν έχει καθόλου `IsExternal` ή με `--ektethimena ouranos`, ελέγχεται η πάνω επιφάνεια που **βλέπει τον ουρανό** (δείγματα ≤ 0,25 μ. χωρίς κανένα στοιχείο, ούτε το ίδιο, από πάνω· έπιπλα και γεωγραφικά δεν σκεπάζουν· `parametroi.ektethimena`, σκίαση ανά στοιχείο στο `skiasi`, αναφορά `LIM-OURANOS`): τρίγωνα πάνω επιφάνειας (κλίση < 45°) με κλίση κάτω από το ελάχιστο ⇒ εύρημα `klisi` (εμβαδό, μέση κλίση)· περιοχή απ' όπου το νερό δεν βρίσκει έξοδο (χαμηλότερο γειτονικό τρίγωνο, ελεύθερη ακμή ή `IfcWasteTerminal` στο ίδιο ύψος και πάνω στην περιοχή) ⇒ `limnasma` (εμβαδό, βάθος = άνω όριο ως την κορυφή του στηθαίου, θέση· `klisi_pct` null). Στοιχεία χωρίς `IsExternal` δεν ελέγχονται και γράφονται στις `anafores`. Όριο: στηθαίο που είναι ξεχωριστό στοιχείο δεν φαίνεται από την πλάκα. Ελάχιστη κλίση 2 % από τον κανόνα Κ-105 (DIN 18531, Flachdachrichtlinie §2.2: ρύσεις ≥ 2 % στη μελέτη, ώστε στο έργο να μη μένει κλίση κάτω από 1:80 = 1,25 % κατά BS 6229). Ύψος σχάρας = το πάνω όριο της γεωμετρίας της· χωρίς γεωμετρία, η αρχή του `ObjectPlacement`. Καμία υπόθεση ορθογώνιου ή επίπεδου σχήματος: κάθε τρίγωνο κρίνεται με τη δική του κάθετη, άρα ο έλεγχος ισχύει και σε καμπύλες, κυκλικές και στρεβλές επιφάνειες (`tests/test_limnasmata_kampyles.py`: τεταρτοκύκλιο από οριζόντιο σε κατακόρυφο, γούβα δαπέδου με κοίλο διακοσμητικό, κυκλική πλάκα κυρτή και λεκάνη, υπερβολικό παραβολοειδές, σέλα). Η κλίση βγαίνει από τα τρίγωνα του IFC, άρα εξαρτάται από την πυκνότητα του πλέγματος: σε αραιή καμπύλη η σχεδόν οριζόντια κορυφή μπορεί να μη φανεί. Αποχέτευση (ΛΙΜ-01β, σχήμα έκδ. 2, προδιαγραφή στο `docs/limnasmata_apoxeteusi.md`): κλειστή επιφάνεια με λιγότερα από δύο σημεία απορροής ή ένα + υπερχειλιστή ⇒ `apoxeteusi`· επιφάνεια μπροστά από `IfcDoor` (ως 0,30 m) που δεν κατηφορίζει μακριά της ⇒ `pros_porta`· υπερχειλιστής (`IfcWasteTerminal` `USERDEFINED`, `ObjectType` `OVERFLOW` / `EMERGENCYOVERFLOW` / `SCUPPER`) όχι κάτω από το κατώφλι ⇒ `yperxeilistis_psila`. Ύψος σχάρας = το πάνω όριο της γεωμετρίας της· χωρίς γεωμετρία, η αρχή του `ObjectPlacement`. Τιμές `ObjectType` υπερχειλιστή (με `PredefinedType = USERDEFINED`, χωρίς διάκριση πεζών και τόνων): `OVERFLOW`, `EMERGENCYOVERFLOW`, `SCUPPER`, `ΥΠΕΡΧΕΙΛΙΣΤΗΣ`.
 
 ### Συνέχεια θερμομόνωσης στο κέλυφος (ΘΚΕ-01, φάση 1)
 
@@ -451,8 +452,9 @@ UTC, μέγεθος, sha256, αντίγραφο **εκτός git** και στι
 
 ## Αντίγραφα ασφαλείας (3-2-1)
 ```
-powershell -NoProfile -ExecutionPolicy Bypass -File tools\antigrafo_bim.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\antigrafo_bim.ps1 [-Pigi <φάκελος έργου>] [-Proorismos <φάκελος αντιγράφων>]
 ```
+- Χωρίς ορίσματα οι δύο φάκελοι έρχονται από την τοπική ρύθμιση (παρακάτω)· αν λείπει, κωδικός 1.
 - Χωρίς διαγραφές στον προορισμό. Ο F: είναι **FAT32**: αρχεία > 4 GB παραλείπονται ρητά και αναφέρονται (κωδικός 2).
 - **Μετά την αντιγραφή:** `_antigrafo_manifest_<ημερομηνία_ώρα>.sha256` στον φάκελο της ημέρας (μορφή `sha256sum`) και
   **επανέλεγχος** κάθε αρχείου του προορισμού· διαφορά ή απουσία = κωδικός 1. Έλεγχος με το χέρι, π.χ. σε Linux:
@@ -477,6 +479,19 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\antigrafo_bim.ps1
 `schtasks /Create /TN "Pagonis\Antigrafo BIM" /SC DAILY /ST 21:00 /TR "powershell -NoProfile -ExecutionPolicy Bypass -File C:\pagonis-bim\tools\antigrafo_bim.ps1"`
 — μόνο μετά από έγκριση του Γιώργου.
 
+## Τοπικές ρυθμίσεις του έργου (ADR-0015)
+Το repository είναι δημόσιο, άρα οι φάκελοι του έργου δεν γράφονται εδώ. Τα `tools\*.ps1` τους παίρνουν από όρισμα ή από το
+`%LOCALAPPDATA%\Pagonis\ergo.json` (UTF-8, εκτός git):
+```json
+{
+  "antigrafo_pigi": "C:\\PAGONIS_BIM\\<ΕΡΓΟ>",
+  "antigrafo_proorismos": "<φάκελος αντιγράφων>",
+  "aitimata_dwg": "<_CLAUDE>\\AUTOCAD\\_ΑΙΤΗΜΑΤΑ_DWG",
+  "aitimata_dwg_rizes": ["<_CLAUDE>\\BIM", "<_CLAUDE>\\AUTOCAD"],
+  "aitimata_dwg_alati": "<τυχαίο κείμενο>"
+}
+```
+
 ## Αιτήματα DWG (ΣΥΜΠ-07 σημ. 2 · Κ-097)
 Σειρά DXF → DWG **χωρίς παράδοση από τη συνομιλία**:
 1. Ο Claude γράφει αίτημα `_CLAUDE\AUTOCAD\_ΑΙΤΗΜΑΤΑ_DWG\<ΗΗΗΗ-ΜΜ-ΗΗ_ΩΩΛΛ>.json`:
@@ -486,8 +501,10 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\antigrafo_bim.ps1
    `tools\aitimata_dwg.ps1`: κλείδωμα · έλεγχος τύπων του JSON, σεναρίου, md5 και `.dwl` **πριν** από κάθε εκτέλεση · accoreconsole ανά
    όροφο · `DWG\`, `RT\`, `LOG\` στον φάκελο εξόδου (όνομα = όνομα του DXF) · απάντηση `<ίδιο όνομα>_ΑΠΑΝΤΗΣΗ.json`.
    - **Λευκή λίστα** `tools\aitimata_dwg_senaria.json` (αλλαγή **μόνο με PR**: έλεγχος Claude + «Εγκρίνω» Γιώργου):
-     σενάρια κατά md5 και ρίζες διαδρομών (`_CLAUDE\BIM\`, `_CLAUDE\AUTOCAD\`). Σενάριο εκτός λίστας, DXF / έξοδος
-     εκτός ρίζας ή `..` στη διαδρομή ⇒ ΣΤΟΠ — όποιο md5 κι αν γράφει το αίτημα.
+     σενάρια κατά md5 και ρίζες διαδρομών (`_CLAUDE\BIM\`, `_CLAUDE\AUTOCAD\`) κατά αποτύπωμα. Σενάριο εκτός λίστας,
+     DXF / έξοδος εκτός ρίζας ή `..` στη διαδρομή ⇒ ΣΤΟΠ — όποιο md5 κι αν γράφει το αίτημα.
+   - **Νέα ρίζα:** η διαδρομή μπαίνει στο τοπικό `aitimata_dwg_rizes` και το αποτύπωμά της στο `rizes_apotypoma` της λίστας,
+     με PR: `. tools\ergo_topika.ps1; Apotypoma <ρίζα> <aitimata_dwg_alati>`. Ρίζα χωρίς εγκεκριμένο αποτύπωμα ⇒ ΣΤΟΠ.
    - **md5 των αντιγράφων** (`in.dxf`, `senario.scr`) αμέσως πριν από το accoreconsole· ό,τι άλλαξε μετά τον έλεγχο ⇒ ΣΤΟΠ.
      Το `md5_eisodou` της απάντησης είναι του `in.dxf` που μετατράπηκε.
    - **Φύλακας προφίλ AutoCAD**: `FileDialog` / `CommandDialogs` του προφίλ (FILEDIA / CMDDIA στο AutoCAD 2021) διαβάζονται πριν· μετά, σε `finally` (και μετά από

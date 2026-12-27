@@ -1,6 +1,6 @@
 ﻿<#
 .SYNOPSIS
-  Αντίγραφο ασφαλείας του ενεργού έργου BIM (C:\PAGONIS_BIM\KOLEVO) στον F: (BLD-01), με έλεγχο sha256 (BLD-07).
+  Αντίγραφο ασφαλείας του ενεργού έργου BIM στον δίσκο αντιγράφων (BLD-01), με έλεγχο sha256 (BLD-07).
 
 .DESCRIPTION
   - robocopy σε φάκελο ημερομηνίας: <Proorismos>\<yyyy-MM-dd>\
@@ -15,6 +15,12 @@
     πάνω από το όριο.
   Προγραμματισμός στο Task Scheduler: ΜΟΝΟ πρόταση (README), δεν τον εγκαθιστά αυτό το script.
 
+.PARAMETER Pigi
+  Ο φάκελος του έργου. Χωρίς όρισμα: `antigrafo_pigi` της τοπικής ρύθμισης (tools\ergo_topika.ps1).
+.PARAMETER Proorismos
+  Ο φάκελος των αντιγράφων. Χωρίς όρισμα: `antigrafo_proorismos` της τοπικής ρύθμισης.
+.PARAMETER Topika
+  Άλλο αρχείο τοπικών ρυθμίσεων (προεπιλογή `%LOCALAPPDATA%\Pagonis\ergo.json`).
 .PARAMETER SystimaArxeion
   Μόνο για δοκιμές: παρακάμπτει την ανίχνευση του συστήματος αρχείων του προορισμού (π.χ. 'FAT32').
 .PARAMETER OrioArxeiou
@@ -25,11 +31,12 @@
 #>
 [CmdletBinding()]
 param(
-  [string]$Pigi = 'C:\PAGONIS_BIM\KOLEVO',
-  [string]$Proorismos = 'F:\Shared\Pagonis - Ecobuild\ΕΡΓΑ\ΖΕΡΒΑ_ΚΟΛΟΚΥΘΑ_ΣΜΥΡΝΗΣ_ΕΥΟΣΜΟΣ\015_ΠΡΟΜΕΛΕΤΕΣ\ΣΧΕΔΙΟ_ΓΡΗΓΟΡΗ\ΦΩΤΟΡΕΑΛΙΣΜΟΙ\_BIM_ANTIGRAFA',
+  [string]$Pigi = '',
+  [string]$Proorismos = '',
   [string]$Imerominia = (Get-Date -Format 'yyyy-MM-dd'),
   [string]$SystimaArxeion = '',
-  [long]$OrioArxeiou = 0
+  [long]$OrioArxeiou = 0,
+  [string]$Topika = ''
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
@@ -45,6 +52,13 @@ function Lathos([string]$minima) {
 function Sxetiki([string]$riza, [string]$plires) {
   return $plires.Substring($riza.Length).TrimStart('\').Replace('\', '/')
 }
+
+. (Join-Path $PSScriptRoot 'ergo_topika.ps1')
+if (-not $Topika) { $Topika = TopikoArxeio }
+try {
+  if (-not $Pigi) { $Pigi = TopikiRythmisi 'antigrafo_pigi' $Topika }
+  if (-not $Proorismos) { $Proorismos = TopikiRythmisi 'antigrafo_proorismos' $Topika }
+} catch { Lathos $_.Exception.Message }
 
 if ($Imerominia -notmatch '^\d{4}-\d{2}-\d{2}$') { Lathos "Μη έγκυρη ημερομηνία: $Imerominia" }
 if (-not (Test-Path -LiteralPath $Pigi -PathType Container)) { Lathos "Δεν υπάρχει η πηγή: $Pigi" }

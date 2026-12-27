@@ -32,6 +32,10 @@
   Σημείωση: FILEDIA ↔ `FileDialog` και CMDDIA ↔ `CommandDialogs` στο AutoCAD 2021 (τιμή `CmdDia` δεν υπάρχει στο προφίλ).
   Κωδικός εξόδου: 0 = όλα εντάξει (ή τίποτα να γίνει) · 1 = τουλάχιστον ένα ΣΤΟΠ ή αποτυχία ειδοποίησης.
 
+.PARAMETER Aitimata
+  Ο φάκελος των αιτημάτων (το `.vbs` τον δίνει πάντα). Χωρίς όρισμα: `aitimata_dwg` της τοπικής ρύθμισης.
+.PARAMETER Topika
+  Άλλο αρχείο τοπικών ρυθμίσεων (προεπιλογή `%LOCALAPPDATA%\Pagonis\ergo.json`, tools\ergo_topika.ps1).
 .PARAMETER Lista
   Η λευκή λίστα σεναρίων και ριζών (προεπιλογή: `tools\aitimata_dwg_senaria.json` δίπλα στο script).
 .PARAMETER ProfilKleidi
@@ -44,18 +48,22 @@
 #>
 [CmdletBinding()]
 param(
-  [string]$Aitimata = 'F:\Shared\Pagonis - Ecobuild\ΕΡΓΑ\ΖΕΡΒΑ_ΚΟΛΟΚΥΘΑ_ΣΜΥΡΝΗΣ_ΕΥΟΣΜΟΣ\015_ΠΡΟΜΕΛΕΤΕΣ\ΣΧΕΔΙΟ_ΓΡΗΓΟΡΗ\ΦΩΤΟΡΕΑΛΙΣΜΟΙ\_CLAUDE\AUTOCAD\_ΑΙΤΗΜΑΤΑ_DWG',
+  [string]$Aitimata = '',
   [string]$Ergasia = 'C:\tmp\pgh_dwg',
   [string]$Accoreconsole = 'C:\Program Files\Autodesk\AutoCAD 2021\accoreconsole.exe',
   [int]$OrioDeyteroleptwn = 900,
   [string]$Lista = '',
   [string]$ProfilKleidi = 'HKCU:\Software\Autodesk\AutoCAD\R24.0\ACAD-4101:409\FixedProfile\General Configuration',
-  [string]$EidopoiisiDokimis = ''
+  [string]$EidopoiisiDokimis = '',
+  [string]$Topika = ''
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 # Στο PowerShell 5.1 το $PSScriptRoot είναι κενό στις προεπιλογές του param (ίδιο μοτίβο με το egkatastasi_venv.ps1).
 if (-not $Lista) { $Lista = Join-Path $PSScriptRoot 'aitimata_dwg_senaria.json' }
+. (Join-Path $PSScriptRoot 'ergo_topika.ps1')
+if (-not $Topika) { $Topika = TopikoArxeio }
+if (-not $Aitimata) { $Aitimata = TopikiRythmisi 'aitimata_dwg' $Topika }
 
 $KATALIXI = '_ΑΠΑΝΤΗΣΗ'
 $UTF8 = New-Object System.Text.UTF8Encoding($false)
@@ -98,10 +106,21 @@ function DiavaseLog([string]$p) {
 }
 
 # Λευκή λίστα του repository: md5 των επιτρεπόμενων σεναρίων + ρίζες διαδρομών (πλήρεις, χωρίς τελικό '\').
+# Οι διαδρομές του έργου δεν γράφονται στο repository: η λίστα έχει το αποτύπωμά τους (`rizes_apotypoma`) και η τοπική
+# ρύθμιση τις ίδιες. Ρίζα χωρίς εγκεκριμένο αποτύπωμα ⇒ ΣΤΟΠ, άρα νέα ρίζα μπαίνει πάλι μόνο με PR.
 function DiavaseLista {
   $l = Get-Content -LiteralPath $Lista -Raw -Encoding UTF8 | ConvertFrom-Json
   $md5 = @(@($l.senaria) | ForEach-Object { ([string]$_.md5).ToLowerInvariant() } | Where-Object { $_ -match '^[0-9a-f]{32}$' })
-  $rizes = @(@($l.rizes) | Where-Object { [string]$_ } | ForEach-Object { [IO.Path]::GetFullPath([string]$_).TrimEnd('\') })
+  $dose = { param($k) if ($l.PSObject.Properties[$k]) { @($l.$k) | Where-Object { [string]$_ } } }
+  $rizes = @(& $dose 'rizes' | ForEach-Object { [IO.Path]::GetFullPath([string]$_).TrimEnd('\') })
+  $apotypomata = @(& $dose 'rizes_apotypoma')
+  if ($apotypomata.Count) {
+    $alati = [string](TopikiRythmisi 'aitimata_dwg_alati' $Topika)
+    foreach ($r in @(TopikiRythmisi 'aitimata_dwg_rizes' $Topika)) {
+      if ($apotypomata -notcontains (Apotypoma $r $alati)) { throw "ρίζα της τοπικής ρύθμισης εκτός λευκής λίστας: $r" }
+      $rizes += [IO.Path]::GetFullPath([string]$r).TrimEnd('\')
+    }
+  }
   if (-not $md5.Count -or -not $rizes.Count) { throw "κενή ή άκυρη λευκή λίστα: $Lista" }
   return @{ md5 = $md5; rizes = $rizes }
 }

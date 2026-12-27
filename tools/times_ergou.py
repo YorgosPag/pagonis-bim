@@ -1,7 +1,7 @@
 """Βρίσκει τιμές ενός έργου μέσα σε κώδικα και ρυθμίσεις (ADR-0015): το ίδιο script δουλεύει σε κάθε έργο.
 
 Ψάχνει μορφές, όχι γνωστές τιμές: το repository είναι δημόσιο και το ίδιο το εργαλείο δεν γράφει στοιχείο έργου.
-Τυπώνει αρχείο, γραμμή και μορφή, ποτέ την τιμή. Στο `src/` το τρέχει το `tests/test_times_ergou.py`. Για
+Τυπώνει αρχείο, γραμμή και μορφή, ποτέ την τιμή. Σε όλο το repository το τρέχει το `tests/test_times_ergou.py`. Για
 φάκελο εκτός git: `python tools/times_ergou.py <φάκελος> [--onomata ΟΝΟΜΑ …]`.
 """
 
@@ -9,15 +9,19 @@ from __future__ import annotations
 
 import argparse
 import re
+import subprocess
 import sys
 import unicodedata
 from collections import Counter
 from collections.abc import Iterable, Iterator, Mapping
+from functools import cache
 from itertools import pairwise
 from pathlib import Path
 from typing import NamedTuple
 
-KATALIXEIS = frozenset({".py", ".json", ".ids", ".toml", ".yaml", ".yml", ".csv", ".txt", ".md", ".mjs", ".js", ".ps1"})
+KATALIXEIS = frozenset(
+    {".py", ".json", ".ids", ".toml", ".yaml", ".yml", ".csv", ".txt", ".md", ".mjs", ".js", ".ps1", ".vbs"}
+)
 
 # Κάτω από αυτά ένα ζεύγος αριθμών είναι διάσταση, όχι θέση κτιρίου (χωρίς πηγή· μέτρα και χιλιοστά)
 ELAXISTI_THESI_M = 5.0
@@ -52,6 +56,13 @@ _ERGO = (
     re.compile(rf"--ergo[\s=]+{_TIMI_ERGOU}"),
     re.compile(rf"{_KLEIDI_ERGOU}[\"']?\s*(?::\s*str\s*)?[:=]\s*[\"']{_TIMI_ERGOU}[\"']", re.IGNORECASE),
     re.compile(rf"{_KLEIDI_ERGOU}[\"']\s*:\s*\{{\s*[\"']timi[\"']\s*:\s*[\"']{_TIMI_ERGOU}[\"']", re.IGNORECASE),
+    # φάκελος έργου, παράμετρος σελίδας, αρχείο ρυθμίσεων έργου
+    re.compile(r"PAGONIS_BIM[\\/]{1,2}(?P<onoma>[A-Z][A-Z0-9_-]{2,})(?!\w)"),  # κεφαλαία ASCII, όπως το --ergo
+    re.compile(r"ΕΡΓΑ[\\/]{1,2}(?P<onoma>[^\W\d_][\w-]{2,})"),
+    re.compile(rf"[?&]ergo={_TIMI_ERGOU}"),
+    re.compile(r"(?<![A-Za-z_])ergo_(?P<onoma>[^\W\d_][^\W_]{2,})\w*\.py\b"),
+    # όνομα αρχείου κατά ISO 19650-2: έργο-συντάκτης-τμήμα-επίπεδο-τύπος-ρόλος-αριθμός
+    re.compile(r"(?<![\w-])(?P<onoma>[A-Z][A-Z0-9]{2,11})-[A-Z]{3}-[A-Z0-9]{1,2}-[A-Z0-9]{2}-[A-Z0-9]{2}-[A-Z]-\d"),
 )
 _OUDETERO = re.compile("ergo|project|dokim")  # «Έργο», «ERGO_1», «Δοκιμή»: γενική λέξη, όχι έργο
 
@@ -66,10 +77,20 @@ _GEOGRAFIKI = re.compile(
     r"(?<![A-Za-z])(?:lat|lon|lng|latitude|longitude|geo_\w+)[\"']?\s*[:=]\s*-?\d{1,3}\.\d{3,}", re.IGNORECASE
 )
 
+# ---- θέση στον χάρτη: τεταγμένη ΕΓΣΑ 87 με δεκαδικά (4500000.0 = παράδειγμα), ή ζεύγος μοιρών μέσα στην Ελλάδα ----
+_VOREIA = re.compile(r"(?<![\d.,])((?:3[89]|4[0-6])\d{5})[.,]\d+|(?<![\d.,])((?:3\.[89]|4\.[0-6])\d{2}\.\d{3}),\d+")
+_PLATOS, _MIKOS = r"(?:3[4-9]|4[01])[.,]\d{4,}", r"(?:19|2\d)[.,]\d{4,}"
+_MOIRES = re.compile(rf"(?<![\d.,])(?:{_PLATOS}\D{{1,12}}?{_MIKOS}|{_MIKOS}\D{{1,12}}?{_PLATOS})")
+
+# ---- στοιχεία κτηματολογίου και προσωπικός λογαριασμός email ----
+_KTIMATOLOGIO = re.compile(r"(?:ΚΑΕΚ|KAEK|ΚΗΔ)\W{0,3}\d{5,}")
+_EMAIL = re.compile(r"@(?:gmail|yahoo|hotmail|outlook|icloud|live)\.\w", re.IGNORECASE)
+
 _DIPLA = {"ου": "ou", "αυ": "av", "ευ": "ev"}
 _MONA = dict(zip("αβγδεζηικλμνξοπρσςτυφω", "avgdeziiklmnxoprsstyfo", strict=True)) | {"θ": "th", "χ": "ch", "ψ": "ps"}
 
 
+@cache
 def latinika(keimeno: str) -> str:
     """Μεταγραφή ΕΛΟΤ 743 (ISO 843) σε πεζά χωρίς τόνους: το ίδιο όνομα με ελληνικά ή λατινικά γράμματα."""
     k = "".join(c for c in unicodedata.normalize("NFD", keimeno.lower()) if not unicodedata.combining(c))
@@ -116,17 +137,26 @@ def _theseis(keimeno: str, onomata: frozenset[str]) -> Iterator[tuple[int, str]]
         if _dekadika(m[1]) >= 2 and abs(float(m[1])) >= ELAXISTI_THESI_M:
             yield m.start(), "syntetagmenes"
     yield from ((m.start(), "syntetagmenes") for m in _GEOGRAFIKI.finditer(keimeno))
+    for m in _VOREIA.finditer(keimeno):
+        if int((m[1] or m[2]).replace(".", "")) % 1000:
+            yield m.start(), "chartis"
+    yield from ((m.start(), "chartis") for m in _MOIRES.finditer(keimeno))
+    yield from ((m.start(), "ktimatologio") for m in _KTIMATOLOGIO.finditer(keimeno))
+    yield from ((m.start(), "email") for m in _EMAIL.finditer(keimeno))
     yield from ((thesi, "ergo") for thesi, _ in _onomata(keimeno))
+    yield from ((thesi, "ergo") for thesi in _gnosta(keimeno, onomata))
+
+
+def _gnosta(keimeno: str, onomata: frozenset[str]) -> Iterator[int]:
     if onomata:
-        yield from (
-            (m.start(), "ergo")
-            for m in re.finditer(r"[^\W\d_]{3,}", keimeno)
-            if latinika(m.group()).startswith(tuple(onomata))
-        )
+        for m in re.finditer(r"[^\W\d_]{3,}", keimeno):
+            if latinika(m.group()).startswith(tuple(onomata)):
+                yield m.start()
 
 
 def vres(arxeia: Mapping[str, str], onomata: Iterable[str] = ()) -> list[Evrima]:
-    """Όλα τα ευρήματα, ένα ανά γραμμή και μορφή. Όνομα έργου που δηλώνεται σε ένα αρχείο ψάχνεται και στα υπόλοιπα."""
+    """Όλα τα ευρήματα, ένα ανά γραμμή και μορφή. Όνομα έργου που δηλώνεται σε ένα αρχείο ψάχνεται και στα υπόλοιπα,
+    και στα ονόματα των αρχείων (γραμμή 0)."""
     gnosta = frozenset({latinika(o) for o in onomata} | {latinika(o) for k in arxeia.values() for _, o in _onomata(k)})
     return sorted(
         {
@@ -134,6 +164,7 @@ def vres(arxeia: Mapping[str, str], onomata: Iterable[str] = ()) -> list[Evrima]
             for a, k in arxeia.items()
             for thesi, morfi in _theseis(k, gnosta)
         }
+        | {Evrima(a, 0, "ergo") for a in arxeia for _ in _gnosta(a, gnosta)}
     )
 
 
@@ -152,6 +183,17 @@ def diavase(riza: Path) -> dict[str, str]:
         p.relative_to(riza).as_posix(): p.read_text(encoding="utf-8", errors="replace")
         for p in sorted(riza.rglob("*"))
         if p.suffix.lower() in KATALIXEIS and "__pycache__" not in p.parts and p.is_file()
+    }
+
+
+def diavase_repo(riza: Path) -> dict[str, str]:
+    """Τα αρχεία κειμένου του git (και τα νέα που δεν αγνοούνται), με διαδρομή από τη ρίζα του repository."""
+    entoli = ["git", "-C", str(riza), "ls-files", "-z", "--cached", "--others", "--exclude-standard"]
+    onomata = subprocess.run(entoli, capture_output=True, check=True).stdout.decode("utf-8").split("\0")
+    return {
+        o: (riza / o).read_text(encoding="utf-8", errors="replace")
+        for o in sorted(set(onomata))
+        if Path(o).suffix.lower() in KATALIXEIS and (riza / o).is_file()
     }
 
 

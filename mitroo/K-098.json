@@ -4,7 +4,7 @@
  "nk_plan": "132",
  "json": "DRIVE_ERGA",
  "titlos": "Google Drive «ΕΡΓΑ»: εκεί δουλεύει ο Claude και κάθε βοηθός όταν ο Γιώργος δίνει εντολή εκτός γραφείου",
- "keimeno": "Ο φάκελος F:\\Shared\\Pagonis - Ecobuild\\ΕΡΓΑ συγχρονίζεται με το Google Drive του Γιώργου (georgios.pagonis@gmail.com, φάκελος «ΕΡΓΑ»: https://drive.google.com/drive/folders/14z4Tsq9e1LlJhz0uEkMBNaOp7DvkduPx). Όταν ο Γιώργος δίνει εντολή χωρίς συνδεδεμένο υπολογιστή (π.χ. από το κινητό), ο Claude και κάθε βοηθός δουλεύει σε αυτόν τον φάκελο του Drive· οι διαδρομές κάτω από το ΕΡΓΑ είναι ίδιες.",
+ "keimeno": "Ο φάκελος F:\\Shared\\Pagonis - Ecobuild\\ΕΡΓΑ συγχρονίζεται με το Google Drive του Γιώργου (φάκελος «ΕΡΓΑ»· λογαριασμός και σύνδεσμος εκτός git, στα τοπικά στοιχεία του γραφείου). Όταν ο Γιώργος δίνει εντολή χωρίς συνδεδεμένο υπολογιστή (π.χ. από το κινητό), ο Claude και κάθε βοηθός δουλεύει σε αυτόν τον φάκελο του Drive· οι διαδρομές κάτω από το ΕΡΓΑ είναι ίδιες.",
  "simeia": [
   "1 Αντιστοίχιση: F:\\Shared\\Pagonis - Ecobuild\\ΕΡΓΑ\\<διαδρομή> ⇔ Drive «ΕΡΓΑ»/<διαδρομή>, με τα ίδια ονόματα φακέλων.",
   "2 Με συνδεδεμένο τον υπολογιστή του γραφείου: δουλειά εκεί (γρηγορότερα, πλήρως)· χωρίς: μέσω του Google Drive, με τον σύνδεσμο.",
@@ -37,7 +37,7 @@
   "epikefalida": "Google Drive «ΕΡΓΑ»: εκεί δουλεύει ο Claude και κάθε βοηθός όταν ο Γιώργος δίνει εντολή εκτός γραφείου — καθολικός κανόνας (Γιώργος 16/12/2026 22:3x, φωνή)"
  },
  "_nk_plan": [
-  "GOOGLE DRIVE ERGA (K-098, egx. 98): o fakelos F:/Shared/Pagonis - Ecobuild/ERGA syngxronizetai me to Google Drive tou Giorgou (fakelos ERGA, id 14z4Tsq9e1LlJhz0uEkMBNaOp7DvkduPx); entoles xwris syndedemeno ypologisti (kinito) -> douleia ston fakelo tou Drive, idies diadromes; apo to Drive anagnosi + nea arxeia, allages yparxontwn otan syndethei o ypologistis; Blender / AutoCAD / C4D mono me ton ypologisti; o syndesmos idiotikos",
+  "GOOGLE DRIVE ERGA (K-098, egx. 98): o fakelos F:/Shared/Pagonis - Ecobuild/ERGA syngxronizetai me to Google Drive tou Giorgou (fakelos ERGA, id sta topika stoixeia tou grafeiou); entoles xwris syndedemeno ypologisti (kinito) -> douleia ston fakelo tou Drive, idies diadromes; apo to Drive anagnosi + nea arxeia, allages yparxontwn otan syndethei o ypologistis; Blender / AutoCAD / C4D mono me ton ypologisti; o syndesmos idiotikos",
   "APOFASI (16/12/2026 22:3x, Giorgos fwni) - ISXYEI",
   "egxeiridio 98; kanones_parametroi.json DRIVE_ERGA; kanones_mitroo.json K-098; Giorgos 16/12/2026 22:3x (fwni)"
  ]

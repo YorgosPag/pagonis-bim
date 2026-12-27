@@ -168,7 +168,7 @@ def test_toixos_piso_apo_tin_porta_den_metra(tmp_path: Path) -> None:
 def test_akmes_trigonon_metrane_mia_fora() -> None:
     """Ακτίνα πάνω στη διαγώνιο δύο τριγώνων βρίσκει μία επιφάνεια, όχι δύο."""
     t = np.array([[[0, 0, 1], [1, 0, 1], [1, 1, 1]], [[0, 0, 1], [1, 1, 1], [0, 1, 1]]], dtype=float)
-    assert [v.tolist() for v in diadromes(t, np.array([[0.5, 0.5], [2.0, 2.0]]))] == [[1.0], []]
+    assert [v.tolist() for v, _ in diadromes(t, np.array([[0.5, 0.5], [2.0, 2.0]]))] == [[1.0], []]
 
 
 def test_entoli_kodikoi_exodou(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -185,6 +185,11 @@ def test_entoli_kodikoi_exodou(tmp_path: Path, capsys: pytest.CaptureFixture[str
     capsys.readouterr()
     assert main(["stoixeia-elegxos", str(tmp_path / "λείπει.ifc")]) == 2
     assert main(["stoixeia-elegxos", "--orio", "0", str(p)]) == 2
+    olo = p.read_bytes()
+    (tmp_path / "κομμένο.ifc").write_bytes(olo[: len(olo) * 3 // 10])
+    assert main(["stoixeia-elegxos", str(tmp_path / "κομμένο.ifc")]) == 2
+    adeio = Montelo().grapse(tmp_path)  # όροφος χωρίς κανένα στοιχείο
+    assert main(["stoixeia-elegxos", str(adeio)]) == 2
     assert "✗ stoixeia-elegxos" in capsys.readouterr().err
 
 
@@ -264,3 +269,68 @@ def test_opi_mono_ston_gonea_einai_pliroforia(tmp_path: Path) -> None:
     m.f.by_type("IfcRelVoidsElement")[0].RelatingBuildingElement = kommatia[0]
     d = elegxos(m.grapse(tmp_path), nimata=1)
     assert d["opi_mono_ston_gonea"] == [] and d["lathi"] == 0
+
+
+def strosi(m: Montelo, e: Any, koutia: list[Kouti], *, xoris: tuple[int, ...] = ()) -> Any:
+    """Σώμα από κουτιά που ακουμπούν, σε ένα στοιχείο (πλέγμα IfcTriangulatedFaceSet).
+
+    `xoris`: όψεις που λείπουν από κάθε κουτί (0 κάτω, 1 πάνω, 2–5 πλαϊνές), για ανοιχτό πλέγμα."""
+    opseis = [(0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)]
+    items = []
+    for x, y, z, dx, dy, dz in koutia:
+        g = [(x + a * dx, y + b * dy, z + c * dz) for c in (0, 1) for a, b in ((0, 0), (1, 0), (1, 1), (0, 1))]
+        t = [q for i, (a, b, c, d) in enumerate(opseis) if i not in xoris for q in ((a, b, c), (a, c, d))]
+        simeia = m.f.create_entity("IfcCartesianPointList3D", [[1000.0 * float(v) for v in p] for p in g])
+        items.append(
+            m.f.create_entity("IfcTriangulatedFaceSet", Coordinates=simeia, CoordIndex=[[i + 1 for i in q] for q in t])
+        )
+    r = m.f.create_entity("IfcShapeRepresentation", m.ctx["Body"], "Body", "Tessellation", items)
+    ifcopenshell.api.geometry.assign_representation(m.f, product=e, representation=r)
+    ifcopenshell.api.geometry.edit_object_placement(m.f, product=e, matrix=m.strofi)
+    return e
+
+
+def test_toixos_apo_kommatia_poy_akoympoyn_den_einai_keno(tmp_path: Path) -> None:
+    """(α) Σωστό κούφωμα, ο τοίχος δεξιά είναι δύο κουτιά (0,20 + 2,80) κολλητά στο ίδιο στοιχείο."""
+    m = Montelo()
+    k = m.neo("IfcWindow", "Κ", (1.0, 0.05, 1.0, 1.0, 0.15, 1.2))
+    a = (0.0, 0.0, 0.0, 1.0, 0.25, 2.8)
+    koutia = [a, (2.0, 0, 0, 0.2, 0.25, 2.8), (2.2, 0, 0, 2.8, 0.25, 2.8), (1.0, 0, 2.2, 1.0, 0.25, 0.6)]
+    strosi(m, m.neo("IfcWall", "Τ"), [*koutia, (1.0, 0, 0, 1.0, 0.25, 1.0)])
+    d = elegxos(m.grapse(tmp_path), nimata=1)
+    assert (d["lathi"], d["koufomata"], k.Name) == (0, 1, "Κ")
+
+
+@pytest.mark.parametrize("gonia", [0.0, 30.0])
+def test_plaka_me_dyo_stroseis_den_kryvei_to_keno(tmp_path: Path, gonia: float) -> None:
+    """(β) Κενό 0,60 πάνω από το κούφωμα, η πλάκα είναι δύο στρώσεις κολλητές στο ίδιο στοιχείο."""
+    m = Montelo(gonia)
+    t = m.neo("IfcWall", "Τ", (0, 0, 0, 5.0, 0.25, 2.8))
+    k = m.neo("IfcWindow", "Κ", (1.0, 0.05, 1.0, 1.0, 0.15, 1.2))
+    m.opi(t, (1.0, -0.1, 1.0, 1.0, 0.5, 1.8), k)
+    strosi(m, m.neo("IfcSlab", "Π"), [(0, -1.0, 2.8, 5.0, 3.0, 0.05), (0, -1.0, 2.85, 5.0, 3.0, 0.15)])
+    d = elegxos(m.grapse(tmp_path), nimata=1)
+    assert [x["kena_m"]["pano"] for x in d["keno_gyro_apo_koufoma"]] == [0.6] and d["lathi"] == 1
+
+
+def test_symtagis_toixos_me_stroseis(tmp_path: Path) -> None:
+    """(γ) Παράθυρο χωρίς τρύπα σε τοίχο με στρώσεις 5 + 20 + 5 στο ίδιο στοιχείο: ίδιο εύρημα με ένα κουτί 30 εκ."""
+    m = Montelo()
+    m.neo("IfcWindow", "Κ", (1.0, 0.1, 1.0, 1.0, 0.1, 1.2))
+    s = [(0.0, y, 0.0, 4.0, dy, 2.8) for y, dy in ((0.0, 0.05), (0.05, 0.2), (0.25, 0.05))]
+    strosi(m, m.neo("IfcWall", "Τ"), s)
+    (x,) = elegxos(m.grapse(tmp_path), nimata=1)["koufoma_se_symtagi"]
+    assert x["kalypsi"] == 1.0 and x["paxos_m"] == pytest.approx(0.3, abs=1e-3)
+
+
+@pytest.mark.parametrize("xoris", [(1,), (0,), (2, 3)])
+def test_anoixto_plegma_plakas_den_kryvei_to_keno(tmp_path: Path, xoris: tuple[int, ...]) -> None:
+    """Λωρίδα 3 εκ., μετά κενό 0,57 και πλάκα με πλέγμα που δεν κλείνει: το κενό φαίνεται."""
+    m = Montelo()
+    t = m.neo("IfcWall", "Τ", (0, 0, 0, 5.0, 0.25, 2.8))
+    m.neo("IfcWall", "Λ", (0.9, 0, 2.2, 1.2, 0.25, 0.03))
+    k = m.neo("IfcWindow", "Κ", (1.0, 0.05, 1.0, 1.0, 0.15, 1.2))
+    m.opi(t, (1.0, -0.1, 1.0, 1.0, 0.5, 1.8), k)
+    strosi(m, m.neo("IfcSlab", "Π"), [(0, -1.0, 2.8, 5.0, 3.0, 0.18)], xoris=xoris)
+    (x,) = elegxos(m.grapse(tmp_path), nimata=1)["keno_gyro_apo_koufoma"]
+    assert x["kena_m"]["pano"] >= 0.57 - 1e-3

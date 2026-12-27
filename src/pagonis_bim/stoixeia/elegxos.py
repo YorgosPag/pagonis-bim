@@ -20,7 +20,6 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-import ifcopenshell
 import ifcopenshell.util.element as ue
 import ifcopenshell.util.placement as up
 import ifcopenshell.util.unit as uu
@@ -28,7 +27,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from ..dedomena3d.stathmes import orofos_tou
-from ..ifc_koina import sha256_arxeiou
+from ..glb_klasi.synoda import anoikse
 from ..koufomata.opes import einai_koufoma, plaisio
 from ..plegma import plegmata
 
@@ -47,6 +46,7 @@ ELAXISTO_GEMISMA_M = 0.06  # λωρίδα πιο λεπτή, με κενό πί�
 SYNEXEIA_M = 0.005  # στερεά που απέχουν ως τόσο μετρούν ως ένα
 MEXRI_M = 1.0  # πιο μακριά δεν υπάρχει γέμισμα στην πλευρά αυτή (π.χ. κούφωμα κάτω από ανοιχτό στέγαστρο)
 VATHI = (0.1, 0.3, 0.5, 0.7, 0.9)  # του πάχους του κουφώματος
+KOLLITES_M = 1e-4  # όψεις του ίδιου στοιχείου που απέχουν ως τόσο είναι στο ίδιο βάθος
 KONTA_M = 0.01  # τοίχος που απέχει ως τόσο από το βάθος του κουφώματος ανήκει στη θέση του
 
 
@@ -99,13 +99,29 @@ def _se_plaisio(simeia: NDArray[np.float64], pin: NDArray[np.float64]) -> NDArra
     return np.asarray(simeia @ pin[:3, :3].T + pin[:3, 3])
 
 
-def diadromes(trigona: NDArray[np.float64], simeia: NDArray[np.float64]) -> list[NDArray[np.float64]]:
-    """Για κάθε σημείο (u, v) τα βάθη όπου η ακτίνα κατά τον 3ο άξονα συναντά τα τρίγωνα (M × 3 × 3), αύξοντα."""
+Tomes = tuple[NDArray[np.float64], NDArray[np.float64]]  # βάθη αύξοντα, και +1 όπου η ακτίνα βγαίνει, -1 όπου μπαίνει
+
+
+def _forges(vathi: list[float], fores: list[float]) -> Tomes:
+    """Όψεις στο ίδιο βάθος: με ίδια φορά είναι μία (η ακτίνα πέτυχε ακμή δύο τριγώνων), με αντίθετη φορά καμία.
+
+    Αντίθετη φορά στο ίδιο βάθος = δύο κομμάτια του ίδιου στοιχείου που ακουμπούν: το στερεό συνεχίζεται. ΟΧΙ άθροισμα
+    προσήμων σε όλη την ακτίνα: πλέγμα με ανοιχτές ή ασύμφωνες ακμές θα έκρυβε το κενό μπροστά του."""
+    i = np.argsort(vathi, kind="stable")
+    w, s = np.asarray(vathi, dtype=np.float64)[i], np.asarray(fores, dtype=np.float64)[i]
+    omades = np.split(np.arange(len(w)), np.nonzero(np.diff(w) > KOLLITES_M)[0] + 1) if len(w) else []
+    menoyn = [int(o[0]) for o in omades if (s[o] == s[o[0]]).all()]
+    return w[menoyn], s[menoyn]
+
+
+def diadromes(trigona: NDArray[np.float64], simeia: NDArray[np.float64]) -> list[Tomes]:
+    """Για κάθε σημείο (u, v) πού συναντά η ακτίνα κατά τον 3ο άξονα τα τρίγωνα (M × 3 × 3) ενός στοιχείου."""
     a, b, c = trigona[:, 0], trigona[:, 1], trigona[:, 2]
     d = (b[:, 0] - a[:, 0]) * (c[:, 1] - a[:, 1]) - (c[:, 0] - a[:, 0]) * (b[:, 1] - a[:, 1])
     ok = np.abs(d) > 1e-12  # τρίγωνα παράλληλα στην ακτίνα δεν τα συναντά
     a, b, c, d = a[ok], b[ok], c[ok], d[ok]
-    vathi: list[list[float]] = [[] for _ in simeia]
+    vathi: list[tuple[list[float], list[float]]] = [([], []) for _ in simeia]
+    fora = np.sign(d)
     omada = max(1, MAX_ZEVGI // max(1, len(a)))
     for i in range(0, len(simeia) if len(a) else 0, omada):
         u, v = simeia[i : i + omada, :1], simeia[i : i + omada, 1:]  # σημεία × τρίγωνα
@@ -113,9 +129,10 @@ def diadromes(trigona: NDArray[np.float64], simeia: NDArray[np.float64]) -> list
         t = ((b[:, 0] - a[:, 0]) * (v - a[:, 1]) - (u - a[:, 0]) * (b[:, 1] - a[:, 1])) / d
         r, k = np.nonzero((s >= 0) & (t >= 0) & (s + t <= 1))
         w = a[k, 2] + s[r, k] * (b[k, 2] - a[k, 2]) + t[r, k] * (c[k, 2] - a[k, 2])
-        for q, z in zip(r.tolist(), np.round(w, 5).tolist(), strict=True):
-            vathi[i + q].append(z)
-    return [np.unique(np.array(x)) for x in vathi]
+        for q, z, x in zip(r.tolist(), np.round(w, 5).tolist(), fora[k].tolist(), strict=True):
+            vathi[i + q][0].append(z)
+            vathi[i + q][1].append(x)
+    return [_forges(*x) for x in vathi]
 
 
 def _pyknotita(vathi: NDArray[np.float64], lo: float, hi: float) -> float:
@@ -147,7 +164,7 @@ def kalypsi(
     t = toixos[:, :, [u, v, n]]
     kato, ano = t.min(axis=1), t.max(axis=1)
     t = t[(ano[:, :2] >= simeia.min(axis=0)).all(axis=1) & (kato[:, :2] <= simeia.max(axis=0)).all(axis=1)]
-    pax = np.array([_pyknotita(w, a[n] - KONTA_M, b[n] + KONTA_M) for w in diadromes(t, simeia)])
+    pax = np.array([_pyknotita(w, a[n] - KONTA_M, b[n] + KONTA_M) for w, _ in diadromes(t, simeia)])
     if not (pax > 0).any():
         return {"kalypsi": 0.0, "ogkos_m3": 0.0}
     emvado = float(np.prod([b[i] - a[i] - 2 * esoxi for i in (u, v)]))
@@ -200,12 +217,24 @@ def koufomata(f: Any, nimata: int | None = None) -> list[Koufoma]:
     return [Koufoma(f, k, np.vstack(dika[k.id()])) for k in lista if dika[k.id()]]
 
 
-def _diastimata(vathi: NDArray[np.float64], akri: float, fora: int) -> list[tuple[float, float]]:
+def _exo(t: NDArray[np.float64]) -> float:
+    """+1 αν οι όψεις του πλέγματος κοιτούν έξω, -1 αν κοιτούν μέσα (αρνητικός όγκος ή αντεστραμμένοι άξονες)."""
+    x = t - t.reshape(-1, 3).mean(axis=0)
+    return -1.0 if float(np.einsum("ij,ij->", x[:, 0], np.cross(x[:, 1], x[:, 2]))) < 0 else 1.0
+
+
+def _diastimata(tomes: Tomes, akri: float, fora: int) -> list[tuple[float, float]]:
     """Πού είναι μέσα στο στερεό η ακτίνα, από την άκρη του κουφώματος και πέρα: (από, έως) σε μέτρα."""
-    d = np.sort((vathi - akri) * fora)
-    d = d[d > -KONTA_M].clip(0.0)
-    if len(d) % 2:  # η άκρη του κουφώματος είναι ήδη μέσα στο στερεό
-        d = np.r_[0.0, d]
+    d, s = (tomes[0] - akri) * fora, tomes[1] * fora
+    i = np.argsort(d, kind="stable")
+    d, s = d[i], s[i]
+    pera = d > -KONTA_M
+    prin = int((~pera).sum())
+    d, s = d[pera].clip(0.0), s[pera]
+    if len(d) % 2:
+        # μπήκε πριν από την άκρη και βγαίνει μετά: η άκρη του κουφώματος είναι ήδη μέσα στο στερεό. Αλλιώς λείπει όψη
+        # (ανοιχτό πλέγμα): το στερεό μετρά από την πρώτη όψη που βρίσκεται, ώστε να μην κρύβει το κενό μπροστά του
+        d = np.r_[0.0, d] if s[0] > 0 and prin % 2 else np.r_[d, np.inf]
     return [(float(a), float(b)) for a, b in d.reshape(-1, 2)]
 
 
@@ -257,8 +286,10 @@ def kena(
         mesa: list[list[tuple[float, float]]] = [[] for _ in simeia]
         for mono_kato, t in stereo:  # ένα ένα: δύο στερεά που αγγίζονται ή τέμνονται δεν μπερδεύουν το μέσα / έξω
             if not mono_kato or plevra == "kato":
-                for i, w in enumerate(diadromes(t[:, :, [allos, n, kata]], simeia)):
-                    mesa[i] += _diastimata(w, akri, fora)
+                tr = t[:, :, [allos, n, kata]]
+                exo = _exo(tr)
+                for i, (w, s) in enumerate(diadromes(tr, simeia)):
+                    mesa[i] += _diastimata((w, s * exo), akri, fora)
         d = np.array([_keno(x, elaxisto_gemisma) for x in mesa])
         # το κούφωμα συχνά προεξέχει από τον τοίχο: αρκεί στερεό σε ένα από τα βάθη
         if (mesi := float(np.median(d.reshape(len(vathi), m).min(axis=0)))) <= mexri:
@@ -347,8 +378,11 @@ def elegxos(
         raise ValueError("η λίστα κλάσεων δεν μπορεί να είναι κενή")
     if esoxi < 0 or vima <= 0 or anoxi_kenou < 0 or not 0 < orio_merikis <= orio <= 1:
         raise ValueError("θέλει εσοχή ≥ 0, βήμα > 0, ανοχή κενού ≥ 0 και 0 < όριο μερικής κάλυψης ≤ όριο κάλυψης ≤ 1")
-    f: Any = ifcopenshell.open(str(ifc))
+    arxeio = anoikse(Path(ifc)).kyrio
+    f = arxeio.model
     ola, adeia, xoris = domi(f, klaseis)
+    if not ola:
+        raise ValueError(f"κανένα στοιχείο των κλάσεων {', '.join(klaseis)}, το IFC είναι άδειο ή κομμένο: {ifc}")
     kouf, zevgi, me_keno = koufomata_se_toixous(
         f, esoxi=esoxi, vima=vima, elaxisto=orio_merikis, anoxi_kenou=anoxi_kenou, nimata=nimata
     )
@@ -358,7 +392,7 @@ def elegxos(
         plithos[e.is_a()] = plithos.get(e.is_a(), 0) + 1
     return {
         "v": 1,
-        "pigi_ifc": {"arxeio": Path(ifc).name, "sha256": sha256_arxeiou(Path(ifc))},
+        "pigi_ifc": arxeio.proelefsi,
         "parametroi": {
             "klaseis": list(klaseis),
             "esoxi_m": esoxi,

@@ -12,6 +12,14 @@
   "timi": 1.1037,
   "pigi": "domatia.anagnosi YPSOS_TOMIS + METATOPISI_TOMIS (ίδια τομή με τη symfiliosi)"
  },
+ "ypsos_tomis_xamhlou_toixou_m": {
+  "timi": 0.25,
+  "pigi": "χωρίς πηγή· δεύτερη τομή, μόνο για τοίχους χαμηλότερους από ypsos_tomis_m ανάμεσα σε δύο δωμάτια (στηθαίο, ποδιά σερβιρίσματος): κλείνουν το πέρασμα, δεν σχεδιάζονται"
+ },
+ "anoxi_xamhlou_toixou_m": {
+  "timi": 0.05,
+  "pigi": "χωρίς πηγή· χαμηλός τοίχος είναι ανάμεσα σε δύο δωμάτια όταν απέχει ως τόσο και από τα δύο"
+ },
  "perithorio_akinitou_m": {
   "timi": 0.3,
   "pigi": "χωρίς πηγή· τοίχοι / κουφώματα ως τόσο έξω από το όριο του ακινήτου ανήκουν στην κάτοψή του"
@@ -180,6 +188,9 @@
    ],
    "koinoxrista_objecttype": [
     "ΚΟΙΝΟΧΡΗΣΤΟΣ_ΤΟΙΧΟΣ_ΚΛΙΜΑΚΟΣΤΑΣΙΟΥ"
+   ],
+   "xoroi_me_dikes_portes_objecttype": [
+    "ΑΠΟΘΗΚΗ"
    ],
    "domatio_objecttype": "ΔΩΜΑΤΙΟ"
   },

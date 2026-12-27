@@ -3,7 +3,7 @@
     <info>
         <title>EPIPLA — έπιπλα στο IFC για την κάτοψη μελέτης: Pagonis_Epiplo (ΜΕΛ-ΕΠΙΠ-IFC, #448)</title>
         <version>1.0</version>
-        <description>Γενικό, χωρίς δεδομένα έργου. Όταν ένας χώρος έχει IfcFurniture, η meleti-akiniton παίρνει αυτά τα έπιπλα και δεν κάνει αυτόματη πρόταση. E01: κάθε IfcFurniture έχει Pagonis_Epiplo με Kwdikos (τύπος των κανόνων ως πρόθεμα, π.χ. ΝΤΟΥΛΑΠΑ_ΑΝΟΙΓΟΜΕΝΗ_55x140), Anoigma και ύψη Y0_cm / Y1_cm από το δάπεδο. E02: ανοιγόμενο έπιπλο έχει και Fora. Αλλαγή μόνο με PR.</description>
+        <description>Γενικό, χωρίς δεδομένα έργου. Όταν ένας χώρος έχει IfcFurniture ή IfcSanitaryTerminal, η meleti-akiniton τα παίρνει ως έχουν και προτείνει μόνο τις οικογένειες επίπλων που λείπουν. E01: κάθε IfcFurniture έχει Pagonis_Epiplo με Kwdikos (τύπος των κανόνων ως πρόθεμα, π.χ. ΝΤΟΥΛΑΠΑ_ΑΝΟΙΓΟΜΕΝΗ_55x140), Anoigma και ύψη Y0_cm / Y1_cm από το δάπεδο. E02: ανοιγόμενο έπιπλο έχει και Fora. Αλλαγή μόνο με PR.</description>
         <date>2026-12-24</date>
         <purpose>κάτοψη μελέτης ακινήτου από το IFC (Κ-099)· έλεγχοι φύλλων ντουλάπας και ζωνών χρήσης</purpose>
     </info>

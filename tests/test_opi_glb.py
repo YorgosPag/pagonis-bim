@@ -177,7 +177,8 @@ def test_i_plaka_exei_trypa(montelo: Path) -> None:
     P, I = _plegma(montelo, plaka)  # noqa: E741
     assert plaka["nt"] > 12  # ακέραιο κουτί = 12 τρίγωνα· με τρύπα περισσότερα
     # C4D σε εκ.: X = x/10 + TX, Z = y/10 + TZ (ifc_se_montelo3d)
-    tx, tz = 4817.6, 3677.4
+    vendor = _fortose_vendor()
+    tx, tz = vendor.TX, vendor.TZ
     kentro_opis = (200.0 + tx, 200.0 + tz)
     assert _tomes_katakoryfis(P, I, *kentro_opis) == 0  # μέση της οπής: περνά κανείς χωρίς να βρει πλάκα
     assert _tomes_katakoryfis(P, I, 30.0 + tx, 70.0 + tz) == 2  # στο συμπαγές μέρος: πάνω και κάτω όψη

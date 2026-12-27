@@ -18,7 +18,7 @@ from pagonis_bim.roi.stadio import sha256_arxeiou
 
 
 def _plaisio(tmp_path: Path) -> Plaisio:
-    return Plaisio("KOLEVO", tmp_path, tmp_path / "LOGS" / "roi_test", dokimi=True)
+    return Plaisio("DOKIMASTIKO", tmp_path, tmp_path / "LOGS" / "roi_test", dokimi=True)
 
 
 def test_ola_ok_dimosieyetai(tmp_path):
@@ -80,7 +80,7 @@ def test_agnosto_stadio_apotyxias():
 def test_anafora_json_md(tmp_path):
     anafora = trexe_roi(stadia_dokimis("sygkrisi"), _plaisio(tmp_path))
     p_json, p_md = grapse_anafora(anafora, tmp_path / "LOGS", "2026-12-16_000000")
-    assert p_json.name == "roi_KOLEVO_2026-12-16_000000.json"
+    assert p_json.name == "roi_DOKIMASTIKO_2026-12-16_000000.json"
     assert json.loads(p_json.read_text(encoding="utf-8"))["dimosieythike"] is False
     md = p_md.read_text(encoding="utf-8")
     assert "**Δημοσιεύτηκε:** ΟΧΙ" in md and "| proxeiro_selidas | — δεν έτρεξε" in md
@@ -91,35 +91,35 @@ def test_anafora_json_md(tmp_path):
 
 
 def test_cli_dokimi_ok(tmp_path, capsys):
-    (tmp_path / "KOLEVO").mkdir()
-    assert main(["roi", "--ergo", "KOLEVO", "--dokimi", "--riza", str(tmp_path)]) == 0
-    anafores = list((tmp_path / "KOLEVO" / "LOGS").glob("roi_KOLEVO_*.json"))
+    (tmp_path / "DOKIMASTIKO").mkdir()
+    assert main(["roi", "--ergo", "DOKIMASTIKO", "--dokimi", "--riza", str(tmp_path)]) == 0
+    anafores = list((tmp_path / "DOKIMASTIKO" / "LOGS").glob("roi_DOKIMASTIKO_*.json"))
     assert len(anafores) == 1 and "δημοσιεύτηκε: ναι" in capsys.readouterr().out
 
 
 def test_cli_apotyxia_kodikos_1(tmp_path):
-    (tmp_path / "KOLEVO").mkdir()
-    assert main(["roi", "--ergo", "KOLEVO", "--dokimi", "--riza", str(tmp_path), "--apotyxia-se", "elegxoi"]) == 1
+    (tmp_path / "DOKIMASTIKO").mkdir()
+    assert main(["roi", "--ergo", "DOKIMASTIKO", "--dokimi", "--riza", str(tmp_path), "--apotyxia-se", "elegxoi"]) == 1
 
 
 @pytest.mark.parametrize(
     "orismata",
     [
-        ["roi", "--ergo", "KOLEVO"],  # χωρίς --dokimi: τα πραγματικά στάδια έρχονται μετά τον πιλότο
-        ["roi", "--ergo", "kolevo", "--dokimi"],  # μόνο κεφαλαία ASCII
-        ["roi", "--ergo", "ΚΟΛΕΒΟ", "--dokimi"],
+        ["roi", "--ergo", "DOKIMASTIKO"],  # χωρίς --dokimi: τα πραγματικά στάδια έρχονται μετά τον πιλότο
+        ["roi", "--ergo", "dokimastiko", "--dokimi"],  # μόνο κεφαλαία ASCII
+        ["roi", "--ergo", "ΔΟΚΙΜΑΣΤΙΚΟ", "--dokimi"],
         ["roi", "--ergo", "DEN_YPARXEI", "--dokimi"],
     ],
 )
 def test_cli_arnitika(tmp_path, orismata):
-    (tmp_path / "KOLEVO").mkdir()
+    (tmp_path / "DOKIMASTIKO").mkdir()
     assert main([*orismata, "--riza", str(tmp_path)]) == 2
 
 
 def test_cli_se_konsola_cp1253(tmp_path):
     """Κονσόλα Windows με cp1253: το «✓» δεν κωδικοποιείται — η εντολή δεν πρέπει να καταρρέει (βρέθηκε 16/12)."""
-    (tmp_path / "KOLEVO").mkdir()
+    (tmp_path / "DOKIMASTIKO").mkdir()
     env = {**os.environ, "PYTHONIOENCODING": "cp1253", "PYTHONPATH": str(Path(__file__).resolve().parents[1] / "src")}
-    for orismata in (["--help"], ["roi", "--ergo", "KOLEVO", "--dokimi", "--riza", str(tmp_path)]):
+    for orismata in (["--help"], ["roi", "--ergo", "DOKIMASTIKO", "--dokimi", "--riza", str(tmp_path)]):
         r = subprocess.run([sys.executable, "-m", "pagonis_bim", *orismata], env=env, capture_output=True, check=False)
         assert r.returncode == 0, r.stderr.decode("cp1253", "replace")

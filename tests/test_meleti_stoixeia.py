@@ -97,6 +97,23 @@ def test_merika_leipoun() -> None:
     ]
 
 
+def _lista(m: Mont, e: Any, onoma: str, idiotita: str, times: list[str]) -> None:
+    ps = ifcopenshell.api.pset.add_pset(m.f, product=e, name=onoma)
+    v = [m.f.create_entity("IfcText", x) for x in times]
+    ps.HasProperties = [m.f.create_entity("IfcPropertyListValue", Name=idiotita, ListValues=v)]
+
+
+def test_lista_timon_ginetai_ena_keimeno(tmp_path: Path) -> None:
+    """Ιδιότητα με πολλές τιμές (IfcPropertyListValue): καθαρό κείμενο στην πινακίδα, χωρίς αγκύλες και εισαγωγικά."""
+    m = _me_stoixeia(None, None)
+    _lista(m, _akinito(m), PSET_MELETIS_AKINITOU, "Apofaseis", ["πρώτη απόφαση", " ", "δεύτερη απόφαση"])
+    _lista(m, m.f.by_type("IfcProject")[0], PSET_MELETIS_ERGOU, "Protypa", [" "])
+    d = _dedomena(m, tmp_path)
+    assert _pedio(d, "Αποφάσεις") == "πρώτη απόφαση · δεύτερη απόφαση"
+    assert _pedio(d, "Πρότυπα") == ""  # λίστα μόνο με κενά = λείπει
+    assert any(f"{PSET_MELETIS_ERGOU}.Protypa" in r[1] for r in d["res"])
+
+
 def test_xoris_arxeio() -> None:
     m = _me_stoixeia(None, None)
     times, elleipsi = stoixeia_meletis(_akinito(m), None)

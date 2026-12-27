@@ -36,6 +36,7 @@ _EPAFI_M2 = 1e-4  # μικρότερη κοινή επιφάνεια είναι 
 class Patima:
     z: float
     q: Any  # κάτοψη
+    kato: float | None = None  # η πιο χαμηλή κάτω επιφάνεια της σκάλας εκεί· None = δεν βρέθηκε
 
 
 @dataclass(frozen=True)
@@ -96,6 +97,7 @@ def stoixeia_skalas(f: Any, par: Mapping[str, Any]) -> list[tuple[Any, list[Any]
 def patimata(plegmata: Iterable[Plegma], elaxisto_rixti: float, elaxisto_emvado: float) -> tuple[Patima, ...]:
     """Τα πατήματα από κάτω προς τα πάνω· στάθμες πιο κοντά από ``elaxisto_rixti`` (σκαλί και επένδυση) είναι ένα."""
     trigona: list[tuple[float, Any]] = []
+    katoi: list[tuple[float, Any]] = []  # τρίγωνα που κοιτούν προς τα κάτω: (χαμηλότερη κορυφή, κάτοψη)
     for korifes, tr in plegmata:
         a, b, c = korifes[tr[:, 0]], korifes[tr[:, 1]], korifes[tr[:, 2]]
         n = np.cross(b - a, c - a)
@@ -104,13 +106,26 @@ def patimata(plegmata: Iterable[Plegma], elaxisto_rixti: float, elaxisto_emvado:
             q = Polygon([(float(p[0]), float(p[1])) for p in t])
             if q.is_valid and q.area > 1e-8:
                 trigona.append((float(t[:, 2].mean()), q))
+        for t in np.stack([a, b, c], 1)[n[:, 2] < 0]:
+            q = Polygon([(float(p[0]), float(p[1])) for p in t])
+            if q.is_valid and q.area > 1e-8:
+                katoi.append((float(t[:, 2].min()), q))
     omades: list[list[tuple[float, Any]]] = []
     for z, q in sorted(trigona, key=lambda x: x[0]):
         if not omades or z - omades[-1][0][0] >= elaxisto_rixti:
             omades.append([])
         omades[-1].append((z, q))
-    ola = [Patima(max(z for z, _ in om), _kleise(enosi([q for _, q in om]), 0.001)) for om in omades]
-    return tuple(p for p in ola if p.q.area >= elaxisto_emvado)
+    ola = [(max(z for z, _ in om), _kleise(enosi([q for _, q in om]), 0.001)) for om in omades]
+    return tuple(Patima(z, q, _kato_epifaneia(z, q, katoi)) for z, q in ola if q.area >= elaxisto_emvado)
+
+
+def _kato_epifaneia(z: float, q: Any, katoi: Iterable[tuple[float, Any]]) -> float | None:
+    """Η χαμηλότερη κάτω επιφάνεια πάνω από το ``q``. Μόνο αν οι κάτω επιφάνειες καλύπτουν όλο το πάτημα: αλλιώς
+    ``None``, γιατί ελεύθερο ύψος που δεν αποδεικνύεται δεν μετρά."""
+    dika = [(k, g) for k, g in katoi if k < z and g.intersection(q).area > _EPAFI_M2]
+    if not dika or q.difference(enosi([g for _, g in dika]).buffer(0.001)).area > _EPAFI_M2:
+        return None
+    return min(k for k, _ in dika)
 
 
 def _kleise(g: Any, keno: float) -> Any:
@@ -281,7 +296,11 @@ def eggrafi(
         "perigramma": [p for p in perigramma if len(p) > 2],
         "pigi_perigrammatos": keno.pigi,
         **({"keno_anapodeikto": "· ".join(keno.aities)} if keno.aities else {}),
-        "patimata": [{"p": kyrio(p.q), "y": round((p.z - z) * 100.0, 1)} for p in a.patimata],
+        "patimata": [
+            {"p": kyrio(p.q), "y": round((p.z - z) * 100.0, 1)}
+            | ({} if p.kato is None else {"kato": round((p.kato - z) * 100.0, 1)})
+            for p in a.patimata
+        ],
         "fora": [simeio(p.q.centroid.x, p.q.centroid.y) for p in a.patimata],
         "platyskalo": [] if plat is None else kyrio(plat),
         "vathos_platyskalou_cm": round(zitoumeno * 100.0, 1),

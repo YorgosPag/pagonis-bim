@@ -1,6 +1,6 @@
 """Γραμμή εντολών: `python -m pagonis_bim <εντολή>`.
 
-roi      --ergo KOLEVO --dokimi [--riza C:\\PAGONIS_BIM] [--apotyxia-se <στάδιο>]   (Κ-094 Φ1, BLD-03)
+roi      --ergo <ΕΡΓΟ> --dokimi [--riza <φάκελος έργων>] [--apotyxia-se <στάδιο>]   (Κ-094 Φ1, BLD-03)
 kanones  [--pigi vendor/c4d_snapshot] [--md αναφορά.md] [--json αναφορά.json]     (BLD-04)
 mitroo   metafora | paragogi | elegxos  ·  kanonas neos --prosxedio <πρόχειρο.json>     (ΣΥΜΠ-03)
 dedomena3d <μοντέλο.ifc> <φάκελος εξόδου> [--anatheorisi P03]                       (ΣΥΓ-Δ)
@@ -643,9 +643,9 @@ def kataskevi_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(prog="python -m pagonis_bim", description="Ροή BIM του γραφείου Παγώνη")
     sub = ap.add_subparsers(dest="entoli", required=True)
     r = sub.add_parser("roi", help="ροή Κ-094 Φ1: εξαγωγή → έλεγχοι → σύγκριση → πρόχειρο σελίδας")
-    r.add_argument("--ergo", required=True, help="π.χ. KOLEVO")
+    r.add_argument("--ergo", required=True, help="όνομα φακέλου του έργου (κεφαλαία λατινικά, ψηφία, _)")
     r.add_argument("--dokimi", action="store_true", help="με ψεύτικα στάδια (το μόνο διαθέσιμο ως τον πιλότο)")
-    r.add_argument("--riza", default=str(RIZA_PROEPILOGI), help=r"φάκελος έργων (προεπιλογή C:\PAGONIS_BIM)")
+    r.add_argument("--riza", default=str(RIZA_PROEPILOGI), help="φάκελος έργων (προεπιλογή %(default)s)")
     r.add_argument("--apotyxia-se", choices=SEIRA, help="δοκιμή: το στάδιο αυτό αποτυγχάνει")
     r.set_defaults(synartisi=_roi)
     k = sub.add_parser("kanones", help="διασταύρωση μητρώου / NK_PLAN / json (BLD-04)")

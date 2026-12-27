@@ -27,7 +27,7 @@ class Plaisio:
     """Ό,τι κοινό βλέπουν όλα τα στάδια μιας εκτέλεσης."""
 
     ergo: str
-    fakelos_ergou: Path  # π.χ. C:\\PAGONIS_BIM\\KOLEVO
+    fakelos_ergou: Path  # <φάκελος έργων>\\<ΕΡΓΟ>
     fakelos_ektelesis: Path  # π.χ. …\\LOGS\\roi_2026-12-16_201500 — εδώ γράφουν τα στάδια
     dokimi: bool
 

@@ -5,7 +5,9 @@ from __future__ import annotations
 import re
 import unicodedata
 from collections.abc import Iterable, Mapping
-from typing import Any
+from typing import Any, NamedTuple
+
+from shapely.geometry import Polygon
 
 from ..epipla import pinakas
 from . import kanones as kn
@@ -14,6 +16,29 @@ from . import kanones as kn
 EIDH_YGIEINHS = frozenset(
     ("BATH", "BIDET", "CISTERN", "SANITARYFOUNTAIN", "SHOWER", "SINK", "TOILETPAN", "URINAL", "WASHHANDBASIN", "WCSEAT")
 )
+
+
+class Kouti(NamedTuple):
+    """Έπιπλο ή είδος υγιεινής: κάτοψη, ύψη, ``PredefinedType`` του IFC."""
+
+    g: Polygon
+    y0: float
+    y1: float
+    typos_ifc: str
+
+
+def enthetos(eidos: Kouti, epiplo: Kouti, typoi: Iterable[str], anoxi: float) -> bool:
+    """Νιπτήρας ή νεροχύτης χωνεμένος σε έπιπλο: μέσα στην κάτοψή του (εμβαδόν έξω ως ``anoxi``), ως την πάνω πλευρά.
+
+    Κοινό για τις ζώνες χρήσης και τον έλεγχο 2. ``typoi``: ``genika.enthetoi_typoi_ifc`` των κανόνων.
+    """
+    return (
+        eidos.typos_ifc in typoi
+        and epiplo.typos_ifc not in EIDH_YGIEINHS
+        and eidos.g.difference(epiplo.g).area <= anoxi
+        and eidos.y0 >= epiplo.y0
+        and eidos.y1 >= epiplo.y1
+    )
 
 
 def typos_onomatos(n: str, onomata: Iterable[str]) -> str | None:

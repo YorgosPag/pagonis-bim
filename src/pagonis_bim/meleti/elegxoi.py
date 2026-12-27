@@ -35,7 +35,7 @@ from ..entoles_koina import bcf
 from . import anoikta as an
 from . import evrima_kleidi as ek
 from . import kanones as kn
-from .prothema import EIDH_YGIEINHS
+from .prothema import Kouti, enthetos
 from .prothema import typos_onomatos as _typos
 from .xwroi import Xwroi
 
@@ -304,14 +304,9 @@ class Elegktis:
                 )
 
     def enthetos(self, a: Stoixeio, b: Stoixeio) -> bool:
-        """Νιπτήρας ή νεροχύτης ``a`` χωνεμένος στο έπιπλο ``b``: μέσα στην κάτοψή του, ως την πάνω επιφάνειά του."""
-        return (
-            a.typos_ifc in self.t("genika", "enthetoi_typoi_ifc")
-            and b.typos_ifc not in EIDH_YGIEINHS
-            and a.g.difference(b.g).area <= self.tol
-            and a.y0 >= b.y0
-            and a.y1 >= b.y1
-        )
+        """Νιπτήρας ή νεροχύτης ``a`` χωνεμένος στο έπιπλο ``b`` (κοινός κανόνας με τις ζώνες χρήσης)."""
+        ka, kb = (Kouti(e.g, e.y0, e.y1, e.typos_ifc) for e in (a, b))
+        return enthetos(ka, kb, self.t("genika", "enthetoi_typoi_ifc"), self.tol)
 
     def kouti_kouti(self) -> None:
         for i, a in enumerate(self.epipla):

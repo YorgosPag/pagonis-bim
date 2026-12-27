@@ -381,7 +381,14 @@ class Topothetis:
     def kouzina(self, x: Xoros, kt: Mapping[str, Any]) -> None:
         stasi = list(kt.get("stasi", []))
         # κουζίνα από το IFC: ο πάγκος είναι του μοντέλου, δεν μπαίνει δεύτερος
-        pagkos = [e for e in stasi if e.get("omada") == "pagkos" and not self._exei(x, e["n"])]
+        # σκέτος νεροχύτης στο IFC (``kalyptei``): ο πάγκος μπαίνει, χωρίς δικό του νεροχύτη
+        pagkos = [
+            e
+            for e in stasi
+            if e.get("omada") == "pagkos"
+            and not self._exei(x, e["n"])
+            and not ("kalyptei" in e and self._exei(x, e["kalyptei"]))
+        ]
         if self._exei(x, "ΚΟΥΖ"):
             leipei = [str(e["n"]) for e in pagkos if self._oik(e["n"]) != "ΚΟΥΖ"]
             if leipei:

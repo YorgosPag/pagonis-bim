@@ -230,6 +230,86 @@ def test_niptiras_mesa_sto_epiplo_tou_den_einai_sygkroysi() -> None:
     assert len(_sygk(d, "2")) == 1  # μέσα σε άλλο είδος υγιεινής, όχι σε έπιπλο
 
 
+def _nip(n: str, x: float, typos: str = "WASHHANDBASIN", y: tuple[float, float] = (70, 85)) -> dict[str, Any]:
+    """Είδος 50 × 40 χωνεμένο από την πλάτη ενός επίπλου που ακουμπά στον τοίχο y = 0."""
+    return _ep(n, "Λ", (x, 0, x + 50, 40), y) | {"typos_ifc": typos}
+
+
+def _zwnes(kat: str, epipla: list[dict[str, Any]]) -> tuple[dict[str, tuple[float, ...]], list[str]]:
+    """Οι ζώνες (όνομα → όρια) των επίπλων σε χώρο 500 × 400 και οι συγκρούσεις 3 μαζί τους."""
+    d = _kena() | {"rooms": [_r("Λ", kat, 0, 0, 500, 400)], "epipla": epipla}
+    d["zwnes"] = zwnes_epiplon_ifc(d, kn.diavase(), 100.0)
+    return {z["n"].split()[0]: Polygon(z["p"]).bounds for z in d["zwnes"]}, _sygk(d, "3")
+
+
+@pytest.mark.parametrize("nipthres", [(15.0,), (5.0, 85.0)])
+def test_zwnh_epiplou_me_xwnemeno_niptira_einai_mprosta_tou(nipthres: tuple[float, ...]) -> None:
+    """Ο χωνεμένος δεν είναι διπλανός του επίπλου του και δεν έχει δική του ζώνη: μία ζώνη, όχι πάνω στη λεκάνη."""
+    platos = 80.0 if len(nipthres) == 1 else 140.0
+    ep = [_nip(f"ΝΙΠΤΗΡΑΣ_{i}", x) for i, x in enumerate(nipthres)]
+    ep.append(_ep("ΕΠΙΠΛΟ_ΝΙΠΤΗΡΑ", "Λ", (0, 0, platos, 45), (0, 82)))
+    ep.append(_ep("ΛΕΚΑΝΗ", "Λ", (platos + 20, 0, platos + 60, 70), (0, 40)) | {"typos_ifc": "TOILETPAN"})
+    zwnes, sygk = _zwnes("ΛΟΥΤΡΟ/WC", ep)
+    assert set(zwnes) == {"ΖΩΝΗ_ΕΠΙΠΛΟ_ΝΙΠΤΗΡΑ", "ΖΩΝΗ_ΛΕΚΑΝΗ"}
+    assert zwnes["ΖΩΝΗ_ΕΠΙΠΛΟ_ΝΙΠΤΗΡΑ"] == pytest.approx((platos / 2 - 37.5, 45.0, platos / 2 + 37.5, 120.0))
+    assert sygk == []
+
+
+def test_zwnh_pagkou_me_xwnemeno_neroxyti_dipla_se_psygeio() -> None:
+    ep = [
+        _nip("ΝΕΡΟΧΥΤΗΣ_1", 135, "SINK", (75, 90)),
+        _ep("ΚΟΥΖ_ΠΑΓΚΟΣ_120", "Λ", (100, 0, 220, 60), (0, 90)),
+        _ep("ΨΥΓΕΙΟ", "Λ", (220, 0, 280, 65), (0, 200)),
+    ]
+    zwnes, sygk = _zwnes("ΚΟΥΖΙΝΑ", ep)
+    assert zwnes == {
+        "ΖΩΝΗ_ΚΟΥΖ_ΠΑΓΚΟΣ_120": pytest.approx((100.0, 60.0, 220.0, 150.0)),
+        "ΖΩΝΗ_ΨΥΓΕΙΟ": pytest.approx((220.0, 65.0, 280.0, 155.0)),
+    }
+    assert sygk == []
+
+
+def test_epiplo_xwris_diki_tou_zwnh_ti_dinei_kathe_xwnemeno() -> None:
+    """Πάγκος που δεν τον ξέρουν οι κανόνες: ζώνη μπροστά του στη θέση κάθε νιπτήρα, όχι στη μέση του ούτε μέσα του."""
+    pagkos = _ep("ΠΑΓΚΟΣ_ΛΟΥΤΡΟΥ", "Λ", (0, 0, 240, 45), (0, 82))
+    zwnes, sygk = _zwnes("ΛΟΥΤΡΟ/WC", [pagkos, _nip("ΝΙΠΤΗΡΑΣ_1", 20), _nip("ΝΙΠΤΗΡΑΣ_2", 170)])
+    assert zwnes == {
+        "ΖΩΝΗ_ΝΙΠΤΗΡΑΣ_1": pytest.approx((7.5, 45.0, 82.5, 120.0)),
+        "ΖΩΝΗ_ΝΙΠΤΗΡΑΣ_2": pytest.approx((157.5, 45.0, 232.5, 120.0)),
+    }
+    assert sygk == []
+    pagkos["n"] = "ΒΑΣΗ_ΧΤΙΣΤΗ"  # βάθος χωρίς πλάτος στον κανόνα: το πλάτος είναι του νεροχύτη, όχι του πάγκου
+    zwnes, _ = _zwnes("ΚΟΥΖΙΝΑ", [pagkos, _nip("ΝΕΡΟΧΥΤΗΣ_1", 20, "SINK")])
+    assert zwnes == {"ΖΩΝΗ_ΝΕΡΟΧΥΤΗΣ_1": pytest.approx((20.0, 45.0, 70.0, 135.0))}
+
+
+def test_kouzina_mono_me_neroxyti_sto_ifc_pairnei_ton_ypoloipo_pagko() -> None:
+    rooms = [_r("Κ", "ΚΟΥΖΙΝΑ", 0, 0, 900, 700)]
+    neroxytis = _ep("ΝΕΡΟΧΥΤΗΣ_1", "Κ", (0, 640, 60, 700), (75, 90)) | {"typos_ifc": "SINK"}
+    ap, zw = _me_yparxonta(rooms, [neroxytis])
+    onomata = [str(e["n"]) for e in ap.epipla]
+    for n in ("ΚΟΥΖ_ΕΣΤΙΕΣ", "ΚΟΥΖ_ΠΑΓΚΟΣ", "ΚΟΥΖ_ΠΛΥΝΤΗΡΙΟ", "ΨΥΓΕΙΟ", "ΠΑΝΩ_ΝΤΟΥΛΑΠΙΑ"):
+        assert [o for o in onomata if o.startswith(n)], n
+    assert not [o for o in onomata if "ΝΕΡΟΧΥΤΗΣ" in o]
+    assert not [r for r in ap.res if "νεροχύτ" in r[1].lower() or "κουζίνα του μοντέλου" in r[1]]
+    assert len(zw) == 1  # ο σκέτος νεροχύτης κρατά ελεύθερο τον χώρο μπροστά του
+    d = _kena() | {"rooms": rooms, "epipla": [neroxytis, *ap.epipla], "zwnes": [*zw, *ap.zwnes]}
+    assert _sygk(d, "2") == _sygk(d, "3") == []
+
+
+def test_loutro_se_dyo_xwrous_xwris_toixo_den_leipei_toixos() -> None:
+    """Η γραμμή ανάμεσα στα δύο κομμάτια του λουτρού δεν είναι κενό τοίχου. Προς άλλον χώρο εξακολουθεί να είναι."""
+    rooms = [_r("Λ1", "ΛΟΥΤΡΟ/WC", 0, 0, 150, 300), _r("Λ2", "ΛΟΥΤΡΟ/WC", 150, 0, 300, 300)]
+    walls = [{"p": _orth(-10, -10, 310, 0), "m": "Τ"}, {"p": _orth(-10, 300, 310, 310), "m": "Τ"}]
+    d = _kena() | {"rooms": rooms, "walls": walls}
+    d["anoigmata"] = [{"n": "ΕΞΩΠΟΡΤΑ", "typos": "ΑΝΟΙΓΟΜΕΝΗ", "line": [-5, 100, -5, 180], "eisodos": True}]
+    assert an.anoikta_selidas(d, kn.diavase()) == []
+    assert _sygk(d, "6b") == []
+    rooms[0]["katigoria"] = "ΥΠΝΟΔΩΜΑΤΙΟ"
+    (o,) = an.anoikta_selidas(d, kn.diavase())
+    assert not o.perasma
+
+
 def test_eidos_ygieinis_xwris_pset_den_grafei_elleipseis(tmp_path: Path) -> None:
     m = _montelo()
     w = m.stoixeio("IfcSanitaryTerminal", "WC_01", "02", [(5.1, 5.0, Z, 5.8, 5.4, Z + 0.4)])

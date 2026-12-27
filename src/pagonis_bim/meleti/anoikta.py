@@ -92,7 +92,7 @@ def _epafes(
     """Τα ανοίγματα εκεί που οι δύο χώροι ακουμπούν: ευθείες επαφές δίχως τοίχο και πόρτα (πολύγωνο, πλάτος).
 
     Άνοιγμα τοίχου = τοίχος στις δύο άκρες της επαφής και χώρος που φαρδαίνει πίσω του. Ενιαίος χώρος σε δύο κομμάτια
-    δεν έχει τέτοιο τοίχο και δεν μετρά, εκτός αν ο ένας χώρος θέλει πόρτα (``oxi``, λουτρό): εκεί λείπει τοίχος.
+    δεν έχει τέτοιο τοίχο και δεν μετρά, εκτός αν μόνο ο ένας θέλει πόρτα (``oxi``, λουτρό): εκεί λείπει τοίχος.
     """
     koino = qa.boundary.intersection(qb.buffer(epafi, join_style="mitre")).difference(kleisto)
     grammes = [g for g in getattr(koino, "geoms", [koino]) if isinstance(g, LineString) and g.length > 0]
@@ -148,7 +148,8 @@ def anoikta(
         apo = qa.distance(qb)
         if apo > mx:
             continue
-        oxi = bool(klista & {dwmatia[a][1], dwmatia[b][1]})
+        # λουτρό σε δύο χώρους του IFC: ανάμεσά τους δεν λείπει τοίχος, όπως σε κάθε ενιαίο χώρο σε κομμάτια
+        oxi = (dwmatia[a][1] in klista) != (dwmatia[b][1] in klista)
         vrika: list[tuple[Polygon, float]] = []
         zwnh = qa.buffer(mx, join_style="mitre").intersection(qb.buffer(mx, join_style="mitre"))
         keno = zwnh.difference(olo).difference(kleisto)

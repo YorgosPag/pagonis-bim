@@ -5,7 +5,8 @@
 - Τιμή και στο JSON και στο IFC που διαφέρουν → σφάλμα (δύο πηγές αλήθειας), ποτέ σιωπηλή επιλογή.
 - Το `GrossFloorArea` δεχόμαστε ως μικτό μόνο με ρητή δήλωση στο `ifc.mikto_apo_gross`, γιατί κάποιες εντολές γράφουν
   εκεί το καθαρό. Όταν στον ίδιο χώρο δεν ξεπερνά το `Net` πάνω από την ανοχή `anochi_mikto_katharo`, δεν το δεχόμαστε
-  ούτε με δήλωση· όταν είναι μικρότερο, τα δεδομένα είναι αντιφατικά → σφάλμα.
+  ούτε με δήλωση. Εξαίρεση ο ανοιχτός χώρος, που δεν έχει τοίχους: ίσα δεκτά με τη δήλωση, με «Προσοχή».
+  Όταν είναι μικρότερο, τα δεδομένα είναι αντιφατικά → σφάλμα.
 - Όταν το IFC δεν δίνει το εμβαδόν της βάσης αλλά δίνει το άλλο (Net ή Gross), αυτό γίνεται όριο για την τιμή του JSON:
   έξω από το όριο → σφάλμα· ίση με το καθαρό, ενώ η βάση είναι μικτό (ή το αντίστροφο) → ελλιπές.
 - Ό,τι πάρθηκε μόνο από το JSON ενώ δόθηκε IFC, και κάθε δήλωση που αλλάζει τι μετρά, φαίνεται στα ευρήματα.
@@ -70,6 +71,7 @@ class _Emvado:
     ypopto_kato: bool = False  # JSON ίσο με το κάτω όριο = καθαρό στη θέση του μικτού, ή χώρος που δεν μετρήθηκε
     ypopto_ano: bool = False  # JSON ίσο με το άνω όριο = μικτό στη θέση του καθαρού
     logoi: list[str] = field(default_factory=list)
+    iso_me_katharo: bool = False  # ανοιχτός χώρος με δηλωμένο μικτό ίσο με το καθαρό: δεκτό, αλλά φαίνεται
 
     def prosthese(self, x: _Emvado) -> None:
         self.timi = None if self.timi is None or x.timi is None else self.timi + x.timi
@@ -78,6 +80,7 @@ class _Emvado:
         self.ypopto_kato |= x.ypopto_kato
         self.ypopto_ano |= x.ypopto_ano
         self.logoi += x.logoi
+        self.iso_me_katharo |= x.iso_me_katharo
 
 
 def _emvado(x: Any, vasi: str, gross_dilomeno: bool, kl: float, anochi: Decimal, kleisto: bool) -> _Emvado:
@@ -97,6 +100,8 @@ def _emvado(x: Any, vasi: str, gross_dilomeno: bool, kl: float, anochi: Decimal,
         logos = "λείπει το GrossFloorArea"
     elif not gross_dilomeno:
         logos = "το GrossFloorArea δεν έχει δηλωθεί ως μικτό (ifc.mikto_apo_gross)"
+    elif not xoristo and not kleisto:
+        return _Emvado(gross, gross, gross, iso_me_katharo=True)
     elif not xoristo:
         logos = "GrossFloorArea ίσο με το NetFloorArea (με ανοχή): είναι το καθαρό, όχι μικτό"
     else:
@@ -198,13 +203,17 @@ def _symfonia(
     json_m2: Any, ifc: _Emvado, kod: str, pedio: str, pou: str, anochi: Decimal, lathi: list[str]
 ) -> tuple[Any, list[dict[str, str]]]:
     """Η τιμή που ισχύει για έναν όροφο ή ένα είδος ανοιχτού χώρου, και τα ευρήματα. Διαφωνία → λάθος."""
+    prosoxi = []
+    if ifc.timi is not None and ifc.iso_me_katharo:
+        keimeno = f"{pou}: {ifc.timi} τ.μ. με GrossFloorArea ίσο με το NetFloorArea, δεκτό ως μικτό ανοιχτού χώρου"
+        prosoxi.append(_evrima("proeidopoiisi", kod, pedio, f"{keimeno} με τη δήλωση mikto_apo_gross"))
     if json_m2 is None:
-        return ifc.timi, [] if ifc.timi is not None else [_evrima("leipei", kod, "emvado", x) for x in ifc.logoi]
+        return ifc.timi, prosoxi or [_evrima("leipei", kod, "emvado", x) for x in ifc.logoi]
     arxi = f"κατοικία «{kod}», {pou}: {json_m2} τ.μ. στο JSON"
     if ifc.timi is not None:
         if not _idia(json_m2, ifc.timi):
             lathi.append(f"{arxi}, {ifc.timi} στο IFC")
-        return ifc.timi, []
+        return ifc.timi, prosoxi
     m2, logoi = Decimal(str(json_m2)), "; ".join(ifc.logoi)
     if m2 < ifc.kato - anochi:
         lathi.append(f"{arxi}, κάτω από τα {ifc.kato} των χώρων του IFC ({logoi})")

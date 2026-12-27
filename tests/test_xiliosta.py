@@ -752,14 +752,8 @@ def test_json_anoixtou_xorou_den_parakamptei_to_ifc(
     d_ifc: dict[str, Any], tmp_path: Path, eidos: str, pedio: str
 ) -> None:
     a0 = _katoikia(_me_json(d_ifc, "60"), "Α-0")
-    for i, (json_m2, mikto, katharo, perimeno) in enumerate(
-        [
-            (10, None, 12.0, "κάτω από"),
-            (0, 12.0, 12.0, "κάτω από"),
-            (12, 12.0, 12.0, "ellipes"),
-            (0, None, None, "ellipes"),
-        ]
-    ):
+    periptoseis = [(10, None, 12.0, "κάτω από"), (12, None, 12.0, "ellipes"), (0, None, None, "ellipes")]
+    for i, (json_m2, mikto, katharo, perimeno) in enumerate(periptoseis):
         a0[pedio] = json_m2
         ifc = _ifc(tmp_path / f"{i}.ifc", [*XOROI[:2], ("01", eidos, mikto, katharo)])
         if perimeno == "ellipes":
@@ -768,6 +762,25 @@ def test_json_anoixtou_xorou_den_parakamptei_to_ifc(
         else:
             with pytest.raises(ValueError, match=f"{pedio}: {json_m2} τ.μ. στο JSON, κάτω από"):
                 symplirose(d_ifc, [ifc])
+
+
+@pytest.mark.parametrize(("eidos", "pedio"), [("ΗΜΙΥΠΑΙΘΡΙΟΣ", "hmiypaithrioi_m2"), ("ΕΞΩΣΤΗΣ", "exostes_m2")])
+def test_anoixtos_xoros_me_iso_mikto_kai_katharo(d_ifc: dict[str, Any], tmp_path: Path, eidos: str, pedio: str) -> None:
+    """Χωρίς τοίχους Net = Gross είναι κανονικό: δεκτό μόνο με δήλωση mikto_apo_gross, και πάντα με «Προσοχή»."""
+    a0 = _katoikia(_me_json(d_ifc, "60", hmiypaithrioi_m2=0, exostes_m2=0), "Α-0")
+    ifc = _ifc(tmp_path / "a.ifc", [*XOROI[:2], ("01", eidos, 12.0, 12.0)])
+    for json_m2 in (12, None):  # και όταν η τιμή έρχεται μόνο από το IFC
+        a0[pedio] = json_m2
+        r = ypologise(*symplirose(d_ifc, [ifc]))
+        assert r["katastasi"] == "protasi" and r["katoikies"][0][pedio] == 12
+        assert f"{pedio}: 12.0 τ.μ. με GrossFloorArea ίσο με το NetFloorArea" in _evrimata(r, "proeidopoiisi")
+    a0[pedio] = 11  # κάτω από το Net: σφάλμα, και με τη δήλωση
+    with pytest.raises(ValueError, match=f"{pedio}: 11 τ.μ. στο JSON, 12.0 στο IFC"):
+        symplirose(d_ifc, [ifc])
+    a0[pedio] = 12
+    del d_ifc["ifc"]
+    r = ypologise(*symplirose(d_ifc, [_ifc(tmp_path / "b.ifc", [("01", eidos, 12.0, 12.0)])]))
+    assert r["katastasi"] == "ellipes" and pedio in _evrimata(r, "leipei")  # χωρίς δήλωση όπως πριν
 
 
 def test_timi_mono_sto_json_fainetai_stin_anafora(d_ifc: dict[str, Any], tmp_path: Path) -> None:

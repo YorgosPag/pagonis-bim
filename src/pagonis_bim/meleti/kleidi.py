@@ -285,18 +285,21 @@ def kleidi_akinitou(
     info: Mapping[str, Any],
     ktiria_info: Mapping[str, Any],
     meletes: Iterable[str],
+    orofos: str | None = None,
 ) -> dict[str, Any] | None:
     """Το ``kleidi`` της σελίδας για ένα ακίνητο· ``None`` αν το ακίνητο δεν υπάρχει στα σχέδια.
 
     Η σελίδα σχεδιάζει την κάτοψη ορόφου από το κλειδί ``orofos2`` (όνομα από το 2.03): εδώ μπαίνει ο όροφος
-    του ακινήτου, για μεζονέτα ο κάτω. Τα ``axon.levels`` κρατούν μόνο τα ακίνητα του κτιρίου του.
+    του ακινήτου, για μεζονέτα ο ``orofos`` του επιπέδου (χωρίς όρισμα ο κάτω).
+    Τα ``axon.levels`` κρατούν μόνο τα ακίνητα του κτιρίου του.
     """
     fps = orofoi_akinitou(thesi, kodikos)
     if not fps:
         return None
     meri = kodikos.split("-")
     kt = LATINIKA.get(meri[0], meri[0])
-    orofos = next(F for F in thesi["orofoi"] if int(F["fp"]) == fps[0])
+    fp = next((n for n in fps if orofos is not None and orofos.isdecimal() and int(orofos) == n), fps[0])
+    sxedio = next(F for F in thesi["orofoi"] if int(F["fp"]) == fp)
     levels = [
         {
             "fp": F["fp"],
@@ -311,7 +314,7 @@ def kleidi_akinitou(
     axon: dict[str, Any] = {
         "ktirio": kt,
         "outline": copy.deepcopy(thesi["ktiria"].get(kt)),
-        "orofos_fp": fps[0],
+        "orofos_fp": fp,
         "akinito": kodikos,
         "ypsos_orofou_m": ypsos_orofou_m,
         "levels": copy.deepcopy(levels),
@@ -321,7 +324,7 @@ def kleidi_akinitou(
     return {
         "oikopedo": copy.deepcopy(thesi["oikopedo"]),
         "ktiria": copy.deepcopy(thesi["ktiria"]),
-        "orofos2": copy.deepcopy(orofos),
+        "orofos2": copy.deepcopy(sxedio),
         "axon": axon,
         "info": copy.deepcopy(dict(info)),
         "ktiria_info": copy.deepcopy(dict(ktiria_info)),

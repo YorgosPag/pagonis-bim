@@ -238,13 +238,17 @@ def test_toixos_me_orizontio_keno_stin_tomi_sxediazetai(tmp_path: Path) -> None:
     assert not _exei_toixo(d, 410, 450) and not _exei_toixo(d, 115, 450)
 
 
-def test_to_onoma_tou_domatiou_nikaei_antifatiki_katigoria(tmp_path: Path) -> None:
+@pytest.mark.parametrize(
+    ("onoma", "lathos", "sosto"),
+    [("Διάδρομος", "ΛΟΥΤΡΟ/WC", "ΚΥΚΛΟΦΟΡΙΑ"), ("ΚΟΥΖΙΝΑ – ΣΑΛΟΝΙ", "ΚΥΚΛΟΦΟΡΙΑ", "ΚΟΥΖΙΝΑ")],
+)
+def test_to_onoma_tou_domatiou_nikaei_antifatiki_katigoria(tmp_path: Path, onoma: str, lathos: str, sosto: str) -> None:
     from test_meleti_akiniton import _domatio
 
     m = _montelo()
-    _domatio(m, "Διάδρομος", "ΛΟΥΤΡΟ/WC", AK, (5.1, 2.1, 8, 4.0))
+    _domatio(m, onoma, lathos, AK, (5.1, 2.1, 8, 4.0))
     d = _dedomena(tmp_path, m)
-    assert next(r for r in d["rooms"] if r["name"] == "Διάδρομος")["katigoria"] == "ΚΥΚΛΟΦΟΡΙΑ"
+    assert next(r for r in d["rooms"] if r["name"] == onoma)["katigoria"] == sosto
     assert len([x for x in d["paragogi"]["elleipsi"] if "ισχύει το όνομα" in x]) == 1
 
 

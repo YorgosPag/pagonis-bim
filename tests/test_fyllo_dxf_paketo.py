@@ -8,11 +8,10 @@ import shutil
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
-from xml.sax.saxutils import escape
 
 import pytest
 from ezdxf.filemanagement import readfile
-from tests.test_fyllo_dxf import STOIXEIA, SYMVOLA, _dxf, _text, fyllo
+from tests.test_fyllo_dxf import STOIXEIA, SYMVOLA, _dxf, _text, fyllo, san_cad, svg_tou
 
 from pagonis_bim.cli import main
 from pagonis_bim.fyllo_dxf import elegxos, ftiaxe, paketo
@@ -106,44 +105,29 @@ def test_gematos_kyklos_demenos_me_ti_grammi_tou(tmp_path: Path) -> None:
 
 
 # ---- είναι το ημερολόγιο αυτού του SVG; ------------------------------------------------------------------------------
-def _opsi(q: dict[str, Any]) -> str:
-    grammi = f'stroke="{q["col"]}" stroke-width="{q["pen"]}"' if q["pen"] else 'stroke="none"'
-    return f' fill="{q["fill"]}" {grammi}' + (f' stroke-dasharray="{q["dash"]}"' if q.get("dash") else "")
-
-
-def _svg(j: dict[str, Any]) -> str:
-    S = []
-    for q in j["stoixeia"]:
-        if q["e"] == "poly":
-            d = " ".join("M" + "L".join(f"{x} {y}" for x, y in r) + "Z" * q["kleisto"] for r in q["R"])
-            S.append(f'<path d="{d}"{_opsi(q)}/>')
-        elif q["e"] == "kyklos":
-            S.append(f'<circle cx="{q["x"]}" cy="{q["y"]}" r="{q["r"]}"{_opsi(q)}/>')
-        elif q["e"] == "eikona":
-            S.append(f'<image x="{q["x"]}" y="{q["y"]}" width="{q["w"]}" height="{q["h"]}"/>')
-        else:
-            m = f' data-metavlito="{q["metavlito"]}"' if q.get("metavlito") else ""
-            S.append(f'<text x="{q["x"]}" y="{q["y"]}" fill="{q["col"]}"{m}>{escape(q["t"])}</text>')
-    motivo = '<defs><path d="M0 0L1 1"/></defs>'
-    return f'<svg xmlns="http://www.w3.org/2000/svg">{motivo}{"".join(S)}</svg>'
-
-
 def test_imerologio_allou_fyllou_den_ginetai_dekto() -> None:
     j = fyllo()
-    assert tairiase(j, _svg(j)) == (j, [])
+    assert tairiase(j, svg_tou(j)) == (j, [])
     allo = fyllo()
     allo["stoixeia"][17]["R"][0][0][0] += 0.02
-    assert tairiase(j, _svg(allo))[1] == ["στοιχείο 17 (poly): άλλη θέση ή άλλο σχήμα"]
-    for pedio, timi in (("fill", "#123456"), ("col", "#123456"), ("pen", 0.7), ("dash", "2 1")):
+    assert tairiase(j, svg_tou(allo))[1] == ["στοιχείο 17 (poly): άλλη θέση ή άλλο σχήμα"]
+    for pedio, timi in (("fill", "#123456"), ("col", "#123456"), ("pen", 0.7), ("dash", "2 1"), ("kleisto", False)):
         allo = fyllo()
         allo["stoixeia"][17][pedio] = timi
-        assert tairiase(j, _svg(allo))[1] == ["στοιχείο 17 (poly): άλλο χρώμα, γέμισμα ή γραμμή"], pedio
+        assert tairiase(j, svg_tou(allo))[1] == ["στοιχείο 17 (poly): άλλο χρώμα, γέμισμα ή γραμμή"], pedio
     allo = fyllo()
     allo["stoixeia"][1]["t"] = "ΑΛΛΟ"
-    (t,) = tairiase(j, _svg(allo))[1]
+    (t,) = tairiase(j, svg_tou(allo))[1]
     assert "«ΑΛΛΟ» στο SVG" in t
+    for i, pedio, diafora in ((11, "x", 0.02), (10, "x", 0.02), (2, "x", 0.02), (10, "rot", 5), (10, "h", 0.2)):
+        neo = fyllo()
+        neo["stoixeia"][i][pedio] += diafora
+        assert any(t.startswith(f"στοιχείο {i} (") for t in tairiase(j, svg_tou(neo))[1]), (i, pedio)
+    for xeno in ('<line x1="0" y1="0" x2="9" y2="9" stroke="#000"/>', '<rect width="20" height="10"/>'):
+        (t,) = tairiase(j, svg_tou(j).replace("</svg>", f"{xeno}</svg>"))[1]
+        assert "δεν υπάρχει στο ημερολόγιο" in t
     del allo["stoixeia"][-1]
-    assert tairiase(j, _svg(allo))[1] == ["το SVG έχει 18 στοιχεία, το ημερολόγιο 19"]
+    assert tairiase(j, svg_tou(allo))[1] == ["το SVG έχει 18 στοιχεία, το ημερολόγιο 19"]
 
 
 def test_aorato_sxima_tou_svg_den_metra() -> None:
@@ -151,9 +135,9 @@ def test_aorato_sxima_tou_svg_den_metra() -> None:
     j = fyllo()
 
     def me(gnorismata: str) -> list[str]:
-        return tairiase(j, _svg(j).replace("</defs>", f'</defs><path data-onoma="Τοίχος" d="M0 0L9 9" {gnorismata}/>'))[
-            1
-        ]
+        return tairiase(
+            j, svg_tou(j).replace("</defs>", f'</defs><path data-onoma="Τοίχος" d="M0 0L9 9" {gnorismata}/>')
+        )[1]
 
     assert me('fill="none"') == me('fill="none" stroke="none"') == []
     for g in ("", 'fill="#fff" stroke="none"', 'fill="none" stroke="#000"', 'fill="none" style="stroke:#000"'):
@@ -164,7 +148,7 @@ def test_metavlito_pedio_apo_to_svg() -> None:
     j, allo = fyllo(), fyllo()
     j["stoixeia"][1]["metavlito"] = allo["stoixeia"][1]["metavlito"] = "katastasi"
     allo["stoixeia"][1]["t"] = "ΕΓΚΡΙΘΗΚΕ"
-    neo, diafores = tairiase(j, _svg(allo))
+    neo, diafores = tairiase(j, svg_tou(allo))
     assert diafores == []
     assert neo["stoixeia"][1]["t"] == "ΕΓΚΡΙΘΗΚΕ"
     assert j["stoixeia"][1]["t"] != "ΕΓΚΡΙΘΗΚΕ"  # το αρχικό ημερολόγιο δεν αλλάζει
@@ -184,10 +168,12 @@ class _Paketo:
         for i in ("a", "b"):
             self.vale(i, "P01")
 
-    def vale(self, i: str, anatheorisi: str, titlos: str = "Λεπτομέρεια 2", imerologio: bool = True) -> None:
+    def vale(
+        self, i: str, anatheorisi: str, titlos: str = "Λεπτομέρεια 2", imerologio: bool = True, kodikos: str = ""
+    ) -> None:
         j = fyllo()
         j["stoixeia"][-1]["t"] = titlos
-        svg = _svg(j)
+        svg = svg_tou(j)
         (self.paketo / f"{i}.svg").write_text(svg, encoding="utf-8", newline="")
         if imerologio:
             (self.imer / f"{i}.json").write_text(json.dumps(j), encoding="utf-8")
@@ -195,7 +181,7 @@ class _Paketo:
             **STOIXEIA,
             "id": i,
             "eidos": "leptomereia",
-            "kodikos": f"T-{i}",
+            "kodikos": kodikos or f"T-{i}",
             "anatheorisi": anatheorisi,
             "arxeio": f"{i}.svg",
             "sha256": hashlib.sha256(svg.encode()).hexdigest(),
@@ -214,7 +200,9 @@ class _Paketo:
     def metetrepse(self) -> int:
         """Ό,τι υπάρχει στο DXF/ γυρίζει από το CAD, και ελέγχεται."""
         for p in (self.exodos / "DXF").glob("*.dxf"):
-            shutil.copyfile(p, self.cad / "RT" / p.name)
+            d = readfile(p)
+            san_cad(d)
+            d.saveas(self.cad / "RT" / p.name)
             (self.cad / "DWG" / f"{p.stem}.dwg").write_bytes(b"AC1032" + p.stem.encode())
         return main(["fyllo-dxf-paketo", str(self.exodos), "--dwg", str(self.cad)])
 
@@ -286,7 +274,7 @@ def _allo_imerologio(allagi: Callable[[dict[str, Any]], None]) -> Callable[[_Pak
         j = json.loads((p.imer / "a.json").read_text(encoding="utf-8"))
         allagi(j)
         (p.imer / "a.json").write_text(json.dumps(j), encoding="utf-8")
-        svg = _svg(j).encode()
+        svg = svg_tou(j).encode()
         (p.paketo / "a.svg").write_bytes(svg)
         p.fylla["a"]["sha256"] = hashlib.sha256(svg).hexdigest()
 
@@ -398,8 +386,8 @@ def test_nea_ekdosi_xanavgazei_osa_den_exoun_elegmeno_dwg(p: _Paketo, monkeypatc
 
 def test_dwg_pou_den_perna_den_paradidetai(p: _Paketo, capsys: pytest.CaptureFixture[str]) -> None:
     p.vgale()
-    d = readfile(p.exodos / "DXF" / "T-a_P01.dxf")
     p.metetrepse()
+    d = readfile(p.cad / "RT" / "T-a_P01.dxf")
     capsys.readouterr()
     (p.exodos / "DWG" / "T-a_P01.dwg").unlink()
     d.modelspace().query("MTEXT").first.text += " άλλο"  # type: ignore[union-attr]
@@ -414,3 +402,133 @@ def test_svg_pou_den_einai_tou_euretiriou_stamata(p: _Paketo, capsys: pytest.Cap
     assert p.vgale() == 2
     assert "δεν είναι αυτό που γράφει το ευρετήριο" in capsys.readouterr().err
     assert main(["fyllo-dxf-paketo", str(p.exodos)]) == 2  # ούτε --paketo ούτε --dwg
+
+
+# ---- τίποτα που ισχύει δεν χάνεται, και τίποτα δεν χάνεται σιωπηλά ---------------------------------------------------
+def _ola(p: _Paketo) -> tuple[list[str], list[str], dict[str, Any]]:
+    return p.arxeia("DXF"), p.arxeia("DWG"), p.lista()
+
+
+def test_alla_eidi_den_svinontai(p: _Paketo, capsys: pytest.CaptureFixture[str]) -> None:
+    p.vgale()
+    p.metetrepse()
+    prin = _ola(p)
+    assert p.vgale("--eidi", "leptomereia, katopsi") == 2  # η κάτοψη δεν έχει κωδικό φύλλου
+    p.fylla["b"]["eidos"] = "kataskevi"
+    p.grapse()
+    assert p.vgale("--eidi", "kataskevi") == 0
+    assert _ola(p) == prin
+    assert p.vgale("--eidi", "leptomereia, kataskevi") == 0
+    assert _ola(p) == prin
+    assert p.vgale("--eidi", "xxx") == 2
+    (p.paketo / "sxedia_index.json").write_text('{"sxedia": []}', encoding="utf-8")
+    assert p.vgale() == 2
+    assert _ola(p) == prin
+    assert "δεν έχει κανένα σχέδιο" in capsys.readouterr().err
+
+
+def test_kodikos_pou_allaxe_fyllo(p: _Paketo, capsys: pytest.CaptureFixture[str]) -> None:
+    p.vgale()
+    p.vale("a", "P01", titlos="Νέο α", kodikos="T-b")
+    p.vale("b", "P01", titlos="Νέο β", kodikos="T-c")
+    assert p.vgale() == 0
+    assert p.arxeia("DXF") == ["T-b_P01.dxf", "T-c_P01.dxf"]
+    assert {k: e["dxf"] for k, e in p.lista().items()} == {"a": "T-b_P01.dxf", "b": "T-c_P01.dxf"}
+    assert "Νέο α" in [m.plain_text() for m in readfile(p.exodos / "DXF" / "T-b_P01.dxf").modelspace().query("MTEXT")]
+    assert "− T-a_P01: δεν ισχύει πια" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("kodikos", ["../../exo", "T/a", "..", "C:T", "t-B"])
+def test_kodikos_pou_den_ginetai_onoma(p: _Paketo, kodikos: str) -> None:
+    """Έξω από τον φάκελο, σε υποφάκελο, ή πάνω σε άλλο φύλλο στα Windows."""
+    p.vgale()
+    prin = _ola(p)
+    xeno = p.exodos.parent / "exo_P01.dxf"
+    xeno.write_text("ξένο αρχείο", encoding="utf-8")
+    p.vale("a", "P01", titlos="Νέο", kodikos=kodikos)
+    assert p.vgale() == 2
+    assert _ola(p) == prin
+    assert xeno.read_text(encoding="utf-8") == "ξένο αρχείο"
+
+
+def test_diplo_id(p: _Paketo) -> None:
+    p.fylla["c"] = {**p.fylla["b"], "id": "a"}
+    p.grapse()
+    assert p.vgale() == 2
+
+
+def test_eikona_pou_leipei_menei_exo(p: _Paketo, capsys: pytest.CaptureFixture[str]) -> None:
+    p.symvola = str(p.exodos.parent / "kena.json")
+    Path(p.symvola).write_text("{}", encoding="utf-8")
+    assert p.vgale() == 1
+    assert "sima.png" in capsys.readouterr().out
+    assert p.arxeia("DXF") == []
+
+
+def test_dxf_me_lathos_den_grafetai(p: _Paketo, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(paketo, "elegxos", lambda *_: ["λάθος"])
+    assert p.vgale() == 1
+    assert (p.arxeia("DXF"), p.lista()) == ([], {})
+
+
+def test_diorthosi_imerologiou_me_idio_svg(p: _Paketo) -> None:
+    j = fyllo()
+    j["simasies"][3]["b"] = [91, 85]
+    (p.imer / "a.json").write_text(json.dumps(j), encoding="utf-8")
+    p.vgale()
+    prin = p.lista()
+    (p.imer / "a.json").write_text(json.dumps(fyllo()), encoding="utf-8")
+    p.vgale()
+    assert p.lista()["a"]["dxf_sha256"] != prin["a"]["dxf_sha256"]
+    assert p.lista()["b"] == prin["b"]
+
+
+def test_ola_xoris_imerologia_den_svinei_oti_isxyei(p: _Paketo, capsys: pytest.CaptureFixture[str]) -> None:
+    p.vgale()
+    p.metetrepse()
+    prin = _ola(p)
+    for f in p.imer.glob("*.json"):
+        f.unlink()
+    assert p.vgale("--ola") == 1
+    assert "μένει ό,τι ίσχυε" in capsys.readouterr().out
+    assert _ola(p) == prin
+
+
+def test_metatropi_pou_den_teleiose(p: _Paketo, capsys: pytest.CaptureFixture[str]) -> None:
+    p.vgale()
+    assert main(["fyllo-dxf-paketo", str(p.exodos), "--dwg", str(p.cad / "xx")]) == 2
+    p.metetrepse()
+    for e in ("DWG/T-a_P01.dwg", "DWG/T-b_P01.dwg", "lista.json"):
+        (p.exodos / e).unlink()
+    p.vgale("--ola")
+    (p.cad / "RT" / "T-a_P01.dxf").unlink()
+    for f in ("DWG/T-b_P01.dwg", "RT/T-b_P01.dxf"):
+        (p.cad / f).unlink()
+    capsys.readouterr()
+    assert main(["fyllo-dxf-paketo", str(p.exodos), "--dwg", str(p.cad)]) == 1
+    out = capsys.readouterr().out
+    assert "✗ T-a_P01: λείπει το RT" in out
+    assert "χωρίς DWG ακόμη: 1 (T-b_P01)" in out
+
+
+def test_dwg_pou_den_to_egrapse_cad(p: _Paketo, capsys: pytest.CaptureFixture[str]) -> None:
+    p.vgale()
+    p.metetrepse()
+    (p.exodos / "lista.json").unlink()
+    p.vgale("--ola")
+    (p.cad / "DWG" / "T-a_P01.dwg").write_bytes(b"")
+    shutil.copyfile(p.exodos / "DXF" / "T-b_P01.dxf", p.cad / "RT" / "T-b_P01.dxf")
+    assert main(["fyllo-dxf-paketo", str(p.exodos), "--dwg", str(p.cad)]) == 1
+    out = capsys.readouterr().out
+    assert "✗ T-a_P01: 1 λάθη" in out or "✗ T-a_P01: το DWG δεν είναι αρχείο AutoCAD" in out
+    assert "δεν το έγραψε CAD" in out
+    assert [e["dwg"] for e in p.lista().values()] == [None, None]
+
+
+def test_dwg_apo_palia_ekdosi_tou_kodika(p: _Paketo, monkeypatch: pytest.MonkeyPatch) -> None:
+    p.vgale()
+    p.metetrepse()
+    monkeypatch.setattr(paketo, "EKDOSI", paketo.EKDOSI + 1)
+    p.vgale("--ola")
+    assert main(["fyllo-dxf-paketo", str(p.exodos), "--dwg", str(p.cad)]) == 1  # ο φάκελος του CAD είναι ο παλιός
+    assert [e["dwg"] for e in p.lista().values()] == [None, None]

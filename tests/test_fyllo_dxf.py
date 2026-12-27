@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import json
 import math
+import struct
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
+from xml.sax.saxutils import quoteattr
 
 import pytest
 from ezdxf.document import Drawing
@@ -15,6 +17,7 @@ from ezdxf.math import Vec3
 
 from pagonis_bim.cli import main
 from pagonis_bim.fyllo_dxf import LathosImerologiou, diavase, elegxos, ftiaxe, idiotites, synopsi
+from pagonis_bim.fyllo_dxf.dwg import perioxi
 
 W, H = 420.0, 297.0
 MONTELO = {"ktirio": "X", "arxeio": "DOKIMASTIKO.ifc", "ekdosi": "v1", "sha256": "0" * 64}
@@ -135,6 +138,33 @@ def fyllo() -> dict[str, Any]:
     }
 
 
+def _opsi(q: dict[str, Any]) -> str:
+    grammi = f'stroke="{q["col"]}" stroke-width="{q["pen"]}"' if q["pen"] else 'stroke="none"'
+    return f' fill="{q["fill"]}" {grammi}' + (f' stroke-dasharray="{q["dash"]}"' if q.get("dash") else "")
+
+
+def svg_tou(j: dict[str, Any]) -> str:
+    """Το SVG που θα έγραφε το script του φύλλου μαζί με το ημερολόγιο."""
+    S = [f'<rect width="{j["w"]:g}" height="{j["h"]:g}" fill="#fff"/>']
+    for q in j["stoixeia"]:
+        if q["e"] == "poly":
+            d = " ".join("M" + "L".join(f"{x} {y}" for x, y in r) + "Z" * q["kleisto"] for r in q["R"])
+            S.append(f'<path d="{d}"{_opsi(q)}/>')
+        elif q["e"] == "kyklos":
+            S.append(f'<circle cx="{q["x"]}" cy="{q["y"]}" r="{q["r"]}"{_opsi(q)}/>')
+        elif q["e"] == "eikona":
+            S.append(f'<image x="{q["x"]}" y="{q["y"]}" width="{q["w"]}" height="{q["h"]}"/>')
+        else:
+            m = f' data-metavlito="{q["metavlito"]}"' if q.get("metavlito") else ""
+            r, k = math.radians(q["rot"]), q["h"] / 1000
+            c, s = k * math.cos(r), k * math.sin(r)
+            thesi = f"matrix({c:.6f} {s:.6f} {s:.6f} {-c:.6f} {q['x']} {q['y']})"
+            S.append(f'<g aria-label={quoteattr(q["t"])} fill="{q["col"]}" transform="{thesi}"{m}><use href="#a"/></g>')
+    motivo = '<defs><path id="a" d="M0 0L1 1"/></defs>'
+    xarti = f'viewBox="0 0 {j["w"]:g} {j["h"]:g}"'
+    return f'<svg xmlns="http://www.w3.org/2000/svg" {xarti}>{motivo}{"".join(S)}</svg>'
+
+
 SYMVOLA = {"sima.png": {"w": 20, "h": 10, "omades": [{"fill": "#223758", "R": [[[0, 0], [1, 0], [1, 1], [0, 1]]]}]}}
 
 
@@ -233,6 +263,56 @@ def _keimeno(d: Drawing) -> None:
     d.modelspace().query("MTEXT").first.text += "."
 
 
+def _msp(erotima: str) -> Callable[[Drawing], Any]:
+    return lambda d: d.modelspace().query(erotima).first
+
+
+def _metakinise(erotima: str, dx: float) -> Callable[[Drawing], None]:
+    return lambda d: _msp(erotima)(d).translate(dx, 0, 0)
+
+
+def _vale(erotima: str, **pedia: Any) -> Callable[[Drawing], None]:
+    def kane(d: Drawing) -> None:
+        for e in d.modelspace().query(erotima):
+            for k, v in pedia.items():
+                e.dxf.set(k, v)
+
+    return kane
+
+
+def _antallagi(d: Drawing) -> None:
+    a, b = d.modelspace().query("MTEXT")
+    a.text, b.text = b.text, a.text
+
+
+def _layers(ti: str) -> Callable[[Drawing], None]:
+    def kane(d: Drawing) -> None:
+        for lay in d.layers:
+            if lay.dxf.name.startswith("A-DETL"):
+                lay.dxf.set("plot", 0) if ti == "plot" else getattr(lay, ti)()
+
+    return kane
+
+
+def _kentro_viewport(d: Drawing) -> None:
+    v = next(v for v in d.paperspace("T-01").query("VIEWPORT") if v.dxf.view_height / v.dxf.height == pytest.approx(5))
+    v.dxf.view_center_point = v.dxf.view_center_point + Vec3(500, 0, 0)
+
+
+def _miso_vima(d: Drawing) -> None:
+    f = _grammi_motivou(d)
+    f.offset = f.offset * 0.5
+
+
+def _pavles_motivou(d: Drawing) -> None:
+    _grammi_motivou(d).dash_length_items = [40.0, -10.0]
+
+
+def _xoris_eikona(d: Drawing) -> None:
+    b = d.blocks.get("PINAKIDA")
+    b.delete_entity(b.query("INSERT").first)
+
+
 def _klimaka(d: Drawing) -> None:
     next(v for v in d.paperspace("T-01").query("VIEWPORT") if v.dxf.id != 1).dxf.view_height *= 1.01
 
@@ -261,10 +341,28 @@ def _monades(d: Drawing) -> None:
         (_vima, "διαγράμμιση «Σκυρόδεμα»"),
         (_diastasi, "διάσταση"),
         (_othoni, "στην οθόνη δείχνει «401»"),
-        (_keimeno, "λέξεις"),
+        (_keimeno, "κείμενα του DWG που δεν είναι στο φύλλο"),
+        (_antallagi, "δεν είναι στη θέση τους: «Λεπτομέρεια 1», «Λεπτομέρεια 2»"),
+        (_vale("MTEXT", rotation=90), "δεν είναι στη θέση τους"),
+        (_metakinise("MTEXT", 2500), "δεν είναι στη θέση τους"),
+        (_metakinise("CIRCLE", 5000), "γραμμή του φύλλου λείπει ή είναι αλλού"),
+        (_metakinise("LWPOLYLINE[layer=='A-DETL-PROP']", 700), "γραμμή του φύλλου λείπει ή είναι αλλού"),
+        (_metakinise("INSERT", 10000), "block PINAKIDA"),
+        (_metakinise("MULTILEADER", 300), "ετικέτα του φύλλου λείπει, γράφει ή δείχνει αλλού"),
+        (_vale("LINE", linetype="Continuous"), "άλλο χρώμα, πάχος ή παύλες"),
+        (_vale("CIRCLE", color=1), "άλλο χρώμα, πάχος ή παύλες"),
+        (_vale("CIRCLE", lineweight=211), "άλλο χρώμα, πάχος ή παύλες"),
+        (_vale("CIRCLE", invisible=1), "αόρατες οντότητες"),
+        (_layers("off"), "layers σβηστά"),
+        (_layers("freeze"), "layers παγωμένα"),
+        (_layers("plot"), "layers που δεν τυπώνονται"),
+        (_kentro_viewport, "λείπει ή είναι αλλού"),
+        (_miso_vima, "διαγράμμιση με άλλο χρώμα, πάχος ή παύλες"),
+        (_pavles_motivou, "διαγράμμιση με άλλο χρώμα, πάχος ή παύλες"),
+        (_xoris_eikona, "εικόνα sima.png"),
         (_klimaka, "κλίμακες"),
         (_leipei, "CIRCLE"),
-        (_grammi, "άλλαξε μέγεθος"),
+        (_grammi, "άλλαξαν θέση, σχήμα ή όψη"),
         (_anatheorisi, "ιδιότητες αρχείου"),
         (_monades, "μονάδες"),
     ],
@@ -273,7 +371,163 @@ def test_kathe_diafora_kokkino(tmp_path: Path, allagi: Callable[[Drawing], None]
     j, dothike = _dxf(tmp_path)
     dwg = readfile(tmp_path / "t.dxf")
     allagi(dwg)
-    assert any(minyma in t for t in elegxos(j, dothike, dwg))
+    lathi = elegxos(j, dothike, dwg)
+    assert any(minyma in t for t in lathi), lathi
+
+
+# ---- το DXF απέναντι στο ημερολόγιο, όχι στον εαυτό του --------------------------------------------------------------
+def _msp_embado(d: Drawing, layer: str) -> float:
+    return sum(float(perioxi(h).area) for h in d.modelspace().query(f"HATCH[layer=='{layer}']"))
+
+
+def _me(*nea: dict[str, Any], thesi: int = 18) -> dict[str, Any]:
+    j = fyllo()
+    j["stoixeia"][thesi:thesi] = nea
+    return j
+
+
+@pytest.mark.parametrize("p", [0, None])
+def test_gemisma_me_trypa(tmp_path: Path, p: int | None) -> None:
+    """Δακτύλιος μέσα σε άλλον είναι τρύπα: το γέμισμα δεν την καλύπτει, και ό,τι είναι πίσω της φαίνεται."""
+    exo, mesa, nisi = _orthogonio(100, 100, 40, 40), _orthogonio(110, 110, 20, 20), _orthogonio(118, 118, 4, 4)
+    grammi = _poly("A-DETL-PROP", [[[90, 114], [150, 114]]], p=p, kleisto=False)
+    j, d = _dxf(tmp_path, _me(grammi, _poly("A-DETL-METL", [exo, mesa, nisi], p=p, fill="#8a9097")))
+    assert _msp_embado(d, "A-DETL-METL") == pytest.approx((40 * 40 - 20 * 20 + 4 * 4) * 100)
+    mikos = sorted(round(e.dxf.start.distance(e.dxf.end)) for e in d.modelspace().query("LINE[layer=='A-DETL-PROP']"))
+    assert mikos == [100, 100, 200, 400]  # αριστερά, δεξιά, μέσα από την τρύπα, και η διακεκομμένη του φύλλου
+    assert elegxos(j, d, d) == []
+
+
+def test_elegxos_piani_symages_gemisma(tmp_path: Path) -> None:
+    """Και όταν το DXF που δόθηκε έχει το ίδιο λάθος: η σύγκριση είναι με το ημερολόγιο."""
+    q = _poly("A-DETL-METL", [_orthogonio(100, 100, 40, 40), _orthogonio(110, 110, 20, 20)], fill="#8a9097")
+    j, d = _dxf(tmp_path, _me(q))
+    (h,) = d.modelspace().query("HATCH[layer=='A-DETL-METL']")
+    del h.paths.paths[1]
+    assert any("γέμισμα του DWG δεν φαίνεται στο φύλλο" in t for t in elegxos(j, d, d))
+
+
+def test_dyo_antithetes_allages_aktinas(tmp_path: Path) -> None:
+    kyklos = {"e": "kyklos", "l": "A-DETL-PROP", "r": 3, "pen": 0.25, "col": "#000", "fill": "none", "p": 0, "s": None}
+    j, d = _dxf(tmp_path, _me({**kyklos, "x": 120, "y": 120}, {**kyklos, "x": 140, "y": 120}))
+    a, b = d.modelspace().query("CIRCLE[layer=='A-DETL-PROP']")
+    a.dxf.radius, b.dxf.radius = a.dxf.radius + 4, b.dxf.radius - 4
+    assert any("γραμμή του φύλλου λείπει" in t for t in elegxos(j, d, d))
+
+
+def _me_seires(*alles: tuple[str, float, float, float]) -> dict[str, Any]:
+    j = fyllo()
+    for t, x, y, rot in alles:
+        j["simasies"][3]["arithmoi"].append({"t": t, "x": x, "y": y, "h": 2.5, "rot": rot})
+        j["stoixeia"].insert(14, _text(t, x, y, s=3, p=0, rot=rot, anchor="middle", l="A-ANNO-DIMS"))
+    return j
+
+
+def test_seires_diastasis(tmp_path: Path) -> None:
+    """Κάτω από τον αριθμό: ίδια διάσταση. Μακριά ή στραμμένο αλλιώς: δικό του κείμενο, στη θέση του."""
+    j, d = _dxf(tmp_path, _me_seires(("Φ10/200", 70, 88, 0), ("−1,50", 150, 88, 0), ("κλίση 1:1", 70, 88, -45)))
+    (dim,) = d.modelspace().query("DIMENSION")
+    assert dim.dxf.text == "<>\\XΦ10/200"
+    thesi = {m.plain_text(): (round(m.dxf.insert.x), round(m.dxf.rotation)) for m in d.modelspace().query("MTEXT")}
+    assert thesi["−1,50"] == (1500, 0)
+    assert thesi["κλίση 1:1"][1] == 45
+    assert elegxos(j, d, d) == []
+
+
+@pytest.mark.parametrize("neo", ["Φ16/100", ""])
+def test_deyteri_seira_diastasis_elegxetai(tmp_path: Path, neo: str) -> None:
+    j, d = _dxf(tmp_path, _me_seires(("Φ10/200", 70, 88, 0)))
+    (dim,) = d.modelspace().query("DIMENSION")
+    dim.dxf.text = f"<>\\X{neo}" if neo else ""
+    block = dim.get_geometry_block()
+    kato = next(m for m in block.query("MTEXT") if m.text == "Φ10/200")
+    if neo:
+        kato.text = neo
+    else:
+        block.delete_entity(kato)
+    assert any("«Φ10/200»" in t for t in elegxos(j, d, d))
+
+
+def test_paragrafos_xoris_platos(tmp_path: Path) -> None:
+    grammes = (
+        "Οι σειρές αυτής της παραγράφου αλλάζουν",
+        "μόνες τους όταν στενέψει η στήλη του κειμένου",
+        "και εδώ τελειώνει.",
+    )
+    j, d = _dxf(tmp_path, _me(*(_text(t, 150, 150 + 4 * i, p=0) for i, t in enumerate(grammes))))
+    assert elegxos(j, d, d) == []
+    mt = next(m for m in d.modelspace().query("MTEXT") if m.text.startswith("Οι σειρές"))
+    assert mt.dxf.width > 0
+    mt.dxf.width = 0
+    assert any("δεν είναι στη θέση τους" in t for t in elegxos(j, d, d))
+
+
+def test_oti_kryvei_to_fyllo_den_einai_sto_dwg(tmp_path: Path) -> None:
+    lefko = _poly("S-ANNO", [_orthogonio(100, 100, 40, 20)], p=None, fill="#fff", pen=0)
+    kyklos = {"e": "kyklos", "l": "A-DETL-PROP", "r": 3, "pen": 0.25, "col": "#000", "fill": "none", "p": 0, "s": None}
+    j = _me(
+        _poly("S-SLAB", [[[90, 110], [150, 110]]], p=None, kleisto=False),
+        {**kyklos, "x": 120, "y": 110},
+        {**kyklos, "x": 100, "y": 110},
+        _text("ΚΡΥΜΜΕΝΟ", 105, 112, p=0),
+        lefko,
+        _text("Δ7", 118, 112, p=None, l="S-ANNO"),
+    )
+    d, anafora = ftiaxe(j, SYMVOLA)
+    msp = d.modelspace()
+    mikos = [round(e.dxf.start.distance(e.dxf.end)) for e in msp.query("LINE[layer=='S-SLAB']")]
+    assert mikos == [100, 100]
+    assert [round(c.dxf.center.x) for c in msp.query("CIRCLE[layer=='A-DETL-PROP']")] == [1000]
+    assert "ΚΡΥΜΜΕΝΟ" not in [m.plain_text() for m in msp.query("MTEXT")]
+    assert anafora.misokrymmena == ["κύκλος στο (100, 110) του φύλλου"]  # ο άλλος μισός φαίνεται: το βλέπει άνθρωπος
+    assert elegxos(j, d, d) == []
+
+
+def test_grammi_ston_armo_dyo_sximaton(tmp_path: Path) -> None:
+    """Γραμμή ακριβώς εκεί που ακουμπούν δύο επόμενα γεμίσματα: τη σκεπάζουν μαζί, αν και κανένα μόνο του."""
+    pano = _poly("A-DETL-METL", [_orthogonio(100.1, 100.1, 40.2, 10.1)], fill="#8a9097", pen=0)
+    kato = _poly("A-DETL-METL", [_orthogonio(100.1, 100.1 + 10.1, 40.2, 9.7)], fill="#b0b0b0", pen=0)
+    y = 100.1 + 10.1
+    j, d = _dxf(tmp_path, _me(_poly("S-SLAB", [[[90, y], [150, y]]], kleisto=False), pano, kato))
+    mikos = sorted(round(e.dxf.start.distance(e.dxf.end)) for e in d.modelspace().query("LINE[layer=='S-SLAB']"))
+    assert mikos == [97, 101]
+    assert elegxos(j, d, d) == []
+
+
+def test_grammi_piso_apo_kyklo(tmp_path: Path) -> None:
+    """Γραμμή που την κόβει λευκός κύκλος φτάνει ως τον κύκλο, και όταν τον αγγίζει λοξά κοντά στην άκρη του."""
+    kyklos = {"e": "kyklos", "l": "S-ANNO", "x": 120, "y": 110, "r": 9, "pen": 0.13, "col": "#000", "fill": "#fff"}
+    grammi = _poly("S-SLAB", [[[90, 101.2], [150, 101.2]]], kleisto=False)
+    j, d = _dxf(tmp_path, _me(grammi, {**kyklos, "p": 0, "s": None}))
+    assert len(d.modelspace().query("LINE[layer=='S-SLAB']")) == 2
+    assert elegxos(j, d, d) == []
+
+
+# ---- πέρασε από CAD; -------------------------------------------------------------------------------------------------
+def _seira_proxy(t: str, x: float, y: float, h: float) -> bytes:
+    """Μία εντολή UNICODE_TEXT της εικόνας που αποθηκεύει το CAD μαζί με τον οδηγό."""
+    b = struct.pack("<12d", x, y, 0, 0, 0, 1, 1, 0, 0, h, 0.82, 0) + (t + "\0").encode("utf-16-le")
+    b += b"\0" * (-len(b) % 4)
+    return struct.pack("<2i", len(b) + 8, 36) + b
+
+
+def san_cad(d: Drawing, dx: float = 0.0) -> None:
+    """Ό,τι προσθέτει το CAD: η εικόνα κάθε οδηγού, εδώ με τις σειρές της ετικέτας του `fyllo`."""
+    seires = [
+        _seira_proxy(t, 1100 + dx, y, 25) for t, y in (("Σκυρόδεμα, πάχος", (H - 60) * 10), ("300 mm", (H - 64.5) * 10))
+    ]
+    for e in d.modelspace().query("MULTILEADER"):
+        soma = b"".join(seires)
+        e.proxy_graphic = struct.pack("<2i", len(soma) + 8, len(seires)) + soma
+
+
+def test_etiketa_opos_ti_zografise_to_cad(tmp_path: Path) -> None:
+    j, d = _dxf(tmp_path)
+    assert any("δεν πέρασε από CAD" in t for t in elegxos(j, d, d, apo_cad=True))
+    san_cad(d)
+    assert elegxos(j, d, d, apo_cad=True) == []
+    san_cad(d, dx=300)  # 30 mm φύλλου πιο δεξιά, στο ίδιο ύψος
+    assert any("2 σειρές δεν είναι στη θέση τους στην οθόνη" in t for t in elegxos(j, d, d, apo_cad=True))
 
 
 def test_diastasi_pou_den_metra_oso_grafei(tmp_path: Path) -> None:
@@ -296,13 +550,21 @@ def test_entoles(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     arxeia = {"i.json": fyllo(), "s.json": STOIXEIA, "v.json": SYMVOLA}
     for onoma, j in arxeia.items():
         (tmp_path / onoma).write_text(json.dumps(j), encoding="utf-8")
-    (tmp_path / "t.svg").write_text("<svg/>", encoding="utf-8")
+    (tmp_path / "t.svg").write_text(svg_tou(fyllo()), encoding="utf-8")
+    (tmp_path / "allo.svg").write_text("<svg>ΑΛΛΟ ΣΧΕΔΙΟ</svg>", encoding="utf-8")
     i, s, v, svg, dxf = (str(tmp_path / x) for x in ("i.json", "s.json", "v.json", "t.svg", "T-01.dxf"))
     assert main(["fyllo-dxf", i, s, dxf, "--svg", svg, "--symvola", v]) == 0
     assert main(["fyllo-dxf", i, s, dxf, "--svg", svg, "--symvola", v]) == 2  # δεν γράφει πάνω σε υπάρχον
     assert main(["fyllo-dxf", i, s, str(tmp_path / "b.dxf"), "--svg", svg]) == 1  # το σήμα λείπει, το λέει
     assert "sima.png" in capsys.readouterr().out
-    assert main(["fyllo-dxf-elegxos", i, dxf, dxf, "--anafora", str(tmp_path / "a.json")]) == 0
+    allo = tmp_path / "c.dxf"
+    assert main(["fyllo-dxf", i, s, str(allo), "--svg", str(tmp_path / "allo.svg"), "--symvola", v]) == 2
+    assert not allo.exists()
+    assert main(["fyllo-dxf-elegxos", i, dxf, dxf]) == 1  # το ίδιο το DXF δεν πέρασε από CAD
+    d = readfile(dxf)
+    san_cad(d)
+    d.saveas(tmp_path / "cad.dxf")
+    assert main(["fyllo-dxf-elegxos", i, dxf, str(tmp_path / "cad.dxf"), "--anafora", str(tmp_path / "a.json")]) == 0
     assert json.loads((tmp_path / "a.json").read_text(encoding="utf-8"))["lathi"] == []
     d = readfile(dxf)
     _keimeno(d)

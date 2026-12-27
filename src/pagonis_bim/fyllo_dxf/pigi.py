@@ -1,18 +1,24 @@
 """Είναι το ημερολόγιο αυτού ακριβώς του φύλλου; Το ημερολόγιο γράφεται όταν σχεδιάζεται το SVG. Αν το φύλλο ξαναβγεί ή
 αλλάξει μετά, το DWG από παλιό ημερολόγιο θα ήταν άλλο σχέδιο με το ίδιο όνομα.
 
-Κάθε στοιχείο του SVG συγκρίνεται με τη σειρά του με το ίδιο στοιχείο του ημερολογίου: σημεία, κέντρα, κείμενο, θέση.
+Κάθε στοιχείο του SVG συγκρίνεται με τη σειρά του με το ίδιο στοιχείο του ημερολογίου: θέση, σχήμα,
+κείμενο, μέγεθος και στροφή γραμμάτων, χρώμα, πάχος, παύλες. Στοιχείο άλλου είδους στο SVG είναι διαφορά.
 Τα μεταβλητά πεδία της πινακίδας (data-metavlito) γράφονται ξανά όταν μπαίνει το φύλλο στο πακέτο: εκεί ισχύει το SVG.
 """
 
 from __future__ import annotations
 
 import copy
+import math
 import re
+from collections import defaultdict
+from statistics import median
 from typing import Any
 from xml.etree import ElementTree
 
 NS = "{http://www.w3.org/2000/svg}"
+# Ό,τι άλλο βρεθεί στο SVG ζωγραφίζει κάτι που το ημερολόγιο δεν έχει
+XORIS_SXEDIO = frozenset({"svg", "defs", "use", "title", "desc", "metadata"})
 EIDOS = {"path": "poly", "circle": "kyklos", "g": "text", "text": "text", "image": "eikona"}
 ANOXI = 0.0051  # το SVG γράφει τα mm με δύο δεκαδικά
 
@@ -25,12 +31,12 @@ def _thesi(e: ElementTree.Element, eidos: str) -> list[float]:
     if eidos == "poly":
         return _arithmoi(e.get("d", ""))
     if eidos == "kyklos":
-        return [float(e.get(k, "nan")) for k in ("cx", "cy", "r")]
+        return [float(e.get(k, "0")) for k in ("cx", "cy", "r")]
     if e.tag == NS + "g":
         return _arithmoi(e.get("transform", "").partition("matrix(")[2])[4:6]
     if eidos == "eikona":
-        return [float(e.get(k, "nan")) for k in ("x", "y", "width", "height")]
-    return [float(e.get(k, "nan")) for k in ("x", "y")]
+        return [float(e.get(k, "0")) for k in ("x", "y", "width", "height")]
+    return [float(e.get(k, "0")) for k in ("x", "y")]
 
 
 def _thesi_imerologiou(q: dict[str, Any]) -> list[float]:
@@ -63,7 +69,10 @@ def _opsi(e: ElementTree.Element, eidos: str) -> list[Any]:
         return [e.get("fill")]
     fill, grammi = e.get("fill"), e.get("stroke", "none")
     paxos = float(e.get("stroke-width", "1")) if grammi != "none" else 0.0
-    return [fill, grammi if paxos else "none", paxos, e.get("stroke-dasharray") if eidos == "poly" else None]
+    if eidos == "kyklos":
+        return [fill, grammi if paxos else "none", paxos]
+    d = e.get("d", "").upper()
+    return [fill, grammi if paxos else "none", paxos, e.get("stroke-dasharray"), d.count("Z") if fill == "none" else 0]
 
 
 def _opsi_imerologiou(q: dict[str, Any]) -> list[Any]:
@@ -72,7 +81,50 @@ def _opsi_imerologiou(q: dict[str, Any]) -> list[Any]:
     if q["e"] == "text":
         return [q["col"]]
     pen = float(q["pen"] or 0)
-    return [q["fill"], q["col"] if pen else "none", pen, q["dash"] if q["e"] == "poly" else None]
+    opsi = [q["fill"], q["col"] if pen else "none", pen]
+    if q["e"] == "kyklos":
+        return opsi
+    return [*opsi, q["dash"], sum(len(r) > 1 for r in q["R"]) if q["kleisto"] and q["fill"] == "none" else 0]
+
+
+def _grammata(e: ElementTree.Element) -> tuple[float | None, float]:
+    """(μέγεθος, στροφή) ενός κειμένου. Το μέγεθος είναι ανάλογο με το ύψος των γραμμάτων, όχι ίσο."""
+    if e.tag == NS + "g":
+        a, b = _arithmoi(e.get("transform", "").partition("matrix(")[2])[:2]
+        return math.hypot(a, b), math.degrees(math.atan2(b, a))
+    m = _arithmoi(e.get("font-size", ""))
+    return (m[0] if m else None), 0.0
+
+
+def _lathi_grammaton(E: list[ElementTree.Element], S: list[dict[str, Any]]) -> list[str]:
+    """Ύψος και στροφή κάθε κειμένου. Ο λόγος μεγέθους προς ύψος είναι ίδιος σε όλα τα κείμενα με τα ίδια γράμματα."""
+    lathi, logoi = [], defaultdict(list)
+    for i, (e, q) in enumerate(zip(E, S, strict=True)):
+        if q["e"] != "text":
+            continue
+        megethos, strofi = _grammata(e)
+        if e.tag == NS + "g" and abs((strofi - q["rot"] + 180) % 360 - 180) > 0.1:
+            lathi.append(f"στοιχείο {i} (text): στροφή {strofi:.1f} στο SVG, {q['rot']:g} στο ημερολόγιο")
+        if megethos is not None:
+            logoi[e.tag, bool(q["bold"])].append((megethos / q["h"], i))
+    for L in logoi.values():
+        meso = median(v for v, _ in L)
+        lathi += [f"στοιχείο {i} (text): άλλο ύψος γραμμάτων" for v, i in L if abs(v / meso - 1) > 0.01]
+    return lathi
+
+
+def _xena(riza: ElementTree.Element, mesa: set[ElementTree.Element]) -> list[str]:
+    """Στοιχεία που ζωγραφίζουν και δεν έχουν θέση στο ημερολόγιο. Το φόντο όλου του φύλλου είναι το χαρτί."""
+    R = []
+    for e in riza.iter():
+        t = e.tag.removeprefix(NS)
+        if e in mesa or t in EIDOS or t in XORIS_SXEDIO:
+            continue
+        xarti = [str(v) for v in (riza.get("viewBox") or "").split()[2:]]
+        if t == "rect" and [e.get("width"), e.get("height")] == xarti and not {"x", "y", "stroke"} & e.attrib.keys():
+            continue
+        R.append(f"<{t}> στο SVG, δεν υπάρχει στο ημερολόγιο")
+    return R
 
 
 def orato(svg: str) -> str:
@@ -99,12 +151,17 @@ def tairiase(j: dict[str, Any], svg: str) -> tuple[dict[str, Any], list[str]]:
     S = j["stoixeia"]
     if len(E) != len(S):
         return j, [f"το SVG έχει {len(E)} στοιχεία, το ημερολόγιο {len(S)}"]
-    neo, lathi = copy.deepcopy(j), []
+    neo, lathi = copy.deepcopy(j), _xena(riza, mesa)
+    if lathi or any(EIDOS[e.tag.removeprefix(NS)] != q["e"] for e, q in zip(E, S, strict=True)):
+        lathi += [
+            f"στοιχείο {i}: {EIDOS[e.tag.removeprefix(NS)]} στο SVG, {q['e']} στο ημερολόγιο"
+            for i, (e, q) in enumerate(zip(E, S, strict=True))
+            if EIDOS[e.tag.removeprefix(NS)] != q["e"]
+        ]
+        return j, lathi
+    lathi += _lathi_grammaton(E, S)
     for i, (e, q) in enumerate(zip(E, S, strict=True)):
         eidos = EIDOS[e.tag.removeprefix(NS)]
-        if eidos != q["e"]:
-            lathi.append(f"στοιχείο {i}: {eidos} στο SVG, {q['e']} στο ημερολόγιο")
-            continue
         if _allou(_thesi(e, eidos), q):
             lathi.append(f"στοιχείο {i} ({eidos}): άλλη θέση ή άλλο σχήμα")
         if _opsi(e, eidos) != _opsi_imerologiou(q):

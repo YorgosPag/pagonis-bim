@@ -30,7 +30,7 @@ def trexe(a: argparse.Namespace) -> int:
     try:
         j = diavase(Path(a.imerologio))
         dothike, dwg = readfile(a.dothike), readfile(a.dwg_se_dxf)
-        lathi = elegxos(j, dothike, dwg)
+        lathi = elegxos(j, dothike, dwg, apo_cad=True)
     except (OSError, ValueError, DXFError) as e:
         print(f"✗ {ONOMA}: {e}", file=sys.stderr)
         return 2

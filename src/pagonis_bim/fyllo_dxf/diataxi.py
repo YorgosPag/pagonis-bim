@@ -55,6 +55,17 @@ def platos_keimenou(t: str, h: float, bold: bool, grammata: tuple[str, str], pla
     return fonts.make_font(grammata[1] if bold else grammata[0], h, platos).text_width(t)
 
 
+def kouti_grammaton(
+    q: dict[str, Any], grammata: tuple[str, str], platos: float, kato: float = 0.0, pano: float = 1.0
+) -> list[Simeio]:
+    """Το κουτί μιας σειράς κειμένου σε mm φύλλου, στραμμένο μαζί της. `kato`, `pano`: ύψη γραμμάτων από τη βάση."""
+    pl = platos_keimenou(q["t"], q["h"], q["bold"], grammata, platos)
+    a = {"start": 0.0, "middle": -pl / 2, "end": -pl}[q["anchor"]]
+    c, z = math.cos(math.radians(q["rot"])), math.sin(math.radians(q["rot"]))
+    y0, y1 = kato * q["h"], -pano * q["h"]
+    return [(q["x"] + c * u - z * v, q["y"] + z * u + c * v) for u, v in ((a, y0), (a + pl, y0), (a + pl, y1), (a, y1))]
+
+
 def _sxima(q: dict[str, Any], grammata: tuple[str, str], platos: float) -> Iterator[BaseGeometry]:
     """Τι πιάνει ένα στοιχείο στο χαρτί: μόνο η γραμμή του, αν δεν έχει γέμισμα."""
     if q["e"] == "poly":
@@ -68,15 +79,7 @@ def _sxima(q: dict[str, Any], grammata: tuple[str, str], platos: float) -> Itera
     elif q["e"] == "eikona":
         yield box(q["x"], q["y"], q["x"] + q["w"], q["y"] + q["h"])
     elif q["t"].strip():
-        pl = platos_keimenou(q["t"], q["h"], q["bold"], grammata, platos)
-        a = {"start": 0.0, "middle": -pl / 2, "end": -pl}[q["anchor"]]
-        c, z = math.cos(math.radians(q["rot"])), math.sin(math.radians(q["rot"]))
-        yield Polygon(
-            [
-                (q["x"] + c * u - z * v, q["y"] + z * u + c * v)
-                for u, v in ((a, 0.35 * q["h"]), (a + pl, 0.35 * q["h"]), (a + pl, -1.2 * q["h"]), (a, -1.2 * q["h"]))
-            ]
-        )
+        yield Polygon(kouti_grammaton(q, grammata, platos, 0.35, 1.2))
 
 
 def _oria(j: dict[str, Any], sximata: dict[int | None, list[BaseGeometry]]) -> list[Kouti]:

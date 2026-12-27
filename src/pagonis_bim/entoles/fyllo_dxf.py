@@ -7,8 +7,10 @@ import json
 import sys
 from pathlib import Path
 from typing import Any
+from xml.etree.ElementTree import ParseError
 
-from ..fyllo_dxf import diavase, ftiaxe, idiotites, synopsi
+from ..fyllo_dxf import diavase, elegxos, ftiaxe, idiotites, synopsi
+from ..fyllo_dxf.pigi import tairiase
 
 ONOMA = "fyllo-dxf"
 PERIGRAFI = "φύλλο λεπτομερειών σε DXF: όλο στο model space, 1:1 σε mm, σε οντότητες που αλλάζουν (ΣΧΕΔ-02)"
@@ -31,15 +33,22 @@ def trexe(a: argparse.Namespace) -> int:
     try:
         if exodos.exists():
             raise ValueError(f"υπάρχει ήδη: {exodos}")
-        j = diavase(Path(a.imerologio))
+        svg = Path(a.svg).read_bytes()
+        j, diafores = tairiase(diavase(Path(a.imerologio)), svg.decode("utf-8"))
+        if diafores:
+            raise ValueError(f"το ημερολόγιο δεν είναι αυτού του SVG: {'; '.join(diafores[:3])}")
         stoixeia = json.loads(Path(a.stoixeia).read_text(encoding="utf-8"))
         symvola = json.loads(Path(a.symvola).read_text(encoding="utf-8")) if a.symvola else {}
         j["kodikos"] = stoixeia["kodikos"]
-        d, anafora = ftiaxe(j, symvola, idiotites(stoixeia, Path(a.svg).read_bytes()))
+        d, anafora = ftiaxe(j, symvola, idiotites(stoixeia, svg))
         audit = d.audit()
         if audit.errors or audit.fixes:
             raise ValueError(f"άκυρο DXF: {[e.message for e in [*audit.errors, *audit.fixes]][:5]}")
-    except (OSError, ValueError, KeyError) as e:
+        # εικόνα που λείπει λέγεται πιο κάτω, ως σημείωση
+        lathi = [t for t in elegxos(j, d, d) if not (anafora.eikones_pou_leipoun and t.startswith("εικόνα "))]
+        if lathi:
+            raise ValueError(f"το DXF δεν είναι όπως το φύλλο: {'; '.join(lathi[:3])}")
+    except (OSError, ValueError, KeyError, ParseError) as e:
         print(f"✗ {ONOMA}: {e}", file=sys.stderr)
         return 2
     d.saveas(exodos)

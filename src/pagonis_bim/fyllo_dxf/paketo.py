@@ -12,6 +12,9 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
+import shutil
+from collections import Counter
 from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import Any
@@ -26,21 +29,43 @@ from .imerologio import LathosImerologiou, diavase
 from .pigi import orato, tairiase
 
 INDEX, LISTA = "sxedia_index.json", "lista.json"
-EKDOSI = 2  # ανεβαίνει όταν αλλάζει ο τρόπος που γράφεται το DXF: ξαναβγαίνουν όσα δεν έχουν ελεγμένο DWG
+EIDI = ("leptomereia", "kataskevi")  # όσα είδη βγαίνουν όταν δεν ζητηθεί άλλο
+EKDOSI = 3  # ανεβαίνει όταν αλλάζει ο τρόπος που γράφεται το DXF: ξαναβγαίνουν όσα δεν έχουν ελεγμένο DWG
+
+YPOGRAFI_DWG = b"AC1032"  # AutoCAD 2018
 
 
 def sha(b: bytes) -> str:
     return hashlib.sha256(b).hexdigest()
 
 
-def fylla(paketo: Path, eidi: Iterable[str]) -> list[dict[str, Any]]:
-    """Τα σχεδιασμένα φύλλα του πακέτου. Κάθε SVG πρέπει να είναι αυτό που λέει το ευρετήριο."""
-    eggrafes = json.loads((paketo / INDEX).read_text(encoding="utf-8"))
-    F = [s for s in eggrafes["sxedia"] if s.get("arxeio") and s["eidos"] in set(eidi)]
+def euretirio(paketo: Path) -> list[dict[str, Any]]:
+    """Όλες οι εγγραφές του ευρετηρίου. Άδειο ευρετήριο ή δύο εγγραφές με το ίδιο id δεν είναι πακέτο."""
+    eggrafes: list[dict[str, Any]] = json.loads((paketo / INDEX).read_text(encoding="utf-8"))["sxedia"]
+    if not eggrafes:
+        raise ValueError(f"το {INDEX} δεν έχει κανένα σχέδιο")
+    dipla = [i for i, n in Counter(s["id"] for s in eggrafes).items() if n > 1]
+    if dipla:
+        raise ValueError(f"το ευρετήριο έχει δύο φορές το id {dipla[0]}")
+    return eggrafes
+
+
+def fylla(paketo: Path, eidi: Iterable[str] | None = None) -> list[dict[str, Any]]:
+    """Τα σχεδιασμένα φύλλα του πακέτου. Κάθε SVG πρέπει να είναι αυτό που λέει το ευρετήριο, και κάθε όνομα αρχείου να
+    μένει μέσα στον φάκελο και να είναι ένα, και στα Windows που δεν ξεχωρίζουν πεζά από κεφαλαία."""
+    eggrafes = euretirio(paketo)
+    if eidi is not None:
+        eidi = set(eidi)
+        agnosta = eidi - {s["eidos"] for s in eggrafes}
+        if agnosta or not eidi:
+            raise ValueError(f"κανένα σχέδιο του ευρετηρίου δεν είναι είδους «{', '.join(sorted(agnosta))}»")
+    F = [s for s in eggrafes if s.get("arxeio") and s["eidos"] in (eidi or EIDI)]
     for s in F:
+        if not re.fullmatch(r"\w[\w.\-]*", onoma(s)) or ".." in onoma(s):
+            raise ValueError(f"ο κωδικός με την αναθεώρηση «{onoma(s)}» δεν γίνεται όνομα αρχείου")
         if sha((paketo / s["arxeio"]).read_bytes()) != s["sha256"]:
             raise ValueError(f"το {s['arxeio']} δεν είναι αυτό που γράφει το ευρετήριο")
-    onomata = [onoma(s) for s in F]
+    onomata = [onoma(s).casefold() for s in F]
     if len(set(onomata)) != len(onomata):
         raise ValueError("δύο φύλλα έχουν τον ίδιο κωδικό και την ίδια αναθεώρηση")
     return F
@@ -81,11 +106,12 @@ def grapse_lista(fakelos: Path, lista: dict[str, Any]) -> None:
     p.replace(fakelos / LISTA)
 
 
-def _vgale_palio(fakelos: Path, lista: dict[str, Any], kleidi: str) -> None:
-    """Σβήνει από τη λίστα και από τον φάκελο το φύλλο που δεν ισχύει πια, μόνο τα δικά του αρχεία."""
+def _vgale_palio(fakelos: Path, lista: dict[str, Any], kleidi: str, pes: Callable[[str], None]) -> None:
+    """Σβήνει από τη λίστα και από τον φάκελο το φύλλο που δεν ισχύει πια, μόνο τα δικά του αρχεία, και το λέει."""
     e = lista["fylla"].pop(kleidi, None)
     if e is None:
         return
+    pes(f"− {Path(e['dxf']).stem}: δεν ισχύει πια, σβήστηκε" + (" μαζί με το ελεγμένο DWG" if e["dwg"] else ""))
     n = Path(e["dxf"]).stem
     for p in (Path("DXF") / f"{n}.dxf", Path("IMEROLOGIA") / f"{n}.json", Path("DWG") / f"{n}.dwg"):
         (fakelos / p).unlink(missing_ok=True)
@@ -105,11 +131,18 @@ def apotypoma(j: dict[str, Any], s: dict[str, Any], svg: bytes, symvola: dict[st
     return sha(json.dumps(ola, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
 
 
-def _idio_sxedio(
-    e: dict[str, Any], s: dict[str, Any], svg: bytes, neo: dict[str, Any] | None, fakelos: Path, symvola: dict[str, Any]
+def _isxyei(
+    e: dict[str, Any] | None,
+    s: dict[str, Any],
+    svg: bytes,
+    neo: dict[str, Any] | None,
+    fakelos: Path,
+    symvola: dict[str, Any],
 ) -> bool:
-    """Το αρχείο της λίστας είναι του σημερινού φύλλου; `neo`: το ημερολόγιο του σημερινού SVG, αν αυτό άλλαξε. Χωρίς το
-    ημερολόγιο από το οποίο βγήκε το αρχείο, η απάντηση είναι όχι."""
+    """Το αρχείο της λίστας είναι του σημερινού φύλλου; `neo`: το ημερολόγιο που δόθηκε τώρα. Χωρίς νέο, το παλιό αρκεί
+    μόνο όσο το SVG είναι το ίδιο. Χωρίς το ημερολόγιο από το οποίο βγήκε το αρχείο, η απάντηση είναι όχι."""
+    if e is None or not _akeraio(e, fakelos) or (neo is None and e["svg_sha256"] != s["sha256"]):
+        return False
     try:
         palio = diavase(fakelos / "IMEROLOGIA" / f"{Path(e['dxf']).stem}.json")
     except (OSError, LathosImerologiou, json.JSONDecodeError):
@@ -127,86 +160,115 @@ def _akeraio(e: dict[str, Any], fakelos: Path) -> bool:
     return all(p.exists() and sha(p.read_bytes()) == apo for p, apo in arxeia)
 
 
+def _ftiaxe_ena(
+    s: dict[str, Any], svg: bytes, j: dict[str, Any], symvola: dict[str, Any], proxeira: Path
+) -> tuple[dict[str, Any] | None, str]:
+    """(η εγγραφή του για τη λίστα, γιατί όχι). Τα αρχεία γράφονται σε πρόχειρο φάκελο, αφού περάσουν τον έλεγχο."""
+    n, apo = onoma(s), apotypoma(j, s, svg, symvola)
+    # η έκδοση και το αποτύπωμα μπαίνουν στο αρχείο: DWG από άλλο DXF δεν περνά για DWG αυτού
+    idiot = {**idiotites(s, svg), "Apotypoma": f"{EKDOSI}:{apo}"}
+    try:
+        d, anafora = ftiaxe({**j, "kodikos": s["kodikos"]}, symvola, idiot)
+        lathi = [f"λείπει το διανυσματικό σύμβολο για την εικόνα {t}" for t in anafora.eikones_pou_leipoun]
+        if not lathi:
+            audit = d.audit()
+            lathi = [m.message for m in [*audit.errors, *audit.fixes]] + elegxos(j, d, d)
+    except (ValueError, KeyError) as x:
+        lathi = [str(x)]
+    if lathi:
+        return None, " | ".join([f"{len(lathi)} λάθη: {lathi[0]}", *lathi[1:3]])
+    d.saveas(proxeira / f"{n}.dxf")
+    (proxeira / f"{n}.json").write_text(json.dumps(j, ensure_ascii=False), encoding="utf-8")
+    return {
+        "kodikos": s["kodikos"],
+        "anatheorisi": s["anatheorisi"],
+        "onoma": s["onoma"],
+        "svg_sha256": s["sha256"],
+        "svg_sha256_dxf": s["sha256"],
+        "apotypoma": apo,
+        "ekdosi": EKDOSI,
+        "dxf": f"{n}.dxf",
+        "dxf_sha256": sha((proxeira / f"{n}.dxf").read_bytes()),
+        "simeioseis": sorted([*simeioseis(d), *anafora.simeioseis_krymmenon]),
+        "dwg": None,
+    }, ""
+
+
 def vgale(
     paketo: Path,
     fakelos: Path,
     imerologia: list[Path],
     symvola: dict[str, Any],
-    eidi: Iterable[str],
+    eidi: Iterable[str] | None,
     pes: Callable[[str], None],
     mono: set[str] | None = None,
     ola: bool = False,
 ) -> tuple[list[str], dict[str, str]]:
-    """(τα DXF που βγήκαν τώρα, φύλλο → γιατί έμεινε έξω). Κάθε DXF έχει περάσει τον έλεγχο πριν γραφτεί στη λίστα."""
-    (fakelos / "DXF").mkdir(parents=True, exist_ok=True)
-    (fakelos / "IMEROLOGIA").mkdir(exist_ok=True)
-    lista = diavase_lista(fakelos)
-    nea, exo = [], {}
+    """(τα DXF που βγήκαν τώρα, φύλλο → γιατί έμεινε έξω). Πρώτα βγαίνουν και ελέγχονται όλα τα νέα, μετά σβήνονται τα
+    παλιά, και τελευταία μπαίνουν τα νέα: ό,τι ισχύει δεν χάνεται επειδή κάτι άλλο δεν βγήκε."""
     F = fylla(paketo, eidi)
+    lista = diavase_lista(fakelos)
+    proxeira = fakelos / "_PROXEIRA"
+    shutil.rmtree(proxeira, ignore_errors=True)
+    for f in (fakelos / "DXF", fakelos / "IMEROLOGIA", proxeira):
+        f.mkdir(parents=True, exist_ok=True)
+    nea: dict[str, dict[str, Any]] = {}
+    exo: dict[str, str] = {}
+    palia: list[str] = []
     if mono is None:
-        for kleidi in sorted(lista["fylla"].keys() - {s["id"] for s in F}):
-            _vgale_palio(fakelos, lista, kleidi)
+        palia = sorted(lista["fylla"].keys() - {s["id"] for s in euretirio(paketo)})
     for s in F:
-        n = onoma(s)
-        dxf = fakelos / "DXF" / f"{n}.dxf"
         if mono and s["id"] not in mono:
             continue
-        svg, e = (paketo / s["arxeio"]).read_bytes(), lista["fylla"].get(s["id"])
-        ypopsifio = e is not None and not ola and _akeraio(e, fakelos)
-        if e and ypopsifio and e["svg_sha256"] == s["sha256"] and _idio_sxedio(e, s, svg, None, fakelos, symvola):
+        n, svg, e = onoma(s), (paketo / s["arxeio"]).read_bytes(), lista["fylla"].get(s["id"])
+        onomata = (Path(s["arxeio"]).stem, s["id"], f"l-{s['kodikos']}")
+        j, aitia = imerologio(svg.decode("utf-8"), imerologia, onomata)
+        isxyei = _isxyei(e, s, svg, j, fakelos, symvola)
+        if isxyei and not ola:
+            assert e is not None
+            if e["svg_sha256"] != s["sha256"]:
+                e["svg_sha256"] = s["sha256"]
+                pes(f"= {n}: άλλο SVG, ίδιο σχέδιο, το αρχείο μένει")
             continue
-        j, aitia = imerologio(svg.decode("utf-8"), imerologia, (Path(s["arxeio"]).stem, s["id"], f"l-{s['kodikos']}"))
-        if e and ypopsifio and j is not None and _idio_sxedio(e, s, svg, j, fakelos, symvola):
-            e["svg_sha256"] = s["sha256"]
-            grapse_lista(fakelos, lista)
-            pes(f"= {n}: άλλο SVG, ίδιο σχέδιο, το αρχείο μένει")
+        eggrafi = None
+        if j is not None:
+            eggrafi, aitia = _ftiaxe_ena(s, svg, j, symvola, proxeira)
+        if eggrafi is not None:
+            nea[s["id"]] = eggrafi
+            palia.append(s["id"])
             continue
-        _vgale_palio(fakelos, lista, s["id"])
-        if j is None:
-            exo[n] = aitia
-            pes(f"✗ {n}: {aitia}")
-            continue
-        try:
-            d, _ = ftiaxe({**j, "kodikos": s["kodikos"]}, symvola, idiotites(s, svg))
-            audit = d.audit()
-            lathi = [m.message for m in [*audit.errors, *audit.fixes]] + elegxos(j, d, d)
-        except (ValueError, KeyError) as x:
-            lathi = [str(x)]
-        if lathi:
-            exo[n] = f"{len(lathi)} λάθη: {lathi[0]}"
-            pes(f"✗ {n}: {' | '.join(lathi[:3])}")
-            continue
-        d.saveas(dxf)
-        simeia = simeioseis(d)
-        (fakelos / "IMEROLOGIA" / f"{n}.json").write_text(json.dumps(j, ensure_ascii=False), encoding="utf-8")
-        lista["fylla"][s["id"]] = {
-            "kodikos": s["kodikos"],
-            "anatheorisi": s["anatheorisi"],
-            "onoma": s["onoma"],
-            "svg_sha256": s["sha256"],
-            "svg_sha256_dxf": s["sha256"],
-            "apotypoma": apotypoma(j, s, svg, symvola),
-            "ekdosi": EKDOSI,
-            "dxf": dxf.name,
-            "dxf_sha256": sha(dxf.read_bytes()),
-            "simeioseis": simeia,
-            "dwg": None,
-        }
-        grapse_lista(fakelos, lista)
-        nea.append(n)
-        pes(f"✓ {n}" + "".join(f"\n    · {t}" for t in simeia))
-    return nea, exo
+        exo[n] = aitia
+        pes(f"✗ {n}: {aitia}" + (" (μένει ό,τι ίσχυε)" if isxyei else ""))
+        if not isxyei:
+            palia.append(s["id"])
+    for kleidi in palia:
+        _vgale_palio(fakelos, lista, kleidi, pes)
+    for kleidi, eggrafi in nea.items():
+        n = Path(eggrafi["dxf"]).stem
+        (proxeira / f"{n}.dxf").replace(fakelos / "DXF" / f"{n}.dxf")
+        (proxeira / f"{n}.json").replace(fakelos / "IMEROLOGIA" / f"{n}.json")
+        lista["fylla"][kleidi] = eggrafi
+        pes(f"✓ {n}" + "".join(f"\n    · {t}" for t in eggrafi["simeioseis"]))
+    grapse_lista(fakelos, lista)
+    shutil.rmtree(proxeira, ignore_errors=True)
+    return [Path(q["dxf"]).stem for q in nea.values()], exo
 
 
 def elegxe_dwg(fakelos: Path, exodos: Path, pes: Callable[[str], None]) -> tuple[int, dict[str, str]]:
     """Για κάθε DXF της λίστας που πέρασε από το CAD: ο έλεγχος στο DXF που ξαναβγήκε από το DWG. Μόνο ό,τι περνά
     γράφεται στη λίστα ως DWG, με το αποτύπωμά του, και αντιγράφεται στο DWG/ του φακέλου."""
+    if not (exodos / "DWG").is_dir() or not (exodos / "RT").is_dir():
+        raise ValueError(f"το {exodos} δεν έχει DWG/ και RT/")
     lista = diavase_lista(fakelos)
     perasan, exo = 0, {}
     for e in lista["fylla"].values():
         n = Path(e["dxf"]).stem
         dwg, rt = exodos / "DWG" / f"{n}.dwg", exodos / "RT" / f"{n}.dxf"
+        if not dwg.exists() and not rt.exists():
+            continue
         if not dwg.exists() or not rt.exists():
+            exo[n] = f"λείπει το {'DWG' if rt.exists() else 'RT'}: η μετατροπή δεν τελείωσε"
+            pes(f"✗ {n}: {exo[n]}")
             continue
         periexomeno = dwg.read_bytes()
         apo, stoxos = sha(periexomeno), fakelos / "DWG" / dwg.name
@@ -214,8 +276,12 @@ def elegxe_dwg(fakelos: Path, exodos: Path, pes: Callable[[str], None]) -> tuple
             continue
         try:
             j = diavase(fakelos / "IMEROLOGIA" / f"{n}.json")
+            if not periexomeno.startswith(YPOGRAFI_DWG):
+                raise ValueError("το DWG δεν είναι αρχείο AutoCAD 2018")
+            if sha(rt.read_bytes()) == e["dxf_sha256"]:
+                raise ValueError("το RT είναι το ίδιο το DXF που δόθηκε: δεν το έγραψε CAD")
             d = readfile(rt)
-            lathi = elegxos(j, readfile(fakelos / "DXF" / e["dxf"]), d)
+            lathi = elegxos(j, readfile(fakelos / "DXF" / e["dxf"]), d, apo_cad=True)
         except (OSError, ValueError, DXFError) as x:
             lathi = [str(x)]
         if lathi:
@@ -235,4 +301,7 @@ def elegxe_dwg(fakelos: Path, exodos: Path, pes: Callable[[str], None]) -> tuple
         grapse_lista(fakelos, lista)
         perasan += 1
         pes(f"✓ {n} · {s['keimena']} κείμενα · {len(s['diastaseis'])} διαστάσεις")
+    menoun = [Path(e["dxf"]).stem for e in lista["fylla"].values() if not e["dwg"] and Path(e["dxf"]).stem not in exo]
+    if menoun:
+        pes(f"· χωρίς DWG ακόμη: {len(menoun)} ({', '.join(menoun[:5])}{' …' if len(menoun) > 5 else ''})")
     return perasan, exo

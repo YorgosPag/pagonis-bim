@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from ..fyllo_dxf.paketo import elegxe_dwg, vgale
+from ..fyllo_dxf.paketo import EIDI, elegxe_dwg, vgale
 
 ONOMA = "fyllo-dxf-paketo"
 PERIGRAFI = "όλα τα φύλλα ενός πακέτου σε DXF: μόνο όσα άλλαξαν, με λίστα και έλεγχο του DWG (ΣΧΕΔ-02)"
@@ -20,7 +20,7 @@ def parser(sub: Any) -> argparse.ArgumentParser:
     p.add_argument("--paketo", help="φάκελος με τα SVG και το sxedia_index.json")
     p.add_argument("--imerologia", action="append", default=[], help="φάκελος με ημερολόγια· πολλές φορές, με σειρά")
     p.add_argument("--symvola", help="διανυσματικά σύμβολα για τις εικόνες του φύλλου (.json)")
-    p.add_argument("--eidi", default="leptomereia,kataskevi", help="ποια είδη του ευρετηρίου, με κόμμα")
+    p.add_argument("--eidi", help=f"ποια είδη του ευρετηρίου, με κόμμα (αλλιώς: {', '.join(EIDI)})")
     p.add_argument("--mono", help="μόνο αυτά τα id, με κόμμα")
     p.add_argument("--ola", action="store_true", help="ξανά όλα, και όσα έχουν ήδη ελεγμένο DWG")
     p.add_argument("--dwg", help="φάκελος με DWG/ και RT/: ελέγχει ό,τι γύρισε από το CAD και το γράφει στη λίστα")
@@ -39,9 +39,8 @@ def trexe(a: argparse.Namespace) -> int:
             return 1 if exo else 0
         symvola = json.loads(Path(a.symvola).read_text(encoding="utf-8")) if a.symvola else {}
         mono = set(a.mono.split(",")) if a.mono else None
-        nea, exo = vgale(
-            Path(a.paketo), fakelos, [Path(f) for f in a.imerologia], symvola, a.eidi.split(","), _pes, mono, a.ola
-        )
+        eidi = _me_komma(a.eidi) if a.eidi is not None else None
+        nea, exo = vgale(Path(a.paketo), fakelos, [Path(f) for f in a.imerologia], symvola, eidi, _pes, mono, a.ola)
     except (OSError, ValueError, KeyError) as e:
         print(f"✗ {ONOMA}: {e}", file=sys.stderr)
         return 2
@@ -51,3 +50,7 @@ def trexe(a: argparse.Namespace) -> int:
 
 def _pes(t: str) -> None:
     print(t, flush=True)
+
+
+def _me_komma(t: str) -> list[str]:
+    return [q.strip() for q in t.split(",") if q.strip()]

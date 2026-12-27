@@ -15,7 +15,14 @@ import ifcopenshell
 
 from ..meleti import kanones as kn
 from ..meleti import kleidi as kl
-from ..meleti.paragogi import ARXEIO_ANAFORAS, KLEIDIA_PROTYPOU, ektelese, elegxos_protypou, parametroi
+from ..meleti.paragogi import (
+    ARXEIO_ANAFORAS,
+    KLEIDIA_PROTYPOU,
+    ektelese,
+    elegxos_protypou,
+    grammes_diktyon,
+    parametroi,
+)
 from .domatia import elegxos_exodou
 
 ONOMA = "meleti-akiniton"
@@ -60,6 +67,14 @@ def parser(sub: Any) -> argparse.ArgumentParser:
         default=None,
         help="BCF 3.0 του έργου (μόνο ανάγνωση): τα ανοιχτά θέματα μπαίνουν στο themata κάθε σελίδας",
     )
+    p.add_argument(
+        "--diktya",
+        action="append",
+        default=[],
+        metavar="IFC",
+        help="IFC των Η/Μ (αποχέτευση, ηλεκτρολογικά· μόνο ανάγνωση, επαναλαμβάνεται): είδη υγιεινής, κουτιά στηλών και"
+        " παροχές συσκευών έρχονται από εκεί (ADR-0016)",
+    )
     p.add_argument("--nimata", type=int, default=None, help="νήματα τριγωνισμού (προεπιλογή: όλοι οι πυρήνες)")
     return p
 
@@ -76,6 +91,8 @@ def trexe(a: argparse.Namespace) -> int:
         ifc, fakelos = Path(a.ifc), Path(a.exodos)
         if not ifc.is_file():
             raise ValueError(f"δεν βρέθηκε το IFC: {ifc}")
+        if leipoun := [p for p in a.diktya if not Path(p).is_file()]:
+            raise ValueError(f"δεν βρέθηκαν τα μοντέλα Η/Μ: {', '.join(leipoun)}")
         elegxos_exodou(ifc, fakelos)
         sygkrisi = Path(a.sygkrisi) if a.sygkrisi else None
         prot_path = Path(a.protypo) if a.protypo else None
@@ -98,6 +115,7 @@ def trexe(a: argparse.Namespace) -> int:
             kanones=kn.diavase(Path(a.kanones) if a.kanones else None) if a.epiplosi else None,
             thesi=thesi,
             bcf_thematon=Path(a.bcf_thematon) if a.bcf_thematon else None,
+            diktya=[Path(p) for p in a.diktya],
         )
     except (OSError, ValueError, RuntimeError, ifcopenshell.Error, zipfile.BadZipFile, ET.ParseError) as e:
         print(f"✗ {e}", file=sys.stderr)
@@ -111,6 +129,13 @@ def trexe(a: argparse.Namespace) -> int:
             f"{f' {den} δεν ελέγχθηκαν,' if den else ''}"
             f" {len(x['elleipsi'])} ελλείψεις"
         )
+    if dk := ap.anafora.get("diktya"):
+        for g in grammes_diktyon(dk):
+            print(f"Η/Μ {g}")
+        for g in dk["prosoxi"]:
+            print(f"ΠΡΟΣΟΧΗ Η/Μ {g}")
+        if dk["ektos"]:
+            print(f"Η/Μ εκτός δωματίων: {len(dk['ektos'])} στοιχεία, αναλυτικά στο ANAFORA.md")
     if "themata_bcf" in ap.anafora:
         tb = ap.anafora["themata_bcf"]
         print(

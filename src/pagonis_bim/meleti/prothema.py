@@ -7,7 +7,7 @@ import unicodedata
 from collections.abc import Iterable, Mapping
 from typing import Any, NamedTuple
 
-from shapely.geometry import Polygon
+from shapely.geometry.base import BaseGeometry
 
 from ..epipla import pinakas
 from . import kanones as kn
@@ -21,7 +21,7 @@ EIDH_YGIEINHS = frozenset(
 class Kouti(NamedTuple):
     """Έπιπλο ή είδος υγιεινής: κάτοψη, ύψη, ``PredefinedType`` του IFC."""
 
-    g: Polygon
+    g: BaseGeometry
     y0: float
     y1: float
     typos_ifc: str
@@ -50,7 +50,7 @@ def typos_onomatos(n: str, onomata: Iterable[str]) -> str | None:
     return max((o for o in onomata if n == o or n.startswith(o + "_")), key=len, default=None)
 
 
-def _lexeis(n: object) -> str:
+def lexeis(n: object) -> str:
     """Κεφαλαία χωρίς τόνους, λέξεις με ``_`` ανάμεσα: ``Κρεβάτι διπλό`` → ``ΚΡΕΒΑΤΙ_ΔΙΠΛΟ``."""
     xoris = "".join(c for c in unicodedata.normalize("NFD", str(n)) if not unicodedata.combining(c))
     return "_".join(re.findall(r"[^\W_]+", xoris.upper()))
@@ -66,7 +66,7 @@ def gnosti_oikogeneia(n: object, kan: Mapping[str, Any], typos_ifc: str = "") ->
     k = dict(kan)
     isodynama: Mapping[str, str] = kn.timi(k, "topothetisi", "isodynama_epiplwn")
     apo_typo: Mapping[str, str] = kn.timi(k, "topothetisi", "oikogeneia_apo_typo_ifc")
-    onoma = _lexeis(n)
+    onoma = lexeis(n)
     if (o := typos_onomatos(onoma, isodynama)) is not None:
         return isodynama[o]
     prwti = onoma.split("_")[0]
@@ -81,9 +81,15 @@ def gnosti_oikogeneia(n: object, kan: Mapping[str, Any], typos_ifc: str = "") ->
 
 def oikogeneia(n: object, kan: Mapping[str, Any], typos_ifc: str = "") -> str:
     """Η οικογένεια ενός επίπλου· άγνωστη στους κανόνες → η πρώτη λέξη του ονόματός του."""
-    return gnosti_oikogeneia(n, kan, typos_ifc) or _lexeis(n).split("_")[0]
+    return gnosti_oikogeneia(n, kan, typos_ifc) or lexeis(n).split("_")[0]
 
 
 def oikogeneia_epiplou(e: Mapping[str, Any], kan: Mapping[str, Any]) -> str:
     """Η οικογένεια ενός επίπλου της σελίδας (``n`` και, από το IFC, ``typos_ifc``)."""
     return oikogeneia(e["n"], kan, str(e.get("typos_ifc") or ""))
+
+
+def oikogeneia_syskeyis(n: object, kan: Mapping[str, Any], typos_ifc: str = "") -> str:
+    """Η συσκευή πίσω από το όνομα, όπου κι αν είναι γραμμένη: ``ΚΟΥΖ_ΠΛΥΝΤΗΡΙΟ_ΠΙΑΤΩΝ_60`` (κομμάτι του πάγκου) και
+    ``ΠΛΥΝΤΗΡΙΟ_ΠΙΑΤΩΝ_60x60`` (συσκευή των Η/Μ) είναι το ίδιο πράγμα."""
+    return oikogeneia(lexeis(n).removeprefix("ΚΟΥΖ_"), kan, typos_ifc)

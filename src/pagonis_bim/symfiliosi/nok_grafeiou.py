@@ -685,6 +685,9 @@ def model_plan(path: Any) -> Any:
             if cl_.length - 0.02 < 0.5 * dmax:
                 lstub.append(p_)
         ANYe = ANY.difference(unary_union(lstub).buffer(0.002, join_style=2)) if lstub else ANY
+        # την πλευρά την κρίνει μόνο το ύψος (ADR-0018), όχι το τι ακουμπά στα άκρα
+        XA = petasma.xamila_anoixta(ANY, U.get("HIGHW", Polygon()), II)
+        ANYe, BMe = ANYe.difference(XA), BMe.difference(XA)
         C = unary_union([II, unary_union([ANYe, BMe]).intersection(near)])
         C = fill(C.buffer(0.005, join_style=2).buffer(-0.005, join_style=2))
         touch = [w for w in polys(SW) if w.distance(C) < 0.02]

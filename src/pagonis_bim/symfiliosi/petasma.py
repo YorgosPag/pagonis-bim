@@ -71,6 +71,19 @@ def _polygona(g: Any) -> list[Any]:
     return [p for p in getattr(g, "geoms", [g]) if p.geom_type == "Polygon" and not p.is_empty]
 
 
+def xamila_anoixta(any_: Any, highw: Any, eso: Any) -> Any:
+    """Χαμηλά τοιχάκια (υλικό μόνο κάτω, ως το όριο ύψους) που δεν ακουμπούν σε εσωτερικό δάπεδο: ανοιχτή πλευρά, όποια
+    στοιχεία κι αν έχουν στα άκρα τους και όποιο δοκάρι κι αν περνά από πάνω. Η ποδιά παραθύρου
+    ακουμπά σε εσωτερικό δάπεδο και μένει κλειστή."""
+    r = []
+    for p_ in _polygona(any_.difference(highw.buffer(0.002, join_style=2))):
+        x0, y0, x1, y1 = p_.bounds
+        mikos = max(x1 - x0, y1 - y0)
+        if p_.area >= 0.01 and p_.buffer(0.02, join_style=2).intersection(eso).area < 0.25 * 0.02 * mikos:
+            r.append(p_)
+    return unary_union(r).buffer(0.002, join_style=2)
+
+
 def enosi_imiypaithrion(xoroi: list[Any], psila: Any, paxos: float) -> list[tuple[Any, bool]]:
     """[(περίγραμμα, είναι ενωμένο)]: ενώνει όσους χωρίζει μόνο χαμηλό τοιχάκι πάχους ως `paxos` (μ.).
 

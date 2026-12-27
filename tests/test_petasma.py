@@ -134,3 +134,11 @@ def test_anafora_leei_ermineia_mixanikou() -> None:
     s = sygkrisi._imiyp_keimeno(nok.Imiypaithrios(A, 10.0, 4.0, 1.5, True))
     assert "καφασωτό 1,50" in s.replace(".", ",") and "ενιαίος" in s and "ερμηνεία μηχανικού" in s
     assert "ερμηνεία" not in sygkrisi._imiyp_keimeno(nok.Imiypaithrios(A, 10.0, 4.0))
+
+
+def test_xamilo_anamesa_se_kleista_menei_anoixto() -> None:
+    """Τοιχάκι ανάμεσα σε κολόνα και τοίχο: ανοιχτό. Ποδιά με εσωτερικό δάπεδο από μέσα: κλειστή."""
+    toixaki, psila = box(1, 0, 2, 0.25), unary_union([box(0, 0, 1, 0.25), box(2, 0, 3, 0.25)])
+    ola = unary_union([toixaki, psila])
+    assert petasma.xamila_anoixta(ola, psila, box(2, 0.25, 3, 2)).area == pytest.approx(0.25, abs=0.02)
+    assert petasma.xamila_anoixta(ola, psila, box(0, 0.25, 3, 2)).is_empty

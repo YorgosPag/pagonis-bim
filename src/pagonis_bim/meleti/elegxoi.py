@@ -463,7 +463,9 @@ class Elegktis:
                     z = self.zwnh_epiplou(e) if t is not None else None
                     if t is None or z is None:
                         continue
-                    a, b, nn = _metopo(e.g, z.g.centroid)
+                    # το μέρος της ζώνης μπροστά στη συσκευή: το κέντρο μιας ζώνης όλου του πάγκου είναι στο πλάι της
+                    mprosta = z.g.intersection(e.g.buffer(self.cm(10.0)))
+                    a, b, nn = _metopo(e.g, (z.g if mprosta.is_empty else mprosta).centroid)
                     bathos = self.cm(stasi[t])
                     p = Polygon(
                         [

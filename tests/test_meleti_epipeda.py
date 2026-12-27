@@ -141,7 +141,7 @@ def test_symvolaio_kai_stoixeia_akinitou(mezoneta: dict[str, Any]) -> None:
     lathos = json.loads(json.dumps(mezoneta))
     del lathos["epipeda"][1]["meleti"]["rooms"]
     assert elegxos_symvolaiou(lathos)
-    assert mezoneta["parallagh"] == p["parallagh"] == "Π1"  # του ακινήτου, από τον χώρο του κατώτερου επιπέδου
+    assert mezoneta["parallagh"] == p["parallagh"] == ""  # η επίπλωση είναι αυτόματη πρόταση (ADR-0016)
     for i, d in enumerate((mezoneta, p), 1):
         hier = dict(d["hier"])
         assert hier["ΕΠΙΠΕΔΟ"] == f"{i} από 2"

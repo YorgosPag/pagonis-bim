@@ -325,6 +325,16 @@ Describe 'aitimata_dwg.ps1' {
     Prepei (@($l.rizes_apotypoma).Count -ge 1 -and -not @(@($l.rizes_apotypoma) | Where-Object { $_ -notmatch '^[0-9a-f]{64}$' })) 'rizes_apotypoma'
   }
 
+  It 'κάθε σενάριο της λευκής λίστας έχει δικό του όνομα με έκδοση, md5 και περιγραφή' {
+    $l = [IO.File]::ReadAllText((Join-Path (Split-Path -Parent $script:Script) 'aitimata_dwg_senaria.json'), $script:Utf8) | ConvertFrom-Json
+    foreach ($x in @($l.senaria)) {
+      Prepei ($x.onoma -cmatch '^[a-z0-9_]+_v\d+\.scr$' -and $x.md5 -cmatch '^[0-9a-f]{32}$' -and $x.perigrafi) "εγγραφή $($x.onoma)"
+    }
+    foreach ($k in 'onoma', 'md5') {
+      Prepei (@(@($l.senaria).$k | Select-Object -Unique).Count -eq @($l.senaria).Count) "δύο σενάρια με ίδιο $k"
+    }
+  }
+
   # --- Φύλακας προφίλ AutoCAD (εύρημα του (h)) — ΜΟΝΟ σε ψεύτικο κλειδί HKCU:\Software\PagonisTest\… ---
 
   It 'καθαρή έξοδος χωρίς αλλαγή προφίλ ⇒ κενό profil_allagi, καμία ειδοποίηση, τιμές ίδιες' {

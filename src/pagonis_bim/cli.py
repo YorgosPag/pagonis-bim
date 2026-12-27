@@ -621,7 +621,7 @@ def _glb_klasi(a: argparse.Namespace) -> int:
         geo = Path(a.ifc_geometrias) if a.ifc_geometrias else None
         synoda = [Path(s) for s in a.synoda]
         ap = glb_klasi_emploutise(Path(a.glb), Path(a.ifc), Path(a.exodos), ifc_geometrias=geo, synoda=synoda).anafora
-    except (OSError, ValueError, RuntimeError) as e:  # λείπει φάκελος / IFC, χαλασμένο GLB, έξοδος = είσοδος ή public
+    except (OSError, ValueError, RuntimeError) as e:  # λείπει φάκελος / IFC, χαλασμένο GLB / IFC, κακή έξοδος
         print(f"✗ glb-klasi: {e}", file=sys.stderr)
         return 2
     for g in ap["glb"]:
@@ -883,10 +883,11 @@ def kataskevi_parser() -> argparse.ArgumentParser:
     )
     gk.add_argument(
         "--synoda",
+        action="extend",
         nargs="+",
         default=[],
         metavar="IFC",
-        help="συνοδά .ifc (δίκτυα, εκσκαφές) για τα πακέτα που δεν βγήκαν από το κύριο· διπλό GlobalId = σφάλμα",
+        help="συνοδά .ifc (δίκτυα, εκσκαφές) για τα πακέτα που δεν βγήκαν από το κύριο· δίνεται και πολλές φορές",
     )
     gk.set_defaults(synartisi=_glb_klasi)
     prosthese_entoles(sub, MITROO_PROEPILOGI)

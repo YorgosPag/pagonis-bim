@@ -148,8 +148,8 @@ def anoikta(
         apo = qa.distance(qb)
         if apo > mx:
             continue
-        # λουτρό σε δύο χώρους του IFC: ανάμεσά τους δεν λείπει τοίχος, όπως σε κάθε ενιαίο χώρο σε κομμάτια
-        oxi = (dwmatia[a][1] in klista) != (dwmatia[b][1] in klista)
+        loutra = sum(dwmatia[k][1] in klista for k in (a, b))
+        oxi = loutra == 1  # λουτρό σε δύο χώρους του IFC που ακουμπούν: δεν λείπει τοίχος, όπως σε κάθε ενιαίο χώρο
         vrika: list[tuple[Polygon, float]] = []
         zwnh = qa.buffer(mx, join_style="mitre").intersection(qb.buffer(mx, join_style="mitre"))
         keno = zwnh.difference(olo).difference(kleisto)
@@ -166,7 +166,7 @@ def anoikta(
             for c in _kommatia(k.buffer(-0.4 * paxos, join_style="mitre").buffer(0.4 * paxos, join_style="mitre")):
                 g = c.buffer(epafi, join_style="mitre")
                 vrika.append((g, min(g.intersection(q.boundary).length for q in (qa, qb))))
-        out += [Anoikto(a, b, g, p, p >= diavasi and not oxi) for g, p in vrika if p >= mn]
+        out += [Anoikto(a, b, g, p, p >= diavasi and not loutra) for g, p in vrika if p >= mn]
     return out
 
 

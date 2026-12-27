@@ -310,6 +310,21 @@ def test_loutro_se_dyo_xwrous_xwris_toixo_den_leipei_toixos() -> None:
     assert not o.perasma
 
 
+def test_keno_toixou_anamesa_se_dyo_loutra_den_einai_perasma() -> None:
+    """Δύο λουτρά πλάι πλάι με κενό 80 εκ. στον τοίχο τους: λείπει τοίχος ή πόρτα, όπως προς κάθε άλλον χώρο."""
+    rooms = [_r("Λ1", "ΛΟΥΤΡΟ/WC", 0, 0, 150, 300), _r("Λ2", "ΛΟΥΤΡΟ/WC", 160, 0, 310, 300)]
+    walls = [{"p": _orth(-10, -10, 320, 0), "m": "Τ"}, {"p": _orth(-10, 300, 320, 310), "m": "Τ"}]
+    walls += [{"p": _orth(150, 0, 160, 110), "m": "Τ"}, {"p": _orth(150, 190, 160, 300), "m": "Τ"}]
+    d = _kena() | {"rooms": rooms, "walls": walls}
+    d["anoigmata"] = [{"n": "ΕΞΩΠΟΡΤΑ", "typos": "ΑΝΟΙΓΟΜΕΝΗ", "line": [-5, 100, -5, 180], "eisodos": True}]
+    (o,) = an.anoikta_selidas(d, kn.diavase())
+    assert not o.perasma and o.platos == pytest.approx(80.0, abs=1.0)
+    assert len([t for t in _sygk(d, "6b") if "Λ2" in t]) == 1
+    assert [t for _, t in elegxoi.elegxe(d).res if "λείπει τοίχος ή πόρτα" in t]
+    walls[2]["p"] = _orth(150, 0, 160, 190)  # ο τοίχος κλείνει
+    assert an.anoikta_selidas(d, kn.diavase()) == []
+
+
 def test_eidos_ygieinis_xwris_pset_den_grafei_elleipseis(tmp_path: Path) -> None:
     m = _montelo()
     w = m.stoixeio("IfcSanitaryTerminal", "WC_01", "02", [(5.1, 5.0, Z, 5.8, 5.4, Z + 0.4)])

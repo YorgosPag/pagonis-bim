@@ -1,0 +1,169 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "Είσοδος υπολογισμού χιλιοστών (ΧΙΛ-01, ADR-0011)",
+ "description": "Πεδίο που λείπει ή είναι null = άγνωστο: ο υπολογισμός βγαίνει ελλιπής. Το μηδέν γράφεται ρητά. Οι λίστες είναι υποχρεωτικές· κενή λίστα = ρητά κανένα.",
+ "type": "object",
+ "additionalProperties": false,
+ "required": ["ekdosi_sxhmatos", "ergo", "vasi_emvadou", "ktiria", "anelkystires", "katoikies", "apothikes", "theseis", "dianomes"],
+ "properties": {
+  "ekdosi_sxhmatos": {"const": 1},
+  "ergo": {"type": "string", "minLength": 1},
+  "vasi_emvadou": {
+   "enum": ["mikto", "katharo"],
+   "description": "Τι μετρούν τα kleisto_m2. mikto: IPMS 3.1 χωρίς τους ανοιχτούς χώρους (με εξωτερικούς τοίχους). katharo: μόνο προσωρινός πίνακας."
+  },
+  "parametroi": {
+   "type": "object",
+   "description": "Αλλαγές στις προεπιλογές του parametroi.py, πάντα με πηγή.",
+   "additionalProperties": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["timi", "pigi"],
+    "properties": {"timi": {}, "pigi": {"type": "string", "minLength": 1}}
+   }
+  },
+  "ktiria": {
+   "type": "array",
+   "minItems": 1,
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["kodikos"],
+    "properties": {
+     "kodikos": {"$ref": "#/$defs/kodikos"},
+     "se": {"type": ["number", "null"], "minimum": 1, "description": "Συντελεστής εμπορικότητας του δρόμου, από τους επίσημους πίνακες. Ποτέ κάτω από 1 (ΠΟΛ.1149/1994 άρθρο 1 παρ. 4)."},
+     "onoma_ifc": {"type": "string", "minLength": 1, "description": "Name του IfcBuilding, αν διαφέρει από τον κωδικό."},
+     "orofoi_ifc": {
+      "type": "object",
+      "description": "Name του IfcBuildingStorey → αριθμός ορόφου (0 = ισόγειο).",
+      "additionalProperties": {"type": "integer"}
+     }
+    }
+   }
+  },
+  "anelkystires": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["kodikos", "ktirio"],
+    "properties": {"kodikos": {"$ref": "#/$defs/kodikos"}, "ktirio": {"$ref": "#/$defs/kodikos"}}
+   }
+  },
+  "katoikies": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["kodikos"],
+    "properties": {
+     "kodikos": {"$ref": "#/$defs/kodikos"},
+     "ktirio": {"$ref": "#/$defs/kodikos"},
+     "epipeda": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": ["orofos"],
+       "properties": {
+        "orofos": {"type": "integer"},
+        "kleisto_m2": {"type": ["number", "null"], "exclusiveMinimum": 0},
+        "k_orofou": {"$ref": "#/$defs/syntelestis"}
+       }
+      }
+     },
+     "hmiypaithrioi_m2": {"$ref": "#/$defs/emvado_i_miden"},
+     "exostes_m2": {"$ref": "#/$defs/emvado_i_miden"},
+     "prosopsi": {"enum": ["enas_dromos", "dyo_dromoi_i_plateia", "dromos_eos_6m", "mono_akalyptos", null]},
+     "k_megethous": {"$ref": "#/$defs/syntelestis"},
+     "k_poiotitas": {"$ref": "#/$defs/syntelestis"},
+     "orofos_anelkystira": {"type": ["integer", "null"], "description": "Ο όροφος όπου η κατοικία χρησιμοποιεί τον ανελκυστήρα. Υποχρεωτικός για κατοικία σε περισσότερα επίπεδα."},
+     "k_anelkystira": {"$ref": "#/$defs/syntelestis"},
+     "exairesi_anelkystira": {
+      "type": "object",
+      "description": "Η κατοικία δεν πληρώνει ανελκυστήρα· ο λόγος είναι υποχρεωτικός.",
+      "additionalProperties": false,
+      "required": ["logos"],
+      "properties": {"logos": {"type": "string", "minLength": 1}}
+     }
+    }
+   }
+  },
+  "apothikes": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["kodikos", "ktirio", "katoikia"],
+    "properties": {
+     "kodikos": {"$ref": "#/$defs/kodikos"},
+     "ktirio": {"$ref": "#/$defs/kodikos"},
+     "katoikia": {"$ref": "#/$defs/kodikos"},
+     "orofos": {"type": ["integer", "null"]},
+     "emvado_m2": {"type": ["number", "null"], "exclusiveMinimum": 0},
+     "prosvasi": {"enum": ["esoteriki", "akalyptos", "dromos", null]},
+     "k_apothikis": {"$ref": "#/$defs/syntelestis"}
+    }
+   }
+  },
+  "theseis": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["kodikos", "eidos", "katoikia"],
+    "properties": {
+     "kodikos": {"$ref": "#/$defs/kodikos"},
+     "eidos": {"enum": ["pyloti", "akalyptos"], "description": "Κλειστός χώρος στάθμευσης δεν υποστηρίζεται: είναι χωριστή ιδιοκτησία (ν. 960/1979)."},
+     "katoikia": {"anyOf": [{"$ref": "#/$defs/kodikos"}, {"type": "null"}], "description": "null = ρητά κοινόχρηστη θέση."},
+     "emvado_m2": {"type": ["number", "null"], "exclusiveMinimum": 0},
+     "oximata": {"type": ["integer", "null"], "minimum": 1, "description": "Πόσα αυτοκίνητα χωρά (διπλή θέση = 2)."}
+    }
+   }
+  },
+  "dianomes": {
+   "type": "array",
+   "description": "Στόχος εμβαδού αποθηκών ανά κτίριο, ανάλογα με την αξία των κατοικιών του.",
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["ktirio", "exairountai"],
+    "properties": {
+     "ktirio": {"$ref": "#/$defs/kodikos"},
+     "emvado_m2": {"type": ["number", "null"], "exclusiveMinimum": 0},
+     "exairountai": {"type": "array", "items": {"$ref": "#/$defs/kodikos"}, "uniqueItems": true}
+    }
+   }
+  },
+  "ifc": {
+   "type": "object",
+   "description": "Πώς διαβάζονται οι χώροι του IFC (μόνο με --ifc).",
+   "additionalProperties": false,
+   "properties": {
+    "mikto_apo_gross": {
+     "type": "object",
+     "description": "Δήλωση ότι το GrossFloorArea των χώρων κάθε ακινήτου είναι μικτό εμβαδόν κατά τη βάση mikto, με το ποιος και πώς το έλεγξε.",
+     "additionalProperties": false,
+     "required": ["pigi"],
+     "properties": {"pigi": {"type": "string", "minLength": 1}}
+    },
+    "eidi_xoron": {
+     "type": "object",
+     "description": "ObjectType του IfcSpace → πού μετρά. Το κενό κλειδί είναι χώρος χωρίς ObjectType.",
+     "additionalProperties": {"enum": ["kleisto", "hmiypaithrios", "exostis", "den_metra"]}
+    }
+   }
+  }
+ },
+ "$defs": {
+  "kodikos": {"type": "string", "minLength": 1, "pattern": "^\\S(.*\\S)?$"},
+  "emvado_i_miden": {"type": ["number", "null"], "minimum": 0},
+  "syntelestis": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": ["timi", "pigi"],
+   "properties": {"timi": {"type": "number", "exclusiveMinimum": 0}, "pigi": {"type": "string", "minLength": 1}}
+  }
+ }
+}

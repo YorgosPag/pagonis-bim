@@ -1,0 +1,39 @@
+{
+ "ekdosi_sxhmatos": 1,
+ "ergo": "ΦΑΝΤΑΣΤΙΚΟ ΠΑΡΑΔΕΙΓΜΑ (όλοι οι αριθμοί είναι επινοημένοι)",
+ "vasi_emvadou": "mikto",
+ "parametroi": {"apothikes_xiliosta": {"timi": "mazi", "pigi": "φανταστικό παράδειγμα"}, "s_min": {"timi": 5.0, "pigi": "φανταστικό παράδειγμα"}},
+ "ktiria": [
+  {"kodikos": "Α", "se": 1.0},
+  {"kodikos": "Β", "se": 1.0}
+ ],
+ "anelkystires": [
+  {"kodikos": "Α", "ktirio": "Α"},
+  {"kodikos": "Β", "ktirio": "Β"}
+ ],
+ "katoikies": [
+  {"kodikos": "Α-0", "ktirio": "Α", "epipeda": [{"orofos": 0, "kleisto_m2": 60}, {"orofos": 1, "kleisto_m2": 60}], "hmiypaithrioi_m2": 10, "exostes_m2": 20, "prosopsi": "enas_dromos", "orofos_anelkystira": 0},
+  {"kodikos": "Α-1", "ktirio": "Α", "epipeda": [{"orofos": 1, "kleisto_m2": 90}], "hmiypaithrioi_m2": 0, "exostes_m2": 15, "prosopsi": "enas_dromos"},
+  {"kodikos": "Α-2", "ktirio": "Α", "epipeda": [{"orofos": 2, "kleisto_m2": 90}], "hmiypaithrioi_m2": 0, "exostes_m2": 15, "prosopsi": "enas_dromos"},
+  {"kodikos": "Α-3", "ktirio": "Α", "epipeda": [{"orofos": 3, "kleisto_m2": 70}], "hmiypaithrioi_m2": 10, "exostes_m2": 20, "prosopsi": "dyo_dromoi_i_plateia"},
+  {"kodikos": "Β-0", "ktirio": "Β", "epipeda": [{"orofos": 0, "kleisto_m2": 50}], "hmiypaithrioi_m2": 0, "exostes_m2": 10, "prosopsi": "mono_akalyptos"},
+  {"kodikos": "Β-1", "ktirio": "Β", "epipeda": [{"orofos": 1, "kleisto_m2": 75}], "hmiypaithrioi_m2": 0, "exostes_m2": 12, "prosopsi": "enas_dromos"},
+  {"kodikos": "Β-2", "ktirio": "Β", "epipeda": [{"orofos": 2, "kleisto_m2": 75}], "hmiypaithrioi_m2": 0, "exostes_m2": 12, "prosopsi": "enas_dromos"},
+  {"kodikos": "Β-3", "ktirio": "Β", "epipeda": [{"orofos": 3, "kleisto_m2": 75}], "hmiypaithrioi_m2": 0, "exostes_m2": 12, "prosopsi": "dyo_dromoi_i_plateia"}
+ ],
+ "apothikes": [
+  {"kodikos": "ΑΠ-Α-0", "ktirio": "Α", "katoikia": "Α-0", "orofos": -1, "emvado_m2": 8.0, "prosvasi": "esoteriki"},
+  {"kodikos": "ΑΠ-Α-1", "ktirio": "Α", "katoikia": "Α-1", "orofos": -1, "emvado_m2": 6.5, "prosvasi": "esoteriki"},
+  {"kodikos": "ΑΠ-Α-2", "ktirio": "Α", "katoikia": "Α-2", "orofos": -1, "emvado_m2": 6.8, "prosvasi": "esoteriki"},
+  {"kodikos": "ΑΠ-Α-3", "ktirio": "Α", "katoikia": "Α-3", "orofos": -1, "emvado_m2": 6.3, "prosvasi": "esoteriki"},
+  {"kodikos": "ΑΠ-Β-0", "ktirio": "Β", "katoikia": "Β-0", "orofos": -1, "emvado_m2": 5.0, "prosvasi": "esoteriki"},
+  {"kodikos": "ΑΠ-Β-1", "ktirio": "Β", "katoikia": "Β-1", "orofos": -1, "emvado_m2": 5.4, "prosvasi": "esoteriki"},
+  {"kodikos": "ΑΠ-Β-2", "ktirio": "Β", "katoikia": "Β-2", "orofos": -1, "emvado_m2": 5.7, "prosvasi": "esoteriki"},
+  {"kodikos": "ΑΠ-Β-3", "ktirio": "Β", "katoikia": "Β-3", "orofos": -1, "emvado_m2": 6.3, "prosvasi": "esoteriki"}
+ ],
+ "theseis": [],
+ "dianomes": [
+  {"ktirio": "Α", "emvado_m2": 19.6, "exairountai": ["Α-0"]},
+  {"ktirio": "Β", "emvado_m2": 22.4, "exairountai": []}
+ ]
+}

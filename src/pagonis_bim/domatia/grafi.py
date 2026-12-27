@@ -298,6 +298,12 @@ def _grapse_grammes(
         )
 
 
+def arnisi_an_exei_domatia(f: Any) -> None:
+    """Σταματά αν το ανοιχτό IFC έχει ήδη δωμάτια (π.χ. δόθηκε το υποψήφιο αντί για το αρχικό)."""
+    if any(einai_domatio(s) for s in f.by_type("IfcSpace")):
+        raise ValueError("το IFC έχει ήδη δωμάτια (IfcSpace «ΔΩΜΑΤΙΟ»)· τρέξε την εντολή στο αρχικό IFC")
+
+
 def grapse(
     f: Any,
     domatia: list[Domatio],
@@ -311,8 +317,7 @@ def grapse(
     Επιστρέφει όροφο → IfcSpace.
 
     `klimaka`: μονάδα μήκους του αρχείου σε m. Εμβαδά σε m² (μονάδα εμβαδού του αρχείου), ύψος σε μονάδες μήκους."""
-    if any(einai_domatio(s) for s in f.by_type("IfcSpace")):
-        raise ValueError("το IFC έχει ήδη δωμάτια (IfcSpace «ΔΩΜΑΤΙΟ»)· τρέξε την εντολή στο αρχικό IFC")
+    arnisi_an_exei_domatia(f)
     k = klimaka
     body = _context_body(f)
     orofoi = {str(s.Name): s for s in f.by_type("IfcBuildingStorey")}

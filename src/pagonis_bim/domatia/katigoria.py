@@ -3,7 +3,7 @@
 Καθαρή συνάρτηση, χωρίς IFC: `katigoria(onoma)` → (κατηγορία, υγρός χώρος). Η κατηγορία πάει στο
 `Pset_SpaceCommon.Category` (φάση β). Κλειστή λίστα· ό,τι δεν αναγνωρίζεται γίνεται `ΛΟΙΠΑ` και το
 επιστρέφει η `agnosta()` για την αναφορά, χωρίς εικασίες. Η σημαία «υγρός χώρος» έρχεται από τη σταθερά
-`YGRA` του `onomata.py` (μία πηγή, όχι αντίγραφο).
+`YGRA` του `lekseis.py` (μία πηγή, όχι αντίγραφο).
 """
 
 from __future__ import annotations
@@ -12,7 +12,7 @@ import re
 import unicodedata
 from collections.abc import Iterable
 
-from .onomata import YGRA
+from .lekseis import YGRA
 
 DIAMONI = "ΔΙΑΜΟΝΗ"
 YPNODOMATIO = "ΥΠΝΟΔΩΜΑΤΙΟ"
@@ -68,6 +68,8 @@ def einai_ygro(onoma: str) -> bool:
 # αλλιώς ταιριάζει στο «ΔΩΜΑΤΙΟ».
 _EXOTERIKA = ("ΕΞΩΣΤ", "ΜΠΑΛΚΟΝ", "ΗΜΙΥΠΑΙΘΡ", "ΤΕΡΑΣΑ", "ΒΕΡΑΝΤΑ")
 _EXOTERIKES_LEXEIS = ("ΔΩΜΑ",)
+# μόνο ως πρώτη λέξη: η «ΑΠΟΘΗΚΗ ΤΑΡΑΤΣΑΣ» και το «ΚΛΙΜΑΚΟΣΤΑΣΙΟ ΤΑΡΑΤΣΑΣ» είναι κλειστοί χώροι
+_EXOTERIKES_PROTES = ("ΤΑΡΑΤΣΑ",)
 
 
 def einai_exoterikos(onoma: str | None) -> bool:
@@ -76,7 +78,11 @@ def einai_exoterikos(onoma: str | None) -> bool:
         return False
     k = _kanonika(onoma)
     lexeis = [x for x in re.split(r"[^A-ZΑ-Ω0-9]+", k) if x]
-    return any(r in k for r in _EXOTERIKA) or any(w in lexeis for w in _EXOTERIKES_LEXEIS)
+    return (
+        any(r in k for r in _EXOTERIKA)
+        or any(w in lexeis for w in _EXOTERIKES_LEXEIS)
+        or lexeis[:1] == [*_EXOTERIKES_PROTES]
+    )
 
 
 def katigoria(onoma: str | None, *, oroi: Oroi = OROI) -> tuple[str, bool]:

@@ -282,7 +282,9 @@ def stoixeia_meletis(akinito: Any, f: Any) -> tuple[dict[str, str], list[str]]:
     for pset, idiotita, kleidi in STOIXEIA_MELETIS:
         e = pigi[pset]
         timi = (uel.get_pset(e, pset, idiotita) if e is not None else None) or ""
-        times[kleidi] = str(timi).strip()
+        # IfcPropertyListValue: μία τιμή ανά γραμμή του IFC, ενωμένες σε ένα κείμενο (όχι η μορφή λίστας της Python)
+        lista = timi if isinstance(timi, (list, tuple)) else [timi]
+        times[kleidi] = " · ".join(t for t in (str(x).strip() for x in lista if x is not None) if t)
         if not times[kleidi]:
             foreas = "IfcSpace του ακινήτου" if pset == PSET_MELETIS_AKINITOU else "IfcProject"
             elleipsi.append(f"στοιχεία μελέτης: λείπει {pset}.{idiotita} ({foreas})")

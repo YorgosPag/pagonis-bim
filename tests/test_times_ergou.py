@@ -27,8 +27,8 @@ PALIA: dict[str, tuple[dict[str, int], str]] = {
     "meleti/kleidi.py": ({"akinito": 1}, _PARADEIGMA),
     "meleti/paragogi.py": ({"akinito": 4}, _PARADEIGMA),
     "meleti/parametroi_meletis.json": (
-        {"akinito": 6, "syntetagmenes": 2},
-        "τιμή: αρχή σελίδας και οικοδομική γραμμή ενός ακινήτου, να έρχονται από τις ρυθμίσεις του έργου",
+        {"akinito": 4, "syntetagmenes": 2},
+        "τιμή: αρχή σελίδας, να έρχεται από τις ρυθμίσεις του έργου",
     ),
     "meleti/sxhmata/meleti_kleidi.schema.json": ({"akinito": 1}, _PARADEIGMA),
     "meleti/sxhmata/meleti_selida.schema.json": ({"akinito": 1}, _PARADEIGMA),
@@ -36,7 +36,7 @@ PALIA: dict[str, tuple[dict[str, int], str]] = {
     "meleti/topothetisi.py": ({"akinito": 1}, _PARADEIGMA),
     "tomi/piso.py": ({"globalid": 1}, "σταθερό GlobalId του δικού μας σχεδίου στη μνήμη, όχι στοιχείο έργου"),
 }
-ANOTATO_PALION = 26
+ANOTATO_PALION = 24
 
 # Έξω από το `src/`. Οι απόλυτες διαδρομές (`diadromi`) δεν μετρούν: README, `docs/` και `tools/` περιγράφουν την
 # εγκατάσταση του γραφείου, και φάκελος έργου μέσα σε διαδρομή πιάνεται ως `ergo`. Το κτίριο των τεστ είναι φανταστικό,

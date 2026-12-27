@@ -882,7 +882,7 @@ def enosi_plakon(plakes: list[Any], anoxi: float, elaxisti_epafi: float, portes:
         (p for p in plakes if any(q.intersection(p).area > p.area / 2 for q in dika)), key=lambda g: g.area
     )
     kyrio = max(dika, key=lambda q: q.intersection(megalyteri).area)
-    return kyrio, [q for q in dika if q is not kyrio]
+    return kyrio, [q for q in meri if q is not kyrio]
 
 
 def _epipla_ifc(

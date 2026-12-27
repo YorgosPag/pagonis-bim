@@ -644,7 +644,11 @@ class Elegktis:
                     if ov.area > self.tol:
                         t = f"{e.n} πάνω στη σκάλα ({onoma}, {self.ek2(ov.area)} εκ.²)"
                         self.evrima(SYGKROUSI, "9", t, [e.n], [ov])
-            for e in self.epipla if plat is not None else []:
+            if plat is None:
+                t = f"{DEN_ELEGXTHIKE}: πλατύσκαλο ({onoma}) — η σκάλα δεν ακουμπά σε δάπεδο δωματίου του επιπέδου"
+                self.evrima(DEN_ELEGXTHIKE, "9", t, [], [g for p in s["perigramma"] if (g := _poly(p)) is not None])
+                continue
+            for e in self.epipla:
                 ov = e.g.intersection(plat)
                 if self.kato(e) and ov.area > self.tol:
                     t = f"{e.n} στο πλατύσκαλο ({onoma}, {self.ek2(ov.area)} εκ.²)"

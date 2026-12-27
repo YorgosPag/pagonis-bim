@@ -12,6 +12,7 @@ import ifcopenshell.api.aggregate
 import ifcopenshell.api.feature
 import ifcopenshell.api.root
 import ifcopenshell.api.spatial
+import ifcopenshell.util.element
 import pytest
 from shapely.geometry import Point, Polygon
 from shapely.ops import unary_union
@@ -31,6 +32,8 @@ RIXTIA = 17  # 16 σκαλιά και το πάνω δάπεδο
 Kouti = tuple[float, float, float, float]
 # η σκάλα της μεζονέτας (x0, y0, πλάτος, πάτημα), ανεβαίνει προς +x κατά μήκος του βόρειου τοίχου
 SKALA = (1.0, 5.1, 0.9, 0.25)
+SOLINAS = {"ΟΠΗ_ΣΩΛΗΝΑ": (1.1, 5.2, 1.2, 5.3)}
+ANOIGMATA = {"ΚΕΝΟ": (2.0, 5.1, 5.0, 6.0), **SOLINAS}
 
 
 def _pano_stin_skala(p: list[list[float]], s: dict[str, Any], me_platyskalo: bool = True) -> float:
@@ -89,7 +92,11 @@ def _epipedo(m: Mont, kod: str, orofos: str, k: Kouti, domatia: dict[str, tuple[
 
 
 def _montelo(
-    *, skala: bool = True, anoigma: bool = False, eisodos: str | None = "01", skala_geitona: bool = False
+    *,
+    skala: bool = True,
+    anoigmata: dict[str, Kouti] | None = None,
+    eisodos: str | None = "01",
+    skala_geitona: bool = False,
 ) -> Mont:
     """Μεζονέτα 8 × 6 μ. (κάτω χολ + υπνοδωμάτιο, πάνω ένα σαλόνι – κουζίνα), γειτονική μεζονέτα και ένα μονώροφο."""
     m = Mont([("01", 3.0), ("02", 6.0), ("03", 9.0)])
@@ -110,10 +117,9 @@ def _montelo(
         _skala(m, "ΚΑΤΙ_ΧΩΡΙΣ_ΣΗΜΑΣΙΑ", *SKALA)
     if skala_geitona:
         _skala(m, "ΣΚΑΛΑ_ΓΕΙΤΟΝΑ", SKALA[0] + 9.0, *SKALA[1:])
-    if anoigma:
-        for onoma, (x0, y0, x1, y1) in {"ΚΕΝΟ": (2.0, 5.1, 5.0, 6.0), "ΟΠΗ_ΣΩΛΗΝΑ": (1.1, 5.2, 1.2, 5.3)}.items():
-            o = m.stoixeio("IfcOpeningElement", onoma, "02", [(x0, y0, 5.7, x1, y1, 6.1)])
-            ifcopenshell.api.feature.add_feature(m.f, feature=o, element=plaka)
+    for onoma, (x0, y0, x1, y1) in (anoigmata or {}).items():
+        o = m.stoixeio("IfcOpeningElement", onoma, "02", [(x0, y0, 5.7, x1, y1, 6.1)])
+        ifcopenshell.api.feature.add_feature(m.f, feature=o, element=plaka)
     return m
 
 
@@ -150,8 +156,8 @@ def test_i_skala_grafetai_se_kathe_epipedo(vasiko: dict[str, dict[str, Any]]) ->
     assert b["patimata"][-1]["y"] == pytest.approx(ypsi[-1] - 300)
     assert a["fora"][0][0] < a["fora"][-1][0]  # ανεβαίνει προς +x
     assert Polygon(a["perigramma"][0]).bounds == pytest.approx((100, 510, 500, 600))
-    assert Polygon(a["platyskalo"]).bounds == pytest.approx((10, 510, 100, 600))
-    assert Polygon(b["platyskalo"]).bounds == pytest.approx((500, 510, 590, 600))
+    assert Polygon(a["platyskalo"]).bounds == pytest.approx((0, 510, 100, 600))
+    assert Polygon(b["platyskalo"]).bounds == pytest.approx((500, 510, 620, 600))
 
 
 def test_kanena_epiplo_pano_sti_skala(vasiko: dict[str, dict[str, Any]]) -> None:
@@ -219,13 +225,71 @@ def test_keno_apo_anoigma_plakas_allios_ixnos_me_elleipsi(tmp_path: Path, vasiko
     kato, pano = _epipeda(vasiko[ME])
     assert pano["skales"][0]["pigi_perigrammatos"] == sk.APO_IXNOS
     assert len(elleipsi(pano)) == 1 and elleipsi(kato) == []
-    _, pano = _epipeda(_trexe(_montelo(anoigma=True), tmp_path)[ME])
+    _, pano = _epipeda(_trexe(_montelo(anoigmata=ANOIGMATA), tmp_path)[ME])
     s = pano["skales"][0]
     assert s["pigi_perigrammatos"] == sk.APO_ANOIGMA and elleipsi(pano) == []
     # η οπή σωλήνα μέσα στο ίχνος δεν φέρνει το κενό ως εκεί
     assert max((Polygon(p) for p in s["perigramma"]), key=lambda q: q.area).bounds == pytest.approx(
         (200, 510, 500, 600)
     )
+
+
+def test_anoigma_poly_fardytero_apo_ti_skala(tmp_path: Path) -> None:
+    """Κενό 4,00 × 2,20 πάνω από σκάλα 4,00 × 0,90: μετρά όλο το κενό, όχι μόνο το ίχνος."""
+    _, pano = _epipeda(_trexe(_montelo(anoigmata={"ΚΕΝΟ": (1.0, 3.8, 5.0, 6.0)}), tmp_path)[ME])
+    (s,) = pano["skales"]
+    assert s["pigi_perigrammatos"] == sk.APO_ANOIGMA
+    assert Polygon(s["perigramma"][0]).bounds == pytest.approx((100, 380, 500, 600))
+    assert not any("IfcOpeningElement" in x for x in pano["paragogi"]["elleipsi"])
+    keno = Polygon([(100, 380), (500, 380), (500, 600), (100, 600)])
+    assert pano["epipla"] and all(Polygon(e["p"]).intersection(keno).area <= 5.0 for e in pano["epipla"])
+
+
+def test_anoigma_pou_aporriptetai_to_leei_i_elleipsi(tmp_path: Path) -> None:
+    _, pano = _epipeda(_trexe(_montelo(anoigmata=SOLINAS), tmp_path)[ME])
+    assert pano["skales"][0]["pigi_perigrammatos"] == sk.APO_IXNOS
+    (e,) = [x for x in pano["paragogi"]["elleipsi"] if "IfcOpeningElement" in x]
+    assert "καλύπτουν μόνο το 0% των σκαλιών (όριο 30%)" in e and "δεν υπάρχει" not in e
+
+
+def test_xoris_platyskalo_den_elegxthike(tmp_path: Path) -> None:
+    """Κενό που συνεχίζει 20 εκ. μετά το τελευταίο πάτημα: δεν υπάρχει πλατύσκαλο να ελεγχθεί, άρα ποτέ OK."""
+    kato, pano = _epipeda(_trexe(_montelo(anoigmata={"ΚΕΝΟ": (1.0, 5.1, 5.2, 6.0)}), tmp_path)[ME])
+    assert pano["skales"][0]["platyskalo"] == []
+    assert [e["k"] for e in pano["evrimata"] if e["elegxos"] == "9"] == [elegxoi.DEN_ELEGXTHIKE]
+    assert not any(k == "OK" and "σκάλα" in t for k, t in pano["res"])
+    assert any(k == "OK" and "εσωτερική σκάλα" in t for k, t in kato["res"])
+    assert pano["summary"]["DEN_ELEGXTHIKE"] == 2  # ο 9 και ο 6b, που ξεκινά από το πλατύσκαλο
+    anafora = json.loads((tmp_path / "ex" / "anafora_meletis.json").read_text("utf-8"))
+    a = {x["kodikos"]: x for x in anafora["akinita"]}
+    assert a[ME]["epipeda"][0]["den_elegxthikan"] == 2
+    assert "den_elegxthikan" not in a[ME] and "den_elegxthikan" not in a[MONO]
+
+
+def test_skala_mesa_se_skala_metra_mia_fora(tmp_path: Path) -> None:
+    """IfcStair → IfcElementAssembly → IfcStairFlight: μία σκάλα, όχι δύο."""
+    m = _montelo()
+    (omada,) = m.f.by_type("IfcElementAssembly")
+    skalia = [x for x in ifcopenshell.util.element.get_parts(omada) if x.is_a("IfcBuildingElementPart")]
+    klados = ifcopenshell.api.root.create_entity(m.f, ifc_class="IfcStairFlight", name="ΚΛΑΔΟΣ")
+    ifcopenshell.api.aggregate.assign_object(m.f, products=[klados], relating_object=omada)
+    ifcopenshell.api.aggregate.assign_object(m.f, products=skalia, relating_object=klados)
+    kato, pano = _epipeda(_trexe(m, tmp_path)[ME])
+    assert len(kato["skales"]) == len(pano["skales"]) == 1
+    assert len(kato["skales"][0]["patimata"]) == RIXTIA - 1
+
+
+def test_kigklidoma_den_einai_patima(tmp_path: Path, vasiko: dict[str, dict[str, Any]]) -> None:
+    """Οριζόντιες επιφάνειες κιγκλιδώματος, ως IfcBuildingElementPart, δεν αλλάζουν πατήματα και ίχνος."""
+    m = _montelo()
+    (skala,) = m.f.by_type("IfcStair")
+    kig = ifcopenshell.api.root.create_entity(m.f, ifc_class="IfcRailing", name="ΚΑΓΚΕΛΟ")
+    ifcopenshell.api.aggregate.assign_object(m.f, products=[kig], relating_object=skala)
+    koupasti = m.stoixeio("IfcBuildingElementPart", "ΚΟΥΠΑΣΤΗ", "01", [(1.0, 4.7, 4.0, 5.0, 5.0, 4.05)])
+    ifcopenshell.api.aggregate.assign_object(m.f, products=[koupasti], relating_object=kig)
+    s = _epipeda(_trexe(m, tmp_path)[ME])[0]["skales"][0]
+    v = vasiko[ME]["skales"][0]
+    assert s["perigramma"] == v["perigramma"] and s["patimata"] == v["patimata"]
 
 
 def test_monorofo_xoris_nea_pedia(tmp_path: Path, vasiko: dict[str, dict[str, Any]]) -> None:
@@ -271,14 +335,15 @@ def test_kamia_karekla_sto_platyskalo(vasiko: dict[str, dict[str, Any]]) -> None
 
 
 def test_vathos_platyskalou_einai_parametros(tmp_path: Path) -> None:
-    par = parametroi(ALLAGES | {"skala_vathos_platyskalou_m": 1.2})
+    assert parametroi(ALLAGES)["skala_vathos_platyskalou_m"] == 1.2  # τύποι Ι και ΙΙΙ
+    par = parametroi(ALLAGES | {"skala_vathos_platyskalou_m": 0.9})  # τύπος ΙΙ, ρητή τιμή
     m = diavase(ifcopenshell.open(str(_montelo().grapse(tmp_path / "m.ifc"))), par, nimata=1)
     (s,) = m.skales
     kato = Polygon([(0, 0), (8, 0), (8, 6), (0, 6)])
     a = sk.anodos(s, 3.0, 6.0, kato, par)
     assert a is not None
     plat = sk.platyskalo(a, sk.AFIXI, a.ixnos, kato, par)
-    assert plat is not None and plat.bounds == pytest.approx((5.0, 5.1, 6.2, 6.0))
+    assert plat is not None and plat.bounds == pytest.approx((5.0, 5.1, 5.9, 6.0))
     assert sk.platyskalo(a, sk.AFIXI, a.ixnos, Polygon([(0, 0), (4, 0), (4, 6), (0, 6)]), par) is None
     assert sk.anodos(s, 6.0, 9.0, kato, par) is None  # άλλα επίπεδα
     assert sk.anodos(s, 3.0, 6.0, Polygon([(9, 0), (17, 0), (17, 6), (9, 6)]), par) is None  # άλλο ακίνητο
@@ -297,4 +362,4 @@ def test_afetiria_se_tria_epipeda() -> None:
     assert roloi(ep(False, a), ep(False, b, a), ep(True, b)) == [a, a, "εξώπορτα"]
     assert roloi(ep(False, a), ep(False, b, a), ep(False, b)) == ["", b, b]
     xoris_xoro = {"anoigmata": [], "skales": [{"rolos": b, "platyskalo": []}]}
-    assert "δεν βγαίνει" in sk.afetiria_diadromis([ep(True, a), xoris_xoro])[1]["aitia"]
+    assert "δεν ακουμπά" in sk.afetiria_diadromis([ep(True, a), xoris_xoro])[1]["aitia"]

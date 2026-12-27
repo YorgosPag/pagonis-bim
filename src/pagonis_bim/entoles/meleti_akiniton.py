@@ -103,10 +103,12 @@ def trexe(a: argparse.Namespace) -> int:
         print(f"✗ {e}", file=sys.stderr)
         return 2
     for x in ap.anafora["akinita"]:
+        den = sum(int(e.get("den_elegxthikan", 0)) for e in (x, *x.get("epipeda", [])))  # σε όλα τα επίπεδα
         print(
             f"{x['kodikos']}: όροφος {x['orofos']}, {x['domatia']} δωμάτια, {x['toixoi']} τοίχοι,"
             f" {x['anoigmata']} ανοίγματα, {x['epipla']} έπιπλα, {x['symvola']} σύμβολα Η/Μ,"
             f" {x['sygkrouseis']} συγκρούσεις, {x['prosoxi']} προσοχή,"
+            f"{f' {den} δεν ελέγχθηκαν,' if den else ''}"
             f" {len(x['elleipsi'])} ελλείψεις"
         )
     if "themata_bcf" in ap.anafora:

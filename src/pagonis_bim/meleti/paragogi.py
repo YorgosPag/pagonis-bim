@@ -1053,18 +1053,19 @@ def _skales_epipedou(
         for a in dikes:
             keno, pigi = a.ixnos, sk.APO_IXNOS
             if rolos == sk.AFIXI:
-                anoigma = sk.keno_plakas(m.plakes_oles, a.ixnos, z, par)
+                anoigma, aitia = sk.keno_plakas(m.plakes_oles, a.ixnos, z, par)
                 if anoigma is None:
                     elleipsi.append(
-                        f"κενό σκάλας {a.e.Name or a.e.GlobalId}: δεν υπάρχει IfcOpeningElement στην πλάκα του ορόφου"
-                        f" {pros} — γράφεται το ίχνος των σκαλιών"
+                        f"κενό σκάλας {a.e.Name or a.e.GlobalId}: όροφος {pros}: {aitia} —"
+                        " γράφεται το ίχνος των σκαλιών"
                     )
                 else:
                     keno, pigi = anoigma, sk.APO_ANOIGMA
             plat = sk.platyskalo(a, rolos, keno, domatia, par)
             if plat is None:
                 elleipsi.append(
-                    f"σκάλα {a.e.Name or a.e.GlobalId}: η {rolos} δεν βγαίνει σε κανένα δωμάτιο του ορόφου {orofos}"
+                    f"σκάλα {a.e.Name or a.e.GlobalId}: η {rolos} δεν ακουμπά σε δάπεδο δωματίου του"
+                    f" ορόφου {orofos} (τοίχος ή κενό ανάμεσα)"
                 )
             ap.append(sk.eggrafi(a, rolos, apo, pros, keno, pigi, plat, z, par, pl.polygono, pl.simeio))
     return ap, elleipsi
@@ -1525,6 +1526,9 @@ def _synopsi_sygkrisis(xeir: Mapping[str, Any], parag: Mapping[str, Any]) -> dic
 def _grammi_anaforas(ml: Meleti) -> dict[str, Any]:
     """Τα πλήθη ενός επιπέδου για την αναφορά."""
     d = ml.dedomena
+    from .elegxoi import DEN_ELEGXTHIKE
+
+    den = sum(1 for e in d.get("evrimata", []) if e["k"] == DEN_ELEGXTHIKE)
     return {
         "kodikos": ml.kodikos,
         "orofos": ml.orofos,
@@ -1535,6 +1539,7 @@ def _grammi_anaforas(ml: Meleti) -> dict[str, Any]:
         "symvola": sum(1 for s in d.get("symvola", []) if s.get("t") != "dim"),
         "sygkrouseis": sum(1 for e in d.get("evrimata", []) if e["k"] == "ΣΥΓΚΡΟΥΣΗ"),
         "prosoxi": sum(1 for e in d.get("evrimata", []) if e["k"] == "ΠΡΟΣΟΧΗ"),
+        **({"den_elegxthikan": den} if den else {}),
         "elleipsi": ml.elleipsi,
     }
 

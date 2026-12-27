@@ -28,6 +28,7 @@ from ..symfiliosi.geometria import Plegma, apotyposa, enosi, kommatia
 AFETIRIA, AFIXI = "αφετηρία", "άφιξη"  # ο ρόλος της σκάλας στο επίπεδο: από εδώ ανεβαίνει / εδώ φτάνει
 APO_ANOIGMA, APO_IXNOS = "IfcOpeningElement", "ίχνος σκαλιών"
 _ORIZONTIA = 0.99  # συνημίτονο της κλίσης: αριθμητική ανοχή του «οριζόντιο», όχι σχεδιαστική τιμή
+_EPAFI_M2 = 1e-4  # μικρότερη κοινή επιφάνεια είναι επαφή ακμών: αριθμητική ανοχή
 
 
 @dataclass(frozen=True)
@@ -54,14 +55,26 @@ class Anodos:
 
 
 def stoixeia_skalas(f: Any, par: Mapping[str, Any]) -> list[tuple[Any, list[Any]]]:
-    """(σκάλα, τα στοιχεία με το σχήμα της). Σκάλα που είναι μέρος άλλης σκάλας μετρά μόνο μέσω του γονέα."""
-    klaseis = list(par["skala_klaseis_meron"])
+    """(σκάλα, τα στοιχεία με το σχήμα της). Σκάλα μέσα σε άλλη σκάλα, σε όποιο βάθος, μετρά μόνο μέσω εκείνης.
+
+    Κλάδος που ξεκινά από κιγκλίδωμα, επένδυση ή φέρον μέλος (``skala_klaseis_ektos``) δεν δίνει πατήματα, ακόμη κι αν
+    τα μέρη του είναι ``IfcBuildingElementPart``.
+    """
+    klaseis, ektos = list(par["skala_klaseis_meron"]), list(par["skala_klaseis_ektos"])
+    skales = [*f.by_type("IfcStair"), *f.by_type("IfcStairFlight")]
+    mesa = {x.id() for e in skales for x in uel.get_decomposition(e)}
     ap = []
-    for e in [*f.by_type("IfcStair"), *f.by_type("IfcStairFlight")]:
-        goneas = uel.get_aggregate(e)
-        if goneas is not None and goneas.is_a("IfcStair"):
+    for e in skales:
+        if e.id() in mesa:
             continue
-        ola = {x.id(): x for x in [e, *uel.get_decomposition(e)]}
+        ola: dict[int, Any] = {}
+        oura = [e]
+        while oura:
+            x = oura.pop()
+            if x.id() in ola or any(map(x.is_a, ektos)):
+                continue
+            ola[x.id()] = x
+            oura += [m for rel in x.IsDecomposedBy for m in rel.RelatedObjects]
         meri = [x for _, x in sorted(ola.items()) if x.Representation is not None and any(map(x.is_a, klaseis))]
         ap.append((e, meri))
     return ap
@@ -108,25 +121,33 @@ def anodos(s: SkalaIfc, z0: float, z1: float, kato: Any, par: Mapping[str, Any])
     return Anodos(s.e, pat, ixnos)
 
 
-def keno_plakas(plakes: Iterable[Any], ixnos: Any, z: float, par: Mapping[str, Any]) -> Any | None:
-    """Το κενό της σκάλας στη στάθμη ``z`` από τα ``IfcOpeningElement`` των πλακών· ``None`` αν δεν υπάρχει.
+def keno_plakas(plakes: Iterable[Any], ixnos: Any, z: float, par: Mapping[str, Any]) -> tuple[Any | None, str]:
+    """(κενό, αιτία): το κενό της σκάλας στη στάθμη ``z`` από τα ``IfcOpeningElement`` των πλακών.
 
-    ``plakes``: στοιχεία με ``e``, ``zmin``, ``zmax``. Οπή σωλήνα μέσα στο ίχνος δεν είναι κενό σκάλας: τα ανοίγματα
-    πρέπει να καλύπτουν τουλάχιστον ``skala_elaxisto_meridio_kenou`` του ίχνους.
+    ``plakes``: στοιχεία με ``e``, ``zmin``, ``zmax``. Μοναδικό κριτήριο είναι πόσο ίχνος καλύπτουν τα ανοίγματα
+    (``skala_elaxisto_meridio_kenou``), όχι πόσο μεγάλα είναι: το κενό μπορεί να είναι πολύ φαρδύτερο από τη σκάλα, ενώ
+    οπή σωλήνα μέσα στο ίχνος δεν είναι κενό σκάλας. Χωρίς κενό (``None``) η αιτία λέει γιατί.
     """
     akro = float(par["skala_megisti_apostasi_stathmis_m"])
-    kena = []
+    kena, akyra = [], 0
     for t in plakes:
         if abs(t.zmax - z) > akro:
             continue
         for rel in getattr(t.e, "HasOpenings", None) or ():
             q = _katopsi_anoigmatos(rel.RelatedOpeningElement)
-            if q is not None and q.intersection(ixnos).area >= float(par["skala_elaxisto_meridio"]) * q.area:
+            if q is None:
+                akyra += 1
+            elif q.intersection(ixnos).area > _EPAFI_M2:
                 kena.append(q)
     keno = enosi(kena)
-    if keno.intersection(ixnos).area < float(par["skala_elaxisto_meridio_kenou"]) * ixnos.area:
-        return None
-    return keno
+    kalypsi, orio = keno.intersection(ixnos).area / ixnos.area, float(par["skala_elaxisto_meridio_kenou"])
+    if kena and kalypsi >= orio:
+        return keno, ""
+    if kena:
+        aitia = f"τα IfcOpeningElement της πλάκας καλύπτουν μόνο το {kalypsi:.0%} των σκαλιών (όριο {orio:.0%})"
+    else:
+        aitia = "δεν υπάρχει IfcOpeningElement της πλάκας πάνω από τα σκαλιά"
+    return None, aitia + (f"· {akyra} χωρίς έγκυρη γεωμετρία" if akyra else "")
 
 
 def _katopsi_anoigmatos(e: Any) -> Any | None:
@@ -145,7 +166,7 @@ def platyskalo(a: Anodos, rolos: str, keno: Any, domatia: Any, par: Mapping[str,
     """Το ελεύθερο πλατύσκαλο μπροστά στο πρώτο (αφετηρία) ή μετά το τελευταίο (άφιξη) πάτημα.
 
     Πλάτος = η ακμή του πατήματος, βάθος = παράμετρος, μέσα στα δωμάτια του επιπέδου. Κομμάτι πίσω από τοίχο δεν είναι
-    πλατύσκαλο. ``None`` ⇒ η ακμή δεν βγαίνει σε κανένα δωμάτιο.
+    πλατύσκαλο. ``None`` ⇒ η ακμή δεν ακουμπά σε δάπεδο δωματίου (τοίχος ή κενό ανάμεσα).
     """
     akro, epomeno = (a.patimata[0], a.patimata[1]) if rolos == AFETIRIA else (a.patimata[-1], a.patimata[-2])
     p, q = akro.q.centroid, epomeno.q.centroid
@@ -222,7 +243,7 @@ def afetiria_diadromis(epipeda: Sequence[Mapping[str, Any]]) -> list[dict[str, s
         if not dikes:
             ap.append({"eidos": "", "aitia": "το επίπεδο δεν έχει εξώπορτα και η εσωτερική σκάλα δεν βρέθηκε"})
         elif not any(s["platyskalo"] for s in dikes):
-            ap.append({"eidos": "", "aitia": f"η {rolos} της σκάλας δεν βγαίνει σε κανένα δωμάτιο του επιπέδου"})
+            ap.append({"eidos": "", "aitia": f"η {rolos} της σκάλας δεν ακουμπά σε δάπεδο δωματίου του επιπέδου"})
         else:
             ap.append({"eidos": "σκάλα", "rolos": rolos})
     return ap

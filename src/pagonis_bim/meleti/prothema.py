@@ -50,7 +50,7 @@ def typos_onomatos(n: str, onomata: Iterable[str]) -> str | None:
     return max((o for o in onomata if n == o or n.startswith(o + "_")), key=len, default=None)
 
 
-def _lexeis(n: object) -> str:
+def lexeis(n: object) -> str:
     """Κεφαλαία χωρίς τόνους, λέξεις με ``_`` ανάμεσα: ``Κρεβάτι διπλό`` → ``ΚΡΕΒΑΤΙ_ΔΙΠΛΟ``."""
     xoris = "".join(c for c in unicodedata.normalize("NFD", str(n)) if not unicodedata.combining(c))
     return "_".join(re.findall(r"[^\W_]+", xoris.upper()))
@@ -66,7 +66,7 @@ def gnosti_oikogeneia(n: object, kan: Mapping[str, Any], typos_ifc: str = "") ->
     k = dict(kan)
     isodynama: Mapping[str, str] = kn.timi(k, "topothetisi", "isodynama_epiplwn")
     apo_typo: Mapping[str, str] = kn.timi(k, "topothetisi", "oikogeneia_apo_typo_ifc")
-    onoma = _lexeis(n)
+    onoma = lexeis(n)
     if (o := typos_onomatos(onoma, isodynama)) is not None:
         return isodynama[o]
     prwti = onoma.split("_")[0]
@@ -81,7 +81,7 @@ def gnosti_oikogeneia(n: object, kan: Mapping[str, Any], typos_ifc: str = "") ->
 
 def oikogeneia(n: object, kan: Mapping[str, Any], typos_ifc: str = "") -> str:
     """Η οικογένεια ενός επίπλου· άγνωστη στους κανόνες → η πρώτη λέξη του ονόματός του."""
-    return gnosti_oikogeneia(n, kan, typos_ifc) or _lexeis(n).split("_")[0]
+    return gnosti_oikogeneia(n, kan, typos_ifc) or lexeis(n).split("_")[0]
 
 
 def oikogeneia_epiplou(e: Mapping[str, Any], kan: Mapping[str, Any]) -> str:

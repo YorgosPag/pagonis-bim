@@ -227,6 +227,17 @@ def test_xanavgainoun_mono_osa_allaxan(p: _Paketo, capsys: pytest.CaptureFixture
     assert p.lista()["b"] == b
 
 
+def test_dwg_tis_listas_pou_leipei_apo_ton_fakelo_xanavgainei(p: _Paketo) -> None:
+    p.vgale()
+    p.metetrepse()
+    (p.exodos / "DWG" / "T-a_P01.dwg").unlink()
+    (p.exodos / "DWG" / "T-b_P01.dwg").write_bytes(b"AC1032 allo")
+    assert p.vgale() == 0
+    assert [e["dwg"] for e in p.lista().values()] == [None, None]
+    assert p.metetrepse() == 0
+    assert p.arxeia("DWG") == ["T-a_P01.dwg", "T-b_P01.dwg"]
+
+
 def test_fyllo_pou_efyge_apo_to_paketo(p: _Paketo) -> None:
     p.vgale()
     p.metetrepse()

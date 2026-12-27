@@ -91,14 +91,16 @@ def _vgale_palio(fakelos: Path, lista: dict[str, Any], kleidi: str) -> None:
     grapse_lista(fakelos, lista)
 
 
-def _isxyei(e: dict[str, Any] | None, s: dict[str, Any], dxf: Path) -> bool:
-    return (
-        e is not None
-        and e["svg_sha256"] == s["sha256"]
-        and (e["ekdosi"] == EKDOSI or e["dwg"] is not None)
-        and dxf.exists()
-        and sha(dxf.read_bytes()) == e["dxf_sha256"]
-    )
+def _isxyei(e: dict[str, Any] | None, s: dict[str, Any], fakelos: Path) -> bool:
+    """Ισχύει μόνο ό,τι υπάρχει και στον φάκελο: λίστα που ήρθε χωρίς τα αρχεία της δεν είναι παράδοση."""
+    if e is None or e["svg_sha256"] != s["sha256"]:
+        return False
+    arxeia = [(fakelos / "DXF" / e["dxf"], e["dxf_sha256"])]
+    if e["dwg"]:
+        arxeia.append((fakelos / "DWG" / e["dwg"]["arxeio"], e["dwg"]["sha256"]))
+    elif e["ekdosi"] != EKDOSI:
+        return False
+    return all(p.exists() and sha(p.read_bytes()) == apo for p, apo in arxeia)
 
 
 def vgale(
@@ -123,7 +125,7 @@ def vgale(
     for s in F:
         n = onoma(s)
         dxf = fakelos / "DXF" / f"{n}.dxf"
-        if (mono and s["id"] not in mono) or (not ola and _isxyei(lista["fylla"].get(s["id"]), s, dxf)):
+        if (mono and s["id"] not in mono) or (not ola and _isxyei(lista["fylla"].get(s["id"]), s, fakelos)):
             continue
         _vgale_palio(fakelos, lista, s["id"])
         svg = (paketo / s["arxeio"]).read_bytes()

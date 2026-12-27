@@ -12,14 +12,17 @@
 from __future__ import annotations
 
 import math
-from collections.abc import Callable, Iterable, Iterator, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from functools import partial
 from typing import Any
 
 from shapely.geometry import LineString, Point, Polygon
 
+from . import anoikta as an
 from . import kanones as kn
+from .prothema import gnosti_oikogeneia, oikogeneia, oikogeneia_epiplou
+from .xwroi import Xwroi, polygono
 
 Simeio = tuple[float, float]
 
@@ -49,8 +52,9 @@ class Xoros:
     plaisia: list[tuple[LineString, float]] = field(default_factory=list)  # πόρτα, ελάχιστη απόσταση (έλεγχος 5)
     kouti: list[Polygon] = field(default_factory=list)
     zwnes: list[Polygon] = field(default_factory=list)
-    platyskala: list[Polygon] = field(default_factory=list)  # ελεύθερο δάπεδο μπροστά σε σκάλα (ADR-0010)
+    platyskala: list[Polygon] = field(default_factory=list)  # ελεύθερο δάπεδο: σκάλα (ADR-0010), συρόμενη (ADR-0012)
     krevatia: list[Polygon] = field(default_factory=list)  # για την κρίσιμη απόσταση κρεβάτι – ντουλάπα
+    apo_ifc: list[Mapping[str, Any]] = field(default_factory=list)  # έπιπλα που έχει ήδη το μοντέλο στον χώρο
 
 
 @dataclass
@@ -170,7 +174,11 @@ class Topothetis:
         self.endeixi = str(kn.timi(dict(kan), "genika", "endeixi"))
         self.ap = Apotelesma()
         self._kwd: dict[str, int] = {}
+        self.apo_ifc: dict[str, list[Mapping[str, Any]]] = {}  # id χώρου → έπιπλα του IFC, και οι ζώνες τους
+        self.zwnes_ifc: dict[str, list[Mapping[str, Any]]] = {}
+        self._kwd_ifc: set[str] = set()
         self.skales: list[Mapping[str, Any]] = []  # οι εσωτερικές σκάλες του επιπέδου (ADR-0010)
+        self.anoikta: list[an.Anoikto] = []  # ανοίγματα τοίχου χωρίς φύλλο (ADR-0012)
         # id υπνοδωματίου → (ρόλος kyrio / diplo / mono, εμβαδόν τ.μ., πλάτος εκ.) — orise_rolous (#528)
         self.roloi: dict[str, tuple[str, float, float]] = {}
 
@@ -188,10 +196,12 @@ class Topothetis:
         )
         toixoi = _toixoi(q, elax, skali)
         portes, parathyra, plaisia = [], [], []
+        diavaseis: list[Polygon] = []
         lim = self.cm(self.t("genika", "apostasi_apo_plaisio_portas_cm"))
         lim_syr = self.cm(self.t("genika", "apostasi_apo_syromenh_mpalkonoporta_cm"))
         zp = self.cm(self.t("topothetisi", "zwnh_parathyrou_cm"))
         diavasi = self.cm(self.t("genika", "elaxisto_platos_diadromhs_cm"))
+        zmp = self.cm(self.t("genika", "zwnh_mprosta_se_mpalkonoporta_cm"))
         for a in anoigmata:
             line = a.get("line") or []
             if len(line) != 4:
@@ -202,12 +212,17 @@ class Topothetis:
             if str(a.get("typos", "")).upper().startswith("ΠΑΡΑΘ"):
                 parathyra.append(g.buffer(zp, cap_style="flat").intersection(q))
             else:
-                # φύλλο άγνωστης φοράς: τετράγωνο πλευράς = πλάτος (τόξο) και τουλάχιστον η διάβαση
-                b = max(g.length, diavasi)
-                portes.append(g.buffer(b, cap_style="flat").intersection(q))
+                # συρόμενη: κανένα τόξο, μόνο η διάβαση (ή η ζώνη μπροστά στη μπαλκονόπορτα)
                 # ίδιο κριτήριο με τον έλεγχο 5 (meleti.elegxoi): συρόμενη μπαλκονόπορτα με δικό της όριο
                 onoma = str(a.get("n") or a.get("code") or "").upper()
-                syr = "ΣΥΡΟΜ" in str(a.get("typos", "")).upper() and "ΜΠΑΛΚΟΝΟ" in onoma
+                syromenh = "ΣΥΡΟΜ" in str(a.get("typos", "")).upper()
+                syr = syromenh and "ΜΠΑΛΚΟΝΟ" in onoma
+                if syromenh:
+                    diavaseis.append(an.diavasi_syromenis(g, q, zmp if syr else diavasi))
+                    if (fyllo := polygono(a.get("sec"))) is not None:  # εκεί που σταματά ανοιχτό (έλεγχος 4)
+                        diavaseis.append(fyllo.intersection(q))
+                else:  # φύλλο άγνωστης φοράς: τετράγωνο πλευράς = πλάτος (τόξο) και τουλάχιστον η διάβαση
+                    portes.append(g.buffer(max(g.length, diavasi), cap_style="flat").intersection(q))
                 plaisia.append((g, lim_syr if syr else lim))
         # το ύψος του χώρου σε μονάδες της σελίδας, όπως τα κουτιά (ana_metro ≠ 100 κλιμακώνεται)
         ypsos = self.cm(_ypsos(r, float(self.t("topothetisi", "ypsos_xwris_tavani_cm"))))
@@ -217,7 +232,50 @@ class Topothetis:
             x.kouti += [g for p in s["perigramma"] if (g := Polygon(p).buffer(0)).intersects(q)]
             if s["platyskalo"] and (g := Polygon(s["platyskalo"]).buffer(0)).intersects(q):
                 x.platyskala.append(g)
+        x.platyskala += diavaseis
+        # άνοιγμα χωρίς φύλλο: η διάβασή του μένει ελεύθερη όπως σε συρόμενη (ADR-0012)
+        x.platyskala += [o.diavasi(diavasi).intersection(q) for o in self.anoikta if o.perasma and x.id in (o.a, o.b)]
+        x.apo_ifc = self.apo_ifc.get(x.id, [])
+        anw = float(self.t("genika", "ypsos_anw_epiplwn_cm"))
+        for e in x.apo_ifc:
+            if float(e.get("y0", 0)) < anw and (p := polygono(e.get("p"))) is not None:
+                x.kouti.append(p)
+                if oikogeneia_epiplou(e, self.kan) == "ΚΡΕΒΑΤΙ":
+                    x.krevatia.append(p)
+        x.zwnes += [p for z in self.zwnes_ifc.get(x.id, []) if (p := polygono(z.get("p"))) is not None]
         return x
+
+    # ---------------------------------------------------------------- έπιπλα του IFC
+    def orise_yparxonta(
+        self,
+        rooms: Iterable[Mapping[str, Any]],
+        epipla: Sequence[Mapping[str, Any]],
+        zwnes: Sequence[Mapping[str, Any]],
+    ) -> None:
+        """Τα έπιπλα που έχει ήδη το μοντέλο: εμπόδια στον χώρο τους και είδη που δεν ξαναμπαίνουν."""
+        xwroi = Xwroi(rooms, polygono)
+        self.apo_ifc, self.zwnes_ifc = xwroi.ana_xwro(epipla), xwroi.ana_xwro(zwnes)
+        self._kwd_ifc = {str(e.get("kwd")) for e in epipla if e.get("kwd")}
+
+    def _oik(self, n: object) -> str:
+        return oikogeneia(n, self.kan)
+
+    def _exei(self, x: Xoros, n: object) -> bool:
+        """Έχει ήδη ο χώρος, από το IFC, έπιπλο της ίδιας οικογένειας με το ``n``;"""
+        o = self._oik(n)
+        ola = (
+            [e for es in self.apo_ifc.values() for e in es]
+            if o in self.t("topothetisi", "ena_ana_epipedo")
+            else x.apo_ifc
+        )
+        return any(oikogeneia_epiplou(e, self.kan) == o for e in ola)
+
+    def _agnosta(self, x: Xoros) -> None:
+        """Έπιπλο του IFC που δεν ανήκει σε καμία γνωστή οικογένεια: η πρόταση ίσως βάλει δεύτερο του ίδιου."""
+        agnosta = [e for e in x.apo_ifc if not gnosti_oikogeneia(e["n"], self.kan, str(e.get("typos_ifc") or ""))]
+        if agnosta:
+            onomata = ", ".join(sorted({str(e["n"]) for e in agnosta}))
+            self._prosoxh(x, f"άγνωστη οικογένεια επίπλου του IFC ({onomata}): έλεγχος μήπως η πρόταση το διπλασιάζει")
 
     def _makria_apo_portes(self, x: Xoros, kouti: list[Polygon]) -> bool:
         """Έλεγχος 5: κάθε κουτί σε απόσταση τουλάχιστον ``apostasi_apo_plaisio_portas_cm`` από τις πόρτες."""
@@ -242,8 +300,10 @@ class Topothetis:
     # ---------------------------------------------------------------- έξοδος
     def _kwdikos(self, katigoria: str) -> str:
         pr = dict(self.t("topothetisi", "kwd")).get(katigoria, "Ε")
-        self._kwd[pr] = self._kwd.get(pr, 0) + 1
-        return f"{pr}{self._kwd[pr]:02d}"
+        while True:
+            self._kwd[pr] = self._kwd.get(pr, 0) + 1
+            if (kwd := f"{pr}{self._kwd[pr]:02d}") not in self._kwd_ifc:
+                return kwd
 
     def _sel(self, g: Polygon) -> list[list[float]]:
         return [[round(px, 1), round(py, 1)] for px, py in list(g.exterior.coords)[:-1]]
@@ -320,10 +380,24 @@ class Topothetis:
     # ---------------------------------------------------------------- ανά τύπο
     def kouzina(self, x: Xoros, kt: Mapping[str, Any]) -> None:
         stasi = list(kt.get("stasi", []))
-        pagkos = [e for e in stasi if e.get("omada") == "pagkos"]
+        # κουζίνα από το IFC: ο πάγκος είναι του μοντέλου, δεν μπαίνει δεύτερος
+        # σκέτος νεροχύτης στο IFC (``kalyptei``): ο πάγκος μπαίνει, χωρίς δικό του νεροχύτη
+        pagkos = [
+            e
+            for e in stasi
+            if e.get("omada") == "pagkos"
+            and not self._exei(x, e["n"])
+            and not ("kalyptei" in e and self._exei(x, e["kalyptei"]))
+        ]
+        if self._exei(x, "ΚΟΥΖ"):
+            leipei = [str(e["n"]) for e in pagkos if self._oik(e["n"]) != "ΚΟΥΖ"]
+            if leipei:
+                self._prosoxh(x, f"η κουζίνα του μοντέλου δεν έχει {', '.join(leipei)}")
+            pagkos = []
         mhkos = sum(self.cm(e["platos"]) for e in pagkos)
         vathos = max((self.cm(e["vathos"]) for e in pagkos), default=0.0)
-        zwnes_d = [max(self.cm(e.get("zwnh", 0)) for e in pagkos), self.cm(kt["elaxisto_zwnh_pagkou"]["timi"])]
+        zwnes_d = [max(self.cm(e.get("zwnh", 0)) for e in pagkos)] if pagkos else []
+        zwnes_d += [self.cm(kt["elaxisto_zwnh_pagkou"]["timi"])] if pagkos else []
         topothetithike = False
         for zd in zwnes_d:
             for t, s in self._theseis(x, mhkos):
@@ -350,12 +424,14 @@ class Topothetis:
         # καθιστικό (καναπές, τραπεζάκι, TV) πριν από την τραπεζαρία, που μπαίνει ελεύθερη στον χώρο
         epipla = list(kt.get("epipla", []))
         ana = {str(e["n"]): e for e in epipla}
-        if "ΚΑΝΑΠΕΣ_3" in ana and self.me_enallaktika(x, epipla, "ΚΑΝΑΠΕΣ_3", self.sto_toixo) is not None:
-            if "ΤΡΑΠΕΖΑΚΙ" in ana and not self.mprosta(x, ana["ΤΡΑΠΕΖΑΚΙ"]):
+        if "ΚΑΝΑΠΕΣ_3" in ana and (
+            self._exei(x, "ΚΑΝΑΠΕΣ") or self.me_enallaktika(x, epipla, "ΚΑΝΑΠΕΣ_3", self.sto_toixo) is not None
+        ):
+            if "ΤΡΑΠΕΖΑΚΙ" in ana and not self._exei(x, "ΤΡΑΠΕΖΑΚΙ") and not self.mprosta(x, ana["ΤΡΑΠΕΖΑΚΙ"]):
                 self._prosoxh(x, "το ΤΡΑΠΕΖΑΚΙ δεν χωρά μπροστά στον καναπέ")
-            if "ΕΠΙΠΛΟ_TV" in ana and not self.apenanti(x, ana["ΕΠΙΠΛΟ_TV"]):
+            if "ΕΠΙΠΛΟ_TV" in ana and not self._exei(x, "ΕΠΙΠΛΟ_TV") and not self.apenanti(x, ana["ΕΠΙΠΛΟ_TV"]):
                 self._prosoxh(x, "το ΕΠΙΠΛΟ_TV δεν χωρά απέναντι από τον καναπέ")
-        if "ΤΡΑΠΕΖΙ_4" in ana:
+        if "ΤΡΑΠΕΖΙ_4" in ana and not self._exei(x, "ΤΡΑΠΕΖΙ"):
             self.me_enallaktika(x, epipla, "ΤΡΑΠΕΖΙ_4", self.trapezi)
 
     def _pano(
@@ -440,10 +516,11 @@ class Topothetis:
 
     def _teleftaio(self, x: Xoros, n: str) -> tuple[Polygon, Toixos] | None:
         """Το κουτί του τελευταίου επίπλου ``n…`` και ο τοίχος του."""
-        for ep in reversed(self.ap.epipla):
+        for ep in [*reversed(self.ap.epipla), *x.apo_ifc]:
             g = Polygon(ep["p"])
             # ίδιο όνομα σε δύο χώρους: μόνο ό,τι μπήκε σε αυτόν τον χώρο
-            if ep["xwros"] == x.onoma and str(ep["n"]).startswith(n) and g.intersection(x.q).area > g.area / 2:
+            idio = str(ep["n"]).startswith(n) or oikogeneia_epiplou(ep, self.kan) == n
+            if ep["xwros"] in (x.onoma, x.id) and idio and g.intersection(x.q).area > g.area / 2:
                 t = min(
                     x.toixoi,
                     key=lambda t: LineString([t.a, (t.a[0] + t.u[0] * t.mhkos, t.a[1] + t.u[1] * t.mhkos)]).distance(g),
@@ -457,7 +534,14 @@ class Topothetis:
         if vrika is None:
             return False
         g, t = vrika
-        zk = next((z for z in reversed(self.ap.zwnes) if z["xwros"] == x.id and "ΚΑΝΑΠΕΣ" in z["n"]), None)
+        zk = next(
+            (
+                z
+                for z in [*reversed(self.ap.zwnes), *self.zwnes_ifc.get(x.id, [])]
+                if z["xwros"] == x.id and Polygon(z["p"]).distance(g) <= self.cm(0.5) and "ΚΑΡΕΚΛ" not in z["n"]
+            ),
+            None,
+        )
         bathos_k = max((p[0] - t.a[0]) * t.n[0] + (p[1] - t.a[1]) * t.n[1] for p in g.exterior.coords)
         zd = 0.0
         if zk is not None:
@@ -556,7 +640,12 @@ class Topothetis:
     def ypnodwmatio(self, x: Xoros, kt: Mapping[str, Any]) -> None:
         epipla = list(kt.get("epipla", []))
         ana = {str(e["n"]): e for e in epipla}
-        kom = ana.get("ΚΟΜΟΔΙΝΟ")
+        ntoul = "ΝΤΟΥΛΑΠΑ_ΣΥΡΟΜΕΝΗ" if "ΝΤΟΥΛΑΠΑ_ΣΥΡΟΜΕΝΗ" in ana and not self._exei(x, "ΝΤΟΥΛΑΠΑ") else None
+        if self._exei(x, "ΚΡΕΒΑΤΙ"):
+            if ntoul:
+                self.me_enallaktika(x, epipla, ntoul, self.ntoulapa)
+            return
+        kom = None if self._exei(x, "ΚΟΜΟΔΙΝΟ") else ana.get("ΚΟΜΟΔΙΝΟ")
         td = self._typos()
         if x.id not in self.roloi:  # δωμάτιο μόνο του (χωρίς orise_rolous): είναι το κύριο
             m = self._metro_q(x.q)
@@ -571,7 +660,6 @@ class Topothetis:
                 f"κύριο υπνοδωμάτιο κάτω από το όριο του διπλού ({o['emvadon_m2']} τ.μ., πλάτος {o['platos_cm']} εκ.)· "
                 "δοκιμάζεται διπλό",
             )
-        ntoul = "ΝΤΟΥΛΑΠΑ_ΣΥΡΟΜΕΝΗ" if "ΝΤΟΥΛΑΠΑ_ΣΥΡΟΜΕΝΗ" in ana else None
         if not self._krevati_rolou(x, ana, kom, rolos, td, ntoul) and rolos == "diplo":
             self._prosoxh(x, "δεν χωρά διπλό· μονό κρεβάτι")
             self._krevati_rolou(x, ana, kom, "mono", td, ntoul)
@@ -602,7 +690,7 @@ class Topothetis:
 
         def dokimi(plevres: int, me_ntoulapa: bool) -> str | None:
             for n in onomata:
-                kai = None
+                kai: Callable[[], bool] | None = partial(self._makria_apo_ntoulapes, x) if me_ntoulapa else None
                 if me_ntoulapa and ntoul is not None:
                     kai = partial(
                         self.ntoulapa, x, ana[ntoul], mono_me_apostasi=True, theseis_xwris_krevati=ntoul_theseis
@@ -618,6 +706,8 @@ class Topothetis:
             return True
         n = dokimi(plevres, False)
         if n is not None:
+            if self._exei(x, "ΝΤΟΥΛΑΠΑ"):
+                self._prosoxh(x, f"{n} με πλήρεις ζώνες, πιο κοντά από το όριο στην ντουλάπα του μοντέλου")
             if ntoul is not None:
                 self._prosoxh(x, f"{n} με πλήρεις ζώνες· η ντουλάπα μετακινείται (δεν χωρά μαζί στη θέση της)")
             return True
@@ -637,6 +727,13 @@ class Topothetis:
         elif rolos == "mono":
             self._prosoxh(x, f"το {onomata[0]} δεν χωρά χωρίς σύγκρουση")
         return False
+
+    def _makria_apo_ntoulapes(self, x: Xoros) -> bool:
+        """Κρατά το κρεβάτι την κρίσιμη απόσταση από τις ντουλάπες που έχει ήδη το μοντέλο;"""
+        orio = self.cm(float(self.t("krisimes_apostaseis", "krevati_ntoulapa")))
+        anoxi = self.cm(float(self.t("krisimes_apostaseis", "anoxi_cm")))
+        nt = [p for e in x.apo_ifc if self._oik(e["n"]) == "ΝΤΟΥΛΑΠΑ" and (p := polygono(e.get("p"))) is not None]
+        return all(p.distance(kr) >= orio - anoxi for p in nt for kr in x.krevatia)
 
     def krevati(
         self,
@@ -790,6 +887,8 @@ class Topothetis:
     def loutro(self, x: Xoros, kt: Mapping[str, Any]) -> None:
         epipla = list(kt.get("epipla", []))
         for e in epipla:
+            if self._exei(x, e["n"]):
+                continue
             if e.get("gwnia"):
                 if not self.sto_toixo(x, e, gwnia=True) and not e.get("proairetiko"):
                     self._prosoxh(x, f"το {e['n']} δεν χωρά σε γωνία")
@@ -799,7 +898,8 @@ class Topothetis:
     def kykloforia(self, x: Xoros, kt: Mapping[str, Any]) -> None:
         epipla = list(kt.get("epipla", []))
         for e in epipla:
-            self.me_enallaktika(x, epipla, str(e["n"]), self.sto_toixo)
+            if not self._exei(x, e["n"]):
+                self.me_enallaktika(x, epipla, str(e["n"]), self.sto_toixo)
 
     def domatio(self, r: Mapping[str, Any], anoigmata: list[Mapping[str, Any]]) -> None:
         typoi: Mapping[str, Any] = self.kan["typoi"]
@@ -808,6 +908,7 @@ class Topothetis:
             return
         x = self.xoros(r, anoigmata)
         katig = x.katigoria
+        prin = len(self.ap.epipla)
         if katig == "ΚΟΥΖΙΝΑ":
             self.kouzina(x, kt)
         elif katig == "ΥΠΝΟΔΩΜΑΤΙΟ":
@@ -816,6 +917,8 @@ class Topothetis:
             self.loutro(x, kt)
         elif katig == "ΚΥΚΛΟΦΟΡΙΑ":
             self.kykloforia(x, kt)
+        if len(self.ap.epipla) > prin:
+            self._agnosta(x)
 
 
 def topothetise(
@@ -823,14 +926,19 @@ def topothetise(
     kan: Mapping[str, Any] | None = None,
     ana_metro: float = 100.0,
     paralipsi: Iterable[str] = (),
+    yparxonta: tuple[Sequence[Mapping[str, Any]], Sequence[Mapping[str, Any]]] = ([], []),
 ) -> Apotelesma:
     """Τα έπιπλα / οι ζώνες όλων των δωματίων της σελίδας ``d`` (από ``meleti_akinitou``).
 
-    ``paralipsi``: ids δωματίων που δεν παίρνουν αυτόματη πρόταση (#448: έχουν ήδη έπιπλα από το IFC).
+    ``paralipsi``: ids δωματίων που δεν παίρνουν αυτόματη πρόταση.
+    ``yparxonta``: (έπιπλα, ζώνες) που έχει ήδη το μοντέλο. Μένουν όπως είναι, είναι εμπόδια για τα υπόλοιπα, και
+    ο χώρος τους συμπληρώνεται μόνο με τις οικογένειες επίπλων που του λείπουν (κρεβάτι, καναπές…).
     """
     tp = Topothetis(kan if kan is not None else kn.diavase(), ana_metro)
     tp.skales = list(d.get("skales", []))
+    tp.anoikta = an.anoikta_selidas(d, tp.kan, ana_metro)
     ektos = set(paralipsi)
+    tp.orise_yparxonta(d.get("rooms", []), *yparxonta)
     tp.orise_rolous(d.get("rooms", []))
     for r in d.get("rooms", []):
         if r.get("id") in ektos:
@@ -846,9 +954,10 @@ def efarmose(
     kan: Mapping[str, Any] | None = None,
     ana_metro: float = 100.0,
     paralipsi: Iterable[str] = (),
+    yparxonta: tuple[Sequence[Mapping[str, Any]], Sequence[Mapping[str, Any]]] = ([], []),
 ) -> Apotelesma:
     """Γράφει το αποτέλεσμα στη σελίδα: ``epipla``, ``zwnes``, γραμμές στο ``res`` και τη μέτρηση ΠΡΟΣΟΧΗ."""
-    ap = topothetise(d, kan, ana_metro, paralipsi)
+    ap = topothetise(d, kan, ana_metro, paralipsi, yparxonta)
     d["epipla"] = ap.epipla
     d["zwnes"] = ap.zwnes
     d.setdefault("res", []).extend(ap.res)

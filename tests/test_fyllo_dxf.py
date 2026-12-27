@@ -519,6 +519,15 @@ def test_katakoryfi_diastasi_diavazetai_opos_sto_fyllo(tmp_path: Path, anapoda: 
     assert elegxos(j, d, d) == []
 
 
+def test_grammes_pinaka_stin_akrivi_tous_thesi(tmp_path: Path) -> None:
+    """Τα κελιά γίνονται ενιαίες γραμμές χωρίς στρογγύλευση: σε μικρή κλίμακα θα φαινόταν στο DWG."""
+    kelia = [_orthogonio(x, 100, 20.1234567, 8) for x in (200, 220.1234567)]
+    j, d = _dxf(tmp_path, _me(*(_poly("A-ANNO-SCHD", [r], p=None) for r in kelia)))
+    x = {round(e.dxf.start.x, 6) for e in d.modelspace().query("LINE[layer=='A-ANNO-SCHD']")}
+    assert x >= {2000.0, 2201.234567, 2402.469134}
+    assert elegxos(j, d, d) == []
+
+
 # ---- πέρασε από CAD; -------------------------------------------------------------------------------------------------
 def _seira_proxy(t: str, x: float, y: float, h: float) -> bytes:
     """Μία εντολή UNICODE_TEXT της εικόνας που αποθηκεύει το CAD μαζί με τον οδηγό."""

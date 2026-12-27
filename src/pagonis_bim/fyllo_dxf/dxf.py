@@ -727,12 +727,16 @@ class _Ktistis:
         xo = self._xoros(q)
         a = self._idiotites(q["l"], q["col"], q["pen"])
         axones: dict[tuple[int, float], list[Simeio]] = defaultdict(list)
+        akrivos: dict[tuple[int, float], float] = {}  # η στρογγύλευση μόνο ομαδοποιεί, η γραμμή μένει στη θέση της
         for i in kelia:
             r = self.j["stoixeia"][i]["R"][0]
             for p, e in zip(r, [*r[1:], r[0]], strict=True):
                 s = 0 if abs(p[1] - e[1]) < 1e-6 else 1  # οριζόντια, κατακόρυφη
-                axones[s, round(p[1 - s], 3)].append((min(p[s], e[s]), max(p[s], e[s])))
-        for (s, v), D in sorted(axones.items()):
+                kleidi = s, round(p[1 - s], 3)
+                akrivos.setdefault(kleidi, p[1 - s])
+                axones[kleidi].append((min(p[s], e[s]), max(p[s], e[s])))
+        for (s, stroggyli), D in sorted(axones.items()):
+            v = akrivos[s, stroggyli]
             for x0, x1 in _enose(D):
                 A, B = ((x0, v), (x1, v)) if s == 0 else ((v, x0), (v, x1))
                 xo.layout.add_line(xo(A), xo(B), dxfattribs=a)

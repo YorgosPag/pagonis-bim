@@ -14,6 +14,7 @@ import ifcopenshell
 import pytest
 from shapely.geometry import Point, Polygon, box
 
+from pagonis_bim.meleti import diktya as di
 from pagonis_bim.meleti import kanones as kn
 from pagonis_bim.meleti import kouzina as kz
 from pagonis_bim.meleti import symvola as sm
@@ -56,7 +57,9 @@ def _diktya(plyntirio: bool = True) -> Mont:
     return m
 
 
-def _selida(tmp_path: Path, m: Mont, d: Mont | None, kanones: bool = True) -> tuple[dict[str, Any], dict[str, Any]]:
+def _selida(
+    tmp_path: Path, m: Mont, d: Mont | list[Mont] | None, kanones: bool = True
+) -> tuple[dict[str, Any], dict[str, Any]]:
     ifc = m.grapse(tmp_path / "arch.ifc")
     ap = ektelese(
         ifc,
@@ -66,7 +69,10 @@ def _selida(tmp_path: Path, m: Mont, d: Mont | None, kanones: bool = True) -> tu
         hmeromhnia="01/01/2026",
         nimata=1,
         kanones=kn.diavase() if kanones else None,
-        diktya=[d.grapse(tmp_path / "hm.ifc")] if d is not None else [],
+        diktya=[
+            x.grapse(tmp_path / f"hm{i or ''}.ifc")
+            for i, x in enumerate(d if isinstance(d, list) else [d] if d is not None else [])
+        ],
     )
     return ap.meletes[0].dedomena, ap.anafora
 
@@ -150,7 +156,8 @@ def test_kommatia_xoris_rolo_apo_neroxyti_kai_paroxes(tmp_path: Path) -> None:
         _pset(m, e, "Pagonis_Epiplo", {"Kwdikos": "ΚΟΥΖ_ΑΓΝΩΣΤΟ_60", "Anoigma": "ΧΩΡΙΣ"})
     d, _ = _selida(tmp_path, m, _diktya(plyntirio=False), kanones=False)
     roloi = {str(e["n"]): round(Polygon(e["p"]).bounds[1]) for e in d["epipla"] if "60" in str(e["n"])}
-    assert roloi["ΚΟΥΖ_ΝΕΡΟΧΥΤΗΣ_60"] == 200 and roloi["ΨΥΓΕΙΟ_60"] == 140 and roloi["ΚΟΥΖ_ΕΣΤΙΕΣ_ΦΟΥΡΝΟΣ_60"] == 380
+    assert roloi["ΚΟΥΖ_ΝΕΡΟΧΥΤΗΣ_60"] == 200 and roloi["ΨΥΓΕΙΟ_60"] == 440 and roloi["ΚΟΥΖ_ΕΣΤΙΕΣ_ΦΟΥΡΝΟΣ_60"] == 380
+    # η παροχή του ψυγείου απέχει 40 εκ. από το κοντινότερο κομμάτι: δεν δίνει ρόλο, το ψυγείο πάει στην άκρη
     assert not [e for e in d["epipla"] if "ΑΓΝΩΣΤΟ" in e["n"]]
     assert [x for x in d["paragogi"]["elleipsi"] if x.startswith("ψυγείο") and "90" in x]
 
@@ -162,6 +169,134 @@ def test_keimeno_parallaghs_mono_me_tin_epiplosi_tou_montelou(tmp_path: Path) ->
     assert _selida(tmp_path / "a", m, None, kanones=False)[0]["parallagh"] == "άλλη επίπλωση"
     d, _ = _selida(tmp_path / "b", m, None)
     assert d["parallagh"] == "" and [r for r in d["res"] if "παραλλαγής" in r[1]]
+
+
+def _ellipseis(d: dict[str, Any]) -> str:
+    return "\n".join(d["paragogi"]["elleipsi"])
+
+
+# ------------------------------------------------------------------ τίποτα δεν χάνεται σιωπηλά (#603)
+
+
+def test_montelo_xoris_kanena_tairiasma_stamata_tin_paragogi(tmp_path: Path) -> None:
+    allou = Mont(OROFOI)
+    _eidos(allou, "IfcSanitaryTerminal", "SINK", "ΝΕΡΟΧΥΤΗΣ", (500, 500, 500.4, 500.4))
+    with pytest.raises(ValueError, match=r"χωρίς κανένα είδος, κουτί ή παροχή σε δωμάτιο.*hm1\.ifc"):
+        _selida(tmp_path, _montelo(), [_diktya(), allou])
+
+
+def test_oti_den_mpainei_se_domatio_grafetai_sti_selida_kai_stin_anafora(tmp_path: Path) -> None:
+    m = _diktya()
+    _eidos(m, "IfcSanitaryTerminal", "WCSEAT", "ΑΓΝΩΣΤΟ_ΜΕΣΑ", (7.0, 5.1, 7.2, 5.3))
+    _eidos(m, "IfcSanitaryTerminal", "WASHHANDBASIN", "ΜΕΣΑ_ΣΤΟΝ_ΤΟΙΧΟ", (7.95, 5.2, 8.25, 5.5), 0.7, 0.9)
+    _eidos(m, "IfcSanitaryTerminal", "BIDET", "ΑΛΛΗ_ΣΤΑΘΜΗ", (6, 5, 6.3, 5.3), 40, 41)
+    _eidos(m, "IfcCovering", "CLADDING", "ΚΟΥΤΙ_ΕΞΩ", (30, 30, 31, 31), 0, 2.8)
+    _priza(m, "Πρίζα ψυγείου · μακριά", 40.0, 40.0)
+    d, anafora = _selida(tmp_path, _montelo(), m)
+    assert "άγνωστο είδος ΑΓΝΩΣΤΟ_ΜΕΣΑ" in _ellipseis(d) and "WCSEAT" in _ellipseis(d)
+    assert "ΜΕΣΑ_ΣΤΟΝ_ΤΟΙΧΟ" in _ellipseis(d)  # δίπλα στο λουτρό: γράφεται στη σελίδα του
+    dk = anafora["diktya"]
+    ektos = "\n".join(dk["ektos"])
+    for n in ("ΜΕΣΑ_ΣΤΟΝ_ΤΟΙΧΟ", "ΑΛΛΗ_ΣΤΑΘΜΗ", "ΚΟΥΤΙ_ΕΞΩ", "Πρίζα ψυγείου · μακριά"):
+        assert n in ektos, n
+    assert dk["logariasmos"] == [{"arxeio": "hm.ifc", "eidi": [5, 7], "kalymmata": [1, 3], "paroxes": [3, 4]}]
+    md = (tmp_path / "ex" / "ANAFORA.md").read_text(encoding="utf-8")
+    assert "## Μοντέλα Η/Μ" in md and "ΑΛΛΗ_ΣΤΑΘΜΗ" in md and "είδη 5 από 7" in md
+
+
+def test_stoixeio_xoris_apotypoma_den_rixnei_tin_paragogi(tmp_path: Path) -> None:
+    m = _diktya()
+    xoris = m.stoixeio("IfcCovering", "ΧΩΡΙΣ_ΣΩΜΑ", "02", [(1, 1, Z, 2, 2, Z + 1)], predefined_type="CLADDING")
+    xoris.Representation = None
+    m.stoixeio("IfcSanitaryTerminal", "ΟΡΘΙΑ_ΕΠΙΦΑΝΕΙΑ", "02", [(6, 5, Z, 6, 5.4, Z + 1)], predefined_type="BIDET")
+    d = diavase_diktya([m.grapse(tmp_path / "hm.ifc")], DP, nimata=1)
+    assert len(d.eidi) == 4 and len(d.kalymmata) == 2
+    assert sorted(("ΧΩΡΙΣ_ΣΩΜΑ" in x, "ΟΡΘΙΑ_ΕΠΙΦΑΝΕΙΑ" in x) for x in d.prosoxi) == [(False, True), (True, False)]
+
+
+def test_kalymma_me_dyo_somata_dinei_dyo_koutia(tmp_path: Path) -> None:
+    m = Mont(OROFOI)
+    koutia = [(0, 0, Z, 0.2, 0.2, Z + 2.8), (3, 0, Z, 3.5, 0.1, Z + 1.1)]
+    m.stoixeio("IfcCovering", "ΚΟΥΤΙΑ", "02", koutia, predefined_type="CLADDING")
+    d = diavase_diktya([m.grapse(tmp_path / "hm.ifc")], DP, nimata=1)
+    assert sorted((e.n, round(e.zmax - Z, 1)) for e in d.kalymmata) == [("ΚΟΥΤΙ_ΣΤΗΛΗΣ", 2.8), ("ΠΡΟΤΟΙΧΙΟ", 1.1)]
+
+
+# ------------------------------------------------------------------ ταίριασμα με τον χώρο και το πιο κοντινό είδος
+
+
+def _dyo_omonyma_loutra() -> Mont:
+    from test_meleti_akiniton import _domatio
+
+    m = _montelo()
+    _domatio(m, "ΛΟΥΤΡΟ", "ΛΟΥΤΡΟ/WC", AK, (5.1, 0.1, 8, 2.0))
+    return m
+
+
+def test_dyo_loutra_me_idio_onoma_to_kathena_me_ta_eidi_tou(tmp_path: Path) -> None:
+    m = _dyo_omonyma_loutra()  # λεκάνη στο αρχιτεκτονικό μόνο στο νέο λουτρό· στα Η/Μ και στα δύο
+    _eidos(m, "IfcSanitaryTerminal", "TOILETPAN", "ΛΕΚΑΝΗ_ΚΡΕΜΑΣΤΗ", (6.0, 0.1, 6.36, 0.65))
+    hm = _diktya()
+    _eidos(hm, "IfcSanitaryTerminal", "TOILETPAN", "ΛΕΚΑΝΗ_ΚΑΤΩ", (6.0, 0.1, 6.36, 0.65))
+    d, _ = _selida(tmp_path, m, hm, kanones=False)
+    assert sorted(round(g.bounds[1]) for g in _pol(d, "ΛΕΚΑΝΗ")) == [10, 545]
+    assert "πιο πέρα" not in _ellipseis(d)
+
+
+def test_diplos_niptiras_tairiazei_ena_pros_ena(tmp_path: Path) -> None:
+    m, hm = _montelo(), Mont(OROFOI)
+    for i, x in enumerate((5.4, 6.2)):
+        _eidos(m, "IfcSanitaryTerminal", "WASHHANDBASIN", f"ΝΙΠΤΗΡΑΣ_{i}", (x, 5.6, x + 0.5, 6.0), 0.7, 0.85)
+    for i, x in enumerate((6.2, 5.4, 7.2)):  # ανάποδη σειρά, και ένας που δεν τον έχει το αρχιτεκτονικό
+        _eidos(hm, "IfcSanitaryTerminal", "WASHHANDBASIN", f"ΝΙΠ_{i}", (x, 5.6, x + 0.5, 6.0), 0.7, 0.85)
+    d, _ = _selida(tmp_path, m, hm, kanones=False)
+    assert sorted(round(g.bounds[0]) for g in _pol(d, "ΝΙΠΤΗΡΑΣ")) == [540, 620, 720]
+    assert "πιο πέρα" not in _ellipseis(d) and "μόνο στο hm.ifc" in _ellipseis(d)
+
+
+def test_idio_eidos_se_dyo_montela_mpainei_mia_fora(tmp_path: Path) -> None:
+    deytero = _diktya()
+    _eidos(deytero, "IfcSanitaryTerminal", "BIDET", "ΜΠΙΝΤΕ", (5.2, 5.45, 5.56, 6.0))
+    d, anafora = _selida(tmp_path, _montelo(), [_diktya(), deytero], kanones=False)
+    for n in ("ΛΕΚΑΝΗ", "ΝΙΠΤΗΡΑΣ", "ΝΤΟΥΖΙΕΡΑ", "ΝΕΡΟΧΥΤΗΣ", "ΚΟΥΤΙ_ΣΤΗΛΗΣ", "ΠΡΟΤΟΙΧΙΟ", "ΜΠΙΝΤΕ"):
+        assert len(_pol(d, n)) <= 1, n
+    assert len(_pol(d, "ΛΕΚΑΝΗ")) == len(_pol(d, "ΜΠΙΝΤΕ")) == 1
+    assert [x["arxeio"] for x in anafora["diktya"]["logariasmos"]] == ["hm.ifc", "hm1.ifc"]
+    apo = [e["protasi"] for e in d["epipla"] if str(e["n"]).startswith(("ΛΕΚΑΝΗ", "ΜΠΙΝΤΕ"))]
+    assert sorted(apo) == ["από το μοντέλο Η/Μ (hm.ifc)", "από το μοντέλο Η/Μ (hm1.ifc)"]
+
+
+def test_eidos_tou_arxitektonikou_xoris_predefinedtype_den_diplasiazetai(tmp_path: Path) -> None:
+    m = _montelo()
+    _eidos(m, "IfcSanitaryTerminal", "", "ΛΕΚΑΝΗ_ΚΡΕΜΑΣΤΗ", (6.0, 5.45, 6.36, 6.0))
+    niptiras = _eidos(m, "IfcFurniture", "", "ΝΙΠΤΗΡΑΣ_50", (6.6, 5.6, 7.1, 6.0), 0.7, 0.85)
+    _pset(m, niptiras, "Pagonis_Epiplo", {"Kwdikos": "ΝΙΠΤΗΡΑΣ_50", "Anoigma": "ΧΩΡΙΣ"})
+    d, _ = _selida(tmp_path, m, _diktya(), kanones=False)
+    assert len(_pol(d, "ΛΕΚΑΝΗ")) == 1 and len(_pol(d, "ΝΙΠΤΗΡΑΣ")) == 1
+
+
+def test_deyteri_paroxi_kai_kodikoi_ton_eidon(tmp_path: Path) -> None:
+    hm = _diktya()
+    _priza(hm, "Σύνδεση εστιών κουζίνας · 2", 5.0, 1.0)
+    d, _ = _selida(tmp_path, _montelo(), hm, kanones=False)
+    assert "δύο ή περισσότερες παροχές" in _ellipseis(d)
+    kwd = [e["kwd"] for e in d["epipla"]]
+    assert all(kwd) and len(set(kwd)) == len(kwd)
+    kouti = next(e for e in d["epipla"] if e["n"] == "ΚΟΥΤΙ_ΣΤΗΛΗΣ")
+    assert kouti["perigrafh"] == "Κουτι στηλης 20×20" or "20×20" in kouti["perigrafh"]
+
+
+def test_paroxi_me_onoma_sti_genikh_i_stin_onomastiki() -> None:
+    assert paroxi_apo_onoma("ΠΡΙΖΑ_ΠΛΥΝΤΗΡΙΟ_ΠΙΑΤΩΝ", DP["paroxes"]) == "ΚΟΥΖ_ΠΛΥΝΤΗΡΙΟ_ΠΙΑΤΩΝ"
+    assert paroxi_apo_onoma("ΠΛΥΝΤΗΡΙΟ ΡΟΥΧΩΝ", DP["paroxes"]) == "ΠΛΥΝΤΗΡΙΟ_ΡΟΥΧΩΝ"
+
+
+def test_kouti_olou_tou_ypsous_metra_se_kathe_orofo() -> None:
+    piges = [{"arxeio": "a.ifc", "sha256": ""}]
+    kouti = di.Eidos("ΚΟΥΤΙ_ΣΤΗΛΗΣ", "", "g", "a.ifc", box(0, 0, 0.2, 0.2), 0.0, 9.0)
+    theseis = [di.Thesi(f"X{i}", box(0, 0, 4, 4), 3.0 * i, 3.0 * i + 3) for i in range(4)]
+    kt = di.katataxe(di.Diktya(kalymmata=[kouti], piges=piges), theseis, DP, 0.001)
+    assert sorted(kt.kalymmata) == ["X0", "X1", "X2"] and not kt.ektos
 
 
 # ------------------------------------------------------------------ ο πάγκος μόνος του
@@ -191,7 +326,7 @@ def test_pagkos_isios_me_seira() -> None:
 
 
 def test_pagkos_strivei_sti_gonia() -> None:
-    dt = _kalyteri([_toixos(240), kz.Skelos((240, 0), (0, 1), (-1, 0), 300)], {"ΕΣΤΙΕΣ": (240, 150)}, [])
+    dt = _kalyteri([_toixos(240), kz.Skelos((240, 0), (0, 1), (-1, 0), 300)], {"ΕΣΤΙΕΣ": [(240, 150)]}, [])
     assert dt is not None and dt.leipoun == ()
     assert sum(t.gonia for t in dt.theseis) == 1
     esties = next(t.g for t in dt.theseis if t.n == "ΕΣΤΙΕΣ")
@@ -240,7 +375,11 @@ def test_toixos_me_orizontio_keno_stin_tomi_sxediazetai(tmp_path: Path) -> None:
 
 @pytest.mark.parametrize(
     ("onoma", "lathos", "sosto"),
-    [("Διάδρομος", "ΛΟΥΤΡΟ/WC", "ΚΥΚΛΟΦΟΡΙΑ"), ("ΚΟΥΖΙΝΑ – ΣΑΛΟΝΙ", "ΚΥΚΛΟΦΟΡΙΑ", "ΚΟΥΖΙΝΑ")],
+    [
+        ("Διάδρομος", "ΛΟΥΤΡΟ/WC", "ΚΥΚΛΟΦΟΡΙΑ"),
+        ("ΚΟΥΖΙΝΑ – ΣΑΛΟΝΙ", "ΚΥΚΛΟΦΟΡΙΑ", "ΚΟΥΖΙΝΑ"),
+        ("ΥΠΝΟΔΩΜΑΤΙΟ ΜΕ WC", "ΛΟΥΤΡΟ/WC", "ΥΠΝΟΔΩΜΑΤΙΟ"),
+    ],
 )
 def test_to_onoma_tou_domatiou_nikaei_antifatiki_katigoria(tmp_path: Path, onoma: str, lathos: str, sosto: str) -> None:
     from test_meleti_akiniton import _domatio
@@ -250,6 +389,18 @@ def test_to_onoma_tou_domatiou_nikaei_antifatiki_katigoria(tmp_path: Path, onoma
     d = _dedomena(tmp_path, m)
     assert next(r for r in d["rooms"] if r["name"] == onoma)["katigoria"] == sosto
     assert len([x for x in d["paragogi"]["elleipsi"] if "ισχύει το όνομα" in x]) == 1
+
+
+@pytest.mark.parametrize("katig", ["ΔΙΑΜΟΝΗ", "ΥΠΝΟΔΩΜΑΤΙΟ", "ΚΟΥΖΙΝΑ"])
+def test_sketo_saloni_kratei_tin_katigoria_tou(tmp_path: Path, katig: str) -> None:
+    """Ξεχωριστό σαλόνι δεν γίνεται δεύτερη κουζίνα επειδή το λέει το όνομά του."""
+    from test_meleti_akiniton import _domatio
+
+    m = _montelo()
+    _domatio(m, "ΣΑΛΟΝΙ", katig, AK, (5.1, 2.1, 8, 4.0))
+    d = _dedomena(tmp_path, m)
+    assert next(r for r in d["rooms"] if r["name"] == "ΣΑΛΟΝΙ")["katigoria"] == katig
+    assert "ισχύει το όνομα" not in _ellipseis(d)
 
 
 def test_orio_einai_i_enosi_akinitou_kai_domation(tmp_path: Path) -> None:
@@ -317,3 +468,12 @@ def test_diakoptis_oxi_piso_apo_epiplo_oute_apo_fyllo() -> None:
     assert not any(box(150, 130, 185, 190).buffer(1).contains(Point(s["x"], s["z"])) for s in y1)
     assert not any(s["x"] < 100 for s in y1)  # ούτε πίσω από το ανοιχτό φύλλο
     assert y1 or any("ελεύθερο τοίχο" in r[1] for r in ap.res)
+
+
+def test_diakoptis_oxi_piso_apo_to_deytero_fyllo() -> None:
+    """Δίφυλλη πόρτα: το δεύτερο φύλλο είναι εγγραφή χωρίς ``line`` με το ίδιο ``global_id``."""
+    proto = {"global_id": "Π", "line": [90, 125, 250, 125], "h": [90, 130], "c": [170, 130], "o": [90, 210]}
+    deytero = {"global_id": "Π", "line": None, "h": [250, 130], "c": [170, 130], "o": [250, 210]}
+    (g,) = sm.piso_apo_fyllo(proto, [proto, deytero], 15.0)
+    assert g.contains(Point(300, 132)) and not g.contains(Point(240, 132)) and not g.contains(Point(335, 132))
+    assert sm.piso_apo_fyllo(proto, [proto, {**deytero, "global_id": "ΑΛΛΗ"}], 15.0) == []

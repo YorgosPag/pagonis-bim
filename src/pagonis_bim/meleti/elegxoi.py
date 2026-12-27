@@ -293,7 +293,10 @@ class Elegktis:
             if e.xwros not in self.rooms:
                 self.evrima(PROSOXI, "1", f"{e.n}: άγνωστος χώρος «{e.xwros}»", [e.n], [e.g])
                 continue
-            exw = e.g.difference(self.rooms[e.xwros][0].buffer(self.cm(0.5))).difference(self.kato_apo_skala(e))
+            anoxi = 0.5
+            if e.typos_ifc in self.t("genika", "enthetoi_typoi_ifc"):  # η πλάτη του χώνεται ως τόσο στον σοβά
+                anoxi = max(anoxi, float(self.t("topothetisi", "pagkos_gyro_apo_neroxyti")["anoxi_platis_cm"]))
+            exw = e.g.difference(self.rooms[e.xwros][0].buffer(self.cm(anoxi))).difference(self.kato_apo_skala(e))
             if exw.area > self.tol:
                 self.evrima(
                     SYGKROUSI,
@@ -304,8 +307,12 @@ class Elegktis:
                 )
 
     def enthetos(self, a: Stoixeio, b: Stoixeio) -> bool:
-        """Νιπτήρας ή νεροχύτης ``a`` χωνεμένος στο έπιπλο ``b`` (κοινός κανόνας με τις ζώνες χρήσης)."""
-        ka, kb = (Kouti(e.g, e.y0, e.y1, e.typos_ifc) for e in (a, b))
+        """Νιπτήρας ή νεροχύτης ``a`` χωνεμένος στο έπιπλο ``b`` (κοινός κανόνας με τις ζώνες χρήσης).
+
+        Μετρά ό,τι είναι μέσα στον χώρο: πόσο μπαίνει στον τοίχο το κρίνει ο έλεγχος 1.
+        """
+        q = self.rooms[a.xwros][0] if a.xwros in self.rooms else a.g
+        ka, kb = (Kouti(e.g.intersection(q), e.y0, e.y1, e.typos_ifc) for e in (a, b))
         return enthetos(ka, kb, self.t("genika", "enthetoi_typoi_ifc"), self.tol)
 
     def kouti_kouti(self) -> None:
@@ -344,18 +351,24 @@ class Elegktis:
     def portes_elegxos(self) -> None:
         lim = self.cm(self.t("genika", "apostasi_apo_plaisio_portas_cm"))
         lim_syr = self.cm(self.t("genika", "apostasi_apo_syromenh_mpalkonoporta_cm"))
+        kinita = tuple(str(x) for x in self.t("genika", "kinita_epipla"))
         for xwros, (q, _) in self.rooms.items():
             for a in self.portes_xwrou(q):
                 sec = self.fyllo(a, q)
-                # συρόμενη ανάμεσα σε χώρους: η διάβασή της, όπως την αφήνει η επίπλωση· η μπαλκονόπορτα έχει τον 5
+                # η διάβαση κάθε πόρτας και από τις δύο πλευρές της, όπως την αφήνει η επίπλωση (και εκεί που δεν
+                # σαρώνει το φύλλο)· η συρόμενη μπαλκονόπορτα έχει τον 5
                 diavasi: BaseGeometry = Polygon()
-                if "ΣΥΡΟΜ" in a.typos and "ΜΠΑΛΚΟΝΟ" not in a.n.upper():
+                syromeni = "ΣΥΡΟΜ" in a.typos
+                if not (syromeni and "ΜΠΑΛΚΟΝΟ" in a.n.upper()):
                     vathos = self.cm(self.t("genika", "elaxisto_platos_diadromhs_cm"))
                     diavasi = an.diavasi_syromenis(a.line, q, vathos)
                 for e in self.tou_xwrou(xwros):
                     ov = e.g.intersection(diavasi)
-                    if self.kato(e) and ov.area > self.tol:
-                        t = f"{e.n} μέσα στη διάβαση της συρόμενης {a.n} ({self.ek2(ov.area)} εκ.²)"
+                    kinito = not syromeni and e.n.startswith(kinita)  # καρέκλα: τραβιέται, δεν κλείνει την πόρτα
+                    sto_fyllo = not syromeni and e.g.intersection(sec).area > self.tol  # το γράφει το φύλλο
+                    if self.kato(e) and ov.area > self.tol and not kinito and not sto_fyllo:
+                        pou = "μέσα στη διάβαση της συρόμενης" if syromeni else "μπροστά στο άνοιγμα της πόρτας"
+                        t = f"{e.n} {pou} {a.n} ({self.ek2(ov.area)} εκ.²)"
                         self.evrima(SYGKROUSI, "4", t, [a.n, e.n], [ov])
                     ov = e.g.intersection(sec)
                     if self.kato(e) and ov.area > self.tol:

@@ -15,7 +15,14 @@ import ifcopenshell
 
 from ..meleti import kanones as kn
 from ..meleti import kleidi as kl
-from ..meleti.paragogi import ARXEIO_ANAFORAS, KLEIDIA_PROTYPOU, ektelese, elegxos_protypou, parametroi
+from ..meleti.paragogi import (
+    ARXEIO_ANAFORAS,
+    KLEIDIA_PROTYPOU,
+    ektelese,
+    elegxos_protypou,
+    grammes_diktyon,
+    parametroi,
+)
 from .domatia import elegxos_exodou
 
 ONOMA = "meleti-akiniton"
@@ -122,6 +129,13 @@ def trexe(a: argparse.Namespace) -> int:
             f"{f' {den} δεν ελέγχθηκαν,' if den else ''}"
             f" {len(x['elleipsi'])} ελλείψεις"
         )
+    if dk := ap.anafora.get("diktya"):
+        for g in grammes_diktyon(dk):
+            print(f"Η/Μ {g}")
+        for g in dk["prosoxi"]:
+            print(f"ΠΡΟΣΟΧΗ Η/Μ {g}")
+        if dk["ektos"]:
+            print(f"Η/Μ εκτός δωματίων: {len(dk['ektos'])} στοιχεία, αναλυτικά στο ANAFORA.md")
     if "themata_bcf" in ap.anafora:
         tb = ap.anafora["themata_bcf"]
         print(

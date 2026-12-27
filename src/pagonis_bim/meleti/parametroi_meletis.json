@@ -181,6 +181,9 @@
    "koinoxrista_objecttype": [
     "ΚΟΙΝΟΧΡΗΣΤΟΣ_ΤΟΙΧΟΣ_ΚΛΙΜΑΚΟΣΤΑΣΙΟΥ"
    ],
+   "xoroi_me_dikes_portes_objecttype": [
+    "ΑΠΟΘΗΚΗ"
+   ],
    "domatio_objecttype": "ΔΩΜΑΤΙΟ"
   },
   "pigi": "ονόματα / υλικά του IFC P11 (BIM-ΔΟΜ, ΔΩΜ-02)"

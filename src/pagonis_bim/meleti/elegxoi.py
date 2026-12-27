@@ -275,12 +275,18 @@ class Elegktis:
         return a.line.buffer(b, cap_style="flat").intersection(q)
 
     # ---------------------------------------------------------------- 1–3
+    def kato_apo_skala(self, e: Stoixeio) -> BaseGeometry:
+        """Τα πατήματα που η κάτω επιφάνειά τους (``kato``) είναι πιο ψηλά από το έπιπλο: εκεί χωρά από κάτω."""
+        pat = [p for s in self.skales if s["rolos"] == "αφετηρία" for p in s["patimata"] if e.y1 <= p.get("kato", -1e9)]
+        meri = [g for p in pat if (g := _poly(p["p"])) is not None]
+        return unary_union(meri).buffer(self.cm(0.5), join_style="mitre")
+
     def mesa(self) -> None:
         for e in [*self.epipla, *self.zwnes]:
             if e.xwros not in self.rooms:
                 self.evrima(PROSOXI, "1", f"{e.n}: άγνωστος χώρος «{e.xwros}»", [e.n], [e.g])
                 continue
-            exw = e.g.difference(self.rooms[e.xwros][0].buffer(self.cm(0.5)))
+            exw = e.g.difference(self.rooms[e.xwros][0].buffer(self.cm(0.5))).difference(self.kato_apo_skala(e))
             if exw.area > self.tol:
                 self.evrima(
                     SYGKROUSI,
@@ -342,7 +348,8 @@ class Elegktis:
                         self.evrima(PROSOXI, "5", t, [e.n, a.n], [e.g, a.line])
                 for z in self.zwnes:
                     ov = z.g.intersection(sec)
-                    if z.xwros == xwros and ov.area > self.tol_toxo:
+                    # συρόμενη: το sec είναι το φύλλο πάνω στον τοίχο, δεν σαρώνει τον χώρο
+                    if z.xwros == xwros and ov.area > self.tol_toxo and not (a.sec is not None and "ΣΥΡΟΜ" in a.typos):
                         t = (
                             f"η ζώνη {z.n} μπαίνει στο τόξο {a.n} ({self.ek2(ov.area)} εκ.²):"
                             " όταν ανοίγει η πόρτα, ο χώρος δεν είναι ελεύθερος"
@@ -645,6 +652,8 @@ class Elegktis:
             for g in perigramma:
                 for e in [*self.epipla, *self.zwnes]:
                     ov = e.g.intersection(g)
+                    if e in self.epipla and s["rolos"] == "αφετηρία":
+                        ov = ov.difference(self.kato_apo_skala(e))
                     if ov.area > self.tol:
                         t = f"{e.n} πάνω στη σκάλα ({onoma}, {self.ek2(ov.area)} εκ.²)"
                         self.evrima(SYGKROUSI, "9", t, [e.n], [ov])

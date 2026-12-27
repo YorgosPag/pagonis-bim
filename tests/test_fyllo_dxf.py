@@ -486,8 +486,8 @@ def test_oti_kryvei_to_fyllo_den_einai_sto_dwg(tmp_path: Path) -> None:
 def test_grammi_ston_armo_dyo_sximaton(tmp_path: Path) -> None:
     """Γραμμή ακριβώς εκεί που ακουμπούν δύο επόμενα γεμίσματα: τη σκεπάζουν μαζί, αν και κανένα μόνο του."""
     pano = _poly("A-DETL-METL", [_orthogonio(100.1, 100.1, 40.2, 10.1)], fill="#8a9097", pen=0)
-    kato = _poly("A-DETL-METL", [_orthogonio(100.1, 100.1 + 10.1, 40.2, 9.7)], fill="#b0b0b0", pen=0)
-    y = 100.1 + 10.1
+    kato = _poly("A-DETL-METL", [_orthogonio(100.1, 100.1 + 10.1 + 2e-6, 40.2, 9.7)], fill="#b0b0b0", pen=0)
+    y = 100.1 + 10.1 + 0.001  # και εκατοστό του χιλιοστού πιο μέσα στο ένα από τα δύο
     j, d = _dxf(tmp_path, _me(_poly("S-SLAB", [[[90, y], [150, y]]], kleisto=False), pano, kato))
     mikos = sorted(round(e.dxf.start.distance(e.dxf.end)) for e in d.modelspace().query("LINE[layer=='S-SLAB']"))
     assert mikos == [97, 101]
@@ -500,6 +500,22 @@ def test_grammi_piso_apo_kyklo(tmp_path: Path) -> None:
     grammi = _poly("S-SLAB", [[[90, 101.2], [150, 101.2]]], kleisto=False)
     j, d = _dxf(tmp_path, _me(grammi, {**kyklos, "p": 0, "s": None}))
     assert len(d.modelspace().query("LINE[layer=='S-SLAB']")) == 2
+    assert elegxos(j, d, d) == []
+
+
+@pytest.mark.parametrize("anapoda", [False, True])
+def test_katakoryfi_diastasi_diavazetai_opos_sto_fyllo(tmp_path: Path, anapoda: bool) -> None:
+    """Μετρημένη από πάνω προς τα κάτω ή αντίστροφα, ο αριθμός διαβάζεται από κάτω προς τα πάνω."""
+    j = fyllo()
+    a, b = ([200, 150], [200, 190]) if anapoda else ([200, 190], [200, 150])
+    s, off = len(j["simasies"]), -10 if anapoda else 10
+    arithmos = {"t": "400", "x": 189, "y": 170, "h": 2.5, "rot": -90}
+    j["simasies"].append({**j["simasies"][3], "a": a, "b": b, "off": off, "arithmoi": [arithmos]})
+    j["stoixeia"].insert(14, _text("400", 189, 170, s=s, p=0, rot=-90, anchor="middle", l="A-ANNO-DIMS"))
+    j, d = _dxf(tmp_path, j)
+    (dim,) = (e for e in d.modelspace().query("DIMENSION") if abs(math.sin(math.radians(e.dxf.angle))) > 0.5)
+    (mt,) = dim.get_geometry_block().query("MTEXT")
+    assert mt.get_rotation() % 360 == pytest.approx(90)
     assert elegxos(j, d, d) == []
 
 

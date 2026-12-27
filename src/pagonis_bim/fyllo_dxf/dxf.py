@@ -55,7 +55,7 @@ class Parametroi:
 
 PROEPILOGI = Parametroi()
 STYL, STYL_ENTONO = "GR-ARIAL-N", "GR-ARIAL-N-B"
-PLEGMA = 1e-6  # mm: μικρότερες διαφορές είναι στρογγύλευση
+PLEGMA = 1e-3  # mm: μικρότερο κενό ανάμεσα σε δύο σχήματα είναι στρογγύλευση
 DIASTIXO_MTEXT = 5 / 3  # διάστιχο 1,0 του MTEXT = 5/3 του ύψους των γραμμάτων
 _STOIXISI = {"start": 1, "middle": 2, "end": 3}  # MTEXT: πάνω αριστερά, μέση, δεξιά
 ANALOGIA_OTHONIS, STENI_OTHONI = 1.7, 1.6
@@ -289,7 +289,7 @@ class _Ktistis:
         G, dendro = self._meta_sto[m]
         return [
             G[n]
-            for n in sorted(dendro.query(g.buffer(PLEGMA * 10)))
+            for n in sorted(dendro.query(g.buffer(self.p.anoxi * 2)))
             if self.meta[n][0] > i and self.meta[n][2] == svistres
         ]
 
@@ -300,7 +300,7 @@ class _Ktistis:
 
     def _skepasma(self, i: int, xo: _Xoros, g: BaseGeometry) -> BaseGeometry | None:
         """Ό,τι σκεπάζει το `g` από όσα ζωγραφίστηκαν μετά το στοιχείο i, ή None όταν δεν σκεπάζεται ουσιαστικά."""
-        K = [q for q in self._apo_pano(i, xo, g, False) if q.distance(g) <= PLEGMA * 10]
+        K = [q for q in self._apo_pano(i, xo, g, False) if q.distance(g) <= self.p.anoxi * 2]
         if not K:
             return None
         # σχήματα που ακουμπούν ενώνονται σε πλέγμα: μια γραμμή ακριβώς στον αρμό τους είναι σκεπασμένη και από τα δύο
@@ -493,11 +493,15 @@ class _Ktistis:
         metakinimenos = kentro is not None and math.dist(kentro, self._kentro_ex_orismou(m, v)) > 0.5 * m["h"]
         if metakinimenos:
             alla["dimtmove"] = 2
+        # από όποια άκρη κι αν μετρήθηκε, ο αριθμός διαβάζεται όπως στο φύλλο, και στην ίδια πλευρά της γραμμής
+        gonia = math.degrees(math.atan2(u[1], u[0]))
+        if grammes and math.cos(math.radians(gonia + float(m["arithmoi"][0]["rot"]))) < 0:
+            gonia, A, B = gonia + 180, B, A
         dim = xo.layout.add_linear_dim(
             base=T,
             p1=A,
             p2=B,
-            angle=math.degrees(math.atan2(u[1], u[0])),
+            angle=gonia,
             text=t,
             dimstyle=styl,
             override=alla,

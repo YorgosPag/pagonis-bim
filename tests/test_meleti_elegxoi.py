@@ -903,3 +903,13 @@ def test_palio_guid_opws_ta_yparxonta_arxeia() -> None:
         str(uuid.uuid5(uuid.NAMESPACE_URL, arxi)),
         str(uuid.uuid5(uuid.NAMESPACE_URL, f"{arxi}#2")),
     ]
+
+
+def test_syromenh_porta_xwris_fyllo() -> None:
+    """#547: συρόμενη χωρίς ``sec`` ⇒ κανένας τομέας ανοίγματος· η ανοιγόμενη στην ίδια θέση χτυπά."""
+    rooms = [_r("Υ", "ΥΠΝΟΔΩΜΑΤΙΟ", 0, 0, 300, 300)]
+    epipla = [_kouti("ΚΟΜΟΔΙΝΟ_1", "Υ", 60, 180, 100, 220, (0, 50))]
+    for typos, vrethike in (("ΣΥΡΟΜΕΝΗ", False), ("ΠΟΡΤΑ", True)):
+        porta = {"n": "ΜΠΑΛΚΟΝΟΠΟΡΤΑ", "typos": typos, "line": [60, 300, 240, 300]}
+        ap = elegxoi.elegxe(_d(rooms, epipla, [], anoigmata=[porta]))
+        assert bool(_ev(ap, "4")) is vrethike

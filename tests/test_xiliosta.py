@@ -121,7 +121,7 @@ def test_proepilogi_xilia_me_dyo_dekadika() -> None:
     assert (PROEPILOGES["n"].timi, p.timi) == (1000, 2)
     assert "πρόταση, προς έλεγχο από συμβολαιογράφο" in p.pigi
     r = ypologise(diavase(PARADEIGMA))
-    assert r["ekdosi_sxhmatos"] == 2 and [x["dekadika"] for x in r["pinakes"]] == [2] * 5
+    assert r["ekdosi_sxhmatos"] == 3 and [x["dekadika"] for x in r["pinakes"]] == [2] * 5
 
 
 @pytest.mark.parametrize("dekadika", [0, 1, 2])

@@ -24,7 +24,7 @@ from .stroggylopoiisi import grafi, megalytero_ypoloipo, monades, se_meridio
 SIMANSI = (
     "ΠΡΟΤΑΣΗ ΠΡΟΣ ΕΛΕΓΧΟ ΑΠΟ ΣΥΜΒΟΛΑΙΟΓΡΑΦΟ. Δεν είναι τελικός πίνακας: ισχύει μόνο ό,τι υπογραφεί στη συστατική πράξη."
 )
-EKDOSI_SXHMATOS = 2  # 2: μερίδια με δεκαδικά, πεδίο `dekadika` σε κάθε πίνακα
+EKDOSI_SXHMATOS = 3  # 3: δεκαδικά, `dekadika` σε κάθε πίνακα· το 2 είναι το πακέτο της σελίδας (pagonis-elegxoi)
 PSIFIA = 6
 VASEIS = {
     "mikto": "μικτό εμβαδόν κλειστών χώρων, με εξωτερικούς τοίχους (IPMS 3.1 χωρίς τους ανοιχτούς χώρους)",

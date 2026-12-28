@@ -185,3 +185,36 @@ def test_prosoxi_opi_pou_den_kopike(tmp_path: Path) -> None:
     assert [x.strip() for x in t.splitlines() if "ΠΡΟΣΟΧΗ" in x] == [
         "ΠΡΟΣΟΧΗ IfcSlab «P0»: γράφτηκε «Οπή_σωλήνα» αλλά το σχήμα έμεινε ίδιο"
     ]
+
+
+def _me_opi(k: Kouti, o: tuple[float, float, float, float]) -> tuple[list[Any], list[Any]]:
+    """Κουτί με ορθογώνια διαμπερή οπή: (κορυφές, τρίγωνα από το 1)."""
+    x0, y0, z0, x1, y1, z1 = k
+    a, b, c, d = o
+    kato = [(x0, y0), (x1, y0), (x1, y1), (x0, y1), (a, b), (c, b), (c, d), (a, d)]
+    v = [(x, y, z) for z in (z0, z1) for x, y in kato]
+    t = []
+    for i in range(4):
+        j = (i + 1) % 4
+        t += [(i, i + 4, j), (j, i + 4, j + 4), (i + 8, j + 8, i + 12), (j + 8, j + 12, i + 12)]
+        t += [(i, j, i + 8), (j, j + 8, i + 8), (i + 4, i + 12, j + 4), (j + 4, i + 12, j + 12)]
+    return v, [tuple(x + 1 for x in q) for q in t]
+
+
+def test_mikri_opi_se_megali_plaka_einai_allagi_sximatos(tmp_path: Path) -> None:
+    """Οπή 10 × 10 εκ. σε πλάκα 200 τ.μ. αλλάζει τον όγκο κατά 0,005 %: δεν περνά για «ίδιο σχήμα», ούτε βγάζει ΠΡΟΣΟΧΗ
+    ότι δεν κόπηκε."""
+    m = Mont([("Α", 0.0)])
+    m.stoixeio("IfcSlab", "Π", "Α", [(0, 0, 0, 20, 10, 0.2)])
+
+    def allagi(f: Any) -> None:
+        e = _me(f, "Π")
+        s = e.Representation.Representations[0].Items[0]
+        s.Coordinates.CoordList, s.CoordIndex = _me_opi((0, 0, 0, 20, 10, 0.2), (3, 3, 3.1, 3.1))
+        ps = ifcopenshell.api.pset.add_pset(f, product=e, name="DOK_Σημειώσεις")
+        ifcopenshell.api.pset.edit_pset(f, pset=ps, properties={"Οπή_σωλήνα": "10 × 10"})
+
+    d, t = _sygkrine(m.grapse(tmp_path / "a.ifc"), allagi)
+    [s] = d["stoixeia"]
+    assert s["idio_perigramma"] is False and _al(d, "Π")["ogkos"] == (40.0, 39.998)
+    assert "όγκος 40 → 39,998 m³" in t and "ΠΡΟΣΟΧΗ" not in t

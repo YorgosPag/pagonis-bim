@@ -78,6 +78,18 @@ def test_metakinimenos_toixos(tmp_path: Path) -> None:
     assert "τοίχος «Τ2»: άλλη θέση ή μέγεθος" in keimeno(r)
 
 
+def test_tentomenos_toixos_me_idia_kryfa_stoixeia(a: tuple[Path, Path], tmp_path: Path) -> None:
+    """STRETCH: τα κρυφά στοιχεία γράφουν ακόμη το παλιό σχήμα, η απόδειξη κοιτά τη γεωμετρία."""
+
+    def f(d: Any) -> None:
+        e = next(e for e in d.modelspace().query("LWPOLYLINE") if stoixeia(e).get("IfcClass") == "IfcWall")
+        xm = max(x for x, _ in e.get_points("xy"))
+        e.set_points([(x + 0.5 * (x == xm), y) for x, y in e.get_points("xy")], format="xy")
+
+    r = apodeixe([_dxf(a[1], f)], a[0], tmp_path / "x", nimata=1)
+    assert any(ti == "τοίχος" and eidos != "leipei_apo_sxedio" for _, ti, eidos in _ap(r))
+
+
 def test_opi_plakas_pou_xathike(tmp_path: Path) -> None:
     """Οπή 12 εκ. στο σχέδιο, που η εισαγωγή την έχασε."""
     m = Mont([("ΟΡ-A", 0.4)])
@@ -130,6 +142,30 @@ def test_epipedi_katopsi_me_dika_tis_layers(tmp_path: Path, capsys: pytest.Captu
     _katopsi(k, 25, kleisto=False)
     assert trexe("--orofos", "k.dxf=Β") == 0
     assert "Δεν συγκρίθηκαν τοίχοι: στο σχέδιο δεν κλείνουν περίγραμμα" in t()
+
+
+def test_epipedi_katopsi_monosi_kai_plaka(tmp_path: Path) -> None:
+    """Η μόνωση δίπλα στον τοίχο δεν είναι τοίχος, και πλάκα χωρίς δικό της layer δεν βγαίνει ως απόκλιση."""
+    m = Mont([("Α", 0.0)])
+    m.stoixeio("IfcWall", "W", "Α", [(0, 0, 0, 8, 0.25, 3)])
+    m.stoixeio("IfcSlab", "P", "Α", [(0, 0, -0.2, 8, 6, 0)])
+    d = neo_dxf("R2018")
+    d.header["$INSUNITS"] = 6
+    for layer, (y0, y1) in {
+        "A-WALL-PATT": (0, 0.25),
+        "A-WALL": (2, 2.25),  # χαμηλό στηθαίο κάτω από την τομή: περίγραμμα χωρίς γραμμοσκίαση
+        "A-WALL-INSU": (-0.1, 0),
+        "A-FLOR-BALC": (-1, 6),
+    }.items():
+        k = [(0, y0), (8, y0), (8, y1), (0, y1)]
+        if layer.endswith("PATT"):
+            d.modelspace().add_hatch(dxfattribs={"layer": layer}).paths.add_polyline_path(k, is_closed=True)
+        else:
+            d.modelspace().add_lwpolyline(k, close=True, dxfattribs={"layer": layer})
+    d.saveas(tmp_path / "k.dxf")
+    r = apodeixe([tmp_path / "k.dxf"], m.grapse(tmp_path / "d.ifc"), tmp_path / "x", orofoi={"k.dxf": "Α"}, nimata=1)
+    assert r["synolo"] == 0
+    assert r["orofoi"][0]["den_sygkrithikan"] == ["πλάκες: δεν βρέθηκε το layer τους στο σχέδιο, δώσε το με --roloi"]
 
 
 def test_xamili_kolona_kato_apo_stithaio(tmp_path: Path) -> None:

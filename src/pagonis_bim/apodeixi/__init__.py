@@ -22,8 +22,14 @@ from ..symfiliosi.sygkrisi import KAT_ANOIGMA, KAT_FERON, KAT_TOIXOS, Orofos, _g
 from .sxedio import Sxedio, Sxima, diavase
 
 ARXEIO_JSON, ARXEIO_KEIMENOU = "apodeixi_eisagogis.json", "apodeixi_eisagogis.txt"
-ROLOI_APODEIXIS = {k: v for k, v in ROLOI.items() if k in ("τοίχοι", "κολόνες", "πλάκες", "πόρτες", "παράθυρα")} | {
-    "ανοίγματα": ("IfcOpeningElement*",)
+# Σε επίπεδη κάτοψη τομή είναι η γραμμοσκίαση, όπως στη `symfiliosi`: το περίγραμμα A-WALL έχει και όσα φαίνονται κάτω
+# από την τομή, το A-WALL-INSU είναι η μόνωση. Το A-FLOR-BALC δεν δείχνει τις οπές της πλάκας, άρα οι πλάκες
+# συγκρίνονται μόνο αν δοθεί δικό τους layer.
+ROLOI_APODEIXIS = {k: ROLOI[k] for k in ("πόρτες", "παράθυρα")} | {
+    "τοίχοι": ("IfcWall*", "A-WALL-PATT*"),
+    "κολόνες": ("IfcColumn*", "S-COLS-PATT*"),
+    "πλάκες": ("IfcSlab*",),
+    "ανοίγματα": ("IfcOpeningElement*",),
 }
 STATHMI_PLAKAS = 0.45  # m: πλάκα του ορόφου αν η πάνω όψη απέχει ως τόσο από τη στάθμη, όπως στη `symfiliosi`
 ONOMATA = {KAT_TOIXOS: "τοίχος", KAT_FERON: "κολόνα ή τοιχίο", KAT_ANOIGMA: "άνοιγμα"}
@@ -97,9 +103,17 @@ def _orofos(o: Orofos, m: ModeloIfc, sxedia: list[Sxedio], fakelos: Path) -> dic
         ("τοίχοι", d["DW"], mm["MW"], {"τοίχοι", "κολόνες"}),
         ("πλάκες", plaka_d, mm["plaka"], {"πλάκες"}),
     ):
-        if not any(s.rolos in exei for s in sximata) and (not sximata or mo.is_empty or exei & xoris.keys()):
+        # τρισδιάστατο σχέδιο χωρίς το είδος: λείπει στ' αλήθεια· επίπεδο: μάλλον το έχει σε layer που δεν ξέρουμε
+        epipeda = all(s.epipedo for s in sximata)
+        if not any(s.rolos in exei for s in sximata) and (epipeda or mo.is_empty or exei & xoris.keys()):
             if not mo.is_empty:
-                logos = "στο σχέδιο δεν κλείνουν περίγραμμα" if exei & xoris.keys() else "δεν υπάρχει σχέδιο"
+                logos = (
+                    "στο σχέδιο δεν κλείνουν περίγραμμα"
+                    if exei & xoris.keys()
+                    else "δεν βρέθηκε το layer τους στο σχέδιο, δώσε το με --roloi"
+                    if sximata or any(s.orofos == o.ifc_onoma for s in sxedia)
+                    else "δεν υπάρχει σχέδιο"
+                )
                 r["den_sygkrithikan"].append(f"{ti}: {logos}")
             continue
         if ti == "πλάκες":

@@ -107,9 +107,7 @@ def apoklisi_epifaneion(ifc: Pinakas, glb: Pinakas, vima: float = VIMA_M) -> flo
     if not len(ifc) or not len(glb):
         return None
     return float(
-        max(
-            apostasi_apo_trigona(deigmata(ifc, vima), glb).max(), apostasi_apo_trigona(deigmata(glb, vima), ifc).max()
-        )
+        max(apostasi_apo_trigona(deigmata(ifc, vima), glb).max(), apostasi_apo_trigona(deigmata(glb, vima), ifc).max())
     )
 
 

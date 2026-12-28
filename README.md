@@ -507,7 +507,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\antigrafo_bim.ps1 [-Pi
      DXF / έξοδος εκτός ρίζας ή `..` στη διαδρομή ⇒ ΣΤΟΠ — όποιο md5 κι αν γράφει το αίτημα.
    - **Σενάρια:** `dwg_apo_dxf_v2.scr` (μετατροπή) και `dwg_dokimi_epeksergasias_v1.scr` (δοκιμή ότι το DWG επεξεργάζεται, μόνο σε
      αντίγραφο και σε νέο φάκελο εξόδου· τα αποτελέσματα τα διαβάζει το `dwg-dokimi`, `docs/entoles/dwg-dokimi.md`) και
-     `dwg_dokimi_xdata_v1.scr` (`tools/senaria_dwg/`: αν μένουν τα κρυφά στοιχεία, `docs/entoles/dwg-dokimi-xdata.md`).
+     `dwg_dokimi_xdata_v2.scr` (`tools/senaria_dwg/`: αν μένουν τα κρυφά στοιχεία, `docs/entoles/dwg-dokimi-xdata.md`).
    - **Νέα ρίζα:** η διαδρομή μπαίνει στο τοπικό `aitimata_dwg_rizes` και το αποτύπωμά της στο `rizes_apotypoma` της λίστας,
      με PR: `. tools\ergo_topika.ps1; Apotypoma <ρίζα> <aitimata_dwg_alati>`. Ρίζα χωρίς εγκεκριμένο αποτύπωμα ⇒ ΣΤΟΠ.
    - **md5 των αντιγράφων** (`in.dxf`, `senario.scr`) αμέσως πριν από το accoreconsole· ό,τι άλλαξε μετά τον έλεγχο ⇒ ΣΤΟΠ.

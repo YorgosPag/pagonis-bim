@@ -12,9 +12,9 @@
       "perigrafi": "Δοκιμή ότι το DWG επεξεργάζεται (ΣΧΕΔ-03, #601): στο αντίγραφο C:\\tmp\\pgh_dwg\\in.dxf μετακινεί μία γραμμή και το περίγραμμα μίας διαγράμμισης, αλλάζει ένα κείμενο, τραβά το άκρο μίας διάστασης, και γράφει μόνο out.dwg και out_rt.dxf (ίδιο τέλος με το dwg_apo_dxf_v2.scr). Κανένα setvar. Του Claude (_CLAUDE\\AUTOCAD\\_SENARIA\\dwg_dokimi_epeksergasias_v1.scr)."
     },
     {
-      "onoma": "dwg_dokimi_xdata_v1.scr",
-      "md5": "9e68ccfd03a5afcbed23b354e0712f48",
-      "perigrafi": "Δοκιμή αν τα κρυφά στοιχεία (XDATA) αντέχουν (ΡΟΗ-3D-02): στο αντίγραφο C:\\tmp\\pgh_dwg\\in.dxf αντιγράφει ένα περίγραμμα, ένα block και ένα πλέγμα, και στα αντίγραφα κάνει MOVE, EXPLODE, WBLOCK και INSERT. Γράφει out.dwg, out_rt.dxf και το προσωρινό C:\\tmp\\pgh_dwg\\out_wblock.dwg, που το σβήνει. Κανένα setvar. Του Claude (tools\\senaria_dwg\\dwg_dokimi_xdata_v1.scr)."
+      "onoma": "dwg_dokimi_xdata_v2.scr",
+      "md5": "eafcc7f00421a98a9aeeb0e7e51d49e6",
+      "perigrafi": "Δοκιμή αν τα κρυφά στοιχεία (XDATA) αντέχουν (ΡΟΗ-3D-02): στο αντίγραφο C:\\tmp\\pgh_dwg\\in.dxf αντιγράφει ένα περίγραμμα, ένα block και ένα πλέγμα, και στα αντίγραφα κάνει MOVE, EXPLODE, WBLOCK και INSERT. Γράφει out.dwg, out_rt.dxf και το προσωρινό C:\\tmp\\pgh_dwg\\out_wblock.dwg, που το σβήνει. Κάθε επανάληψη έχει σταθερό όριο και σε αποτυχία κλείνει χωρίς να σώσει. Κανένα setvar. Του Claude (tools\\senaria_dwg\\dwg_dokimi_xdata_v2.scr)."
     }
   ],
   "rizes_apotypoma": [

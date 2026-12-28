@@ -29,6 +29,8 @@ from ezdxf.lldxf.types import dxftag
 from ezdxf.tools.standards import VISUAL_STYLES_R2013, setup_visual_styles_r2013
 
 KRYFA = ("IfcSpace", "IfcOpeningElement")  # κουτιά που γεμίζουν δωμάτια και τρύπες: δικό τους layer, παγωμένο
+FYLLARAKIA = "ΡΟΛΑ_ΦΥΛΛΑΡΑΚΙΑ"  # μόνο στο αρχείο θέασης: κατεβασμένα κρύβουν το κούφωμα
+PAGOMENA = (*KRYFA, FYLLARAKIA)
 STYL = "PAGONIS_SKIASI"
 ANA_OPSI = 1
 # Αριθμοί ιδιοτήτων του στυλ, με τη σειρά του ObjectARX (AcGiVisualStyleProperties::Property)
@@ -140,7 +142,7 @@ def ftiaxe_layers(d: Any, stoixeia: Iterable[tuple[str, dict[str, Any]]]) -> Non
         if n:
             rgb, y.dxf.material_handle = n.most_common(1)[0][0]
             y.dxf.true_color = rgb
-        if onoma in KRYFA:
+        if onoma in PAGOMENA:
             y.freeze()
 
 
@@ -218,7 +220,7 @@ def ftiaxe_opsi(d: Any, a: Any, b: Any) -> None:
 def elegxos_oraton(ontotites: Iterable[tuple[str | None, str]], d: Any) -> None:
     """Κανένας χώρος ή άνοιγμα σε ορατό layer, και τίποτα άλλο σε παγωμένο. (κλάση IFC, layer) κάθε οντότητας."""
     orata = {y.dxf.name for y in d.layers if y.is_on() and not y.is_frozen()}
-    lathi = Counter((str(k), y) for k, y in ontotites if (k in KRYFA) == (y in orata))
+    lathi = Counter((str(k), y) for k, y in ontotites if (k in PAGOMENA) == (y in orata))
     if lathi:
         t = ", ".join(f"{k} στο «{y}» × {n}" for (k, y), n in sorted(lathi.items()))
         raise ValueError(f"χώροι και ανοίγματα πρέπει να είναι σε παγωμένο layer και μόνο αυτά: {t}")

@@ -59,6 +59,7 @@ class Montelo:
     sxima_ifc: str
     orofoi: list[Orofos]
     stoixeia: list[Stoixeio]
+    f: Any = None  # το ανοιγμένο IFC
     meri: dict[str, int] = field(default_factory=dict)  # μέρη άλλου στοιχείου ανά κλάση: δεν βγαίνουν χωριστά
     evrimata: dict[str, list[str]] = field(default_factory=lambda: defaultdict(list))
 
@@ -72,6 +73,10 @@ def _yliko(e: Any) -> tuple[str | None, float | None]:
         o = [x.Material.Name for x in m.MaterialLayers if x.Material]
         return " + ".join(o) or None, sum(float(x.LayerThickness) for x in m.MaterialLayers)
     return " + ".join(dict.fromkeys(str(x.Name) for x in uel.get_materials(e))) or None, None
+
+
+def onoma_ylikou(e: Any) -> str | None:
+    return _yliko(e)[0]
 
 
 def _xroma_styl(styl: Any) -> Emfanisi | None:
@@ -108,7 +113,7 @@ def xroma(e: Any) -> Emfanisi | None:
     return None
 
 
-def _emfanisi(e: Any, meri: list[Any], egkekrimena: Mapping[str, Emfanisi]) -> Emfanisi | None:
+def emfanisi(e: Any, meri: list[Any], egkekrimena: Mapping[str, Emfanisi]) -> Emfanisi | None:
     """Το εγκεκριμένο χρώμα του στοιχείου, αλλιώς το συχνότερο των μερών του, αλλιώς του IFC."""
 
     def egk(x: Any) -> Emfanisi:  # το αρχείο χρωμάτων δεν λέει διαφάνεια: μένει του IFC
@@ -131,7 +136,7 @@ def _layers(f: Any) -> dict[int, list[str]]:
     return r
 
 
-def _layer(e: Any, layers: dict[int, list[str]]) -> list[str]:
+def onomata_layer(e: Any, layers: dict[int, list[str]]) -> list[str]:
     """Τα ονόματα των layers του στοιχείου στο IFC, από την αναπαράσταση ή τα σχήματά της."""
     o: list[str] = []
     for r in e.Representation.Representations if getattr(e, "Representation", None) else ():
@@ -186,6 +191,7 @@ def diavase(
         str(f.schema_identifier),
         sorted((Orofos(str(s.Name), zo[s.id()]) for s in st_ifc), key=lambda o: (o.z, o.onoma)),
         [],
+        f,
     )
     ev, layers = mo.evrimata, _layers(f)
     lista = [
@@ -239,7 +245,7 @@ def diavase(
             ev["χωρίς πάχος"].append(ti)
         me_podia = e.is_a(ANOIGMA) or any(e.is_a(k) for k in KOUFOMATA)
         podia = z0 - zo[st.id()] if me_podia and st is not None else None
-        onomata = _layer(e, layers)
+        onomata = onomata_layer(e, layers)
         if len(onomata) > 1:
             ev["πολλά layers στο IFC, κρατήθηκε το πρώτο"].append(f"{ti}: {', '.join(onomata)}")
         typos = uel.get_type(e)
@@ -287,7 +293,7 @@ def diavase(
                 podia=podia,
                 idio=idio,
                 psets={k: v for k, v in psets.items() if any(fnmatchcase(k, m) for m in psets_dxf)},
-                emfanisi=None if kryfo else _emfanisi(e, meri[e.id()], egkekrimena or {}),
+                emfanisi=None if kryfo else emfanisi(e, meri[e.id()], egkekrimena or {}),
                 prismata=prs,
                 plegma=plegma,
             )

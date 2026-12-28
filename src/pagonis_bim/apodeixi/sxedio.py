@@ -20,6 +20,7 @@ from shapely.geometry import Polygon
 
 from ..dxf3d.eisodos import rolos
 from ..dxf3d.taftotita import KOMMATI, Antikeimeno, taftotites
+from ..dxf3d.theasi import arnisou_theasi
 from ..katopseis.ifc import sha256
 from ..symfiliosi.dxf import KATALIXI_PARALEIPSIS, _gemisma
 from ..symfiliosi.geometria import Plegma, apotyposa, enosi, tomi
@@ -118,6 +119,7 @@ def _sxima(a: Antikeimeno, r: str, k: float) -> Sxima | None:
 
 def diavase(arxeio: Path, roloi: Mapping[str, Sequence[str]], orofos: str | None) -> Sxedio:
     d = readfile(arxeio)
+    arnisou_theasi(d, arxeio.name)
     monada = int(d.header.get("$INSUNITS", 0))
     if not monada:
         raise ValueError(f"{arxeio.name}: δεν γράφει μονάδα σχεδίου")

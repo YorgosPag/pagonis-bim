@@ -18,6 +18,7 @@ from . import sxima
 from .emfanisi import KRYFA, OUDETERO, Emfanisi, Ylika, diavase_xromata, elegxos_oraton, ftiaxe_layers, ftiaxe_opsi
 from .montelo import PSETS, Montelo, Stoixeio, diavase
 from .taftotita import megethos
+from .theasi import DIAFANEIA_TZAMION, KATALIXI, ftiaxe_theasi
 from .xdata import APPID, APPID_PSET, grapse_xdata
 from .xdata import stoixeia as stoixeia_xdata
 
@@ -124,10 +125,11 @@ def exagage(
     nimata: int | None = None,
     psets: Sequence[str] = PSETS,
     xromata: Path | None = None,
+    diafaneia_tzamion: float = DIAFANEIA_TZAMION,
     force: bool = False,
 ) -> dict[str, Any]:
-    """Γράφει `<ifc>_3D.dxf` και `<ifc>_3D.json`. Επιστρέφει την αναφορά."""
-    exodoi = [fakelos / f"{ifc.stem}_3D{x}" for x in (".dxf", ".json")]
+    """Γράφει `<ifc>_3D.dxf` για επεξεργασία, το αρχείο θέασης και `<ifc>_3D.json`. Επιστρέφει την αναφορά."""
+    exodoi = [fakelos / f"{ifc.stem}{x}" for x in ("_3D.dxf", KATALIXI, "_3D.json")]
     if not force and (y := [p.name for p in exodoi if p.exists()]):
         raise ValueError(f"υπάρχουν ήδη: {', '.join(y)} (--force για αντικατάσταση)")
     sha = sha256(ifc)
@@ -136,6 +138,8 @@ def exagage(
     _elegxos_layers(mo)
     ev = mo.evrimata
     d = ftiaxe(mo, sha, mo.stoixeia, ev)
+    th, ev_theasis = ftiaxe_theasi(mo, sha, egk, nimata, diafaneia_tzamion)
+    ev |= ev_theasis
     morfes = Counter(
         ("πλέγμα", "περίγραμμα με ύψος", "block")[min(2, sum(len(sxima.kykloi(p)) for p in s.prismata))]
         for s in mo.stoixeia
@@ -159,9 +163,10 @@ def exagage(
     }
     fakelos.mkdir(parents=True, exist_ok=True)
     prosorina = [p.with_name(p.name + ".tmp") for p in exodoi]
-    d.saveas(prosorina[0])
-    anafora["dxf"] = {"arxeio": exodoi[0].name, "sha256": sha256(prosorina[0])}
-    prosorina[1].write_text(json.dumps(anafora, ensure_ascii=False, indent=1) + "\n", encoding="utf-8", newline="\n")
+    for k, x, t, p in zip(("dxf", "theasi"), (d, th), prosorina, exodoi, strict=False):
+        x.saveas(t)
+        anafora[k] = {"arxeio": p.name, "sha256": sha256(t), "ontotites": len(x.modelspace())}
+    prosorina[2].write_text(json.dumps(anafora, ensure_ascii=False, indent=1) + "\n", encoding="utf-8", newline="\n")
     for t, p in zip(prosorina, exodoi, strict=True):
         t.replace(p)
     return anafora

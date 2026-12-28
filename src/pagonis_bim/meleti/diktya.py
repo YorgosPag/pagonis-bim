@@ -7,6 +7,7 @@
 - ``IfcCovering`` ``CLADDING``: κουτιά στηλών και προτοίχια. Κλείνουν δάπεδο: κανένα είδος πάνω τους.
 - ``IfcTank``: θερμαντήρες νερού, από το όνομά τους. Άλλες δεξαμενές είναι άγνωστο είδος.
 - ``IfcPipeFitting`` / ``IfcDistributionChamberElement`` με λέξη συλλέκτη στο όνομα: η θέση των συλλεκτών.
+- ``IfcElectricDistributionBoard`` με λέξη πίνακα ή υποπίνακα στο όνομα: η θέση τους.
 - ``IfcOutlet``: από το όνομά τους βρίσκεται ποια συσκευή της κουζίνας εξυπηρετούν.
 
 Τίποτα δεν χάνεται σιωπηλά: κάθε στοιχείο πάει σε έναν χώρο ή γράφεται γιατί δεν πήγε (``katataxe``), και μοντέλο
@@ -34,7 +35,7 @@ from .prothema import lexeis
 
 KLASEIS_EIDON = ("IfcSanitaryTerminal", "IfcElectricAppliance", "IfcTank")
 
-KLASEIS_SYLLEKTON = ("IfcPipeFitting", "IfcDistributionChamberElement")
+KLASEIS_SYLLEKTON = ("IfcPipeFitting", "IfcDistributionChamberElement", "IfcElectricDistributionBoard")
 
 
 @dataclass(frozen=True)

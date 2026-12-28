@@ -1160,7 +1160,7 @@ def _syllektes_diktyon(
     par: Mapping[str, Any],
     dapeda: Mapping[str, float],
 ) -> list[dict[str, Any]]:
-    """Οι συλλέκτες των μοντέλων Η/Μ ως σύμβολα «box» στη θέση τους· γειτονικοί (κρύο, ζεστό) γίνονται ένα κουτί."""
+    """Συλλέκτες και υποπίνακες των μοντέλων Η/Μ, σύμβολα «box» στη θέση τους· γειτονικοί ίδιοι γίνονται ένα κουτί."""
     if m.diktya is None:
         return []
     kt, ap = katataxi_diktyon(m, par), []

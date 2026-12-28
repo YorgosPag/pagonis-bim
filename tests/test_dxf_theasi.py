@@ -7,6 +7,7 @@ from typing import Any
 
 import ifcopenshell
 import ifcopenshell.api.aggregate
+import ifcopenshell.api.geometry
 import numpy as np
 import pytest
 from ezdxf.filemanagement import new as neo_dxf
@@ -16,6 +17,7 @@ from pagonis_bim.cli import main
 from pagonis_bim.dxf3d import APPID, exagage, grapse_xdata, stoixeia
 from pagonis_bim.dxf3d import emfanisi as em
 from pagonis_bim.dxf3d.theasi import KATALIXI, arnisou_theasi, einai_theasi
+from pagonis_bim.plegma import plegmata
 from test_dxf3d import _anoigma, _ktirio_xromata, _vafi
 from test_symfiliosi import Mont
 
@@ -103,3 +105,64 @@ def test_kommati_theasis_mesa_se_allo_arxeio(
 
 def test_to_arxeio_epexergasias_pernaei(ktirio: tuple[Path, dict[str, str]], tmp_path: Path) -> None:
     arnisou_theasi(readfile(tmp_path / "x" / "D_3D.dxf"), "D_3D.dxf")
+
+
+def test_epanalamvanomeno_sxima_mia_fora(tmp_path: Path) -> None:
+    m = Mont([("00", 0.0)])
+    skala = [(0.1 * i, 0.0, 0.0, 0.1 * i + 0.05, 0.1, 0.1 * (i + 1)) for i in range(10)]  # 120 τρίγωνα
+    ola = [m.stoixeio("IfcDiscreteAccessory", f"Χ{i}", "00", skala) for i in range(3)]
+    for i, e in enumerate(ola):
+        w = np.eye(4)
+        c, s = np.cos(0.7 * i), np.sin(0.7 * i)
+        w[:3, :3] = [[c, -s, 0], [s, c, 0], [0, 0, 1]] if i < 2 else [[1, 0, 0], [0, 0, -1], [0, 1, 0]]
+        w[:3, 3] = 3 * i, 1, 0.5 * i
+        ifcopenshell.api.geometry.edit_object_placement(m.f, product=e, matrix=w)
+    ifc = m.grapse(tmp_path / "D.ifc")
+    exagage(ifc, tmp_path / "x", nimata=1)
+    d = readfile(_theasi(tmp_path))
+    o = {stoixeia(e)["GlobalId"]: e for e in d.modelspace()}
+    assert {e.dxftype() for e in o.values()} == {"INSERT"} and len({e.dxf.name for e in o.values()}) == 1
+    f = ifcopenshell.open(str(ifc))
+    for g in o:
+        e = f.by_guid(g)
+        v = plegmata(f, [e], nimata=1)[e.id()][0]
+        (q,) = o[g].virtual_entities()
+        k = np.array([tuple(p) for p in q.vertices])
+        apostasi = np.linalg.norm(k[:, None] - v[None], axis=2)
+        assert max(apostasi.min(0).max(), apostasi.min(1).max()) < 1e-4  # κάθε κορυφή στη θέση της
+        assert stoixeia(o[g])["Arxeio"] == "ΘΕΑΣΗ, δεν επιστρέφει"
+    # και το σχήμα μέσα στο block: μετά από EXPLODE μένει μόνο αυτό
+    (q,) = d.blocks[next(iter(o.values())).dxf.name]
+    assert stoixeia(q)["Arxeio"] == "ΘΕΑΣΗ, δεν επιστρέφει"
+
+
+def test_fyllarakia_pagomena_kai_tzamia_diafana(tmp_path: Path) -> None:
+    m = Mont([("00", 0.0)])
+    k = {
+        o: m.stoixeio(klasi, n, "00", [(i, 0, 0, i + 0.9, 0.02, 1)])
+        for i, (klasi, n, o) in enumerate(
+            [
+                ("IfcShadingDevice", "Φ", "ΦΥΛΛΑΡΑΚΙ"),
+                ("IfcShadingDevice", "Κ", "ΚΟΥΤΙ"),
+                ("IfcPlate", "ΤΖ", "ΥΑΛΟΠΙΝΑΚΑΣ"),
+                ("IfcPlate", "ΤΖ2", "ΥΑΛΟΠΙΝΑΚΑΣ "),
+            ]
+        )
+    }
+    for o, e in k.items():
+        e.ObjectType = o.strip()
+        _vafi(m, e, (0.2, 0.2, 0.2), 0.95 if e.Name == "ΤΖ2" else 0.0)
+    ifc = m.grapse(tmp_path / "D.ifc")
+    an = exagage(ifc, tmp_path / "x", nimata=1)
+    d = readfile(_theasi(tmp_path))
+    e = {stoixeia(x)["Name"]: x for x in d.modelspace()}
+    pagomena = {y.dxf.name for y in d.layers if y.is_frozen()}
+    assert e["Φ"].dxf.layer in pagomena and not {e[n].dxf.layer for n in ("Κ", "ΤΖ", "ΤΖ2")} & pagomena
+    assert e["ΤΖ"].transparency == pytest.approx(0.7, abs=0.01)
+    assert e["ΤΖ2"].transparency == pytest.approx(0.9, abs=0.01)  # του IFC, στο όριο του AutoCAD
+    assert e["Κ"].transparency == 0
+    (evrima,) = [v for x, v in an["evrimata"].items() if x.startswith("τζάμι αδιαφανές")]
+    assert len(evrima) == 1 and "«ΤΖ»" in evrima[0]
+    exagage(ifc, tmp_path / "x", nimata=1, diafaneia_tzamion=0, force=True)
+    e = {stoixeia(x)["Name"]: x for x in readfile(_theasi(tmp_path)).modelspace()}
+    assert e["ΤΖ"].transparency == 0

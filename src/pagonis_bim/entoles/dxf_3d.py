@@ -11,6 +11,7 @@ import ifcopenshell
 
 from ..dxf3d import exagage
 from ..dxf3d.montelo import PSETS, XORIS_LAYER
+from ..dxf3d.theasi import DIAFANEIA_TZAMION
 from .katopseis_dxf import _mesa_se_git
 
 ONOMA = "dxf-3d"
@@ -26,6 +27,13 @@ def parser(sub: Any) -> argparse.ArgumentParser:
         "--psets", nargs="+", default=list(PSETS), metavar="ΜΟΤΙΒΟ", help="Pset που γράφονται στο DXF (* = όλα)"
     )
     p.add_argument("--xromata", metavar="JSON", help="εγκεκριμένα χρώματα όψεων ανά GlobalId (xromata_opseon/1)")
+    p.add_argument(
+        "--diafaneia-tzamion",
+        type=float,
+        default=DIAFANEIA_TZAMION,
+        metavar="0..1",
+        help="στη θέαση, για τζάμια που στο IFC είναι αδιαφανή (προεπιλογή %(default)s, χωρίς πηγή)",
+    )
     p.add_argument("--force", action="store_true", help="αντικατάσταση υπαρχόντων αρχείων εξόδου")
     return p
 
@@ -38,14 +46,20 @@ def trexe(a: argparse.Namespace) -> int:
         if "public" in {x.casefold() for x in fakelos.resolve().parts} or _mesa_se_git(fakelos):
             raise ValueError("η έξοδος δεν γράφεται σε φάκελο «public» ή μέσα σε repository git")
         an = exagage(
-            ifc, fakelos, nimata=a.nimata, psets=a.psets, xromata=Path(a.xromata) if a.xromata else None, force=a.force
+            ifc,
+            fakelos,
+            nimata=a.nimata,
+            psets=a.psets,
+            xromata=Path(a.xromata) if a.xromata else None,
+            diafaneia_tzamion=a.diafaneia_tzamion,
+            force=a.force,
         )
     except (OSError, ValueError, RuntimeError, ifcopenshell.Error) as e:
         print(f"✗ {ONOMA}: {e}", file=sys.stderr)
         return 2
     print(f"{an['ontotites']} στοιχεία → {fakelos / an['dxf']['arxeio']}")
     print("  " + " · ".join(f"{k} {v}" for k, v in an["morfes"].items()))
-    print(f"  μόνο για θέαση, {an['theasi']['ontotites']} πλέγματα → {fakelos / an['theasi']['arxeio']}")
+    print(f"  μόνο για θέαση, {an['theasi']['ontotites']} στοιχεία → {fakelos / an['theasi']['arxeio']}")
     print(f"  χώροι και ανοίγματα σε παγωμένα layers: {an['krymmena']}")
     if n := an["layers"]["pigi"].get(XORIS_LAYER, 0):
         print(f"  ⚠ χωρίς layer στο IFC, πήραν το όνομα της κλάσης τους: {n}")

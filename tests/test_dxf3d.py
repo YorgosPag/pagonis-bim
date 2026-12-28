@@ -333,3 +333,44 @@ def test_egkekrimena_xromata(tmp_path: Path, capsys: pytest.CaptureFixture[str])
     j = o[g["ΤΖ"]]
     assert j.dxf.true_color == 0xAABBCC and j.transparency == pytest.approx(0.6, abs=0.01)  # διαφάνεια του IFC
     assert o[g["Τ"]].dxf.true_color == 0xFF0000  # όπου δεν ορίζεται, του IFC
+
+
+def _tags(p: Path, typos: str) -> list[list[tuple[int, str]]]:
+    """Οι ωμές ετικέτες κάθε αντικειμένου: το ezdxf ξαναδιαβάζει χωρίς παράπονο και ό,τι δεν δέχεται το AutoCAD."""
+    g = p.read_text(encoding="utf-8").splitlines()
+    r: list[list[tuple[int, str]]] = []
+    for k, v in zip(g[::2], g[1::2], strict=True):
+        if int(k) == 0:
+            r.append([])
+        r[-1].append((int(k), v.strip()))
+    return [x for x in r if x[0][1] == typos]
+
+
+def test_yliko_mono_me_kodikous_pou_anoigoun_sto_autocad(tmp_path: Path) -> None:
+    ifc, _ = _ktirio_xromata(tmp_path / "D.ifc")
+    exagage(ifc, tmp_path / "x", nimata=1)
+    ylika = _tags(tmp_path / "x" / "D_3D.dxf", "MATERIAL")
+    assert len(ylika) >= 5  # τρία του DXF και τα δικά μας
+    for y in ylika:
+        kodikoi = [k for k, _ in y]
+        assert 290 not in kodikoi  # AutoCAD 2021: «Unexpected DXF group code: 290 -- drawing discarded»
+        assert kodikoi[kodikoi.index(44) + 1] == 76  # μέθοδος χρώματος λάμψης, όχι 73
+    dika = [dict(y) for y in ylika if any(k == 468 for k, _ in y)]
+    assert dika and all(y[76] == "1" and float(y[45]) == 0 for y in dika)
+    # και μετά από άνοιγμα και αποθήκευση με το ezdxf
+    d = readfile(tmp_path / "x" / "D_3D.dxf")
+    d.saveas(tmp_path / "ksana.dxf")
+    assert [[k for k, _ in y] for y in _tags(tmp_path / "ksana.dxf", "MATERIAL")] == [[k for k, _ in y] for y in ylika]
+
+
+def test_styl_xoris_akmes(tmp_path: Path) -> None:
+    ifc, _ = _ktirio_xromata(tmp_path / "D.ifc")
+    exagage(ifc, tmp_path / "x", nimata=1)
+    d = readfile(tmp_path / "x" / "D_3D.dxf")
+    styl = {e.dxf.description: em.times_styl(e) for e in d.objects.query("VISUALSTYLE")}
+    for n in (em.STYL, "Shaded", "Realistic"):
+        assert styl[n][8] == 0, n  # χωρίς ακμές
+        assert styl[n][2] == em.ANA_OPSI, n  # επίπεδη σκίαση
+    assert styl[em.STYL][9] == 0  # ούτε κρυφές
+    assert styl[em.STYL][26] == 1  # χωρίς υλικά στο άνοιγμα, το τζάμι μένει διάφανο
+    assert styl["Realistic"][26] & 4  # το Realistic δείχνει υλικά

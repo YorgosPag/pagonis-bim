@@ -5,6 +5,9 @@
   γωνίες, και ο ίσιος τοίχος μοιάζει κύλινδρος. Το δικό μας στυλ σκιάζει ανά όψη (VSLIGHTINGQUALITY 0).
 - Οι ιδιότητες του στυλ είναι μετά το 291, με σταθερή σειρά. Δεύτερη είναι η ποιότητα φωτισμού, με τις τιμές του
   ObjectARX `VSFaceLightingQuality`: 0 κανένας, 1 ανά όψη, 2 ανά γωνία, 3 ανά pixel.
+- Τα πρότυπα στυλ του ezdxf δεν είναι ίδια με του AutoCAD: έχουν ανοιχτές ακμές, και το σχέδιο γεμίζει λευκές γραμμές.
+- Στο MATERIAL ο κωδικός 290 (`two_sided_material`) δεν γίνεται δεκτός από το AutoCAD 2021 και το σχέδιο δεν ανοίγει:
+  δεν γράφεται. Το ezdxf 1.4.5 γράφει και το `specular_color_method` ως 73, που είναι η προβολή της εικόνας· εδώ 76.
 - Το υλικό «Global» του ezdxf επιβάλλει λευκό. Με μέθοδο 0 κρατά το χρώμα του αντικειμένου."""
 
 from __future__ import annotations
@@ -19,14 +22,27 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
+from ezdxf.entities.material import acdb_material, acdb_material_group_codes
+from ezdxf.lldxf.attributes import group_code_mapping
 from ezdxf.lldxf.tags import Tags
 from ezdxf.lldxf.types import dxftag
 from ezdxf.tools.standards import VISUAL_STYLES_R2013, setup_visual_styles_r2013
 
 KRYFA = ("IfcSpace", "IfcOpeningElement")  # κουτιά που γεμίζουν δωμάτια και τρύπες: δικό τους layer, παγωμένο
+FYLLARAKIA = "ΡΟΛΑ_ΦΥΛΛΑΡΑΚΙΑ"  # μόνο στο αρχείο θέασης: κατεβασμένα κρύβουν το κούφωμα
+PAGOMENA = (*KRYFA, FYLLARAKIA)
 STYL = "PAGONIS_SKIASI"
 ANA_OPSI = 1
-_THESI_POIOTITAS = 1  # η δεύτερη ιδιότητα του στυλ
+# Αριθμοί ιδιοτήτων του στυλ, με τη σειρά του ObjectARX (AcGiVisualStyleProperties::Property)
+_POIOTITA, _XROMA_OPSIS, _TROPOPOIITES, _AKMES, _STYL_AKMON, _XROMA_AKMIS, _EMFANISI = 2, 3, 4, 8, 9, 16, 26
+# Όπου το πρότυπο του ezdxf διαφέρει από ό,τι γράφει το AutoCAD 2021 και φαίνεται στην οθόνη
+TIMES_AUTOCAD: dict[str, dict[int, int]] = {
+    "Shaded": {_XROMA_OPSIS: 1, _AKMES: 0, _XROMA_AKMIS: 257, _EMFANISI: 5},
+    "Realistic": {_AKMES: 0, _STYL_AKMON: 0, _XROMA_AKMIS: 257, _EMFANISI: 13},
+    "Conceptual": {1: 3, _TROPOPOIITES: 0, _AKMES: 2, _STYL_AKMON: 2},
+}
+# Χωρίς ακμές, ούτε κρυφές, και χωρίς υλικά: με υλικά το διαφανές τζάμι βγήκε αδιαφανές (δοκιμή AutoCAD 29/12/2026)
+DIKES_MAS = {_XROMA_OPSIS: 0, _STYL_AKMON: 0, _EMFANISI: 1}
 STYL_PROSARMOSMENO = 10  # AcGiVisualStyle::kCustom
 MEGISTI_DIAFANEIA = 0.9  # τόσο δέχεται η ιδιότητα Transparency του AutoCAD (CETRANSPARENCY 0 ως 90)
 OUDETERO = 0xB4B4B4  # στοιχείο χωρίς χρώμα πουθενά· επιλογή μας, γράφεται στα ευρήματα
@@ -55,6 +71,18 @@ def _acm(rgb: int) -> int:
     """AcCmEntityColor: 0xC2 μπροστά σημαίνει «χρώμα RGB»."""
     v = 0xC2000000 | rgb
     return v - (1 << 32)
+
+
+def _diorthose_kodiko_lampsis() -> None:
+    """Σωστός κωδικός 76 στο ezdxf, και στο γράψιμο και στο διάβασμα. Χωρίς αποτέλεσμα αν το διορθώσει το ezdxf."""
+    a = acdb_material.attribs["specular_color_method"]
+    if a.code != 76:
+        a.code = 76
+        acdb_material_group_codes.clear()
+        acdb_material_group_codes.update(group_code_mapping(acdb_material))
+
+
+_diorthose_kodiko_lampsis()
 
 
 class Ylika:
@@ -87,7 +115,6 @@ class Ylika:
                 "specular_gloss_factor": 0.0,
                 "opacity": 1.0 - min(e.diafaneia, MEGISTI_DIAFANEIA),
                 "reflectivity": 0.0,
-                "two_sided_material": 1,
             }.items():
                 m.dxf.set(a, v)
             self.ola[k] = str(m.dxf.handle)
@@ -115,43 +142,56 @@ def ftiaxe_layers(d: Any, stoixeia: Iterable[tuple[str, dict[str, Any]]]) -> Non
         if n:
             rgb, y.dxf.material_handle = n.most_common(1)[0][0]
             y.dxf.true_color = rgb
-        if onoma in KRYFA:
+        if onoma in PAGOMENA:
             y.freeze()
 
 
 def ftiaxe_styl(d: Any) -> str:
-    """Το `Shaded` του AutoCAD με φωτισμό ανά όψη. Επιστρέφει το handle του."""
+    """Το δικό μας στυλ, με βάση το `Shaded`. Επιστρέφει το handle του.
+
+    Διορθώνει και όσα έχει ήδη το σχέδιο: ο χρήστης θα πατήσει `Shaded` ή `Realistic`, και δεν πρέπει να δει ακμές ή
+    στρογγυλεμένους τοίχους."""
     dic = d.rootdict.get_required_dict("ACAD_VISUALSTYLE")
     if "Shaded" not in dic:
         setup_visual_styles_r2013(d)
+    for onoma, times in TIMES_AUTOCAD.items():
+        dic[onoma].acad_xdata = _me_times(dic[onoma].acad_xdata, times | {_POIOTITA: ANA_OPSI})
     v = VISUAL_STYLES_R2013["Shaded"]
     e = d.objects.add_dxf_object_with_reactor(
         "VISUALSTYLE",
         {k: x for k, x in v.items() if k != "xdata"}
         | {"description": STYL, "style_type": STYL_PROSARMOSMENO, "owner": dic.dxf.handle},
     )
-    e.acad_xdata = _me_poiotita(v["xdata"], ANA_OPSI)
+    e.acad_xdata = _me_times(v["xdata"], TIMES_AUTOCAD["Shaded"] | {_POIOTITA: ANA_OPSI} | DIKES_MAS)
     dic[STYL] = e
     return str(e.dxf.handle)
 
 
-def _timi_poiotitas(t: Any) -> int:
-    """Θέση της ποιότητας φωτισμού: 70 = πλήθος, μετά ομάδες «τιμή, 176»."""
+def _theseis(t: Any) -> dict[int, int]:
+    """Αριθμός ιδιότητας → θέση της τιμής της. Μορφή: 70 = πλήθος, μετά ομάδες «τιμή, 176»."""
     if not t or t[0].code != 70:
         raise ValueError("άγνωστη μορφή VISUALSTYLE")
-    n = 0
-    for i, x in enumerate(t):
+    r: dict[int, int] = {}
+    n = 1
+    for i, x in enumerate(t[1:], 1):
         if x.code == 176:
             n += 1
-        elif i and n == _THESI_POIOTITAS and x.code == 90:
-            return i
-    raise ValueError("άγνωστη μορφή VISUALSTYLE")
+        else:
+            r.setdefault(n, i)
+    return r
 
 
-def _me_poiotita(xdata: Any, poiotita: int) -> Tags:
+def _me_times(xdata: Any, times: dict[int, int]) -> Tags:
     t = Tags(xdata)
-    t[_timi_poiotitas(t)] = dxftag(90, poiotita)
+    p = _theseis(t)
+    for n, timi in times.items():
+        t[p[n]] = dxftag(t[p[n]].code, timi)
     return t
+
+
+def times_styl(e: Any) -> dict[int, Any]:
+    """Αριθμός ιδιότητας → τιμή, για κάθε ιδιότητα του στυλ."""
+    return {n: e.acad_xdata[i].value for n, i in _theseis(e.acad_xdata).items()}
 
 
 def poiotita_fotismou(d: Any) -> int | None:
@@ -159,7 +199,7 @@ def poiotita_fotismou(d: Any) -> int | None:
     s = d.entitydb.get(d.viewports.get("*Active")[0].dxf.get("visual_style_handle"))
     if s is None or s.dxf.get("style_type") == 4 or not s.acad_xdata:
         return None
-    return int(s.acad_xdata[_timi_poiotitas(s.acad_xdata)].value)
+    return int(times_styl(s)[_POIOTITA])
 
 
 def ftiaxe_opsi(d: Any, a: Any, b: Any) -> None:
@@ -180,7 +220,7 @@ def ftiaxe_opsi(d: Any, a: Any, b: Any) -> None:
 def elegxos_oraton(ontotites: Iterable[tuple[str | None, str]], d: Any) -> None:
     """Κανένας χώρος ή άνοιγμα σε ορατό layer, και τίποτα άλλο σε παγωμένο. (κλάση IFC, layer) κάθε οντότητας."""
     orata = {y.dxf.name for y in d.layers if y.is_on() and not y.is_frozen()}
-    lathi = Counter((str(k), y) for k, y in ontotites if (k in KRYFA) == (y in orata))
+    lathi = Counter((str(k), y) for k, y in ontotites if (k in PAGOMENA) == (y in orata))
     if lathi:
         t = ", ".join(f"{k} στο «{y}» × {n}" for (k, y), n in sorted(lathi.items()))
         raise ValueError(f"χώροι και ανοίγματα πρέπει να είναι σε παγωμένο layer και μόνο αυτά: {t}")

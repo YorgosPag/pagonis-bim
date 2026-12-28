@@ -114,6 +114,16 @@ def _einai_meros(e: Any) -> bool:
     return g is not None and g.is_a("IfcElement")
 
 
+def _meri(e: Any) -> list[Any]:
+    """Τα μέρη ενός στοιχείου, σε κάθε βάθος. Όχι `get_decomposition`: εκείνο δίνει και τα ανοίγματα των μερών
+    (`IfcOpeningElement`) με τα κουφώματά τους, και ένας τοίχος με μέρη έβγαινε γεμάτος μέσα στις πόρτες του."""
+    r: list[Any] = []
+    for x in uel.get_parts(e):
+        if x.is_a("IfcElement") and not any(x.is_a(k) for k in XORIS_SXEDIO):
+            r += [x, *_meri(x)]
+    return r
+
+
 def diavase(
     arxeio: Path,
     nimata: int | None = None,
@@ -141,8 +151,7 @@ def diavase(
     ]
     meri: dict[int, list[Any]] = {}
     for e in koryfaia:
-        apogonoi: Any = uel.get_decomposition(e)
-        meri[e.id()] = [x for x in apogonoi if x.is_a("IfcElement")]
+        meri[e.id()] = _meri(e)
     xoroi_e: list[Any] = xoroi_akiniton(f)  # χωρίς τα δωμάτια (ΔΩΜ-02): μόνο οι χώροι των ακινήτων
     oles = {e.id(): e for e in koryfaia + xoroi_e}
     oles.update({x.id(): x for lista in meri.values() for x in lista})

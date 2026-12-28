@@ -4,9 +4,9 @@
   "title": "Σύγκριση δύο εκδόσεων IFC κατά GlobalId (ΕΚΔ-01)",
   "type": "object",
   "additionalProperties": false,
-  "required": ["ekdosi_sxhmatos", "prosarmogeas", "pigi_palio", "pigi_neo", "synopsi", "ana_orofo_klasi", "stoixeia", "anafores"],
+  "required": ["ekdosi_sxhmatos", "prosarmogeas", "pigi_palio", "pigi_neo", "synopsi", "orofoi", "ana_orofo_klasi", "stoixeia", "anafores"],
   "properties": {
-    "ekdosi_sxhmatos": {"const": 1},
+    "ekdosi_sxhmatos": {"const": 2},
     "prosarmogeas": {"type": "string"},
     "pigi_palio": {"$ref": "#/$defs/pigi"},
     "pigi_neo": {"$ref": "#/$defs/pigi"},
@@ -21,6 +21,7 @@
         "adiallaktes": {"type": "integer", "minimum": 0}
       }
     },
+    "orofoi": {"type": "array", "items": {"type": "string"}},
     "ana_orofo_klasi": {
       "type": "array",
       "items": {
@@ -41,14 +42,29 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["global_id", "katastasi", "klasi", "onoma", "orofos", "eidi_allagis", "prin", "meta"],
+        "required": [
+          "global_id", "katastasi", "klasi", "onoma", "orofos", "goneas", "goneas_onoma", "eidi_allagis", "allages",
+          "idio_perigramma", "prin", "meta"
+        ],
         "properties": {
           "global_id": {"type": "string"},
           "katastasi": {"enum": ["neo", "diagrafike", "allaxe"]},
           "klasi": {"type": "string"},
           "onoma": {"type": ["string", "null"]},
           "orofos": {"type": ["string", "null"]},
-          "eidi_allagis": {"type": "array", "items": {"enum": ["geometria", "idiotites", "topothetisi", "ylika"]}},
+          "eidi_allagis": {"type": "array", "items": {"$ref": "#/$defs/eidos"}},
+          "goneas": {"type": ["string", "null"]},
+          "goneas_onoma": {"type": ["string", "null"]},
+          "allages": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["eidos", "pedio", "prin", "meta"],
+              "properties": {"eidos": {"$ref": "#/$defs/eidos"}, "pedio": {"type": "string"}, "prin": true, "meta": true}
+            }
+          },
+          "idio_perigramma": {"type": ["boolean", "null"]},
           "prin": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/apotypoma"}]},
           "meta": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/apotypoma"}]}
         }
@@ -57,6 +73,7 @@
     "anafores": {"type": "array", "items": {"type": "string"}}
   },
   "$defs": {
+    "eidos": {"enum": ["geometria", "idiotites", "topothetisi", "ylika", "klasi", "layer", "orofos"]},
     "sha": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
     "apotypoma": {
       "type": "object",

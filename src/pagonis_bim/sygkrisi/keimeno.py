@@ -68,6 +68,13 @@ def perigrafi(s: dict[str, Any]) -> str:
     return " · ".join(r)
 
 
+OPES = {
+    "den_kopike": "η οπή δεν κόπηκε στο σχήμα, στη θέση που γράφει",
+    "xoris_thesi": "η οπή δεν επιβεβαιώθηκε, η ιδιότητα δεν γράφει θέση",
+    "den_epivevaiothike": "η οπή δεν επιβεβαιώθηκε στη θέση που γράφει",
+}
+
+
 def _onoma(s: dict[str, Any]) -> str:
     return f"«{s['onoma']}»" if s["onoma"] else str(s["global_id"])
 
@@ -104,6 +111,12 @@ def _orofos(stoixeia: list[dict[str, Any]]) -> list[str]:
             plithos = f" ({len(onomata)})" if len(onomata) > 1 else ""
             r.append(f"    {klasi} {', '.join(sorted(onomata))}{plithos}{': ' + t if t else ''}")
     orfana = {g: m for g, m in meri.items() if g not in ids or ids[g]["goneas"]}
+    r += [
+        f"  ΠΡΟΣΟΧΗ {s['klasi']} {_onoma(s)}: «{o['pedio'].rpartition('.')[2]}», {OPES[o['katastasi']]}"
+        for s in stoixeia
+        for o in s["opes"]
+        if o["katastasi"] in OPES
+    ]
     if orfana:
         r.append(f"  Άλλαξαν μόνο μέρη τους ({len(orfana)})")
         omades2: dict[str, list[str]] = defaultdict(list)

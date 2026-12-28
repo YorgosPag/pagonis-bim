@@ -59,6 +59,7 @@ def _ktirio_a(p: Path) -> Path:
     _pset(m, t, "DOK_Σημειώσεις", Κείμενο=MAKRY, Στρώσεις=3)
     a = _anoigma(m, t, "ΑΝ-01", "01", (2, 0, 3.9, 3.2, 0.25, 5.2))
     k = m.stoixeio("IfcWindow", "Π-01", "01", [(2, 0.05, 3.9, 3.2, 0.13, 5.2)])
+    k.OverallWidth, k.OverallHeight = 1.2, 1.5  # το ονομαστικό ύψος μετρά και το κουτί του ρολού
     m.f.create_entity(
         "IfcRelFillsElement",
         GlobalId=ifcopenshell.guid.new(),
@@ -144,6 +145,7 @@ def test_toixos_anoigma_koufoma(tmp_path: Path) -> None:
         assert (e.dxf.elevation, e.dxf.thickness) == pytest.approx((3.9, 1.3))
     assert stoixeia(a)["HostGlobalId"] == s["GlobalId"]
     assert stoixeia(k)["HostGlobalId"] == stoixeia(a)["GlobalId"]
+    assert (stoixeia(k)["OverallWidth"], stoixeia(k)["OverallHeight"]) == (1.2, 1.5)
     assert stoixeia(k)["Thickness"] == pytest.approx(0.08, abs=1e-3)
 
 

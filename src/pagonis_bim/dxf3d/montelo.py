@@ -136,6 +136,10 @@ def _psets(e: Any) -> dict[str, dict[str, Any]]:
     return {k: {a: b for a, b in v.items() if a != "id"} for k, v in uel.get_psets(e).items()}
 
 
+def _metra(v: Any, klimaka: float) -> float | None:
+    return round(float(v) * klimaka, 6) if v is not None else None
+
+
 def _paxos(psets: dict[str, dict[str, Any]], stroseis: float | None, klimaka: float) -> float | None:
     if stroseis:
         return stroseis * klimaka
@@ -226,6 +230,7 @@ def diavase(arxeio: Path, nimata: int | None = None, psets_dxf: Sequence[str] = 
             "PredefinedType": uel.get_predefined_type(e),
             "Tag": getattr(e, "Tag", None),
             "OperationType": getattr(e, "OperationType", None),
+            **{k: _metra(getattr(e, k, None), klimaka) for k in ("OverallWidth", "OverallHeight")},
             "LongName": getattr(e, "LongName", None),
             "Type": typos.Name if typos is not None else None,
             "Material": yliko,

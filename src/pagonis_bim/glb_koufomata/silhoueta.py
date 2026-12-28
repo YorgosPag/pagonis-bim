@@ -188,6 +188,25 @@ def _meros(uv: Simeia, h: Simeia) -> Any:
     return np.concatenate([olokliro, meri[shapely.get_type_id(meri) == 3]])
 
 
+def _proodeutika(uv: Simeia, ypsi: list[Simeia], p: Parametroi) -> list[Any]:
+    """Η προβολή του υλικού σε κάθε επίπεδο της σειράς, όπου κάθε επόμενο περιέχει ό,τι και το προηγούμενο.
+
+    Τρίγωνο που μπήκε ολόκληρο δεν ξαναενώνεται: η ένωση όλων από την αρχή σε κάθε επίπεδο ήταν ο μισός χρόνος.
+    """
+    vasi: Any = shapely.Polygon()
+    mesa = np.zeros(len(uv), dtype=bool)
+    ap = []
+    for h in ypsi:
+        ola = (h >= 0).all(1)
+        nea = ola & ~mesa
+        mesa |= ola
+        if nea.any():
+            vasi = shapely.union_all(np.append(shapely.polygons(uv[nea]), vasi), grid_size=p.akriveia_m)
+        komena = _meros(uv[~ola], h[~ola])
+        ap.append(shapely.union_all(np.append(komena, vasi), grid_size=p.akriveia_m) if len(komena) else vasi)
+    return ap
+
+
 def _polygona(g: Any) -> Any:
     """Μόνο τα πολύγωνα: μια τομή αφήνει και γραμμές ή σημεία εκεί που δύο όψεις ακουμπούν."""
     return shapely.MultiPolygon([m for m in shapely.get_parts(g) if m.geom_type == "Polygon" and not m.is_empty])
@@ -199,10 +218,11 @@ def _stroseis(uv_ola: Simeia, emvado: Simeia, z_ola: Simeia, p: Parametroi) -> l
     uv, z, emvado = uv_ola[fardia], z_ola[fardia], emvado[fardia]
     stathmes = _stathmes(z, emvado, p.apoklisi_m / 4)
     omades: list[tuple[float, float, Any]] = []
-    for kato, ano in pairwise(stathmes):
-        mesi = (kato + ano) / 2
-        pano = shapely.union_all(_meros(uv, z - mesi), grid_size=p.akriveia_m)
-        apo_kato = shapely.union_all(_meros(uv, mesi - z), grid_size=p.akriveia_m)
+    diastimata = list(pairwise(stathmes))
+    mesa = [(kato + ano) / 2 for kato, ano in diastimata]
+    ola_kato = _proodeutika(uv, [m - z for m in mesa], p)
+    ola_pano = _proodeutika(uv, [z - m for m in reversed(mesa)], p)[::-1]
+    for (kato, ano), pano, apo_kato in zip(diastimata, ola_pano, ola_kato, strict=True):
         g = _polygona(shapely.intersection(pano, apo_kato, grid_size=p.akriveia_m))
         if omades:
             k0, _, g0 = omades[-1]

@@ -391,7 +391,9 @@ class _Ktistis:
     def _yliko(self, i: int, m: dict[str, Any], stoixeia: list[dict[str, Any]]) -> None:
         xo = self._xoros(m)
         orato, kommeno = self._orato_gemisma(i, xo, self._sxima([xo.ola(r) for r in m["R"]]))
-        fill = None if m["fill"] == "none" or einai_lefko(m["fill"]) else m["fill"]
+        # το χρώμα που ζωγράφισε το φύλλο· η εγγραφή υλικού κρατά μόνο το προκαθορισμένο του πίνακα
+        xroma = next((q["fill"] for q in stoixeia if q["e"] == "poly" and q["fill"] != "none"), m["fill"])
+        fill = None if xroma == "none" or einai_lefko(xroma) else xroma
         D: list[tuple[Polygon, list[Any]]] = []
         for q in orato if fill or m["diagrammiseis"] else ():
             H = [self._hatch(xo, q, m["l"], fill)] if fill else []

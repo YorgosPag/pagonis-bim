@@ -398,6 +398,26 @@ def test_gemisma_me_trypa(tmp_path: Path, p: int | None) -> None:
     assert elegxos(j, d, d) == []
 
 
+@pytest.mark.parametrize(
+    ("thesi", "simasia", "layer", "xroma", "rgb"),
+    [
+        (7, 2, "A-DETL-FNSH", "#eef2f8", (238, 242, 248)),  # λευκό υλικό, ζωγραφισμένο γαλάζιο
+        (6, 1, "A-DETL-INSU", "#f7e39a", (247, 227, 154)),  # κίτρινο υλικό, ζωγραφισμένο πιο ανοιχτό
+        (6, 1, "A-DETL-INSU", "#fff", None),  # χρωματιστό υλικό, ζωγραφισμένο λευκό: κανένα γέμισμα
+    ],
+)
+def test_yliko_me_to_xroma_tou_fyllou(
+    tmp_path: Path, thesi: int, simasia: int, layer: str, xroma: str, rgb: tuple[int, int, int] | None
+) -> None:
+    """Η εγγραφή υλικού κρατά το χρώμα του πίνακα· στο DXF μπαίνει αυτό που ζωγράφισε το φύλλο."""
+    j = fyllo()
+    assert j["stoixeia"][thesi]["s"] == simasia and j["simasies"][simasia]["fill"] != xroma
+    j["stoixeia"][thesi]["fill"] = xroma
+    j, d = _dxf(tmp_path, j)
+    assert [h.rgb for h in d.modelspace().query(f"HATCH[layer=='{layer}']")] == ([rgb] if rgb else [])
+    assert elegxos(j, d, d) == []
+
+
 def test_elegxos_piani_symages_gemisma(tmp_path: Path) -> None:
     """Και όταν το DXF που δόθηκε έχει το ίδιο λάθος: η σύγκριση είναι με το ημερολόγιο."""
     q = _poly("A-DETL-METL", [_orthogonio(100, 100, 40, 40), _orthogonio(110, 110, 20, 20)], fill="#8a9097")

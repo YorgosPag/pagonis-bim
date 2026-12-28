@@ -125,6 +125,20 @@ def test_kopi_pagkou(kouti: Polygon, vathmos: str) -> None:
     assert ("κοπή πάγκου 20×20 εκ." in evr[0].t) is (vathmos == PROSOXI)
 
 
+@pytest.mark.parametrize(("keno", "kopi"), [(0.6, "21×20"), (4.0, "24×20"), (8.0, "")])
+def test_kopi_pagkou_kouti_ligo_makria_apo_ton_toixo(keno: float, kopi: str) -> None:
+    """Λεπτή λωρίδα πίσω από το κουτί δεν είναι πάγκος· φαρδιά λωρίδα αφήνει τρύπα, άρα σύγκρουση."""
+    from pagonis_bim.meleti.elegxoi import elegxe
+
+    epipla = [
+        {"n": n, "xwros": "ΚΟΥΖΙΝΑ", "p": [list(c) for c in g.exterior.coords[:-1]], "y0": 0, "y1": 90}
+        for n, g in (("ΚΟΥΖ_ΠΑΓΚΟΣ", box(0, 0, 80, 60)), ("ΚΟΥΤΙ_ΣΤΗΛΗΣ", box(30, keno, 50, keno + 20)))
+    ]
+    room = {"id": "K", "name": "ΚΟΥΖΙΝΑ", "p": [[0, 0], [400, 0], [400, 300], [0, 300]]}
+    (e,) = [e for e in elegxe({"epipla": epipla, "rooms": [room]}, kn.diavase()).evrimata if len(e.refs) == 2]
+    assert (e.k, f"κοπή πάγκου {kopi} εκ." in e.t) == ((PROSOXI, True) if kopi else (SYGKROUSI, False))
+
+
 # ------------------------------------------------------------------ εξώστης
 
 

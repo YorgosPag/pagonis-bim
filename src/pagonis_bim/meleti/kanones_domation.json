@@ -14,10 +14,10 @@
     "platos_fyllou_ntoulapas_cm": {"timi": 50.0, "pigi": "epipla_sxhmatika.py 5b (φύλλα ανοιγόμενης ντουλάπας ανά ~50)"},
     "anoxi_epafis_toixou_cm": {"timi": 1.0, "pigi": "χωρίς πηγή: πλευρά επίπλου ως 1 εκ. από το περίγραμμα του χώρου θεωρείται ότι ακουμπά στον τοίχο (ράγα χωρίς ζώνη, #458)"},
     "enthetoi_typoi_ifc": {"timi": ["WASHHANDBASIN", "SINK"], "pigi": "IFC 4.3 IfcSanitaryTerminalTypeEnum: νιπτήρας / νεροχύτης χωνεύεται στο έπιπλο ή στον πάγκο του, δεν είναι σύγκρουση"},
-    "anoxi_dilomenis_thesis_cm": {"timi": 2.0, "pigi": "χωρίς πηγή: ως εδώ η δηλωμένη θέση και το είδος του μοντέλου είναι το ίδιο πράγμα (ADR-0018)"},
-    "eleythero_mprosta_se_lekani_cm": {"timi": 60.0, "pigi": "VDI 6000, από δευτερογενή πηγή· κάτω από αυτό προσοχή (ADR-0018)"},
-    "sygkrousi_mprosta_se_lekani_cm": {"timi": 54.0, "pigi": "απόφαση γραφείου 27/12/2026: κάτω από αυτό σύγκρουση, 54–60 προσοχή (ADR-0018)"},
-    "onomata_estias": {"timi": ["ΕΣΤΙ", "ΑΠΟΡΡΟΦΗΤΗΡ"], "pigi": "τα ονόματα εστίας και απορροφητήρα των τύπων κουζίνας (ADR-0018)· όχι μπροστά σε παράθυρο: NKBA, από δευτερογενή πηγή"},
+    "anoxi_dilomenis_thesis_cm": {"timi": 2.0, "pigi": "χωρίς πηγή: ως εδώ η δηλωμένη θέση και το είδος του μοντέλου είναι το ίδιο πράγμα (ADR-0021)"},
+    "eleythero_mprosta_se_lekani_cm": {"timi": 60.0, "pigi": "VDI 6000, από δευτερογενή πηγή· κάτω από αυτό προσοχή (ADR-0021)"},
+    "sygkrousi_mprosta_se_lekani_cm": {"timi": 54.0, "pigi": "απόφαση γραφείου 27/12/2026: κάτω από αυτό σύγκρουση, 54–60 προσοχή (ADR-0021)"},
+    "onomata_estias": {"timi": ["ΕΣΤΙ", "ΑΠΟΡΡΟΦΗΤΗΡ"], "pigi": "τα ονόματα εστίας και απορροφητήρα των τύπων κουζίνας (ADR-0021)· όχι μπροστά σε παράθυρο: NKBA, από δευτερογενή πηγή"},
     "epipla_me_ragoua": {"timi": ["ΝΤΟΥΛΑΠΑ_ΣΥΡΟΜΕΝΗ", "ΝΤΟΥΛΑΠΑ_ΕΙΣΟΔΟΥ"], "pigi": "χωρίς πηγή: τα συρόμενα έπιπλα του καταλόγου (σύμβολα «slide» του μπλοκ metopa· #446)· ταιριάζει η αρχή του ονόματος"},
     "ntoulapa_ws_to_tavani": {"timi": true, "pigi": "εγχ. 71 Δ (Γιώργος 15/12/2026): ύψος = καθαρό ύψος κάτω από πλάκα ή δοκάρι"},
     "anoxi_dokariou_cm2": {"timi": 5.0, "pigi": "epipla_sxhmatika.py: ντουλάπα κάτω από δοκάρι αν η τομή > 5 εκ.²"},
@@ -76,7 +76,7 @@
         {"n": "ΚΑΝΑΠΕΣ_3", "platos": 185, "vathos": 85, "y": [0, 85], "zwnh": 45, "ston_toixo": true, "enallaktika": ["ΚΑΝΑΠΕΣ_2"], "pigi": "epipla_sxhmatika.py ΚΑΝΑΠΕΣ_3 / ΖΩΝΗ_ΚΑΝΑΠΕ 45"},
         {"n": "ΚΑΝΑΠΕΣ_2", "platos": 130, "vathos": 85, "y": [0, 85], "zwnh": 45, "ston_toixo": true, "pigi": "epipla_sxhmatika.py ΚΑΝΑΠΕΣ_2"},
         {"n": "ΤΡΑΠΕΖΑΚΙ", "platos": 105, "vathos": 50, "y": [0, 45], "mprosta_apo": "ΚΑΝΑΠΕΣ", "pigi": "epipla_sxhmatika.py ΤΡΑΠΕΖΑΚΙ"},
-        {"n": "ΕΠΙΠΛΟ_TV", "platos": 150, "vathos": 40, "y": [0, 60], "ypsos_othonis": 130, "ston_toixo": true, "apenanti_apo": "ΚΑΝΑΠΕΣ", "pigi": "epipla_sxhmatika.py ΕΠΙΠΛΟ_TV (ΜΕΛΕΤΗ: βάθος 40)· ypsos_othonis: παραδοχή, οθόνη 65 ιντσών (81) πάνω στο έπιπλο, ADR-0017"}
+        {"n": "ΕΠΙΠΛΟ_TV", "platos": 150, "vathos": 40, "y": [0, 60], "ypsos_othonis": 130, "ston_toixo": true, "apenanti_apo": "ΚΑΝΑΠΕΣ", "pigi": "epipla_sxhmatika.py ΕΠΙΠΛΟ_TV (ΜΕΛΕΤΗ: βάθος 40)· ypsos_othonis: παραδοχή, οθόνη 65 ιντσών (81) πάνω στο έπιπλο, ADR-0020"}
       ]
     },
     "ΥΠΝΟΔΩΜΑΤΙΟ": {

@@ -79,7 +79,7 @@ def parser(sub: Any) -> argparse.ArgumentParser:
     p.add_argument(
         "--theseis",
         default=None,
-        help="JSON με δηλωμένες θέσεις επίπλων και συσκευών ανά ακίνητο (ADR-0018)· μαζί με --epiplosi."
+        help="JSON με δηλωμένες θέσεις επίπλων και συσκευών ανά ακίνητο (ADR-0021)· μαζί με --epiplosi."
         " Ό,τι έχει ήδη το μοντέλο μένει όπως είναι",
     )
     p.add_argument("--nimata", type=int, default=None, help="νήματα τριγωνισμού (προεπιλογή: όλοι οι πυρήνες)")

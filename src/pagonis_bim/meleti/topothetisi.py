@@ -506,7 +506,7 @@ class Topothetis:
             self._zwnh(x, f"ΖΩΝΗ_{e['n']} {z[0]}×{z[1]}" if isinstance(z, list) else f"ΖΩΝΗ_{e['n']} {z}", g)
 
     def _kathistiko(self, x: Xoros, epipla: list[Mapping[str, Any]], ana: Mapping[str, Mapping[str, Any]]) -> None:
-        """Καναπές, τραπεζάκι και TV μαζί (ADR-0017): η πρώτη θέση καναπέ που αφήνει τοίχο απέναντι για την TV."""
+        """Καναπές, τραπεζάκι και TV μαζί (ADR-0020): η πρώτη θέση καναπέ που αφήνει τοίχο απέναντι για την TV."""
 
         def ta_alla() -> tuple[bool, bool]:
             trapezaki = "ΤΡΑΠΕΖΑΚΙ" not in ana or self._exei(x, "ΤΡΑΠΕΖΑΚΙ") or self.mprosta(x, ana["ΤΡΑΠΕΖΑΚΙ"])
@@ -921,7 +921,7 @@ class Topothetis:
         g, tk = vrika
         kentro = g.centroid
         w, d = self.cm(e["platos"]), self.cm(e["vathos"])
-        # η οθόνη στέκεται πάνω από το έπιπλο: δεν μπαίνει μπροστά σε παράθυρο (ADR-0017)
+        # η οθόνη στέκεται πάνω από το έπιπλο: δεν μπαίνει μπροστά σε παράθυρο (ADR-0020)
         psilo = float(e.get("ypsos_othonis", e["y"][1])) > self.t("topothetisi", "ypsos_podias_parathyrou_cm")
         toixoi = [t for t in x.toixoi if t.n[0] * tk.n[0] + t.n[1] * tk.n[1] < -0.9 and t.mhkos >= w]
         for t in toixoi:

@@ -119,7 +119,7 @@ APENANTI = {"κάτω": "πάνω", "πάνω": "κάτω", "αριστερά": 
 
 
 def test_kanapes_allazei_toixo_otan_apenanti_exei_parathyro() -> None:
-    """ADR-0017: χωρίς παράθυρα ο καναπές παίρνει τον πρώτο τοίχο· με παράθυρο απέναντί του, άλλον."""
+    """ADR-0020: χωρίς παράθυρα ο καναπές παίρνει τον πρώτο τοίχο· με παράθυρο απέναντί του, άλλον."""
     prin = _kathistiko([])
     prwtos = _toixos(prin["ΚΑΝΑΠΕΣ_3"])
     assert prwtos in ("πάνω", "κάτω") and _toixos(prin["ΕΠΙΠΛΟ_TV"]) == APENANTI[prwtos]

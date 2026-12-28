@@ -21,7 +21,7 @@ VIMA_M = 0.005
 _MEGETHOS_OMADAS = 400_000
 
 
-def _deigmata(tri: Pinakas, vima: float) -> Pinakas:
+def deigmata(tri: Pinakas, vima: float) -> Pinakas:
     """Κορυφές + πλέγμα n × m σημείων ανά τρίγωνο: n κατά τη μεγαλύτερη ακμή, m κατά το ύψος (βήμα ≤ vima).
 
     Σημείο = (1 − t)·E(s) + t·κορυφή απέναντι, όπου E(s) σημείο της μεγαλύτερης ακμής: τα λεπτά μακριά τρίγωνα
@@ -108,7 +108,7 @@ def apoklisi_epifaneion(ifc: Pinakas, glb: Pinakas, vima: float = VIMA_M) -> flo
         return None
     return float(
         max(
-            apostasi_apo_trigona(_deigmata(ifc, vima), glb).max(), apostasi_apo_trigona(_deigmata(glb, vima), ifc).max()
+            apostasi_apo_trigona(deigmata(ifc, vima), glb).max(), apostasi_apo_trigona(deigmata(glb, vima), ifc).max()
         )
     )
 
@@ -119,5 +119,5 @@ def keno(a: Pinakas, b: Pinakas, vima: float = VIMA_M) -> float | None:
     if not len(a) or not len(b):
         return None
     return float(
-        min(apostasi_apo_trigona(_deigmata(a, vima), b).min(), apostasi_apo_trigona(_deigmata(b, vima), a).min())
+        min(apostasi_apo_trigona(deigmata(a, vima), b).min(), apostasi_apo_trigona(deigmata(b, vima), a).min())
     )

@@ -16,7 +16,7 @@ from ezdxf.lldxf.const import DXFError
 
 ONOMA = "dwg-dokimi-xdata"
 PERIGRAFI = "τι παθαίνουν τα κρυφά στοιχεία (XDATA) μετά από COPY, MOVE, WBLOCK και EXPLODE στο AutoCAD (ΡΟΗ-3D-02)"
-# Ό,τι κάνει το dwg_dokimi_xdata_v1.scr. Άλλο σενάριο = άλλο αρχείο, άλλο md5 στη λευκή λίστα.
+# Ό,τι κάνει το dwg_dokimi_xdata_v2.scr. Άλλο σενάριο = άλλο αρχείο, άλλο md5 στη λευκή λίστα.
 PRAKSEIS = ("COPY", "MOVE", "EXPLODE", "WBLOCK", "WBLOCK_EXPLODE")
 Xdata = dict[str, list[tuple[int, Any]]]
 
@@ -52,11 +52,21 @@ def kodikos(d: Xdata) -> str | None:
     return next((str(b) for t in d.values() for (_, a), (_, b) in pairwise(t) if a == "GlobalId"), None)
 
 
-def diavase_log(log: Path) -> list[tuple[str, str, str]]:
-    """(πράξη, handle αρχικού, handle νέου). Το accoreconsole γράφει UTF-16."""
+def _grammes(log: Path, ti: str) -> list[list[str]]:
+    """Οι γραμμές `PGH-<ti>|…` του σεναρίου. Το accoreconsole γράφει UTF-16."""
     t = log.read_bytes().replace(b"\0", b"").decode("latin-1")
-    g = [x.strip().split("|") for x in t.splitlines() if x.startswith("PGH-XDATA|")]
-    return [(x[1], x[2], x[3]) for x in g if len(x) == 4]
+    return [x.strip().split("|")[1:] for x in t.splitlines() if x.startswith(f"PGH-{ti}|")]
+
+
+def diavase_log(log: Path) -> list[tuple[str, str, str]]:
+    """(πράξη, handle αρχικού, handle νέου)."""
+    return [(x[0], x[1], x[2]) for x in _grammes(log, "XDATA") if len(x) == 3]
+
+
+def stamatise(log: Path) -> list[str]:
+    """Πού σταμάτησε το σενάριο και τι δεν χώρεσε στο όριό του."""
+    r = [f"το σενάριο σταμάτησε στο βήμα {x[0]}: {'|'.join(x[1:])}" for x in _grammes(log, "STOP")]
+    return r + [f"{x[0]}: μετρήθηκαν μόνο τα πρώτα {x[-1]}" for x in _grammes(log, "ORIO")]
 
 
 def sygkrine(prin: Drawing, meta: Drawing, grammes: list[tuple[str, str, str]]) -> tuple[dict[str, Any], list[str]]:
@@ -87,6 +97,7 @@ def sygkrine(prin: Drawing, meta: Drawing, grammes: list[tuple[str, str, str]]) 
 def trexe(a: argparse.Namespace) -> int:
     try:
         s, lathi = sygkrine(readfile(a.prin), readfile(a.meta), diavase_log(Path(a.log)))
+        lathi = [*stamatise(Path(a.log)), *lathi]
         if a.anafora:
             Path(a.anafora).write_text(
                 json.dumps({**s, "lathi": lathi}, ensure_ascii=False, indent=1) + "\n", encoding="utf-8", newline="\n"

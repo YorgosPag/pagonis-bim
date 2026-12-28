@@ -68,6 +68,7 @@ class Anoigma:
     sec: Polygon | None
     global_id: str
     eisodos: bool
+    kato: float = 0.0  # κάτω μέρος πάνω από το δάπεδο, εκ. (πορτάκι παταριού)
 
 
 @dataclass
@@ -220,6 +221,7 @@ class Elegktis:
                     _poly(a.get("sec")),
                     str(a.get("global_id") or ""),
                     bool(a.get("eisodos")),
+                    float(a.get("kato_cm") or 0.0),
                 )
             )
         self.portes = [a for a in self.anoigmata if not a.typos.startswith("ΠΑΡΑΘ")]
@@ -452,6 +454,8 @@ class Elegktis:
                     vathos = self.cm(self.t("genika", "elaxisto_platos_diadromhs_cm"))
                     diavasi = an.diavasi_syromenis(a.line, q, vathos)
                 for e in self.tou_xwrou(xwros):
+                    if 0 < e.y1 <= a.kato:
+                        continue  # έπιπλο χαμηλότερο από το πορτάκι: δεν του κλείνει ούτε το άνοιγμα ούτε το φύλλο
                     ov = e.g.intersection(diavasi)
                     kinito = not syromeni and e.n.startswith(kinita)  # καρέκλα: τραβιέται, δεν κλείνει την πόρτα
                     sto_fyllo = not syromeni and e.g.intersection(sec).area > self.tol  # το γράφει το φύλλο

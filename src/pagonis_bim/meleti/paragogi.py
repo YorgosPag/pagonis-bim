@@ -1062,7 +1062,9 @@ def _eidi_diktyon(
     xwroi = Xwroi(rooms, polygono)
     apo_arx = {id(xwroi.room[k]): v for k, v in xwroi.ana_xwro(epipla).items() if k in xwroi.room}
     ap: list[tuple[str, dict[str, Any]]] = []
-    elleipsi: list[str] = []
+    # είδος που το δίκτυο το έχει αλλά η θέση του δεν έχει αποφασιστεί: δεν σχεδιάζεται και γράφεται
+    ypo_meleti = sorted(set().union(*m.diktya.ypo_meleti.values()))
+    elleipsi: list[str] = [str(dp["thesi_ypo_meleti"][n]) for n in ypo_meleti]
     paroxes: dict[str, dict[str, list[list[float]]]] = {}
 
     def grapse(r: Mapping[str, Any], e: di.Eidos, q: Any, n: str, perigrafh: str) -> None:
@@ -1831,7 +1833,14 @@ def meleti_akinitou(
     kleisto = kleistos_xoros(kleistoi, toixoi_ektos, par["perithorio_akinitou_m"], par["elaxisto_kommati_m2"])
     dika_dom = enosi([d.kato for d in dom])
     exodoi = _exodoi_portwn(
-        m, z, z_epomenou, lambda g: anikei_sto_akinito(g, kato, dika_dom, alla), par["apostasi_portas_exosti_m"]
+        m,
+        z,
+        z_epomenou,
+        lambda g: (
+            min(g.distance(q) for q in (kato, dika_dom) if not q.is_empty) <= par["perithorio_akinitou_m"]
+            and anikei_sto_akinito(g, kato, dika_dom, alla)
+        ),
+        par["apostasi_portas_exosti_m"],
     )
     # οι πόρτες που βγάζουν στο ύπαιθρο: η γραμμή τους βγαίνει από τον κλειστό χώρο (και από τον τοίχο της όψης)
     portes_exo = [
@@ -1840,12 +1849,12 @@ def meleti_akinitou(
         if g.difference(kleisto.buffer(par["anoxi_epafis_exosti_m"])).length > 0
     ]
     # ADR-0023: πρώτα οι χώροι εξώστη του ίδιου του ακινήτου, αλλιώς οι πλάκες που ακουμπά ή όπου ανοίγει η πόρτα του
-    apo_xorous = [
-        q
+    xoroi_exosti = [
+        x
         for x in m.alloi_xoroi
         if x.orofos == orofos and x.kodikos == kodikos and str(x.e.ObjectType or "") in on["xoroi_exosti_objecttype"]
-        for q in kommatia(x.kato)
     ]
+    apo_xorous = [q for x in xoroi_exosti for q in kommatia(x.kato)]
     ypopsifies = apo_xorous
     if not ypopsifies:
         ektos = plakes_ektos(
@@ -1936,6 +1945,9 @@ def meleti_akinitou(
             line = pl.simeio(x0, y0) + pl.simeio(x1, y1)
             koino: dict[str, Any] = {"code": kod, "hl": ypsos, "platos": platos, "global_id": str(e.GlobalId)}
             if e.is_a("IfcDoor"):
+                # πορτάκι παταριού: το κάτω μέρος του πάνω από το τελικό δάπεδο, για να μην το κλείνει χαμηλό έπιπλο
+                if (kato_cm := round((zmin - z - dapedo) * 100)) > 0:
+                    koino["kato_cm"] = kato_cm
                 onoma = str(e.Name or "")
                 fora = fora_portas(e)
                 syromenh = fora.operation in FORES_SYROMENHS
@@ -1990,7 +2002,13 @@ def meleti_akinitou(
     # ---- κείμενα
     synolo = round(sum(r["area"] for r in rooms), 2)
     balc_emb = _dekadiko(round(sum(q.area for q in exostes), 2))
-    balc_txt = f"εξώστες ({len(exostes)}) {balc_emb}" if len(exostes) > 1 else f"εξώστης {balc_emb}"
+    eidi_exosti = {str(x.e.ObjectType) for x in xoroi_exosti}
+    if len(eidi_exosti) > 1:  # το εμβαδόν μετρά και τα δύο, το κείμενο το λέει
+        balc_txt = f"εξώστες και ημιυπαίθριοι {balc_emb}"
+    elif eidi_exosti == {"ΗΜΙΥΠΑΙΘΡΙΟΣ"}:
+        balc_txt = f"ημιυπαίθριος {balc_emb}"
+    else:
+        balc_txt = f"εξώστες ({len(exostes)}) {balc_emb}" if len(exostes) > 1 else f"εξώστης {balc_emb}"
     akinito = xoroi[0]
     syntomo = _syntomo(akinito.e.LongName, kodikos)
     ok_x: dict[str, float] = par["oikodomikh_x_cm"]

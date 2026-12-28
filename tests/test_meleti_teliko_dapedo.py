@@ -13,6 +13,7 @@ import pytest
 from shapely.geometry import Polygon, box
 
 from pagonis_bim.meleti import kanones as kn
+from pagonis_bim.meleti.diktya import diavase_diktya
 from pagonis_bim.meleti.elegxoi import PROSOXI, SYGKROUSI
 from pagonis_bim.meleti.paragogi import diavase, meleti_akinitou, parametroi
 from test_meleti_akiniton import AK, ALLAGES, Z, _montelo, _pset
@@ -78,6 +79,22 @@ def test_thermantiras_kai_syllektes_sti_thesi_tous(tmp_path: Path) -> None:
     assert [sy["x0"], sy["z0"], sy["x1"], sy["z1"]] == pytest.approx([200, 585, 240, 595], abs=0.11)
 
 
+def test_eidos_me_thesi_ypo_meleti_den_sxediazetai_kai_grafetai(tmp_path: Path) -> None:
+    keimeno = "Θέση boiler: υπό μελέτη"
+    m = _montelo()
+    hm = _diktya()
+    _eidos(hm, "IfcTank", "STORAGE", "BOILER 1", (5.2, 5.3, 5.7, 5.8), 0.1, 1.85)
+    par = parametroi(ALLAGES)
+    par["diktya"] = {**par["diktya"], "thesi_ypo_meleti": {"BOILER": keimeno}}
+    arxeio = hm.grapse(tmp_path / "hm.ifc")
+    f = ifcopenshell.open(str(m.grapse(tmp_path / "s.ifc")))
+    mo = diavase(f, par, nimata=1)
+    mo.diktya = diavase_diktya([arxeio], par["diktya"], nimata=1)
+    d = meleti_akinitou(mo, AK, par).dedomena
+    assert not [e for e in d["epipla"] if "BOILER" in str(e["n"])]
+    assert any(keimeno in r[1] for r in d["res"])
+
+
 @pytest.mark.parametrize(
     ("kouti", "vathmos"),
     [(box(100, 0, 120, 20), PROSOXI), (box(100, -5, 120, 65), SYGKROUSI), (box(100, 20, 120, 40), SYGKROUSI)],
@@ -117,7 +134,7 @@ def test_epikalypsi_xoron_exosti_grafetai(tmp_path: Path) -> None:
     _xoros(m, "ΕΞΩΣΤΗΣ", (0, -1.5, 4, -0.25))
     _xoros(m, "ΗΜΙΥΠΑΙΘΡΙΟΣ", (3, -1.5, 5, -0.25))
     d = _apla(tmp_path, m)
-    assert _emvadon(d).endswith("εξώστης 6,25 τ.μ.")
+    assert _emvadon(d).endswith("εξώστες και ημιυπαίθριοι 6,25 τ.μ.")
     assert any("χώροι του μοντέλου έχουν 7,50" in x for x in d["paragogi"]["elleipsi"])
 
 
@@ -135,7 +152,7 @@ def test_dyo_exostes_kai_imiypaithrios(tmp_path: Path) -> None:
     d = _apla(tmp_path, m)
     assert Polygon(d["balc_p"]).equals(box(0, -150, 500, -25))
     assert [e["area"] for e in d["exostes"]] == [6.25, 2.0]
-    assert _emvadon(d).endswith("εξώστες (2) 8,25 τ.μ.")
+    assert _emvadon(d).endswith("εξώστες και ημιυπαίθριοι 8,25 τ.μ.")
 
 
 def test_mpalkonoporta_exei_exosti_i_grafei_giati_oxi(tmp_path: Path) -> None:
@@ -148,3 +165,22 @@ def test_mpalkonoporta_exei_exosti_i_grafei_giati_oxi(tmp_path: Path) -> None:
     d = _apla(tmp_path, m)
     assert d["balc"] is None and "balc_p" not in d
     assert any("χωρίς εξώστη στο μοντέλο: 1" in x for x in d["paragogi"]["elleipsi"])
+
+
+def test_makrini_porta_xoris_geitona_den_metra(tmp_path: Path) -> None:
+    m = _montelo()
+    for e in list(m.f.by_type("IfcSlab")):
+        if str(e.Name).startswith("ΠΛΑΚΑ_ΕΞΩΣΤΗ"):
+            e.Name = "ΑΛΛΗ"
+    m.stoixeio("IfcDoor", "ΠΟΡΤΑ_ΑΠΟΘΗΚΗΣ", "02", [(-10, 1, Z, -9, 1.1, Z + 2.1)])  # πιο κοντά στο AK παρά στον γείτονα
+    d = _apla(tmp_path, m)
+    assert any("χωρίς εξώστη στο μοντέλο: 1" in x for x in d["paragogi"]["elleipsi"])
+
+
+@pytest.mark.parametrize(("kato", "grafetai"), [(0.0, None), (PAXOS, None), (2.3, 220)])
+def test_kato_portas_apo_to_teliko_dapedo(tmp_path: Path, kato: float, grafetai: int | None) -> None:
+    m = _montelo()
+    _dapedo(m, (0, 0, 8, 6))
+    m.stoixeio("IfcDoor", "ΠΟΡΤΑΚΙ", "02", [(4.5, -0.2, Z + kato, 5.3, -0.05, Z + 2.7)])
+    a = next(a for a in _apla(tmp_path, m)["anoigmata"] if a["code"] == "ΠΟΡΤΑΚΙ")
+    assert a.get("kato_cm") == grafetai

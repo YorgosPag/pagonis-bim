@@ -303,3 +303,18 @@ def test_i_anazitisi_teleionei_grigora(ner: Kouti, k: Kouti, esties: tuple[float
     ap, vimata = _vimata(lambda: _kouzina(ner, k, **paroxes))
     assert vimata < 2_500_000
     assert _ena(ap, "ΚΟΥΖ_ΝΕΡΟΧΥΤΗΣ")
+
+
+@pytest.mark.parametrize(("kato", "kokkino"), [(0, True), (100, True), (220, False)])
+def test_xamilo_epiplo_den_kleinei_portaki_patariou(kato: int, kokkino: bool) -> None:
+    porta = {"n": "ΠΟΡΤΑΚΙ", "typos": "ΑΝΟΙΓΟΜΕΝΗ", "line": [505, 190, 505, 270], "kato_cm": kato}
+    porta |= {"h": [510, 190], "c": [590, 190], "o": [510, 270], "sec": _p((510, 190, 590, 270))}
+    d: dict[str, Any] = {
+        "rooms": [_xoros(KOUZ, "ΑΠΟΘΗΚΗ", (0, 0, 500, 600)), _xoros("WC", "ΛΟΥΤΡΟ/WC", (510, 100, 700, 300))],
+        "anoigmata": [porta],
+        "epipla": [{**_epiplo("BOILER_1", "", (440, 200, 500, 260)), "y0": 0, "y1": 175}],
+        "zwnes": [],
+        "res": [],
+    }
+    ev = [e.t for e in elegxoi.elegxe(d, kn.diavase()).evrimata]
+    assert any("ΠΟΡΤΑΚΙ" in t and "BOILER_1" in t for t in ev) == kokkino, ev

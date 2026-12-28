@@ -74,6 +74,8 @@ class Diktya:
     syllektes: list[Eidos] = field(default_factory=list)  # ``n``: η ετικέτα της σελίδας
     piges: list[dict[str, str]] = field(default_factory=list)
     prosoxi: list[str] = field(default_factory=list)
+    # μοντέλο → είδη που βρέθηκαν και δεν σχεδιάζονται (``thesi_ypo_meleti``)
+    ypo_meleti: dict[str, set[str]] = field(default_factory=dict)
 
 
 def paroxi_apo_onoma(onoma: object, lexeis_paroxon: Mapping[str, Iterable[str]]) -> str | None:
@@ -107,6 +109,9 @@ def diavase_diktya(arxeia: Iterable[Path], par: Mapping[str, Any], *, nimata: in
                 n = paroxi_apo_onoma(e.Name, par["dexamenes"]) or ""
             else:
                 n = str(par["onomata_eidon"].get(typos, ""))
+            if n in par["thesi_ypo_meleti"]:
+                ap.ypo_meleti.setdefault(p.name, set()).add(n)
+                continue
             meri = _kommatia_eidous(e, pl.get(e.id()), n, typos, p.name, ap.prosoxi)
             if meri and n:
                 ap.eidi.append(meri[0])
@@ -248,7 +253,8 @@ def katataxe(d: Diktya, theseis: Sequence[Thesi], par: Mapping[str, Any], elaxis
             "paroxes": sum(p.arxeio == a for p in simeia),
         }
         ap.logariasmos.append({"arxeio": a, **{k: [mesa[a][k], n] for k, n in exei.items()}})
-    if adeia := [x["arxeio"] for x in ap.logariasmos if not sum(x[k][0] for k in ("eidi", "kalymmata", "paroxes"))]:
+    adeia = [x["arxeio"] for x in ap.logariasmos if not sum(x[k][0] for k in ("eidi", "kalymmata", "paroxes"))]
+    if adeia := [a for a in adeia if a not in d.ypo_meleti]:  # είδη που παραλείπονται επίτηδες: δεν είναι άλλο έργο
         raise ValueError(
             f"μοντέλο Η/Μ χωρίς κανένα είδος, κουτί ή παροχή σε δωμάτιο του κτιρίου: {', '.join(adeia)}. Άλλη θέση,"
             " άλλο έργο, ή μοντέλο που δεν χρειάζεται στο --diktya"

@@ -6,7 +6,7 @@
   "additionalProperties": false,
   "required": ["ekdosi_sxhmatos", "prosarmogeas", "pigi_palio", "pigi_neo", "synopsi", "orofoi", "ana_orofo_klasi", "stoixeia", "anafores"],
   "properties": {
-    "ekdosi_sxhmatos": {"const": 2},
+    "ekdosi_sxhmatos": {"const": 3},
     "prosarmogeas": {"type": "string"},
     "pigi_palio": {"$ref": "#/$defs/pigi"},
     "pigi_neo": {"$ref": "#/$defs/pigi"},
@@ -44,7 +44,7 @@
         "additionalProperties": false,
         "required": [
           "global_id", "katastasi", "klasi", "onoma", "orofos", "goneas", "goneas_onoma", "eidi_allagis", "allages",
-          "idio_perigramma", "prin", "meta"
+          "idio_perigramma", "opes", "prin", "meta"
         ],
         "properties": {
           "global_id": {"type": "string"},
@@ -65,6 +65,18 @@
             }
           },
           "idio_perigramma": {"type": ["boolean", "null"]},
+          "opes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["pedio", "katastasi"],
+              "properties": {
+                "pedio": {"type": "string"},
+                "katastasi": {"enum": ["kommeni", "den_kopike", "xoris_thesi", "den_epivevaiothike"]}
+              }
+            }
+          },
           "prin": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/apotypoma"}]},
           "meta": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/apotypoma"}]}
         }

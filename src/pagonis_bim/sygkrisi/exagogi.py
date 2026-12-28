@@ -3,7 +3,7 @@
 Συγκρίνονται τα IfcElement (εκτός IfcFeatureElement / ανοίγματα) και τα IfcSpace. Η γεωμετρία
 υπολογίζεται με όλους τους πυρήνες (το αποτύπωμα ανά στοιχείο, άρα ο ντετερμινισμός, μένει ίδιος).
 Η γεωμετρία συγκρίνει τριγωνισμό: επανεξαγωγή που τριγωνίζει αλλιώς το ίδιο σχήμα δείχνει «geometria». Τότε το
-`idio_perigramma` λέει ότι οι κορυφές έμειναν στη θέση τους (diafores.py). Απλό κείμενο ανά όροφο: keimeno.py.
+`idio_perigramma` λέει ότι οι γωνίες έμειναν στη θέση τους (diafores.py). Απλό κείμενο ανά όροφο: keimeno.py.
 Αποτύπωμα ανά στοιχείο (sha256): γεωμετρία (τοπική, μέτρα, στρογγύλευση 1 mm, ανεξάρτητη από σειρά κορυφών),
 τοποθέτηση (πίνακας θέσης στον κόσμο), ιδιότητες (Pset/Qto + βασικά γνωρίσματα, ταξινομημένα), υλικά.
 Ίδια είσοδος ⇒ ίδια bytes (καμία ώρα εκτέλεσης). Το IFC μένει πάντα μόνο για ανάγνωση.
@@ -32,8 +32,9 @@ from numpy.typing import NDArray
 
 from .diafores import Sxima, allages, idio_perigramma, sxima
 from .keimeno import keimeno
+from .opes import elegxos
 
-EKDOSI_SXHMATOS = 2
+EKDOSI_SXHMATOS = 3
 PROSARMOGEAS = "pagonis_bim.sygkrisi 2.0"
 ARXEIO = "sygkrisi.json"
 ARXEIO_KEIMENOU = "ti_allaxe.txt"
@@ -268,6 +269,7 @@ def exagogi(palio: Path, neo: Path, nimata: int | None = None) -> Apotelesma:
             eidi: list[str] = []
             al: list[dict[str, Any]] = []
             idio = None
+            opes: list[dict[str, str]] = []
         else:
             eidi = [k for k in _EIDI if p["hash"][k] != n["hash"][k]] + [k for k in _AMESA if p[k] != n[k]]
             if not eidi:
@@ -276,6 +278,7 @@ def exagogi(palio: Path, neo: Path, nimata: int | None = None) -> Apotelesma:
             kat, kyrio = "allaxe", n
             al = allages(p, n, eidi)
             idio = idio_perigramma(p["sxima"], n["sxima"]) if {"geometria", "topothetisi"} & set(eidi) else None
+            opes = elegxos(al, p["sxima"], n["sxima"])
         stoixeia.append(
             {
                 "global_id": gid,
@@ -288,6 +291,7 @@ def exagogi(palio: Path, neo: Path, nimata: int | None = None) -> Apotelesma:
                 "eidi_allagis": eidi,
                 "allages": al,
                 "idio_perigramma": idio,
+                "opes": opes,
                 "prin": None if p is None else p["hash"],
                 "meta": None if n is None else n["hash"],
             }

@@ -79,6 +79,13 @@ def test_exo_apo_tous_xorous_grafetai() -> None:
     assert d["epipla"] == [] and "έξω από τους χώρους" in ap[0] and ["ΠΡΟΣΟΧΗ", ap[0]] in d["res"]
 
 
+def test_gnosti_ekkremotita_grafetai_sto_epipedo_tis() -> None:
+    d = _d([])
+    th = {**_theseis(), "ekkremotites": {"X": [{"t": "α", "orofos": "01"}, {"t": "β", "orofos": "02"}, {"t": "γ"}]}}
+    assert dl.prosthese(d, th, PL, KAN, "X", "01") == ["γνωστή εκκρεμότητα: α", "γνωστή εκκρεμότητα: γ"]
+    assert d["summary"] == {"PROSOXH": 2} and len(d["res"]) == 2
+
+
 def test_lathos_arxeio(tmp_path: Path) -> None:
     f = tmp_path / "t.json"
     f.write_text(json.dumps(_theseis({"n": "", "kouti_m": [1, 0, 0, 1], "vlepei": "Q"})), "utf-8")

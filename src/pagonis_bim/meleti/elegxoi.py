@@ -464,7 +464,10 @@ class Elegktis:
 
     # ---------------------------------------------------------------- 5b, 5c
     def zwnh_epiplou(self, e: Stoixeio) -> Stoixeio | None:
-        return next((z for z in self.zwnes if z.xwros == e.xwros and e in self.idioktites(z)), None)
+        """Η ζώνη με τη μεγαλύτερη επαφή: η διπλανή ακουμπά κι αυτή, στη γωνία, και η σειρά δεν λέει κάτι."""
+        dikes = [z for z in self.zwnes if z.xwros == e.xwros and e in self.idioktites(z)]
+        gyro = e.g.buffer(self.cm(1.0))
+        return max(dikes, key=lambda z: z.g.intersection(gyro).area, default=None)
 
     def ragues(self) -> None:
         """Ράγα στη μπροστινή ακμή κάθε συρόμενου επίπλου (``genika.epipla_me_ragoua``): ``{n, fr, phi}``.

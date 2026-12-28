@@ -5,6 +5,9 @@
     {"pigi": "…", "akinita": {"<κωδικός>": [
         {"n": "ΚΑΝΑΠΕΣ_3", "kouti_m": [x0, y0, x1, y1], "y": [0, 80], "orofos": "01", "vlepei": "Ν", "typos_ifc": ""}]}}
 
+Προαιρετικά ``"ekkremotites": {"<κωδικός>": [{"t": "…", "orofos": "05"}]}``: γνωστή εκκρεμότητα του έργου, γράφεται στη
+μελέτη ως ΠΡΟΣΟΧΗ (``orofos`` προαιρετικό).
+
 Το μοντέλο κερδίζει πάντα: είδος που υπάρχει ήδη σε αυτό (ή στα Η/Μ) δεν ξαναμπαίνει, γράφεται η διαφορά θέσης.
 ``vlepei``: προς τα πού κοιτά η μπροστινή πλευρά, στα σημεία του σχεδίου (Β = +y)· από εκεί ξεκινά η ζώνη χρήσης.
 """
@@ -51,6 +54,8 @@ def diavase(arxeio: Path) -> dict[str, Any]:
                 lathi.append(f"{kod} #{i}: y θέλει [κάτω, πάνω] σε εκ.")
             if e.get("vlepei") not in (None, *VLEPEI):
                 lathi.append(f"{kod} #{i}: vlepei θέλει {', '.join(VLEPEI)}")
+    for kod, ekkr in d.get("ekkremotites", {}).items():
+        lathi += [f"{kod}: εκκρεμότητα χωρίς κείμενο" for x in ekkr if not str(x.get("t") or "").strip()]
     if lathi:
         raise ValueError(f"θέσεις {arxeio.name}: {'; '.join(lathi)}")
     return d
@@ -138,6 +143,11 @@ def prosthese(
                 **({"vlepei": e["vlepei"]} if e.get("vlepei") else {}),
             }
         )
+    prosoxi += [
+        f"γνωστή εκκρεμότητα: {x['t']}"
+        for x in theseis.get("ekkremotites", {}).get(kodikos, [])
+        if x.get("orofos") is None or str(x["orofos"]) == str(orofos)
+    ]
     dothikan = {str(e.get("kwd")) for e in d["epipla"]}
     kodikoi = (kw for i in range(1, 10**6) if (kw := f"ΔΘ{i:02d}") not in dothikan)
     for e in d["epipla"]:

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 from collections import Counter
 from pathlib import Path
 from typing import Any
@@ -353,3 +354,56 @@ def test_entoli_symvola(ifc: Path, tmp_path: Path, capsys: pytest.CaptureFixture
     d = json.loads((exodos / f"{AK}.json").read_text("utf-8"))
     hm = sum(1 for s in d["symvola"] if s["t"] != "dim")
     assert f"{hm} σύμβολα Η/Μ" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("mesa", [0.0, 0.4, -3.0])
+def test_plati_krevatiou_ligo_mesa_ston_toixo(mesa: float) -> None:
+    """Κρεβάτι με το κεφάλι λίγο μέσα στον τοίχο: πλάτη μένει το κεφάλι και όχι η πλαϊνή που τέμνει τον τοίχο."""
+    from shapely.geometry import box
+
+    a, b = sm.akmi_ston_toixo(box(0, 0, 400, 300), box(100, -mesa, 260, 200 - mesa))
+    assert a[1] == b[1] == pytest.approx(-mesa)
+
+
+def test_plati_apo_ti_dilosi_kai_oxi_apo_ton_kontinotero_toixo() -> None:
+    """Γωνιακή ντουζιέρα που ακουμπά δύο τοίχους: η δηλωμένη ``vlepei`` ορίζει την πλάτη (ADR-0021)."""
+    from shapely.geometry import box
+
+    q, g = box(0, 0, 400, 300), box(0, 0, 80, 80)
+    for vlepei, axonas in (("Β", 1), ("Α", 0)):
+        a, b = sm.akmi_ston_toixo(q, g, vlepei)
+        assert a[axonas] == b[axonas] == 0
+
+
+def test_plati_epiplou_sti_mesi_tou_xorou() -> None:
+    """Έπιπλο που δεν ακουμπά τοίχο: με δήλωση η πλευρά απέναντί της, χωρίς δήλωση η πιο κοντινή σε τοίχο."""
+    from shapely.geometry import box
+
+    q, g = box(0, 0, 600, 600), box(200, 120, 380, 210)
+    assert {p[1] for p in sm.akmi_ston_toixo(q, g, "Ν")} == {210}
+    assert {p[1] for p in sm.akmi_ston_toixo(q, g)} == {120}
+
+
+@pytest.mark.parametrize("mhkos,vgainei", [(400, True), (260, False)])
+def test_klimatistiko_ypnodwmatiou_ston_plaino_toixo(mhkos: float, vgainei: bool) -> None:
+    """Πόρτα σε όλο τον τοίχο απέναντι από το κρεβάτι: πλαϊνός τοίχος, κώνος έξω από το κρεβάτι, ΠΡΟΣΟΧΗ."""
+    from shapely.geometry import box
+
+    krevati = {"n": "ΚΡΕΒΑΤΙ_160", "xwros": "ΔΩΜΑΤΙΟ", "p": [[60, 0], [220, 0], [220, 200], [60, 200]], "vlepei": "Β"}
+    p = [[0, 0], [300, 0], [300, mhkos], [0, mhkos]]
+    d = {
+        "rooms": [{"name": "ΔΩΜΑΤΙΟ", "kwd": "Δ", "katigoria": "ΥΠΝΟΔΩΜΑΤΙΟ", "p": p}],
+        "epipla": [krevati | {"y0": 0, "y1": 50}],
+        "anoigmata": [{"line": [0, mhkos, 300, mhkos]}],
+        "walls": [],
+    }
+    ap = sm.symvola(d)
+    ac = [s for s in ap.symvola if s["t"] == "ac"]
+    assert len(ac) == int(vgainei)
+    if vgainei:
+        (x, y), r, a0, a1 = ac[0]["cone"]
+        akra = [(x + r * math.cos(math.radians(a)), y + r * math.sin(math.radians(a))) for a in (a0, a1)]
+        assert Polygon([(x, y), *akra]).intersection(box(60, 0, 220, 200)).area < 1
+        assert any("πλαϊνός τοίχος" in t[1] for t in ap.res)
+    else:
+        assert any("δεν χωρά στον τοίχο" in t[1] for t in ap.res)

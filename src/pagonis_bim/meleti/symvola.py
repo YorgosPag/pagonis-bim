@@ -24,6 +24,7 @@ from shapely.geometry.base import BaseGeometry
 
 from . import exoterikh_monada as ex
 from . import kanones as kn
+from .dilomenes import VLEPEI
 from .topothetisi import _ypsos
 from .xwroi import Xwroi, polygono
 
@@ -95,6 +96,23 @@ def _gwnia(n: Simeio) -> float:
     return round(math.degrees(math.atan2(n[1], n[0])) % 360.0, 1)
 
 
+def akmi_ston_toixo(q: Polygon, g: Polygon, vlepei: str = "") -> tuple[Simeio, Simeio]:
+    """Η πλάτη του επίπλου ``g`` στο δωμάτιο ``q``: η πλευρά απέναντι από τη δηλωμένη ``vlepei`` (ADR-0021).
+
+    Χωρίς δήλωση, η πλευρά με το μέσο πιο κοντά στο περίγραμμα. Με την απόσταση όλης της ακμής, έπιπλο λίγα
+    χιλιοστά μέσα στον τοίχο έβγαζε πλάτη μια πλαϊνή, που τον τέμνει.
+    """
+    c = [(float(p[0]), float(p[1])) for p in list(g.exterior.coords)[:-1]]
+    akmes = [(c[i], c[(i + 1) % len(c)]) for i in range(len(c))]
+    vx, vy = VLEPEI.get(vlepei, (0.0, 0.0))
+
+    def kleidi(ab: tuple[Simeio, Simeio]) -> tuple[float, float]:
+        m = ((ab[0][0] + ab[1][0]) / 2, (ab[0][1] + ab[1][1]) / 2)
+        return (round(m[0] * vx + m[1] * vy, 3), round(q.exterior.distance(Point(m)), 6))
+
+    return min(akmes, key=kleidi)
+
+
 class Ilektrologos:
     """Βάζει τα σύμβολα όλων των δωματίων ενός ακινήτου."""
 
@@ -130,11 +148,10 @@ class Ilektrologos:
 
     # ---------------------------------------------------------------- γεωμετρία
     @staticmethod
-    def _plati(q: Polygon, g: Polygon) -> Plati:
-        """Η πλευρά του επίπλου ``g`` που ακουμπά τον τοίχο του δωματίου ``q`` (η πιο κοντινή στο περίγραμμα)."""
+    def _plati(q: Polygon, g: Polygon, vlepei: str = "") -> Plati:
+        """Η πλευρά του επίπλου ``g`` που ακουμπά τον τοίχο του δωματίου ``q`` (``akmi_ston_toixo``)."""
         c = list(g.exterior.coords)[:-1]
-        akmes = [(c[i], c[(i + 1) % len(c)]) for i in range(len(c))]
-        a, b = min(akmes, key=lambda ab: q.exterior.distance(LineString(ab)))
+        a, b = akmi_ston_toixo(q, g, vlepei)
         mhkos = math.dist(a, b) or 1.0
         u = ((b[0] - a[0]) / mhkos, (b[1] - a[1]) / mhkos)
         kentro = g.centroid
@@ -175,7 +192,7 @@ class Ilektrologos:
             if not kanones:
                 continue
             g = Polygon(e["p"])
-            pl = self._plati(q, g)
+            pl = self._plati(q, g, str(e.get("vlepei") or ""))
             for kr in kanones:
                 self._symvolo_epiplou(q, xwros, e, g, pl, kr)
 
@@ -378,7 +395,7 @@ class Ilektrologos:
         if q is None:
             return
         g = Polygon(ntoulapi["p"])
-        pl = self._plati(q, g)
+        pl = self._plati(q, g, str(ntoulapi.get("vlepei") or ""))
         proj = [(p[0] - pl.s[0]) * pl.u[0] + (p[1] - pl.s[1]) * pl.u[1] for p in g.exterior.coords]
         a, b = min(proj), max(proj)
         vima = (b - a) / max(len(periexomeno), 1)
@@ -425,6 +442,50 @@ class Ilektrologos:
         if zwnh.difference(q).area > self.tol or any(zwnh.intersection(e).area > self.tol for e in empodia):
             self._prosoxh(str(ntoulapi["xwros"]), "η ζώνη συντήρησης του πίνακα / των συλλεκτών δεν είναι ελεύθερη")
 
+    def _thesi_monadas(
+        self,
+        q: Polygon,
+        c: Simeio,
+        pros: Simeio,
+        empodia: Sequence[Polygon],
+        diastaseis: tuple[float, float],
+        ektos_rois: tuple[Polygon, float, float] | None = None,
+    ) -> tuple[Simeio, Simeio, Polygon] | None:
+        """Θέση στον τοίχο που βρίσκει η ακτίνα από το ``c`` προς ``pros``: (σημείο τοίχου, κατεύθυνση ροής, κάτοψη).
+
+        ``ektos_rois``: (έπιπλο, ακτίνα κώνου, μισή γωνία)· ο κώνος της ροής δεν πρέπει να ακουμπά το έπιπλο.
+        """
+        platos, vathos = diastaseis
+        tomh = LineString([c, (c[0] + pros[0] * 1e5, c[1] + pros[1] * 1e5)]).intersection(q.exterior)
+        simeia = [pt for pt in getattr(tomh, "geoms", [tomh]) if hasattr(pt, "x")] if not tomh.is_empty else []
+        if not simeia:
+            return None
+        p = min(simeia, key=lambda pt: pt.distance(Point(c)))
+        n = (-pros[0], -pros[1])
+        u = (n[1], -n[0])
+        for i in range(41):
+            m = (i + 1) // 2 * platos / 4 * (1 if i % 2 else -1)
+            o = (p.x + u[0] * m, p.y + u[1] * m)
+            k = [
+                (o[0] + u[0] * s + n[0] * d, o[1] + u[1] * s + n[1] * d)
+                for s, d in ((-platos / 2, 0), (platos / 2, vathos))
+            ]
+            monada = Polygon([(k[0][0], k[0][1]), (k[1][0], k[0][1]), (k[1][0], k[1][1]), (k[0][0], k[1][1])])
+            if monada.difference(q).area > self.tol or any(monada.intersection(e).area > self.tol for e in empodia):
+                continue
+            if ektos_rois:
+                g, aktina, miso = ektos_rois
+                a = math.tan(math.radians(miso)) * aktina
+                arxh = (o[0] + n[0] * vathos, o[1] + n[1] * vathos)
+                akri = (arxh[0] + n[0] * aktina, arxh[1] + n[1] * aktina)
+                konos = Polygon(
+                    [arxh, (akri[0] + u[0] * a, akri[1] + u[1] * a), (akri[0] - u[0] * a, akri[1] - u[1] * a)]
+                )
+                if konos.intersection(g).area > self.tol:
+                    continue
+            return o, n, monada
+        return None
+
     def klimatistika(
         self,
         rooms: Sequence[tuple[Mapping[str, Any], Polygon]],
@@ -434,7 +495,8 @@ class Ilektrologos:
     ) -> None:
         """Εσωτερική μονάδα στον τοίχο απέναντι από το κρεβάτι / τον καναπέ, με κώνο προς αυτό· μία εξωτερική.
 
-        Η μονάδα γλιστρά κατά μήκος του τοίχου ώσπου να μην πέφτει πάνω σε άνοιγμα ή σε ψηλό έπιπλο.
+        Η μονάδα γλιστρά κατά μήκος του τοίχου ώσπου να μην πέφτει πάνω σε άνοιγμα ή σε ψηλό έπιπλο. Κρεβάτι χωρίς θέση
+        απέναντι: πλαϊνός τοίχος, με τον κώνο έξω από το κρεβάτι και ΠΡΟΣΟΧΗ.
         """
         stoxoi = [str(v) for v in self.th("klimatistiko_apenanti_apo")]
         platos, vathos = (self.cm(v) for v in self.th("diastaseis_klimatistikou_cm"))
@@ -454,42 +516,27 @@ class Ilektrologos:
             if stoxos is None:
                 continue
             g = Polygon(stoxos["p"])
-            pl = self._plati(q, g)
+            pl = self._plati(q, g, str(stoxos.get("vlepei") or ""))
             c = g.centroid
-            # ακτίνα από τον στόχο προς τα μέσα (κατεύθυνση της πλάτης του) ως τον απέναντι τοίχο
-            makria = (c.x + pl.n[0] * 1e5, c.y + pl.n[1] * 1e5)
-            tomh = LineString([(c.x, c.y), makria]).intersection(q.exterior)
-            if tomh.is_empty:
-                self._prosoxh(str(r["name"]), f"το κλιματιστικό δεν βρίσκει τοίχο απέναντι από το {stoxos['n']}")
-                continue
-            p = min(
-                (pt for pt in getattr(tomh, "geoms", [tomh]) if hasattr(pt, "x")),
-                key=lambda pt: pt.distance(Point(c.x, c.y)),
-            )
-            n = (-pl.n[0], -pl.n[1])
-            u = (n[1], -n[0])
-            vima = platos / 4
-            thesi = None
-            for i in range(41):
-                m = (i + 1) // 2 * vima * (1 if i % 2 else -1)
-                o = (p.x + u[0] * m, p.y + u[1] * m)
-                k = [
-                    (o[0] + u[0] * s + n[0] * d, o[1] + u[1] * s + n[1] * d)
-                    for s, d in ((-platos / 2, 0), (platos / 2, vathos))
-                ]
-                monada = Polygon([(k[0][0], k[0][1]), (k[1][0], k[0][1]), (k[1][0], k[1][1]), (k[0][0], k[1][1])])
-                if monada.difference(q).area <= self.tol and all(
-                    monada.intersection(e).area <= self.tol for e in empodia
-                ):
-                    thesi = (o, monada)
-                    break
+            # ο τοίχος απέναντι από τον στόχο· αν δεν χωρά και το είδος το δέχεται, ένας πλαϊνός με τη ροή έξω από αυτόν
+            thesi = self._thesi_monadas(q, (c.x, c.y), pl.n, empodia, (platos, vathos))
+            plai = False
+            if thesi is None and any(str(stoxos["n"]).startswith(s) for s in self.th("klimatistiko_plainos_toixos")):
+                for v in (pl.u, (-pl.u[0], -pl.u[1])):
+                    thesi = thesi or self._thesi_monadas(q, (c.x, c.y), v, empodia, (platos, vathos), (g, aktina, miso))
+                plai = thesi is not None
             if thesi is None:
                 self._prosoxh(str(r["name"]), f"το κλιματιστικό απέναντι από το {stoxos['n']} δεν χωρά στον τοίχο")
                 continue
-            o, monada = thesi
+            if plai:
+                self._prosoxh(
+                    str(r["name"]),
+                    f"το κλιματιστικό δεν χωρά απέναντι από το {stoxos['n']}: πλαϊνός τοίχος, με τη ροή έξω από αυτό",
+                )
+            o, n, monada = thesi
             mprosta = (o[0] + n[0] * vathos, o[1] + n[1] * vathos)
             a0 = math.degrees(math.atan2(n[1], n[0])) % 360.0
-            apostasi = math.hypot(mprosta[0] - c.x, mprosta[1] - c.y)
+            apostasi = aktina if plai else math.hypot(mprosta[0] - c.x, mprosta[1] - c.y)
             self._vale(
                 str(r["name"]),
                 str(stoxos["n"]),

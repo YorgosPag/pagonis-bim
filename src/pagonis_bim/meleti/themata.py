@@ -208,6 +208,7 @@ class Akinito:
     kato: Any
     z: float
     z_epomenou: float
+    dapedo: float = 0.0  # τελικό δάπεδο πάνω από το z: το 0 των υψών της σελίδας (ADR-0022)
 
 
 @dataclass
@@ -265,7 +266,7 @@ def topothetise(
             if minyma:
                 ap.xoris_thesi.append(minyma)
             continue
-        ap.themata.setdefault(ak.kodikos, []).append({"b": se_selida(k, pl, ak.z), "t": t})
+        ap.themata.setdefault(ak.kodikos, []).append({"b": se_selida(k, pl, ak.z + ak.dapedo), "t": t})
         if minyma:
             ap.prosoxes.setdefault(ak.kodikos, []).append(minyma)
     for lista in ap.themata.values():

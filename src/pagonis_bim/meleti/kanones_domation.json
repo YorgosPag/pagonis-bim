@@ -13,6 +13,7 @@
     "zwnh_mprosta_se_mpalkonoporta_cm": {"timi": 90.0, "pigi": "epipla_sxhmatika.py ΖΩΝΗ_ΜΠΑΛΚΟΝΟΠΟΡΤΑΣ 90"},
     "platos_fyllou_ntoulapas_cm": {"timi": 50.0, "pigi": "epipla_sxhmatika.py 5b (φύλλα ανοιγόμενης ντουλάπας ανά ~50)"},
     "anoxi_epafis_toixou_cm": {"timi": 1.0, "pigi": "χωρίς πηγή: πλευρά επίπλου ως 1 εκ. από το περίγραμμα του χώρου θεωρείται ότι ακουμπά στον τοίχο (ράγα χωρίς ζώνη, #458)"},
+    "kopi_pagkou": {"timi": {"pagkoi": ["ΚΟΥΖ_ΠΑΓΚΟΣ"], "koutia": ["ΚΟΥΤΙ_ΣΤΗΛΗΣ", "ΠΡΟΤΟΙΧΙΟ"]}, "pigi": "απόφαση γραφείου 28/12/2026 (ADR-0022): ο πάγκος κόβεται γύρω από το κουτί, γράφεται η κοπή αντί για σύγκρουση"},
     "enthetoi_typoi_ifc": {"timi": ["WASHHANDBASIN", "SINK"], "pigi": "IFC 4.3 IfcSanitaryTerminalTypeEnum: νιπτήρας / νεροχύτης χωνεύεται στο έπιπλο ή στον πάγκο του, δεν είναι σύγκρουση"},
     "anoxi_dilomenis_thesis_cm": {"timi": 2.0, "pigi": "χωρίς πηγή: ως εδώ η δηλωμένη θέση και το είδος του μοντέλου είναι το ίδιο πράγμα (ADR-0021)"},
     "eleythero_mprosta_se_lekani_cm": {"timi": 60.0, "pigi": "VDI 6000, από δευτερογενή πηγή· κάτω από αυτό προσοχή (ADR-0021)"},

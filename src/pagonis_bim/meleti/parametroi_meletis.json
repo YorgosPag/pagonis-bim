@@ -104,6 +104,10 @@
   "timi": 0.01,
   "pigi": "χωρίς πηγή· απόσταση της τομής κάτω από τη στάθμη της δοκού, και ανοχή στάθμης δοκού–πλάκας"
  },
+ "dapedo_megisto_paxos_m": {
+  "timi": 0.25,
+  "pigi": "ADR-0022, χωρίς πηγή· IfcCovering FLOORING με πάνω στάθμη ως τόσο πάνω από τη στάθμη του ορόφου είναι το τελικό δάπεδο: από εκεί μετρούν όλα τα ύψη της σελίδας"
+ },
  "skala_klaseis_meron": {
   "timi": ["IfcStair", "IfcStairFlight", "IfcSlab", "IfcPlate", "IfcBuildingElementPart"],
   "pigi": "χωρίς πηγή· κλάσεις IFC που δίνουν τα πατήματα μιας σκάλας (ADR-0010), και μεταλλικής με IfcPlate· επενδύσεις και κιγκλιδώματα δεν μετρούν"
@@ -186,6 +190,8 @@
    "prekia": [
     "ΠΡΕΚΙ"
    ],
+   "ypaithrioi_objecttype": ["ΕΞΩΣΤΗΣ", "ΗΜΙΥΠΑΙΘΡΙΟΣ", "ΑΓΓΛΙΚΗ_ΑΥΛΗ"],
+   "xoroi_exosti_objecttype": ["ΕΞΩΣΤΗΣ", "ΗΜΙΥΠΑΙΘΡΙΟΣ"],
    "koinoxrista_objecttype": [
     "ΚΟΙΝΟΧΡΗΣΤΟΣ_ΤΟΙΧΟΣ_ΚΛΙΜΑΚΟΣΤΑΣΙΟΥ"
    ],
@@ -256,7 +262,10 @@
   "pigi": "κωδικός ακινήτου → x οικοδομικής γραμμής, από τις ρυθμίσεις του έργου (--parametroi)· η γραμμή δεν υπάρχει στο IFC: χωρίς τιμή μπαίνει εκτός σχεδίου (-100000) με σημείωση"
  },
  "diktya": {
-  "timi": {"onomata_eidon": {"TOILETPAN": "ΛΕΚΑΝΗ_ΚΡΕΜΑΣΤΗ", "WASHHANDBASIN": "ΝΙΠΤΗΡΑΣ", "SHOWER": "ΝΤΟΥΖΙΕΡΑ", "BATH": "ΜΠΑΝΙΕΡΑ", "BIDET": "ΜΠΙΝΤΕ", "SINK": "ΝΕΡΟΧΥΤΗΣ", "WASHINGMACHINE": "ΠΛΥΝΤΗΡΙΟ_ΡΟΥΧΩΝ", "DISHWASHER": "ΠΛΥΝΤΗΡΙΟ_ΠΙΑΤΩΝ", "REFRIGERATOR": "ΨΥΓΕΙΟ"}, "typoi_kalymmaton": ["CLADDING"], "xoris_diastaseis": ["ΛΕΚΑΝΗ_ΚΡΕΜΑΣΤΗ"], "onoma_koutiou_stilis": "ΚΟΥΤΙ_ΣΤΗΛΗΣ", "onoma_protoixiou": "ΠΡΟΤΟΙΧΙΟ", "elaxisto_ypsos_koutiou_stilis_m": 2.0, "paroxes": {"ΚΟΥΖ_ΕΣΤΙΕΣ_ΦΟΥΡΝΟΣ": ["ΕΣΤΙΩΝ", "ΕΣΤΙΕΣ"], "ΨΥΓΕΙΟ": ["ΨΥΓΕΙΟΥ", "ΨΥΓΕΙΟ"], "ΚΟΥΖ_ΠΛΥΝΤΗΡΙΟ_ΠΙΑΤΩΝ": ["ΠΛΥΝΤΗΡΙΟΥ_ΠΙΑΤΩΝ", "ΠΛΥΝΤΗΡΙΟ_ΠΙΑΤΩΝ"], "ΠΛΥΝΤΗΡΙΟ_ΡΟΥΧΩΝ": ["ΠΛΥΝΤΗΡΙΟΥ_ΡΟΥΧΩΝ", "ΠΛΥΝΤΗΡΙΟ_ΡΟΥΧΩΝ"]}, "anoxi_paroxis_domatiou_m": 0.3, "anoxi_vasis_m": 0.3, "anoxi_idiou_eidous_m": 0.05, "foreis_eidon": ["ΚΟΥΖ_ΝΕΡΟΧΥΤΗΣ", "ΕΠΙΠΛΟ_ΝΙΠΤΗΡΑ"], "agnosto_kommati": "ΚΟΥΖ_ΑΓΝΩΣΤΟ", "seira_agnoston": ["ΚΟΥΖ_ΝΕΡΟΧΥΤΗΣ", "ΚΟΥΖ_ΠΛΥΝΤΗΡΙΟ_ΠΙΑΤΩΝ", "ΚΟΥΖ_ΕΣΤΙΕΣ_ΦΟΥΡΝΟΣ", "ΚΟΥΖ_ΠΑΓΚΟΣ_ΕΡΓΑΣΙΑΣ", "ΨΥΓΕΙΟ"], "elaxisto_ypsos_psygeiou_cm": 120.0},
+  "timi": {"onomata_eidon": {"TOILETPAN": "ΛΕΚΑΝΗ_ΚΡΕΜΑΣΤΗ", "WASHHANDBASIN": "ΝΙΠΤΗΡΑΣ", "SHOWER": "ΝΤΟΥΖΙΕΡΑ", "BATH": "ΜΠΑΝΙΕΡΑ", "BIDET": "ΜΠΙΝΤΕ", "SINK": "ΝΕΡΟΧΥΤΗΣ", "WASHINGMACHINE": "ΠΛΥΝΤΗΡΙΟ_ΡΟΥΧΩΝ", "DISHWASHER": "ΠΛΥΝΤΗΡΙΟ_ΠΙΑΤΩΝ", "REFRIGERATOR": "ΨΥΓΕΙΟ"}, "typoi_kalymmaton": ["CLADDING"], "dexamenes": {"BOILER": ["BOILER", "ΜΠΟΙΛΕΡ", "ΘΕΡΜΟΣΙΦΩΝΑΣ", "ΘΕΡΜΑΝΤΗΡΑΣ"]},
+   "syllektes": {"ΣΥ": ["ΣΥΛΛΕΚΤΗΣ", "ΣΥΛΛΕΚΤΕΣ"]},
+   "anoxi_omadas_syllekton_m": 0.3,
+   "xoris_diastaseis": ["ΛΕΚΑΝΗ_ΚΡΕΜΑΣΤΗ"], "onoma_koutiou_stilis": "ΚΟΥΤΙ_ΣΤΗΛΗΣ", "onoma_protoixiou": "ΠΡΟΤΟΙΧΙΟ", "elaxisto_ypsos_koutiou_stilis_m": 2.0, "paroxes": {"ΚΟΥΖ_ΕΣΤΙΕΣ_ΦΟΥΡΝΟΣ": ["ΕΣΤΙΩΝ", "ΕΣΤΙΕΣ"], "ΨΥΓΕΙΟ": ["ΨΥΓΕΙΟΥ", "ΨΥΓΕΙΟ"], "ΚΟΥΖ_ΠΛΥΝΤΗΡΙΟ_ΠΙΑΤΩΝ": ["ΠΛΥΝΤΗΡΙΟΥ_ΠΙΑΤΩΝ", "ΠΛΥΝΤΗΡΙΟ_ΠΙΑΤΩΝ"], "ΠΛΥΝΤΗΡΙΟ_ΡΟΥΧΩΝ": ["ΠΛΥΝΤΗΡΙΟΥ_ΡΟΥΧΩΝ", "ΠΛΥΝΤΗΡΙΟ_ΡΟΥΧΩΝ"]}, "anoxi_paroxis_domatiou_m": 0.3, "anoxi_vasis_m": 0.3, "anoxi_idiou_eidous_m": 0.05, "foreis_eidon": ["ΚΟΥΖ_ΝΕΡΟΧΥΤΗΣ", "ΕΠΙΠΛΟ_ΝΙΠΤΗΡΑ"], "agnosto_kommati": "ΚΟΥΖ_ΑΓΝΩΣΤΟ", "seira_agnoston": ["ΚΟΥΖ_ΝΕΡΟΧΥΤΗΣ", "ΚΟΥΖ_ΠΛΥΝΤΗΡΙΟ_ΠΙΑΤΩΝ", "ΚΟΥΖ_ΕΣΤΙΕΣ_ΦΟΥΡΝΟΣ", "ΚΟΥΖ_ΠΑΓΚΟΣ_ΕΡΓΑΣΙΑΣ", "ΨΥΓΕΙΟ"], "elaxisto_ypsos_psygeiou_cm": 120.0},
   "pigi": "ADR-0016: είδη, κουτιά στηλών και παροχές από τα μοντέλα Η/Μ (--diktya). Ονόματα από το PredefinedType του IFC 4.3, παροχές από λέξεις του ονόματος του IfcOutlet. foreis_eidon: έπιπλο που φέρει το είδος, δεν είναι το ίδιο το είδος. Οι ανοχές χωρίς πηγή"
  },
  "misi_zoni_kenou_tomis_m": {

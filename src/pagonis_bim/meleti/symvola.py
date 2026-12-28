@@ -105,6 +105,7 @@ class Ilektrologos:
         self.tol = float(self.t("genika", "anoxi_epikalypsis_cm2")) * self.k * self.k
         self.ap = Symvola()
         self.psila: list[Polygon] = []  # έπιπλα που κρύβουν το ύψος των διακοπτών
+        self.apo_montelo: set[str] = set()  # ετικέτες κουτιών με θέση στα μοντέλα Η/Μ: δεν προτείνονται ξανά
 
     def t(self, *kleidia: str) -> Any:
         return kn.timi(dict(self.kan), *kleidia)
@@ -363,7 +364,7 @@ class Ilektrologos:
     def texniko(self, rooms: Sequence[tuple[Mapping[str, Any], Polygon]], epipla: list[Mapping[str, Any]]) -> None:
         """ΗΠ / ΚΔ / ΣΕ / ΣΥ στο τεχνικό ντουλάπι (``texniko_ntoulapi``) και ζώνη συντήρησης μπροστά του."""
         onoma = str(self.th("texniko_ntoulapi"))
-        periexomeno = [str(v) for v in self.th("texniko_ntoulapi_periexomeno")]
+        periexomeno = [str(v) for v in self.th("texniko_ntoulapi_periexomeno") if v not in self.apo_montelo]
         ntoulapi = next((e for e in epipla if str(e["n"]).startswith(onoma)), None)
         if ntoulapi is None:
             xwros = next((str(r["name"]) for r, _ in rooms if r.get("katigoria") == "ΚΥΚΛΟΦΟΡΙΑ"), "ακίνητο")
@@ -619,6 +620,7 @@ def _eisodoi(
 def symvola(d: Mapping[str, Any], kan: Mapping[str, Any] | None = None, ana_metro: float = 100.0) -> Symvola:
     """Τα σύμβολα Η/Μ της σελίδας ``d`` (από ``meleti_akinitou``, μετά την ``topothetisi``)."""
     il = Ilektrologos(kan if kan is not None else kn.diavase(), ana_metro)
+    il.apo_montelo = {str(s.get("lab")) for s in d.get("symvola") or [] if s.get("apo_montelo")}
     typoi: Mapping[str, Any] = il.kan["typoi"]
     anoigmata = list(d.get("anoigmata", []))
     # δύο χώροι με ίδιο όνομα μένουν χωριστοί: κλειδί ο κωδικός του χώρου (#444)· η έξοδος γράφει το όνομα
@@ -660,7 +662,7 @@ def symvola(d: Mapping[str, Any], kan: Mapping[str, Any] | None = None, ana_metr
 def efarmose(d: dict[str, Any], kan: Mapping[str, Any] | None = None, ana_metro: float = 100.0) -> Symvola:
     """Γράφει τα σύμβολα στη σελίδα (``symvola``), τις γραμμές στο ``res`` και τη μέτρηση ΠΡΟΣΟΧΗ."""
     ap = symvola(d, kan, ana_metro)
-    diastaseis = [s for s in d.get("symvola") or [] if s.get("t") == "dim"]
+    diastaseis = [s for s in d.get("symvola") or [] if s.get("t") == "dim" or s.get("apo_montelo")]
     d["symvola"] = ap.symvola
     d.setdefault("res", []).extend(ap.res)
     prosoxh = sum(1 for r in ap.res if r[0] == "ΠΡΟΣΟΧΗ")

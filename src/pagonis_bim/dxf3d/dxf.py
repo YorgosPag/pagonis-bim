@@ -15,9 +15,11 @@ from ezdxf.lldxf.validator import is_valid_table_name
 
 from ..katopseis.ifc import sha256
 from . import sxima
+from .emfanisi import KRYFA, OUDETERO, Emfanisi, Ylika, diavase_xromata, elegxos_oraton, ftiaxe_layers, ftiaxe_opsi
 from .montelo import PSETS, Montelo, Stoixeio, diavase
 from .taftotita import megethos
 from .xdata import APPID, APPID_PSET, grapse_xdata
+from .xdata import stoixeia as stoixeia_xdata
 
 MEGISTO_ONOMA = 255
 
@@ -50,12 +52,11 @@ def _polygrammi(xoros: Any, r: Any, p: sxima.Prisma, g: dict[str, Any]) -> Any:
     return e
 
 
-def _ontotita(d: Any, s: Stoixeio, blocks: set[str], ev: dict[str, list[str]]) -> tuple[Any, tuple[float, ...]]:
+def _ontotita(
+    d: Any, s: Stoixeio, g: dict[str, Any], blocks: set[str], ev: dict[str, list[str]]
+) -> tuple[Any, tuple[float, ...]]:
     """(η μία οντότητα του στοιχείου, η αρχική της θέση)."""
     m = d.modelspace()
-    g: dict[str, Any] = {"layer": s.layer}
-    if s.xroma is not None:
-        g["true_color"] = s.xroma
     if not s.prismata:
         v, t = sxima.kolla(s.plegma)
         e = m.add_mesh(dxfattribs=g)
@@ -89,11 +90,16 @@ def ftiaxe(mo: Montelo, sha: str, stoixeia: list[Stoixeio], ev: dict[str, list[s
         d.header.custom_vars.append(k, v)
     d.appids.new(APPID)
     d.appids.new(APPID_PSET)
-    for o in sorted({s.layer for s in stoixeia}):
-        d.layers.add(o)
+    ylika, emf = Ylika(d), {}
+    for s in stoixeia:
+        if s.emfanisi is None and s.klasi not in KRYFA:
+            ev["χωρίς χρώμα, μπήκε ουδέτερο γκρι"].append(f"{s.klasi} «{s.onoma or ''}» {s.gid}")
+        e = s.emfanisi or (None if s.klasi in KRYFA else Emfanisi(OUDETERO))
+        emf[s.gid] = ylika.attribs(s.layer, s.idio.get("Material"), e)
+    ftiaxe_layers(d, ((s.layer, emf[s.gid]) for s in stoixeia))
     blocks: set[str] = set()
     for s in stoixeia:
-        e, thesi = _ontotita(d, s, blocks, ev)
+        e, thesi = _ontotita(d, s, emf[s.gid], blocks, ev)
         arxi = {
             "OriginalPosition": " ".join(f"{x:.6f}" for x in thesi),
             "OriginalSize": " ".join(f"{x:.6f}" for x in megethos(e) or ()),
@@ -106,19 +112,27 @@ def ftiaxe(mo: Montelo, sha: str, stoixeia: list[Stoixeio], ev: dict[str, list[s
     if stoixeia:
         a = np.vstack([s.plegma[0].min(0) for s in stoixeia]).min(0)
         b = np.vstack([s.plegma[0].max(0) for s in stoixeia]).max(0)
-        d.set_modelspace_vport(float(b[1] - a[1]) * 1.1, (float(a[0] + b[0]) / 2, float(a[1] + b[1]) / 2))
+        ftiaxe_opsi(d, a, b)
+    elegxos_oraton(((stoixeia_xdata(e).get("IfcClass"), e.dxf.layer) for e in d.modelspace()), d)
     return d
 
 
 def exagage(
-    ifc: Path, fakelos: Path, *, nimata: int | None = None, psets: Sequence[str] = PSETS, force: bool = False
+    ifc: Path,
+    fakelos: Path,
+    *,
+    nimata: int | None = None,
+    psets: Sequence[str] = PSETS,
+    xromata: Path | None = None,
+    force: bool = False,
 ) -> dict[str, Any]:
     """Γράφει `<ifc>_3D.dxf` και `<ifc>_3D.json`. Επιστρέφει την αναφορά."""
     exodoi = [fakelos / f"{ifc.stem}_3D{x}" for x in (".dxf", ".json")]
     if not force and (y := [p.name for p in exodoi if p.exists()]):
         raise ValueError(f"υπάρχουν ήδη: {', '.join(y)} (--force για αντικατάσταση)")
     sha = sha256(ifc)
-    mo = diavase(ifc, nimata, psets)
+    egk = diavase_xromata(xromata, sha) if xromata else {}
+    mo = diavase(ifc, nimata, psets, egk)
     _elegxos_layers(mo)
     ev = mo.evrimata
     d = ftiaxe(mo, sha, mo.stoixeia, ev)
@@ -135,6 +149,8 @@ def exagage(
             "pigi": dict(Counter(s.layer_pigi for s in mo.stoixeia)),
             "plithos": dict(sorted(Counter(s.layer for s in mo.stoixeia).items())),
         },
+        "xromata": {"arxeio": xromata.name, "sha256": sha256(xromata)} if xromata else None,
+        "krymmena": sum(s.klasi in KRYFA for s in mo.stoixeia),
         "ontotites": len(mo.stoixeia),
         "morfes": dict(sorted(morfes.items())),
         "ana_orofo": dict(sorted(Counter(s.orofos or "χωρίς όροφο" for s in mo.stoixeia).items())),

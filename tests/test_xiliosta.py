@@ -45,12 +45,16 @@ PARADEIGMA = RIZA / "docs" / "entoles" / "xiliosta_paradeigma.json"
 
 @pytest.fixture
 def d() -> dict[str, Any]:
-    return diavase(PARADEIGMA)
+    """Το παράδειγμα με ακέραια χιλιοστά· τα δεκαδικά έχουν δικά τους τεστ."""
+    d = diavase(PARADEIGMA)
+    d["parametroi"]["dekadika"] = {"timi": 0, "pigi": "δοκιμή"}
+    return d
 
 
-def _xiliosta(r: dict[str, Any], pinakas: str) -> dict[str, int]:
+def _xiliosta(r: dict[str, Any], pinakas: str, dekadika: int = 0) -> dict[str, Any]:
     p = next(p for p in r["pinakes"] if p["kodikos"] == pinakas)
-    assert p["athroisma"] == p["n"] == sum(g["xiliosta"] for g in p["grammes"])
+    assert p["athroisma"] == p["n"] == sum(Fraction(str(g["xiliosta"])) for g in p["grammes"])
+    assert p["dekadika"] == dekadika
     return {g["kodikos"]: g["xiliosta"] for g in p["grammes"]}
 
 
@@ -102,6 +106,85 @@ def test_kaneis_den_apexei_ena_xiliosto() -> None:
     m = megalytero_ypoloipo(vari, 1000)
     assert sum(x.teliko for x in m.values()) == 1000
     assert all(abs(x.teliko - x.akrives) < 1 for x in m.values())
+
+
+# --- δεκαδικά ψηφία ---
+
+
+def _me_dekadika(d: dict[str, Any], dekadika: int) -> dict[str, Any]:
+    d["parametroi"]["dekadika"] = {"timi": dekadika, "pigi": "δοκιμή"}
+    return ypologise(d)
+
+
+def test_proepilogi_xilia_me_dyo_dekadika() -> None:
+    p = PROEPILOGES["dekadika"]
+    assert (PROEPILOGES["n"].timi, p.timi) == (1000, 2)
+    assert "πρόταση, προς έλεγχο από συμβολαιογράφο" in p.pigi
+    r = ypologise(diavase(PARADEIGMA))
+    assert r["ekdosi_sxhmatos"] == 3 and [x["dekadika"] for x in r["pinakes"]] == [2] * 5
+
+
+@pytest.mark.parametrize("dekadika", [0, 1, 2])
+@pytest.mark.parametrize("apothikes", ["xorista", "mazi"])
+def test_athroisma_akrivos_xilia_me_kathe_dekadika(d: dict[str, Any], dekadika: int, apothikes: str) -> None:
+    d["parametroi"]["apothikes_xiliosta"] = {"timi": apothikes, "pigi": "δοκιμή"}
+    r = _me_dekadika(d, dekadika)
+    monada = Fraction(1, 10**dekadika)
+    for p in r["pinakes"]:
+        x = {g["kodikos"]: Fraction(str(g["xiliosta"])) for g in p["grammes"]}
+        assert sum(x.values()) == 1000 == p["athroisma"] and p["dekadika"] == dekadika
+        for g in p["grammes"]:
+            assert (x[g["kodikos"]] / monada).denominator == 1  # ποτέ περισσότερα ψηφία
+            assert x[g["kodikos"]] - Fraction(str(g["akeraio"])) in (0, monada)
+            assert g["akrives"] == pytest.approx(g["akeraio"] + g["ypoloipo"], abs=2e-6)
+            assert isinstance(g["xiliosta"], int if dekadika == 0 else float)
+        if "ana_ktirio" in p:
+            assert sum(Fraction(str(v)) for v in p["ana_ktirio"].values()) == 1000
+    assert sum(Fraction(str(v)) for v in r["sygkrisi_me_emvado"]["xiliosta"].values()) == 1000
+
+
+def test_ta_dekadika_einai_idia_moirasia_se_mikroteri_monada(d: dict[str, Any]) -> None:
+    dyo = _me_dekadika(d, 2)
+    d["parametroi"]["n"] = {"timi": 100000, "pigi": "δοκιμή"}
+    akeraia = _me_dekadika(d, 0)
+    for a, b in zip(dyo["pinakes"], akeraia["pinakes"], strict=True):
+        assert [g["xiliosta"] for g in a["grammes"]] == [g["xiliosta"] / 100 for g in b["grammes"]]
+
+
+def test_mikri_apothiki_den_vgainei_miden_me_dyo_dekadika(d: dict[str, Any]) -> None:
+    del d["parametroi"]["apothikes_xiliosta"]
+    d["apothikes"][0]["emvado_m2"] = Decimal("0.5")
+    assert _me_dekadika(d, 0)["katastasi"] == "provlima"
+    r = _me_dekadika(d, 2)
+    assert _xiliosta(r, "P1", 2)["ΑΠ-Α-0"] > 0 and r["katastasi"] == "protasi"
+
+
+@pytest.mark.parametrize("timi", [3, -1, True, Decimal("1.5"), "2", None])
+def test_dekadika_mono_0_1_2(timi: Any) -> None:
+    with pytest.raises(ValueError, match=r"dekadika.*0, 1, 2"):
+        rythmiseis({"dekadika": {"timi": timi, "pigi": "x"}})
+
+
+def test_i_anafora_grafei_stathera_dekadika(d: dict[str, Any]) -> None:
+    md = markdown(_me_dekadika(d, 2))
+    assert "άθροισμα τελικών **1000,00**" in md
+    p1 = md.split("## Π1")[1].split("## Π2")[0]
+    grammes = [x.split(" | ") for x in p1.splitlines() if x.startswith(("| Α-", "| Β-"))]
+    assert len(grammes) == 8 and all(re.fullmatch(r"\d+,\d\d \|", g[-1]) for g in grammes)
+    assert "άθροισμα τελικών **1000**" in markdown(_me_dekadika(d, 0))
+
+
+def test_isa_vari_me_diafora_mias_monadas_simeionontai(d: dict[str, Any]) -> None:
+    a1 = _katoikia(d, "Α-1")
+    for kod in ("Α-2", "Α-3"):
+        k = _katoikia(d, kod)
+        k.clear()
+        k.update(copy.deepcopy(a1) | {"kodikos": kod})
+    d["apothikes"] = []
+    d["katoikies"] = [k for k in d["katoikies"] if k["kodikos"] in ("Α-1", "Α-2", "Α-3")]
+    d["ktiria"], d["anelkystires"], d["dianomes"] = d["ktiria"][:1], d["anelkystires"][:1], []
+    keimena = [e["keimeno"] for e in _me_dekadika(d, 2)["evrimata"] if e["pedio"] == "xiliosta"]
+    assert keimena and all("0,01 διαφορά" in k and "Α-1 = 333,34, Α-2 = 333,33" in k for k in keimena)
 
 
 # --- το φανταστικό παράδειγμα ---
@@ -474,16 +557,18 @@ def test_psiloteroi_orofoi_kai_dikoi_syntelestes(d: dict[str, Any]) -> None:
 
 
 def test_kanenas_kryfos_arithmos_ston_ypologismo() -> None:
-    """Συντελεστές μόνο στο parametroi.py: αλλού επιτρέπονται 0, 1 και τα ψηφία εμφάνισης."""
+    """Συντελεστές μόνο στο parametroi.py: αλλού επιτρέπονται 0, 1, 10, τα ψηφία εμφάνισης και η έκδοση σχήματος."""
     fakelos = Path(xiliosta.__file__).parent
     for onoma in ("ypologismos.py", "stroggylopoiisi.py", "eisodos.py"):
-        dentro = ast.parse(re.sub(r"^PSIFIA = \d+$", "", (fakelos / onoma).read_text(encoding="utf-8"), flags=re.M))
+        dentro = ast.parse(
+            re.sub(r"^(?:PSIFIA|EKDOSI_SXHMATOS) = \d+", "", (fakelos / onoma).read_text(encoding="utf-8"), flags=re.M)
+        )
         arithmoi = {
             k.value
             for k in ast.walk(dentro)
             if isinstance(k, ast.Constant) and isinstance(k.value, (int, float)) and not isinstance(k.value, bool)
         }
-        assert arithmoi <= {0, 1, 10}, onoma  # 10: πόσα σφάλματα σχήματος τυπώνονται
+        assert arithmoi <= {0, 1, 10}, onoma  # 10: σφάλματα σχήματος που τυπώνονται, βάση των δεκαδικών
 
 
 # --- IFC ---
@@ -808,7 +893,9 @@ def test_entoli_grafei_json_kai_anafora(tmp_path: Path, capsys: pytest.CaptureFi
     js, md = tmp_path / "r.json", tmp_path / "r.md"
     assert main(["xiliosta", str(PARADEIGMA), "--json", str(js), "--anafora", str(md)]) == 0
     r = json.loads(js.read_text(encoding="utf-8"))
-    assert r["pinakes"][0]["athroisma"] == 1000 and len(r["piges"][0]["sha256"]) == 64
+    assert (
+        r["pinakes"][0]["athroisma"] == 1000 and r["pinakes"][0]["dekadika"] == 2 and len(r["piges"][0]["sha256"]) == 64
+    )
     assert SIMANSI in md.read_text(encoding="utf-8") and SIMANSI in capsys.readouterr().out
     assert main(["xiliosta", str(PARADEIGMA), "--json", str(js)]) == 2  # ποτέ πάνω σε υπάρχον
     assert "υπάρχει ήδη" in capsys.readouterr().err

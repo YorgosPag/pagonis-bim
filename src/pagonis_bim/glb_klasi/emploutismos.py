@@ -61,7 +61,7 @@ PEDIA = ("ifc", "typos", "goneas")
 _APAGOREYMENOS_FAKELOS = "public"
 _MAGIC = 0x46546C67
 _JSON = 0x4E4F534A
-_GLB = re.compile(r"^montelo_3d_(?P<fk>[A-Za-z0-9_]+)\.glb$")
+_GLB = re.compile(r"^montelo_3d_(?P<fk>[A-Za-z0-9_-]+)\.glb$")
 
 Pliroforia = tuple[str, str, str | None]
 _KOUFOMATA = {"IfcDoor": "OperationType", "IfcWindow": "PartitioningType"}

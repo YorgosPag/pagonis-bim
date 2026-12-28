@@ -4,7 +4,7 @@
          · [ Σ(A · κ_ορόφου) + κ_μέσος · (A_ημιυπ · κ_ημιυπ + A_εξώστη · κ_εξώστη) ]
     κ_μέσος = Σ(A · κ_ορόφου) / ΣA
     W  = W0 + A_θέσης · κ_θέσης   (και A_αποθήκης · κ_αποθήκης: ξεχωριστή γραμμή ή μέσα στην κατοικία)
-    m  = N · W / ΣW   → μεγαλύτερο υπόλοιπο, ώστε Σm = N
+    m  = N · W / ΣW   → μεγαλύτερο υπόλοιπο στα δεκαδικά ψηφία της παραμέτρου `dekadika`, ώστε Σm = N
 
 Η διανομή των αποθηκών χρησιμοποιεί το W0, που δεν περιέχει αποθήκες: έτσι δεν υπάρχει κύκλος.
 Πράξεις με κλάσματα· στρογγυλοποίηση μόνο στην εμφάνιση (`PSIFIA`) και στα τελικά χιλιοστά.
@@ -19,12 +19,12 @@ from typing import Any
 
 from .eisodos import elegxe_anafores
 from .parametroi import KATO_APO_ISOGEIO, OROFOI, Parametros, klasma, rythmiseis
-from .stroggylopoiisi import megalytero_ypoloipo
+from .stroggylopoiisi import grafi, megalytero_ypoloipo, monades, se_meridio
 
 SIMANSI = (
     "ΠΡΟΤΑΣΗ ΠΡΟΣ ΕΛΕΓΧΟ ΑΠΟ ΣΥΜΒΟΛΑΙΟΓΡΑΦΟ. Δεν είναι τελικός πίνακας: ισχύει μόνο ό,τι υπογραφεί στη συστατική πράξη."
 )
-EKDOSI_SXHMATOS = 1
+EKDOSI_SXHMATOS = 3  # 3: δεκαδικά, `dekadika` σε κάθε πίνακα· το 2 είναι το πακέτο της σελίδας (pagonis-elegxoi)
 PSIFIA = 6
 VASEIS = {
     "mikto": "μικτό εμβαδόν κλειστών χώρων, με εξωτερικούς τοίχους (IPMS 3.1 χωρίς τους ανοιχτούς χώρους)",
@@ -297,8 +297,9 @@ class _Ypologismos:
 
     def pinakas(self, kodikos: str, titlos: str, grammes: list[dict[str, Any]]) -> dict[str, Any]:
         """Πίνακας από γραμμές με `kodikos`, `eidos`, `_varos` (και ό,τι άλλο εξηγεί το βάρος)."""
-        n = int(self.p["n"].timi)
-        meridia = megalytero_ypoloipo({g["kodikos"]: g["_varos"] for g in grammes}, n)
+        n, dekadika = int(self.p["n"].timi), int(self.p["dekadika"].timi)
+        meridia = megalytero_ypoloipo({g["kodikos"]: g["_varos"] for g in grammes}, monades(n, dekadika))
+        monada = monades(1, dekadika)
         exodos = []
         for g in grammes:
             m = meridia[g["kodikos"]]
@@ -306,10 +307,10 @@ class _Ypologismos:
                 {
                     **{k: v for k, v in g.items() if not k.startswith("_")},
                     "varos": _ar(m.varos),
-                    "akrives": _ar(m.akrives),
-                    "akeraio": m.akeraio,
-                    "ypoloipo": _ar(m.ypoloipo),
-                    "xiliosta": m.teliko,
+                    "akrives": _ar(m.akrives / monada),
+                    "akeraio": se_meridio(m.akeraio, dekadika),
+                    "ypoloipo": _ar(m.ypoloipo / monada),
+                    "xiliosta": se_meridio(m.teliko, dekadika),
                 }
             )
         ana_varos: dict[Fraction, list[str]] = {}
@@ -321,15 +322,17 @@ class _Ypologismos:
                     "proeidopoiisi",
                     kodikos,
                     "xiliosta",
-                    "ίδια αξία αλλά ένα χιλιοστό διαφορά από τη στρογγυλοποίηση: "
-                    + ", ".join(f"{k} = {meridia[k].teliko}" for k in idia),
+                    f"ίδια αξία αλλά {grafi(se_meridio(1, dekadika), dekadika)} διαφορά από τη στρογγυλοποίηση: "
+                    + ", ".join(f"{k} = {grafi(se_meridio(meridia[k].teliko, dekadika), dekadika)}" for k in idia),
                 )
         return {
             "kodikos": kodikos,
             "titlos": titlos,
             "n": n,
+            "dekadika": dekadika,
             "athroisma_varon": _ar(sum((g["_varos"] for g in grammes), Fraction(0))),
-            "athroisma": sum(m.teliko for m in meridia.values()),
+            "athroisma": se_meridio(sum(m.teliko for m in meridia.values()), dekadika),
+            "_monades": {k: m.teliko for k, m in meridia.items()},
             "grammes": exodos,
         }
 
@@ -415,7 +418,10 @@ def _pinakes(
                 for a in dikes
             ]
     p1 = y.pinakas("P1", "Π1 Συνιδιοκτησία οικοπέδου", grammes)
-    p1["ana_ktirio"] = {kt: sum(g["xiliosta"] for g in p1["grammes"] if g["ktirio"] == kt) for kt in y.ktiria}
+    p1["ana_ktirio"] = {
+        kt: se_meridio(sum(p1["_monades"][g["kodikos"]] for g in grammes if g["ktirio"] == kt), p1["dekadika"])
+        for kt in y.ktiria
+    }
     for g in p1["grammes"]:
         if g["xiliosta"] == 0:
             y.evrima(
@@ -423,7 +429,7 @@ def _pinakes(
                 g["kodikos"],
                 "xiliosta",
                 f"χωριστή ιδιοκτησία με 0 στα {p1['n']} (ακριβές {g['akrives']}): "
-                "μεγαλύτερο n ή apothikes_xiliosta = mazi",
+                "περισσότερα δεκαδικά (dekadika) ή apothikes_xiliosta = mazi",
             )
     pinakes = [p1]
     for ktirio in y.ktiria:
@@ -488,11 +494,11 @@ def ypologise(d: dict[str, Any], evrimata_eisodou: Sequence[dict[str, str]] = ()
     sygkrisi: dict[str, Any] | None = None
     if not ellipes:
         pinakes = _pinakes(y, katoikies, apothikes, theseis)
-        n = int(y.p["n"].timi)
-        emvada = megalytero_ypoloipo({k["kodikos"]: k["_kleisto"] for k in katoikies}, n)
+        n, dekadika = int(y.p["n"].timi), int(y.p["dekadika"].timi)
+        emvada = megalytero_ypoloipo({k["kodikos"]: k["_kleisto"] for k in katoikies}, monades(n, dekadika))
         sygkrisi = {
             "titlos": "Μόνο για σύγκριση: μοιρασιά των κατοικιών με σκέτο εμβαδόν κλειστών χώρων, όχι με αξία",
-            "xiliosta": {k: m.teliko for k, m in emvada.items()},
+            "xiliosta": {k: se_meridio(m.teliko, dekadika) for k, m in emvada.items()},
         }
     if ellipes:
         katastasi = "ellipes"
@@ -519,7 +525,7 @@ def ypologise(d: dict[str, Any], evrimata_eisodou: Sequence[dict[str, str]] = ()
         ),
         "theseis": [_dimosia(t) for t in theseis],
         "thesi_metra": thesi_metra,
-        "pinakes": pinakes,
+        "pinakes": [_dimosia(p) for p in pinakes],
         "simeiosi_p2a": "Τα κοινά όλου του συγκροτήματος (Π2α) μοιράζονται με τα ίδια χιλιοστά του Π1.",
         "simeiosi_p4": "Π4 Θέρμανση: δεν βγαίνει εδώ. "
         "Μόνο αν είναι κεντρική, από τη μελέτη θέρμανσης (π.δ. 27.9/7.11.1985).",

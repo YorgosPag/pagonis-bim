@@ -13,6 +13,7 @@ from xml.etree import ElementTree as ET
 
 import ifcopenshell
 
+from ..meleti import dilomenes as dl
 from ..meleti import kanones as kn
 from ..meleti import kleidi as kl
 from ..meleti.paragogi import (
@@ -75,6 +76,12 @@ def parser(sub: Any) -> argparse.ArgumentParser:
         help="IFC των Η/Μ (αποχέτευση, ηλεκτρολογικά· μόνο ανάγνωση, επαναλαμβάνεται): είδη υγιεινής, κουτιά στηλών και"
         " παροχές συσκευών έρχονται από εκεί (ADR-0016)",
     )
+    p.add_argument(
+        "--theseis",
+        default=None,
+        help="JSON με δηλωμένες θέσεις επίπλων και συσκευών ανά ακίνητο (ADR-0021)· μαζί με --epiplosi."
+        " Ό,τι έχει ήδη το μοντέλο μένει όπως είναι",
+    )
     p.add_argument("--nimata", type=int, default=None, help="νήματα τριγωνισμού (προεπιλογή: όλοι οι πυρήνες)")
     return p
 
@@ -94,6 +101,8 @@ def trexe(a: argparse.Namespace) -> int:
         if leipoun := [p for p in a.diktya if not Path(p).is_file()]:
             raise ValueError(f"δεν βρέθηκαν τα μοντέλα Η/Μ: {', '.join(leipoun)}")
         elegxos_exodou(ifc, fakelos)
+        if a.theseis and not a.epiplosi:
+            raise ValueError("το --theseis θέλει --epiplosi")
         sygkrisi = Path(a.sygkrisi) if a.sygkrisi else None
         prot_path = Path(a.protypo) if a.protypo else None
         for pigi in (sygkrisi, prot_path):
@@ -116,6 +125,7 @@ def trexe(a: argparse.Namespace) -> int:
             thesi=thesi,
             bcf_thematon=Path(a.bcf_thematon) if a.bcf_thematon else None,
             diktya=[Path(p) for p in a.diktya],
+            theseis=dl.diavase(Path(a.theseis)) if a.theseis else None,
         )
     except (OSError, ValueError, RuntimeError, ifcopenshell.Error, zipfile.BadZipFile, ET.ParseError) as e:
         print(f"✗ {e}", file=sys.stderr)

@@ -55,6 +55,7 @@ from . import kanones as kn
 from . import kouzina as kz
 from . import skala as sk
 from . import themata as thm
+from .dilomenes import VLEPEI, prosthese
 from .elegxoi import Evrima
 from .epipeda import Epipedo, enose
 from .prothema import (
@@ -1161,6 +1162,7 @@ def _zwnh_mprosta(
     anoxi: float,
     diplana: BaseGeometry | None = None,
     entheto: Polygon | None = None,
+    vlepei: tuple[float, float] | None = None,
 ) -> tuple[Polygon, str, list[str]] | None:
     """Η ζώνη χρήσης ενός επίπλου (``zwnh`` του τύπου: πλάτος × βάθος ή μόνο βάθος), κεντραρισμένη μπροστά του,
     το όνομά της και όσα της κόβει ο χώρος (``_komena``).
@@ -1170,6 +1172,7 @@ def _zwnh_mprosta(
     τύπου· σε ισοπαλία, κλειδί από τη γεωμετρία (όχι από τη σειρά των κορυφών). Όπως το ``sto_toixo`` (#448).
     ``diplana``: τα άλλα έπιπλα του χώρου. Πλευρά που ακουμπά σε έπιπλο δεν είναι ούτε πλάτη ούτε μπροστινή (σειρά
     πάγκων: η ζώνη δεν πέφτει στο διπλανό ντουλάπι)· αν δεν μένει καμία, μετρούν όλες όπως χωρίς ``diplana``.
+    ``vlepei``: η δηλωμένη διεύθυνση της μπροστινής πλευράς (ADR-0021)· αν δοθεί, καμία άλλη επιλογή δεν γίνεται.
     ``entheto``: είδος χωνεμένο στο ``g``· η ζώνη ξεκινά από το ``g``, στη θέση και στο πλάτος του χωνεμένου.
     """
     r = g.minimum_rotated_rectangle
@@ -1190,6 +1193,14 @@ def _zwnh_mprosta(
         zeygi = [i for i in range(4) if elefth[i] and elefth[(i + 2) % 4]]
         konta = [i for i in zeygi if i in piso]
         piso = konta or [i for i in zeygi if apost[i] <= min(apost[j] for j in zeygi) + 1e-9] or piso
+    if vlepei is not None:
+        k0 = r.centroid
+
+        def pros_ta_ekei(i: int) -> float:
+            m = meso(akmes[i])
+            return float(((m.x - k0.x) * vlepei[0] + (m.y - k0.y) * vlepei[1]) / (m.distance(k0) or 1.0))
+
+        piso = [min(range(4), key=pros_ta_ekei)]
     platos = float(typos.get("platos", 0)) * ana_cm
     vathos = float(typos.get("vathos", 0)) * ana_cm
 
@@ -1413,7 +1424,9 @@ def zwnes_epiplon_ifc(
             if not (el[0] and el[2]) and not (el[1] and el[3]):
                 d.setdefault("res", []).append(["INFO", f"{e['n']} ({kl}): γωνιακό, χωρίς δική του ζώνη χρήσης"])
                 continue
-        z = _zwnh_mprosta(pe, dapedo[kl], t, ana_cm, anoxi, enosi(alla) if alla else None, entheto)
+        z = _zwnh_mprosta(
+            pe, dapedo[kl], t, ana_cm, anoxi, enosi(alla) if alla else None, entheto, VLEPEI.get(e.get("vlepei", ""))
+        )
         if z is None and t.get("zwnh"):
             d.setdefault("res", []).append(
                 ["ΠΡΟΣΟΧΗ", f"{e['n']} ({kl}): χωρίς ζώνη χρήσης, δεν μένει χώρος μπροστά του μέσα στον χώρο"]
@@ -2164,6 +2177,7 @@ def ektelese(
     thesi: Mapping[str, Any] | None = None,
     bcf_thematon: Path | None = None,
     diktya: Iterable[Path] = (),
+    theseis: Mapping[str, Any] | None = None,
 ) -> Apotelesma:
     """Διαβάζει το IFC (μόνο ανάγνωση) και γράφει ένα JSON ανά ακίνητο + `anafora_meletis.json` + `ANAFORA.md`.
 
@@ -2172,6 +2186,7 @@ def ektelese(
     ελέγχους με δομημένα ευρήματα (φάση 2δ, ``elegxoi``).
     Με ``thesi`` (``kleidi.diavase_thesi()``) κάθε JSON παίρνει το ``kleidi`` (σκαρίφημα θέσης) του ακινήτου.
     Με ``diktya`` (IFC των Η/Μ, μόνο ανάγνωση) τα είδη, τα κουτιά στηλών και οι παροχές έρχονται από εκεί (ADR-0016).
+    Με ``theseis`` (``dilomenes.diavase()``) και ``kanones`` μπαίνουν οι δηλωμένες θέσεις που λείπουν από το μοντέλο.
     Με ``bcf_thematon`` (BCF του έργου, μόνο ανάγνωση) τα ανοιχτά θέματα μπαίνουν στο ``themata`` (#450).
     """
     import ifcopenshell
@@ -2189,6 +2204,10 @@ def ektelese(
         if agnosta:
             raise ValueError(f"δεν υπάρχουν στο IFC: {', '.join(agnosta)}")
         kodikoi = zitoumena
+    if theseis is not None and not set(theseis["akinita"]) & set(
+        kodikoi
+    ):  # λάθος αρχείο: σιωπηλά δεν θα έμπαινε τίποτα
+        raise ValueError("κανένα ακίνητο του αρχείου θέσεων δεν υπάρχει στο IFC")
     pigi = {"arxeio": ifc.name, "sha256": sha}
     if m.diktya is not None:
         katataxi_diktyon(m, par)  # πριν από κάθε μελέτη: μοντέλο που δεν ταιριάζει πουθενά σταματά εδώ
@@ -2206,6 +2225,8 @@ def ektelese(
             d = ml.dedomena
             d["res"] = [r for r in d["res"] if r[1] != xoris]
             d["apofash"] = [a for a in d["apofash"] if a != xoris]
+            if theseis is not None:
+                prosthese(d, theseis, Plaisio(par["plaisio"]), kanones, ml.kodikos, ml.orofos)
             apo_ifc = list(d["epipla"])
             if apo_ifc:
                 zw = zwnes_epiplon_ifc(d, kanones, float(par["plaisio"]["ana_metro"]))

@@ -7,6 +7,7 @@
 - 4 φύλλο πόρτας × κουτί / ζώνη · 5 απόσταση από το πλαίσιο πόρτας · 5b φύλλα ανοιγόμενης ντουλάπας
 - 5c πόρτες συσκευών κουζίνας · τρίγωνο κουζίνας · 6b διαδρομές από την είσοδο · 6c διαδρομές με καθισμένο
 - 7 ελάχιστα πλάτη χώρων (ο 8, εμβαδά, γράφεται ήδη από την ``paragogi``)
+- 3b ελεύθερο βάθος μπροστά στη λεκάνη ως τοίχο ή είδος · 10 εστία, απορροφητήρας, ψηλό έπιπλο σε παράθυρο
 - 9 έπιπλο / ζώνη πάνω στην εσωτερική σκάλα, έπιπλο στο πλατύσκαλό της (ADR-0010)
 
 Κάθε αποτυχία γίνεται εύρημα ``{k, t, elegxos, refs, bbox}`` στο ``evrimata`` της σελίδας, μια γραμμή στο ``res``
@@ -35,7 +36,8 @@ from ..entoles_koina import bcf
 from . import anoikta as an
 from . import evrima_kleidi as ek
 from . import kanones as kn
-from .prothema import Kouti, enthetos
+from .dilomenes import VLEPEI
+from .prothema import EIDH_YGIEINHS, Kouti, enthetos
 from .prothema import typos_onomatos as _typos
 from .xwroi import Xwroi
 
@@ -55,6 +57,7 @@ class Stoixeio:
     y0: float = 0.0
     y1: float = 0.0
     typos_ifc: str = ""
+    vlepei: str = ""
 
 
 @dataclass
@@ -194,6 +197,7 @@ class Elegktis:
                 float(e.get("y0") or 0),
                 float(e.get("y1") or 0),
                 str(e.get("typos_ifc") or ""),
+                str(e.get("vlepei") or ""),
             )
             for e in d.get("epipla", [])
             if (g := _poly(e.get("p"))) is not None
@@ -347,6 +351,74 @@ class Elegktis:
                         SYGKROUSI, "3", f"{e.n} μέσα στη ζώνη {z.n} ({self.ek2(ov.area)} εκ.²)", [e.n, z.n], [ov]
                     )
 
+    # ---------------------------------------------------------------- 3b
+    def mprosta_sti_lekani(self) -> None:
+        """Ελεύθερο βάθος μπροστά στη λεκάνη, σε όλο το πλάτος της, ως τον τοίχο, το κουτί ή το είδος απέναντι.
+
+        Η ζώνη χρήσης κόβεται στον τοίχο, οπότε ένα στενό λουτρό δεν θα φαινόταν στον έλεγχο 3. Είδος που πατά ήδη τη
+        ζώνη το γράφει ο 3 και δεν γράφεται δεύτερη φορά.
+        """
+        zitei = self.cm(self.t("genika", "eleythero_mprosta_se_lekani_cm"))
+        orio = self.cm(self.t("genika", "sygkrousi_mprosta_se_lekani_cm"))
+        anoxi = self.cm(self.t("genika", "anoxi_epafis_toixou_cm"))
+        for e in self.epipla:
+            if e.typos_ifc not in ("TOILETPAN", "WCSEAT") or e.xwros not in self.rooms:
+                continue
+            q, z = self.rooms[e.xwros][0], self.zwnh_epiplou(e)
+            c = e.g.centroid
+            if e.vlepei:
+                pros: Point | None = Point(*(a + v * 1e4 for a, v in zip((c.x, c.y), VLEPEI[e.vlepei], strict=True)))
+            elif z is not None:
+                pros = z.g.centroid
+            else:
+                akmi = _mprosta_apo_toixo(e.g, q, anoxi)
+                pros = akmi and Point((akmi[0][0] + akmi[1][0]) / 2, (akmi[0][1] + akmi[1][1]) / 2)
+            if pros is None:
+                self.evrima(DEN_ELEGXTHIKE, "3b", f"{e.n}: άγνωστο προς τα πού κοιτά", [e.n], [e.g])
+                continue
+            a, b, n = _metopo(e.g, pros)
+            loris = Polygon([a, b, *((p[0] + n[0] * zitei, p[1] + n[1] * zitei) for p in (b, a))])
+            empodia = [("ο τοίχος", loris.difference(q), False)] + [
+                (o.n, o.g.intersection(loris), z is not None and o.g.intersection(z.g).area > self.tol)
+                for o in self.tou_xwrou(e.xwros)
+                if o is not e and self.kato(o)
+            ]
+            vathi = [
+                (min((x - a[0]) * n[0] + (y - a[1]) * n[1] for x, y in k.exterior.coords), onoma, g, grammeno)
+                for onoma, g, grammeno in empodia
+                if g.area > self.tol
+                for k in _kommatia(g)
+            ]
+            if not vathi:
+                continue
+            vathos, onoma, g, grammeno = min(vathi, key=lambda v: v[0])
+            if grammeno or vathos >= zitei - self.cm(0.05):
+                continue
+            t = f"μπροστά στη {e.n} μένουν {self.ek(max(vathos, 0.0))} εκ. ως {onoma} (ελάχιστο {self.ek(zitei)})"
+            refs = [e.n] if onoma == "ο τοίχος" else [e.n, onoma]
+            self.evrima(SYGKROUSI if vathos < orio else PROSOXI, "3b", t, refs, [g])
+
+    # ---------------------------------------------------------------- 10
+    def parathyra(self) -> None:
+        """Εστία ή απορροφητήρας μπροστά σε παράθυρο: σύγκρουση. Άλλο έπιπλο ψηλότερο από την ποδιά: προσοχή."""
+        zwnh = self.cm(self.t("topothetisi", "zwnh_parathyrou_cm"))
+        podia = float(self.t("topothetisi", "ypsos_podias_parathyrou_cm"))
+        estia = tuple(str(x) for x in self.t("genika", "onomata_estias"))
+        for a in self.anoigmata:
+            if not a.typos.startswith("ΠΑΡΑΘ"):
+                continue
+            mprosta = a.line.buffer(zwnh, cap_style="flat")
+            for e in self.epipla:
+                q = self.rooms.get(e.xwros, (e.g, ""))[0]
+                ov = e.g.intersection(mprosta).intersection(q)
+                if ov.area <= self.tol:
+                    continue
+                if any(o in e.n for o in estia):
+                    self.evrima(SYGKROUSI, "10", f"{e.n} μπροστά στο παράθυρο {a.n}", [e.n, a.n], [ov])
+                elif e.y1 > podia and e.typos_ifc not in EIDH_YGIEINHS:
+                    t = f"{e.n} (ύψος {round(e.y1)} εκ.) μπροστά στο παράθυρο {a.n}"
+                    self.evrima(PROSOXI, "10", t, [e.n, a.n], [ov])
+
     # ---------------------------------------------------------------- 4, 5
     def portes_elegxos(self) -> None:
         lim = self.cm(self.t("genika", "apostasi_apo_plaisio_portas_cm"))
@@ -392,7 +464,10 @@ class Elegktis:
 
     # ---------------------------------------------------------------- 5b, 5c
     def zwnh_epiplou(self, e: Stoixeio) -> Stoixeio | None:
-        return next((z for z in self.zwnes if z.xwros == e.xwros and e in self.idioktites(z)), None)
+        """Η ζώνη με τη μεγαλύτερη επαφή: η διπλανή ακουμπά κι αυτή, στη γωνία, και η σειρά δεν λέει κάτι."""
+        dikes = [z for z in self.zwnes if z.xwros == e.xwros and e in self.idioktites(z)]
+        gyro = e.g.buffer(self.cm(1.0))
+        return max(dikes, key=lambda z: z.g.intersection(gyro).area, default=None)
 
     def ragues(self) -> None:
         """Ράγα στη μπροστινή ακμή κάθε συρόμενου επίπλου (``genika.epipla_me_ragoua``): ``{n, fr, phi}``.
@@ -770,6 +845,8 @@ class Elegktis:
         self.mesa()
         self.kouti_kouti()
         self.kouti_zwnh()
+        self.mprosta_sti_lekani()
+        self.parathyra()
         self.portes_elegxos()
         self.anoikta_elegxos()
         self.fylla_ntoulapas()

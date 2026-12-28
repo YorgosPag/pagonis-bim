@@ -25,6 +25,7 @@ from ..symfiliosi.geometria import kommatia
 from . import anoikta as an
 from . import kanones as kn
 from . import kouzina as kz
+from .dromos import Dromos, Syndeseis, dromos_xwrou
 from .prothema import gnosti_oikogeneia, oikogeneia, oikogeneia_epiplou, oikogeneia_syskeyis
 from .xwroi import Xwroi, polygono
 
@@ -62,6 +63,8 @@ class Xoros:
     q_olo: Polygon = field(default_factory=Polygon)  # το q μαζί με τα κουτιά στηλών και τα προτοίχια (ADR-0016)
     q_toixon: Polygon = field(default_factory=Polygon)  # το q_olo χωρίς τα προτοίχια: εκεί ακουμπά ο πάγκος
     koutia: list[Polygon] = field(default_factory=list)  # τα ίδια τα κουτιά, κομμένα στον χώρο
+    dromos: tuple[Dromos, Syndeseis] | None = None  # ο δρόμος του χώρου όπως είναι πριν από την πρόταση (ADR-0013)
+    ekopse_dromo: bool = False  # απορρίφθηκε θέση επίπλου μόνο επειδή έκοβε τον δρόμο
 
 
 @dataclass
@@ -288,6 +291,16 @@ class Topothetis:
                 if oikogeneia_epiplou(e, self.kan) == "ΚΡΕΒΑΤΙ":
                     x.krevatia.append(p)
         x.zwnes += [p for z in self.zwnes_ifc.get(x.id, []) if (p := polygono(z.get("p"))) is not None]
+        dromos = dromos_xwrou(
+            q,
+            [g for g, _ in x.plaisia],
+            [o.g for o in self.anoikta if o.perasma and x.id in (o.a, o.b)],
+            [g.centroid for s in self.skales if s["platyskalo"] and (g := Polygon(s["platyskalo"])).intersects(q)],
+            diavasi / 2 - self.cm(0.1),  # όπως ο έλεγχος 6b
+            self.cm(self.t("diadromes", "gefyra_anoigmatos_cm")),
+            self.cm(self.t("genika", "anoxi_shmeiou_diadromhs_cm")),
+        )
+        x.dromos = (dromos, dromos.syndeseis(x.kouti))
         return x
 
     # ---------------------------------------------------------------- έπιπλα του IFC
@@ -395,7 +408,22 @@ class Topothetis:
         for g in kouti:
             if any(g.intersection(e).area > self.tol for e in empodia_k):
                 return False
-        return all(not any(z.intersection(e).area > self.tol for e in x.kouti) for z in zwnes)
+        if any(z.intersection(e).area > self.tol for z in zwnes for e in x.kouti):
+            return False
+        return self._krata_dromo(x, kouti)
+
+    @staticmethod
+    def _kai_dromos(x: Xoros) -> str:
+        return " ή κλείνει τον δρόμο από την πόρτα" if x.ekopse_dromo else ""
+
+    def _krata_dromo(self, x: Xoros, kouti: list[Polygon]) -> bool:
+        """Με τα ``kouti`` μέσα του, ο χώρος κρατά τον δρόμο που είχε από κάθε πόρτα του (ADR-0013)."""
+        if x.dromos is None:
+            return True
+        dromos, prin = x.dromos
+        krata = dromos.syndeseis([*x.kouti, *kouti]).krata(prin)
+        x.ekopse_dromo |= not krata
+        return krata
 
     # ---------------------------------------------------------------- έξοδος
     def _kwdikos(self, katigoria: str) -> str:
@@ -451,20 +479,65 @@ class Topothetis:
 
     def sto_toixo(self, x: Xoros, e: Mapping[str, Any], gwnia: bool = False) -> bool:
         """Έπιπλο με την πλάτη στον τοίχο και τη ζώνη του μπροστά."""
+        for k, zwnes in self._theseis_sto_toixo(x, e, gwnia):
+            self._vale(x, e, k, zwnes)
+            return True
+        return False
+
+    def _theseis_sto_toixo(
+        self, x: Xoros, e: Mapping[str, Any], gwnia: bool = False
+    ) -> Iterator[tuple[Polygon, list[Polygon]]]:
+        """Κάθε θέση με την πλάτη στον τοίχο που χωρά το έπιπλο: το κουτί και οι ζώνες του."""
         w, d = self.cm(e["platos"]), self.cm(e["vathos"])
         z = e.get("zwnh", 0)
         zw, zd = (self.cm(z[0]), self.cm(z[1])) if isinstance(z, list) else (w, self.cm(z))
-        y = [float(v) for v in e["y"]]
+        psilo = float(e["y"][1]) > self.t("topothetisi", "ypsos_podias_parathyrou_cm")
         for t, s in self._theseis(x, w, gwnia):
             k = _orth(t, s, s + w, 0, d)
             zs = s + (w - zw) / 2
             zwnes = [_orth(t, zs, zs + zw, d, d + zd)] if zd > 0 else []
-            if self._xwraei(x, [k], zwnes, y[1] > self.t("topothetisi", "ypsos_podias_parathyrou_cm")):
-                self._epiplo(x, str(e["n"]), k, y)
-                for g in zwnes:
-                    self._zwnh(x, f"ΖΩΝΗ_{e['n']} {z[0]}×{z[1]}" if isinstance(z, list) else f"ΖΩΝΗ_{e['n']} {z}", g)
-                return True
-        return False
+            if self._xwraei(x, [k], zwnes, psilo):
+                yield k, zwnes
+
+    def _vale(self, x: Xoros, e: Mapping[str, Any], k: Polygon, zwnes: list[Polygon]) -> None:
+        z = e.get("zwnh", 0)
+        self._epiplo(x, str(e["n"]), k, [float(v) for v in e["y"]])
+        for g in zwnes:
+            self._zwnh(x, f"ΖΩΝΗ_{e['n']} {z[0]}×{z[1]}" if isinstance(z, list) else f"ΖΩΝΗ_{e['n']} {z}", g)
+
+    def _kathistiko(self, x: Xoros, epipla: list[Mapping[str, Any]], ana: Mapping[str, Mapping[str, Any]]) -> None:
+        """Καναπές, τραπεζάκι και TV μαζί (ADR-0020): η πρώτη θέση καναπέ που αφήνει τοίχο απέναντι για την TV."""
+
+        def ta_alla() -> tuple[bool, bool]:
+            trapezaki = "ΤΡΑΠΕΖΑΚΙ" not in ana or self._exei(x, "ΤΡΑΠΕΖΑΚΙ") or self.mprosta(x, ana["ΤΡΑΠΕΖΑΚΙ"])
+            tv = "ΕΠΙΠΛΟ_TV" not in ana or self._exei(x, "ΕΠΙΠΛΟ_TV") or self.apenanti(x, ana["ΕΠΙΠΛΟ_TV"])
+            return tv, trapezaki
+
+        if self._exei(x, "ΚΑΝΑΠΕΣ"):
+            tv, trapezaki = ta_alla()
+        else:
+            kalyteri: tuple[tuple[bool, bool], Mapping[str, Any], Polygon, list[Polygon]] | None = None
+            for n in ["ΚΑΝΑΠΕΣ_3", *ana["ΚΑΝΑΠΕΣ_3"].get("enallaktika", [])]:
+                for k, zwnes in self._theseis_sto_toixo(x, ana[n]):
+                    prin = self._katastasi(x)
+                    self._vale(x, ana[n], k, zwnes)
+                    vathmos = ta_alla()
+                    self._epanafora(x, prin)
+                    if kalyteri is None or vathmos > kalyteri[0]:
+                        kalyteri = (vathmos, ana[n], k, zwnes)
+                    if all(vathmos):
+                        break
+                if kalyteri is not None and all(kalyteri[0]):
+                    break
+            if kalyteri is None:
+                self.me_enallaktika(x, epipla, "ΚΑΝΑΠΕΣ_3", self.sto_toixo)  # γράφει το ΠΡΟΣΟΧΗ
+                return
+            self._vale(x, *kalyteri[1:])
+            tv, trapezaki = ta_alla()
+        if not trapezaki:
+            self._prosoxh(x, "το ΤΡΑΠΕΖΑΚΙ δεν χωρά μπροστά στον καναπέ")
+        if not tv:
+            self._prosoxh(x, f"το ΕΠΙΠΛΟ_TV δεν χωρά απέναντι από τον καναπέ{self._kai_dromos(x)}")
 
     def me_enallaktika(self, x: Xoros, epipla: list[Mapping[str, Any]], n: str, f: Any) -> Mapping[str, Any] | None:
         """Δοκιμάζει το έπιπλο ``n`` και μετά τα εναλλακτικά του· ΠΡΟΣΟΧΗ αν δεν χωρά κανένα (εκτός αν προαιρετικό)."""
@@ -474,7 +547,7 @@ class Topothetis:
             if f(x, ana[onoma]):
                 return ana[onoma]
         if not e.get("proairetiko"):
-            self._prosoxh(x, f"το {n} δεν χωρά (ούτε τα εναλλακτικά του) χωρίς σύγκρουση")
+            self._prosoxh(x, f"το {n} δεν χωρά (ούτε τα εναλλακτικά του) χωρίς σύγκρουση{self._kai_dromos(x)}")
         return None
 
     # ---------------------------------------------------------------- ανά τύπο
@@ -504,13 +577,8 @@ class Topothetis:
         # καθιστικό (καναπές, τραπεζάκι, TV) πριν από την τραπεζαρία, που μπαίνει ελεύθερη στον χώρο
         epipla = list(kt.get("epipla", []))
         ana = {str(e["n"]): e for e in epipla}
-        if "ΚΑΝΑΠΕΣ_3" in ana and (
-            self._exei(x, "ΚΑΝΑΠΕΣ") or self.me_enallaktika(x, epipla, "ΚΑΝΑΠΕΣ_3", self.sto_toixo) is not None
-        ):
-            if "ΤΡΑΠΕΖΑΚΙ" in ana and not self._exei(x, "ΤΡΑΠΕΖΑΚΙ") and not self.mprosta(x, ana["ΤΡΑΠΕΖΑΚΙ"]):
-                self._prosoxh(x, "το ΤΡΑΠΕΖΑΚΙ δεν χωρά μπροστά στον καναπέ")
-            if "ΕΠΙΠΛΟ_TV" in ana and not self._exei(x, "ΕΠΙΠΛΟ_TV") and not self.apenanti(x, ana["ΕΠΙΠΛΟ_TV"]):
-                self._prosoxh(x, "το ΕΠΙΠΛΟ_TV δεν χωρά απέναντι από τον καναπέ")
+        if "ΚΑΝΑΠΕΣ_3" in ana:
+            self._kathistiko(x, epipla, ana)
         if "ΤΡΑΠΕΖΙ_4" in ana and not self._exei(x, "ΤΡΑΠΕΖΙ"):
             self.me_enallaktika(x, epipla, "ΤΡΑΠΕΖΙ_4", self.trapezi)
 
@@ -783,11 +851,13 @@ class Topothetis:
             zb = Polygon([(px, py + d), (px + w, py + d), (px + w, py + d + kz), (px, py + d + kz)])
             if not self._xwraei(x, [k], [zn, zb], False):
                 continue
-            karekles = []
+            karekles: list[Polygon] = []
             for i in range(ana):
                 cx = px + w * (2 * i + 1) / (2 * ana) - kw / 2  # κέντρο του μεριδίου της: δεν επικαλύπτονται
                 for y0 in (py - kd, py + d):
                     karekles.append(Polygon([(cx, y0), (cx + kw, y0), (cx + kw, y0 + kd), (cx, y0 + kd)]))
+            if not self._krata_dromo(x, [k, *karekles]):  # οι καρέκλες δεν είναι κουτιά, πιάνουν όμως δάπεδο
+                continue
             if not self._makria_apo_portes(x, karekles):
                 continue
             if any(g.intersection(p).area > self.tol for g in karekles for p in x.platyskala):
@@ -851,6 +921,8 @@ class Topothetis:
         g, tk = vrika
         kentro = g.centroid
         w, d = self.cm(e["platos"]), self.cm(e["vathos"])
+        # η οθόνη στέκεται πάνω από το έπιπλο: δεν μπαίνει μπροστά σε παράθυρο (ADR-0020)
+        psilo = float(e.get("ypsos_othonis", e["y"][1])) > self.t("topothetisi", "ypsos_podias_parathyrou_cm")
         toixoi = [t for t in x.toixoi if t.n[0] * tk.n[0] + t.n[1] * tk.n[1] < -0.9 and t.mhkos >= w]
         for t in toixoi:
             s0 = (kentro.x - t.a[0]) * t.u[0] + (kentro.y - t.a[1]) * t.u[1] - w / 2
@@ -862,7 +934,7 @@ class Topothetis:
                 if s < -1e-9 or s + w > t.mhkos + 1e-9:
                     continue
                 k = _orth(t, s, s + w, 0, d)
-                if self._xwraei(x, [k], [], False):
+                if self._xwraei(x, [k], [], psilo):
                     self._epiplo(x, str(e["n"]), k, [float(v) for v in e["y"]])
                     return True
         return False

@@ -119,6 +119,32 @@ def test_xoris_allagi_to_ifc_menei_idio(tmp_path: Path, ktirio: Callable[[Path],
     assert an["egkrisimo"] and not any(an[k] for k in ("efarmostikan", "epivevaiose", "den_efarmostikan", "agnosta"))
 
 
+@pytest.mark.parametrize("dz", [0.0, 0.25])
+def test_alli_seira_korifon_den_einai_allagi(tmp_path: Path, dz: float) -> None:
+    """Όπως γράφει το AutoCAD μετά από άνοιγμα και αποθήκευση: άλλη αρχή στην πολυγραμμή, διπλές κορυφές ενωμένες."""
+
+    def sfina(p: Path) -> Path:
+        _ktirio(p)
+        f = ifcopenshell.open(str(p))
+        c = _me(f, "ΠΛ1").Representation.Representations[0].Items[0].Coordinates
+        c.CoordList = [(x, y, z + (0.5 if z > 2.9 and x > 5 else 0.0)) for x, y, z in c.CoordList]
+        f.write(str(p))
+        return p
+
+    def allagi(d: Any, o: dict[str, Any]) -> None:
+        p = list(o["Τ1"].get_points())
+        o["Τ1"].set_points([*p[1:], *p[:1]])
+        with o["ΠΛ1"].edit_data() as q:
+            v, t = np.array([tuple(x) for x in q.vertices]), [tuple(x) for x in q.faces]
+            q.vertices, q.faces = v[::-1].tolist(), [tuple(len(v) - 1 - i for i in reversed(x)) for x in t[::-1]]
+        for n in ("Τ1", "ΠΛ1"):
+            o[n].translate(0, 0, dz)
+
+    palio, neo, an = _trexe(tmp_path, allagi, sfina)
+    assert {x["ti"] for x in an["efarmostikan"]} == ({"μετακινήθηκε κατά (0,000 , 0,000 , 0,250) m"} if dz else set())
+    assert _me(neo, "ΠΛ1").Representation.to_string() == _me(palio, "ΠΛ1").Representation.to_string()
+
+
 def test_porta_me_to_anoigma_tis(tmp_path: Path) -> None:
     def allagi(d: Any, o: dict[str, Any]) -> None:
         for n in ("Π1", "ΑΝ1"):

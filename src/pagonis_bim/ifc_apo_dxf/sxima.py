@@ -12,10 +12,12 @@ from shapely.geometry import MultiPoint, Polygon
 from shapely.ops import unary_union
 
 from ..apodeixi.sxedio import _plegma, _stroseis
+from ..dxf3d.taftotita import megethos
 from ..symfiliosi.geometria import Plegma
 
 Pinakas = NDArray[np.float64]
 ANOXI = 1e-4  # m: κάτω από αυτό δύο κορυφές είναι ίδιες· ίδια με της εξαγωγής
+ANOXI_ENOSIS = 3e-4  # m: το AutoCAD 2021 ένωσε κορυφές πλέγματος που απείχαν 0,14 χιλ. (δοκιμή 28/12/2026)
 ANOXI_SXIMATOS = 1e-3  # m και m²: ίδιο σχήμα με άλλη σειρά κορυφών, στον αυτοέλεγχο
 
 
@@ -65,11 +67,39 @@ def diafora(palia: Any, nea: Any) -> Pinakas | None:
     a, b = simeia(palia), simeia(nea)
     if a is None or b is None or palia.dxftype() != nea.dxftype() or _kampyles(palia) != _kampyles(nea):
         return None
-    if a.shape == b.shape and np.abs(a - b).max() <= ANOXI:
-        return np.eye(4)
-    if palia.dxftype() == "MESH" and [tuple(x) for x in palia.faces] != [tuple(x) for x in nea.faces]:
+    idies_opseis = palia.dxftype() != "MESH" or [tuple(x) for x in palia.faces] == [tuple(x) for x in nea.faces]
+    if idies_opseis:
+        if a.shape == b.shape and np.abs(a - b).max() <= ANOXI:
+            return np.eye(4)
+        if (m := metakinisi(a, b)) is not None:
+            return m
+    # το AutoCAD, και μόνο με άνοιγμα και αποθήκευση, γυρίζει τη σειρά των κορυφών και ενώνει όσες συμπίπτουν
+    d = b.min(0) - a.min(0)
+    if np.abs(d).max() <= ANOXI:
+        d = np.zeros(3)
+    piso = nea.copy()
+    piso.translate(*(-d))
+    if not _idies_korifes(a, b - d) or not idio_sxima(palia, piso) or not _idia_epifaneia(palia, nea):
         return None
-    return metakinisi(a, b)
+    m = np.eye(4)
+    m[:3, 3] = d
+    return m
+
+
+def _idies_korifes(a: Pinakas, b: Pinakas) -> bool:
+    """Κάθε κορυφή του ενός έχει ταίρι στο άλλο, με όποια σειρά."""
+
+    def konta(p: Pinakas, q: Pinakas) -> bool:
+        return all(np.linalg.norm(q - x, axis=1).min() <= ANOXI_ENOSIS for x in p)
+
+    return konta(a, b) and konta(b, a)
+
+
+def _idia_epifaneia(a: Any, b: Any) -> bool:
+    if a.dxftype() != "MESH":
+        return True  # τα περιγράμματα τα συγκρίνει ήδη το εμβαδό τους
+    x, y = megethos(a), megethos(b)
+    return x is not None and y is not None and abs(x[0] - y[0]) <= ANOXI_SXIMATOS
 
 
 @dataclass(frozen=True)

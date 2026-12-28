@@ -31,7 +31,8 @@ from ..glb_klasi import emploutismos as _k
 from ..glb_orofon import KRATISE_PROEPILOGI, fortose_paragogo
 from ..glb_orofon import paragogi as glb_orofon
 from . import layers
-from .apotypoma import AGNOOUNTAI, EIDI, Apotypomata, apotypomata, diavase
+from .apotypoma import AGNOOUNTAI, EIDI, KENO_SXIMA, Apotypomata, apotypomata, diavase
+from .trigonismos import XorisTrigona, lista, soma, trigona_sti_mnimi
 
 EKDOSI_SXIMATOS = 1
 ARXEIO = "paketo.json"
@@ -139,12 +140,16 @@ def _montelo3d(f: Any, arxeio: Path, gids: Collection[str], exodos: Path) -> dic
     argv = sys.argv
     sys.argv = [VENDOR_MONTELO.name, str(arxeio), str(exodos)]
     try:
-        with contextlib.redirect_stdout(io.StringIO()):
+        with trigona_sti_mnimi(f, gids), contextlib.redirect_stdout(io.StringIO()):
             mod.main()
     finally:
         sys.argv = argv
     d: dict[str, Any] = json.loads((exodos / "montelo_3d.json").read_text(encoding="utf-8"))
-    layers.efarmose(d, mod.LAYERS)
+    eidi = None
+    if not f.by_type("IfcPresentationLayerAssignment"):
+        ola = [f.by_guid(o["gid"]) for o in d["objs"]]
+        eidi = {e.GlobalId: e.ObjectType if getattr(e, "PredefinedType", None) == "USERDEFINED" else None for e in ola}
+    layers.efarmose(d, mod.LAYERS, eidi)
     return d
 
 
@@ -194,6 +199,8 @@ def _glb(
     S = paragogos.SETTINGS
     src, glb = prosorinos / "montelo", prosorinos / "glb"
     m = _montelo3d(f, arxeio, gids | koutia, src)
+    me_sxima = {g for g in gids if (e := f.by_guid(g)).is_a("IfcElement") and soma(e)}
+    _ola_vgikan(f, me_sxima, {o["gid"] for o in m["objs"]})
     ana: dict[str, list[list[float]]] = {}
     for o in m["objs"]:
         if o["n"].startswith(S["KOUTI"]):
@@ -213,6 +220,7 @@ def _glb(
     oikogeneia = _Ypomontelo(f, _me_progonous(f, gids))
     klaseis, arthroseis = _k.pliroforia(oikogeneia), arthroseis_ifc(oikogeneia)
     apo: dict[str, tuple[bytes, dict[str, Any]]] = {}
+    vgikan: set[str] = set()
     for o in ix["orofoi"]:
         js, chunks = _k.diavase_glb((glb / f"montelo_3d_{o['id']}.glb").read_bytes())
         for ft in _k._features(js):
@@ -223,9 +231,16 @@ def _glb(
         gid = sorted({g for ft in _k._features(js) for g in _gid(ft)})
         if o["id"] == YPOGEIO:
             o["onoma"] = YPOGEIO_ONOMA
+        vgikan.update(gid)
         apo[o["id"]] = b, {**o, "bytes": len(b), "sha256": hashlib.sha256(b).hexdigest(), "gid": gid}
+    _ola_vgikan(f, {o["gid"] for o in fainontai}, vgikan)
     apo[""] = b"", {"layers": ix["layers"], "materials": ix["materials"]}
     return apo
+
+
+def _ola_vgikan(f: Any, perimena: set[str], vgikan: set[str]) -> None:
+    if leipoun := perimena - vgikan:
+        raise XorisTrigona(f"{len(leipoun)} στοιχεία με σχήμα δεν βγήκαν στο 3D: {lista(f, leipoun)}")
 
 
 def _kratise(S: dict[str, Any]) -> tuple[str, ...]:
@@ -258,6 +273,13 @@ def _ktirio(
     al = allages(palia, nea)
     if len(al.efygan) > orio_efygan:
         raise OrioEfygan(f"{k.onoma}: έφυγαν {len(al.efygan)} στοιχεία, όριο {orio_efygan}")
+    adeiasan = {  # το παλιό θα κρυβόταν και στη θέση του δεν θα ερχόταν τίποτα· αν χωρίστηκε σε μέρη, έρχονται εκείνα
+        g
+        for g in al.allaxan
+        if palia.stoixeia[g][0] != KENO_SXIMA and nea.stoixeia[g][0] == KENO_SXIMA and not uel.get_parts(f.by_guid(g))
+    }
+    if adeiasan:
+        raise XorisTrigona(f"{k.onoma}: {len(adeiasan)} στοιχεία έχασαν το σχήμα τους: {lista(f, adeiasan)}")
     omades, prothema = paragogos.SETTINGS["BOX_GROUP"], paragogos.SETTINGS["KOUTI"]
     peiraxtikan = {*al.nea, *al.efygan, *al.allaxan}
     vgainoun = _adelfia({*al.nea, *al.allaxan, *_adelfia(al.efygan, palia, omades)} & set(nea.stoixeia), nea, omades)

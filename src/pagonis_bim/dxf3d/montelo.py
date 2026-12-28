@@ -7,7 +7,7 @@
 from __future__ import annotations
 
 from collections import Counter, defaultdict
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from fnmatch import fnmatchcase
 from pathlib import Path
@@ -21,11 +21,13 @@ from ..katopseis.ifc import Orofos, _einai_meros, _meri, _thesi
 from ..plegma import etoima_trigona, plegmata
 from ..symfiliosi.geometria import Plegma
 from . import sxima
+from .emfanisi import KRYFA, Emfanisi
 
 ANOIGMA = "IfcOpeningElement"
 KOUFOMATA = ("IfcDoor", "IfcWindow")
 SKELETOS = ("IfcMember", "IfcPlate")  # κάσα, φύλλα και τζάμια ενός κουφώματος, χωρίς ρολό και εξαρτήματα
 XORIS_LAYER = "κλάση IFC"
+DIKO_LAYER = "δικό του, παγωμένο"
 XORIS = ("IfcVirtualElement",)
 ME_PAXOS = (
     *("IfcWall", "IfcSlab", "IfcRoof", "IfcCovering", "IfcPlate", "IfcBeam", "IfcColumn", "IfcMember"),
@@ -46,7 +48,7 @@ class Stoixeio:
     podia: float | None
     idio: dict[str, Any]
     psets: dict[str, dict[str, Any]]
-    xroma: int | None
+    emfanisi: Emfanisi | None  # χρώμα και διαφάνεια της επιφάνειας
     prismata: tuple[sxima.Prisma, ...]  # κενό: κεκλιμένο σχήμα, γράφεται ως πλέγμα
     plegma: Plegma
 
@@ -72,7 +74,7 @@ def _yliko(e: Any) -> tuple[str | None, float | None]:
     return " + ".join(dict.fromkeys(str(x.Name) for x in uel.get_materials(e))) or None, None
 
 
-def _xroma_styl(styl: Any) -> int | None:
+def _xroma_styl(styl: Any) -> Emfanisi | None:
     for s in styl:
         if s.is_a("IfcPresentationStyleAssignment"):
             c = _xroma_styl(s.Styles)
@@ -81,11 +83,12 @@ def _xroma_styl(styl: Any) -> int | None:
         for r in s.Styles if s.is_a("IfcSurfaceStyle") else ():
             if r.is_a("IfcSurfaceStyleShading"):
                 k = r.SurfaceColour
-                return sum(round(255 * float(x)) << n for x, n in ((k.Red, 16), (k.Green, 8), (k.Blue, 0)))
+                rgb = sum(round(255 * float(x)) << n for x, n in ((k.Red, 16), (k.Green, 8), (k.Blue, 0)))
+                return Emfanisi(rgb, float(getattr(r, "Transparency", None) or 0.0))
     return None
 
 
-def _xroma(e: Any) -> int | None:
+def xroma(e: Any) -> Emfanisi | None:
     """Το χρώμα της επιφάνειας όπως στο μοντέλο: του σχήματος, αλλιώς του υλικού."""
     for r in e.Representation.Representations if getattr(e, "Representation", None) else ():
         for i in r.Items:
@@ -103,6 +106,21 @@ def _xroma(e: Any) -> int | None:
                     if c is not None:
                         return c
     return None
+
+
+def _emfanisi(e: Any, meri: list[Any], egkekrimena: Mapping[str, Emfanisi]) -> Emfanisi | None:
+    """Το εγκεκριμένο χρώμα του στοιχείου, αλλιώς το συχνότερο των μερών του, αλλιώς του IFC."""
+
+    def egk(x: Any) -> Emfanisi:  # το αρχείο χρωμάτων δεν λέει διαφάνεια: μένει του IFC
+        c = xroma(x)
+        return Emfanisi(egkekrimena[x.GlobalId].rgb, c.diafaneia if c else 0.0)
+
+    if e.GlobalId in egkekrimena:
+        return egk(e)
+    n = Counter(egk(m) for m in meri if m.GlobalId in egkekrimena)
+    if n:
+        return n.most_common(1)[0][0]
+    return next((c for x in (e, *meri) if (c := xroma(x)) is not None), None)
 
 
 def _layers(f: Any) -> dict[int, list[str]]:
@@ -151,8 +169,14 @@ def _paxos(psets: dict[str, dict[str, Any]], stroseis: float | None, klimaka: fl
     return None
 
 
-def diavase(arxeio: Path, nimata: int | None = None, psets_dxf: Sequence[str] = PSETS) -> Montelo:
-    """`psets_dxf`: μοτίβα ονομάτων των Pset που γράφονται στο DXF. Τα άλλα μένουν στο IFC, με κλειδί τον GlobalId."""
+def diavase(
+    arxeio: Path,
+    nimata: int | None = None,
+    psets_dxf: Sequence[str] = PSETS,
+    egkekrimena: Mapping[str, Emfanisi] | None = None,
+) -> Montelo:
+    """`psets_dxf`: μοτίβα ονομάτων των Pset που γράφονται στο DXF. Τα άλλα μένουν στο IFC, με κλειδί τον GlobalId.
+    `egkekrimena`: εγκεκριμένο χρώμα ανά GlobalId, προηγείται από του IFC."""
     f = ifcopenshell.open(str(arxeio))
     klimaka = float(uun.calculate_unit_scale(f))
     st_ifc = f.by_type("IfcBuildingStorey")
@@ -226,6 +250,11 @@ def diavase(arxeio: Path, nimata: int | None = None, psets_dxf: Sequence[str] = 
             if getattr(e, "FillsVoids", None)
             else None
         )
+        kryfo = next((k for k in KRYFA if e.is_a(k)), None)
+        if kryfo:
+            layer, layer_pigi = kryfo, DIKO_LAYER
+        else:
+            layer, layer_pigi = (onomata[0], "IfcPresentationLayerAssignment") if onomata else (e.is_a(), XORIS_LAYER)
         idio = {
             "GlobalId": e.GlobalId,
             "IfcClass": e.is_a(),
@@ -237,6 +266,7 @@ def diavase(arxeio: Path, nimata: int | None = None, psets_dxf: Sequence[str] = 
             "OperationType": getattr(e, "OperationType", None),
             **{k: _metra(getattr(e, k, None), klimaka) for k in ("OverallWidth", "OverallHeight")},
             "LongName": getattr(e, "LongName", None),
+            "IfcLayer": onomata[0] if kryfo and onomata else None,
             "Type": typos.Name if typos is not None else None,
             "Material": yliko,
             "Storey": str(st.Name) if st is not None else None,
@@ -251,13 +281,13 @@ def diavase(arxeio: Path, nimata: int | None = None, psets_dxf: Sequence[str] = 
                 gid=e.GlobalId,
                 klasi=e.is_a(),
                 onoma=e.Name,
-                layer=onomata[0] if onomata else e.is_a(),
-                layer_pigi="IfcPresentationLayerAssignment" if onomata else XORIS_LAYER,
+                layer=layer,
+                layer_pigi=layer_pigi,
                 orofos=idio["Storey"],
                 podia=podia,
                 idio=idio,
                 psets={k: v for k, v in psets.items() if any(fnmatchcase(k, m) for m in psets_dxf)},
-                xroma=next((c for x in (e, *meri[e.id()]) if (c := _xroma(x)) is not None), None),
+                emfanisi=None if kryfo else _emfanisi(e, meri[e.id()], egkekrimena or {}),
                 prismata=prs,
                 plegma=plegma,
             )

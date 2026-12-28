@@ -25,6 +25,7 @@ def parser(sub: Any) -> argparse.ArgumentParser:
     p.add_argument(
         "--psets", nargs="+", default=list(PSETS), metavar="ΜΟΤΙΒΟ", help="Pset που γράφονται στο DXF (* = όλα)"
     )
+    p.add_argument("--xromata", metavar="JSON", help="εγκεκριμένα χρώματα όψεων ανά GlobalId (xromata_opseon/1)")
     p.add_argument("--force", action="store_true", help="αντικατάσταση υπαρχόντων αρχείων εξόδου")
     return p
 
@@ -36,12 +37,15 @@ def trexe(a: argparse.Namespace) -> int:
             raise ValueError(f"δεν βρέθηκε το IFC: {ifc}")
         if "public" in {x.casefold() for x in fakelos.resolve().parts} or _mesa_se_git(fakelos):
             raise ValueError("η έξοδος δεν γράφεται σε φάκελο «public» ή μέσα σε repository git")
-        an = exagage(ifc, fakelos, nimata=a.nimata, psets=a.psets, force=a.force)
+        an = exagage(
+            ifc, fakelos, nimata=a.nimata, psets=a.psets, xromata=Path(a.xromata) if a.xromata else None, force=a.force
+        )
     except (OSError, ValueError, RuntimeError, ifcopenshell.Error) as e:
         print(f"✗ {ONOMA}: {e}", file=sys.stderr)
         return 2
     print(f"{an['ontotites']} στοιχεία → {fakelos / an['dxf']['arxeio']}")
     print("  " + " · ".join(f"{k} {v}" for k, v in an["morfes"].items()))
+    print(f"  χώροι και ανοίγματα σε παγωμένα layers: {an['krymmena']}")
     if n := an["layers"]["pigi"].get(XORIS_LAYER, 0):
         print(f"  ⚠ χωρίς layer στο IFC, πήραν το όνομα της κλάσης τους: {n}")
     for k, v in an["evrimata"].items():

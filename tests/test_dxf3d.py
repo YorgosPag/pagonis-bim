@@ -10,6 +10,7 @@ from typing import Any
 import ifcopenshell.api.feature
 import ifcopenshell.api.material
 import ifcopenshell.api.pset
+import ifcopenshell.api.style
 import ifcopenshell.guid
 import numpy as np
 import pytest
@@ -19,8 +20,10 @@ from shapely.geometry import Polygon
 
 from pagonis_bim.cli import main
 from pagonis_bim.dxf3d import APPID, APPID_PSET, exagage, grapse_xdata, idiotites, stoixeia
+from pagonis_bim.dxf3d import emfanisi as em
 from pagonis_bim.dxf3d import sxima as sx
 from pagonis_bim.dxf3d.dxf import dekto_onoma
+from pagonis_bim.katopseis.ifc import sha256 as em_sha
 from test_symfiliosi import Kouti, Mont, _plegma
 
 MAKRY = "γραμμή 1\nγραμμή ^2 " + "α" * 700
@@ -205,7 +208,7 @@ def test_entoli(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     assert "χωρίς layer" not in capsys.readouterr().out
     a = _ktirio_a(tmp_path / "ALLO.ifc")
     assert main(["dxf-3d", str(a), str(x), "--nimata", "1"]) == 0
-    assert "πήραν το όνομα της κλάσης τους: 6" in capsys.readouterr().out
+    assert "πήραν το όνομα της κλάσης τους: 5" in capsys.readouterr().out
 
 
 def test_xdata_oria() -> None:
@@ -234,3 +237,99 @@ def test_paxos_kai_plagio_koufoma() -> None:
     v, t = _plegma([(0, 0, 0, 1.2, 0.08, 1.3)])
     k = sx.kouti((v @ th[:3, :3].T + th[:3, 3], t), th)
     assert k and (k.z, k.ypsos, k.perigrammata[0].area) == pytest.approx((1.0, 1.3, 0.096))
+
+
+def _vafi(m: Mont, e: Any, rgb: tuple[float, float, float], diafaneia: float = 0.0) -> None:
+    st = ifcopenshell.api.style.add_style(m.f, name="Σ")
+    ifcopenshell.api.style.add_surface_style(
+        m.f,
+        style=st,
+        ifc_class="IfcSurfaceStyleShading",
+        attributes={
+            "SurfaceColour": dict(zip(("Name", "Red", "Green", "Blue"), (None, *rgb), strict=True)),
+            "Transparency": diafaneia,
+        },
+    )
+    ifcopenshell.api.style.assign_representation_styles(
+        m.f, shape_representation=e.Representation.Representations[0], styles=[st]
+    )
+
+
+def _ktirio_xromata(p: Path) -> tuple[Path, dict[str, str]]:
+    """Τοίχος, τζάμι, στοιχείο χωρίς χρώμα, άνοιγμα, και χώρος που στο IFC μοιράζεται layer με τον τοίχο."""
+    m = Mont([("00", 0.0)])
+    t = m.stoixeio("IfcWall", "Τ", "00", [(0, 0, 0, 4, 0.2, 3)])
+    a = _anoigma(m, t, "ΑΝ", "00", (1, 0, 1, 2, 0.2, 2))
+    j = m.stoixeio("IfcPlate", "ΤΖ", "00", [(1, 0.09, 1, 2, 0.11, 2)])
+    g = m.stoixeio("IfcColumn", "Κ", "00", [(6, 6, 0, 6.3, 6.3, 3)])
+    x = m.stoixeio("IfcSpace", "ΧΩΡΟΣ", "00", [(0, 0.2, 0, 4, 4, 2.5)])
+    _vafi(m, t, (1.0, 0.0, 0.0))
+    _vafi(m, j, (0.0, 1.0, 1.0), 0.6)
+    _yliko(m, "Τούβλο: 9/19", t)
+    m.f.create_entity(
+        "IfcPresentationLayerAssignment",
+        Name="ΚΟΙΝΟ",
+        AssignedItems=[e.Representation.Representations[0] for e in (t, x)],
+    )
+    return m.grapse(p), {e.Name: e.GlobalId for e in (t, a, j, g, x)}
+
+
+def test_xoroi_kai_anoigmata_pagomena(tmp_path: Path) -> None:
+    ifc, g = _ktirio_xromata(tmp_path / "D.ifc")
+    an = exagage(ifc, tmp_path / "x", nimata=1)
+    d, o = _diavase(tmp_path / "x" / "D_3D.dxf")
+    assert an["krymmena"] == 2 and set(o) == set(g.values())
+    assert {y.dxf.name for y in d.layers if y.is_frozen()} == set(em.KRYFA)
+    x = o[g["ΧΩΡΟΣ"]]
+    assert x.dxf.layer == "IfcSpace" and stoixeia(x)["IfcLayer"] == "ΚΟΙΝΟ"
+    assert o[g["ΑΝ"]].dxf.layer == "IfcOpeningElement" and o[g["Τ"]].dxf.layer == "ΚΟΙΝΟ"
+    for klasi, layer in (("IfcSpace", "ΚΟΙΝΟ"), ("IfcWall", "IfcSpace")):
+        with pytest.raises(ValueError, match=f"{klasi} στο «{layer}» × 1"):
+            em.elegxos_oraton([(klasi, layer)], d)
+
+
+def test_xroma_yliko_kai_diafaneia(tmp_path: Path) -> None:
+    ifc, g = _ktirio_xromata(tmp_path / "D.ifc")
+    an = exagage(ifc, tmp_path / "x", nimata=1)
+    d, o = _diavase(tmp_path / "x" / "D_3D.dxf")
+    t, j, k = (o[g[n]] for n in ("Τ", "ΤΖ", "Κ"))
+    assert (t.dxf.true_color, j.dxf.true_color, k.dxf.true_color) == (0xFF0000, 0x00FFFF, em.OUDETERO)
+    assert len(an["evrimata"]["χωρίς χρώμα, μπήκε ουδέτερο γκρι"]) == 1
+    y = d.entitydb[t.dxf.material_handle]
+    assert y.dxf.name == "Τούβλο- 9-19" and stoixeia(t)["Material"] == "Τούβλο: 9/19"
+    assert y.dxf.diffuse_color_value & 0xFFFFFF == 0xFF0000 and y.dxf.specular_color_factor == 0
+    assert d.entitydb[j.dxf.material_handle].dxf.opacity == pytest.approx(0.4)
+    assert j.transparency == pytest.approx(0.6, abs=0.01) and not t.dxf.hasattr("transparency")
+    assert d.layers.get("ΚΟΙΝΟ").dxf.true_color == 0xFF0000
+    assert not d.audit().errors
+
+
+def test_anoigei_se_3d_me_skiasi_ana_opsi(tmp_path: Path) -> None:
+    ifc, _ = _ktirio_xromata(tmp_path / "D.ifc")
+    exagage(ifc, tmp_path / "x", nimata=1)
+    d = readfile(tmp_path / "x" / "D_3D.dxf")
+    v = d.viewports.get("*Active")[0]
+    assert d.entitydb[v.dxf.visual_style_handle].dxf.description == em.STYL
+    assert em.poiotita_fotismou(d) == em.ANA_OPSI
+    assert min(abs(q) for q in v.dxf.direction) > 0.1
+    assert tuple(v.dxf.target) == pytest.approx((3.15, 3.15, 1.5))
+
+
+def test_egkekrimena_xromata(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    ifc, g = _ktirio_xromata(tmp_path / "D.ifc")
+    x = tmp_path / "x.json"
+    ent = ["dxf-3d", str(ifc), str(tmp_path / "x"), "--nimata", "1", "--xromata", str(x)]
+    egk = {
+        "sxima": em.SXIMA_XROMATON,
+        "montelo": ["0" * 64],
+        "xromata": [{"xroma": "#102030"}, {"xroma": "#aabbcc"}],
+        "orofoi": {"0": {g["ΤΖ"]: 1}},
+    }
+    x.write_text(json.dumps(egk), encoding="utf-8")
+    assert main(ent) == 2 and "άλλη έκδοση" in capsys.readouterr().err and not (tmp_path / "x").exists()
+    x.write_text(json.dumps(egk | {"montelo": [em_sha(ifc)]}), encoding="utf-8")
+    assert main(ent) == 0
+    _, o = _diavase(tmp_path / "x" / "D_3D.dxf")
+    j = o[g["ΤΖ"]]
+    assert j.dxf.true_color == 0xAABBCC and j.transparency == pytest.approx(0.6, abs=0.01)  # διαφάνεια του IFC
+    assert o[g["Τ"]].dxf.true_color == 0xFF0000  # όπου δεν ορίζεται, του IFC

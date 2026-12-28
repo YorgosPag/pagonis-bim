@@ -19,8 +19,10 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
+from shapely.affinity import translate
 from shapely.geometry import LineString, Point, Polygon
 from shapely.geometry.base import BaseGeometry
+from shapely.ops import unary_union
 
 from . import exoterikh_monada as ex
 from . import kanones as kn
@@ -450,22 +452,35 @@ class Ilektrologos:
         empodia: Sequence[Polygon],
         diastaseis: tuple[float, float],
         ektos_rois: tuple[Polygon, float, float] | None = None,
+        anoxi: float = 0.0,
+        esoxes: bool = False,
     ) -> tuple[Simeio, Simeio, Polygon] | None:
         """Θέση στον τοίχο που βρίσκει η ακτίνα από το ``c`` προς ``pros``: (σημείο τοίχου, κατεύθυνση ροής, κάτοψη).
 
-        ``ektos_rois``: (έπιπλο, ακτίνα κώνου, μισή γωνία)· ο κώνος της ροής δεν πρέπει να ακουμπά το έπιπλο.
+        ``ektos_rois``: (έπιπλο, ακτίνα κώνου, μισή γωνία)· ο κώνος της ροής δεν πρέπει να ακουμπά το έπιπλο, πέρα από
+        ``anoxi`` (μέρος του εμβαδού του). ``esoxes``: ο τοίχος ξαναβρίσκεται σε κάθε θέση, για τοίχο με εσοχή.
         """
         platos, vathos = diastaseis
-        tomh = LineString([c, (c[0] + pros[0] * 1e5, c[1] + pros[1] * 1e5)]).intersection(q.exterior)
-        simeia = [pt for pt in getattr(tomh, "geoms", [tomh]) if hasattr(pt, "x")] if not tomh.is_empty else []
-        if not simeia:
+
+        def toixos(x: float, y: float) -> Any:
+            tomh = LineString([(x, y), (x + pros[0] * 1e5, y + pros[1] * 1e5)]).intersection(q.exterior)
+            simeia = [pt for pt in getattr(tomh, "geoms", [tomh]) if hasattr(pt, "x")] if not tomh.is_empty else []
+            return min(simeia, key=lambda pt: pt.distance(Point(x, y)), default=None)
+
+        p = toixos(*c)
+        if p is None:
             return None
-        p = min(simeia, key=lambda pt: pt.distance(Point(c)))
         n = (-pros[0], -pros[1])
         u = (n[1], -n[0])
         for i in range(41):
             m = (i + 1) // 2 * platos / 4 * (1 if i % 2 else -1)
             o = (p.x + u[0] * m, p.y + u[1] * m)
+            if esoxes:
+                arxh = (c[0] + u[0] * m, c[1] + u[1] * m)
+                p2 = toixos(*arxh) if q.contains(Point(arxh)) else None
+                if p2 is None:
+                    continue
+                o = (p2.x, p2.y)
             k = [
                 (o[0] + u[0] * s + n[0] * d, o[1] + u[1] * s + n[1] * d)
                 for s, d in ((-platos / 2, 0), (platos / 2, vathos))
@@ -481,7 +496,7 @@ class Ilektrologos:
                 konos = Polygon(
                     [arxh, (akri[0] + u[0] * a, akri[1] + u[1] * a), (akri[0] - u[0] * a, akri[1] - u[1] * a)]
                 )
-                if konos.intersection(g).area > self.tol:
+                if konos.intersection(g).area > max(self.tol, anoxi * g.area):
                     continue
             return o, n, monada
         return None
@@ -496,7 +511,8 @@ class Ilektrologos:
         """Εσωτερική μονάδα στον τοίχο απέναντι από το κρεβάτι / τον καναπέ, με κώνο προς αυτό· μία εξωτερική.
 
         Η μονάδα γλιστρά κατά μήκος του τοίχου ώσπου να μην πέφτει πάνω σε άνοιγμα ή σε ψηλό έπιπλο. Κρεβάτι χωρίς θέση
-        απέναντι: πλαϊνός τοίχος, με τον κώνο έξω από το κρεβάτι και ΠΡΟΣΟΧΗ.
+        απέναντι: πλαϊνός τοίχος, πάνω από εσωτερική πόρτα, δίπλα στο προσκέφαλο· πάντα με τον κώνο έξω από το κρεβάτι
+        και ΠΡΟΣΟΧΗ.
         """
         stoxoi = [str(v) for v in self.th("klimatistiko_apenanti_apo")]
         platos, vathos = (self.cm(v) for v in self.th("diastaseis_klimatistikou_cm"))
@@ -509,6 +525,7 @@ class Ilektrologos:
             for a in anoigmata
             if len(a.get("line") or []) == 4
         ] + [Polygon(e["p"]) for e in epipla if float(e.get("y1", 0)) > kato]
+        xwroi = [polygono(x["p"]) for x in d.get("rooms") or []]  # και όσοι δεν έχουν κανόνα Η/Μ, π.χ. διάδρομος
         vale_kati = False
         for r, q in rooms:
             dika = [e for e in epipla if e.get("_kleidi", e["xwros"]) == _kl(r)]
@@ -520,18 +537,18 @@ class Ilektrologos:
             c = g.centroid
             # ο τοίχος απέναντι από τον στόχο· αν δεν χωρά και το είδος το δέχεται, ένας πλαϊνός με τη ροή έξω από αυτόν
             thesi = self._thesi_monadas(q, (c.x, c.y), pl.n, empodia, (platos, vathos))
-            plai = False
+            plai, ypsos_edw = "", ypsos
             if thesi is None and any(str(stoxos["n"]).startswith(s) for s in self.th("klimatistiko_plainos_toixos")):
-                for v in (pl.u, (-pl.u[0], -pl.u[1])):
-                    thesi = thesi or self._thesi_monadas(q, (c.x, c.y), v, empodia, (platos, vathos), (g, aktina, miso))
-                plai = thesi is not None
+                thesi, plai, ypsos_edw = self._ektos_kleinis(
+                    r, q, g, pl, xwroi, epipla, anoigmata, (platos, vathos), (aktina, miso), ypsos
+                )
             if thesi is None:
                 self._prosoxh(str(r["name"]), f"το κλιματιστικό απέναντι από το {stoxos['n']} δεν χωρά στον τοίχο")
                 continue
             if plai:
                 self._prosoxh(
                     str(r["name"]),
-                    f"το κλιματιστικό δεν χωρά απέναντι από το {stoxos['n']}: πλαϊνός τοίχος, με τη ροή έξω από αυτό",
+                    f"το κλιματιστικό δεν χωρά απέναντι από το {stoxos['n']}: {plai}, με τη ροή έξω από αυτό",
                 )
             o, n, monada = thesi
             mprosta = (o[0] + n[0] * vathos, o[1] + n[1] * vathos)
@@ -548,11 +565,76 @@ class Ilektrologos:
                     "z1": _r(monada.bounds[3]),
                     "cone": [[_r(mprosta[0]), _r(mprosta[1])], _r(min(aktina, apostasi)), _r(a0 - miso), _r(a0 + miso)],
                 },
-                ypsos,
+                ypsos_edw,
             )
             vale_kati = True
         if vale_kati:
             self._ekswteriki(d, [float(v) for v in d.get("balc") or []])
+
+    def _ektos_kleinis(
+        self,
+        r: Mapping[str, Any],
+        q: Polygon,
+        g: Polygon,
+        pl: Any,
+        xwroi: Sequence[Polygon],
+        epipla: Sequence[Mapping[str, Any]],
+        anoigmata: Sequence[Mapping[str, Any]],
+        diastaseis: tuple[float, float],
+        rois: tuple[float, float],
+        ypsos: Any,
+    ) -> tuple[tuple[Simeio, Simeio, Polygon] | None, str, Any]:
+        """Θέση όταν δεν χωρά απέναντι, με τη ροή έξω από το κρεβάτι: (θέση, πού, ύψος).
+
+        Με τη σειρά: πλαϊνός τοίχος· πάνω από εσωτερική πόρτα, αν χωρά ως την οροφή· τοίχος του προσκέφαλου, δίπλα στο
+        κρεβάτι και ποτέ πάνω από αυτό.
+        """
+        c, vathos = (g.centroid.x, g.centroid.y), diastaseis[1]
+        piso, plaina = (-pl.n[0], -pl.n[1]), (pl.u, (-pl.u[0], -pl.u[1]))
+        gyro = [self.cm(v) for v in self.th("klimatistiko_apo_anoigma_cm")]
+        kato, pano = (float(v) for v in (ypsos if isinstance(ypsos, list) else (ypsos, ypsos)))
+        anoxi = float(self.th("klimatistiko_anoxi_rois_meros"))
+        me_line = [a for a in anoigmata if len(a.get("line") or []) == 4]
+
+        def psaxe(
+            dromoi: Iterable[tuple[Simeio, Simeio]],
+            anoigm: Iterable[Any],
+            apo: float,
+            alla: list[Polygon],
+            anoxi: float,
+        ) -> Any:
+            emp = [_gyro_apo_anoigma(a["line"], *gyro) for a in anoigm] + alla
+            emp += [Polygon(e["p"]) for e in epipla if float(e.get("y1", 0)) > apo]
+            for esoxes in (False, True):
+                for arxh, v in dromoi:
+                    if t := self._thesi_monadas(q, arxh, v, emp, diastaseis, (g, *rois), anoxi, esoxes):
+                        return t
+            return None
+
+        if t := psaxe([(c, v) for v in plaina], me_line, kato, [], 0.0):
+            return t, "πλαϊνός τοίχος", ypsos
+        keno_portas, keno_orofis = (float(v) for v in self.th("klimatistiko_pano_apo_porta_cm"))
+        orofi = float(str(r.get("hk") or 0).replace(",", ".")) * 100
+        for a in me_line:
+            grammi = LineString([a["line"][:2], a["line"][2:]]).buffer(gyro[1], cap_style="flat")
+            if a.get("kato_cm") or sum(grammi.intersection(x).area > self.tol for x in xwroi) < 2:
+                continue  # μόνο πόρτα ανάμεσα σε δύο χώρους του ακινήτου, όχι μπαλκονόπορτα ή πορτάκι ψηλά
+            y0 = float(a.get("hl") or 0) + keno_portas
+            if not a.get("hl") or not grammi.intersects(q) or y0 + pano - kato + keno_orofis > orofi:
+                continue
+            m = grammi.centroid
+            for v in (pl.n, *plaina, piso):  # ο τοίχος της πόρτας, ιδωμένος μέσα από το δωμάτιο
+                arxh = (m.x - v[0] * vathos, m.y - v[1] * vathos)
+                if not q.contains(Point(arxh)) or q.contains(Point(m.x + v[0] * vathos, m.y + v[1] * vathos)):
+                    continue
+                t = psaxe([(arxh, v)], [x for x in me_line if x is not a], y0, [], anoxi)
+                if t and t[2].intersects(grammi):
+                    return t, "πάνω από την πόρτα", [y0, y0 + pano - kato]
+        # ως τον τοίχο, αν το κρεβάτι απέχει λίγο από αυτόν
+        os_toixo = unary_union([g, translate(g, piso[0] * vathos, piso[1] * vathos)]).convex_hull
+        if t := psaxe([(c, piso)], me_line, kato, [os_toixo], anoxi):
+            return t, "τοίχος του προσκέφαλου, δίπλα στο κρεβάτι, κοντά στο κεφάλι", ypsos
+        return None, "", ypsos
 
     def _ekswteriki(self, d: Mapping[str, Any], balc: list[float]) -> None:
         """Μία εξωτερική μονάδα σε εξωτερικό τοίχο πάνω στον εξώστη (``exoterikh_monada``)."""

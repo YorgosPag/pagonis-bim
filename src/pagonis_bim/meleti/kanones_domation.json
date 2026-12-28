@@ -155,6 +155,8 @@
       "fwtistiko_kentro_xwrou": {"timi": true, "pigi": "kat_meletis.py LIGHTS: Φ1 στο κέντρο κάθε χώρου"},
       "klimatistiko_apenanti_apo": {"timi": ["ΚΡΕΒΑΤΙ", "ΚΑΝΑΠΕΣ"], "pigi": "kat_meletis.py REC ac: κώνος 65–115° προς το κρεβάτι / τον καναπέ"},
       "klimatistiko_plainos_toixos": {"timi": ["ΚΡΕΒΑΤΙ"], "pigi": "απόφαση γραφείου 28/12/2026: όταν δεν χωρά απέναντι, πλαϊνός τοίχος με τη ροή έξω από το κρεβάτι"},
+      "klimatistiko_anoxi_rois_meros": {"timi": 0.05, "pigi": "χωρίς πηγή· μέρος του κρεβατιού που δέχεται η άκρη του κώνου πλάι του, γιατί οι περσίδες στρέφονται"},
+      "klimatistiko_pano_apo_porta_cm": {"timi": [10, 15], "pigi": "χωρίς πηγή· [κενό πάνω από την πόρτα, κενό ως την οροφή], προς επιβεβαίωση με το εγχειρίδιο του κατασκευαστή"},
       "aktina_klimatistikou_cm": {"timi": 300, "pigi": "kat_meletis.py REC ac: ακτίνα κώνου 300 (240 στο υπνοδωμάτιο)"},
       "klisi_dapedou_ntouzieras_pct": {"timi": 2, "pigi": "DIN 18040-2 (kat_meletis.py πίνακας υδραυλικών: κλίση 2 %, κατώφλι ≤ 2 εκ.)"},
       "zwnh_syntirisis_cm": {"timi": 70, "pigi": "kat_meletis.py REC szone: ζώνη συντήρησης 70"},

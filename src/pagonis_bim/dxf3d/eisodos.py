@@ -77,7 +77,7 @@ def _klasi(a: Antikeimeno) -> str:
     return str(a.idio.get("IfcClass", ""))
 
 
-def _rolos(a: Antikeimeno, roloi: Roloi) -> str | None:
+def rolos(a: Antikeimeno, roloi: Roloi) -> str | None:
     onoma = _klasi(a) or a.layer  # αν το αντικείμενο γράφει τι είναι, το layer δεν μετρά
     return next((r for r, motiva in roloi.items() if _tairiazei(onoma, motiva)), None)
 
@@ -169,7 +169,7 @@ def _tou_orofou(qs: list[Antikeimeno], t: Taftotites, roloi: Roloi, vale: Vale) 
 
     ana: dict[str | None, list[Antikeimeno]] = defaultdict(list)
     for a in qs:
-        ana[_rolos(a, roloi)].append(a)
+        ana[rolos(a, roloi)].append(a)
     for r in roloi:
         if r not in ana:
             vale(LEIPEI if r in APARAITITOI else EPIVEVAIOSE, "rolos", f"δεν βρέθηκαν {r}")
@@ -219,12 +219,12 @@ def _tou_orofou(qs: list[Antikeimeno], t: Taftotites, roloi: Roloi, vale: Vale) 
 
     nea = [a for a in qs if a.gid is None]
     if len(nea) < len(t.ola):  # σε σχέδιο χωρίς κανέναν κωδικό το είπε ήδη το εύρημα του αρχείου
-        for rolos, s in ana.items():
-            if rolos is not None:
+        for r_, s in ana.items():
+            if r_ is not None:
                 lista(
                     EPIVEVAIOSE,
                     "neo",
-                    f"νέα χωρίς στοιχεία, θα πάρουν προεπιλογή, {rolos}",
+                    f"νέα χωρίς στοιχεία, θα πάρουν προεπιλογή, {r_}",
                     [a for a in s if a.gid is None],
                 )
     layers: dict[str, list[Antikeimeno]] = defaultdict(list)

@@ -18,7 +18,7 @@ import ifcopenshell.util.element as uel
 import ifcopenshell.util.unit as uun
 
 from ..katopseis.ifc import Orofos, _einai_meros, _meri, _thesi
-from ..plegma import plegmata
+from ..plegma import etoima_trigona, plegmata
 from ..symfiliosi.geometria import Plegma
 from . import sxima
 
@@ -172,7 +172,11 @@ def diavase(arxeio: Path, nimata: int | None = None, psets_dxf: Sequence[str] = 
     ]
     mo.meri = dict(sorted(Counter(e.is_a() for e in f.by_type("IfcElement") if _einai_meros(e)).items()))
     meri = {e.id(): _meri(e) if e.is_a("IfcElement") else [] for e in lista}
-    pl = plegmata(f, [*lista, *(m for q in meri.values() for m in q)], nimata=nimata, xoris_anoigmata=True)
+    ola_ta_meri = [*lista, *(m for q in meri.values() for m in q)]
+    pl = etoima_trigona(
+        f, ola_ta_meri, xoris_anoigmata=True
+    )  # έτοιμα τρίγωνα χωρίς τριγωνιστή: σε αναλυτικό μοντέλο λεπτά αντί για ώρα
+    pl |= plegmata(f, [e for e in ola_ta_meri if e.id() not in pl], nimata=nimata, xoris_anoigmata=True)
     gids: dict[str, int] = defaultdict(int)
     for e in sorted(lista, key=lambda e: str(e.GlobalId)):
         ti = f"{e.is_a()} «{e.Name or ''}» {e.GlobalId}"

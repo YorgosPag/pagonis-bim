@@ -112,6 +112,73 @@ def test_spasmeno_block_layer_ypsos_foreas(dxf: Path) -> None:
     assert "xoris_forea" in {e["kodikos"] for e in r["evrimata"]}
 
 
+@pytest.mark.parametrize("menei_to_arxiko", [True, False])
+@pytest.mark.parametrize("onoma", ["ΑΝ-01", "ΣΤ-01"])  # περίγραμμα → γραμμές, πλέγμα → όψεις
+def test_spasmeno_perigramma_i_plegma(dxf: Path, onoma: str, menei_to_arxiko: bool) -> None:
+    """Όπως το AutoCAD 2021: κάθε κομμάτι κρατά όλα τα στοιχεία. Αν έσπασε το ίδιο το αρχικό, αρχικό δεν υπάρχει."""
+
+    def f(d: Any) -> None:
+        m, e = d.modelspace(), _me(d, onoma)
+        if e.dxftype() == "MESH":
+            v = [tuple(x) for x in e.vertices]
+            nea = [m.add_3dface([v[i] for i in q]) for q in e.faces]
+        else:
+            s = [(x, y, e.dxf.elevation) for x, y in e.get_points("xy")]
+            nea = [m.add_line(p, q) for p, q in zip(s, [*s[1:], s[0]], strict=True)]
+        for x in nea:
+            x.dxf.layer = e.dxf.layer
+            for app in e.xdata.data:
+                x.set_xdata(app, [t for t in e.get_xdata(app) if t.code != 1001])
+        if not menei_to_arxiko:
+            m.delete_entity(e)
+        assert _katastaseis(d, onoma) == ["arxiko"] * menei_to_arxiko + ["kommati"] * len(nea)
+
+    r = elegxe([_allaxe(dxf, f)])
+    assert [x for q in _ev(r, "spasmeno").values() for x in q] == [f"«{onoma}»"] and not _ev(r, "diplos_kodikos")
+    t = keimeno(r)
+    assert "στοιχεία που έσπασαν σε κομμάτια" in t and "αντίγραφα" not in t
+
+
+@pytest.mark.parametrize("onoma", ["ΑΝ-01", "ΣΤ-01"])
+def test_tentomeno_stoixeio(dxf: Path, onoma: str) -> None:
+    """STRETCH στην άλλη άκρη: η πρώτη γωνία και τα κρυφά στοιχεία μένουν, το μέγεθος όχι."""
+
+    def tentose(d: Any) -> None:
+        e = _me(d, onoma)
+        if e.dxftype() == "MESH":
+            xm = max(v[0] for v in e.vertices)
+            with e.edit_data() as q:
+                q.vertices = [(x + (x == xm), y, z) for x, y, z in e.vertices]
+        else:
+            p = list(e.get_points("xy"))
+            x0 = p[0][0]
+            s = 1 if max(x for x, _ in p) > x0 else -1
+            e.set_points([(x + s * (abs(x - x0) > 1e-6), y) for x, y in p], format="xy")
+        assert _katastaseis(d, onoma) == ["arxiko"]
+
+    r = elegxe([_allaxe(dxf, tentose)])
+    assert [x for q in _ev(r, "allo_megethos").values() for x in q] == [f"«{onoma}»"]
+
+    def gyrise(d: Any) -> None:
+        for e in d.modelspace():
+            e.rotate_z(0.4)
+            e.translate(3, 1, 0)
+
+    assert not _ev(elegxe([_allaxe(dxf, gyrise)]), "allo_megethos")  # στροφή και μετακίνηση δεν αλλάζουν μέγεθος
+
+
+def test_orofos_apo_ti_nea_thesi(dxf: Path) -> None:
+    """Στοιχείο που ανέβηκε όροφο: μετρά εκεί που βρίσκεται, όχι όπου γράφουν τα κρυφά στοιχεία."""
+
+    def f(d: Any) -> None:
+        e = _me(d, "ΑΝ-01")
+        rf = min(a.thesi[2] for a in taftotites(d.modelspace()).ola if a.thesi and a.idio.get("Storey") == "RF")
+        assert stoixeia(e)["Storey"] == "01"
+        e.dxf.elevation = rf + 1
+
+    assert _ev(elegxe([_allaxe(dxf, f)]), "metakinimeno") == {"RF": ["«ΑΝ-01»"]}
+
+
 def test_alli_ekdosi_kai_koinos_kodikos_se_dyo_arxeia(dxf: Path, tmp_path: Path) -> None:
     allo = tmp_path / "x.ifc"
     allo.write_text("άλλο", encoding="utf-8")

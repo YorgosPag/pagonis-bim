@@ -16,6 +16,7 @@ from ezdxf.lldxf.validator import is_valid_table_name
 from ..katopseis.ifc import sha256
 from . import sxima
 from .montelo import PSETS, Montelo, Stoixeio, diavase
+from .taftotita import megethos
 from .xdata import APPID, APPID_PSET, grapse_xdata
 
 MEGISTO_ONOMA = 255
@@ -95,6 +96,7 @@ def ftiaxe(mo: Montelo, sha: str, stoixeia: list[Stoixeio], ev: dict[str, list[s
         e, thesi = _ontotita(d, s, blocks, ev)
         arxi = {
             "OriginalPosition": " ".join(f"{x:.6f}" for x in thesi),
+            "OriginalSize": " ".join(f"{x:.6f}" for x in megethos(e) or ()),
             "OriginalLayer": s.layer,
             "OriginalHandle": str(e.dxf.handle),
         }

@@ -21,7 +21,17 @@ from ezdxf.lldxf.const import DXFError
 
 from ..katopseis.ifc import sha256
 from .montelo import ME_PAXOS as _ME_PAXOS
-from .taftotita import ANTIGRAFO, ARXIKO, KOMMATI, METAKINIMENO, Antikeimeno, Taftotites, taftotites
+from .taftotita import (
+    ANTIGRAFO,
+    ARXIKO,
+    KOMMATI,
+    METAKINIMENO,
+    Antikeimeno,
+    Taftotites,
+    allaxe_ypsometro,
+    allo_megethos,
+    taftotites,
+)
 
 ARXEIO_JSON, ARXEIO_KEIMENOU = "elegxos_eisodou.json", "elegxos_eisodou.txt"
 LEIPEI, EPIVEVAIOSE = "leipei", "epivevaiose"
@@ -97,8 +107,9 @@ def _stathmes(ola: Iterable[Antikeimeno]) -> list[tuple[float, str]]:
 
 
 def _orofos(a: Antikeimeno, stathmes: list[tuple[float, str]], tou_arxeiou: str | None) -> str | None:
-    # αντίγραφο και κομμάτι ανήκουν εκεί που βρίσκονται, όχι εκεί που γράφει το αρχικό
-    if a.idio.get("Storey") is not None and a.katastasi != ANTIGRAFO:
+    # το αντίγραφο ανήκει εκεί που βρίσκεται· το κομμάτι εκεί που γράφει το στοιχείο του, αν το γράφει
+    # όποιο άλλαξε ύψος κρίνεται από το σχέδιο: τα κρυφά στοιχεία γράφουν ακόμη τον παλιό όροφο
+    if a.idio.get("Storey") is not None and a.katastasi != ANTIGRAFO and not allaxe_ypsometro(a):
         return str(a.idio["Storey"])
     if not stathmes:
         return tou_arxeiou
@@ -169,8 +180,8 @@ def _tou_orofou(qs: list[Antikeimeno], t: Taftotites, roloi: Roloi, vale: Vale) 
     )
     kommatia = [a for a in qs if a.katastasi == KOMMATI]
     if kommatia:
-        g = sorted({str(a.gid) for a in kommatia})
-        vale(LEIPEI, "spasmeno", f"blocks που έσπασαν, κράτησαν μόνο τον κωδικό IFC: {len(g)}", g)
+        g = sorted({str(a.gid): _onoma(a) if a.idio.get("Name") else str(a.gid) for a in kommatia}.values())
+        vale(LEIPEI, "spasmeno", f"στοιχεία που έσπασαν σε κομμάτια, θέλουν να γίνουν πάλι ένα: {len(g)}", g)
 
     me = [a for a in qs if a.gid and a.katastasi != KOMMATI]
     for pedio, ti, afora in (
@@ -184,6 +195,10 @@ def _tou_orofou(qs: list[Antikeimeno], t: Taftotites, roloi: Roloi, vale: Vale) 
             s = [a for a in s if not _tairiazei(_klasi(a), XORIS_YLIKO)]
         lista(EPIVEVAIOSE, "xoris_timi", f"χωρίς {ti}", s)
     lista(EPIVEVAIOSE, "metakinimeno", "άλλαξε η θέση ή η αρχή τους", [a for a in me if a.katastasi == METAKINIMENO])
+    lista(
+        *(EPIVEVAIOSE, "allo_megethos", "άλλαξε το μέγεθός τους, μέτρα από το σχέδιο και όχι από τα κρυφά στοιχεία"),
+        [a for a in me if allo_megethos(a)],
+    )
     lista(
         EPIVEVAIOSE,
         "allo_layer",

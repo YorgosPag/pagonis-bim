@@ -86,6 +86,9 @@ def test_thermantiras_kai_syllektes_sti_thesi_tous(tmp_path: Path) -> None:
     assert _y(d, "BOILER") == pytest.approx((0, 175), abs=0.11)
     (sy,) = [s for s in d["symvola"] if s.get("lab") == "ΣΥ"]  # κρύο και ζεστό ένα κουτί, χωρίς πρόταση κανόνα
     assert sy["apo_montelo"] and sy["y"] == pytest.approx([40, 65], abs=0.11)
+    assert not any("συλλέκτες δεν έχουν θέση" in r[1] for r in d["res"])
+    xoris, _ = _selida(tmp_path, _montelo(), None)
+    assert any("συλλέκτες δεν έχουν θέση" in r[1] for r in xoris["res"])
     assert [sy["x0"], sy["z0"], sy["x1"], sy["z1"]] == pytest.approx([200, 585, 240, 595], abs=0.11)
 
 

@@ -9,7 +9,7 @@ from typing import Any
 
 import ifcopenshell
 
-from ..ifc_apo_dxf import stise
+from ..ifc_apo_dxf import Oria, stise
 from .dxf_elegxos import diavase_roloi
 from .katopseis_dxf import _mesa_se_git
 
@@ -28,6 +28,14 @@ def parser(sub: Any) -> argparse.ArgumentParser:
     p.add_argument(
         "--akolouthei", nargs="+", default=[], metavar="GLOBALID", help="το άνοιγμα ακολουθεί αυτό που μετακινήθηκε"
     )
+    for onoma, timi, ti in (
+        ("--orio-epafis", Oria.epafi, "m, τόσο κοντά δύο στοιχεία ακουμπούν"),
+        ("--orio-sygkrousis", Oria.sygkrousi, "m² σε κάτοψη, για να γραφτεί σύγκρουση"),
+        ("--orio-kopsimatos", Oria.kopsimo, "μέρος του ανοίγματος που πρέπει να κόβει ακόμη"),
+    ):
+        p.add_argument(
+            onoma, type=float, default=timi, help=f"{ti} (προεπιλογή %(default)s, δική μας επιλογή, χωρίς πηγή)"
+        )
     p.add_argument("--roloi", metavar="JSON", help="επιπλέον layers ανά είδος, όπως στο dxf-elegxos")
     p.add_argument("--nimata", type=int, default=None, help="νήματα τριγωνισμού (προεπιλογή: όλοι οι πυρήνες)")
     return p
@@ -48,6 +56,7 @@ def trexe(a: argparse.Namespace) -> int:
             akolouthei=a.akolouthei,
             nimata=a.nimata,
             roloi=diavase_roloi(a.roloi),
+            oria=Oria(a.orio_epafis, a.orio_sygkrousis, a.orio_kopsimatos),
         )
     except (OSError, ValueError, RuntimeError, ifcopenshell.Error) as e:
         print(f"✗ {ONOMA}: {e}", file=sys.stderr)

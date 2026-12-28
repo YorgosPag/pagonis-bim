@@ -14,7 +14,7 @@ from ezdxf.document import Drawing
 from shapely.geometry import MultiPoint, Point, box
 from shapely.ops import unary_union
 
-from .dwg import Simeio, keimeno_tou, kouti, viewports, xoros_tou
+from .dwg import ANOXI_MM, Simeio, keimeno_tou, kouti, viewports, xoros_tou
 from .imerologio import klimaka_fyllou, simeia
 
 ANOXI_XARTIOU = 1.0  # mm χαρτιού
@@ -42,7 +42,8 @@ def _sto_xarti(e: Any, p: Simeio) -> Simeio:
 
 def _grammata(j: dict[str, Any], d: Drawing) -> Iterator[str]:
     ypsi = [q["h"] for q in j["stoixeia"] if q["e"] == "text" and q["t"].strip() and xoros_tou(q) == "Model"]
-    V = [(e, k, kouti(e).buffer(ANOXI_XARTIOU)) for e, k in viewports(d)]
+    # τι φαίνεται το λέει το ίδιο το πλαίσιο, χωρίς ανοχή 1 mm: δίπλα στη λεπτομέρεια αρχίζει το viewport του φύλλου
+    V = [(e, k, kouti(e).buffer(ANOXI_MM)) for e, k in viewports(d)]
     for t, p, h in _keimena(d):
         fainetai = [(s, h / k) for s, k, g in ((_sto_xarti(e, p), k, g) for e, k, g in V) if g.contains(Point(s))]
         if not fainetai:

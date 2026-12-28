@@ -30,7 +30,7 @@ from .pigi import orato, tairiase
 
 INDEX, LISTA = "sxedia_index.json", "lista.json"
 EIDI = ("leptomereia", "kataskevi")  # όσα είδη βγαίνουν όταν δεν ζητηθεί άλλο
-EKDOSI = 3  # ανεβαίνει όταν αλλάζει ο τρόπος που γράφεται το DXF: ξαναβγαίνουν όσα δεν έχουν ελεγμένο DWG
+EKDOSI = 4  # ανεβαίνει όταν αλλάζει ο τρόπος που γράφεται το DXF: ξαναβγαίνουν όσα δεν έχουν ελεγμένο DWG
 
 YPOGRAFI_DWG = b"AC1032"  # AutoCAD 2018
 

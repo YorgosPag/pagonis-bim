@@ -453,6 +453,14 @@ def test_skorpio_keimeno_mesa_se_leptomereia(tmp_path: Path) -> None:
     assert elegxos(j, d, d) == []
 
 
+def test_titlos_dipla_sto_viewport_tou_fyllou(tmp_path: Path) -> None:
+    """Λεπτομέρεια 1:2 σε φύλλο 1:10: ο τίτλος της απέχει στο model 0,4 mm χαρτιού από ό,τι δείχνει το φύλλο."""
+    j = fyllo()
+    j["parathyra"][1]["klimaka"] = 2
+    j, d = _dxf(tmp_path, j)
+    assert elegxos(j, d, d) == []
+
+
 def test_leptomereia_exo_apo_to_fyllo_grafetai(tmp_path: Path) -> None:
     """Γραμμή του φύλλου που περνά πάνω από τη λεπτομέρεια 1:5 τη διώχνει δεξιά, και αυτό το βλέπει άνθρωπος."""
     grammi = _poly("A-DETL-PROP", [[[200, 70], [300, 70]]], p=None, kleisto=False)

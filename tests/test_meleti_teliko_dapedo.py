@@ -58,6 +58,16 @@ def test_ta_ypsi_ton_paroxon_metroun_apo_to_teliko_dapedo(tmp_path: Path) -> Non
     assert not any("μετρούν από την πλάκα" in x for x in meta["paragogi"]["elleipsi"])
 
 
+def test_ena_dapedo_me_pio_psilo_erker_exei_dyo_stathmes(tmp_path: Path) -> None:
+    m = _montelo()
+    kato = (0, 0, Z, 8, 5.5, Z + PAXOS)
+    erker = (0, 5.5, Z + 0.3, 8, 6, Z + 0.3 + PAXOS)
+    m.stoixeio("IfcCovering", "ΔΑΠΕΔΟ", "02", [kato, erker]).PredefinedType = "FLOORING"
+    d = _apla(tmp_path, m)
+    assert d["paragogi"]["dapedo_cm"] == 10.0
+    assert not any("χωρίς τελικό δάπεδο" in x for x in d["paragogi"]["elleipsi"])
+
+
 def test_dapedo_mono_sto_ena_domatio_grafetai(tmp_path: Path) -> None:
     m = _montelo()
     _dapedo(m, (0, 0, 5, 6))

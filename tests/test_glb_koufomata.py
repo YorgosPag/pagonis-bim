@@ -10,10 +10,11 @@ from typing import Any
 
 import numpy as np
 import pytest
+import shapely
 
 from pagonis_bim.cli import main
 from pagonis_bim.fora.glb import _accessor, _diavase
-from pagonis_bim.glb_koufomata import Parametroi, efarmose
+from pagonis_bim.glb_koufomata import Parametroi, efarmose, silhoueta
 from pagonis_bim.glb_koufomata.paketo import Apothiki
 from pagonis_bim.glb_koufomata.silhoueta import elafry
 
@@ -208,3 +209,35 @@ def test_entoli_kai_lathi(tmp_path: Path, capsys: pytest.CaptureFixture[str]) ->
     assert main(["glb-koufomata", str(e), str(tmp_path / "x")]) == 2, "ούτε δεύτερη φορά στο ίδιο πακέτο"
     assert main(["glb-koufomata", str(d), str(d / "mesa")]) == 2
     assert main(["glb-koufomata", str(d), str(tmp_path / "public" / "x")]) == 2
+
+
+def test_sfalma_geometrias_menei_analytiko(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Σφάλμα της GEOS σε ένα κομμάτι: μένει αναλυτικό με τον λόγο του, δεν σταματά η εντολή."""
+
+    def petaei(*_: object) -> None:
+        raise shapely.errors.GEOSException("TopologyException: side location conflict at 0 0")
+
+    monkeypatch.setattr(silhoueta, "_stroseis", petaei)
+    simeia = np.array([[0, 0, 0], [1, 0, 0], [0, 1, 0], [0, 0, 0.1]], dtype=np.float64)
+    r = silhoueta.elafry(simeia, np.array([[0, 2, 1], [0, 1, 3], [1, 2, 3], [2, 0, 3]]))
+    assert r.trigona is None and r.logos == "σφάλμα γεωμετρίας: TopologyException"
+
+
+def test_polygona_poy_patoyn_meta_tin_aplopoiisi() -> None:
+    """Δύο πολύγωνα που μετά την απλοποίηση τέμνονται δίνουν έγκυρα, χωριστά πολύγωνα."""
+    a, b = shapely.box(0, 0, 1, 1), shapely.box(0.5, 0, 1.5, 1)
+    meri = silhoueta._katharo(_Akyro(shapely.MultiPolygon([a, b])), silhoueta.Parametroi())
+    assert all(m.is_valid for m in meri) and sum(m.area for m in meri) == pytest.approx(1.5)
+
+
+class _Akyro:
+    """Το σχήμα όπως βγαίνει από την απλοποίηση, ό,τι κι αν προηγήθηκε."""
+
+    def __init__(self, g: object) -> None:
+        self.g = g
+
+    def buffer(self, *_: object, **__: object) -> _Akyro:
+        return self
+
+    def simplify(self, _: float) -> object:
+        return self.g

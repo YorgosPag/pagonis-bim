@@ -100,7 +100,10 @@ def _katharo(g: Any, p: Parametroi) -> list[Any]:
     """Χωρίς σχισμές, σκαλοπατάκια και μικρές τρύπες: τα πολύγωνα που μένουν."""
     k = p.kleisimo_m
     g = g.buffer(k, join_style="mitre").buffer(-2 * k, join_style="mitre").buffer(k, join_style="mitre")
-    g = shapely.set_precision(g.simplify(p.aplopoiisi_m), p.akriveia_m)
+    g = g.simplify(p.aplopoiisi_m)
+    if not g.is_valid:  # η απλοποίηση κοιτά κάθε πολύγωνο μόνο του: δύο γειτονικά μπορεί να πατήσουν το ένα στο άλλο
+        g = shapely.make_valid(g, method="structure", keep_collapsed=False)
+    g = shapely.set_precision(g, p.akriveia_m)
     meri = [m for m in shapely.get_parts(g) if m.geom_type == "Polygon" and m.area > p.trypa_m2 / 10]
     return [
         shapely.Polygon(m.exterior, [r for r in m.interiors if shapely.Polygon(r).area >= p.trypa_m2]) for m in meri
@@ -258,7 +261,15 @@ def _megisti_apostasi(simeia: Simeia, tri: Any) -> float:
 
 def elafry(simeia: Simeia, trigona: Trigona, p: Parametroi | None = None) -> Elafry:
     """Το ελαφρύ σχήμα ενός κομματιού (σημεία σε μέτρα). `logos` ≠ None σημαίνει ότι μένει το αναλυτικό."""
-    p = p or Parametroi()
+    try:
+        return _elafry(simeia, trigona, p or Parametroi())
+    except (
+        shapely.errors.GEOSException
+    ) as e:  # ένα κομμάτι δεν σταματά το πακέτο: μένει αναλυτικό, και το λέει η αναφορά
+        return _oxi(f"σφάλμα γεωμετρίας: {str(e).split(':')[0]}")
+
+
+def _elafry(simeia: Simeia, trigona: Trigona, p: Parametroi) -> Elafry:
     kentro = (simeia.min(0) + simeia.max(0)) / 2
     q = np.asarray(simeia, dtype=np.float64) - kentro
     tri = q[trigona]

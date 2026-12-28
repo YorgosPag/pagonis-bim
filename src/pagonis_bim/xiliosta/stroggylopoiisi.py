@@ -1,4 +1,6 @@
-"""Στρογγυλοποίηση σε ακέραια χιλιοστά με άθροισμα ακριβώς N: μέθοδος μεγαλύτερου υπολοίπου (Hamilton).
+"""Στρογγυλοποίηση μεριδίων με άθροισμα ακριβώς N: μέθοδος μεγαλύτερου υπολοίπου (Hamilton).
+
+Μοιράζονται ακέραιες μονάδες. Με δεκαδικά ψηφία δ η μονάδα είναι το 1/10^δ, άρα μοιράζονται N · 10^δ μονάδες.
 
 Όλα γίνονται με κλάσματα (`Fraction`), ώστε η σύγκριση των υπολοίπων και η ισοβαθμία να μην εξαρτώνται από
 σφάλματα κινητής υποδιαστολής.
@@ -18,6 +20,21 @@ class Meridio:
     akeraio: int  # το ακέραιο μέρος
     ypoloipo: Fraction  # το δεκαδικό μέρος
     teliko: int  # ακέραιο, συν ένα αν πήρε μονάδα από τη μοιρασιά των υπολοίπων
+
+
+def monades(n: int, dekadika: int) -> int:
+    """Πόσες ακέραιες μονάδες μοιράζονται για σύνολο `n` με τόσα δεκαδικά ψηφία."""
+    return n * int(10**dekadika)
+
+
+def se_meridio(plithos: int, dekadika: int) -> int | float:
+    """Ακέραιες μονάδες → μερίδιο. Χωρίς δεκαδικά μένει ακέραιος· αλλιώς ο πλησιέστερος float (45,3 → 45.3)."""
+    return plithos if dekadika == 0 else plithos / monades(1, dekadika)
+
+
+def grafi(meridio: int | float, dekadika: int) -> str:
+    """Μερίδιο με σταθερά δεκαδικά και ελληνική υποδιαστολή: 45.3 → «45,30»."""
+    return f"{meridio:.{dekadika}f}".replace(".", ",")
 
 
 def megalytero_ypoloipo(vari: Mapping[str, Fraction], n: int) -> dict[str, Meridio]:

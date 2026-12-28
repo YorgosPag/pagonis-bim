@@ -1,0 +1,47 @@
+"""Εντολή `dxf-3d`: τρισδιάστατο DXF από το IFC, μία οντότητα ανά στοιχείο (ΡΟΗ-3D-01)."""
+
+from __future__ import annotations
+
+import argparse
+import sys
+from pathlib import Path
+from typing import Any
+
+import ifcopenshell
+
+from ..dxf3d import exagage
+from ..dxf3d.montelo import PSETS
+from .katopseis_dxf import _mesa_se_git
+
+ONOMA = "dxf-3d"
+PERIGRAFI = "τρισδιάστατο DXF από το IFC: κάθε στοιχείο μία οντότητα, με τα στοιχεία του σε XDATA (ΡΟΗ-3D-01)"
+
+
+def parser(sub: Any) -> argparse.ArgumentParser:
+    p: argparse.ArgumentParser = sub.add_parser(ONOMA, help=PERIGRAFI)
+    p.add_argument("ifc", help="το μοντέλο (.ifc, μόνο ανάγνωση)")
+    p.add_argument("exodos", help="φάκελος εξόδου εκτός git: <ifc>_3D.dxf και <ifc>_3D.json")
+    p.add_argument("--nimata", type=int, default=None, help="νήματα τριγωνισμού (προεπιλογή: όλοι οι πυρήνες)")
+    p.add_argument(
+        "--psets", nargs="+", default=list(PSETS), metavar="ΜΟΤΙΒΟ", help="Pset που γράφονται στο DXF (* = όλα)"
+    )
+    p.add_argument("--force", action="store_true", help="αντικατάσταση υπαρχόντων αρχείων εξόδου")
+    return p
+
+
+def trexe(a: argparse.Namespace) -> int:
+    try:
+        ifc, fakelos = Path(a.ifc), Path(a.exodos)
+        if not ifc.is_file():
+            raise ValueError(f"δεν βρέθηκε το IFC: {ifc}")
+        if "public" in {x.casefold() for x in fakelos.resolve().parts} or _mesa_se_git(fakelos):
+            raise ValueError("η έξοδος δεν γράφεται σε φάκελο «public» ή μέσα σε repository git")
+        an = exagage(ifc, fakelos, nimata=a.nimata, psets=a.psets, force=a.force)
+    except (OSError, ValueError, RuntimeError, ifcopenshell.Error) as e:
+        print(f"✗ {ONOMA}: {e}", file=sys.stderr)
+        return 2
+    print(f"{an['ontotites']} στοιχεία → {fakelos / an['dxf']['arxeio']}")
+    print("  " + " · ".join(f"{k} {v}" for k, v in an["morfes"].items()))
+    for k, v in an["evrimata"].items():
+        print(f"  ⚠ {k}: {len(v)}")
+    return 0

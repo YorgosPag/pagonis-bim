@@ -1,0 +1,149 @@
+"""Γράψιμο του τρισδιάστατου DXF και της αναφοράς του."""
+
+from __future__ import annotations
+
+import json
+from collections import Counter
+from collections.abc import Sequence
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+from ezdxf import units
+from ezdxf.filemanagement import new as neo_dxf
+from ezdxf.lldxf.validator import is_valid_table_name
+
+from ..katopseis.ifc import sha256
+from . import sxima
+from .montelo import PSETS, Montelo, Stoixeio, diavase
+from .xdata import APPID, APPID_PSET, grapse_xdata
+
+MEGISTO_ONOMA = 255
+
+
+def dekto_onoma(s: str) -> bool:
+    """Όνομα που το CAD δέχεται ως όνομα layer ή block."""
+    return (
+        bool(s.strip())
+        and s == s.strip()
+        and len(s) <= MEGISTO_ONOMA
+        and "|" not in s  # το ezdxf το αφήνει για τα layers των XREF (αρχείο|layer), δικό μας όνομα δεν γίνεται
+        and is_valid_table_name(s)
+        and s.isprintable()
+    )
+
+
+def _elegxos_layers(mo: Montelo) -> None:
+    """Layer που δεν γράφεται όπως είναι σταματά την εξαγωγή: το όνομα διορθώνεται στο μοντέλο, όχι στο DXF."""
+    onomata = sorted({s.layer for s in mo.stoixeia})
+    kaka = [f"«{o}» δεν το δέχεται το DXF" for o in onomata if not dekto_onoma(o)]
+    n = Counter(o.casefold() for o in onomata)
+    kaka += [f"«{o}» διαφέρει από άλλο layer μόνο σε κεφαλαία ή πεζά" for o in onomata if n[o.casefold()] > 1]
+    if kaka:
+        raise ValueError("ονόματα layer που αλλάζουν μόνο στο μοντέλο:\n  " + "\n  ".join(kaka))
+
+
+def _polygrammi(xoros: Any, r: Any, p: sxima.Prisma, g: dict[str, Any]) -> Any:
+    e = xoros.add_lwpolyline([(x, y) for x, y in list(r.coords)[:-1]], close=True, dxfattribs=g)
+    e.dxf.elevation, e.dxf.thickness = p.z, p.ypsos
+    return e
+
+
+def _ontotita(d: Any, s: Stoixeio, blocks: set[str], ev: dict[str, list[str]]) -> tuple[Any, tuple[float, ...]]:
+    """(η μία οντότητα του στοιχείου, η αρχική της θέση)."""
+    m = d.modelspace()
+    g: dict[str, Any] = {"layer": s.layer}
+    if s.xroma is not None:
+        g["true_color"] = s.xroma
+    if not s.prismata:
+        v, t = sxima.kolla(s.plegma)
+        e = m.add_mesh(dxfattribs=g)
+        with e.edit_data() as q:
+            q.vertices, q.faces = v.tolist(), t.tolist()
+        return e, tuple(v.min(0).tolist())
+    kykloi = [(r, p) for p in s.prismata for r in sxima.kykloi(p)]
+    arxi, proto = kykloi[0]
+    thesi = (*arxi.coords[0][:2], proto.z)
+    if len(kykloi) == 1:
+        return _polygrammi(m, arxi, proto, g), thesi
+    onoma = s.onoma or ""
+    if not dekto_onoma(onoma) or onoma.startswith("*"):
+        ev["όνομα που δεν δέχεται το DXF για block, μπήκε ο GlobalId"].append(f"{s.klasi} «{onoma}» {s.gid}")
+        onoma = s.gid
+    elif onoma.casefold() in blocks:
+        ev["ίδιο όνομα σε δύο blocks, μπήκε ο GlobalId"].append(f"{s.klasi} «{onoma}» {s.gid}")
+        onoma = s.gid
+    blocks.add(onoma.casefold())
+    b = d.blocks.new(onoma, base_point=thesi)
+    for r, p in kykloi:
+        _polygrammi(b, r, p, g)
+    return m.add_blockref(onoma, thesi, dxfattribs=g), thesi
+
+
+def ftiaxe(mo: Montelo, sha: str, stoixeia: list[Stoixeio], ev: dict[str, list[str]]) -> Any:
+    d = neo_dxf("R2018")
+    d.units = units.M
+    d.header["$LUNITS"], d.header["$MEASUREMENT"] = 2, 1
+    for k, v in (("IFC", mo.arxeio.name), ("IFC sha256", sha), ("IFC schema", mo.sxima_ifc), ("Monades", "m")):
+        d.header.custom_vars.append(k, v)
+    d.appids.new(APPID)
+    d.appids.new(APPID_PSET)
+    for o in sorted({s.layer for s in stoixeia}):
+        d.layers.add(o)
+    blocks: set[str] = set()
+    for s in stoixeia:
+        e, thesi = _ontotita(d, s, blocks, ev)
+        arxi = {
+            "OriginalPosition": " ".join(f"{x:.6f}" for x in thesi),
+            "OriginalLayer": s.layer,
+            "OriginalHandle": str(e.dxf.handle),
+        }
+        exo = grapse_xdata(e, s.idio | arxi, s.psets)
+        if exo:
+            ev["Pset που δεν χωρά στα XDATA"].append(f"{s.klasi} «{s.onoma or ''}» {s.gid}: {', '.join(exo)}")
+    if stoixeia:
+        a = np.vstack([s.plegma[0].min(0) for s in stoixeia]).min(0)
+        b = np.vstack([s.plegma[0].max(0) for s in stoixeia]).max(0)
+        d.set_modelspace_vport(float(b[1] - a[1]) * 1.1, (float(a[0] + b[0]) / 2, float(a[1] + b[1]) / 2))
+    return d
+
+
+def exagage(
+    ifc: Path, fakelos: Path, *, nimata: int | None = None, psets: Sequence[str] = PSETS, force: bool = False
+) -> dict[str, Any]:
+    """Γράφει `<ifc>_3D.dxf` και `<ifc>_3D.json`. Επιστρέφει την αναφορά."""
+    exodoi = [fakelos / f"{ifc.stem}_3D{x}" for x in (".dxf", ".json")]
+    if not force and (y := [p.name for p in exodoi if p.exists()]):
+        raise ValueError(f"υπάρχουν ήδη: {', '.join(y)} (--force για αντικατάσταση)")
+    sha = sha256(ifc)
+    mo = diavase(ifc, nimata, psets)
+    _elegxos_layers(mo)
+    ev = mo.evrimata
+    d = ftiaxe(mo, sha, mo.stoixeia, ev)
+    morfes = Counter(
+        ("πλέγμα", "περίγραμμα με ύψος", "block")[min(2, sum(len(sxima.kykloi(p)) for p in s.prismata))]
+        for s in mo.stoixeia
+    )
+    anafora = {
+        "ekdosi": 1,
+        "ifc": {"arxeio": ifc.name, "sha256": sha, "sxima": mo.sxima_ifc},
+        "monades": "m",
+        "psets": list(psets),
+        "layers": {
+            "pigi": dict(Counter(s.layer_pigi for s in mo.stoixeia)),
+            "plithos": dict(sorted(Counter(s.layer for s in mo.stoixeia).items())),
+        },
+        "ontotites": len(mo.stoixeia),
+        "morfes": dict(sorted(morfes.items())),
+        "ana_orofo": dict(sorted(Counter(s.orofos or "χωρίς όροφο" for s in mo.stoixeia).items())),
+        "meri_ston_gonea": mo.meri,
+        "evrimata": {k: v for k, v in sorted(ev.items()) if v},
+    }
+    fakelos.mkdir(parents=True, exist_ok=True)
+    prosorina = [p.with_name(p.name + ".tmp") for p in exodoi]
+    d.saveas(prosorina[0])
+    anafora["dxf"] = {"arxeio": exodoi[0].name, "sha256": sha256(prosorina[0])}
+    prosorina[1].write_text(json.dumps(anafora, ensure_ascii=False, indent=1) + "\n", encoding="utf-8", newline="\n")
+    for t, p in zip(prosorina, exodoi, strict=True):
+        t.replace(p)
+    return anafora

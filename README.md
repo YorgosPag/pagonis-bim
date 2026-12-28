@@ -538,6 +538,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\antigrafo_bim.ps1 [-Pi
 
 `python -m pagonis_bim katopseis-dxf <μοντέλο.ifc> <φάκελος εξόδου> [--png] [--apothiki <αρχείο.sqlite>] [--orofos 05 …]` → μία κάτοψη DXF ανά όροφο από το IFC (τομή στο ύψος κάτοψης, πόρτες / παράθυρα με σύμβολα, στρώσεις των προκαταρκτικών κατόψεων, ώστε να τις διαβάζουν ο ΝΟΚ και η `symfiliosi`) + `katopseis.json`· το IFC δεν αλλάζει. Περιγραφή: `docs/entoles/katopseis-dxf.md`.
 
+`python -m pagonis_bim dxf-3d <μοντέλο.ifc> <φάκελος εξόδου> [--psets ΜΟΤΙΒΟ …]` → τρισδιάστατο DXF για δουλειά σε CAD: κάθε στοιχείο μία οντότητα με ύψος, στο layer του, με GlobalId, υλικό, πάχος, ύψος, ποδιά και όροφο σε XDATA· το IFC δεν αλλάζει. Περιγραφή: `docs/entoles/dxf-3d.md`, ADR-0025.
+
 `python -m pagonis_bim fyllo-katopsis <μοντέλο.ifc> <φάκελος εξόδου> --orofos <όνομα> [--klimaka 100] [--xarti auto] [--prosanatolismos auto]` → φύλλο σχεδίου κάτοψης SVG σε κλίμακα κατά ISO 128 / 216 / 5457 / 7200 (πάχη γραμμών, πλαίσιο, πινακίδα, γραφική κλίμακα) + `fyllo.json`· το IFC δεν αλλάζει. Περιγραφή: `docs/entoles/fyllo-katopsis.md`.
 
 `python -m pagonis_bim fyllo-dxf-paketo <φάκελος> --paketo <πακέτο> --imerologia <φάκελος>` → τα φύλλα λεπτομερειών σε DXF R2018 που αλλάζει (διαστάσεις, οδηγοί, διαγραμμίσεις, πεδία πινακίδας), μόνο όσα άλλαξαν, με `lista.json`· με `--dwg <έξοδος>` ελέγχει τα DWG που βγήκαν από αυτά. Περιγραφή: `docs/entoles/fyllo-dxf-paketo.md`, ADR-0017.

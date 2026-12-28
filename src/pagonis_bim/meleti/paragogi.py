@@ -1025,6 +1025,7 @@ def katataxi_diktyon(m: Montelo, par: Mapping[str, Any]) -> di.Katataxi:
                 d.kato,
                 *_orofos_info(m.orofoi, d.orofos, par["ypsos_orofou_m"]),
                 kouzina=_katigoria(d.e, par)[0] == "ΚΟΥΖΙΝΑ",
+                akinito=str(d.e.Name or "").rpartition("-")[0],
             )
             for d in m.domatia
             if d.orofos in orofoi

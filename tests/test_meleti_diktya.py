@@ -299,6 +299,18 @@ def test_kouti_olou_tou_ypsous_metra_se_kathe_orofo() -> None:
     assert sorted(kt.kalymmata) == ["X0", "X1", "X2"] and not kt.ektos
 
 
+def test_pinakas_se_koino_toixo_menei_sto_akinito_tou() -> None:
+    piges = [{"arxeio": "a.ifc", "sha256": ""}]
+    theseis = [
+        di.Thesi("GEITONAS", box(0, 0, 4, 4), 0.0, 3.0, akinito="A-01"),
+        di.Thesi("DIKO", box(4.25, 0, 8, 4), 0.0, 3.0, akinito="A-02"),
+    ]
+    for tag, pou in (("HP-A-02", "DIKO"), ("", "GEITONAS")):
+        pinakas = di.Eidos("ΗΠ", "", "g", "a.ifc", box(4.0, 1, 4.1, 1.4), 1.5, 2.0, kwd=tag)
+        kt = di.katataxe(di.Diktya(syllektes=[pinakas], piges=piges), theseis, DP, 0.001)
+        assert list(kt.syllektes) == [pou]
+
+
 # ------------------------------------------------------------------ ο πάγκος μόνος του
 
 PR = kz.Protimiseis(

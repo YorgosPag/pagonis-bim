@@ -407,3 +407,51 @@ def test_klimatistiko_ypnodwmatiou_ston_plaino_toixo(mhkos: float, vgainei: bool
         assert any("πλαϊνός τοίχος" in t[1] for t in ap.res)
     else:
         assert any("δεν χωρά στον τοίχο" in t[1] for t in ap.res)
+
+
+def _ypnodwmatio(p: list[list[float]], anoigmata: list[dict[str, object]], hk: str = "2,75") -> dict[str, object]:
+    """Κρεβάτι 90 × 200 με το προσκέφαλο στον κάτω τοίχο, μπροστά προς τα πάνω, και διάδρομος δεξιά του δωματίου."""
+    x1 = max(q[0] for q in p)
+    return {
+        "rooms": [
+            {"name": "ΔΩΜΑΤΙΟ", "kwd": "Δ", "katigoria": "ΥΠΝΟΔΩΜΑΤΙΟ", "p": p, "hk": hk},
+            {"name": "Διάδρομος", "p": [[x1 + 10, 0], [x1 + 110, 0], [x1 + 110, 300], [x1 + 10, 300]], "hk": hk},
+        ],
+        "epipla": [
+            {"n": "ΚΡΕΒΑΤΙ_90", "xwros": "ΔΩΜΑΤΙΟ", "p": [[10, 0], [100, 0], [100, 200], [10, 200]], "vlepei": "Β"}
+            | {"y0": 0, "y1": 50}
+        ],
+        "anoigmata": [*anoigmata, {"line": [0, 300, x1, 300]}, {"line": [-5, 0, -5, 300]}],
+        "walls": [],
+    }
+
+
+def _roi_sto_krevati(ac: dict[str, object]) -> float:
+    (x, y), r, a0, a1 = ac["cone"]  # type: ignore[misc]
+    akra = [(x + r * math.cos(math.radians(a)), y + r * math.sin(math.radians(a))) for a in (a0, a1)]
+    return Polygon([(x, y), *akra]).intersection(Polygon([(10, 0), (100, 0), (100, 200), (10, 200)])).area / 18000
+
+
+@pytest.mark.parametrize(("hl", "hk", "pou"), [(220, "2,75", "πάνω από την πόρτα"), (220, "2,58", "προσκέφαλου")])
+def test_klimatistiko_panw_apo_porta_h_dipla_sto_proskefalo(hl: int, hk: str, pou: str) -> None:
+    """Πρώτα πάνω από εσωτερική πόρτα, αν χωρά ως την οροφή· αλλιώς δίπλα στο κρεβάτι, ποτέ πάνω από αυτό."""
+    p = [[0, 0], [400, 0], [400, 300], [0, 300]]
+    # η πόρτα στον κάτω τοίχο, προς δεύτερο χώρο κάτω από το δωμάτιο· ο δεξιός τοίχος όλος άνοιγμα
+    d = _ypnodwmatio(p, [{"line": [250, -5, 330, -5], "hl": hl}, {"line": [405, 0, 405, 300]}], hk)
+    d["rooms"].append({"name": "ΧΩΛ", "p": [[200, -110], [400, -110], [400, -10], [200, -10]], "hk": hk})  # type: ignore[attr-defined]
+    if "προσκέφαλου" in pou:
+        d["anoigmata"][0]["line"] = [310, -5, 390, -5]  # type: ignore[index]
+    ap = sm.symvola(d)
+    ac = next(s for s in ap.symvola if s["t"] == "ac")
+    assert _roi_sto_krevati(ac) <= 0.05
+    assert ac["x0"] >= 100
+    assert any(pou in t[1] for t in ap.res)
+    assert ac["y"] == ([230, 260] if "πόρτα" in pou else [210, 240])
+
+
+def test_klimatistiko_xwris_thesi_menei_xwris() -> None:
+    """Στενό δωμάτιο: η μονάδα δεν χωρά δίπλα στο κρεβάτι και δεν μπαίνει ποτέ πάνω από το μαξιλάρι."""
+    d = _ypnodwmatio([[0, 0], [170, 0], [170, 300], [0, 300]], [{"line": [175, 0, 175, 300]}])
+    ap = sm.symvola(d)
+    assert not [s for s in ap.symvola if s["t"] == "ac"]
+    assert any("δεν χωρά στον τοίχο" in t[1] for t in ap.res)

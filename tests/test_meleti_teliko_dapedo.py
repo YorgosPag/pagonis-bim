@@ -134,7 +134,7 @@ def test_epikalypsi_xoron_exosti_grafetai(tmp_path: Path) -> None:
     _xoros(m, "ΕΞΩΣΤΗΣ", (0, -1.5, 4, -0.25))
     _xoros(m, "ΗΜΙΥΠΑΙΘΡΙΟΣ", (3, -1.5, 5, -0.25))
     d = _apla(tmp_path, m)
-    assert _emvadon(d).endswith("εξώστης 6,25 τ.μ.")
+    assert _emvadon(d).endswith("εξώστες και ημιυπαίθριοι 6,25 τ.μ.")
     assert any("χώροι του μοντέλου έχουν 7,50" in x for x in d["paragogi"]["elleipsi"])
 
 

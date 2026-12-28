@@ -6,7 +6,7 @@
 
 from __future__ import annotations
 
-import time
+import sys
 from collections.abc import Callable
 from typing import Any
 
@@ -266,6 +266,20 @@ def test_stathero_epiplo_mprosta_se_anoigma_portas_kokkinizei(n: str, k: Kouti, 
 
 
 # ------------------------------------------------------------------ χρόνος
+def _vimata(f: Callable[[], Any]) -> tuple[Any, int]:
+    """(αποτέλεσμα, κλήσεις συναρτήσεων): ίδιος αριθμός σε κάθε υπολογιστή, με ή χωρίς μέτρηση κάλυψης."""
+    n = 0
+
+    def metra(_frame: Any, ti: str, _arg: Any) -> None:
+        nonlocal n
+        n += ti == "call"
+
+    prin = sys.getprofile()
+    sys.setprofile(metra)
+    try:
+        return f(), n
+    finally:
+        sys.setprofile(prin)
 
 
 @pytest.mark.parametrize(
@@ -277,14 +291,15 @@ def test_stathero_epiplo_mprosta_se_anoigma_portas_kokkinizei(n: str, k: Kouti, 
     ],
 )
 def test_i_anazitisi_teleionei_grigora(ner: Kouti, k: Kouti, esties: tuple[float, float]) -> None:
-    """Πέντε κομμάτια, τέσσερις παροχές, νεροχύτης με πολλές θέσεις ντουλαπιού: ως 3 δευτερόλεπτα επεξεργαστή."""
+    """Πέντε κομμάτια, τέσσερις παροχές, νεροχύτης με πολλές θέσεις ντουλαπιού: ως 2,5 εκατομμύρια κλήσεις.
+
+    Μετρά κλήσεις και όχι χρόνο: στο CI ο ίδιος κώδικας ξεπερνούσε τυχαία τα 3 δευτερόλεπτα (#608)."""
     paroxes = {
         "ΚΟΥΖ_ΕΣΤΙΕΣ_ΦΟΥΡΝΟΣ": [esties],
         "ΨΥΓΕΙΟ": [(0.0, 40.0)],
         "ΚΟΥΖ_ΠΛΥΝΤΗΡΙΟ_ΠΙΑΤΩΝ": [(0.0, 290.0)],
         "ΠΛΥΝΤΗΡΙΟ_ΡΟΥΧΩΝ": [(0.0, 390.0)],
     }
-    t0 = time.process_time()
-    ap = _kouzina(ner, k, **paroxes)
-    assert time.process_time() - t0 < 3.0
+    ap, vimata = _vimata(lambda: _kouzina(ner, k, **paroxes))
+    assert vimata < 2_500_000
     assert _ena(ap, "ΚΟΥΖ_ΝΕΡΟΧΥΤΗΣ")

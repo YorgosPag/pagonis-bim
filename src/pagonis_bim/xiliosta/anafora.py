@@ -5,6 +5,8 @@ from __future__ import annotations
 from collections.abc import Iterable
 from typing import Any
 
+from .stroggylopoiisi import grafi
+
 KATASTASEIS = {
     "protasi": "πρόταση, όλα τα δεδομένα υπάρχουν",
     "prosorino": "ΠΡΟΣΩΡΙΝΟ, με καθαρά εμβαδά",
@@ -104,9 +106,17 @@ def _parartimata(r: dict[str, Any]) -> list[str]:
     return s
 
 
+def _meridio(pedio: str, x: Any, dekadika: int) -> Any:
+    """Τα μερίδια με σταθερά δεκαδικά· το ακριβές και το υπόλοιπο με τρία παραπάνω, για να φαίνεται η σειρά."""
+    if pedio in ("akeraio", "xiliosta"):
+        return grafi(x, dekadika)
+    return _t(x, 3 + dekadika) if pedio in ("akrives", "ypoloipo") else x
+
+
 def _xiliosta(r: dict[str, Any]) -> list[str]:
     s: list[str] = []
     for p in r["pinakes"]:
+        dekadika = p["dekadika"]
         anelkystiras = p["kodikos"].startswith("P3-")
         s += [f"## {p['titlos']}", ""]
         koina = ("varos", "akrives", "akeraio", "ypoloipo", "xiliosta")
@@ -124,17 +134,27 @@ def _xiliosta(r: dict[str, Any]) -> list[str]:
             pedia = ("kodikos", "ktirio", "demeni_me", "w0", "w_apothikon", "w_theseon", *koina)
             kef = ["Ιδιοκτησία", "Κτίριο", "Δεμένη με", "W0", "W αποθηκών", "W θέσεων"]
         s += _pinakas(
-            [*kef, "Βάρος W", f"Ακριβές στα {p['n']}", "Ακέραιο", "Υπόλοιπο", "**Τελικό**"],
-            ([g[k] for k in pedia] for g in p["grammes"]),
+            [*kef, "Βάρος W", f"Ακριβές στα {p['n']}", "Χωρίς το υπόλοιπο", "Υπόλοιπο", "**Τελικό**"],
+            ([_meridio(k, g[k], dekadika) for k in pedia] for g in p["grammes"]),
         )
-        s += [f"Άθροισμα βαρών {_t(p['athroisma_varon'])} · άθροισμα τελικών **{p['athroisma']}**.", ""]
+        s += [
+            f"Άθροισμα βαρών {_t(p['athroisma_varon'])} · άθροισμα τελικών **{grafi(p['athroisma'], dekadika)}**.",
+            "",
+        ]
         if "ana_ktirio" in p:
-            s += ["Ανά κτίριο: " + " · ".join(f"{k} = {v}" for k, v in p["ana_ktirio"].items()) + ".", ""]
+            s += [
+                "Ανά κτίριο: " + " · ".join(f"{k} = {grafi(v, dekadika)}" for k, v in p["ana_ktirio"].items()) + ".",
+                "",
+            ]
     if r["pinakes"]:
         s += [r["simeiosi_p2a"], "", r["simeiosi_p4"], ""]
     if r["sygkrisi_me_emvado"]:
         s += [f"## {r['sygkrisi_me_emvado']['titlos']}", ""]
-        s += _pinakas(["Κατοικία", "Μόνο με εμβαδόν"], r["sygkrisi_me_emvado"]["xiliosta"].items())
+        dekadika = r["parametroi"]["dekadika"]["timi"]
+        s += _pinakas(
+            ["Κατοικία", "Μόνο με εμβαδόν"],
+            ([k, grafi(v, dekadika)] for k, v in r["sygkrisi_me_emvado"]["xiliosta"].items()),
+        )
     return s
 
 

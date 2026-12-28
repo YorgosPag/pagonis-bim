@@ -29,6 +29,7 @@ python -m pagonis_bim pigi https://web.tee.gr/<αρχείο>.pdf --kwdikos TOTEE
 - `--eidos pliroforiako`: οδηγός του κλάδου, μόνο από τον επίσημο ιστότοπο του εκδότη (`PLIROFORIAKOI_EKDOTES`: `www.ea-etics.com`, `ea-etics.com` — έγκριση Γιώργου 21/12/2026). Πάντα `--den-fek-pou` (ποτέ ΦΕΚ). Η λήψη και ο περιοδικός έλεγχος επιτρέπουν μόνο αυτά τα host (και στις ανακατευθύνσεις). **Ποτέ βάση κανόνα ελέγχου:** κανένας Κ-nnn δεν τον αναφέρει στα πεδία `vasi` / `nomothesia` (το ελέγχει το `tests/test_pigi_pliroforiako.py` πάνω στο `mitroo/`· συνάρτηση `elegxos_vasis_kanonon`). Δεσμευτικά μένουν EN / ΕΛΟΤ, ΚΕΝΑΚ, ETA συστήματος.
 - Ένα host πληροφοριακού εκδότη **δεν** γίνεται δεκτό για κανονιστική εγγραφή, ούτε το αντίστροφο.
 - `--simeiosi "<κείμενο>"`: προαιρετική σημείωση στην εγγραφή (π.χ. ότι είναι συμβουλευτικό και ποια είναι τα δεσμευτικά).
+- `syntomografies` (πεδίο της εγγραφής, προαιρετικό, με το χέρι): πώς γράφουν την πηγή οι κανόνες, π.χ. «ν. 5306/2026». Από αυτό τη βρίσκει η σελίδα ελέγχων (#489).
 
 ```bash
 python -m pagonis_bim pigi https://www.ea-etics.com/<αρχείο>.pdf --eidos pliroforiako --simeiosi "Συμβουλευτικό· …" --kwdikos <ΚΩΔΙΚΟΣ> --titlos "…" --foreas "EAE" --ekdosi <έκδοση> --egkrisi-apo "Γιώργος" --egkrisi-anafora "…" --antigrafa <φάκελος-δεδομένων-εκτός-git> --den-fek-pou "<σελίδα λήψης του εκδότη>"

@@ -77,7 +77,8 @@ def trexe(a: argparse.Namespace) -> int:
             par = parametroi(_json(Path(a.parametroi)) if a.parametroi else None)
             vima = float(par["bcf_kannavos_thesis_cm"]) * float(par["plaisio"]["ana_metro"]) / 100.0
             prin = bcf.diavase(Path(a.prin)) if a.prin else []
-            nea = thm.apo_selida(d, Plaisio(par["plaisio"]), a.z_orofou, vima, a.katastasi, prin)
+            dapedo = float(d.get("paragogi", {}).get("dapedo_cm", 0.0)) / 100.0  # το 0 των υψών της σελίδας
+            nea = thm.apo_selida(d, Plaisio(par["plaisio"]), a.z_orofou + dapedo, vima, a.katastasi, prin)
             grammes = [f"  ΠΡΟΣΟΧΗ: δεν ξεχωρίζουν (ίδιο κελί): {' | '.join(x)}" for x in thm.idia_kleidia(d, vima)]
             if a.prin:
                 grammes += _allages(thm.allages_guid(prin, nea))

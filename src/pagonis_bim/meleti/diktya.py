@@ -5,6 +5,8 @@
 
 - ``IfcSanitaryTerminal`` / ``IfcElectricAppliance``: έπιπλα της σελίδας, με όνομα από το ``PredefinedType``.
 - ``IfcCovering`` ``CLADDING``: κουτιά στηλών και προτοίχια. Κλείνουν δάπεδο: κανένα είδος πάνω τους.
+- ``IfcTank``: θερμαντήρες νερού, από το όνομά τους. Άλλες δεξαμενές είναι άγνωστο είδος.
+- ``IfcPipeFitting`` / ``IfcDistributionChamberElement`` με λέξη συλλέκτη στο όνομα: η θέση των συλλεκτών.
 - ``IfcOutlet``: από το όνομά τους βρίσκεται ποια συσκευή της κουζίνας εξυπηρετούν.
 
 Τίποτα δεν χάνεται σιωπηλά: κάθε στοιχείο πάει σε έναν χώρο ή γράφεται γιατί δεν πήγε (``katataxe``), και μοντέλο
@@ -30,7 +32,9 @@ from ..plegma import plegmata
 from ..symfiliosi.geometria import apotyposa, kommatia
 from .prothema import lexeis
 
-KLASEIS_EIDON = ("IfcSanitaryTerminal", "IfcElectricAppliance")
+KLASEIS_EIDON = ("IfcSanitaryTerminal", "IfcElectricAppliance", "IfcTank")
+
+KLASEIS_SYLLEKTON = ("IfcPipeFitting", "IfcDistributionChamberElement")
 
 
 @dataclass(frozen=True)
@@ -67,6 +71,7 @@ class Diktya:
     agnosta: list[Eidos] = field(default_factory=list)  # με σώμα, χωρίς γνωστό PredefinedType
     kalymmata: list[Eidos] = field(default_factory=list)
     paroxes: list[Paroxi] = field(default_factory=list)
+    syllektes: list[Eidos] = field(default_factory=list)  # ``n``: η ετικέτα της σελίδας
     piges: list[dict[str, str]] = field(default_factory=list)
     prosoxi: list[str] = field(default_factory=list)
 
@@ -89,10 +94,19 @@ def diavase_diktya(arxeia: Iterable[Path], par: Mapping[str, Any], *, nimata: in
         eidi = [e for k in KLASEIS_EIDON for e in f.by_type(k)]
         kalymmata = [e for e in f.by_type("IfcCovering") if uel.get_predefined_type(e) in par["typoi_kalymmaton"]]
         prizes = [(n, e) for e in f.by_type("IfcOutlet") if (n := paroxi_apo_onoma(e.Name, par["paroxes"])) is not None]
-        pl = plegmata(f, eidi + kalymmata + [e for _, e in prizes], nimata=nimata)
+        syllektes = [
+            (n, e)
+            for k in KLASEIS_SYLLEKTON
+            for e in f.by_type(k)
+            if (n := paroxi_apo_onoma(e.Name, par["syllektes"])) is not None
+        ]
+        pl = plegmata(f, eidi + kalymmata + [e for _, e in prizes + syllektes], nimata=nimata)
         for e in eidi:
             typos = str(uel.get_predefined_type(e) or "")
-            n = str(par["onomata_eidon"].get(typos, ""))
+            if e.is_a("IfcTank"):
+                n = paroxi_apo_onoma(e.Name, par["dexamenes"]) or ""
+            else:
+                n = str(par["onomata_eidon"].get(typos, ""))
             meri = _kommatia_eidous(e, pl.get(e.id()), n, typos, p.name, ap.prosoxi)
             if meri and n:
                 ap.eidi.append(meri[0])
@@ -106,6 +120,8 @@ def diavase_diktya(arxeia: Iterable[Path], par: Mapping[str, Any], *, nimata: in
                 psilo = k.zmax - k.zmin >= float(par["elaxisto_ypsos_koutiou_stilis_m"])
                 onoma = str(par["onoma_koutiou_stilis" if psilo else "onoma_protoixiou"])
                 ap.kalymmata.append(replace(k, n=onoma))
+        for n, e in syllektes:
+            ap.syllektes += _kommatia_eidous(e, pl.get(e.id()), n, "", p.name, ap.prosoxi)[:1]
         for n, e in prizes:
             if (m := pl.get(e.id())) is None:
                 ap.prosoxi.append(f"{p.name}: η παροχή {e.Name or e.GlobalId} δεν έχει σώμα, δεν ξέρουμε πού είναι")
@@ -166,6 +182,7 @@ class Katataxi:
     agnosta: dict[str, list[Eidos]] = field(default_factory=dict)
     kalymmata: dict[str, list[tuple[Eidos, Any]]] = field(default_factory=dict)
     paroxes: dict[str, list[Paroxi]] = field(default_factory=dict)
+    syllektes: dict[str, list[Eidos]] = field(default_factory=dict)
     konta: dict[str, list[str]] = field(default_factory=dict)  # δεν μπήκαν, αλλά είναι δίπλα σε αυτόν τον χώρο
     ektos: list[str] = field(default_factory=list)  # όλα όσα δεν μπήκαν πουθενά
     logariasmos: list[dict[str, Any]] = field(default_factory=list)  # ανά μοντέλο: πόσα έχει, πόσα μπήκαν
@@ -206,13 +223,17 @@ def katataxe(d: Diktya, theseis: Sequence[Thesi], par: Mapping[str, Any], elaxis
         mesa[e.arxeio]["kalymmata"] += bool(meri)
         if not meri:
             ektos(e, "κουτί", "δεν πατά στο δάπεδο κανενός δωματίου", e.q, orofos)
-    for p in sorted(d.paroxes, key=lambda p: p.global_id):
-        g = Point(p.x, p.y)
-        orofos = [t for t in theseis if t.z <= p.z < t.z_epomenou]
+    simeia: list[Paroxi | Eidos] = [*d.paroxes, *d.syllektes]
+    for p in sorted(simeia, key=lambda p: p.global_id):
+        g, pz = (Point(p.x, p.y), p.z) if isinstance(p, Paroxi) else (p.q.centroid, (p.zmin + p.zmax) / 2)
+        orofos = [t for t in theseis if t.z <= pz < t.z_epomenou]
         t = min(orofos, key=lambda t: (round(t.q.distance(g), 4), not t.kouzina, t.kleidi), default=None)
         apost = math.inf if t is None else t.q.distance(g)
         if t is not None and apost <= geitonia:
-            ap.paroxes.setdefault(t.kleidi, []).append(p)
+            if isinstance(p, Paroxi):
+                ap.paroxes.setdefault(t.kleidi, []).append(p)
+            else:
+                ap.syllektes.setdefault(t.kleidi, []).append(p)
             mesa[p.arxeio]["paroxes"] += 1
         else:
             giati = (
@@ -224,7 +245,7 @@ def katataxe(d: Diktya, theseis: Sequence[Thesi], par: Mapping[str, Any], elaxis
         exei = {
             "eidi": sum(e.arxeio == a for e in d.eidi + d.agnosta),
             "kalymmata": sum(e.arxeio == a for e in d.kalymmata),
-            "paroxes": sum(p.arxeio == a for p in d.paroxes),
+            "paroxes": sum(p.arxeio == a for p in simeia),
         }
         ap.logariasmos.append({"arxeio": a, **{k: [mesa[a][k], n] for k, n in exei.items()}})
     if adeia := [x["arxeio"] for x in ap.logariasmos if not sum(x[k][0] for k in ("eidi", "kalymmata", "paroxes"))]:

@@ -95,7 +95,7 @@ def test_plaka_geitona_pou_akoumpa(tmp_path: Path, x0: float) -> None:
 def test_mono_plaka_geitona(tmp_path: Path) -> None:
     """Ο γείτονας δεν έχει δική του πλάκα: δεν παίρνει τη διπλανή, και το πεδίο λείπει."""
     d = _dedomena(tmp_path, (4, -1.5, 8.25, -0.25), kod=GEITONAS)
-    assert "balc_p" not in d and d["balc"] == [0.0, 0.0, 0.0, 0.0]
+    assert "balc_p" not in d and d["balc"] is None
     assert "καμία πλάκα" in _exostis_res(d)[0]
 
 

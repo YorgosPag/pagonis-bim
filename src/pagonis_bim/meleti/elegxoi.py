@@ -319,13 +319,30 @@ class Elegktis:
         ka, kb = (Kouti(e.g.intersection(q), e.y0, e.y1, e.typos_ifc) for e in (a, b))
         return enthetos(ka, kb, self.t("genika", "enthetoi_typoi_ifc"), self.tol)
 
+    def kopi_pagkou(self, pagkos: Stoixeio, kouti: Stoixeio, ov: BaseGeometry) -> str:
+        """Πάγκος που κόβεται γύρω από κουτί στήλης: οι διαστάσεις της κοπής για τον επιπλοποιό, αλλιώς κενό.
+
+        Μετρά ως κοπή μόνο αν ο πάγκος μένει ένα κομμάτι και κρατά τουλάχιστον το μισό του (ADR-0022).
+        """
+        kan = self.t("genika", "kopi_pagkou")
+        if not (pagkos.n.startswith(tuple(kan["pagkoi"])) and kouti.n.startswith(tuple(kan["koutia"]))):
+            return ""
+        menei = pagkos.g.difference(kouti.g)
+        if not isinstance(menei, Polygon) or menei.interiors or menei.area < pagkos.g.area / 2:
+            return ""
+        k = list(ov.minimum_rotated_rectangle.exterior.coords)
+        a, b = sorted((self.ek(math.dist(k[0], k[1])), self.ek(math.dist(k[1], k[2]))), reverse=True)
+        return f"{pagkos.n}: κοπή πάγκου {a}×{b} εκ. γύρω από {kouti.n}, για τον επιπλοποιό"
+
     def kouti_kouti(self) -> None:
         for i, a in enumerate(self.epipla):
             for b in self.epipla[i + 1 :]:
                 if a.xwros != b.xwros or a.y1 <= b.y0 or b.y1 <= a.y0:
                     continue
                 ov = a.g.intersection(b.g)
-                if ov.area > self.tol and not (self.enthetos(a, b) or self.enthetos(b, a)):
+                if ov.area > self.tol and (kopi := self.kopi_pagkou(a, b, ov) or self.kopi_pagkou(b, a, ov)):
+                    self.evrima(PROSOXI, "2", kopi, [a.n, b.n], [ov])
+                elif ov.area > self.tol and not (self.enthetos(a, b) or self.enthetos(b, a)):
                     self.evrima(SYGKROUSI, "2", f"{a.n} × {b.n} ({self.ek2(ov.area)} εκ.²)", [a.n, b.n], [ov])
 
     def kouti_zwnh(self) -> None:

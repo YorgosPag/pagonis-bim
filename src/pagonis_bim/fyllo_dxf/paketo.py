@@ -189,7 +189,7 @@ def _ftiaxe_ena(
         "ekdosi": EKDOSI,
         "dxf": f"{n}.dxf",
         "dxf_sha256": sha((proxeira / f"{n}.dxf").read_bytes()),
-        "simeioseis": sorted([*simeioseis(d), *anafora.simeioseis_krymmenon]),
+        "simeioseis": sorted([*simeioseis(d), *anafora.simeioseis_diataxis]),
         "dwg": None,
     }, ""
 

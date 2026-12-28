@@ -36,6 +36,7 @@ from .dwg import (
 from .dxf import stroggylo
 from .imerologio import elegxos_sximatos, keimeno
 from .sygkrisi import ana_ontotita, gemismata, sygkrisi
+from .xarti import elegxos_xartiou
 
 ANOXI_SIMEIOU = 0.06  # mm: τόσο κοντά στη γραμμή, το σημείο της διάστασης είναι πάνω της
 Kleidi = tuple[str, str, str]  # χώρος, είδος, layer
@@ -286,7 +287,7 @@ def simeioseis(d: Drawing) -> list[str]:
 def elegxos(j: dict[str, Any], dothike: Drawing, dwg: Drawing, apo_cad: bool = False) -> list[str]:
     """Οι διαφορές του DWG (όπως το ξαναέγραψε το CAD σε DXF) από το φύλλο και από το DXF που δόθηκε. `apo_cad`: δεν
     περνά αρχείο που δεν το έχει γράψει CAD. Για το δικό μας DXF, πριν από τη μετατροπή, δίνεται δύο φορές το ίδιο."""
-    elegxos_sximatos(j)
+    j = elegxos_sximatos(j)
     lathi: list[str] = []
     if dwg.units != 4:
         lathi.append(f"μονάδες: {dwg.units}, θέλει 4 (mm)")
@@ -299,6 +300,7 @@ def elegxos(j: dict[str, Any], dothike: Drawing, dwg: Drawing, apo_cad: bool = F
     lathi += _diastaseis(j, dwg)
     parathyra = list(_parathyra(j, dwg))
     lathi += parathyra
+    lathi += elegxos_xartiou(j, dwg)
     if not parathyra:
         thesi = Thesi(j, dwg)
         lathi += sygkrisi(j, dwg, thesi, apo_cad)

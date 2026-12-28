@@ -299,6 +299,26 @@ def _kentro_viewport(d: Drawing) -> None:
     v.dxf.view_center_point = v.dxf.view_center_point + Vec3(500, 0, 0)
 
 
+def _viewport_1_5(d: Drawing) -> Any:
+    V = d.paperspace("T-01").query("VIEWPORT")
+    return next(v for v in V if v.dxf.id != 1 and v.dxf.view_height / v.dxf.height == pytest.approx(5))
+
+
+def _ola_se_mia_klimaka(d: Drawing) -> None:
+    """Η 1:5 μέσα στην κλίμακα του φύλλου 1:10: στο χαρτί μισή, με μισά γράμματα."""
+    _viewport_1_5(d).dxf.view_height *= 2
+
+
+def _alli_thesi_sto_xarti(d: Drawing) -> None:
+    v = _viewport_1_5(d)
+    v.dxf.center = v.dxf.center + Vec3(-5, 0, 0)
+
+
+def _kommeno_viewport(d: Drawing) -> None:
+    v = _viewport_1_5(d)
+    v.dxf.height, v.dxf.view_height = v.dxf.height / 2, v.dxf.view_height / 2
+
+
 def _miso_vima(d: Drawing) -> None:
     f = _grammi_motivou(d)
     f.offset = f.offset * 0.5
@@ -357,6 +377,10 @@ def _monades(d: Drawing) -> None:
         (_layers("freeze"), "layers παγωμένα"),
         (_layers("plot"), "layers που δεν τυπώνονται"),
         (_kentro_viewport, "λείπει ή είναι αλλού"),
+        (_ola_se_mia_klimaka, "layout: γράμματα 1.25 mm, το μικρότερο του φύλλου είναι 2.5"),
+        (_alli_thesi_sto_xarti, "layout: η λεπτομέρεια «παράθυρο 1» δεν φαίνεται ολόκληρη"),
+        (_kommeno_viewport, "layout: η λεπτομέρεια «παράθυρο 1» δεν φαίνεται ολόκληρη"),
+        (_kommeno_viewport, "layout: δεν το δείχνει κανένα viewport: «Λεπτομέρεια 2»"),
         (_miso_vima, "διαγράμμιση με άλλο χρώμα, πάχος ή παύλες"),
         (_pavles_motivou, "διαγράμμιση με άλλο χρώμα, πάχος ή παύλες"),
         (_xoris_eikona, "εικόνα sima.png"),
@@ -416,6 +440,25 @@ def test_yliko_me_to_xroma_tou_fyllou(
     j, d = _dxf(tmp_path, j)
     assert [h.rgb for h in d.modelspace().query(f"HATCH[layer=='{layer}']")] == ([rgb] if rgb else [])
     assert elegxos(j, d, d) == []
+
+
+def test_skorpio_keimeno_mesa_se_leptomereia(tmp_path: Path) -> None:
+    """Κείμενο χωρίς παράθυρο μέσα στο κουτί της 1:5: μένει μαζί της, και η λεπτομέρεια δεν φεύγει από το φύλλο."""
+    j, d = _dxf(tmp_path, _me(_text("δρόμος", 222, 78), _text("σημείωση του φύλλου", 300, 200)))
+    assert not ftiaxe(j, SYMVOLA)[1].exo_apo_to_fyllo
+    t = {m.plain_text(): m.dxf.insert.x / 10 for m in d.modelspace().query("MTEXT")}
+    # η 1:5 είναι στο μισό μέσα στο κουτί της, που αρχίζει 2 mm πριν από τον τίτλο στο 220
+    assert t["δρόμος"] == pytest.approx(218 + (222 - 218) / 2)
+    assert t["σημείωση του φύλλου"] == pytest.approx(300)
+    assert elegxos(j, d, d) == []
+
+
+def test_leptomereia_exo_apo_to_fyllo_grafetai(tmp_path: Path) -> None:
+    """Γραμμή του φύλλου που περνά πάνω από τη λεπτομέρεια 1:5 τη διώχνει δεξιά, και αυτό το βλέπει άνθρωπος."""
+    grammi = _poly("A-DETL-PROP", [[[200, 70], [300, 70]]], p=None, kleisto=False)
+    _, anafora = ftiaxe(_me(grammi), SYMVOLA)
+    assert anafora.exo_apo_to_fyllo == ["παράθυρο 1 σε 1:5"]
+    assert any("έξω από το πλαίσιο" in t for t in anafora.simeioseis)
 
 
 def test_elegxos_piani_symages_gemisma(tmp_path: Path) -> None:

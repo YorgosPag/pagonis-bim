@@ -20,6 +20,11 @@ from typing import Any
 
 EKDOSI = 1
 LEFKO = frozenset({"#fff", "#ffffff", "white"})
+# Λεπτομέρεια δέκα φορές πιο μεγεθυμένη από το φύλλο χάνεται μέσα στο κουτί της: από εκεί και πέρα το φύλλο παίρνει
+# μικρότερη κλίμακα και οι πιο μικρές κλίμακες πάνε δίπλα του.
+MEGISTI_ANISOTITA = 10.0
+PERITHORIO = 2.0  # mm χαρτιού γύρω από μια λεπτομέρεια
+_TOU_FYLLOU = ("ANNO-TTLB", "ANNO-LEGN")  # πινακίδα και υπόμνημα δεν ανήκουν ποτέ σε λεπτομέρεια
 PENA_SVISTRAS_MM = 0.5  # λευκή γραμμή από τόσο και πάνω σβήνει ό,τι είναι από κάτω: δεν είναι γραμμή του σχεδίου
 
 _PEDIA: dict[str, frozenset[str]] = {
@@ -88,7 +93,45 @@ def elegxos_sximatos(j: Any) -> dict[str, Any]:
     lathi = list(_lathi(j))
     if lathi:
         raise LathosImerologiou("; ".join(lathi[:10]))
-    return j
+    return _me_leptomereies(j)
+
+
+def klimaka_fyllou(j: dict[str, Any]) -> float:
+    """Η κλίμακα που έχει ολόκληρο το φύλλο στο model space."""
+    K = [float(q["klimaka"]) for q in j["parathyra"]]
+    return max((k for k in K if k <= MEGISTI_ANISOTITA * min(K)), default=1.0)
+
+
+def simeia(q: dict[str, Any]) -> list[tuple[float, float]]:
+    """Τα σημεία ενός στοιχείου σε mm φύλλου. Του κειμένου μόνο η αρχή του."""
+    if q["e"] == "poly":
+        return [(x, y) for r in q["R"] for x, y in r]
+    if q["e"] == "eikona":
+        return [(q["x"], q["y"]), (q["x"] + q["w"], q["y"] + q["h"])]
+    r = q["r"] if q["e"] == "kyklos" else 0.0
+    return [(q["x"] - r, q["y"] - r), (q["x"] + r, q["y"] + r)]
+
+
+def _me_leptomereies(j: dict[str, Any]) -> dict[str, Any]:
+    """Σκόρπιο στοιχείο (χωρίς παράθυρο και σημασία) που είναι ολόκληρο μέσα στο κουτί μιας λεπτομέρειας με άλλη κλίμακα
+    από το φύλλο ανήκει σε αυτήν. Αλλιώς η λεπτομέρεια μετακινείται ή μικραίνει και το κείμενό της μένει ορφανό."""
+    K = klimaka_fyllou(j)
+    P = [(i, w) for i, w in enumerate(j["parathyra"]) if float(w["klimaka"]) != K]
+
+    def leptomereia(q: dict[str, Any]) -> int | None:
+        S = simeia(q)
+        for i, w in P:
+            x0, y0 = w["x"] - PERITHORIO, w["y"] - PERITHORIO
+            x1, y1 = w["x"] + w["w"] + PERITHORIO, w["y"] + w["h"] + PERITHORIO
+            if S and all(x0 <= x <= x1 and y0 <= y <= y1 for x, y in S):
+                return i
+        return None
+
+    S = [
+        {**q, "p": leptomereia(q)} if q.get("p") is q.get("s") is None and not q["l"].endswith(_TOU_FYLLOU) else q
+        for q in j["stoixeia"]
+    ]
+    return {**j, "stoixeia": S}
 
 
 def diavase(arxeio: Path) -> dict[str, Any]:

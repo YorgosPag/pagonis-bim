@@ -76,6 +76,7 @@ class Anafora:
     diastaseis_ston_aera: list[str] = field(default_factory=list)  # σημείο που δεν είναι πάνω σε γραμμή του σχεδίου
     eikones_pou_leipoun: list[str] = field(default_factory=list)
     misokrymmena: list[str] = field(default_factory=list)  # το φύλλο δείχνει ένα μέρος, το DWG ολόκληρο
+    exo_apo_to_fyllo: list[str] = field(default_factory=list)  # λεπτομέρεια που δεν χώρεσε μέσα στο πλαίσιο
 
     @property
     def simeioseis(self) -> list[str]:
@@ -84,13 +85,15 @@ class Anafora:
             *(f"διάσταση με κείμενο που δεν είναι η απόστασή της: {t}" for t in self.diastaseis_xoris_metrisi),
             *(f"διάσταση με σημείο έξω από κάθε γραμμή του σχεδίου: {t}" for t in self.diastaseis_ston_aera),
             *(f"εικόνα χωρίς διανυσματικό σύμβολο, λείπει από το DXF: {t}" for t in self.eikones_pou_leipoun),
-            *self.simeioseis_krymmenon,
+            *self.simeioseis_diataxis,
         ]
 
     @property
-    def simeioseis_krymmenon(self) -> list[str]:
+    def simeioseis_diataxis(self) -> list[str]:
+        """Όσα φαίνονται αλλιώς στο DWG και αλλιώς στο φύλλο."""
         return [
-            f"στο φύλλο το σκεπάζει κατά ένα μέρος άλλο σχήμα, στο DWG φαίνεται όλο: {t}" for t in self.misokrymmena
+            *(f"στο φύλλο το σκεπάζει κατά ένα μέρος άλλο σχήμα, στο DWG φαίνεται όλο: {t}" for t in self.misokrymmena),
+            *(f"λεπτομέρεια δεξιά, έξω από το πλαίσιο του φύλλου: {t}" for t in self.exo_apo_to_fyllo),
         ]
 
 
@@ -216,6 +219,9 @@ class _Ktistis:
         fyllo.dxf_layout.dxf.layout_flags = fyllo.dxf_layout.dxf.get("layout_flags", 1) & ~1
         self.d.layouts.set_active_layout(kod)
         t = self.diataxi = diataxi(self.j, (self.p.grammata, self.p.grammata_entona), self.p.platos_grammaton)
+        for i in t.exo:
+            q = self.j["parathyra"][i]
+            self.anafora.exo_apo_to_fyllo.append(q.get("titlos") or f"παράθυρο {i} σε 1:{q['klimaka']:g}")
         self.fyllo = _Xoros(msp, t.fyllo)
         self.leptomereies = [_Xoros(msp, m) for m in t.leptomereies]
         self.block = {

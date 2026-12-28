@@ -329,10 +329,14 @@ class Elegktis:
         kan = self.t("genika", "kopi_pagkou")
         if not (pagkos.n.startswith(tuple(kan["pagkoi"])) and kouti.n.startswith(tuple(kan["koutia"]))):
             return ""
-        menei = pagkos.g.difference(kouti.g)
+        # λωρίδα πιο στενή από το elaxisti_lorida_cm (πίσω από το κουτί) δεν μένει πάγκος: κόβεται κι αυτή
+        r = self.cm(float(kan["elaxisti_lorida_cm"])) / 2
+        menei = pagkos.g.difference(kouti.g).buffer(-r, join_style="mitre").buffer(r, join_style="mitre")
         if not isinstance(menei, Polygon) or menei.interiors or menei.area < pagkos.g.area / 2:
             return ""
-        k = list(ov.minimum_rotated_rectangle.exterior.coords)
+        akri = self.cm(0.05)
+        kommeno = pagkos.g.difference(menei).buffer(-akri, join_style="mitre").buffer(akri, join_style="mitre")
+        k = list((kommeno if not kommeno.is_empty else ov).minimum_rotated_rectangle.exterior.coords)
         a, b = sorted((self.ek(math.dist(k[0], k[1])), self.ek(math.dist(k[1], k[2]))), reverse=True)
         return f"{pagkos.n}: κοπή πάγκου {a}×{b} εκ. γύρω από {kouti.n}, για τον επιπλοποιό"
 

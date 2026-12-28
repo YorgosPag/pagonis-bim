@@ -368,12 +368,11 @@ class Ilektrologos:
         ntoulapi = next((e for e in epipla if str(e["n"]).startswith(onoma)), None)
         if ntoulapi is None:
             xwros = next((str(r["name"]) for r, _ in rooms if r.get("katigoria") == "ΚΥΚΛΟΦΟΡΙΑ"), "ακίνητο")
-            ti = (
-                "ο πίνακας (ΗΠ) δεν έχει"
-                if "ΣΥ" in self.apo_montelo  # οι συλλέκτες έχουν θέση στο μοντέλο του δικτύου
-                else "ο πίνακας (ΗΠ) και οι συλλέκτες δεν έχουν"
-            )
-            self._prosoxh(xwros, f"{ti} θέση: λείπει το {onoma}")
+            # όσα έχουν θέση στα μοντέλα Η/Μ δεν λείπουν
+            leipoun = [t for k, t in (("ΗΠ", "ο πίνακας (ΗΠ)"), ("ΣΥ", "οι συλλέκτες")) if k not in self.apo_montelo]
+            if leipoun:
+                exei = "δεν έχει" if leipoun == ["ο πίνακας (ΗΠ)"] else "δεν έχουν"
+                self._prosoxh(xwros, f"{' και '.join(leipoun)} {exei} θέση: λείπει το {onoma}")
             return
         q = next((q for r, q in rooms if _kl(r) == ntoulapi.get("_kleidi", ntoulapi["xwros"])), None)
         if q is None:

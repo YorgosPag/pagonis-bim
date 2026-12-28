@@ -82,11 +82,19 @@ def test_thermantiras_kai_syllektes_sti_thesi_tous(tmp_path: Path) -> None:
     _eidos(hm, "IfcTank", "STORAGE", "BOILER 1", (5.2, 5.3, 5.7, 5.8), 0.1, 1.85)
     _eidos(hm, "IfcPipeFitting", "JUNCTION", "ΣΥΛΛΕΚΤΗΣ Κ", (2.0, 5.85, 2.4, 5.95), 0.5, 0.6)
     _eidos(hm, "IfcPipeFitting", "JUNCTION", "ΣΥΛΛΕΚΤΗΣ Ζ", (2.0, 5.85, 2.4, 5.95), 0.65, 0.75)
+    _eidos(hm, "IfcElectricDistributionBoard", "CONSUMERUNIT", "Υποπίνακας · 1", (3.0, 5.9, 3.35, 6.0), 1.5, 2.0)
     d, _ = _selida(tmp_path, m, hm)
+    (yp,) = [s for s in d["symvola"] if s.get("lab") == "ΥΗΠ"]
+    assert yp["apo_montelo"] and yp["y"] == pytest.approx([140, 190], abs=0.11)
     assert _y(d, "BOILER") == pytest.approx((0, 175), abs=0.11)
     (sy,) = [s for s in d["symvola"] if s.get("lab") == "ΣΥ"]  # κρύο και ζεστό ένα κουτί, χωρίς πρόταση κανόνα
     assert sy["apo_montelo"] and sy["y"] == pytest.approx([40, 65], abs=0.11)
     assert not any("συλλέκτες δεν έχουν θέση" in r[1] for r in d["res"])
+    assert any("ο πίνακας (ΗΠ) δεν έχει θέση" in r[1] for r in d["res"])
+    _eidos(hm, "IfcElectricDistributionBoard", "CONSUMERUNIT", "Πίνακας · 1", (3.6, 5.9, 3.95, 6.0), 1.5, 2.0)
+    me_pinaka, _ = _selida(tmp_path, m, hm)
+    assert [s["lab"] for s in me_pinaka["symvola"] if s.get("apo_montelo")] == ["ΗΠ", "ΣΥ", "ΥΗΠ"]
+    assert not any("δεν έχει θέση" in r[1] for r in me_pinaka["res"])
     xoris, _ = _selida(tmp_path, _montelo(), None)
     assert any("συλλέκτες δεν έχουν θέση" in r[1] for r in xoris["res"])
     assert [sy["x0"], sy["z0"], sy["x1"], sy["z1"]] == pytest.approx([200, 585, 240, 595], abs=0.11)
@@ -123,6 +131,20 @@ def test_kopi_pagkou(kouti: Polygon, vathmos: str) -> None:
     evr = [e for e in elegxe({"epipla": epipla, "rooms": [room]}, kn.diavase()).evrimata if len(e.refs) == 2]
     assert [e.k for e in evr] == [vathmos]
     assert ("κοπή πάγκου 20×20 εκ." in evr[0].t) is (vathmos == PROSOXI)
+
+
+@pytest.mark.parametrize(("keno", "kopi"), [(0.6, "21×20"), (4.0, "24×20"), (8.0, "")])
+def test_kopi_pagkou_kouti_ligo_makria_apo_ton_toixo(keno: float, kopi: str) -> None:
+    """Λεπτή λωρίδα πίσω από το κουτί δεν είναι πάγκος· φαρδιά λωρίδα αφήνει τρύπα, άρα σύγκρουση."""
+    from pagonis_bim.meleti.elegxoi import elegxe
+
+    epipla = [
+        {"n": n, "xwros": "ΚΟΥΖΙΝΑ", "p": [list(c) for c in g.exterior.coords[:-1]], "y0": 0, "y1": 90}
+        for n, g in (("ΚΟΥΖ_ΠΑΓΚΟΣ", box(0, 0, 80, 60)), ("ΚΟΥΤΙ_ΣΤΗΛΗΣ", box(30, keno, 50, keno + 20)))
+    ]
+    room = {"id": "K", "name": "ΚΟΥΖΙΝΑ", "p": [[0, 0], [400, 0], [400, 300], [0, 300]]}
+    (e,) = [e for e in elegxe({"epipla": epipla, "rooms": [room]}, kn.diavase()).evrimata if len(e.refs) == 2]
+    assert (e.k, f"κοπή πάγκου {kopi} εκ." in e.t) == ((PROSOXI, True) if kopi else (SYGKROUSI, False))
 
 
 # ------------------------------------------------------------------ εξώστης

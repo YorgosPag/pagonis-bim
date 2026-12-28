@@ -7,6 +7,7 @@
 - ``IfcCovering`` ``CLADDING``: κουτιά στηλών και προτοίχια. Κλείνουν δάπεδο: κανένα είδος πάνω τους.
 - ``IfcTank``: θερμαντήρες νερού, από το όνομά τους. Άλλες δεξαμενές είναι άγνωστο είδος.
 - ``IfcPipeFitting`` / ``IfcDistributionChamberElement`` με λέξη συλλέκτη στο όνομα: η θέση των συλλεκτών.
+- ``IfcElectricDistributionBoard`` με λέξη πίνακα ή υποπίνακα στο όνομα: η θέση τους.
 - ``IfcOutlet``: από το όνομά τους βρίσκεται ποια συσκευή της κουζίνας εξυπηρετούν.
 
 Τίποτα δεν χάνεται σιωπηλά: κάθε στοιχείο πάει σε έναν χώρο ή γράφεται γιατί δεν πήγε (``katataxe``), και μοντέλο
@@ -34,7 +35,7 @@ from .prothema import lexeis
 
 KLASEIS_EIDON = ("IfcSanitaryTerminal", "IfcElectricAppliance", "IfcTank")
 
-KLASEIS_SYLLEKTON = ("IfcPipeFitting", "IfcDistributionChamberElement")
+KLASEIS_SYLLEKTON = ("IfcPipeFitting", "IfcDistributionChamberElement", "IfcElectricDistributionBoard")
 
 
 @dataclass(frozen=True)
@@ -177,6 +178,7 @@ class Thesi:
     z: float
     z_epomenou: float
     kouzina: bool = False
+    akinito: str = ""  # ο κωδικός του ακινήτου του χώρου· στοιχείο που τον γράφει στο Tag του μένει σε αυτό
 
 
 @dataclass
@@ -232,7 +234,9 @@ def katataxe(d: Diktya, theseis: Sequence[Thesi], par: Mapping[str, Any], elaxis
     for p in sorted(simeia, key=lambda p: p.global_id):
         g, pz = (Point(p.x, p.y), p.z) if isinstance(p, Paroxi) else (p.q.centroid, (p.zmin + p.zmax) / 2)
         orofos = [t for t in theseis if t.z <= pz < t.z_epomenou]
-        t = min(orofos, key=lambda t: (round(t.q.distance(g), 4), not t.kouzina, t.kleidi), default=None)
+        # πίνακας χωνευτός σε κοινό τοίχο: ο πιο κοντινός χώρος μπορεί να είναι του γείτονα
+        dikoi = [t for t in orofos if isinstance(p, Eidos) and t.akinito and t.akinito in p.kwd] or orofos
+        t = min(dikoi, key=lambda t: (round(t.q.distance(g), 4), not t.kouzina, t.kleidi), default=None)
         apost = math.inf if t is None else t.q.distance(g)
         if t is not None and apost <= geitonia:
             if isinstance(p, Paroxi):

@@ -170,3 +170,18 @@ def test_entoli_grafei_keimeno(tmp_path: Path, capsys: pytest.CaptureFixture[str
     assert "Νέα 0 · άλλαξαν 0 · σβήστηκαν 0 · ίδια 3" in t and "Όροφος" not in t
     assert "  από: b.ifc (sha256 " in t
     assert ARXEIO_KEIMENOU in capsys.readouterr().out
+
+
+def test_prosoxi_opi_pou_den_kopike(tmp_path: Path) -> None:
+    """Γράφτηκε ότι άνοιξε οπή αλλά το σχήμα έμεινε ίδιο· όπου άλλαξε και το σχήμα δεν βγαίνει προειδοποίηση."""
+
+    def allagi(f: Any) -> None:
+        for onoma in ("P0", "P1"):
+            ps = ifcopenshell.api.pset.add_pset(f, product=_me(f, onoma), name="DOK_Σημειώσεις")
+            ifcopenshell.api.pset.edit_pset(f, pset=ps, properties={"Οπή_σωλήνα": "Ø10", "Οπλισμός": "Ø8"})
+        _sxima(_me(f, "P1"), (0, 6, 0.2, 5, 11, 0.4))
+
+    _, t = _sygkrine(_ktirio_b(tmp_path / "b.ifc"), allagi)
+    assert [x.strip() for x in t.splitlines() if "ΠΡΟΣΟΧΗ" in x] == [
+        "ΠΡΟΣΟΧΗ IfcSlab «P0»: γράφτηκε «Οπή_σωλήνα» αλλά το σχήμα έμεινε ίδιο"
+    ]

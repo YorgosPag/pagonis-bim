@@ -106,6 +106,21 @@ def test_diktyo_mesa_alla_ochi_ston_toixo_i_sto_dapedo() -> None:
     assert [(x["eidos"], x["global_id"], x["arxeio"]) for x in e] == [("εμπόδιο", mesa.GlobalId, "Y.ifc")]
 
 
+@pytest.mark.parametrize(
+    ("klasi", "typos", "z", "ok"),
+    [
+        ("IfcLightFixture", "SECURITYLIGHTING", 2.78, True),
+        ("IfcSensor", "SMOKESENSOR", 2.78, True),
+        ("IfcSensor", "MOVEMENTSENSOR", 2.78, False),
+        ("IfcLightFixture", "POINTSOURCE", 1.60, False),
+    ],
+)
+def test_epitrepetai_mono_stin_orofi(klasi: str, typos: str, z: float, ok: bool) -> None:
+    m = esochi()
+    m.kouti(klasi, "Χ", (0.4, 0.8, 0.5, 0.9), z, z + 0.05).PredefinedType = typos
+    assert (elegxos(m.f, {})["evrimata"] == []) is ok
+
+
 def test_fyllo_portas() -> None:
     m = esochi()
     m.porta(0.0, -0.95, 0.90, "SINGLE_SWING_LEFT")  # ακουμπά ως το −0,05

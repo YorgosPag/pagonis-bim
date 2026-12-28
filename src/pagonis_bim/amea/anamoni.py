@@ -7,7 +7,8 @@
 (`Dilosi`) όσο το μοντέλο δεν έχει δικό του χώρο. Τρεις έλεγχοι:
 
 - **θέση**: το ορθογώνιο της θέσης χωρά στο περίγραμμα, αφού αφαιρεθούν τοίχοι και κολόνες μαζί με τον σοβά τους·
-- **εμπόδια**: κανένα δίκτυο, κουτί ή έπιπλο μέσα στον χώρο, πάνω από τη στρώση του δαπέδου, σε κανένα από τα IFC·
+- **εμπόδια**: κανένα δίκτυο, κουτί ή έπιπλο μέσα στον χώρο, πάνω από τη στρώση του δαπέδου, σε κανένα από τα IFC.
+  Εξαίρεση: φωτιστικό ή ανιχνευτής καπνού στην οροφή·
 - **πόρτες**: κανένα φύλλο, κλειστό ή στην τροχιά του, πάνω από τον χώρο. Άγνωστη φορά = ΔΕΝ ΕΛΕΓΧΘΗΚΕ.
 
 Μόνο ανάγνωση. Όλα σε μέτρα.
@@ -52,6 +53,7 @@ class Parametroi:
     strosi_dapedou: float = 0.10
     ypsos_tomis: float = 1.0
     ypsos_dilosis: float = 2.85
+    zoni_orofis: float = 0.40
     anoxi: float = 0.005
     onoma: str = r"(?i)αναμον\S*\s+αμεα"
 
@@ -64,6 +66,7 @@ PIGES = {
     "strosi_dapedou": "χωρίς πηγή: ύψος στρώσης δαπέδου όπου επιτρέπονται σωλήνες, το ορίζει το έργο",
     "ypsos_tomis": "χωρίς πηγή: ύψος πάνω από την πλάκα όπου κόβονται οι τοίχοι",
     "ypsos_dilosis": "χωρίς πηγή: ελεύθερο ύψος, μόνο για χώρο δηλωμένο με συντεταγμένες",
+    "zoni_orofis": "χωρίς πηγή: πόσο κάτω από την οροφή φτάνει φωτιστικό ή ανιχνευτής καπνού που επιτρέπεται",
     "anoxi": "χωρίς πηγή: ανοχή γεωμετρίας, για στοιχείο που μόνο ακουμπά",
     "onoma": "Κ-110: όνομα χώρου «ΧΩΡΟΣ ΑΝΑΜΟΝΗΣ ΑμεΑ»",
 }
@@ -121,6 +124,13 @@ def _katopsi(v: np.ndarray, f: np.ndarray, z0: float, z1: float, paxos: float = 
     if paxos:
         return unary_union([MultiPoint(t).convex_hull.buffer(paxos) for t in mesa])
     return unary_union([p for t in mesa if (p := Polygon(t)).area > 1e-9])
+
+
+def _epitrepetai_orofi(el: Any, v: np.ndarray, c: Choros, par: Parametroi) -> bool:
+    """Φωτιστικό (και ασφαλείας) ή ανιχνευτής καπνού, ολόκληρο κοντά στην οροφή του χώρου."""
+    typos = getattr(ue.get_type(el), "PredefinedType", None) or getattr(el, "PredefinedType", None)
+    eidos = el.is_a("IfcLightFixture") or (el.is_a("IfcSensor") and typos == "SMOKESENSOR")
+    return bool(eidos and v[:, 2].min() >= c.z1 - par.zoni_orofis)
 
 
 def _orofos(el: Any) -> Any:
@@ -242,6 +252,8 @@ def elegxos(
             )
         mesa, z_katw = c.perigramma.buffer(-par.anoxi), c.z0 + par.strosi_dapedou
         for onoma, e, p in empodia:
+            if _epitrepetai_orofi(e, p[0], c, par):
+                continue
             if _konta(p[0], mesa, c) and _katopsi(*p, z_katw, c.z1, 0.001).intersects(mesa):
                 keimeno = f"{e.is_a()} «{e.Name or ''}» μέσα στον χώρο"
                 ev.append(Evrima(SFALMA, "εμπόδιο", c.orofos, keimeno, e.GlobalId, onoma))

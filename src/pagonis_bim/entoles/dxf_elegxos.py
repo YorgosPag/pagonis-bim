@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -29,8 +30,9 @@ def parser(sub: Any) -> argparse.ArgumentParser:
     return p
 
 
-def _roloi(arxeio: str | None) -> dict[str, tuple[str, ...]]:
-    r = {k: tuple(v) for k, v in ROLOI.items()}
+def diavase_roloi(arxeio: str | None, vasi: Mapping[str, Sequence[str]] = ROLOI) -> dict[str, tuple[str, ...]]:
+    """Οι ρόλοι της `vasi` με τα επιπλέον layers του αρχείου."""
+    r = {k: tuple(v) for k, v in vasi.items()}
     if arxeio is None:
         return r
     d = json.loads(Path(arxeio).read_text(encoding="utf-8"))
@@ -38,9 +40,19 @@ def _roloi(arxeio: str | None) -> dict[str, tuple[str, ...]]:
         isinstance(v, list) and all(isinstance(x, str) for x in v) for v in d.values()
     ):
         raise ValueError("το --roloi θέλει JSON με λίστα layers ανά είδος στοιχείου")
-    if x := sorted(d.keys() - r.keys()):
+    if x := sorted(d.keys() - r.keys() - ROLOI.keys()):
         raise ValueError(f"άγνωστο είδος στο --roloi: {', '.join(x)} (υπάρχουν: {', '.join(r)})")
     return {k: (*v, *d.get(k, ())) for k, v in r.items()}
+
+
+def diavase_orofous(zeygi: Sequence[str]) -> dict[str, str]:
+    r = {}
+    for s in zeygi:
+        onoma, ison, o = s.rpartition("=")
+        if not (ison and onoma and o):
+            raise ValueError(f"το --orofos θέλει ΑΡΧΕΙΟ=ΟΡΟΦΟΣ, όχι «{s}»")
+        r[onoma] = o
+    return r
 
 
 def trexe(a: argparse.Namespace) -> int:
@@ -50,13 +62,8 @@ def trexe(a: argparse.Namespace) -> int:
             raise ValueError(f"δεν βρέθηκε: {', '.join(x)}")
         if "public" in {x.casefold() for x in fakelos.resolve().parts} or _mesa_se_git(fakelos):
             raise ValueError("η έξοδος δεν γράφεται σε φάκελο «public» ή μέσα σε repository git")
-        orofoi = {}
-        for s in a.orofos:
-            onoma, ison, o = s.rpartition("=")
-            if not (ison and onoma and o):
-                raise ValueError(f"το --orofos θέλει ΑΡΧΕΙΟ=ΟΡΟΦΟΣ, όχι «{s}»")
-            orofoi[onoma] = o
-        r = elegxe(arxeia, ifc=Path(a.ifc) if a.ifc else None, roloi=_roloi(a.roloi), orofoi=orofoi)
+        ifc = Path(a.ifc) if a.ifc else None
+        r = elegxe(arxeia, ifc=ifc, roloi=diavase_roloi(a.roloi), orofoi=diavase_orofous(a.orofos))
         grammena = grapse(r, fakelos)
     except (OSError, ValueError) as e:
         print(f"✗ {ONOMA}: {e}", file=sys.stderr)

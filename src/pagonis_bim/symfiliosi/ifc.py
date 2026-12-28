@@ -18,7 +18,7 @@ import ifcopenshell.util.placement as upl
 import ifcopenshell.util.unit as uun
 import numpy as np
 
-from ..plegma import plegmata
+from ..plegma import etoima_trigona, plegmata
 from .geometria import Plegma, apotyposa, tomi
 
 YPSI_TOMIS = {"H": 1.10, "U": 1.70}  # οι δύο τομές του τοίχου (+1,10 και +1,70 από τη στάθμη ορόφου)
@@ -133,7 +133,8 @@ def diavase(arxeio: Path, nimata: int | None = None) -> ModeloIfc:
     meri = {e.id(): _me_meri(e) for e in koufomata_e + skales_e}
     oles = {e.id(): e for e in toixoi_e + plakes_e}
     oles.update({x.id(): x for lista in meri.values() for x in lista})
-    pl = plegmata(f, list(oles.values()), nimata=nimata)
+    pl = etoima_trigona(f, list(oles.values()))
+    pl |= plegmata(f, [e for i, e in oles.items() if i not in pl], nimata=nimata)
 
     toixoi: list[Stoixeio] = []
     for e in toixoi_e:

@@ -1,4 +1,4 @@
-"""Ποιο αντικείμενο του σχεδίου είναι ποιο: αρχικό, μετακινημένο, αντίγραφο, κομμάτι σπασμένου block ή νέο.
+"""Ποιο αντικείμενο του σχεδίου είναι ποιο: αρχικό, μετακινημένο, αντίγραφο, κομμάτι σπασμένου στοιχείου ή νέο.
 
 Ο GlobalId μόνος του δεν αρκεί: αν το CAD τον κρατά στην αντιγραφή, τον έχουν δύο. Αρχικό είναι όποιο έχει το handle που
 γράφτηκε στην εξαγωγή, αλλιώς όποιο έμεινε στην αρχική θέση."""
@@ -21,6 +21,9 @@ SXIMATA = {
     *("LWPOLYLINE", "POLYLINE", "MLINE", "LINE", "ARC", "CIRCLE", "ELLIPSE", "SPLINE", "HATCH", "SOLID", "INSERT"),
     *("MESH", "3DFACE", "3DSOLID", "BODY", "REGION", "SURFACE", "EXTRUDEDSURFACE"),
 }
+# Το `dxf-3d` γράφει μόνο LWPOLYLINE, INSERT και MESH. Αυτά βγαίνουν από το EXPLODE τους, και στο AutoCAD 2021 κρατούν
+# όλα τα κρυφά στοιχεία του αρχικού (δοκιμή 28/12/2026).
+MONO_APO_SPASIMO = {"LINE", "ARC", "3DFACE"}
 Simeio = tuple[float, float, float]
 
 
@@ -84,7 +87,7 @@ def taftotites(ontotites: Iterable[Any]) -> Taftotites:
         r.ola.append(a)
         if a.gid is None:
             continue
-        if "Part" in a.idio:
+        if "Part" in a.idio or ("OriginalHandle" in a.idio and e.dxftype() in MONO_APO_SPASIMO):
             a.katastasi = KOMMATI
         else:
             ana[a.gid].append(a)

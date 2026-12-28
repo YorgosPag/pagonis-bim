@@ -112,6 +112,33 @@ def test_spasmeno_block_layer_ypsos_foreas(dxf: Path) -> None:
     assert "xoris_forea" in {e["kodikos"] for e in r["evrimata"]}
 
 
+@pytest.mark.parametrize("menei_to_arxiko", [True, False])
+@pytest.mark.parametrize("onoma", ["ΑΝ-01", "ΣΤ-01"])  # περίγραμμα → γραμμές, πλέγμα → όψεις
+def test_spasmeno_perigramma_i_plegma(dxf: Path, onoma: str, menei_to_arxiko: bool) -> None:
+    """Όπως το AutoCAD 2021: κάθε κομμάτι κρατά όλα τα στοιχεία. Αν έσπασε το ίδιο το αρχικό, αρχικό δεν υπάρχει."""
+
+    def f(d: Any) -> None:
+        m, e = d.modelspace(), _me(d, onoma)
+        if e.dxftype() == "MESH":
+            v = [tuple(x) for x in e.vertices]
+            nea = [m.add_3dface([v[i] for i in q]) for q in e.faces]
+        else:
+            s = [(x, y, e.dxf.elevation) for x, y in e.get_points("xy")]
+            nea = [m.add_line(p, q) for p, q in zip(s, [*s[1:], s[0]], strict=True)]
+        for x in nea:
+            x.dxf.layer = e.dxf.layer
+            for app in e.xdata.data:
+                x.set_xdata(app, [t for t in e.get_xdata(app) if t.code != 1001])
+        if not menei_to_arxiko:
+            m.delete_entity(e)
+        assert _katastaseis(d, onoma) == ["arxiko"] * menei_to_arxiko + ["kommati"] * len(nea)
+
+    r = elegxe([_allaxe(dxf, f)])
+    assert [x for q in _ev(r, "spasmeno").values() for x in q] == [f"«{onoma}»"] and not _ev(r, "diplos_kodikos")
+    t = keimeno(r)
+    assert "στοιχεία που έσπασαν σε κομμάτια" in t and "αντίγραφα" not in t
+
+
 def test_alli_ekdosi_kai_koinos_kodikos_se_dyo_arxeia(dxf: Path, tmp_path: Path) -> None:
     allo = tmp_path / "x.ifc"
     allo.write_text("άλλο", encoding="utf-8")

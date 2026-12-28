@@ -539,7 +539,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\antigrafo_bim.ps1 [-Pi
 
 `python -m pagonis_bim katopseis-dxf <μοντέλο.ifc> <φάκελος εξόδου> [--png] [--apothiki <αρχείο.sqlite>] [--orofos 05 …]` → μία κάτοψη DXF ανά όροφο από το IFC (τομή στο ύψος κάτοψης, πόρτες / παράθυρα με σύμβολα, στρώσεις των προκαταρκτικών κατόψεων, ώστε να τις διαβάζουν ο ΝΟΚ και η `symfiliosi`) + `katopseis.json`· το IFC δεν αλλάζει. Περιγραφή: `docs/entoles/katopseis-dxf.md`.
 
-`python -m pagonis_bim dxf-3d <μοντέλο.ifc> <φάκελος εξόδου> [--psets ΜΟΤΙΒΟ …]` → τρισδιάστατο DXF για δουλειά σε CAD: κάθε στοιχείο μία οντότητα με ύψος, στο layer του, με GlobalId, υλικό, πάχος, ύψος, ποδιά και όροφο σε XDATA· το IFC δεν αλλάζει. Περιγραφή: `docs/entoles/dxf-3d.md`, ADR-0025.
+`python -m pagonis_bim dxf-3d <μοντέλο.ifc> <φάκελος εξόδου> [--psets ΜΟΤΙΒΟ …]` → τρισδιάστατο DXF για δουλειά σε CAD: κάθε στοιχείο μία οντότητα με ύψος, στο layer του, με GlobalId, υλικό, πάχος, ύψος, ποδιά και όροφο σε XDATA· το IFC δεν αλλάζει. Μαζί βγαίνει αρχείο μόνο για θέαση, με κλειστούς όγκους. Περιγραφή: `docs/entoles/dxf-3d.md`, ADR-0025.
 
 `python -m pagonis_bim dxf-elegxos <σχέδιο.dxf> [...] --exodos <φάκελος>` → τι λείπει από τα σχέδια και τι θέλει επιβεβαίωση πριν στηθεί το 3D, ανά αρχείο και όροφο, σε απλό κείμενο και JSON· μόνο διαβάζει. Περιγραφή: `docs/entoles/dxf-elegxos.md`.
 

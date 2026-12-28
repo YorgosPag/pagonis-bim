@@ -32,6 +32,7 @@ from .taftotita import (
     allo_megethos,
     taftotites,
 )
+from .theasi import MIN_ARNISIS, einai_theasi
 
 ARXEIO_JSON, ARXEIO_KEIMENOU = "elegxos_eisodou.json", "elegxos_eisodou.txt"
 LEIPEI, EPIVEVAIOSE = "leipei", "epivevaiose"
@@ -285,6 +286,9 @@ def elegxe(
             d = readfile(p)
         except (OSError, ValueError, DXFError) as e:
             vale(LEIPEI, "den_anoigei", f"δεν διαβάστηκε: {e}")
+            continue
+        if einai_theasi(d):
+            vale(LEIPEI, "theasi", MIN_ARNISIS)
             continue
         t = taftotites(d.modelspace())
         _tou_arxeiou(d, t, ifc_sha, vale)

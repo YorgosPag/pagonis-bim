@@ -90,6 +90,38 @@ def test_tentomenos_toixos_me_idia_kryfa_stoixeia(a: tuple[Path, Path], tmp_path
     assert any(ti == "τοίχος" and eidos != "leipei_apo_sxedio" for _, ti, eidos in _ap(r))
 
 
+@pytest.mark.parametrize("me_kodiko", [True, False])
+@pytest.mark.parametrize(
+    ("dx", "dz", "keim"),
+    [
+        (0.3, 0.0, "άλλη θέση ή μέγεθος, απέχουν 0,30 m."),
+        (0.0, 0.2, "άλλη θέση ή μέγεθος, ποδιά ή κάτω όψη στο μοντέλο 0,20 m πιο κάτω, πάνω όψη στο μοντέλο 0,20 m"),
+        (0.015, 0.0, None),
+        (5.0, 0.0, "άλλη θέση ή μέγεθος, απέχουν 5,00 m."),
+    ],
+)
+def test_koufoma_pou_metakinithike(
+    a: tuple[Path, Path], tmp_path: Path, dx: float, dz: float, keim: str | None, me_kodiko: bool
+) -> None:
+    """Το κούφωμα τέμνει ακόμη την παλιά του θέση, και το άνοιγμα στον τοίχο δεν άλλαξε."""
+
+    def f(d: Any) -> None:
+        e = _me(d, "Π-01")
+        e.translate(dx, 0, dz)
+        if not me_kodiko:
+            e.set_xdata("PAGONIS_IFC", [(1000, "IfcClass"), (1000, "IfcWindow")])
+
+    r = apodeixe([_dxf(a[1], f)], a[0], tmp_path / "x", nimata=1)
+    ap = [x for x in _ap(r) if x[1] == "κούφωμα"]
+    if dx > 1 and not me_kodiko:  # πολύ μακριά και χωρίς κωδικό: δεν ξέρουμε ότι είναι το ίδιο
+        assert sorted(x[2] for x in ap) == ["leipei_apo_montelo", "leipei_apo_sxedio"]
+    elif keim is None:
+        assert ap == []
+    else:
+        assert ap == [("01", "κούφωμα", "se_alli_thesi")] and keim in keimeno(r)
+        assert r["synolo"] == 1
+
+
 def test_opi_plakas_pou_xathike(tmp_path: Path) -> None:
     """Οπή 12 εκ. στο σχέδιο, που η εισαγωγή την έχασε."""
     m = Mont([("ΟΡ-A", 0.4)])

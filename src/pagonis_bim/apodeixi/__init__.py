@@ -6,16 +6,20 @@
 from __future__ import annotations
 
 import json
+import math
+from collections import defaultdict
 from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 from shapely.geometry import Polygon, box
 
 from ..dxf3d.eisodos import ROLOI
+from ..dxf3d.sxima import kouti
 from ..symfiliosi.dxf import KatopsiDxf
 from ..symfiliosi.eikona import epikalypsi
-from ..symfiliosi.geometria import enosi, stroggylo
+from ..symfiliosi.geometria import apotyposa, enosi, stroggylo
 from ..symfiliosi.ifc import METATOPISI_TOMIS, YPSI_TOMIS, ModeloIfc
 from ..symfiliosi.ifc import diavase as diavase_ifc
 from ..symfiliosi.sygkrisi import KAT_ANOIGMA, KAT_FERON, KAT_TOIXOS, Orofos, _gid, _montelo, _tomi_orofou
@@ -32,6 +36,7 @@ ROLOI_APODEIXIS = {k: ROLOI[k] for k in ("πόρτες", "παράθυρα")} | 
     "ανοίγματα": ("IfcOpeningElement*",),
 }
 STATHMI_PLAKAS = 0.45  # m: πλάκα του ορόφου αν η πάνω όψη απέχει ως τόσο από τη στάθμη, όπως στη `symfiliosi`
+ANOXI_KOUFOMATOS = 0.02  # m: όπως το ελάχιστο πλάτος που μετρά και στους τοίχους
 ONOMATA = {KAT_TOIXOS: "τοίχος", KAT_FERON: "κολόνα ή τοιχίο", KAT_ANOIGMA: "άνοιγμα"}
 
 
@@ -92,7 +97,9 @@ def _apoklisi(o: Any, ti: str, sximata: list[tuple[Sxima, Any]], toixoi: list[An
     }
 
 
-def _orofos(o: Orofos, m: ModeloIfc, sxedia: list[Sxedio], fakelos: Path) -> dict[str, Any]:
+def _orofos(
+    o: Orofos, m: ModeloIfc, sxedia: list[Sxedio], koufomata: list[tuple[Any, dict[str, Any]]], fakelos: Path
+) -> dict[str, Any]:
     sximata = _sximata_orofou(sxedia, o.ifc_onoma)
     d, plaka_d, me_tomi = _tou_sxediou(sximata, o.z)
     mm = _montelo(m, o, None)
@@ -128,7 +135,7 @@ def _orofos(o: Orofos, m: ModeloIfc, sxedia: list[Sxedio], fakelos: Path) -> dic
                 else _gid(mm["toixoi"], x.g, "M" if x.aM >= x.aD else "D")
             )
             omades.append((x.g, _apoklisi(x, onoma, me_tomi, st)))
-    omades += _koufomata(sximata, m, o)
+    omades += koufomata
     omades.sort(key=lambda t: (-t[1]["embado_sxedio"] - t[1]["embado_montelo"], t[1]["x"], t[1]["y"]))
     r["apokliseis"] = [{"n": i} | a for i, (_, a) in enumerate(omades, 1)]
     g = enosi([d["DW"], mm["MW"], plaka_d, mm["plaka"]])
@@ -152,48 +159,95 @@ def _akoumpa(s: Any, g: Any, z: float) -> bool:
     return abs(s.zmax - z) <= STATHMI_PLAKAS and bool(s.kato.intersection(g.buffer(0.005)).area > 0.002)
 
 
-def _koufomata(sximata: list[Sxima], m: ModeloIfc, o: Orofos) -> list[tuple[Any, dict[str, Any]]]:
-    """Πόρτες και παράθυρα που υπάρχουν μόνο στη μία πλευρά. Μόνο με τρισδιάστατο σχέδιο: στην επίπεδη κάτοψη το κούφωμα
-    είναι σύμβολο, και φαίνεται από το άνοιγμα στον τοίχο."""
-    h0, h1 = o.z + 0.2, o.z_epomenou - 0.2
-    sx = [
-        (s, enosi(g for g, _, _ in s.stroseis) if s.stroseis else s.katopsi())
-        for s in sximata
-        if s.rolos in ("πόρτες", "παράθυρα") and not s.epipedo and _mesi(s, h0, h1)
-    ]
-    if not any(not s.epipedo for s in sximata):
-        return []
-    mo = [(s, box(*s.bbox)) for s in m.koufomata if h0 <= (s.zmin + s.zmax) / 2 < h1]
+@dataclass
+class _Koufoma:
+    """Κάτοψη της κάσας και ύψος από ως, από το σχέδιο ή από το μοντέλο."""
+
+    g: Any
+    z0: float
+    z1: float
+    gid: str | None
+    onoma: str
+
+    def apexei(self, o: _Koufoma) -> float:
+        a, b = self.g.centroid, o.g.centroid
+        return math.dist((a.x, a.y, (self.z0 + self.z1) / 2), (b.x, b.y, (o.z0 + o.z1) / 2))
+
+    def idio(self, o: _Koufoma) -> bool:
+        d = self.g.exterior.hausdorff_distance(o.g.exterior)  # θέση, διαστάσεις και στροφή μαζί
+        return bool(max(d, abs(self.z0 - o.z0), abs(self.z1 - o.z1)) <= ANOXI_KOUFOMATOS)
+
+    @property
+    def pleyra(self) -> float:
+        a, b, c, d = self.g.bounds
+        return float(max(c - a, d - b))
+
+
+def _koufomata_sxediou(sxedia: list[Sxedio]) -> list[_Koufoma]:
     r = []
-    for s, g in sx:
-        if not any(g.intersects(b) for _, b in mo):
-            r.append((g, _koufoma(g, "leipei_apo_montelo", s.onoma or s.gid, None)))
-    for t, b in mo:
-        if not any(g.intersects(b) for _, g in sx):
-            r.append((b, _koufoma(b, "leipei_apo_sxedio", None, t.onoma or t.gid)))
+    for s in (s for x in sxedia for s in x.sximata if s.rolos in ("πόρτες", "παράθυρα") and not s.epipedo):
+        z = [q for _, a, b in s.stroseis for q in (a, b)] or s.plegma[0][:, 2].tolist()  # type: ignore[index]
+        r.append(_Koufoma(s.katopsi().convex_hull, min(z), max(z), s.gid, s.onoma or s.gid or ""))
     return r
 
 
-def _mesi(s: Sxima, h0: float, h1: float) -> bool:
-    z = [x for _, a, b in s.stroseis for x in (a, b)] or s.plegma[0][:, 2].tolist()  # type: ignore[index]
-    return bool(h0 <= (min(z) + max(z)) / 2 < h1)
+def _koufomata_montelou(m: ModeloIfc) -> list[_Koufoma]:
+    r = []
+    for s in m.koufomata:
+        k = kouti(*s.plaisio) if s.plaisio else None
+        if k is not None:
+            r.append(_Koufoma(k.perigrammata[0], k.z, k.z + k.ypsos, s.gid, s.onoma or s.gid))
+        else:
+            g = apotyposa(s.plaisio[0]) if s.plaisio else box(*s.bbox)
+            r.append(_Koufoma(g.convex_hull, s.zmin, s.zmax, s.gid, s.onoma or s.gid))
+    return r
 
 
-def _koufoma(g: Any, eidos: str, sx: str | None, mo: str | None) -> dict[str, Any]:
-    c = g.centroid
-    return {
+def _koufomata(sxedia: list[Sxedio], m: ModeloIfc) -> list[tuple[float, Any, dict[str, Any]]]:
+    """(μέσο ύψος, σχήμα, απόκλιση) για κάθε κούφωμα που λείπει, περισσεύει ή είναι αλλού. Το ταίρι βγαίνει από τον
+    GlobalId, αλλιώς είναι το πλησιέστερο. Μόνο με τρισδιάστατο σχέδιο: στην επίπεδη κάτοψη το κούφωμα είναι σύμβολο,
+    και φαίνεται από το άνοιγμα στον τοίχο."""
+    if not any(s.trisdiastato for s in sxedia):
+        return []
+    sx, mo = _koufomata_sxediou(sxedia), _koufomata_montelou(m)
+    zevgi = [(a.gid != b.gid, a.apexei(b), i, j) for i, a in enumerate(sx) for j, b in enumerate(mo)]
+    tairia: dict[int, int] = {}
+    for alla, d, i, j in sorted(zevgi):
+        if i not in tairia and j not in tairia.values() and (not alla or d <= max(sx[i].pleyra, mo[j].pleyra)):
+            tairia[i] = j
+    r = []
+    for i, a in enumerate(sx):
+        if i not in tairia:
+            r.append(((a.z0 + a.z1) / 2, a.g, _koufoma(a, None)))
+        elif not a.idio(b := mo[tairia[i]]):
+            r.append(((b.z0 + b.z1) / 2, a.g.union(b.g), _koufoma(a, b)))
+    r += [((b.z0 + b.z1) / 2, b.g, _koufoma(None, b)) for j, b in enumerate(mo) if j not in tairia.values()]
+    return r
+
+
+def _koufoma(sx: _Koufoma | None, mo: _Koufoma | None) -> dict[str, Any]:
+    ola = [k for k in (sx, mo) if k is not None]
+    c, oria = ola[0].g.centroid, enosi(k.g for k in ola).bounds
+    r = {
         "ti": "κούφωμα",
-        "eidos": eidos,
-        "embado_sxedio": round(g.area, 3) if sx else 0.0,
-        "embado_montelo": round(g.area, 3) if mo else 0.0,
-        "mikos": stroggylo(max(g.bounds[2] - g.bounds[0], g.bounds[3] - g.bounds[1])),
+        "eidos": "leipei_apo_montelo" if mo is None else "leipei_apo_sxedio" if sx is None else "se_alli_thesi",
+        "embado_sxedio": round(sx.g.area, 3) if sx else 0.0,
+        "embado_montelo": round(mo.g.area, 3) if mo else 0.0,
+        "mikos": stroggylo(max(k.pleyra for k in ola)),
         "metatopisi": None,
         "x": stroggylo(c.x),
         "y": stroggylo(c.y),
-        "oria": [stroggylo(x) for x in g.bounds],
-        "sto_sxedio": [sx] if sx else [],
-        "sto_montelo": [mo] if mo else [],
+        "oria": [stroggylo(x) for x in oria],
+        "sto_sxedio": [sx.onoma] if sx else [],
+        "sto_montelo": [mo.onoma] if mo else [],
     }
+    if sx and mo:
+        d = sx.g.centroid.distance(mo.g.centroid)
+        r["metatopisi"] = round(d, 3) if d > ANOXI_KOUFOMATOS else None
+        for k, x in (("diafora_kato", mo.z0 - sx.z0), ("diafora_pano", mo.z1 - sx.z1)):
+            if abs(x) > ANOXI_KOUFOMATOS:
+                r[k] = round(x, 3)
+    return r
 
 
 def apodeixe(
@@ -220,9 +274,12 @@ def apodeixe(
     fakelos.mkdir(parents=True, exist_ok=True)
     seira = sorted(m.orofoi.items(), key=lambda t: (t[1], t[0]))
     ap = []
+    koufomata: dict[str, list[tuple[Any, dict[str, Any]]]] = defaultdict(list)
+    for h, g, a in _koufomata(sxedia, m):
+        koufomata[next((n for n, z in reversed(seira) if z <= h), seira[0][0])].append((g, a))
     for i, (onoma, z) in enumerate(seira):
         epomeno = next((b for _, b in seira if b > z + 0.5), z + 3.0)
-        ap.append(_orofos(Orofos(i, onoma, z, epomeno, KatopsiDxf(Path(), "")), m, sxedia, fakelos))
+        ap.append(_orofos(Orofos(i, onoma, z, epomeno, KatopsiDxf(Path(), "")), m, sxedia, koufomata[onoma], fakelos))
     r = {
         "ekdosi": 1,
         "ifc": {"arxeio": m.arxeio.name, "sha256": m.sha256},
@@ -251,6 +308,9 @@ def _grammi(a: dict[str, Any]) -> str:
     }[a["eidos"]]
     if a["metatopisi"] is not None:
         logos += f", απέχουν {_ar(a['metatopisi'])} m"
+    for k, ti_kai in (("diafora_kato", "ποδιά ή κάτω όψη"), ("diafora_pano", "πάνω όψη")):
+        if k in a:
+            logos += f", {ti_kai} στο μοντέλο {_ar(abs(a[k]))} m πιο {'πάνω' if a[k] > 0 else 'κάτω'}"
     return f"{a['n']}. {ti}: {logos}. Μήκος {_ar(a['mikos'])} m, στο x {_ar(a['x'])}, y {_ar(a['y'])}"
 
 

@@ -25,6 +25,7 @@ YPSI_TOMIS = {"H": 1.10, "U": 1.70}  # οι δύο τομές του τοίχο�
 METATOPISI_TOMIS = 0.0037  # λίγο πάνω από στρογγυλά ύψη, ώστε η τομή να μην πέφτει πάνω σε ακμή
 
 KLASEIS_TOIXON = ("IfcWall", "IfcColumn")
+SKELETOS_KOUFOMATOS = ("IfcMember", "IfcPlate")  # όπως στην εξαγωγή `dxf-3d`
 KLASEIS_KOUFOMATON = ("IfcDoor", "IfcWindow")
 KLASEIS_PLAKON = ("IfcSlab",)
 KLASEIS_SKALAS = ("IfcStair", "IfcStairFlight")
@@ -49,6 +50,8 @@ class Stoixeio:
     @property
     def klasi_typos(self) -> str:
         return self.klasi + (f".{self.typos}" if self.typos else "")
+
+    plaisio: tuple[Plegma, Any] | None = None  # κούφωμα: κάσα και φύλλα χωρίς ρολό και εξαρτήματα, και η θέση του
 
 
 @dataclass
@@ -101,6 +104,12 @@ def _stoixeio(e: Any, pl: list[Plegma], gonios: Any) -> Stoixeio | None:
         zmax=float(v[:, 2].max()),
         bbox=(float(v[:, 0].min()), float(v[:, 1].min()), float(v[:, 0].max()), float(v[:, 1].max())),
     )
+
+
+def _thesi(e: Any, klimaka: float) -> Any:
+    m = np.eye(4) if e.ObjectPlacement is None else np.array(upl.get_local_placement(e.ObjectPlacement), dtype=float)
+    m[:3, 3] *= klimaka
+    return m
 
 
 def _enose(pl: list[Plegma]) -> Plegma:
@@ -163,6 +172,8 @@ def diavase(arxeio: Path, nimata: int | None = None) -> ModeloIfc:
             st.kato = apotyposa(_enose(p))
             skales.append(st)
         else:
+            skeletos = [pl[x.id()] for x in meri[e.id()] if x.id() in pl and x.is_a() in SKELETOS_KOUFOMATOS]
+            st.plaisio = _enose(skeletos or p), _thesi(e, klimaka)
             koufomata.append(st)
 
     plakes: list[Stoixeio] = []

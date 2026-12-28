@@ -1,0 +1,47 @@
+; Dokimi XDATA se antigrafo (_DOKIMI). Kamia rythmisi tou AutoCAD. Grafei out.dwg, out_rt.dxf kai prosorina out_wblock.dwg, pou to svinei.
+; Kanenas vrohos horis stathero orio. Kathe vima grafei PGH-VIMA kai PGH-OK. Se apotyxia grafei PGH-STOP kai kleinei horis na sosei.
+(setq pgh_w "C:/tmp/pgh_dwg/out_wblock.dwg" pgh_ok T pgh_v "ARXI" pgh_c0 (getvar "CMDACTIVE"))
+(vl-file-delete pgh_w)
+(defun pgh_h (e) (if e (cdr (assoc 5 (entget e))) "-"))
+(defun pgh_grapse (ti a b) (princ (strcat "\nPGH-XDATA|" ti "|" (pgh_h a) "|" (pgh_h b) "\n")) (princ))
+(defun pgh_stop (m) (if pgh_ok (princ (strcat "\nPGH-STOP|" pgh_v "|" m "\n"))) (setq pgh_ok nil) (princ))
+(defun pgh_lathos (m) (pgh_stop m) (exit))
+; CMDACTIVE: 4 = trexei script, panta edo. Metra mono oti prostethike apo tin arxi tou senariou.
+(defun pgh_trexei () (/= 0 (logand (getvar "CMDACTIVE") (~ (logior 4 pgh_c0)))))
+(defun pgh_telos () (repeat 8 (if (pgh_trexei) (command ""))) (if (pgh_trexei) (pgh_lathos (strcat "anoixti entoli, CMDACTIVE " (itoa (getvar "CMDACTIVE"))))))
+(defun pgh_meta (r) (if (and pgh_ok (vl-catch-all-error-p r)) (pgh_stop (vl-catch-all-error-message r))) (if pgh_ok (princ (strcat "\nPGH-OK|" pgh_v "\n"))) (princ))
+(defun pgh_kane (v f) (if pgh_ok (progn (setq pgh_v v) (princ (strcat "\nPGH-VIMA|" v "\n")) (pgh_meta (vl-catch-all-apply f nil)))) (princ))
+(defun pgh_exodos () (if (not pgh_ok) (progn (command) (vl-file-delete pgh_w) (command "_.QUIT" "_Y"))) (princ))
+(defun pgh_vres (typos / s) (setq s (ssget "_X" (list (cons 0 typos) '(410 . "Model") (list -3 (list "PAGONIS_IFC"))))) (if s (ssname s 0)))
+(defun pgh_neo (palio / e) (setq e (entlast)) (if (or (null e) (equal e palio)) (pgh_lathos "den vgike neo antikeimeno")) e)
+(defun pgh_antigrafo (e x / p) (setq p (entlast)) (command "_.COPY" e "" "_NON" '(0.0 0.0 0.0) "_NON" (list x 0.0 0.0)) (pgh_telos) (pgh_neo p))
+(defun pgh_ena (ti a e) (if (/= (cdr (assoc 0 (entget e))) "SEQEND") (pgh_grapse ti a e)))
+(defun pgh_nea (ti a e) (repeat 200 (if e (if (setq e (entnext e)) (pgh_ena ti a e)))) (if (and e (entnext e)) (princ (strcat "\nPGH-ORIO|" ti "|200\n"))))
+(defun pgh_1 () (command "_.ZOOM" "_E") (pgh_telos) (setq pgh_l (vl-remove nil (mapcar 'pgh_vres '("LWPOLYLINE" "INSERT" "MESH")))) (if (null pgh_l) (pgh_lathos "kanena antikeimeno me XDATA")))
+(defun pgh_2 () (foreach e pgh_l (pgh_grapse "COPY" e (pgh_antigrafo e 100.0))))
+(defun pgh_3a (e / c) (setq c (pgh_antigrafo e 200.0)) (command "_.MOVE" c "" "_NON" '(0.0 0.0 0.0) "_NON" '(0.0 7.0 0.0)) (pgh_telos) (pgh_grapse "MOVE" e c))
+(defun pgh_3 () (foreach e pgh_l (pgh_3a e)))
+(defun pgh_4a (e / c m) (setq c (pgh_antigrafo e 300.0) m (pgh_antigrafo e 400.0)) (command "_.EXPLODE" c) (pgh_telos) (pgh_nea "EXPLODE" e m))
+(defun pgh_4 () (foreach e pgh_l (pgh_4a e)))
+(defun pgh_5s (/ s) (setq s (ssadd)) (foreach e pgh_l (ssadd (pgh_antigrafo e 500.0) s)) s)
+(defun pgh_5w (s) (command "_.-WBLOCK" pgh_w "" "_NON" '(0.0 0.0 0.0) s "") (pgh_telos) (if (null (findfile pgh_w)) (pgh_lathos "to WBLOCK den egrapse arxeio")))
+(defun pgh_5 () (pgh_5w (pgh_5s)) (setq pgh_m (pgh_antigrafo (car pgh_l) 600.0)) (command "_.-INSERT" pgh_w "_NON" '(0.0 50.0 0.0)) (pgh_telos) (setq pgh_i (pgh_neo pgh_m)))
+(defun pgh_5b (/ b e) (setq b (tblsearch "BLOCK" "out_wblock") e (if b (cdr (assoc -2 b)))) (if (null e) (pgh_lathos "den irthe to block")) (repeat 50 (if e (progn (pgh_grapse "WBLOCK" nil e) (setq e (entnext e))))))
+(defun pgh_6 () (command "_.EXPLODE" pgh_i) (pgh_telos) (pgh_nea "WBLOCK_EXPLODE" nil pgh_m))
+(defun pgh_7 () (vl-file-delete pgh_w) (command "_.ZOOM" "_E") (pgh_telos))
+(pgh_kane "EPILOGI" 'pgh_1)
+(pgh_kane "COPY" 'pgh_2)
+(pgh_kane "MOVE" 'pgh_3)
+(pgh_kane "EXPLODE" 'pgh_4)
+(pgh_kane "WBLOCK_INSERT" 'pgh_5)
+(pgh_kane "WBLOCK" 'pgh_5b)
+(pgh_kane "WBLOCK_EXPLODE" 'pgh_6)
+(pgh_kane "TELOS" 'pgh_7)
+(pgh_exodos)
+_.SAVEAS
+2018
+"C:\tmp\pgh_dwg\out.dwg"
+_.DXFOUT
+"C:\tmp\pgh_dwg\out_rt.dxf"
+16
+_.QUIT

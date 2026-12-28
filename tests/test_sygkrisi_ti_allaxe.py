@@ -172,16 +172,87 @@ def test_entoli_grafei_keimeno(tmp_path: Path, capsys: pytest.CaptureFixture[str
     assert ARXEIO_KEIMENOU in capsys.readouterr().out
 
 
-def test_prosoxi_opi_pou_den_kopike(tmp_path: Path) -> None:
-    """Γράφτηκε ότι άνοιξε οπή αλλά το σχήμα έμεινε ίδιο· όπου άλλαξε και το σχήμα δεν βγαίνει προειδοποίηση."""
+def _me_opi(k: Kouti, o: tuple[float, float, float, float]) -> tuple[list[Any], list[Any]]:
+    """Κουτί με ορθογώνια διαμπερή οπή: (κορυφές, τρίγωνα από το 1)."""
+    x0, y0, z0, x1, y1, z1 = k
+    a, b, c, d = o
+    kato = [(x0, y0), (x1, y0), (x1, y1), (x0, y1), (a, b), (c, b), (c, d), (a, d)]
+    v = [(x, y, z) for z in (z0, z1) for x, y in kato]
+    t = []
+    for i in range(4):
+        j = (i + 1) % 4
+        t += [(i, i + 4, j), (j, i + 4, j + 4), (i + 8, j + 8, i + 12), (j + 8, j + 12, i + 12)]
+        t += [(i, j, i + 8), (j, j + 8, i + 8), (i + 4, i + 12, j + 4), (j + 4, i + 12, j + 12)]
+    return v, [tuple(x + 1 for x in q) for q in t]
+
+
+PLAKA: Kouti = (0, 0, 0, 20, 10, 0.2)
+Opi = tuple[float, float, float, float]
+
+
+def _plaka_me(tmp_path: Path, timi: str, opi: Opi | None) -> tuple[dict[str, Any], str]:
+    """Πλάκα 200 τ.μ. όπου γράφτηκε «Οπή_σωλήνα» και, αν δίνεται, κόπηκε και στο σχήμα."""
+    m = Mont([("Α", 0.0)])
+    m.stoixeio("IfcSlab", "Π", "Α", [PLAKA])
 
     def allagi(f: Any) -> None:
-        for onoma in ("P0", "P1"):
-            ps = ifcopenshell.api.pset.add_pset(f, product=_me(f, onoma), name="DOK_Σημειώσεις")
-            ifcopenshell.api.pset.edit_pset(f, pset=ps, properties={"Οπή_σωλήνα": "Ø10", "Οπλισμός": "Ø8"})
-        _sxima(_me(f, "P1"), (0, 6, 0.2, 5, 11, 0.4))
+        e = _me(f, "Π")
+        s = e.Representation.Representations[0].Items[0]
+        if opi:
+            s.Coordinates.CoordList, s.CoordIndex = _me_opi(PLAKA, opi)
+        ps = ifcopenshell.api.pset.add_pset(f, product=e, name="DOK_Σημειώσεις")
+        ifcopenshell.api.pset.edit_pset(f, pset=ps, properties={"Οπή_σωλήνα": timi, "Οπλισμός": "Ø8"})
 
-    _, t = _sygkrine(_ktirio_b(tmp_path / "b.ifc"), allagi)
-    assert [x.strip() for x in t.splitlines() if "ΠΡΟΣΟΧΗ" in x] == [
-        "ΠΡΟΣΟΧΗ IfcSlab «P0»: γράφτηκε «Οπή_σωλήνα» αλλά το σχήμα έμεινε ίδιο"
-    ]
+    d, t = _sygkrine(m.grapse(tmp_path / "a.ifc"), allagi)
+    return d["stoixeia"][0], "\n".join(x.strip() for x in t.splitlines() if "ΠΡΟΣΟΧΗ" in x)
+
+
+def test_mikri_opi_se_megali_plaka_einai_allagi_sximatos(tmp_path: Path) -> None:
+    """Οπή 10 × 10 εκ. αλλάζει τον όγκο κατά 0,005 %: δεν περνά για «ίδιο σχήμα», και βρίσκεται στη θέση της."""
+    s, prosoxi = _plaka_me(tmp_path, "Ø10 στο x 3,05, y 3,05 (νερό)", (3, 3, 3.1, 3.1))
+    assert s["idio_perigramma"] is False and s["opes"][0]["katastasi"] == "kommeni" and prosoxi == ""
+    assert [(a["prin"], a["meta"]) for a in s["allages"] if a["pedio"] == "ogkos"] == [(40.0, 39.998)]
+
+
+@pytest.mark.parametrize(
+    ("timi", "opi", "katastasi", "minima"),
+    [
+        ("x 3,05, y 3,05", None, "den_kopike", "δεν κόπηκε στο σχήμα, στη θέση που γράφει"),
+        ("x 8.0, y 3.05", (3, 3, 3.1, 3.1), "den_kopike", "δεν κόπηκε στο σχήμα, στη θέση που γράφει"),
+        ("x 3,05, y 3,05 και x 8, y 5", (3, 3, 3.1, 3.1), "den_kopike", "δεν κόπηκε"),
+        ("Ø10", None, "xoris_thesi", "δεν επιβεβαιώθηκε, η ιδιότητα δεν γράφει θέση"),
+        ("Ø10", (3, 3, 3.1, 3.1), "xoris_thesi", "δεν επιβεβαιώθηκε, η ιδιότητα δεν γράφει θέση"),
+        ("x −305, y 305", (3, 3, 3.1, 3.1), "den_epivevaiothike", "δεν επιβεβαιώθηκε στη θέση που γράφει"),
+    ],
+)
+def test_prosoxi_mono_apo_elegxo_sti_thesi(
+    tmp_path: Path, timi: str, opi: Opi | None, katastasi: str, minima: str
+) -> None:
+    s, prosoxi = _plaka_me(tmp_path, timi, opi)
+    assert s["opes"] == [{"pedio": "DOK_Σημειώσεις.Οπή_σωλήνα", "katastasi": katastasi}]
+    assert prosoxi.startswith("ΠΡΟΣΟΧΗ IfcSlab «Π»: «Οπή_σωλήνα», η οπή ") and minima in prosoxi
+
+
+def test_nea_simeia_tou_trigonismou_den_einai_allagi_sximatos(tmp_path: Path) -> None:
+    """Σημείο στη μέση όψης και σημείο πάνω σε ακμή: περισσότερα τρίγωνα και κορυφές, ίδιο σχήμα."""
+
+    def allagi(f: Any) -> None:
+        s = _me(f, "Τ-01").Representation.Representations[0].Items[0]
+        v, tr = [list(x) for x in s.Coordinates.CoordList], [tuple(x) for x in s.CoordIndex]
+        a, b, c = tr[0]
+        v.append([sum(v[i - 1][k] for i in tr[0]) / 3 for k in range(3)])
+        tr[:1] = [(a, b, len(v)), (b, c, len(v)), (c, a, len(v))]
+        a, b = tr[-1][:2]
+        v.append([(v[a - 1][k] + v[b - 1][k]) / 2 for k in range(3)])
+        nea = []
+        for t in tr:
+            if {a, b} <= set(t):
+                nea += [tuple(len(v) if i == x else i for i in t) for x in (a, b)]
+            else:
+                nea.append(t)
+        s.Coordinates.CoordList, s.CoordIndex = v, nea
+
+    d, t = _sygkrine(_ktirio_a(tmp_path / "a.ifc"), allagi)
+    [s] = d["stoixeia"]
+    assert s["eidi_allagis"] == ["geometria"] and s["idio_perigramma"] is True and s["allages"] == []
+    assert "άλλαξε μόνο ο τρόπος που είναι γραμμένο" in t

@@ -26,7 +26,7 @@ Layer: το `IfcPresentationLayerAssignment`, αλλιώς η κλάση του 
 ## Κρυφά στοιχεία (XDATA)
 
 - `PAGONIS_IFC`, ζεύγη όνομα / τιμή: `GlobalId`, `IfcClass`, `Name`, `Type`, `Material`, `Storey`, `HostGlobalId`,
-  `Height`, `Thickness`, `SillHeight` (πόρτες, παράθυρα, ανοίγματα: από τη στάθμη του ορόφου), `OriginalPosition`,
+  `Height`, `Thickness`, `SillHeight` (πόρτες, παράθυρα, ανοίγματα: από τη στάθμη του ορόφου), `OriginalPosition`, `OriginalSize` (για τον έλεγχο αν τεντώθηκε),
   `OriginalLayer`, `OriginalHandle` κ.ά. Μήκη σε μέτρα. Σε πόρτα και παράθυρο το `Height` είναι της κάσας όπως
   σχεδιάστηκε, το `OverallHeight` το ονομαστικό του IFC, που μπορεί να μετρά και κουτί ρολού. `ThicknessSource`: `IFC` ή `σχήμα` όταν μετρήθηκε από το σχήμα.
 - Τα κομμάτια ενός block έχουν μόνο `GlobalId` και `Part` (π.χ. `2/3`), για να αναγνωρίζονται αν το block σπάσει.

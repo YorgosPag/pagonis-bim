@@ -69,12 +69,47 @@ def thesi(e: Any) -> Simeio | None:
     return None if p is None else (float(p[0]), float(p[1]), float(p[2]))
 
 
+def megethos(e: Any) -> tuple[float, ...] | None:
+    """Μέγεθος που δεν αλλάζει με μετακίνηση ή στροφή: το `dxf-3d` το γράφει ως OriginalSize."""
+    t = e.dxftype()
+    if t == "LWPOLYLINE":  # περίμετρος, εμβαδό, καμπύλωση
+        p = np.array(list(e.get_points("xy")), dtype=np.float64)
+        if not len(p):
+            return None
+        p -= p[0]
+        q = np.roll(p, -1, axis=0)
+        embado = abs(float((p[:, 0] * q[:, 1] - q[:, 0] * p[:, 1]).sum())) / 2
+        return float(np.linalg.norm(q - p, axis=1).sum()), embado, sum(abs(b) for (b,) in e.get_points("b"))
+    if t == "MESH":  # επιφάνεια
+        v = np.array([tuple(x) for x in e.vertices], dtype=np.float64)
+        tr = [(f[0], f[i], f[i + 1]) for f in e.faces for i in range(1, len(f) - 1)]
+        if not tr:
+            return None
+        a, b, c = (v[[x[i] for x in tr]] for i in range(3))
+        return (float(np.linalg.norm(np.cross(b - a, c - a), axis=1).sum()) / 2,)
+    if t == "INSERT":  # κλίμακα
+        return tuple(abs(float(e.dxf.get(k, 1))) for k in ("xscale", "yscale", "zscale"))
+    return None
+
+
+def allo_megethos(a: Antikeimeno) -> bool:
+    """Τέντωμα (STRETCH) ή κλίμακα: το σχήμα άλλαξε, τα κρυφά στοιχεία γράφουν ακόμη το παλιό."""
+    m = megethos(a.ontotita)
+    palio = [float(x) for x in str(a.idio.get("OriginalSize", "")).split()]
+    return bool(palio) and m is not None and (len(m) != len(palio) or bool(np.abs(np.subtract(m, palio)).max() > ANOXI))
+
+
 def _sti_thesi(a: Antikeimeno) -> bool:
     try:
         x, y, z = map(float, str(a.idio.get("OriginalPosition", "")).split())
     except ValueError:
         return False
     return a.thesi is not None and max(abs(p - q) for p, q in zip(a.thesi, (x, y, z), strict=True)) <= ANOXI
+
+
+def allaxe_ypsometro(a: Antikeimeno) -> bool:
+    p = str(a.idio.get("OriginalPosition", "")).split()
+    return a.katastasi == METAKINIMENO and a.thesi is not None and len(p) == 3 and abs(a.thesi[2] - float(p[2])) > ANOXI
 
 
 def taftotites(ontotites: Iterable[Any]) -> Taftotites:

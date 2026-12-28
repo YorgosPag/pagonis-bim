@@ -1198,7 +1198,7 @@ def _zwnh_mprosta(
 
         def pros_ta_ekei(i: int) -> float:
             m = meso(akmes[i])
-            return ((m.x - k0.x) * vlepei[0] + (m.y - k0.y) * vlepei[1]) / (m.distance(k0) or 1.0)
+            return float(((m.x - k0.x) * vlepei[0] + (m.y - k0.y) * vlepei[1]) / (m.distance(k0) or 1.0))
 
         piso = [min(range(4), key=pros_ta_ekei)]
     platos = float(typos.get("platos", 0)) * ana_cm

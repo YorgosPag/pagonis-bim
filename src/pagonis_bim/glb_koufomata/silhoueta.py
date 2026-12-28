@@ -1,13 +1,16 @@
-"""Ελαφρύ σχήμα ενός κομματιού κουφώματος: η σιλουέτα του στο επίπεδό του, με τις τρύπες της, και με το πάχος του.
+"""Ελαφρύ σχήμα ενός κομματιού κουφώματος: στρώσεις στο πάχος του, καθεμία με το δικό της περίγραμμα και τρύπες.
 
-Η ένωση των τριγώνων γίνεται με το GEOS (shapely) σε πλέγμα ακριβείας, ώστε να κλείνει πάντα. Το αποτέλεσμα γίνεται δεκτό
-μόνο αν περάσει όλους τους ελέγχους (ίδιο κουτί, ίδια σιλουέτα, απόκλιση επιφάνειας, κλειστό στερεό). Αλλιώς ο λόγος
-επιστρέφεται και το κομμάτι μένει αναλυτικό.
+Κάθε στρώση κρατά ό,τι έχει υλικό και μπροστά και πίσω της: τα κλειστά κενά του προφίλ γεμίζουν, τα πατήματα μένουν.
+
+Η ένωση των τριγώνων γίνεται με το GEOS (shapely) σε πλέγμα ακριβείας, ώστε να κλείνει πάντα. Το αποτέλεσμα γίνεται
+δεκτό μόνο αν περάσει όλους τους ελέγχους (ίδιο κουτί, ίδια σιλουέτα, απόκλιση επιφάνειας, κλειστό στερεό). Αλλιώς
+επιστρέφεται ο λόγος και το κομμάτι μένει αναλυτικό.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
+from itertools import pairwise
 from typing import Any
 
 import numpy as np
@@ -17,6 +20,7 @@ from numpy.typing import NDArray
 from ..apoklisi.apoklisi import apostasi_apo_trigona, deigmata
 
 VIMA_M = 0.02  # δείγματα στην επιφάνεια του ελαφριού, για την απόκλιση
+_KYVOS_M = 0.05  # ομάδες σημείων στον υπολογισμό απόστασης: μόνο ταχύτητα, ίδιο αποτέλεσμα
 
 Simeia = NDArray[np.float64]
 Trigona = NDArray[np.int64]
@@ -33,7 +37,14 @@ class Parametroi:
     trypa_m2: float = 0.0025  # μικρότερη τρύπα κλείνει
     kouti_m: float = 0.001  # ίδιο κουτί ανά στοιχείο
     silhoueta: float = 0.01  # διαφορά σιλουέτας προς το εμβαδόν της
-    apoklisi_m: float = 0.03  # πόσο απέχει το ελαφρύ από το αναλυτικό· πιάνει τα καμπύλα και τα γωνιακά
+    m_ana_px: float = 0.006  # μ. ανά pixel όπου η σελίδα αλλάζει σε αναλυτικό (LOD_KOUFOMATOS.konta)
+    apoklisi_px: float = 1.0  # πόσο απέχει το ελαφρύ από το αναλυτικό στην οθόνη, εκεί που αλλάζουν
+    vathos_m: float = 0.015  # το ίδιο στο πάχος: φαίνεται μόνο λοξά και μικραίνει με τη γωνία
+
+    @property
+    def apoklisi_m(self) -> float:
+        """Επιτρεπτή απόσταση σε μέτρα, στο επίπεδο του κουφώματος."""
+        return self.m_ana_px * self.apoklisi_px
 
 
 @dataclass(frozen=True)
@@ -131,6 +142,100 @@ def _kleisto(tri: Trigona) -> bool:
     return bool((fores == 1).all()) and {(int(a), int(b)) for a, b in e} == {(int(b), int(a)) for a, b in e}
 
 
+@dataclass(frozen=True)
+class _Strosi:
+    """Μια στρώση στο πάχος: από πού ως πού, και τα πολύγωνά της."""
+
+    kato: float
+    ano: float
+    meri: list[Any]
+
+
+def _stathmes(z: Simeia, varos: Simeia, vima: float) -> list[float]:
+    """Τα επίπεδα του πάχους, με κοντινές τιμές (ως `vima`) σε μία: τη βαρύτερη. Τα άκρα μένουν ακριβώς."""
+    times, thesi = np.unique(np.round(z.ravel(), 6), return_inverse=True)
+    vari = np.bincount(thesi.ravel(), weights=np.repeat(varos, 3))
+    stathmes: list[float] = []
+    i = 0
+    while i < len(times):
+        j = int(np.searchsorted(times, times[i] + vima, side="right"))
+        stathmes.append(float(times[i + int(vari[i:j].argmax())]))
+        i = j
+    kato, ano = float(times[0]), float(times[-1])
+    return [kato, *(x for x in stathmes if kato + vima < x < ano - vima), ano]
+
+
+def _meros(uv: Simeia, h: Simeia) -> Any:
+    """Η προβολή κάθε τριγώνου, μόνο από το μέρος του με ύψος `h` > 0."""
+    ola = (h >= 0).all(1)
+    komena = np.flatnonzero(~ola & (h > 0).any(1))
+    koryfes: list[Simeia] = []
+    deiktes: list[int] = []
+    for k, i in enumerate(komena):
+        for j in range(3):
+            n = (j + 1) % 3
+            if h[i, j] >= 0:
+                koryfes.append(uv[i, j])
+                deiktes.append(k)
+            if (h[i, j] >= 0) != (h[i, n] >= 0):
+                koryfes.append(uv[i, j] + (uv[i, n] - uv[i, j]) * h[i, j] / (h[i, j] - h[i, n]))
+                deiktes.append(k)
+    olokliro = shapely.polygons(uv[ola]) if ola.any() else np.array([], dtype=object)
+    if not len(komena):
+        return olokliro
+    # κάθε κομμένο έχει 3 ή 4 κορυφές· το κυρτό περίβλημα κλείνει τον δακτύλιο
+    meri = shapely.convex_hull(shapely.multipoints(np.array(koryfes), indices=np.array(deiktes)))
+    return np.concatenate([olokliro, meri[shapely.get_type_id(meri) == 3]])
+
+
+def _polygona(g: Any) -> Any:
+    """Μόνο τα πολύγωνα: μια τομή αφήνει και γραμμές ή σημεία εκεί που δύο όψεις ακουμπούν."""
+    return shapely.MultiPolygon([m for m in shapely.get_parts(g) if m.geom_type == "Polygon" and not m.is_empty])
+
+
+def _stroseis(uv_ola: Simeia, emvado: Simeia, z_ola: Simeia, p: Parametroi) -> list[_Strosi]:
+    """Στρώσεις στο πάχος. Διπλανές με ίδιο περίγραμμα (ως το πλάτος μιας σχισμής) γίνονται μία."""
+    fardia = emvado > 1e-10  # τα κάθετα τρίγωνα δεν έχουν προβολή
+    uv, z, emvado = uv_ola[fardia], z_ola[fardia], emvado[fardia]
+    stathmes = _stathmes(z, emvado, p.apoklisi_m / 4)
+    omades: list[tuple[float, float, Any]] = []
+    for kato, ano in pairwise(stathmes):
+        mesi = (kato + ano) / 2
+        pano = shapely.union_all(_meros(uv, z - mesi), grid_size=p.akriveia_m)
+        apo_kato = shapely.union_all(_meros(uv, mesi - z), grid_size=p.akriveia_m)
+        g = _polygona(shapely.intersection(pano, apo_kato, grid_size=p.akriveia_m))
+        if omades:
+            k0, _, g0 = omades[-1]
+            if shapely.symmetric_difference(g0, g).buffer(-p.kleisimo_m / 2).is_empty:
+                omades[-1] = (k0, ano, _polygona(shapely.union(g0, g, grid_size=p.akriveia_m)))
+                continue
+        omades.append((kato, ano, g))
+    return [_Strosi(kato, ano, meri) for kato, ano, g in omades if (meri := _katharo(g, p))]
+
+
+def _megisti_apostasi(simeia: Simeia, tri: Any) -> float:
+    """Μεγαλύτερη απόσταση των σημείων από τα τρίγωνα.
+
+    Ανά κύβο σημείων μετρούν μόνο όσα τρίγωνα μπορεί να είναι τα κοντινότερα: ακριβές αποτέλεσμα, λιγότερες πράξεις.
+    """
+    simeia = np.unique(simeia.round(7), axis=0)
+    kato, ano = tri.min(axis=1), tri.max(axis=1)
+    _, omada = np.unique(np.floor(simeia / _KYVOS_M).astype(np.int64), axis=0, return_inverse=True)
+    omada = omada.ravel()
+    seira = np.argsort(omada, kind="stable")
+    megisti = 0.0
+    for m in np.split(seira, np.flatnonzero(np.diff(omada[seira])) + 1):
+        x = simeia[m]
+        mesi = x.mean(0)
+        aktina = float(np.linalg.norm(x - mesi, axis=1).max())
+        keno = np.linalg.norm(np.maximum(np.maximum(kato - mesi, mesi - ano), 0.0), axis=1)
+        # άνω όριο από λίγα κοντινά κουτιά, ώστε να μη χρειαστεί κανένα μακρύτερο
+        prota = np.argpartition(keno, min(16, len(keno) - 1))[:16]
+        orio = float(apostasi_apo_trigona(mesi[None], tri[prota])[0]) + 2 * aktina
+        megisti = max(megisti, float(apostasi_apo_trigona(x, tri[keno <= orio]).max()))
+    return megisti
+
+
 def elafry(simeia: Simeia, trigona: Trigona, p: Parametroi | None = None) -> Elafry:
     """Το ελαφρύ σχήμα ενός κομματιού (σημεία σε μέτρα). `logos` ≠ None σημαίνει ότι μένει το αναλυτικό."""
     p = p or Parametroi()
@@ -141,28 +246,58 @@ def elafry(simeia: Simeia, trigona: Trigona, p: Parametroi | None = None) -> Ela
     if a is None:
         return _oxi("χωρίς επιφάνεια")
     u, v = _vasi(a)
-    uv = np.stack([tri @ u, tri @ v], axis=-1)
-    olokliri = shapely.union_all(
-        shapely.polygons(uv[shapely.area(shapely.polygons(uv)) > 1e-10]), grid_size=p.akriveia_m
-    )
+    uv, za = np.stack([tri @ u, tri @ v], axis=-1), tri @ a
+    pol = shapely.polygons(uv)
+    emvado = shapely.area(pol)
+    olokliri = shapely.union_all(pol[emvado > 1e-10], grid_size=p.akriveia_m)
     if olokliri.is_empty:
         return _oxi("άδεια σιλουέτα")
-    meri = _katharo(olokliri, p)
-    if not meri:
+    stroseis = _stroseis(uv, emvado, za, p)
+    if not stroseis:
         return _oxi("η σιλουέτα δεν έκλεισε")
-    diafora = float(shapely.union_all(meri).symmetric_difference(olokliri).area / olokliri.area)
+    ola = [shapely.union_all(x.meri) for x in stroseis]
+    diafora = float(shapely.union_all(ola).symmetric_difference(olokliri).area / olokliri.area)
     if diafora > p.silhoueta:
         return _oxi("άλλη σιλουέτα", diafora)
-    z = q @ a
-    s, t = _me_paxos(meri, float(z.min()), float(z.max()))
-    if not _kleisto(t):
-        return _oxi("όχι κλειστό στερεό", diafora)
+    simeia_l: list[Simeia] = []
+    trigona_l: list[Trigona] = []
+    opseis: list[Simeia] = []
+    plevres: list[Simeia] = []
+    arxi = 0
+    for i, x in enumerate(stroseis):
+        s, t = _me_paxos(x.meri, x.kato, x.ano)
+        if not _kleisto(t):
+            return _oxi("όχι κλειστό στερεό", diafora)
+        simeia_l.append(s)
+        trigona_l.append(t + arxi)
+        arxi += len(s)
+        se_opsi = np.ptp(s[t][:, :, 2], axis=1) == 0
+        plevres.append(deigmata(s[t[~se_opsi]], VIMA_M))
+        # από τις όψεις μετρά ό,τι φαίνεται: εκεί που ακουμπά η διπλανή στρώση είναι μέσα στο στερεό
+        d = deigmata(s[t[se_opsi]], VIMA_M)
+        krymmeno = np.zeros(len(d), dtype=bool)
+        for j, z in ((i - 1, x.kato), (i + 1, x.ano)):
+            if 0 <= j < len(ola):
+                mesa = shapely.contains_xy(ola[j].buffer(p.kleisimo_m), d[:, 0], d[:, 1])
+                krymmeno |= (np.abs(d[:, 2] - z) < 1e-9) & mesa
+        opseis.append(d[~krymmeno])
+    s, t = np.vstack(simeia_l), np.vstack(trigona_l)
     if len(t) >= len(trigona):
         return _oxi("δεν γίνεται ελαφρύτερο", diafora)
-    s = s[:, [0]] * u + s[:, [1]] * v + s[:, [2]] * a
+    axones = np.stack([u, v, a])
+    s = s @ axones
     if max(np.abs(s.min(0) - q.min(0)).max(), np.abs(s.max(0) - q.max(0)).max()) > p.kouti_m:
         return _oxi("άλλο κουτί", diafora)
-    apoklisi = float(apostasi_apo_trigona(deigmata(s[t], VIMA_M), tri).max())
+    # Όψεις: φαίνονται μετωπικά, άρα αυστηρό όριο στο επίπεδο και χαλαρό στο πάχος. Πλευρές, και αυλάκια που γέμισαν:
+    # φαίνονται μόνο λοξά. Το πάχος μικραίνει ώστε τα δύο όρια των όψεων να γίνουν ίσα. Όλα γράφονται στην κλίμακα του
+    # επιπέδου: 6 χιλ. σημαίνει «στο όριο».
+    topika = np.concatenate([uv, za[..., None]], axis=2)
+    k = p.apoklisi_m / p.vathos_m
+    klimaka = np.array([1.0, 1.0, k])
+    apoklisi = max(
+        _megisti_apostasi(np.vstack(opseis) * klimaka, topika * klimaka),
+        _megisti_apostasi(np.vstack(plevres), topika) * k,
+    )
     if apoklisi > p.apoklisi_m:
         return _oxi("απέχει από το αναλυτικό", diafora, apoklisi)
     return Elafry(s + kentro, t, None, diafora, apoklisi)

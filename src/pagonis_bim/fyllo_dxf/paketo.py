@@ -30,7 +30,7 @@ from .pigi import orato, tairiase
 
 INDEX, LISTA = "sxedia_index.json", "lista.json"
 EIDI = ("leptomereia", "kataskevi")  # όσα είδη βγαίνουν όταν δεν ζητηθεί άλλο
-EKDOSI = 3  # ανεβαίνει όταν αλλάζει ο τρόπος που γράφεται το DXF: ξαναβγαίνουν όσα δεν έχουν ελεγμένο DWG
+EKDOSI = 4  # ανεβαίνει όταν αλλάζει ο τρόπος που γράφεται το DXF: ξαναβγαίνουν όσα δεν έχουν ελεγμένο DWG
 
 YPOGRAFI_DWG = b"AC1032"  # AutoCAD 2018
 
@@ -189,7 +189,7 @@ def _ftiaxe_ena(
         "ekdosi": EKDOSI,
         "dxf": f"{n}.dxf",
         "dxf_sha256": sha((proxeira / f"{n}.dxf").read_bytes()),
-        "simeioseis": sorted([*simeioseis(d), *anafora.simeioseis_krymmenon]),
+        "simeioseis": sorted([*simeioseis(d), *anafora.simeioseis_diataxis]),
         "dwg": None,
     }, ""
 

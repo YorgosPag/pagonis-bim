@@ -19,13 +19,10 @@ from ezdxf.fonts import fonts
 from shapely.geometry import LineString, Polygon, box
 from shapely.geometry.base import BaseGeometry
 
+from .imerologio import PERITHORIO, klimaka_fyllou
+
 Simeio = tuple[float, float]
 Kouti = tuple[float, float, float, float]  # x0, y0, x1, y1
-
-# Λεπτομέρεια δέκα φορές πιο μεγεθυμένη από το φύλλο χάνεται μέσα στο κουτί της: από εκεί και πέρα το φύλλο παίρνει
-# μικρότερη κλίμακα και οι πιο μικρές κλίμακες πάνε δίπλα του.
-MEGISTI_ANISOTITA = 10.0
-PERITHORIO = 2.0  # mm χαρτιού γύρω από ό,τι δείχνει ένα viewport
 
 
 @dataclass(frozen=True)
@@ -49,6 +46,7 @@ class Diataxi:
     leptomereies: tuple[Metatropi, ...]
     parathyra: tuple[tuple[Kouti, Metatropi], ...]  # κουτί στο χαρτί, τι δείχνει
     ektasi: Kouti  # όλο το model space
+    exo: tuple[int, ...] = ()  # λεπτομέρειες που δεν χώρεσαν και πήγαν δεξιά από το φύλλο
 
 
 def platos_keimenou(t: str, h: float, bold: bool, grammata: tuple[str, str], platos: float) -> float:
@@ -120,7 +118,7 @@ def _plakidia(w: float, h: float, kena: list[Kouti]) -> list[Kouti]:
 def diataxi(j: dict[str, Any], grammata: tuple[str, str], platos: float) -> Diataxi:
     w, h = float(j["w"]), float(j["h"])
     klimakes = [float(q["klimaka"]) for q in j["parathyra"]]
-    K = max((k for k in klimakes if k <= MEGISTI_ANISOTITA * min(klimakes)), default=1.0)
+    K = klimaka_fyllou(j)
     fyllo = Metatropi(K, 0.0, h, 0.0, 0.0)
     sximata: dict[int | None, list[BaseGeometry]] = defaultdict(list)
     for q in j["stoixeia"]:
@@ -138,6 +136,7 @@ def diataxi(j: dict[str, Any], grammata: tuple[str, str], platos: float) -> Diat
 
     leptomereies: list[Metatropi] = []
     ektasi = [0.0, 0.0, w * K, h * K]
+    exo: list[int] = []
     x = arxi = w * K + 20 * K
     y, seira = h * K, 0.0
     for i, k in enumerate(klimakes):
@@ -151,8 +150,11 @@ def diataxi(j: dict[str, Any], grammata: tuple[str, str], platos: float) -> Diat
             if x > arxi and x + pl > arxi + w * K:
                 x, y, seira = arxi, y - seira - 20 * K, 0.0
             leptomereies.append(Metatropi(k, a, b, x, y))
+            exo.append(i)
             ektasi = [0.0, min(ektasi[1], y - yp), max(ektasi[2], x + pl), h * K]
             x, seira = x + pl + 20 * K, max(seira, yp)
     parathyra = [(p, fyllo) for p in _plakidia(w, h, list(mesa.values()))]
     parathyra += [(oria[i], leptomereies[i]) for i, k in enumerate(klimakes) if k != K]
-    return Diataxi(K, fyllo, tuple(leptomereies), tuple(parathyra), (ektasi[0], ektasi[1], ektasi[2], ektasi[3]))
+    return Diataxi(
+        K, fyllo, tuple(leptomereies), tuple(parathyra), (ektasi[0], ektasi[1], ektasi[2], ektasi[3]), tuple(exo)
+    )

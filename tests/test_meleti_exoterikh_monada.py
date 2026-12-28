@@ -259,3 +259,11 @@ def test_klimaka() -> None:
     di = replace(DI, **{n: getattr(DI, n) * k for n in DI.__dataclass_fields__ if n != "tol"}, tol=k * k)
     t = _thesi(mikro, [v * k for v in BALC], ac=[tuple(v * k for v in AC)], di=di)
     assert t.monada == pytest.approx(tuple(v * k for v in _thesi(d).monada), abs=1e-6)
+
+
+@pytest.mark.parametrize("akmi,xwra", [(0.2, True), (3.0, False)])
+def test_lepti_akmi_sthithaiou_den_kovei_ton_aera(akmi: float, xwra: bool) -> None:
+    """Στηθαίο που μπαίνει 2 χιλ. στον αέρα δίπλα στη μονάδα δεν τη διώχνει· 3 εκ. τη διώχνουν."""
+    s = (600 - DI.mhkos - 2 * DI.plai + akmi) / 2
+    d = _spiti(parapets=[[0, -150, 600, -145], [0, -40, s, -20], [600 - s, -40, 600, -20]])
+    assert (ex.vres_thesi(d, BALC, [AC], replace(DI, vima=1.0))[0] is not None) is xwra

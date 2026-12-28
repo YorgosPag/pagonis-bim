@@ -24,13 +24,13 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
-from shapely.geometry import LineString, Point, Polygon
+from shapely.geometry import LineString, Polygon
 from shapely.geometry.base import BaseGeometry
 from shapely.ops import nearest_points
 
 from . import kanones as kn
 from .elegxoi import PROSOXI, Evrima
-from .symvola import Simeio
+from .symvola import Simeio, akmi_ston_toixo
 from .xwroi import Xwroi
 
 TOXO_VIMATA = 16
@@ -54,6 +54,7 @@ class Epiplo:
     g: Polygon
     y0: float
     y1: float
+    vlepei: str = ""
 
 
 @dataclass
@@ -81,20 +82,12 @@ def _rp(p: Simeio) -> list[float]:
     return [_r(p[0]), _r(p[1])]
 
 
-def _plati(q: Polygon, g: Polygon) -> tuple[Simeio, Simeio]:
+def _plati(q: Polygon, g: Polygon, vlepei: str = "") -> tuple[Simeio, Simeio]:
     """Η πλευρά του ``g`` που ακουμπά τον τοίχο του ``q``: (κατά μήκος, προς το μέτωπο).
 
-    Όπως το ``symvola.Ilektrologos._plati``, αλλά η ισοπαλία (έπιπλο σε γωνία, όπου και η πλαϊνή ακμή ακουμπά
-    τον τοίχο σε ένα σημείο) λύνεται με την απόσταση του μέσου της ακμής.
+    Η ίδια πλευρά με το ``symvola`` (``akmi_ston_toixo``).
     """
-    c = list(g.exterior.coords)[:-1]
-    akmes = [(c[i], c[(i + 1) % len(c)]) for i in range(len(c))]
-
-    def kleidi(ab: tuple[Any, Any]) -> tuple[float, float]:
-        mesi = ((ab[0][0] + ab[1][0]) / 2, (ab[0][1] + ab[1][1]) / 2)
-        return (round(q.exterior.distance(LineString(ab)), 6), q.exterior.distance(Point(mesi)))
-
-    a, b = min(akmes, key=kleidi)
+    a, b = akmi_ston_toixo(q, g, vlepei)
     mhkos = math.dist(a, b) or 1.0
     u = ((b[0] - a[0]) / mhkos, (b[1] - a[1]) / mhkos)
     n = (-u[1], u[0])
@@ -129,6 +122,7 @@ class Metopa:
                 g,
                 float(e.get("y0", 0) or 0),
                 float(e.get("y1", 0) or 0),
+                str(e.get("vlepei") or ""),
             )
             for e in d.get("epipla", [])
             if len(e.get("p") or []) >= 3 and (g := Polygon([tuple(p) for p in e["p"]]).buffer(0)) is not None
@@ -169,7 +163,7 @@ class Metopa:
         q = self.rooms.get(e.xwros)
         if q is None:
             return None
-        u, n = _plati(q, e.g)
+        u, n = _plati(q, e.g, e.vlepei)
         c = list(e.g.exterior.coords)[:-1]
         mesi = e.g.centroid
         s = [(p[0] - mesi.x) * u[0] + (p[1] - mesi.y) * u[1] for p in c]

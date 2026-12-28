@@ -414,18 +414,32 @@ def _kagkela_vivliothiki(a: argparse.Namespace) -> int:
     return 0
 
 
-def _fora_sterea(montelo: Path, anafora: str | None) -> int:
-    apotelesma = fora_elegxos_stereon(montelo)
-    if anafora:
-        Path(anafora).write_bytes(apotelesma.periexomeno)
-    for st in apotelesma.anafora["stoixeia"]:
-        koufoma = f" κούφωμα {st['koufoma']}" if "koufoma" in st else ""
-        print(f"{st['eidos']} {st['global_id']} {st['klasi']} {st['onoma']} {st['m2']} m2{koufoma}")
-    s = apotelesma.anafora["synopsi"]
+def _fora_sterea(a: argparse.Namespace) -> int:
+    montelo = Path(a.montelo)
+    eksaireseis, prin = (Path(x) if x else None for x in (a.eksaireseis, a.eksaireseis_prin))
+    apotelesma = fora_elegxos_stereon(montelo, eksaireseis, prin)
+    d = apotelesma.anafora
+    if a.anafora:
+        Path(a.anafora).write_bytes(apotelesma.periexomeno)
+    for st in d["stoixeia"]:
+        if st["aitia_eksairesis"] is None:
+            koufoma = f" κούφωμα {st['koufoma']}" if "koufoma" in st else ""
+            print(f"{st['eidos']} {st['global_id']} {st['klasi']} {st['onoma']} {st['m2']} m2{koufoma}")
+    for st in d["nees_eksaireseis"]:
+        print(f"νέα εξαίρεση {st['global_id']} {st['eidos']}: δεν υπήρχε στην προηγούμενη λίστα")
+    for st in d["eksaireseis_pou_lythikan"]:
+        print(f"εξαίρεση για διαγραφή {st['global_id']} {st['eidos']}: δεν βρέθηκε πια")
+    s = d["synopsi"]
     print(
         f"{montelo.name}: στερεά {s['sterea']} · ανοιχτά {s['anoixto']} · αναποδογυρισμένα {s['anapodo']} · "
-        f"πάνω σε κούφωμα {s['skepazei']}"
+        f"πάνω σε κούφωμα {s['skepazei']} · ΔΕΝ ΕΛΕΓΧΘΗΚΑΝ {s['den_elegxthikan']}"
     )
+    print(
+        f"δηλωμένες εξαιρέσεις {s['eksaireseis']} (λύθηκαν {s['eksaireseis_pou_lythikan']}, "
+        f"νέες {s['nees_eksaireseis']}) · ευρήματα εκτός λίστας {s['ektos_listas']}"
+    )
+    if eksaireseis and not prin:
+        print("χωρίς --eksaireseis-prin δεν ελέγχθηκε αν η λίστα μεγάλωσε")
     return 1 if apotelesma.lathos else 0
 
 
@@ -436,7 +450,9 @@ def _fora(a: argparse.Namespace) -> int:
         if a.sterea:
             if montelo.suffix.lower() == ".glb" or diorthosi is not None:
                 raise ValueError("ο έλεγχος στερεών (--sterea) διαβάζει μόνο IFC και δεν διορθώνει")
-            return _fora_sterea(montelo, a.anafora)
+            return _fora_sterea(a)
+        if a.eksaireseis or a.eksaireseis_prin:
+            raise ValueError("οι εξαιρέσεις ισχύουν μόνο με το --sterea")
         if montelo.suffix.lower() == ".glb":
             if diorthosi is not None:
                 raise ValueError("το GLB μόνο ελέγχεται· η διόρθωση γίνεται στο IFC και το GLB ξαναβγαίνει")
@@ -799,6 +815,8 @@ def kataskevi_parser() -> argparse.ArgumentParser:
     fr.add_argument(
         "--sterea", action="store_true", help="πύλη έκδοσης: στερεά κλειστά, όχι ανάποδα, όχι πάνω σε κούφωμα (IFC)"
     )
+    fr.add_argument("--eksaireseis", help="με --sterea: δηλωμένες εξαιρέσεις του έργου (JSON: global_id, eidos, aitia)")
+    fr.add_argument("--eksaireseis-prin", help="η λίστα της προηγούμενης έκδοσης: κάθε νέα εξαίρεση σταματά")
     fr.set_defaults(synartisi=_fora)
     yd = sub.add_parser(
         "ydrorroes", help="υδρορροές: γωνίες, μούφες, θύρες, διέλευση πλάκας, κλίση σε νέο IFC (ΔΙΚ-01)"

@@ -75,8 +75,8 @@ def _ontotita(d: Any, s: Stoixeio, blocks: set[str], ev: dict[str, list[str]]) -
         onoma = s.gid
     blocks.add(onoma.casefold())
     b = d.blocks.new(onoma, base_point=thesi)
-    for r, p in kykloi:
-        _polygrammi(b, r, p, g)
+    for i, (r, p) in enumerate(kykloi, 1):  # ταυτότητα και στα κομμάτια: το EXPLODE αφήνει μόνο αυτά
+        grapse_xdata(_polygrammi(b, r, p, g), {"GlobalId": s.gid, "Part": f"{i}/{len(kykloi)}"}, {})
     return m.add_blockref(onoma, thesi, dxfattribs=g), thesi
 
 

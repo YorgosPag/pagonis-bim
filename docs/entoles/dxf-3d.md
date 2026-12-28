@@ -29,6 +29,7 @@ Layer: το `IfcPresentationLayerAssignment`, αλλιώς η κλάση του 
   `Height`, `Thickness`, `SillHeight` (πόρτες, παράθυρα, ανοίγματα: από τη στάθμη του ορόφου), `OriginalPosition`,
   `OriginalLayer`, `OriginalHandle` κ.ά. Μήκη σε μέτρα. Σε πόρτα και παράθυρο το `Height` είναι της κάσας όπως
   σχεδιάστηκε, το `OverallHeight` το ονομαστικό του IFC, που μπορεί να μετρά και κουτί ρολού. `ThicknessSource`: `IFC` ή `σχήμα` όταν μετρήθηκε από το σχήμα.
+- Τα κομμάτια ενός block έχουν μόνο `GlobalId` και `Part` (π.χ. `2/3`), για να αναγνωρίζονται αν το block σπάσει.
 - `PAGONIS_PSET`: τα Pset που ταιριάζουν στο `--psets` (προεπιλογή `Pset_*Common`, `*` για όλα), με τα ονόματά τους.
 - Στην κεφαλίδα (DWGPROPS): όνομα και sha256 του IFC, σχήμα, μονάδες.
 

@@ -163,6 +163,8 @@ def test_stoiva_kai_keklimeno(tmp_path: Path) -> None:
     p = list(d.blocks["Τ-02"])
     ogkos = sum(Polygon(x.get_points("xy")).area * x.dxf.thickness for x in p)
     assert ogkos == pytest.approx(0.2 * (5 * 2.8 + 5 * 2.6), rel=1e-3)
+    assert [stoixeia(x)["Part"] for x in p] == [f"{i}/{len(p)}" for i in range(1, len(p) + 1)]
+    assert {stoixeia(x)["GlobalId"] for x in p} == {stoixeia(b)["GlobalId"]}
     assert min(x.dxf.elevation for x in p) == pytest.approx(3.0)
     m = _me_onoma(o, "ΣΤ-01")
     assert m.dxftype() == "MESH" and max(v[2] for v in m.vertices) == pytest.approx(7.2)

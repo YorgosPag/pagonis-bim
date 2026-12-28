@@ -10,7 +10,7 @@ from typing import Any
 import ifcopenshell
 
 from ..dxf3d import exagage
-from ..dxf3d.montelo import PSETS
+from ..dxf3d.montelo import PSETS, XORIS_LAYER
 from .katopseis_dxf import _mesa_se_git
 
 ONOMA = "dxf-3d"
@@ -42,6 +42,8 @@ def trexe(a: argparse.Namespace) -> int:
         return 2
     print(f"{an['ontotites']} στοιχεία → {fakelos / an['dxf']['arxeio']}")
     print("  " + " · ".join(f"{k} {v}" for k, v in an["morfes"].items()))
+    if n := an["layers"]["pigi"].get(XORIS_LAYER, 0):
+        print(f"  ⚠ χωρίς layer στο IFC, πήραν το όνομα της κλάσης τους: {n}")
     for k, v in an["evrimata"].items():
         print(f"  ⚠ {k}: {len(v)}")
     return 0

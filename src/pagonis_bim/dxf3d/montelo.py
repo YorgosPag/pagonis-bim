@@ -25,6 +25,7 @@ from . import sxima
 ANOIGMA = "IfcOpeningElement"
 KOUFOMATA = ("IfcDoor", "IfcWindow")
 SKELETOS = ("IfcMember", "IfcPlate")  # κάσα, φύλλα και τζάμια ενός κουφώματος, χωρίς ρολό και εξαρτήματα
+XORIS_LAYER = "κλάση IFC"
 XORIS = ("IfcVirtualElement",)
 ME_PAXOS = (
     *("IfcWall", "IfcSlab", "IfcRoof", "IfcCovering", "IfcPlate", "IfcBeam", "IfcColumn", "IfcMember"),
@@ -247,7 +248,7 @@ def diavase(arxeio: Path, nimata: int | None = None, psets_dxf: Sequence[str] = 
                 klasi=e.is_a(),
                 onoma=e.Name,
                 layer=onomata[0] if onomata else e.is_a(),
-                layer_pigi="IfcPresentationLayerAssignment" if onomata else "κλάση IFC",
+                layer_pigi="IfcPresentationLayerAssignment" if onomata else XORIS_LAYER,
                 orofos=idio["Storey"],
                 podia=podia,
                 idio=idio,

@@ -202,6 +202,10 @@ def test_entoli(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     assert main(ent) == 2 and "--force" in capsys.readouterr().err
     assert main([*ent, "--force"]) == 0
     assert main(["dxf-3d", str(ifc), str(tmp_path / "public")]) == 2
+    assert "χωρίς layer" not in capsys.readouterr().out
+    a = _ktirio_a(tmp_path / "ALLO.ifc")
+    assert main(["dxf-3d", str(a), str(x), "--nimata", "1"]) == 0
+    assert "πήραν το όνομα της κλάσης τους: 6" in capsys.readouterr().out
 
 
 def test_xdata_oria() -> None:

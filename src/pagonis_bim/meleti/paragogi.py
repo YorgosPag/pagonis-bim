@@ -439,8 +439,14 @@ def diavase(f: Any, par: Mapping[str, Any], *, nimata: int | None = None) -> Mon
             )
             for e, ms in skales
         ],
-        dapeda=[(t.zmax, apotyposa(t.plegma)) for t in st(dapeda)],
+        dapeda=[x for t in st(dapeda) for x in _stathmes_dapedou(t, par)],
     )
+
+
+def _stathmes_dapedou(t: Stoixeio, par: Mapping[str, Any]) -> list[tuple[float, Any]]:
+    """Κάθε πάνω στάθμη του δαπέδου με τη δική της κάτοψη: ένα στοιχείο στρώνει και δωμάτιο και πιο ψηλό έρκερ."""
+    vima, emvado = float(par["dapedo_vima_stathmis_m"]), float(par["elaxisto_kommati_m2"])
+    return [(p.z, p.q) for p in sk.patimata([t.plegma], vima, emvado)] or [(t.zmax, apotyposa(t.plegma))]
 
 
 def dapedo_domatiou(m: Montelo, d: Xoros, z: float, par: Mapping[str, Any]) -> float | None:

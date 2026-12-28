@@ -28,7 +28,7 @@ limnasmata <μοντέλο.ifc> <φάκελος εξόδου> [--elaxisti-klisi 
 epipla   <κάτοψη.dxf> <μοντέλο.ifc> <φάκελος εξόδου> [--orofos ΟΝΟΜΑ] [--monada-dxf mm|cm|m]          (ΕΠΙΠ-01)
 tomi     <μοντέλο.ifc> (<ορισμός.json> | --axonas x|y --thesi μ --fora +|- --vathos μ) <φάκελος εξόδου>  (ΤΟΜ-02.1)
 katalogos-kopis <μοντέλο.ifc> <φάκελος εξόδου> [--anatheorisi P04]                   (ΚΑΤ-01 σημ. 3)
-fora     <μοντέλο.ifc|.glb> [--diorthosi <νέο.ifc>] [--anafora <αναφορά.json>]           (ΦΟΡΑ-01)
+fora     <μοντέλο.ifc|.glb> [--diorthosi <νέο.ifc> | --sterea] [--anafora <αναφορά.json>]  (ΦΟΡΑ-01)
 tomi     <μοντέλο.ifc> (<ορισμός.json> | --axonas x|y --thesi μ --fora +|- --vathos μ) <φάκελος εξόδου>
          [--anatheorisi P01]                                                       (ΤΟΜ-02.1 / 02.2)
 glb-klasi <φάκελος GLB> <μοντέλο.ifc> <φάκελος εξόδου> [--synoda <α.ifc> <β.ifc> …]     (ΚΛΑΣΗ-01, #581)
@@ -54,6 +54,7 @@ from .entoles import prosthese as prosthese_entoles_mitroou
 from .epipla import epipla as epipla_ektelesi
 from .fora import elegxos as fora_elegxos
 from .fora import elegxos_glb as fora_elegxos_glb
+from .fora import elegxos_stereon as fora_elegxos_stereon
 from .fotismos import EMPODIA as FOTISMOS_EMPODIA
 from .fotismos import exagogi as fotismos_exagogi
 from .fotismos import grapse as fotismos_grapse
@@ -413,10 +414,29 @@ def _kagkela_vivliothiki(a: argparse.Namespace) -> int:
     return 0
 
 
+def _fora_sterea(montelo: Path, anafora: str | None) -> int:
+    apotelesma = fora_elegxos_stereon(montelo)
+    if anafora:
+        Path(anafora).write_bytes(apotelesma.periexomeno)
+    for st in apotelesma.anafora["stoixeia"]:
+        koufoma = f" κούφωμα {st['koufoma']}" if "koufoma" in st else ""
+        print(f"{st['eidos']} {st['global_id']} {st['klasi']} {st['onoma']} {st['m2']} m2{koufoma}")
+    s = apotelesma.anafora["synopsi"]
+    print(
+        f"{montelo.name}: στερεά {s['sterea']} · ανοιχτά {s['anoixto']} · αναποδογυρισμένα {s['anapodo']} · "
+        f"πάνω σε κούφωμα {s['skepazei']}"
+    )
+    return 1 if apotelesma.lathos else 0
+
+
 def _fora(a: argparse.Namespace) -> int:
     montelo = Path(a.montelo)
     diorthosi = Path(a.diorthosi) if a.diorthosi else None
     try:
+        if a.sterea:
+            if montelo.suffix.lower() == ".glb" or diorthosi is not None:
+                raise ValueError("ο έλεγχος στερεών (--sterea) διαβάζει μόνο IFC και δεν διορθώνει")
+            return _fora_sterea(montelo, a.anafora)
         if montelo.suffix.lower() == ".glb":
             if diorthosi is not None:
                 raise ValueError("το GLB μόνο ελέγχεται· η διόρθωση γίνεται στο IFC και το GLB ξαναβγαίνει")
@@ -776,6 +796,9 @@ def kataskevi_parser() -> argparse.ArgumentParser:
     fr.add_argument("montelo", help="το μοντέλο (.ifc ή .glb, μόνο ανάγνωση)")
     fr.add_argument("--diorthosi", help="νέο IFC με διορθωμένη φορά (+ αναφορά <όνομα>.fora.json δίπλα)")
     fr.add_argument("--anafora", help="αναφορά JSON (προεπιλογή: δίπλα στο νέο IFC· στον έλεγχο, καμία)")
+    fr.add_argument(
+        "--sterea", action="store_true", help="πύλη έκδοσης: στερεά κλειστά, όχι ανάποδα, όχι πάνω σε κούφωμα (IFC)"
+    )
     fr.set_defaults(synartisi=_fora)
     yd = sub.add_parser(
         "ydrorroes", help="υδρορροές: γωνίες, μούφες, θύρες, διέλευση πλάκας, κλίση σε νέο IFC (ΔΙΚ-01)"

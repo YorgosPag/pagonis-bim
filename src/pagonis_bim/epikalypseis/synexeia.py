@@ -7,7 +7,7 @@
 from __future__ import annotations
 
 import dataclasses
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping, Sequence, Set
 from dataclasses import dataclass, field
 from typing import Any, Protocol
 
@@ -37,9 +37,11 @@ EKTOS_KATO = "μόνωση μόνο από πάνω"
 class OriaSynexeias:
     anoxi_m: float = field(default=0.012, metadata={"pigi": "χωρίς πηγή: τόσο απέχουν δύο όψεις του ίδιου επιπέδου"})
     gonia_moires: float = field(default=0.05, metadata={"pigi": "χωρίς πηγή: απόκλιση όψεων ίδιας διεύθυνσης"})
-    min_platos_m: float = field(default=0.10, metadata={"pigi": "χωρίς πηγή: στενότερο κομμάτι δεν μετρά"})
+    min_platos_m: float = field(default=0.10, metadata={"pigi": "χωρίς πηγή: στενότερη κατακόρυφη λωρίδα δεν μετρά"})
     min_emvado_m2: float = field(default=0.02, metadata={"pigi": "χωρίς πηγή: μικρότερο κομμάτι δεν μετρά"})
-    kalypsi: float = field(default=0.95, metadata={"pigi": "χωρίς πηγή: μέρος του πλάτους που έχει μόνωση δίπλα"})
+    kalypsi: float = field(
+        default=0.95, metadata={"pigi": "χωρίς πηγή: από τόσο μέρος του πλάτους η όψη μετρά ολόκληρη"}
+    )
     lorida_m: float = field(default=0.03, metadata={"pigi": "χωρίς πηγή: στενότερες λωρίδες αγνοούνται"})
     megisto_keno_m: float = field(default=0.40, metadata={"pigi": "χωρίς πηγή: ως πόσο απέχει το «αμέσως»"})
     kommati_m: float = field(default=0.10, metadata={"pigi": "χωρίς πηγή: πάχος του κομματιού που λείπει"})
@@ -69,6 +71,7 @@ class Rythmisi:
     armoi: tuple[Armos, ...] = ()
     idiotita_logou: tuple[str, str] | None = None  # (Pset, ιδιότητα) με τον λόγο κάθε μόνωσης (§107.4)
     logoi: tuple[str, ...] = ("θερμική", "συνέχεια όψης")
+    logos_synexeias: str = "συνέχεια όψης"  # αυτός ο λόγος θέλει τη μόνωση να βλέπει έξω
     oria: OriaSynexeias = field(default_factory=OriaSynexeias)
 
 
@@ -105,6 +108,12 @@ def diavase_rythmisi(d: Any) -> Rythmisi:
             if not isinstance(d["logoi"], list) or not d["logoi"]:
                 raise ValueError("logoi = λίστα με τους επιτρεπτούς λόγους")
             k["logoi"] = tuple(str(x) for x in d["logoi"])
+        if "logos_synexeias" in d:
+            k["logos_synexeias"] = str(d["logos_synexeias"])
+        if "idiotita_logou" in k and k.get("logos_synexeias", Rythmisi.logos_synexeias) not in k.get(
+            "logoi", Rythmisi.logoi
+        ):
+            raise ValueError("το logos_synexeias είναι ένας από τους logoi")
         oria = OriaSynexeias(**d.get("oria", {}))
         if any(not isinstance(x, (int, float)) or isinstance(x, bool) or x <= 0 for x in dataclasses.astuple(oria)):
             raise ValueError("κάθε όριο είναι θετικός αριθμός")
@@ -205,27 +214,51 @@ def _xoris_lorides(g: Any, o: OriaSynexeias) -> list[Any]:
     return [p for p in _meri(g) if p.bounds[2] - p.bounds[0] >= o.min_platos_m and p.area >= o.min_emvado_m2]
 
 
+def _diastimata(g: Any, elaxisto: float) -> list[tuple[float, float]]:
+    """Πού απλώνονται κατά μήκος τα κομμάτια του `g`, ενωμένα. Στενότερα από το `elaxisto` δεν μετρούν."""
+    r: list[tuple[float, float]] = []
+    for u0, u1 in sorted((q.bounds[0], q.bounds[2]) for q in _meri(g) if q.bounds[3] - q.bounds[1] > 5e-3):
+        if r and u0 <= r[-1][1] + 2e-3:
+            r[-1] = (r[-1][0], max(r[-1][1], u1))
+        else:
+            r.append((u0, u1))
+    return [x for x in r if x[1] - x[0] >= elaxisto]
+
+
 def _leipoun(gymna: list[tuple[int, Any]], monosi: Any, o: OriaSynexeias) -> list[tuple[int, Any, str]]:
-    """Όσα γυμνά κομμάτια έχουν μόνωση αμέσως από κάτω ή από πάνω. Το ένα δίνει συνέχεια στο επόμενο."""
+    """Όσα γυμνά κομμάτια έχουν μόνωση αμέσως από κάτω ή από πάνω. Το ένα δίνει συνέχεια στο επόμενο.
+
+    Κάθε κατακόρυφη λωρίδα κρίνεται μόνη της: αν η μόνωση πιάνει μέρος του πλάτους, λείπει μόνο εκείνο το μέρος."""
     r: list[tuple[int, Any, str]] = []
     bimata = np.unique([*np.arange(0.01, o.megisto_keno_m, min(o.min_platos_m, 0.05)), o.megisto_keno_m])
+    oura = list(gymna)
     allagi = True
     while allagi:
         allagi = False
-        for g in list(gymna):
-            i, p = g
-            x0, _, x1, _ = p.bounds
+        menoun: list[tuple[int, Any]] = []
+        for i, p in oura:
+            ypoloipa = [p]
             for sg, apo in ((-1, "κάτω"), (1, "πάνω")):
-                zoni = shapely.union_all([translate(p, 0, sg * h) for h in bimata]).difference(p)
-                # μια γραμμή λίγων χιλιοστών από κομμάτι που πέφτει πάνω στο ίδιο σημείο δεν είναι μόνωση δίπλα
-                dipla = [q for q in _meri(monosi.intersection(zoni)) if q.bounds[3] - q.bounds[1] > 5e-3]
-                platos = shapely.union_all([box(q.bounds[0], 0, q.bounds[2], 1) for q in dipla]).area
-                if platos >= o.kalypsi * (x1 - x0):
-                    r.append((i, p, apo))
-                    monosi = monosi.union(p.buffer(1e-3))
-                    gymna.remove(g)
+                epomena = []
+                for y in ypoloipa:
+                    x0, z0, x1, z1 = y.bounds
+                    zoni = shapely.union_all([translate(y, 0, sg * h) for h in bimata]).difference(y)
+                    # μια γραμμή λίγων χιλιοστών από κομμάτι που πέφτει πάνω στο ίδιο σημείο δεν είναι μόνωση δίπλα
+                    d = _diastimata(monosi.intersection(zoni), o.min_platos_m)
+                    if sum(u1 - u0 for u0, u1 in d) >= o.kalypsi * (x1 - x0):
+                        d = [(x0, x1)]
+                    if not d:
+                        epomena.append(y)
+                        continue
+                    lorides = shapely.union_all([box(u0, z0 - 1, u1, z1 + 1) for u0, u1 in d])
+                    for q in _xoris_lorides(y.intersection(lorides), o):
+                        r.append((i, q, apo))
+                        monosi = monosi.union(q.buffer(1e-3))
+                    epomena += _xoris_lorides(y.difference(lorides), o)
                     allagi = True
-                    break
+                ypoloipa = epomena
+            menoun += [(i, y) for y in ypoloipa]
+        oura = menoun
     return r
 
 
@@ -369,3 +402,40 @@ def vres(st: Mapping[str, _Soma], layers: Any, r: Rythmisi, xoroi: Sequence[Xoro
                     )
                 )
     return apotelesma
+
+
+def vlepei_mesa(gid: str, st: Mapping[str, _Soma], agnooun: Set[str], xoroi: Sequence[Xoros]) -> tuple[float, float]:
+    """(m² που βλέπουν σε εσωτερικό χώρο, m² που βλέπουν έξω) από τις κύριες όψεις ενός κομματιού μόνωσης.
+
+    Κύρια είναι η όψη με τουλάχιστον το μισό εμβαδόν της μεγαλύτερης. Όπου ακουμπά άλλο στοιχείο δεν βλέπει πουθενά."""
+    s = st[gid]
+    tr = s.v[s.t]
+    n = np.cross(tr[:, 1] - tr[:, 0], tr[:, 2] - tr[:, 0])
+    e = np.linalg.norm(n, axis=1) / 2
+    tr, n, e = tr[e > 1e-7], n[e > 1e-7], e[e > 1e-7]
+    n = n / np.linalg.norm(n, axis=1)[:, None]
+    ana: dict[tuple[float, ...], float] = {}
+    pou = [tuple(float(x) + 0.0 for x in k) for k in n.round(1)]
+    for k, m in zip(pou, e, strict=True):
+        ana[k] = ana.get(k, 0.0) + float(m)
+    kato, ano = s.v.min(axis=0) - VATHOS_XOROY_M, s.v.max(axis=0) + VATHOS_XOROY_M
+    konta = [
+        Xoros(False, x.v, x.t)
+        for g, x in st.items()
+        if g != gid and g not in agnooun and (x.v.min(axis=0) < ano).all() and (x.v.max(axis=0) > kato).all()
+    ]
+    bary = [(a / 5, b / 5) for a in range(1, 5) for b in range(1, 5 - a)]
+    mesa = ekso = 0.0
+    for t, d, m, k in zip(tr, n, e, pou, strict=True):
+        if ana[k] < 0.5 * max(ana.values()):
+            continue
+        for a, b in bary:
+            q = t[0] * (1 - a - b) + t[1] * a + t[2] * b + VATHOS_XOROY_M * d
+            v = {x.ekso for x in xoroi if x.periexei(q)}
+            if not v or any(x.periexei(q) for x in konta):
+                continue
+            if True in v:
+                ekso += float(m) / len(bary)
+            else:
+                mesa += float(m) / len(bary)
+    return mesa, ekso

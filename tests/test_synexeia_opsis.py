@@ -110,11 +110,47 @@ def test_synexizei_mesa_apo_plaka_kai_se_epomeno_orofo(tmp_path: Path) -> None:
 
 
 def test_allo_epipedo_i_platos_den_metra(tmp_path: Path) -> None:
-    # η πάνω κολόνα 5 εκ. πιο μέσα, και μία τρεις φορές φαρδύτερη: δεν είναι η ίδια όψη
+    # η πάνω κολόνα 5 εκ. πιο μέσα δεν είναι η ίδια όψη, και μόνωση στενότερη από το ελάχιστο δεν συνεχίζει
     mesa = [("IfcColumn", "MESA", (0.0, 0.05, 3.0, 0.4, 0.4, 6.0))]
     assert _trexe(tmp_path, _montelo(tmp_path / "a.ifc", mesa, xoris="KOLONA_2")).perna
-    fardia = [("IfcColumn", "FARDIA", (0.0, 0.0, 3.0, 1.2, 0.4, 6.0))]
-    assert _trexe(tmp_path, _montelo(tmp_path / "b.ifc", fardia, xoris="KOLONA_2")).perna
+    ifc = _montelo(tmp_path / "b.ifc")
+    assert _trexe(tmp_path, ifc, oria={"min_platos_m": 0.5}).perna
+    assert not _trexe(tmp_path, ifc, oria={"min_platos_m": 0.3}).perna
+
+
+@pytest.mark.parametrize("moires", [0.0, 33.0])
+def test_kathe_lorida_krinetai_moni_tis(tmp_path: Path, moires: float) -> None:
+    # μόνωση στο 60 % του πλάτους: λείπει μόνο πάνω από αυτήν, 24 από τα 40 εκ.
+    en = [("IfcCovering", "MONOSI_60", (0, -0.1, 0, 0.24, 0, 3))]
+    r = _trexe(tmp_path, _montelo(tmp_path / "a.ifc", en, xoris="MONOSI_1", moires=moires))
+    assert _asynexeies(r) == [("KOLONA_2", 270 + int(moires), pytest.approx(0.24 * 3, rel=0.02))]
+    assert r.dedomena["evrimata"][0]["kommatia"][0]["platos_m"] == pytest.approx(0.24, abs=0.005)
+    # το υπόλοιπο 40 % έχει μόνωση από πάνω: δύο κομμάτια, το καθένα από τη δική του μεριά
+    dyo = [*en, ("IfcCovering", "MONOSI_PANO", (0.24, -0.1, 6, 0.4, 0, 9)), ("IfcColumn", "K3", (0, 0, 6, 0.4, 0.4, 9))]
+    r = _trexe(tmp_path, _montelo(tmp_path / "b.ifc", dyo, xoris="MONOSI_1", moires=moires))
+    k2 = next(e for e in r.dedomena["evrimata"] if e["a"]["onoma"] == "KOLONA_2")
+    assert [(k["apo"], k["platos_m"]) for k in k2["kommatia"]] == [("κάτω", pytest.approx(0.24, abs=0.005))]
+    pano = [(e["stoixeio"]["onoma"], e["platos_m"]) for e in r.dedomena["synexeia_opsis"]["ektos"]]
+    assert ("KOLONA_2", pytest.approx(0.16, abs=0.005)) in pano
+
+
+def test_monosi_synexeias_pou_vlepei_mesa(tmp_path: Path) -> None:
+    synexeia = [("IfcCovering", "MONOSI_2", (0.0, -0.1, 3.0, 0.4, 0.0, 6.0))]
+    mprosta = (-2, -5, 0, 2, -0.1, 6)
+    for typos, logos, perna in (
+        ("INTERNAL", "συνέχεια όψης", False),
+        ("INTERNAL", "θερμική", True),  # θερμική μόνωση από μέσα είναι θεμιτή
+        ("EXTERNAL", "συνέχεια όψης", True),
+        ("NOTDEFINED", "συνέχεια όψης", True),
+    ):
+        ifc = _xoros(_montelo(tmp_path / "a.ifc", synexeia, logos=logos), "X", typos, mprosta)
+        r = _trexe(tmp_path, ifc, idiotita_logou="Monosi.Logos")
+        lathi = sorted(e["a"]["onoma"] for e in r.dedomena["evrimata"] if e["eidos"] == "monosi_mesa")
+        assert (r.perna, lathi) == (perna, [] if perna else ["MONOSI_1", "MONOSI_2"])
+    # ο χώρος του διαμερίσματος συχνά περιέχει και τον τοίχο: η πίσω όψη, πάνω στον φέροντα, δεν βλέπει μέσα
+    ifc = _montelo(tmp_path / "b.ifc", synexeia, logos="συνέχεια όψης")
+    _xoros(ifc, "DIAMERISMA", "INTERNAL", (-2, -0.02, 0, 2, 5, 6))
+    assert _trexe(tmp_path, ifc, idiotita_logou="Monosi.Logos").perna
 
 
 def test_oti_den_mpainei_grafetai_me_ton_logo_tou(tmp_path: Path) -> None:
@@ -261,6 +297,7 @@ def test_rythmisi_den_xanetai_siopila(tmp_path: Path) -> None:
         {"armoi": [{"onoma": "a", "kouti": [0, 0, 0, 0, 1, 1], "pigi": "x"}]},
         {"idiotita_logou": "Logos"},
         {"logoi": []},
+        {"idiotita_logou": "A.B", "logos_synexeias": "άλλος"},
     ],
 )
 def test_lathos_rythmisi(tmp_path: Path, alla: dict[str, Any]) -> None:

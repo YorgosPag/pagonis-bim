@@ -440,6 +440,51 @@ def test_tomi_me_dyo_idia_somata_kai_kouti() -> None:
     assert tomi(p, 5.0).is_empty
 
 
+def _xoris_opsi(e: Any, z: float) -> None:
+    """Βγάζει από το πλέγμα την οριζόντια όψη που είναι σε αυτό το ύψος."""
+    fs = e.Representation.Representations[0].Items[0]
+    k = np.array(fs.Coordinates.CoordList)
+    fs.CoordIndex = [t for t in fs.CoordIndex if np.abs(k[np.array(t) - 1][:, 2] - z).max() > 1e-6]
+    fs.Closed = False
+
+
+def test_anoixto_plegma_den_dinei_arithmo(tmp_path: Path) -> None:
+    m = Mont([("01", 0.0)])
+    # δύο κουτιά χωρίς τις όψεις που κοιτάζονται: η κατακόρυφη ακτίνα τα βλέπει σαν ένα γεμάτο
+    a = m.stoixeio("IfcWindow", "FYLLO", "01", [(0, 0, 0, 1, 1, 1), (0, 0, 2, 1, 1, 3), (5, 0, 0, 6, 1, 1)])
+    _xoris_opsi(a, 2.0)
+    fs = a.Representation.Representations[0].Items[0]
+    k = np.array(fs.Coordinates.CoordList)
+    fs.CoordIndex = [
+        t for t in fs.CoordIndex if np.abs(k[np.array(t) - 1][:, 2] - 1).max() > 1e-6 or k[t[0] - 1][0] >= 5
+    ]
+    m.stoixeio("IfcPlate", "TZAMI", "01", [(0.2, 0.2, 1.2, 0.8, 0.8, 1.8)])  # στο κενό ανάμεσα
+    m.stoixeio("IfcPlate", "ALLOU", "01", [(5.5, 0.2, 0.2, 7, 0.8, 0.8)])  # πάνω στο κουτί που κλείνει
+    ifc = m.grapse(tmp_path / "a.ifc")
+    kanones = _kanones(tmp_path / "k.json", 5.0, a={"klasi": "IfcWindow"}, b={"onoma": "TZAMI"})
+    for k_ in (None, kanones):  # ούτε κανόνας του έργου το δέχεται
+        r = pyli(ifc, "episimi", k_, nimata=1).dedomena
+        ana = {x["b"]["onoma"] if x["a"]["onoma"] == "FYLLO" else x["a"]["onoma"]: x for x in r["evrimata"] if x["b"]}
+        assert (ana["TZAMI"]["kathestos"], ana["TZAMI"]["eidos"]) == ("lathos", "anelegkto")
+        assert ana["TZAMI"]["logos"] == "δεν μετρήθηκε, ανοιχτό πλέγμα: FYLLO"
+        assert (ana["TZAMI"]["ogkos_m3"], ana["TZAMI"]["vathos_m"]) == (0, 0)
+        assert ana["ALLOU"]["eidos"] == "epikalypsi"
+        assert ana["ALLOU"]["ogkos_m3"] == pytest.approx(0.5 * 0.6 * 0.6)
+
+
+def test_anoixto_diplo_vriskete_akomi(tmp_path: Path) -> None:
+    m = Mont([("01", 0.0)])
+    for onoma in ("A1", "A2"):
+        e = m.stoixeio("IfcPlate", onoma, "01", [(0, 0, 0, 1, 1, 1), (0, 0, 2, 1, 1, 3)])
+        fs = e.Representation.Representations[0].Items[0]
+        k = np.array(fs.Coordinates.CoordList)
+        y = k[np.array(fs.CoordIndex) - 1][:, :, 1]
+        fs.CoordIndex = [t for t, ok in zip(fs.CoordIndex, np.ptp(y, axis=1) > 0, strict=True) if ok]
+        fs.Closed = False
+    r = pyli(m.grapse(tmp_path / "a.ifc"), "episimi", nimata=1).dedomena
+    assert _onomata(r)[frozenset({"A1", "A2"})] == "diplo"
+
+
 def test_anoixto_mikos() -> None:
     v = np.array([(x, y, z) for z in (0, 1) for y in (0, 1) for x in (0, 1)], float)
     k = [(0, 2, 1), (1, 2, 3), (4, 5, 6), (5, 7, 6), (0, 1, 4), (1, 5, 4), (2, 6, 3), (3, 6, 7), (0, 4, 2), (2, 4, 6)]

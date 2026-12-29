@@ -93,6 +93,36 @@ def anoixto_mikos(plegma: Plegma, anoxi: float) -> tuple[float, list[float]]:
     return synolo, [round(float(x), 3) for x in (*m.min(0), *m.max(0))]
 
 
+def anoixta_kelyfi(plegma: Plegma, anoxi: float) -> list[Fl]:
+    """Τα κουτιά όσων συνεχόμενων κελυφών του σώματος έχουν ακμές που δεν κλείνουν."""
+    v, t = plegma
+    _, thesi = np.unique(np.round(v / anoxi).astype(np.int64), axis=0, return_inverse=True)
+    tr = thesi.ravel()[t]
+    kelyfos = np.arange(int(tr.max(initial=-1)) + 1)
+    while True:  # κάθε κορυφή παίρνει τον μικρότερο αριθμό που φτάνει ως αυτήν
+        neo = kelyfos.copy()
+        for k in range(3):
+            np.minimum.at(neo, tr[:, k], kelyfos[tr].min(axis=1))
+        neo = neo[neo]
+        if np.array_equal(neo, kelyfos):
+            break
+        kelyfos = neo
+    r = []
+    for k in np.unique(kelyfos[tr[:, 0]]):
+        x = t[kelyfos[tr[:, 0]] == k]
+        if anoixto_mikos((v, x), anoxi)[0] > 0:
+            r.append(np.concatenate([v[x].min(axis=(0, 1)), v[x].max(axis=(0, 1))]))
+    return r
+
+
+def idio_plegma(a: Plegma, b: Plegma, anoxi: float) -> bool:
+    """Τα ίδια τρίγωνα, με όποια σειρά κι αν γράφτηκαν."""
+    if a[1].shape != b[1].shape:
+        return False
+    x, y = (np.round(v[t].mean(axis=1) / anoxi) for v, t in (a, b))
+    return bool(np.abs(x[np.lexsort(x.T)] - y[np.lexsort(y.T)]).max(initial=0) <= 1)
+
+
 def prosimos_ogkos(plegma: Plegma) -> float:
     v, t = plegma
     w = v - v.mean(0)

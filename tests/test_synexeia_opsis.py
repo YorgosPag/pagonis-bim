@@ -248,6 +248,14 @@ def test_kanonas_os_ta_tetragonika(tmp_path: Path) -> None:
     assert not _trexe(tmp_path, ifc, eksaireseis=[k | {"megisto_m2": 1.0}]).perna
 
 
+def test_opsi_mesa_se_allon_feronta(tmp_path: Path) -> None:
+    """Η όψη που χώνεται μέσα σε πλάκα δεν φαίνεται πουθενά. Αν χώνεται μόνο το ένα τρίτο, μένει λάθος."""
+    for onoma, psila, mesa in (("oli", 6.1, True), ("trito", 4.0, False)):
+        r = _trexe(tmp_path, _montelo(tmp_path / f"{onoma}.ifc", [("IfcSlab", "PLAKA", (-1, -1, 3, 2, 0.2, psila))]))
+        assert (_ektos(r).get("KOLONA_2") == "μέσα σε άλλον φέροντα") is mesa
+        assert any(e[0] == "KOLONA_2" and e[1] == 270 for e in _asynexeies(r)) is not mesa
+
+
 def test_logos_monosis(tmp_path: Path) -> None:
     synexeia = [("IfcCovering", "MONOSI_2", (0.0, -0.1, 3.0, 0.4, 0.0, 6.0))]
     for logos, perna in (("συνέχεια όψης", True), ("θερμική", True), ("άλλο", False), (None, False)):

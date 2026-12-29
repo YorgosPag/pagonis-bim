@@ -29,6 +29,7 @@ EMPODIA = Epilogi(
 EKTOS_ARMOS = "μέσα σε αρμό"
 EKTOS_EKSOSTIS = "μέτωπο εξώστη"
 EKTOS_MESA = "δεν βλέπει έξω"
+EKTOS_THAMMENO = "μέσα σε άλλον φέροντα"
 VATHOS_XOROY_M = 0.05  # χωρίς πηγή: τόσο πέρα από το κομμάτι που λείπει κοιτάμε σε ποιον χώρο είμαστε
 EKTOS_KATO = "μόνωση μόνο από πάνω"
 
@@ -283,6 +284,16 @@ def _xoros_mprosta(p: Any, d: float, nd: Fl, xoroi: Sequence[Xoros], o: OriaSyne
     return None if 2 * (ekso + mesa) < len(s) else ekso >= mesa
 
 
+def _thammeno(p: Any, d: float, nd: Fl, st: Mapping[str, _Soma], alloi: Sequence[str]) -> bool:
+    """Αν η μισή όψη βρίσκεται μέσα στο σώμα άλλου φέροντα. Η ίδια η επικάλυψη κρίνεται χωριστά."""
+    y = np.array([-nd[1], nd[0]])
+    q = [np.array([*((d + 0.01) * nd + u * y), z]) for u, z in _simeia(p)]
+    kato, ano = np.min(q, axis=0), np.max(q, axis=0)
+    konta = [st[g] for g in alloi if (st[g].v.min(axis=0) < ano).all() and (st[g].v.max(axis=0) > kato).all()]
+    somata = [Xoros(False, s.v, s.t) for s in konta]
+    return 2 * sum(any(x.periexei(k) for x in somata) for k in q) >= len(q)
+
+
 def _eleftheri(p: Any, d: float, uz: Fl, w: Fl, o: OriaSynexeias) -> float:
     """Μέρος της όψης που έχει ελεύθερο χώρο μπροστά: ακτίνες κάθετες στην όψη, μετά το πάχος του κομματιού."""
     x0, z0, x1, z1 = p.bounds
@@ -379,6 +390,8 @@ def vres(st: Mapping[str, _Soma], layers: Any, r: Rythmisi, xoroi: Sequence[Xoro
                     ektos = f"{EKTOS_ARMOS}: {armos[0]}"
                 elif i in eksostis:
                     ektos = EKTOS_EKSOSTIS
+                elif _thammeno(p, d, nd, st, [g for j, g in enumerate(gids) if feron[j] and j != i]):
+                    ektos = EKTOS_THAMMENO
                 elif (
                     not ekso
                     if (ekso := _xoros_mprosta(p, d, nd, xoroi, o)) is not None

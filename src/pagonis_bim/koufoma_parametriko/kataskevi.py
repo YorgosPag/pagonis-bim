@@ -9,7 +9,7 @@ from __future__ import annotations
 import itertools
 import json
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from importlib import resources
 from pathlib import Path
 from typing import Any
@@ -22,6 +22,7 @@ PROFIL, LASTICHA, TZAMI, SIDERIKA, ROLO = "profil", "lasticha", "tzami", "sideri
 
 KASA, FYLLO, PICHAKI, YALOPINAKAS = "kasa", "fyllo", "pichaki", "yalopinakas"
 XEROULI, MENTESES_KATO, MENTESES_PANO = "xerouli", "menteses_kato", "menteses_pano"
+SYROMENA = ("syromeno", "syromeno_statero")  # «tropos» του καταλόγου
 KOUTI, AXONAS, TYLIGMENO, ODIGOS = "kouti", "axonas", "tyligmeno", "odigos"
 TYPIKO, PROTO, TERMATIKO = "typiko", "proto", "termatiko"
 
@@ -56,12 +57,16 @@ class Parametroi:
     vathos_koutiou: float | None = None  # None = του καταλόγου
     kouti_thesi: float | None = None  # έξω όψη του κουτιού από την έξω όψη της κάσας· None = από την κουρτίνα
     fyllarakia_mm: tuple[float, float, float] | None = None  # ύψη πρώτο, τυπικό (= βήμα), τερματικό· None = καταλόγου
+    y_kasas: float = 0.0  # έξω όψη της νέας κάσας από την έξω όψη της παλιάς· αρνητικό = πιο έξω
+    vythisi: float = 0.0  # πόσο κατεβαίνει το κάτω προφίλ της κάσας κάτω από το τελικό δάπεδο
 
     def elegxos(self) -> None:
         if not (math.isfinite(self.platos) and math.isfinite(self.ypsos) and self.platos > 0 and self.ypsos > 0):
             raise ValueError("πλάτος και ύψος: θετικοί αριθμοί")
         if self.fylla not in (1, 2):
             raise ValueError("φύλλα: 1 ή 2")
+        if not (math.isfinite(self.y_kasas) and math.isfinite(self.vythisi) and self.vythisi >= 0):
+            raise ValueError("βύθιση της κάσας: μηδέν ή θετικός αριθμός")
         if self.fora not in ("aristera", "dexia", "pano") or (self.fora == "pano" and self.fylla == 2):
             raise ValueError("φορά: aristera, dexia, ή pano μόνο στο μονόφυλλο")
 
@@ -254,6 +259,57 @@ def _syromeno(p: Parametroi, k: dict[str, Any]) -> tuple[dict[Kleidi, tuple[Ster
     return m, fat, emvado
 
 
+def _syromeno_statero(p: Parametroi, k: dict[str, Any]) -> tuple[dict[Kleidi, tuple[Stereo, ...]], list[Any], float]:
+    """Ένα σταθερό φύλλο (υαλοπίνακας μέσα στην κάσα) και ένα συρόμενο στη μέσα πλευρά.
+
+    ``fora`` όπως στα συρόμενα: το φύλλο της έξω τροχιάς, εδώ το σταθερό. Στη θέση του σταθερού φύλλου μπαίνουν το
+    κολονάκι και το πηχάκι του. Το προσαρμογικό τρέχει γύρω από το άνοιγμα του συρόμενου."""
+    if p.fylla != 2:
+        raise ValueError(f"{k['seira']}: μόνο δίφυλλο")
+    t = float(k["tzami_pachos"] if p.tzami_pachos is None else p.tzami_pachos)
+    W, H = p.platos, p.ypsos
+    T = {n: _zeygi(q) for n, q in k["tmimata"].items()}
+    pich = T[pichaki_gia(k, t)["tmima"]]
+    s, a, y0 = (float(k[x]) for x in ("kolonaki_metatopisi", "tzami_akmi", "tzami_exo_opsi"))
+    ex = 0 if p.fora == "aristera" else 1
+    fat = [(0.0, W / 2 + s), (W / 2 - s, W)]
+    (ea, eb), (sa, sb) = fat[ex], fat[1 - ex]
+    m: dict[Kleidi, tuple[Stereo, ...]] = {}
+    ka = min(h for _, h in T["odigos_kato"])  # οι οδηγοί πατούν στην κάσα και σταματούν στα πλαϊνά της
+    m[(KASA, 0)] = (
+        dachtylidi(T["kasa"], 0, W, 0, H, PROFIL),
+        dachtylidi(T["prosarmogi"], sa, sb, 0, H, PROFIL),
+        prisma(T["odigos_kato"], "x", ka, W - ka, PROFIL),
+        prisma([(d, H - h) for d, h in T["odigos_pano"]], "x", ka, W - ka, PROFIL),
+    )
+
+    def yalopinakas(xa: float, xb: float, za: float, zb: float) -> tuple[Stereo, ...]:
+        return (
+            kouti(xa + a, xb - a, y0, y0 + t, za + a, zb - a, TZAMI),
+            *(dachtylidi(T[n], xa, xb, za, zb, LASTICHA) for n in ("tzami_lasticho_exo", "tzami_lasticho_mesa")),
+        )
+
+    m[(FYLLO, ex)] = tuple(_kolonaki(k, W / 2, H))
+    m[(PICHAKI, ex)] = (dachtylidi(pich, ea, eb, 0, H, PROFIL),)
+    m[(YALOPINAKAS, ex)] = yalopinakas(ea, eb, 0, H)
+    # το συρόμενο: ο υαλοπίνακας και το πηχάκι κάθονται στο φύλλο όπως στην κάσα, πιο μέσα κατά «fyllo_pichaki»
+    dy, e, zp = float(k["fyllo_vathos"]), float(k["fyllo_pichaki"]), H - float(k["fyllo_pano_katevasma"])
+    m[(FYLLO, 1 - ex)] = (dachtylidi(T["fyllo"], sa, sb, 0, zp, PROFIL).metakinisi(0, dy, 0),)
+    m[(PICHAKI, 1 - ex)] = (dachtylidi(pich, sa + e, sb - e, e, zp - e, PROFIL).metakinisi(0, dy, 0),)
+    m[(YALOPINAKAS, 1 - ex)] = tuple(q.metakinisi(0, dy, 0) for q in yalopinakas(sa + e, sb - e, e, zp - e))
+    z1, z2 = max(h for _, h in T["kasa"]), max(h for _, h in T["fyllo"])
+    emvado = (eb - ea - 2 * z1) * (H - 2 * z1) + (sb - sa - 2 * z2) * (zp - 2 * z2)
+    return m, fat, emvado
+
+
+def eleythero(p: Parametroi, k: dict[str, Any]) -> tuple[float, float] | None:
+    """Καθαρό πλάτος και ύψος με το συρόμενο φύλλο ανοιχτό (χιλ.), μόνο για σταθερό και συρόμενο."""
+    if k["tropos"] != "syromeno_statero":
+        return None
+    h = max(float(q[1]) for q in k["tmimata"]["prosarmogi"])
+    return p.platos / 2 + float(k["kolonaki_metatopisi"]) - 2 * h, p.ypsos + p.vythisi - 2 * h
+
+
 @dataclass(frozen=True)
 class Tyligma:
     """Το ρολό όλο ανοιχτό: διάμετρος από το ύψος της κουρτίνας και το πάχος του φυλλαριού."""
@@ -333,12 +389,17 @@ def kataskevase(p: Parametroi, y_kourtinas: float = -62.0) -> Koufoma:
     piges: list[str] = []
     if p.seira is not None:
         k = fortose_katalogo(p.seira)
-        m, fat, emvado = (_syromeno if k["tropos"] == "syromeno" else _anoigomeno)(p, k)
+        chtise = {"syromeno": _syromeno, "syromeno_statero": _syromeno_statero}.get(k["tropos"], _anoigomeno)
+        m, fat, emvado = chtise(replace(p, ypsos=p.ypsos + p.vythisi), k)
+        if p.y_kasas or p.vythisi:
+            m = {q: tuple(s.metakinisi(0, p.y_kasas, -p.vythisi) for s in st) for q, st in m.items()}
         piges.append(str(k["pigi"]))
     fyl: list[tuple[str, float]] = []
     ypsos_koutiou = 0.0
     if p.rolo is not None:
         r = fortose_katalogo(p.rolo)
+        if p.y_kasas and y_kourtinas + float(r["odigos_vathos"]) / 2 > p.y_kasas:
+            raise ValueError("η κάσα πέφτει πάνω στον οδηγό του ρολού")
         mr, fyl = _rolo(p, r, y_kourtinas)
         m |= mr
         piges.append(str(r["pigi"]))

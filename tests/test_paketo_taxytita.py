@@ -1,0 +1,236 @@
+"""Γρήγορη κοπή οπών και αποθήκη του πακέτου αλλαγών (ADR-0026). Φτιαχτοί κύβοι."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any
+
+import ifcopenshell.api.feature
+import ifcopenshell.geom
+import ifcopenshell.util.placement as upl
+import numpy as np
+import pytest
+import shapely
+
+from pagonis_bim import paketo_allagon as pa
+from pagonis_bim.paketo_allagon import apothiki, kopi, paketo, simeia, trigonismos
+from pagonis_bim.paketo_allagon.theseis import Theseis
+from pagonis_bim.plegma import rythmiseis
+from test_paketo_allagon import Montelo, _meshopt, _vgale, palio
+
+__all__ = ["_meshopt", "palio"]
+
+
+def _toixos(*, anapodi_opi: bool = False) -> tuple[Montelo, Any]:
+    """Τοίχος 3 × 0,2 × 3 μ. με άνοιγμα 1 × 1 μ. πέρα ως πέρα."""
+    m = Montelo()
+    e = m.kyvos("TOIXOS", diastaseis=(3000, 200, 3000))
+    opi = m.kyvos("OPI", (1000, -100, 1000), (1000, 400, 1000), klasi="IfcOpeningElement")
+    if anapodi_opi:
+        s = _sxima(opi)
+        s.CoordIndex = [(a, c, b) for a, b, c in s.CoordIndex]
+    ifcopenshell.api.feature.add_feature(m.f, feature=opi, element=e)
+    return m, e
+
+
+def _sxima(e: Any) -> Any:
+    return e.Representation.Representations[0].Items[0]
+
+
+def _anoixe_akmi(e: Any) -> None:
+    """Σπάει μια ακμή μόνο από τη μία πλευρά της: ο γείτονας κρατά ολόκληρη την ακμή."""
+    s = _sxima(e)
+    v, t = np.array(s.Coordinates.CoordList), list(s.CoordIndex)
+    a, b, c = t[0]
+    s.Coordinates.CoordList = [*map(tuple, v.tolist()), tuple(((v[a - 1] + v[b - 1]) / 2).tolist())]
+    n = len(v) + 1
+    s.CoordIndex = [(a, n, c), (n, b, c), *t[1:]]
+
+
+def _metra(s: Any) -> tuple[float, float]:
+    v, t = kopi._plegma(s)
+    return kopi._ogkos(v, t), float(np.linalg.norm(kopi._kathetoi(v, t), axis=1).sum())
+
+
+@pytest.mark.parametrize("anapodi", [False, True])
+def test_idio_sxima_me_tin_opencascade(anapodi: bool) -> None:
+    m, e = _toixos(anapodi_opi=anapodi)
+    prin = m.f.to_string()
+    s = kopi.sxima(m.f, e)
+    assert s is not None
+    assert _metra(s) == pytest.approx(_metra(ifcopenshell.geom.create_shape(rythmiseis(), e)), abs=1e-5)
+    assert _metra(s)[0] == pytest.approx(1.6, abs=1e-5)
+    assert m.f.to_string() == prin  # οι αλλαγές για την πράξη δεν μένουν στο IFC
+
+
+def test_akmi_spasmeni_apo_ti_mia_plevra_kleinei() -> None:
+    m, e = _toixos()
+    _anoixe_akmi(e)
+    v, t = kopi.etoima_trigona(m.f, [e], xoris_anoigmata=True)[e.id()]
+    assert not kopi.kleisto(v, t)
+    prin = m.f.to_string()
+    s = kopi.sxima(m.f, e)
+    assert s is not None
+    assert _metra(s)[0] == pytest.approx(1.6, abs=1e-5)
+    assert m.f.to_string() == prin
+
+
+@pytest.mark.parametrize("poio", ["TOIXOS", "OPI"])
+def test_anoixto_plegma_den_kovetai_grigora(poio: str) -> None:
+    m, e = _toixos()
+    s = _sxima(m[poio])
+    s.CoordIndex = s.CoordIndex[:-1]
+    assert kopi.sxima(m.f, e) is None
+    assert kopi.plegmata_me_opes(m.f, [e]) == {}
+
+
+def test_xoris_opi_den_einai_doyleia_tis_kopis(palio: Path) -> None:
+    m = Montelo.apo(palio)
+    assert kopi.sxima(m.f, m["STATHERO"]) is None
+
+
+def test_theseis_idies_me_to_ifcopenshell(palio: Path) -> None:
+    m, theseis = Montelo.apo(palio), Theseis()
+    for e in m.f.by_type("IfcProduct"):
+        assert np.array_equal(
+            theseis.get_local_placement(e.ObjectPlacement), upl.get_local_placement(e.ObjectPlacement)
+        )
+
+
+def _neo(palio: Path, p: Path) -> Path:
+    m = Montelo.apo(palio)
+    m.kyvos("NEO", (0, 5000, 0))
+    m["STATHERO"].Representation = m.f.create_entity(
+        "IfcProductDefinitionShape", None, None, [m.sxima((1000, 1000, 800))]
+    )
+    return m.grapse(p)
+
+
+def _glb(ex: Path) -> dict[str, bytes]:
+    return {p.name: p.read_bytes() for p in sorted(ex.glob("*.glb"))}
+
+
+def test_etoimo_ktirio_den_ksanavgainei(palio: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    neo, ap = _neo(palio, tmp_path / "neo.ifc"), tmp_path / "ap"
+    proto, ex = _vgale(palio, neo, apothiki=ap)
+    monkeypatch.setattr(paketo, "diavase", lambda p: pytest.fail("άνοιξε IFC"))
+    ex2 = tmp_path / "ex2"
+    # το όνομα του κτιρίου στο αρχείο δεν είναι μέρος του κλειδιού
+    d = pa.paragogi([pa.Ktirio("B", palio, neo)], ex2, apothiki=ap)["ktiria"][0]
+    assert d["stoixeia"] == proto["stoixeia"]
+    assert [o["arxeio"] for o in d["orofoi"]] == [o["arxeio"].replace("A_", "B_") for o in proto["orofoi"]]
+    assert list(_glb(ex2).values()) == list(_glb(ex).values())
+    # άλλη παράμετρος, άλλο πακέτο
+    with pytest.raises(pytest.fail.Exception, match="άνοιξε IFC"):
+        pa.paragogi([pa.Ktirio("A", palio, neo)], tmp_path / "ex3", apothiki=ap, anoxi_simeiou=0.002)
+
+
+def test_diakopi_krata_to_ktirio_pou_teleiose(palio: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    neo, ap = _neo(palio, tmp_path / "neo.ifc"), tmp_path / "ap"
+    allo = tmp_path / "allo.ifc"
+    allo.write_text("κομμένο", encoding="utf-8")
+    with pytest.raises(Exception, match=r".+"):
+        pa.paragogi([pa.Ktirio("A", palio, neo), pa.Ktirio("B", palio, allo)], tmp_path / "ex", apothiki=ap)
+    assert not (tmp_path / "ex").exists()
+    monkeypatch.setattr(paketo, "diavase", lambda p: pytest.fail("άνοιξε IFC"))
+    assert _vgale(palio, neo, apothiki=ap)[0]["synopsi"]["nea"] == 1
+
+
+@pytest.mark.parametrize("ti", ["glb", "json"])
+def test_xalasmeni_eggrafi_ksanavgainei(palio: Path, tmp_path: Path, ti: str) -> None:
+    neo, ap = _neo(palio, tmp_path / "neo.ifc"), tmp_path / "ap"
+    proto, ex = _vgale(palio, neo, apothiki=ap)
+    p = next((ap / "ktiria").glob(f"*/*.{ti}"))
+    p.write_bytes(p.read_bytes()[:-1])
+    d = pa.paragogi([pa.Ktirio("A", palio, neo)], tmp_path / "ex2", apothiki=ap)["ktiria"][0]
+    assert d == proto
+    assert _glb(tmp_path / "ex2") == _glb(ex)
+
+
+def test_menoun_ta_teleutaia_ktiria(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(apothiki, "KRATA_KTIRIA", 2)
+    for i in range(4):
+        apothiki.fylaxe_ktirio(tmp_path, f"k{i}", {"orofoi": []}, tmp_path)
+    assert len(list((tmp_path / "ktiria").iterdir())) == 2
+
+
+def test_argo_plegma_menei_stin_apothiki(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    m, e = _toixos()
+    _sxima(e).CoordIndex = _sxima(e).CoordIndex[:-1]  # ανοιχτό: το κόβει ο αργός τριγωνιστής
+    gids = {e.GlobalId: "apotypoma"}
+    proto = simeia.plegmata_selidas(m.f, gids, tmp_path)
+    monkeypatch.setattr(simeia, "roi_plegmaton", lambda f, st: iter(()) if not st else pytest.fail("ξαναβγήκε"))
+    assert np.array_equal(simeia.plegmata_selidas(m.f, gids, tmp_path)[e.GlobalId], proto[e.GlobalId])
+
+
+def test_i_ekdosi_kodika_vlepei_oti_fortonetai(tmp_path: Path) -> None:
+    riza = tmp_path / "pk"
+    (riza / "ypo").mkdir(parents=True)
+    for p, s in {
+        "__init__.py": "",
+        "a.py": "from .ypo import b\n",
+        "ypo/__init__.py": "",
+        "ypo/b.py": "def f():\n    from pk import c\n",
+        "c.py": "import json\n",
+        "asxeto.py": "",
+    }.items():
+        (riza / p).write_text(s, encoding="utf-8")
+    vrike = {p.relative_to(riza).as_posix() for p in apothiki.arxeia_kodika([riza / "a.py"], riza)}
+    assert vrike == {"__init__.py", "a.py", "ypo/__init__.py", "ypo/b.py", "c.py"}
+    onomata = {p.name for p in apothiki.arxeia_kodika(Path(apothiki.__file__).parent.glob("*.py"))}
+    assert {"plegma.py", "kopi.py", "simeia.py"} <= onomata
+    assert all(p.is_file() for p in apothiki.PARAGOGOI)
+
+
+def test_alla_trigona_idia_epifaneia_den_einai_allagi(palio: Path, tmp_path: Path) -> None:
+    m = Montelo.apo(palio)
+    s = _sxima(m["STATHERO"])
+    v, t = list(s.Coordinates.CoordList), list(s.CoordIndex)
+    s.Coordinates.CoordList = [*v, (500.0, 500.0, 0.0)]  # η κάτω όψη με κορυφή στη μέση της
+    s.CoordIndex = [x for x in t if x not in {(1, 3, 4), (1, 4, 2)}] + [(1, 3, 9), (3, 4, 9), (4, 2, 9), (2, 1, 9)]
+    k, ex = _vgale(palio, m.grapse(tmp_path / "neo.ifc"))
+    assert k["stoixeia"] == {}
+    assert k["synopsi"]["allaxan"] == 0
+    assert k["synopsi"]["idia"] == 5
+    assert _glb(ex) == {}
+
+
+def test_gyrismena_trigona_menoun_allagi(palio: Path, tmp_path: Path) -> None:
+    m = Montelo.apo(palio)
+    s = _sxima(m["STATHERO"])
+    s.CoordIndex = [(a, c, b) for a, b, c in s.CoordIndex]
+    k, _ = _vgale(palio, m.grapse(tmp_path / "neo.ifc"))
+    assert [(x["onoma"], x["eidi"]) for x in k["stoixeia"].values()] == [("STATHERO", ["geometria"])]
+
+
+def test_enosi_me_epikalypsi_kai_me_spasmeni_akmi() -> None:
+    trigona = [[(0, 0), (2, 0), (0, 2)], [(2, 0), (2, 2), (0, 2)], [(0, 0), (1, 0), (0, 1)], [(2, 0), (3, 0), (2, 1)]]
+    p = shapely.polygons(np.array(trigona, dtype=float))
+    for poia in ([0, 1], [0, 1, 2], [0, 1, 3], [2], []):
+        assert shapely.equals(simeia._enosi(p[poia]), shapely.union_all(p[poia]))
+
+
+def test_layers_menoun_opos_itan_meta_ton_trigonismo(palio: Path) -> None:
+    m = Montelo.apo(palio)
+    e = m["STATHERO"]
+    profil = m.f.create_entity("IfcRectangleProfileDef", "AREA", None, None, 1000.0, 1000.0)
+    s = m.f.create_entity(
+        "IfcExtrudedAreaSolid", profil, None, m.f.create_entity("IfcDirection", (0.0, 0.0, 1.0)), 1000.0
+    )
+    e.Representation.Representations[0].Items = [s]
+    m.f.create_entity("IfcPresentationLayerAssignment", "L", None, [s, _sxima(m["YLIKO"])])
+    prin = [x.id() for x in m.f.by_type("IfcPresentationLayerAssignment")[0].AssignedItems]
+    with trigonismos.trigona_sti_mnimi(m.f, {e.GlobalId}):
+        assert _sxima(e).is_a("IfcTriangulatedFaceSet")
+        assert len(m.f.by_type("IfcPresentationLayerAssignment")[0].AssignedItems) == 3
+    assert [x.id() for x in m.f.by_type("IfcPresentationLayerAssignment")[0].AssignedItems] == prin
+
+
+def test_i_eggrafi_einai_oloklhri(tmp_path: Path) -> None:
+    (tmp_path / "A_0.glb").write_bytes(b"x")
+    d = {"orofoi": [{"id": "0", "arxeio": "A_0.glb", "sha256": "allo"}]}
+    apothiki.fylaxe_ktirio(tmp_path, "k", d, tmp_path)
+    assert json.loads((tmp_path / "ktiria" / "k" / "ktirio.json").read_bytes())["ktirio"]
+    assert not [p for p in (tmp_path / "ktiria").iterdir() if p.name.startswith("_")]
+    assert apothiki.pare_ktirio(tmp_path, "k", "A", tmp_path) is None  # άλλο sha256 από το αρχείο

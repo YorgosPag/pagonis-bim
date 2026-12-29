@@ -128,6 +128,9 @@ class Oria:
     ktirio_logos: float = field(
         default=1.5, metadata={"pigi": "χωρίς πηγή: διάσταση στοιχείου προς τη μεγαλύτερη διάσταση του κτιρίου"}
     )
+    mikro_m: float = field(
+        default=0.001, metadata={"pigi": "χωρίς πηγή: στοιχείο με μέγιστη διάσταση κάτω από τόσο είναι ύποπτο"}
+    )
     max_kelia: int = field(default=200, metadata={"pigi": "χωρίς πηγή: κελιά κανάβου ανά άξονα"})
 
 
@@ -486,6 +489,12 @@ def krine_theseis(m: Montelo, kan: Kanones) -> list[dict[str, Any]]:
             continue
         r.append(e | {"thesi": [round(float(x), 3) for x in (kouti[:3] + kouti[3:]) / 2]})
     return r
+
+
+def poly_mikra(m: Montelo, o: Oria) -> list[dict[str, Any]]:
+    """Στοιχεία που χωρούν σε κύβο μικρότερο από το όριο, όπως όταν γράφτηκε λάθος μονάδα μήκους προς τα κάτω."""
+    megethi = ((g, float((x.kouti[3:] - x.kouti[:3]).max())) for g, x in sorted(m.st.items()))
+    return [_perigrafi(m, g) | {"megisti_diastasi_m": round(d, 7)} for g, d in megethi if d < o.mikro_m]
 
 
 def krine_somata(m: Montelo, gids: Iterable[str], kan: Kanones) -> list[dict[str, Any]]:
@@ -932,6 +941,7 @@ def pyli(
             "themites_kanona": sum(chrisi.values()),
             "dilomenes_vathies": len(vathies),
         },
+        "poly_mikra": poly_mikra(m, kan.oria),
         "xoris_soma": [{"global_id": g, "klasi": e.is_a(), "onoma": e.Name or ""} for g, e in xoris_soma],
         "lathi_ana_eidos": dict(sorted(Counter(e["eidos"] for e in lathi).items())),
         "synexeia_opsis": None
@@ -1005,6 +1015,13 @@ def _md(d: dict[str, Any], deigma: int = 60) -> str:
         g += [
             f"- **Έξω από το κτίριο ή μεγαλύτερα από αυτό: {n}.** Οι επικαλύψεις τους δεν λένε τίποτα ώσπου να "
             "διορθωθεί η θέση ή το μέγεθος"
+        ]
+    if x := d["poly_mikra"]:
+        orio = d["oria"]["mikro_m"]["timi"] * 1000
+        onomata = ", ".join(f"«{y['onoma']}» `{y['global_id']}`" for y in x[:deigma])
+        g += [
+            f"- **Προειδοποίηση:** {len(x)} στοιχεία με μέγιστη διάσταση κάτω από {orio:g} χιλ. Δεν σταματούν. "
+            f"Λάθος μονάδα μήκους; {onomata}" + (", τα υπόλοιπα στο JSON" if len(x) > deigma else "")
         ]
     if x := d["xoris_soma"]:
         ana = ", ".join(f"{k} {n}" for k, n in sorted(Counter(y["klasi"] for y in x).items()))

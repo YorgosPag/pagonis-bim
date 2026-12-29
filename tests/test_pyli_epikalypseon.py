@@ -406,6 +406,19 @@ def test_anoigma_ekso_apo_to_ktirio_kai_sto_proxeiro(tmp_path: Path) -> None:
     assert r.perna and r.dedomena["synolo"]["lathi"] == 1
 
 
+@pytest.mark.parametrize(("orio", "plithos"), [(None, 1), (0.0011, 1), (0.0013, 2), (0.0001, 0)])
+def test_poly_mikro_stoixeio_einai_proeidopoiisi(tmp_path: Path, orio: float | None, plithos: int) -> None:
+    """Δοκάρι χίλιες φορές μικρότερο μένει κοντά στο κτίριο: γράφεται με το όνομά του και δεν σταματά."""
+    mikro: Kouti = (0.7, 0.7, 0.7, 0.7009, 0.7001, 0.7001)
+    ligo_pano: Kouti = (0.7, 0.8, 0.7, 0.7012, 0.8001, 0.7001)
+    ifc = _ktirio(tmp_path / "a.ifc", ("IfcBeam", "MIKRO", mikro), ("IfcBeam", "ORIAKO", ligo_pano), plithos=12)
+    kan = tmp_path / "k.json"
+    kan.write_text(json.dumps({"oria": {} if orio is None else {"mikro_m": orio}}), encoding="utf-8")
+    r = pyli(ifc, "episimi", kan, nimata=1)
+    assert r.perna and [x["onoma"] for x in r.dedomena["poly_mikra"]] == ["MIKRO", "ORIAKO"][:plithos]
+    assert ("«MIKRO» `" in _md(r.dedomena)) is (plithos > 0)
+
+
 def test_mi_peperasmenes_syntetagmenes(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     alithina = pyli_mod.plegmata
 

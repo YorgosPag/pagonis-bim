@@ -9,11 +9,11 @@ import contextlib
 from collections.abc import Collection, Iterator
 from typing import Any
 
-import ifcopenshell.util.placement as upl
 import ifcopenshell.util.unit as uun
 import numpy as np
 
 from ..plegma import plegmata
+from .theseis import Theseis
 
 TRIGONA = "IfcTriangulatedFaceSet"
 
@@ -40,8 +40,9 @@ def _theli(e: Any) -> bool:
 
 
 @contextlib.contextmanager
-def trigona_sti_mnimi(f: Any, gids: Collection[str]) -> Iterator[None]:
+def trigona_sti_mnimi(f: Any, gids: Collection[str], theseis: Theseis | None = None) -> Iterator[None]:
     """Όσο διαρκεί, τα `gids` έχουν σώμα από τρίγωνα με κομμένες τις οπές. Μετά το `f` δείχνει ξανά ό,τι έδειχνε."""
+    thesi = (theseis or Theseis()).get_local_placement
     stoixeia = [e for e in (f.by_guid(g) for g in sorted(gids)) if e.is_a("IfcElement") and _theli(e)]
     if not stoixeia:
         yield
@@ -51,13 +52,13 @@ def trigona_sti_mnimi(f: Any, gids: Collection[str]) -> Iterator[None]:
         raise XorisTrigona(f"{len(keno)} στοιχεία με σχήμα βγήκαν χωρίς τρίγωνα: {lista(f, keno)}")
     klimaka = float(uun.calculate_unit_scale(f))
     palia: list[tuple[Any, Any]] = []
-    layers: dict[int, tuple[Any, tuple[Any, ...]]] = {}
+    layers: dict[int, tuple[Any, tuple[Any, ...], list[Any]]] = {}
     opes = [rel for e in stoixeia for rel in getattr(e, "HasOpenings", None) or ()]
     foreis = [rel.RelatingBuildingElement for rel in opes]
     try:
         for e in stoixeia:
             v, t = pl[e.id()]
-            m = np.linalg.inv(np.asarray(upl.get_local_placement(e.ObjectPlacement), dtype=float))
+            m = np.linalg.inv(thesi(e.ObjectPlacement))
             topika = (np.c_[v / klimaka, np.ones(len(v))] @ m.T)[:, :3]
             s = f.create_entity(
                 TRIGONA,
@@ -73,11 +74,14 @@ def trigona_sti_mnimi(f: Any, gids: Collection[str]) -> Iterator[None]:
                 if la := next(
                     iter(getattr(x, "LayerAssignment", None) or getattr(x, "LayerAssignments", None) or ()), None
                 ):
-                    layers.setdefault(la.id(), (la, la.AssignedItems))
-                    la.AssignedItems = (*la.AssignedItems, s)
+                    if la.id() not in layers:
+                        layers[la.id()] = (la, la.AssignedItems, [])
+                    layers[la.id()][2].append(s)
                     break
             palia.append((e, e.Representation))
             e.Representation = f.create_entity("IfcProductDefinitionShape", Representations=[r])
+        for la, palia_items, nea_items in layers.values():  # μία εγγραφή ανά layer: ένα layer έχει χιλιάδες στοιχεία
+            la.AssignedItems = (*palia_items, *nea_items)
         if opes:  # οι οπές κόπηκαν ήδη· ο παραγωγός δεν πρέπει να τις ξανακόψει
             allos = f.create_entity("IfcBuildingElementProxy", "0" * 22)
             for rel in opes:
@@ -86,7 +90,7 @@ def trigona_sti_mnimi(f: Any, gids: Collection[str]) -> Iterator[None]:
     finally:
         for e, rep in palia:
             e.Representation = rep
-        for la, items_ in layers.values():
-            la.AssignedItems = items_
+        for la, palia_items, _ in layers.values():
+            la.AssignedItems = palia_items
         for rel, foreas in zip(opes, foreis, strict=True):
             rel.RelatingBuildingElement = foreas

@@ -44,6 +44,22 @@ def _sovara(ekdosi: str, domisi: int | None = 0, layer: int | None = 0) -> dict[
     return {"ifc_sha256": _sha(ekdosi), "elegxoi": elegxoi}
 
 
+def test_elegxos_me_alla_montela() -> None:
+    m = _bale(KENO, "a", KOINI, 1)
+    s = _sovara("a")
+    s["elegxoi"][0]["mazi"] = [_sha("b1")]
+    # χωρίς τα άλλα μοντέλα, ή με νεότερη έκδοσή τους, ο έλεγχος δεν ισχύει
+    for mazi in ([], [_sha("b2")], [_sha("b1"), _sha("c")]):
+        with pytest.raises(ValueError, match="υπέρβαση δόμησης: δεν ελέγχθηκε μαζί με αυτά τα άλλα μοντέλα"):
+            _bale(m, "a", EGKEKRIMENI, 2, sovara=s, mazi=mazi)
+    g = _bale(m, "a", EGKEKRIMENI, 2, sovara=s, mazi=[_sha("b1")])[KLEIDI][-1]
+    assert (g["katastasi"], g["mazi"]) == (EGKEKRIMENI, [_sha("b1")])
+    # έλεγχος που μέτρησε μόνο αυτό το κτίριο, ενώ υπάρχει και άλλο
+    s["elegxoi"][0]["mazi"] = []
+    with pytest.raises(ValueError, match="δεν ελέγχθηκε"):
+        _bale(m, "a", EGKEKRIMENI, 2, sovara=s, mazi=[_sha("b1")])
+
+
 def _bale(
     m: dict[str, Any], ekdosi: str, katastasi: str, ora: int, montelo: str = "ΣΠΙΤΙ", **alla: Any
 ) -> dict[str, Any]:

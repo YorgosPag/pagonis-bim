@@ -39,6 +39,13 @@ def parser(sub: Any) -> argparse.ArgumentParser:
     p.add_argument("--logos", help="γιατί, ή τα λόγια της έγκρισης")
     p.add_argument("--kanones", metavar="JSON", help="ποιος εγκρίνει και ποια λάθη σταματούν. Μόνο στην έγκριση")
     p.add_argument("--sovara", metavar="JSON", help="ο έλεγχος σοβαρών λαθών αυτού του IFC. Μόνο στην έγκριση")
+    p.add_argument(
+        "--mazi",
+        action="append",
+        default=[],
+        metavar="IFC",
+        help="άλλο μοντέλο του ίδιου οικοπέδου που ισχύει τώρα. Μόνο στην έγκριση",
+    )
     return p
 
 
@@ -88,6 +95,7 @@ def trexe(a: argparse.Namespace) -> int:
                 anatheorisi=a.anatheorisi,
                 kanones=diavase_kanones(_json(a.kanones)) if a.kanones else None,
                 sovara=_json(a.sovara) if a.sovara else None,
+                mazi=[_apotypoma(Path(x)) for x in a.mazi],
             )
         e = eikona(neo)
         exodos.mkdir(parents=True, exist_ok=True)

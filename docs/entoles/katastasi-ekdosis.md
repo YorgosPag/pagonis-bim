@@ -10,7 +10,7 @@ python -m pagonis_bim katastasi-ekdosis <μητρώο.json> <έξοδος> --eis
 # νέα γραμμή
 python -m pagonis_bim katastasi-ekdosis <μητρώο.json> <έξοδος> --katastasi κοινή --montelo <κωδικός> --ifc <μοντέλο.ifc> --anatheorisi P02 --apo "Μηχανικός Χ" --pote 2030-01-02T10:00 --logos "νέα έκδοση"
 # έγκριση
-python -m pagonis_bim katastasi-ekdosis … --katastasi εγκεκριμένη … --kanones <κανόνες.json> --sovara <έλεγχος.json>
+python -m pagonis_bim katastasi-ekdosis … --katastasi εγκεκριμένη … --kanones <κανόνες.json> --sovara <έλεγχος.json> [--mazi <άλλο.ifc> …]
 ```
 
 `--arxeio`: παλιό IFC που το μητρώο το γράφει μόνο με md5. Βρίσκεται από αυτό και μετριέται το sha256 του.
@@ -29,5 +29,9 @@ python -m pagonis_bim katastasi-ekdosis … --katastasi εγκεκριμένη �
 ```json
 { "ifc_sha256": "3f0c…", "elegxoi": [{ "kodikos": "domisi", "lathi": 0 }] }
 ```
+
+Έλεγχος που μέτρησε μαζί και άλλα μοντέλα, όπως η δόμηση δύο κτιρίων στο ίδιο οικόπεδο, γράφει τα sha256 τους στο
+`mazi`. Στην έγκριση δίνονται με `--mazi` τα άλλα μοντέλα που ισχύουν τώρα. Αν δεν είναι ακριβώς τα ίδια, ο έλεγχος
+μετρά ως «δεν ελέγχθηκε».
 
 Κάθε κωδικός των κανόνων θέλει `lathi: 0`. Αν λείπει ή είναι `null`, η έγκριση σταματά με «δεν ελέγχθηκε».

@@ -34,7 +34,7 @@ TITLOI = {
     OPI: "άνοιγμα γραμμένο αλλά όχι κομμένο",
 }
 SYGKROUSEIS = ("diplo", "epikalypsi", "vathytera")  # όσα ευρήματα της πύλης είναι σύγκρουση
-AMETRITA = ("anelegkto", "xoris_plegma")  # όσα λένε ότι η πύλη δεν μέτρησε
+AMETRITA = ("anelegkto", "anoixto", "xoris_plegma")  # όσα λένε ότι η πύλη δεν μέτρησε, ή όχι με σιγουριά
 SHA = re.compile(r"[0-9a-f]{64}")
 
 
@@ -46,6 +46,7 @@ class Elegxos:
     plithos: int | None = None  # όταν το πλήθος έρχεται έτοιμο από άλλο έλεγχο
     piges: list[str] = field(default_factory=list)
     eisodos: dict[str, Any] = field(default_factory=dict)  # από ποια αρχεία βγήκε
+    mazi: list[str] | None = None  # sha256 των άλλων μοντέλων που μέτρησαν μαζί
 
     @property
     def lathi(self) -> int | None:
@@ -60,6 +61,7 @@ class Elegxos:
             "den_elegxthikan": len(self.ametrita),
             "piges": self.piges,
             "eisodos": self.eisodos,
+            **({} if self.mazi is None else {"mazi": self.mazi}),
             "vrethikan": self.vrethikan,
             "ametrita": self.ametrita,
         }
@@ -93,7 +95,9 @@ def _stoixeio(e: Any, logos: str, **alla: Any) -> dict[str, Any]:
 
 
 def elegxos_nok(p: Path | None, sha: str) -> Elegxos:
-    """``{"ifc_sha256", "lathi", "piges": [άρθρα], "mazi": [sha256 άλλων μοντέλων]}`` από τον έλεγχο δόμησης."""
+    """``{"ifc_sha256", "lathi", "piges": [άρθρα], "mazi": [sha256 άλλων μοντέλων]}`` από τον έλεγχο δόμησης.
+
+    Προαιρετικό ``ametrita``: λίστα με όσα δεν κρίνονται αυτόματα, π.χ. χώρος μέσα στην ανοχή του ορίου."""
     if p is None:
         return _xoris(NOK, "δεν δόθηκε αρχείο του ελέγχου ΝΟΚ")
     d = _json(p)
@@ -101,18 +105,27 @@ def elegxos_nok(p: Path | None, sha: str) -> Elegxos:
         raise ValueError(f"{p.name}: θέλει ifc_sha256, lathi και piges")
     if d["ifc_sha256"] != sha:
         return _xoris(NOK, f"το αρχείο {p.name} είναι για άλλο IFC")
-    n, piges, mazi = d["lathi"], d["piges"], d.get("mazi", [])
+    n, piges, mazi, ametrita = d["lathi"], d["piges"], d.get("mazi", []), d.get("ametrita", [])
     if not isinstance(piges, list) or not all(isinstance(x, str) and x.strip() for x in piges):
         raise ValueError(f"{p.name}: piges = λίστα με τα άρθρα")
     if not isinstance(mazi, list) or not all(isinstance(x, str) and SHA.fullmatch(x) for x in mazi):
         raise ValueError(f"{p.name}: mazi = λίστα με sha256")
+    if not isinstance(ametrita, list) or not all(isinstance(x, str) and x.strip() for x in ametrita):
+        raise ValueError(f"{p.name}: ametrita = λίστα με το τι δεν κρίθηκε και γιατί")
     if n is None:
         return _xoris(NOK, f"το αρχείο {p.name} γράφει ότι δεν ελέγχθηκε")
     if not isinstance(n, int) or isinstance(n, bool) or n < 0:
         raise ValueError(f"{p.name}: lathi = ακέραιος από 0 και πάνω, ή null")
     if n and not piges:
         raise ValueError(f"{p.name}: παράβαση νόμου χωρίς άρθρο")
-    return Elegxos(NOK, plithos=n, piges=piges, eisodos={"arxeio": p.name, "sha256": apotypoma(p), "mazi": mazi})
+    return Elegxos(
+        NOK,
+        ametrita=[{"logos": x} for x in ametrita],
+        plithos=n,
+        piges=piges,
+        eisodos={"arxeio": p.name, "sha256": apotypoma(p)},
+        mazi=mazi,
+    )
 
 
 def diavase_feronta(p: Path) -> list[Epilogi]:

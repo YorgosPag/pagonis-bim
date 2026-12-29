@@ -5,7 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
@@ -125,20 +125,27 @@ def _vale(gr: list[Grammi], **g: Any) -> list[Grammi]:
     return [*gr, {"aa": len(gr) + 1} | g | {"prin": _apotypoma(gr[-1]) if gr else ""}]
 
 
-def _sovara(d: Any, sha: str, kan: Kanones) -> None:
-    """Σταματά αν κάποιο σοβαρό λάθος είναι ανοιχτό ή δεν ελέγχθηκε σε αυτό ακριβώς το αρχείο."""
+def _sovara(d: Any, sha: str, kan: Kanones, mazi: Collection[str]) -> None:
+    """Σταματά αν κάποιο σοβαρό λάθος είναι ανοιχτό ή δεν ελέγχθηκε σε αυτό ακριβώς το αρχείο.
+
+    Έλεγχος που γράφει `mazi` μέτρησε και άλλα μοντέλα: ισχύει μόνο αν είναι ακριβώς αυτά που δίνονται στην έγκριση."""
     if not isinstance(d, dict) or d.get("ifc_sha256") != sha:
         raise ValueError("ο έλεγχος σοβαρών λαθών δεν είναι για αυτό το αρχείο")
     apotelesmata: dict[str, Any] = {}
+    alla: set[str] = set()
     for x in d["elegxoi"]:
         if x["kodikos"] in apotelesmata:
             raise ValueError(f"ο έλεγχος «{x['kodikos']}» είναι γραμμένος δύο φορές")
         apotelesmata[x["kodikos"]] = x.get("lathi")
+        if "mazi" in x and set(x["mazi"]) != set(mazi):
+            apotelesmata[x["kodikos"]] = None
+            alla.add(x["kodikos"])
     empodia = []
     for k, (titlos, vasi) in kan.sovara.items():
         n = apotelesmata.get(k)
         if not isinstance(n, int) or isinstance(n, bool) or n < 0:
-            empodia.append(f"{titlos}: δεν ελέγχθηκε ({vasi})")
+            me = " μαζί με αυτά τα άλλα μοντέλα" if k in alla else ""
+            empodia.append(f"{titlos}: δεν ελέγχθηκε{me} ({vasi})")
         elif n:
             empodia.append(f"{titlos}: {n} ({vasi})")
     if empodia:
@@ -157,6 +164,7 @@ def prosthese(
     anatheorisi: str = "",
     kanones: Kanones | None = None,
     sovara: Any = None,
+    mazi: Collection[str] = (),
 ) -> dict[str, Any]:
     """Νέο μητρώο με μία γραμμή παραπάνω. Στην έγκριση, και η παλιά εγκεκριμένη περνά στο αρχείο."""
     gr = elegxos(mitroo)
@@ -171,14 +179,14 @@ def prosthese(
             raise ValueError(f"δεν εγκρίνει ο/η «{apo}»")
         if "T" not in pote:
             raise ValueError("η έγκριση θέλει και ώρα")
-        _sovara(sovara, sha256, kanones)
+        _sovara(sovara, sha256, kanones, mazi)
     koina = {"montelo": montelo, "pote": pote, "apo": apo}
     if katastasi == EGKEKRIMENI and palia and EGKEKRIMENI in METAVASEIS[palia["katastasi"]]:
         for g in trexouses(gr).values():
             if g["montelo"] == montelo and g["katastasi"] == EGKEKRIMENI:
                 x = {"anatheorisi": g["anatheorisi"], "sha256": g["sha256"], "katastasi": ARXEIO}
                 gr = _vale(gr, **koina, **x, logos=f"εγκρίθηκε η {sha256[:8]}")
-    neo = {
+    neo: dict[str, Any] = {
         "anatheorisi": anatheorisi or (palia["anatheorisi"] if palia else ""),
         "sha256": sha256,
         "katastasi": katastasi,
@@ -186,6 +194,8 @@ def prosthese(
     }
     if katastasi == EGKEKRIMENI:
         neo["sovara_sha256"] = _apotypoma(sovara)  # με ποιον έλεγχο δόθηκε η έγκριση
+        if mazi:
+            neo["mazi"] = sorted(set(mazi))
     d = {**mitroo, KLEIDI: _vale(gr, **koina, **neo)}
     monon_prosthiki(mitroo, d)
     return d

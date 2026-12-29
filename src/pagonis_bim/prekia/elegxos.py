@@ -9,7 +9,7 @@ from __future__ import annotations
 import hashlib
 import json
 from collections.abc import Iterable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, fields
 from pathlib import Path
 from typing import Any
 
@@ -34,11 +34,25 @@ OMADES = ("preki", "toixopoiia", "stirizei")  # με αυτή τη σειρά: �
 
 
 @dataclass(frozen=True)
+class KanonasEdrasis:
+    """Άλλη ελάχιστη έδραση, για πρέκι που οι τοίχοι από πάνω του ταιριάζουν όλοι."""
+
+    kodikos: str
+    toixos: Epilogi
+    paxos_m: float
+    max_anoigma_m: float
+    max_toublo_m: float
+    edrasi_m: float
+
+
+@dataclass(frozen=True)
 class Parametroi:
     toixopoiia: tuple[Epilogi, ...]
     preki: tuple[Epilogi, ...]
     stirizei: tuple[Epilogi, ...]
     edrasi_m: float
+    edrasi_kanones: tuple[KanonasEdrasis, ...]
+    anoxi_paxous_m: float
     min_anoigma_m: float
     anoxi_epafis_m: float
     min_stirixi_paxous: float
@@ -46,6 +60,27 @@ class Parametroi:
     anazitisi_m: float
     konta_m: float
     piges: dict[str, dict[str, Any]] = field(default_factory=dict)
+
+
+def _diavase_kanones(lista: Any) -> tuple[KanonasEdrasis, ...]:
+    if not isinstance(lista, list):
+        raise ValueError("edrasi_kanones: θέλει λίστα")
+    onomata = [x.name for x in fields(KanonasEdrasis)]
+    r: list[KanonasEdrasis] = []
+    for y in lista:
+        if not isinstance(y, dict) or set(y) != set(onomata):
+            raise ValueError(f"edrasi_kanones: κάθε κανόνας έχει ακριβώς τα {', '.join(onomata)}")
+        kodikos = str(y["kodikos"]).strip()
+        if not kodikos or kodikos in {x.kodikos for x in r}:
+            raise ValueError("edrasi_kanones: κάθε κανόνας έχει δικό του κωδικό")
+        arithmoi = {k: y[k] for k in onomata if k.endswith("_m")}
+        if any(isinstance(x, bool) or not isinstance(x, int | float) or x <= 0 for x in arithmoi.values()):
+            raise ValueError(f"edrasi_kanones, {kodikos}: θετικοί αριθμοί σε μέτρα")
+        toixos = diavase_epilogi(y["toixos"])
+        if toixos.ola or toixos.layer:
+            raise ValueError(f"edrasi_kanones, {kodikos}: ο τοίχος διαλέγεται με υλικό, όνομα ή ιδιότητα")
+        r.append(KanonasEdrasis(kodikos, toixos, **{k: float(x) for k, x in arithmoi.items()}))
+    return tuple(r)
 
 
 def diavase_parametrous(ergo: Path | None = None) -> Parametroi:
@@ -65,6 +100,8 @@ def diavase_parametrous(ergo: Path | None = None) -> Parametroi:
             if not isinstance(x["timi"], list) or not x["timi"]:
                 raise ValueError(f"{k}: θέλει λίστα με μία επιλογή τουλάχιστον")
             r[k] = tuple(diavase_epilogi(y) for y in x["timi"])
+        elif k == "edrasi_kanones":
+            r[k] = _diavase_kanones(x["timi"])
         elif isinstance(x["timi"], bool) or not isinstance(x["timi"], int | float) or x["timi"] <= 0:
             raise ValueError(f"{k}: θέλει θετικό αριθμό")
         else:
@@ -151,20 +188,44 @@ class Stirigmata:
                     kommatia.append(tomi(s.plegma, z - dz, kouti))
         return shapely.union_all(kommatia).intersection(p), [s for s in geitones if s.anoixto]
 
+    def pano_apo(self, q: tuple[float, float], z: float) -> tuple[float, list[Soma]] | None:
+        """(ως ποιο ύψος φτάνουν, ποια είναι) τα σώματα στη σειρά πάνω από το σημείο q. None όταν δεν μετριέται."""
+        diastimata: list[tuple[float, float, int]] = []
+        poia: list[Soma] = []
+        for s in self.konta(shapely.points(q), z - self.anoxi, np.inf):
+            ypsi = np.unique(_tomes(s, q).round(4))
+            if s.anoixto or len(ypsi) % 2:
+                return None
+            for a, b in ypsi.reshape(-1, 2):
+                diastimata.append((float(a), float(b), len(poia)))
+                poia.append(s)
+        telos = z
+        r: list[Soma] = []
+        for a, b, i in sorted(diastimata):
+            if a <= telos + self.anoxi and b > telos + 1e-3:
+                telos = b
+                r.append(poia[i])
+        return telos - z, r
+
     def epomeno(self, q: tuple[float, float], z: float) -> tuple[float, Soma] | None:
         """(πόσο πιο κάτω από το z είναι, ποιο είναι) το πρώτο σώμα κάτω από το σημείο q."""
         r = None
         for s in self.konta(shapely.points(q), -np.inf, z):
-            tr = s.v[s.t]
-            a, b, c = (tr[:, i, :2] - q for i in range(3))
-            w = np.stack([_stavros(b, c), _stavros(c, a), _stavros(a, b)], axis=1)
-            olo = w.sum(axis=1)
-            k = (np.abs(olo) > 1e-12) & ((w * np.sign(olo)[:, None]) >= -1e-12).all(axis=1)
-            ypsi = (w[k] * tr[k][:, :, 2]).sum(axis=1) / olo[k]
+            ypsi = _tomes(s, q)
             ypsi = ypsi[ypsi < z - 1e-4]
             if len(ypsi) and (r is None or z - ypsi.max() < r[0]):
                 r = float(z - ypsi.max()), s
         return r
+
+
+def _tomes(s: Soma, q: tuple[float, float]) -> Fl:
+    """Σε ποια ύψη κόβει το σώμα η κατακόρυφη στο q."""
+    tr = s.v[s.t]
+    a, b, c = (tr[:, i, :2] - q for i in range(3))
+    w = np.stack([_stavros(b, c), _stavros(c, a), _stavros(a, b)], axis=1)
+    olo = w.sum(axis=1)
+    k = (np.abs(olo) > 1e-12) & ((w * np.sign(olo)[:, None]) >= -1e-12).all(axis=1)
+    return np.asarray((w[k] * tr[k][:, :, 2]).sum(axis=1) / olo[k])
 
 
 def _stavros(a: Fl, b: Fl) -> Fl:
@@ -294,6 +355,8 @@ class Apotelesma:
     lathi: list[dict[str, Any]] = field(default_factory=list)
     ametrita: list[dict[str, Any]] = field(default_factory=list)
     mikra: list[dict[str, Any]] = field(default_factory=list)
+    me_kanona: list[dict[str, Any]] = field(default_factory=list)
+    kremasta: list[dict[str, Any]] = field(default_factory=list)
     anoigmata: list[dict[str, Any]] = field(default_factory=list)
     synolo: dict[str, int] = field(default_factory=dict)
 
@@ -320,31 +383,108 @@ def _onomata(somata: list[Soma]) -> str:
     return ", ".join(sorted({str(s.e.Name or s.e.GlobalId) for s in somata}))
 
 
+def _simeia(k: Keno) -> list[tuple[float, float]]:
+    """Πέντε σημεία κατά μήκος του κενού, λίγο έξω από τη μέση του πλάτους για να μην πέφτουν σε ακμή."""
+    d, c = np.array(k.aksonas), np.array(k.kentro) + 0.137 * k.platos * np.array([-k.aksonas[1], k.aksonas[0]])
+    return [(float(q[0]), float(q[1])) for q in (c + x * k.mikos * d for x in (-0.45, -0.23, 0.01, 0.24, 0.45))]
+
+
+def _korifi(omada: list[Soma], q: tuple[float, float]) -> float:
+    return max((float(x.max()) for s in omada if len(x := _tomes(s, q))), default=np.nan)
+
+
+def _kanonas(
+    k: Keno, p: Any, z0: float, omada: list[Soma], toixoi: Stirigmata, par: Parametroi
+) -> tuple[KanonasEdrasis, float] | None:
+    """(ο κανόνας του έργου για αυτό το πρέκι, το ψηλότερο τούβλο από πάνω του).
+
+    Αν κάτι δεν μετριέται, ή ένας από τους τοίχους δεν ταιριάζει, κανένας κανόνας: ισχύει το `edrasi_m`."""
+    if not par.edrasi_kanones:
+        return None
+    ypsos = 0.0
+    poioi: dict[int, Any] = {}
+    for q in _simeia(k):
+        z = _korifi(omada, q)
+        pano = None if np.isnan(z) else toixoi.pano_apo(q, z)
+        if pano is None:
+            return None
+        ypsos = max(ypsos, pano[0])
+        poioi |= {s.e.id(): s.e for s in pano[1]}
+    if not poioi:  # χωρίς τούβλο από πάνω: ο τοίχος είναι αυτός όπου πατά το πρέκι
+        pata = p.buffer(-0.01)
+        for s in toixoi.konta(p, z0 - 0.05, z0 - 0.05):
+            if not s.anoixto and tomi(s.plegma, z0 - 0.05, pata).area > 1e-3:
+                poioi[s.e.id()] = s.e
+    if not poioi:
+        return None
+    for kn in par.edrasi_kanones:
+        if (
+            abs(k.platos - kn.paxos_m) <= par.anoxi_paxous_m
+            and k.mikos <= kn.max_anoigma_m + par.anoxi_edrasis_m
+            and ypsos <= kn.max_toublo_m + par.anoxi_edrasis_m
+            and all(kn.toixos.pianei(e, []) for e in poioi.values())
+        ):
+            return kn, ypsos
+    return None
+
+
+def _kremetai(k: Keno, omada: list[Soma], feron: Stirigmata, dika: frozenset[int], anoxi_m: float) -> bool:
+    """Κατέβασμα μπετόν: σε όλο το κενό ακουμπά από κάτω φέρον στοιχείο, με σύνδεση δηλωμένη στο IFC."""
+    for q in _simeia(k):
+        z = _korifi(omada, q)
+        if np.isnan(z) or not any(
+            s.e.id() not in dika
+            and not s.anoixto
+            and _syndedemena(s.e) & dika
+            and any(abs(y - z) <= anoxi_m for y in _tomes(s, q))
+            for s in feron.konta(shapely.points(q), z - anoxi_m, z + anoxi_m)
+        ):
+            return False
+    return True
+
+
 def _edraseis(
-    z: float, p: Any, omada: list[Soma], st: Stirigmata, par: Parametroi, r: Apotelesma, feron: Stirigmata
+    z: float,
+    p: Any,
+    omada: list[Soma],
+    st: Stirigmata,
+    par: Parametroi,
+    r: Apotelesma,
+    feron: Stirigmata,
+    toixoi: Stirigmata,
 ) -> int:
     dika = frozenset(s.e.id() for s in omada)
     stirixi, anoixta = st.kato_apo(p, z)
     n = 0
-    for k in kena(p, stirixi, par.min_stirixi_paxous, par.edrasi_m):
+    megisti = max([par.edrasi_m, *(x.edrasi_m for x in par.edrasi_kanones)])
+    for k in kena(p, stirixi, par.min_stirixi_paxous, megisti):
         poio = min(omada, key=lambda s: _apostasi(s, k.kentro))
         x = _stoixeio(poio.e) | {"thesi": _thesi(k.kentro, z), "mikos_m": k.mikos, "edraseis_m": list(k.edraseis)}
         if k.mikos < par.min_anoigma_m:
             r.mikra.append(x | {"logos": "μικρό κενό κάτω από πρέκι"})
             continue
         n += 1
+        if _kremetai(k, omada, feron, dika, par.anoxi_epafis_m):
+            r.kremasta.append(x | {"logos": "κρέμεται από το φέρον στοιχείο πάνω του, με δηλωμένη σύνδεση"})
+            continue
+        kn = _kanonas(k, p, z, omada, toixoi, par)
+        edrasi = kn[0].edrasi_m if kn else par.edrasi_m
+        if kn:
+            x |= {"kanonas": kn[0].kodikos, "toublo_m": round(kn[1], 3)}
         logoi = []
         for i in (0, 1):
-            if k.edraseis[i] >= par.edrasi_m - par.anoxi_edrasis_m:
+            if k.edraseis[i] >= edrasi - par.anoxi_edrasis_m:
                 continue
             akra = _sto_akro(k, i, z, feron, dika)
             if any(_syndedemena(s.e) & dika for s in akra):
                 continue
-            ti = f"έδραση {k.edraseis[i] * 100:.0f} εκ. αντί για {par.edrasi_m * 100:.0f}"
+            ti = f"έδραση {k.edraseis[i] * 100:.0f} εκ. αντί για {edrasi * 100:.0f}"
             if akra:
                 ti += f", ακουμπά στο {akra[0].e.Name or akra[0].e.GlobalId} χωρίς δηλωμένη σύνδεση"
             logoi.append(ti)
         if not logoi:
+            if kn and min(k.edraseis) < par.edrasi_m - par.anoxi_edrasis_m:
+                r.me_kanona.append(x | {"logos": f"έδραση ως {edrasi * 100:.0f} εκ. με τον κανόνα {kn[0].kodikos}"})
             continue
         if anoixta:
             r.ametrita.append(x | {"logos": f"δεν μετρήθηκε, ανοιχτό πλέγμα από κάτω: {_onomata(anoixta)}"})
@@ -437,7 +577,8 @@ def elegxe(f: Any, par: Parametroi, nimata: int | None = None) -> Apotelesma:
     for z, p, omada in _omades(toixoi):
         _toixopoiia(z, p, omada, st, par, r)
     feron = Stirigmata([s for s in somata if s.omada != "toixopoiia"], par.anoxi_epafis_m)
-    n = sum(_edraseis(z, p, omada, st, par, r, feron) for z, p, omada in _omades(prekia))
+    touvla = Stirigmata(toixoi, par.anoxi_epafis_m)
+    n = sum(_edraseis(z, p, omada, st, par, r, feron, touvla) for z, p, omada in _omades(prekia))
     for e in koufomata:
         m = [pl[x.id()] for x in meri[e.id()] if x.id() in pl]
         if not m:
@@ -494,6 +635,8 @@ def prekia(ifc: Path, ergo: Path | None = None, nimata: int | None = None) -> di
         "vrethikan": r.lathi,
         "ametrita": r.ametrita,
         "mikra_kena": r.mikra,
+        "me_kanona": r.me_kanona,
+        "kremasta": r.kremasta,
         "koufomata": r.anoigmata,
     }
 
@@ -511,7 +654,13 @@ def keimeno(d: dict[str, Any], deigma: int = 60) -> str:
         f"Ελέγχθηκαν {y['toixoi']} τοίχοι από τούβλο, {y['anoigmata_me_preki']} ανοίγματα κάτω από πρέκι ή σενάζ, "
         f"{y['koufomata_se_toixopoiia']} κουφώματα μέσα σε τοιχοποιία.",
     ]
-    for titlos, k in (("Λάθη", "vrethikan"), ("Δεν ελέγχθηκαν", "ametrita"), ("Μικρά κενά", "mikra_kena")):
+    for titlos, k in (
+        ("Λάθη", "vrethikan"),
+        ("Δεν ελέγχθηκαν", "ametrita"),
+        ("Μικρότερη έδραση, δεκτή με κανόνα του έργου", "me_kanona"),
+        ("Κρέμονται από δοκάρι ή πλάκα", "kremasta"),
+        ("Μικρά κενά", "mikra_kena"),
+    ):
         if not d[k]:
             continue
         r += ["", f"## {titlos}", ""]

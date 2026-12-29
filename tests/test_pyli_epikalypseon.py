@@ -382,6 +382,12 @@ def test_stoixeio_ekso_apo_to_ktirio(tmp_path: Path, dokari: Kouti, eidos: str |
     assert ("Έξω από το κτίριο ή μεγαλύτερα" in _md(r.dedomena)) is (eidos is not None)
 
 
+def test_ena_lathos_den_metakinei_to_ktirio(tmp_path: Path) -> None:
+    """Σε μικρό μοντέλο ένα στοιχείο χιλιόμετρα μακριά δεν βγάζει έξω τα σωστά."""
+    r = pyli(_ktirio(tmp_path / "a.ifc", ("IfcBeam", "DOKARI", XILIA), plithos=12), "episimi", nimata=1)
+    assert _onomata(r.dedomena) == {frozenset({"DOKARI"}): "ektos_ktiriou"}
+
+
 def test_to_perithorio_einai_parametros(tmp_path: Path) -> None:
     ifc = _ktirio(tmp_path / "a.ifc", ("IfcBeam", "DOKARI", (2.6, 2.6, 63, 2.8, 2.8, 63.2)))
     kan = tmp_path / "k.json"

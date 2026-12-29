@@ -119,6 +119,51 @@ def test_parathyro_me_xamili_podia() -> None:
     assert len(r["koufomata"]) == 1
 
 
+def skala(h: float) -> dict[str, list[dict[str, Any]]]:
+    """Σκάλα με 10 ρίχτια 0,175 και πάτημα 0,28. Δεξιά τοίχος, αριστερά στηθαίο παράλληλο στη γραμμή των ακμών, h πάνω
+    από κάθε ακμή."""
+    ri, pa, n = 0.175, 0.28, 10
+    b: list[tuple[str, str, np.ndarray]] = []
+
+    def vale(onoma: str, k: Kouti, c: str = "IfcWall") -> None:
+        b.append((onoma, c, np.array(korifes(k), np.float32)))
+
+    vale("kato", (-1.5, 0, -0.2, 0, 1, 0))
+    for i in range(n):
+        vale(f"skali{i}", (i * pa, 0, (i + 1) * ri - 0.1, (i + 1) * pa + 0.02, 1, (i + 1) * ri))
+    x1, z1 = n * pa, n * ri
+    vale("pano", (x1, 0, z1 - 0.2, x1 + 1.5, 1, z1))
+    vale("toixos", (-1.5, 1, -0.2, x1 + 1.5, 1.2, z1 + 2.5))
+    vale("akri", (x1 + 1.5, -0.1, -0.2, x1 + 1.6, 1.2, z1 + 2.5))
+    vale("piso", (-1.6, -0.1, -0.2, -1.5, 1.2, 2.5))
+    vale("stith_pano", (x1, -0.05, z1 - 0.2, x1 + 1.5, 0, z1 + 1.1))
+    vale("stith_kato", (-1.5, -0.05, -0.2, 0, 0, 1.1))
+    vale("edafos", (-4, -4, -0.3, 8, 4, -0.2))
+    vale("H", (-1.4, 0.1, 0, -0.1, 0.9, 2.4), "IfcSpace")
+    k = np.array(korifes((0, -0.05, 0, x1, 0, 1)), np.float32)
+    klisi = k[:, 0] * ri / pa + ri  # η γραμμή των ακμών: η ακμή του πρώτου σκαλιού είναι στο x = 0
+    k[:, 2] = np.where(k[:, 2] > 0.5, klisi + h, klisi - 2 * ri)
+    b.append(("stith", "IfcRailing", k))
+    M = [
+        {"g": o, "c": c, "n": o, "ln": "", "kt": "K", "b": [*map(float, v.min(0)), *map(float, v.max(0))]}
+        for o, c, v in b
+    ]
+    V = np.concatenate([v[np.array(PLEVRES)] for _, _, v in b])
+    par = {q: v["timi"] for q, v in arxikes().items()}
+    return elegxos(V, np.repeat(np.arange(len(M)), 12), M, par)
+
+
+def test_koupasti_skalas_metra_apo_tin_akmi() -> None:
+    assert skala(1.01) == {"kena": [], "koufomata": [], "oriaka": []}
+
+
+@pytest.mark.parametrize("h", [0.65, 0.85])
+def test_xamili_koupasti_skalas_vgainei(h: float) -> None:
+    r = skala(h)["kena"]
+    assert r and {x["leipei"] for x in r} == {"χαμηλό στηθαίο"}
+    assert min(x["ypsos_prostasias"] for x in r) == pytest.approx(h, abs=0.04)
+
+
 # --- κανόνες έργου
 
 
@@ -230,6 +275,29 @@ def test_strammeno_kai_geoanafermeno(tmp_path: Path) -> None:
     assert k["orofos"] == "1ος"
     mesi = (np.array(k["apo"]) + np.array(k["eos"])) / 2 - m[:2, 3]
     assert mesi @ m[:2, :2] == pytest.approx([0, 1.05], abs=0.25)  # το χείλος είναι ως 0,35 έξω
+
+
+def test_apothiki_dinei_to_idio(tmp_path: Path) -> None:
+    p = montelo(tmp_path / "x.ifc")
+    ex = []
+    for i, extra in enumerate(
+        ([], ["--apothiki", str(tmp_path / "a.sqlite")], ["--apothiki", str(tmp_path / "a.sqlite")])
+    ):
+        o = tmp_path / f"e{i}.json"
+        main(["elegxos-ptosis", str(o), str(p), *extra])
+        ex.append(o.read_bytes())
+    assert ex[0] == ex[1] == ex[2]
+
+
+def test_stoixeio_xiliometra_makria_leei_poio_einai(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    f = ifcopenshell.open(str(montelo(tmp_path / "x.ifc")))
+    e = next(x for x in f.by_type("IfcWall") if x.Name == "anat")
+    m = np.eye(4)
+    m[0, 3] = 26000
+    ifcopenshell.api.geometry.edit_object_placement(f, product=e, matrix=m)
+    f.write(str(tmp_path / "y.ifc"))
+    assert main(["elegxos-ptosis", str(tmp_path / "e.json"), str(tmp_path / "y.ifc")]) == 2
+    assert f"{e.GlobalId} anat" in capsys.readouterr().err
 
 
 def test_lathi_eisodou(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:

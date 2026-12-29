@@ -27,6 +27,7 @@ def parser(sub: Any) -> argparse.ArgumentParser:
     p.add_argument("exodos", help="αρχείο αναφοράς .json")
     p.add_argument("ifc", nargs="+", help="όλα τα κτίρια του έργου: μοντέλο.ifc ή ΟΝΟΜΑ=μοντέλο.ifc (μόνο ανάγνωση)")
     p.add_argument("--kanones", help="κανόνες έργου .json: παράμετροι με πηγή και δεκτά σημεία")
+    p.add_argument("--apothiki", help="αρχείο .sqlite με έτοιμα πλέγματα (εκτός git): ξαναδιαβάζεται μόνο ό,τι άλλαξε")
     return p
 
 
@@ -46,7 +47,9 @@ def trexe(a: argparse.Namespace) -> int:
             raise ValueError("δύο μοντέλα με το ίδιο όνομα· δώσε ΟΝΟΜΑ=μοντέλο.ifc")
         par, dekta = diavase(Path(a.kanones) if a.kanones else None)
         piges = {n: {"arxeio": p.name, "sha256": sha256_arxeiou(p)} for n, p in montela}
-        r = ektelesi([(n, ifcopenshell.open(str(p))) for n, p in montela], {k: v["timi"] for k, v in par.items()})
+        anoixta = [(n, ifcopenshell.open(str(p))) for n, p in montela]
+        timi = {k: v["timi"] for k, v in par.items()}
+        r = ektelesi(anoixta, timi, Path(a.apothiki) if a.apothiki else None)
         ok: list[Any] = []
         axrista = dekta
         for k in ("kena", "koufomata", "oriaka"):

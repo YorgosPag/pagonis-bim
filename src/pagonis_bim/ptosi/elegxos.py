@@ -99,6 +99,16 @@ def omades(m: Pinakas) -> list[Pinakas]:
     return out
 
 
+def kontinotero(g: Pinakas, t: Pinakas) -> tuple[Pinakas, Pinakas]:
+    """Για κάθε κελί του g: ο δείκτης του πιο κοντινού του t και το τετράγωνο της απόστασης, σε κελιά."""
+    i, d = [], []
+    for q in np.array_split(g, len(g) // 200 + 1):
+        a = ((q[:, None] - t[None]) ** 2).sum(2)
+        i.append(a.argmin(1))
+        d.append(a.min(1))
+    return np.concatenate(i), np.concatenate(d)
+
+
 class Plegma:
     def __init__(self, V: Pinakas, E: Pinakas, M: list[Stoixeio], P: dict[str, Any]) -> None:
         self.V, self.E, self.M, self.P = V, E, M, P
@@ -210,7 +220,7 @@ class Plegma:
             vima(F[i : i + 1000000], pv)
         return N
 
-    def kindynos(self, emp: int) -> list[tuple[int, Pinakas, int, int, bool]]:
+    def kindynos(self, emp: int) -> list[tuple[int, Pinakas, int, int, bool, float | None]]:
         """emp: τι εμποδίζει (3 = κλειστά κουφώματα, 1 = ανοιχτά). [(z, κελιά, ύψη που περνούν, πόσα ύψη, ευθεία)]"""
         P = self.P
         A = self.A
@@ -256,20 +266,79 @@ class Plegma:
                     X = fardos(X, 1, 1) & Fr
                 hit[X & D & ~pano[b1 - 1]] |= np.uint32(1 << bi)
             if hit.any():
+                xam = self.xamila(z, sl, hit, len(par))
                 # μόνο το χείλος: κελιά πτώσης δίπλα σε κελί που δεν είναι πτώση
                 e = (hit > 0) & fardos(~(hit > 0), 2, 2)
-                for g in omades(e):
-                    g, eu = self.eutheia(g, hit, T, oc, par, rad)
-                    out.append(
-                        (
-                            z,
-                            g + np.array([sl[0].start, sl[1].start]),
-                            int(np.bitwise_or.reduce(hit[g[:, 0], g[:, 1]])),
-                            len(par),
-                            eu,
-                        )
-                    )
+                for m, xamilo in ((e & ~xam, False), (e & xam & (hit > 0), True)):
+                    for g in omades(m):
+                        g, eu = self.eutheia(g, hit, T, oc, par, rad)
+                        arxi = np.array([sl[0].start, sl[1].start])
+                        yp = self.ypsos_akmis(z, g + arxi) if xamilo else None
+                        if yp is None or yp < P["YPSOS"] - 0.005:
+                            bits = int(np.bitwise_or.reduce(hit[g[:, 0], g[:, 1]]))
+                            out.append((z, g + arxi, bits, len(par), eu, yp))
         return out
+
+    def epifaneia(self, z: int, sl: tuple[slice, slice]) -> Pinakas:
+        """Η επιφάνεια κάθε πατήματος της στάθμης ως την άκρη της, και όπου στενεύει κάτω από το πλάτος του πέλματος."""
+        A = self.A
+        eleftheri = ((A[z][sl] & 1) > 0) & ~((A[z + 1 : z + 7][(slice(None), *sl)] & 1) > 0).any(0)
+        s: Pinakas = (A[z][sl] & 8) > 0
+        for _ in range(round(self.P["STENO"] / self.P["DX"])):
+            if not s.any():
+                break
+            s = s | (fardos(s, 1, 1) & eleftheri)
+        return s
+
+    def xamila(self, z: int, sl: tuple[slice, slice], hit: Pinakas, n: int) -> Pinakas:
+        """Κελιά όπου λείπει μόνο ύψος: κλειστά κάτω, ανοιχτά από ένα ύψος και πάνω.
+
+        Το ύψος της κουπαστής μετριέται κάθετα πάνω από την ακμή του σκαλοπατιού. Κελί πιο κοντά σε χαμηλότερο πάτημα
+        κρίνεται από εκείνο, στη δική του στάθμη, και εδώ σβήνεται από το `hit`."""
+        kleisto = ~hit & np.uint32((1 << n) - 1)
+        xam: Pinakas = (hit > 0) & (kleisto & 1 > 0) & ((kleisto & (kleisto + 1)) == 0)
+        dn = round(self.P["PTOSI"] / self.P["DZ"])
+        mg = round((self.P["AKTINA"] + self.P["STENO"]) / self.P["DX"])
+        arxi = np.array([sl[0].start, sl[1].start])
+        for g in omades(xam):
+            gg = g + arxi
+            lo, hi = np.maximum(gg.min(0) - mg, 0), gg.max(0) + mg + 1
+            t = (slice(lo[0], hi[0]), slice(lo[1], hi[1]))
+            kato = np.zeros(self.A[z][t].shape, bool)
+            for k in range(max(0, z - dn), z - 1):
+                kato |= self.epifaneia(k, t)
+            a, b = np.argwhere(self.epifaneia(z, t)) + lo, np.argwhere(kato) + lo
+            if len(a) and len(b):
+                allo = g[kontinotero(gg, b)[1] < kontinotero(gg, a)[1]]
+                hit[allo[:, 0], allo[:, 1]] = 0
+        return xam
+
+    def ypsos_akmis(self, z: int, g: Pinakas) -> float | None:
+        """Ύψος του στηθαίου πάνω από το πάτημα (μ.), κάθετα, εκεί όπου η πιο σύντομη γραμμή προς την πτώση το κόβει."""
+        P = self.P
+        mg = round((P["AKTINA"] + P["STENO"]) / P["DX"])
+        lo, hi = np.maximum(g.min(0) - mg, 0), g.max(0) + mg + 1
+        t = np.argwhere(self.epifaneia(z, (slice(lo[0], hi[0]), slice(lo[1], hi[1])))) + lo
+        if not len(t):
+            return None
+        g = g[:: max(1, len(g) // 80)]
+        n = t[kontinotero(g, t)[0]]
+        c, q = (x * P["DX"] + self.o[:2] + P["DX"] / 2 for x in (g, n))
+        zz = z * P["DZ"] + self.o[2]
+        a, b = np.minimum(c, q).min(0) - 0.1, np.maximum(c, q).max(0) + 0.1
+        d, _ = self.simeia([*a, zz - 0.03], [*b, zz + P["DZ"] + 0.03], True)
+        s, _ = self.simeia([*a, zz + 0.1], [*b, zz + 1.6])
+        r = []
+        for x, y in zip(c, q, strict=True):
+            pat = d[((d[:, :2] - y) ** 2).sum(1) < 0.04**2, 2]
+            if not len(pat):
+                continue
+            mikos = max(float(np.hypot(*(x - y))), 1e-6)
+            u = (x - y) / mikos
+            v = s[:, :2] - y
+            k = (v @ u > -0.02) & (v @ u < mikos + 0.02) & (abs(v @ np.array([-u[1], u[0]])) < 0.015)
+            r.append(float(s[k, 2].max() - pat.max()) if k.any() else 0.0)
+        return float(np.percentile(r, 10)) if r else None
 
     def eutheia(
         self,
@@ -355,7 +424,7 @@ def elegxos(V: Pinakas, E: Pinakas, M: list[Stoixeio], P: dict[str, Any]) -> dic
     for onoma, emp in (("kleista", 3), ("anoixta", 1)):
         pl.me_kouf = emp == 3
         J: list[dict[str, Any]] = []
-        for z, g, b, n, eu in sorted(pl.kindynos(emp), key=lambda q: -len(q[1])):
+        for z, g, b, n, eu, yp in sorted(pl.kindynos(emp), key=lambda q: -len(q[1])):
             # ίδιο χείλος σε γειτονικές στάθμες (σκάλες, στρώσεις) = ένα σημείο
             c = g * P["DX"] + pl.o[:2] + P["DX"] / 2
             zz = z * P["DZ"] + pl.o[2] + P["DZ"] / 2
@@ -366,9 +435,10 @@ def elegxos(V: Pinakas, E: Pinakas, M: list[Stoixeio], P: dict[str, Any]) -> dic
                     q["eu"] |= eu
                     q["z0"] = min(q["z0"], zz)
                     q["z1"] = max(q["z1"], zz)
+                    q["yp"] = min((v for v in (q["yp"], yp) if v is not None), default=None)
                     break
             else:
-                J.append(dict(z=zz, z0=zz, z1=zz, lo=lo, hi=hi, b=b, n=n, c=c, eu=eu))
+                J.append(dict(z=zz, z0=zz, z1=zz, lo=lo, hi=hi, b=b, n=n, c=c, eu=eu, yp=yp))
         for q in J:
             r = metra(pl, q, P)
             if r is None:
@@ -488,7 +558,9 @@ def metra(pl: Plegma, q: dict[str, Any], P: dict[str, Any]) -> dict[str, Any] | 
         ti = "χαμηλό στηθαίο"
     else:
         ti = "κενό ανάμεσα στα στοιχεία"
-    if ti == "χαμηλό στηθαίο" and yp >= P["YPSOS"] - 0.005:
+    if ti == "χαμηλό στηθαίο" and q["yp"] is not None:
+        yp = q["yp"]
+    elif ti == "χαμηλό στηθαίο" and yp >= P["YPSOS"] - 0.005:
         return None
     if min(hi - lo) > 0.30 and pl_ < P["KENO_ORIZ"]:
         best = (1, lo[ax], hi[ax])

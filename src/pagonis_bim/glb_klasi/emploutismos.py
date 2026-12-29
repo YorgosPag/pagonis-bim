@@ -395,10 +395,11 @@ def _index(
     koufomata: list[dict[str, Any]],
     *,
     pedia: list[str] | None = None,
+    metra: dict[str, dict[str, int]] | None = None,
 ) -> list[Path]:
     """Νέα bytes / sha256 στο index (όροφοι, χώροι, δωμάτια), πηγή γεωμετρίας και IFC εμπλουτισμού (`proelefsi`),
     οι γονείς χωρίς γεωμετρία στο `goneis` (ΚΟΥΦ-GLB-01, #355) και κούφωμα ↔ οπή ↔ φορέας στο `koufomata` (#357)·
-    με `pedia`, και τα πεδία των features στο `pedia` (#413)."""
+    με `pedia`, και τα πεδία των features στο `pedia` (#413)· με `metra`, νέα πλήθη ανά GLB."""
     index = diavase_index(eisodos)
     if index is None:
         return []
@@ -407,6 +408,7 @@ def _index(
         onoma = f"montelo_3d_{o.get('id')}.glb"
         if onoma in nea:
             o["bytes"], o["sha256"] = nea[onoma]
+            o.update((metra or {}).get(onoma, {}))
     for kleidi in STROSEIS_XORON:
         x = index.get(kleidi)
         if isinstance(x, dict) and x.get("arxeio") in nea:

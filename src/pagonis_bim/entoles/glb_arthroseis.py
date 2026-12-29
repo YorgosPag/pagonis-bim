@@ -38,6 +38,11 @@ def parser(sub: Any) -> argparse.ArgumentParser:
         help=f"ObjectType (USERDEFINED) του κόμβου από τον οποίο κληρονομείται το arth "
         f"(#439· προεπιλογή {' '.join(ROLOS_KOMVOU)})",
     )
+    g.add_argument(
+        "--ola-ta-fyllarakia",
+        action="store_true",
+        help="κρατά όλα τα φυλλαράκια των ρολών (προεπιλογή: ένα ανά κουρτίνα, όπου η σελίδα σχεδιάζει τα υπόλοιπα)",
+    )
     return g
 
 
@@ -50,12 +55,20 @@ def trexe(a: argparse.Namespace) -> int:
             fyllo=a.fyllo,
             klironomia=tuple(a.klironomia),
             rolos_komvou=tuple(a.rolos_komvou),
+            ola_ta_fyllarakia=a.ola_ta_fyllarakia,
         ).anafora
     except (OSError, ValueError, re.error) as e:
         print(f"✗ glb-arthroseis: {e}", file=sys.stderr)
         return 2
     for g in ap["glb"]:
         print(f"{g['arxeio']}: {g['features_me']}")
+    r = ap["rola"]
+    if r["kourtines"]:
+        print(f"ρολά: {r['kourtines']} κουρτίνες με ένα φυλλαράκι στη θέση {r['fyllarakia']}")
+    for x in r["olokliro"]:
+        print(
+            f"⚠ ρολό με όλα τα φυλλαράκια ({x['fyllarakia']}): {x['onoma']} {x['gid']}: {x['logos']}", file=sys.stderr
+        )
     for m in ap["proeidopoiiseis"]:
         print(f"⚠ {m}", file=sys.stderr)
     return 0

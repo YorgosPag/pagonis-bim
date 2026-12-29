@@ -28,6 +28,7 @@ import ifcopenshell.geom
 import ifcopenshell.util.element as uel
 
 from ..glb_arthroseis import arthroseis_ifc
+from ..glb_arthroseis import fyllarakia as _f
 from ..glb_klasi import emploutismos as _k
 from ..glb_orofon import KRATISE_PROEPILOGI, fortose_paragogo
 from ..glb_orofon import paragogi as glb_orofon
@@ -214,6 +215,7 @@ def _glb(
     koutia: set[str],
     prosorinos: Path,
     paragogos: types.ModuleType,
+    ola_ta_fyllarakia: bool,
 ) -> dict[str, tuple[bytes, dict[str, Any]]]:
     """Όροφος → (GLB, εγγραφή του στο index). `koutia`: μπαίνουν μόνο για να κριθεί τι κρύβουν, δεν βγαίνουν στο GLB."""
     if not gids:
@@ -241,6 +243,8 @@ def _glb(
     ix = json.loads((glb / "montelo_3d_index.json").read_text(encoding="utf-8"))
     oikogeneia = Ypomontelo(f, _me_progonous(f, gids))
     klaseis, arthroseis = _k.pliroforia(oikogeneia), arthroseis_ifc(oikogeneia)
+    kourtines = {} if ola_ta_fyllarakia else _f.kourtines(oikogeneia)
+    enoseis: list[_f.Apotelesma] = []
     apo: dict[str, tuple[bytes, dict[str, Any]]] = {}
     vgikan: set[str] = set()
     for o in ix["orofoi"]:
@@ -249,6 +253,10 @@ def _glb(
             _k._emploutise_feature(ft, klaseis, set(), set())
             if isinstance(ft.get("gid"), str):
                 ft |= arthroseis.get(ft["gid"], {})
+        js, chunks, enosi = _f.symptyxe(js, chunks, kourtines)
+        enoseis.append(enosi)
+        if enosi.omades:
+            o |= _f.metra(js)
         b = _k.grapse_glb(js, chunks)
         gid = sorted({g for ft in _k._features(js) for g in _gid(ft)})
         if o["id"] == YPOGEIO:
@@ -256,7 +264,9 @@ def _glb(
         vgikan.update(gid)
         apo[o["id"]] = b, {**o, "bytes": len(b), "sha256": hashlib.sha256(b).hexdigest(), "gid": gid}
     _ola_vgikan(f, {o["gid"] for o in fainontai}, vgikan)
-    apo[""] = b"", {"layers": ix["layers"], "materials": ix["materials"]}
+    omades = [x for e in enoseis for x in e.omades]
+    koina = {"layers": ix["layers"], "materials": ix["materials"], "rola": _f.sygkentrotika(enoseis)}
+    apo[""] = b"", {**koina, "omades": omades}
     return apo
 
 
@@ -276,6 +286,48 @@ def _idiotites(e: Any) -> dict[str, dict[str, Any]]:
     }
 
 
+def mia_ana_kourtina(
+    stoixeia: dict[str, dict[str, Any]],
+    kourtines: Iterable[list[str]],
+    palia: Collection[str],
+    eggrafi: Callable[[str, str], dict[str, Any]],
+) -> None:
+    """Κουρτίνα που δείχνεται με ένα φυλλαράκι έχει μία εγγραφή, με πλήθη. Η σελίδα τη βρίσκει από όποιο GlobalId της
+    λίστας `gid` έχει εγγραφή, και κρύβει τα παλιά από την ίδια λίστα."""
+    for gids in kourtines:
+        dika = {g: stoixeia.pop(g) for g in gids if g in stoixeia}
+        if not dika:
+            continue
+        nea = sum(e["kat"] == "neo" for e in dika.values())
+        prin = [g for g in gids if g in palia]
+        allagmena = [g for g in dika if dika[g]["kat"] == "allaxe"]
+        kleidi = next(iter([*allagmena, *prin, *dika]))
+        e = dika.get(kleidi) or eggrafi(kleidi, "neo")
+        if prin:  # η κουρτίνα υπήρχε: άλλαξε, και με νέα φυλλαράκια άλλαξε και το σχήμα της
+            eidi = {x for g in allagmena for x in dika[g]["eidi"]} | ({"geometria"} if nea else set())
+            e = {**e, "kat": "allaxe", "eidi": [x for x in EIDI if x in eidi]}
+            if "geometria" in eidi:
+                e["simeio"] = simeia.OLO
+        stoixeia[kleidi] = {**e, "fyllarakia": {"synolo": len(gids), "nea": nea, "allaxan": len(allagmena)}}
+
+
+def mia_ana_rolo(stoixeia: dict[str, dict[str, Any]], palia: Apotypomata) -> None:
+    """Όσα μέρη ενός ρολού έφυγαν: ένα κρατά ολόκληρη την εγγραφή με το πλήθος, τα υπόλοιπα μόνο ότι έφυγαν. Η σελίδα
+    χρειάζεται κάθε GlobalId για να τα κρύψει."""
+    ana: dict[str, list[str]] = {}
+    for g, e in stoixeia.items():
+        if e["kat"] == "efyge" and (r := palia.stoixeia[g][_ROLO]) is not None:
+            ana.setdefault(r, []).append(g)
+    for r, gids in ana.items():
+        if len(gids) < 2:
+            continue
+        kyrio = r if r in gids else min(gids)
+        stoixeia[kyrio]["meri"] = len(gids)
+        for g in gids:
+            if g != kyrio:
+                stoixeia[g] = {"kat": "efyge"}
+
+
 def _ktirio(
     k: Ktirio,
     exodos: Path,
@@ -288,13 +340,14 @@ def _ktirio(
     anoxi_simeiou: float,
     meridio_olou: float,
     orio_simeiou: int,
+    ola_ta_fyllarakia: bool,
     ergates: ProcessPoolExecutor,
     simeiose: Callable[[str], None],
 ) -> dict[str, Any]:
     kleidi = None
     if apothiki is not None:
         simeiou = (anoxi_simeiou, meridio_olou, orio_simeiou)
-        parametroi = (orio_efygan, sorted(agnoountai), *simeiou, repr(paragogos.SETTINGS))
+        parametroi = (orio_efygan, sorted(agnoountai), *simeiou, ola_ta_fyllarakia, repr(paragogos.SETTINGS))
         kleidi = apothikes.kleidi(sha_arxeiou(k.palio), sha_arxeiou(k.neo), *parametroi)
         if d := apothikes.pare_ktirio(apothiki, kleidi, k.onoma, exodos):
             simeiose(f"{k.onoma}: έτοιμο από την αποθήκη")
@@ -339,9 +392,10 @@ def _ktirio(
     fakeloi = {thesi[g][0] for g in vgainoun} - {""}
     koutia = {g for g, (fakelos, _, onoma) in thesi.items() if fakelos in fakeloi and onoma.startswith(prothema)}
     prosorinos.mkdir()
-    glb = _glb(f, k.neo, vgainoun, koutia, prosorinos, paragogos)
+    glb = _glb(f, k.neo, vgainoun, koutia, prosorinos, paragogos, ola_ta_fyllarakia)
     simeiose(f"{k.onoma}: GLB")
-    koina = glb.pop("", (b"", {}))[1]
+    koina = {"rola": _f.sygkentrotika([]), **glb.pop("", (b"", {}))[1]}
+    kourtines = koina.pop("omades", [])
     orofoi = []
     for fk, (b, eggrafi) in glb.items():
         onoma = f"{k.onoma}_{fk}.glb"
@@ -364,6 +418,8 @@ def _ktirio(
     stoixeia |= {g: eggrafi_stoixeiou(g, "allaxe") for g in al.allaxan}
     stoixeia |= {g: eggrafi_stoixeiou(g, "efyge") for g in al.efygan}
     olo_apo_orio = sum(g in varia and "simeio" in e for g, e in stoixeia.items())
+    mia_ana_kourtina(stoixeia, kourtines, set(palia.stoixeia), eggrafi_stoixeiou)
+    mia_ana_rolo(stoixeia, palia)
     d = {
         "ktirio": k.onoma,
         "vasi": {"arxeio": k.palio.name, "sha256": palia.sha256},
@@ -382,7 +438,9 @@ def _ktirio(
         "monada_simeiou": simeia.MONADA,
         "kryvontai": sorted(kryvontai),
         "stoixeia": dict(sorted(stoixeia.items())),
-        "idiotites": {g: _idiotites(f.by_guid(g)) for g in sorted({*al.nea, *al.allaxan})},
+        "idiotites": {
+            g: _idiotites(f.by_guid(g)) for g in sorted(g for g, e in stoixeia.items() if e["kat"] != "efyge")
+        },
     }
     if apothiki is not None and kleidi is not None:  # πριν αρχίσει το επόμενο κτίριο: διακοπή μετά δεν το χάνει
         apothikes.fylaxe_ktirio(apothiki, kleidi, d, exodos)
@@ -399,6 +457,7 @@ def paragogi(
     anoxi_simeiou: float = simeia.ANOXI,
     meridio_olou: float = simeia.MERIDIO_OLOU,
     orio_simeiou: int = simeia.ORIO_SIMEIOU,
+    ola_ta_fyllarakia: bool = False,
     paragogos: types.ModuleType | None = None,
     simeiose: Callable[[str], None] = lambda _: None,
 ) -> dict[str, Any]:
@@ -440,6 +499,7 @@ def paragogi(
                     anoxi_simeiou=anoxi_simeiou,
                     meridio_olou=meridio_olou,
                     orio_simeiou=orio_simeiou,
+                    ola_ta_fyllarakia=ola_ta_fyllarakia,
                     ergates=ergates,
                     simeiose=simeiose,
                 )

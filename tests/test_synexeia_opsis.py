@@ -385,6 +385,11 @@ def test_apaitisi_gymni_opsi_einai_lathos(tmp_path: Path) -> None:
     assert not r.perna
     grapse_pyli(r, tmp_path / "g")
     assert "**δεν ελέγχθηκαν " in (tmp_path / "g" / ARXEIO_PYLIS_MD).read_text(encoding="utf-8")
+    # χωρίς πάχος στο αρχείο του έργου ισχύει η προεπιλογή, 10 εκ.· 8 επιτρέπονται
+    xoris = {k: v for k, v in APAITISI.items() if k != "paxos_opsis_m"}
+    assert _zitoun(_trexe(tmp_path, ifc, gymnes=g | {"apaitisi": xoris})) == _zitoun(r)
+    okto = _zitoun(_trexe(tmp_path, ifc, gymnes=g | {"apaitisi": xoris | {"paxos_opsis_m": 0.08}}), 270)
+    assert okto["TOYVLO_1", 270] == ("gymni_opsi", 0.08)
     # λεπτότερη από όσο θέλει η όψη
     paxos = {"apaitisi": APAITISI | {"paxos_opsis_m": 0.12}}
     assert _zitoun(_trexe(tmp_path, ifc, gymnes=g | paxos), 270)["TOYVLO_6", 270] == ("lepti_monosi", 0.12)
@@ -437,7 +442,7 @@ def test_apaitisi_freatio_den_einai_sigoura_ekso(tmp_path: Path) -> None:
     assert _zitoun(_trexe(tmp_path, ifc, gymnes=g))["TOYVLO_1", 270][0] == "gymni_opsi"
 
 
-def _imiypaithrios(p: Path, **paxi: float) -> Path:
+def _imiypaithrios(p: Path, epipleon: list[tuple[str, str, Kouti]] | None = None, **paxi: float) -> Path:
     """Ημιυπαίθριος 3 × 2 μ. ανοιχτός προς −y, με δωμάτια αριστερά, δεξιά και πίσω, και δύο κολόνες στο άνοιγμα.
 
     `paxi`: πάχος μόνωσης, `parei` στην κολόνα προς το άνοιγμα, `piso` στην κολόνα προς τα μέσα, `plaino` στον τοίχο."""
@@ -462,7 +467,7 @@ def _imiypaithrios(p: Path, **paxi: float) -> Path:
         lista.append(("IfcCovering", "MONOSI_A3", (s + 0.3, 0, 0, s + 0.3 + x["parei"], 0.3, 3)))
     lista.append(("IfcCovering", "MONOSI_A1", (s, 0.3, 0, s + 0.3, 0.3 + x["piso"], 3)))
     lista.append(("IfcCovering", "MONOSI_A2", (s, 0.3 + x["piso"], 0, s + x["plaino"], 2, 3)))
-    ifc = _montelo(p, lista)
+    ifc = _montelo(p, lista + (epipleon or []))
     _xoros(ifc, "IMI", "EXTERNAL", (s, 0, 0, s + 3, 2, 3))
     _xoros(ifc, "DOMATIO_A", "INTERNAL", (s - 3, 0.2, 0, s - 0.2, 4, 3))
     _xoros(ifc, "DOMATIO_D", "INTERNAL", (s + 3.2, 0.2, 0, s + 6, 4, 3))
@@ -579,7 +584,7 @@ def test_rythmisi_den_xanetai_siopila(tmp_path: Path) -> None:
         {"gymnes": {"toixoi": {"poia": {"onoma": "X"}, "pigi": "x"}}},
         {"gymnes": {"toixoi": TOIXOI | {"pigi": " "}}},
         {"gymnes": {"apaitisi": APAITISI}},
-        {"gymnes": {"toixoi": TOIXOI, "apaitisi": {"pigi": "x"}}},
+        {"gymnes": {"toixoi": TOIXOI, "apaitisi": {"paxos_opsis_m": 0.1}}},
         {"gymnes": {"toixoi": TOIXOI, "apaitisi": APAITISI | {"pigi": " "}}},
         {"gymnes": {"toixoi": TOIXOI, "apaitisi": APAITISI | {"paxos_opsis_m": 0.02}}},
         {"gymnes": {"toixoi": TOIXOI, "apaitisi": APAITISI | {"zones_ektos": ["Α"]}}},

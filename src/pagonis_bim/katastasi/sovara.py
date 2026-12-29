@@ -154,6 +154,8 @@ def elegxos_feronta(f: Any, layers: dict[int, list[str]], pyli: Path | None, erg
         return _xoris(FERON, f"η αναφορά {pyli.name} είναι για άλλο IFC")
     if d["vathmida"] != "episimi":
         return _xoris(FERON, "η πρόχειρη πύλη κοιτάζει μόνο ό,τι άλλαξε")
+    if d.get("apotelesmata"):  # ADR-0036
+        return _xoris(FERON, "η πύλη χρησιμοποίησε αποθηκευμένα αποτελέσματα· η έγκριση θέλει πλήρη έλεγχο")
     feron = {str(e.GlobalId) for e in _me_soma(f) if any(x.pianei(e, _onomata_layer(e, layers)) for x in epiloges)}
     if not feron:
         return _xoris(FERON, f"το {ergo.name} δεν πιάνει κανένα στοιχείο φέροντα")

@@ -32,6 +32,7 @@ import ifcopenshell.util.unit as uun
 import numpy as np
 from shapely.errors import ShapelyError
 
+from ..apotelesmata import Apotelesmata
 from ..entoles_koina import bcf
 from ..meleti.elegxoi import grapse_bcf
 from ..plegma import etoima_trigona, plegmata
@@ -53,6 +54,7 @@ from .somata import Plegma, anoixta_kelyfi, anoixto_mikos, idio_plegma, loxos, p
 from .synexeia import (
     ALLOI_OROFOI,
     EKTOS_KATO,
+    ELEGXOS,
     PISO_AGNOSTO,
     PISO_THERMAINOMENOS,
     Apaitisi,
@@ -63,6 +65,7 @@ from .synexeia import (
     Toixoi,
     Xoros,
     diavase_rythmisi,
+    ekdosi,
     ekso_xoros,
     vlepei_mesa,
     vres,
@@ -562,7 +565,7 @@ def _xoris_gymnes(kan: Kanones) -> Kanones:
 
 
 def krine_synexeia(
-    m: Montelo, kan: Kanones
+    m: Montelo, kan: Kanones, apo: Apotelesmata | None = None
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]], dict[str, Any] | None]:
     """(λάθη ανά στοιχείο και διεύθυνση όψης, θέσεις που δεν μετρούν με τον λόγο τους, όψεις χωρίς καθόλου μόνωση).
 
@@ -572,7 +575,7 @@ def krine_synexeia(
     r: dict[tuple[str, int], dict[str, Any]] = {}
     ektos = []
     xoroi = m.xoroi(kan.synexeia)
-    ola = sorted(vres(m.st, m.layers, kan.synexeia, xoroi), key=lambda k: (k.gid, k.moires, -k.emvado, k.kentro))
+    ola = sorted(vres(m.st, m.layers, kan.synexeia, xoroi, apo), key=lambda k: (k.gid, k.moires, -k.emvado, k.kentro))
     for k in (k for k in ola if k.apo):
         if k.ektos:
             ektos.append(
@@ -780,8 +783,12 @@ def pyli(
     apothiki: Path | None = None,
     nimata: int | None = None,
     diergasies: int = 1,
+    apotelesmata: Path | None = None,
 ) -> Apofasi:
-    """Ο έλεγχος της βαθμίδας. Τίποτα δεν αλλάζει στο IFC."""
+    """Ο έλεγχος της βαθμίδας. Τίποτα δεν αλλάζει στο IFC.
+
+    `apothiki`: έτοιμα πλέγματα. `apotelesmata`: έτοιμα αποτελέσματα όσων δεν άλλαξαν (ADR-0036)· η έγκριση έκδοσης δεν
+    τα δέχεται. Μπορεί να είναι το ίδιο αρχείο."""
     if vathmida not in VATHMIDES:
         raise ValueError(f"άγνωστη βαθμίδα «{vathmida}»")
     if (vathmida == "procheiri") != (vasi is not None):
@@ -808,7 +815,8 @@ def pyli(
     ev += krine_somata(m, elegxomena, kan) + krine_logous(m, elegxomena, kan)
     if vathmida == "procheiri":
         kan = _xoris_gymnes(kan)  # βαρύ, και δεν σταματά τίποτα
-    asynexeies, ektos, gymnes = krine_synexeia(m, kan)
+    apo = Apotelesmata(apotelesmata, ELEGXOS, ekdosi())
+    asynexeies, ektos, gymnes = krine_synexeia(m, kan, apo)
     vlepoun_mesa, monosi_mesa = krine_monosi_mesa(m, m.st, kan)
     ev += asynexeies + vlepoun_mesa
     if mv is not None:
@@ -819,10 +827,11 @@ def pyli(
         palia = _krine_zevgi(mv, zv, kan, 1)[0] + krine_somata(mv, monoi, kan) + krine_logous(mv, monoi, kan)
         if any(e["eidos"] in ("asynexeia", "monosi_mesa") for e in lathi):
             mv.fortose(mv.stoixeia)
-            palia += krine_synexeia(mv, kan)[0] + krine_monosi_mesa(mv, mv.st, kan)[0]
+            palia += krine_synexeia(mv, kan, apo)[0] + krine_monosi_mesa(mv, mv.st, kan)[0]
         prin = {_tautotita(e): e for e in palia}
         for e in lathi:
             e["neo"] = _neo_lathos(e, prin.get(_tautotita(e)), kan.oria)
+    apo.kleise()
     ev.sort(key=lambda e: (e["kathestos"], not e.get("neo", True), -e["ogkos_m3"], _tautotita(e)))
     for n, e in enumerate(ev, 1):
         e["id"] = f"PE-{n:05d}"
@@ -840,6 +849,7 @@ def pyli(
         "sha256_ifc": _sha256(ifc),
         "vasi": {"ifc": vasi.name, "sha256_ifc": _sha256(vasi)} if vasi is not None else None,
         "kanones": {"arxeio": kan.arxeio, "sha256": kan.sha256} if kan.arxeio else None,
+        "apotelesmata": dataclasses.asdict(apo.m) if apotelesmata is not None else None,
         "oria": {
             f.name: {"timi": getattr(kan.oria, f.name), "pigi": f.metadata["pigi"]}
             if getattr(kan.oria, f.name) == f.default
@@ -936,6 +946,13 @@ def _md(d: dict[str, Any], deigma: int = 60) -> str:
         if syn is None
         else f"- Συνέχεια όψης: λείπει σε {syn['lathi']} όψεις · {len(syn['ektos'])} θέσεις δεν μετρούν"
     ]
+    if d["apotelesmata"] is not None:
+        x = d["apotelesmata"]
+        g += [
+            f"- **Γρήγορος έλεγχος:** {x['etoima']} αποτελέσματα έτοιμα, {x['nea']} μετρήθηκαν τώρα. "
+            "Η έγκριση έκδοσης θέλει πλήρη έλεγχο, χωρίς `--apotelesmata`"
+            + (f" · η αποθήκη δεν χρησιμοποιήθηκε: {x['sfalma']}" if x["sfalma"] else "")
+        ]
     lathi = [e for e in d["evrimata"] if e["kathestos"] == "lathos"]
     if syn and (n := syn["monosi_mesa"]):
         g += [

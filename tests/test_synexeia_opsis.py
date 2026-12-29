@@ -425,6 +425,18 @@ def test_apaitisi_dokari_pano_apo_ton_xoro(tmp_path: Path) -> None:
     assert (v["DOKARI", 270][0], v["PLAKA", 270][0]) == ("gymni_opsi", "gymni_opsi")
 
 
+def test_apaitisi_freatio_den_einai_sigoura_ekso(tmp_path: Path) -> None:
+    """Τοίχος που βλέπει άλλον τοίχο στα 3 μ. χωρίς χώρο ανάμεσα: ίσως φρεάτιο. Με δηλωμένο χώρο απαντιέται."""
+    en = [("IfcWall", "TOYVLO_1", (10, 0, 0, 12, 0.2, 3)), ("IfcWall", "TOYVLO_2", (10, -3.2, 0, 12, -3, 3))]
+    ifc = _xoros(_montelo(tmp_path / "a.ifc", en), "SPITI", "INTERNAL", (10, 0.2, 0, 12, 4, 3))
+    g = {"toixoi": TOIXOI, "apaitisi": APAITISI}
+    r = _trexe(tmp_path, ifc, gymnes=g)
+    assert _zitoun(r)["TOYVLO_1", 270][0] == "gymni_agnosti"
+    assert any("έξω ή φρεάτιο" in e["logos"] for e in r.dedomena["evrimata"])
+    _xoros(ifc, "AITHRIO", "EXTERNAL", (10, -3, 0, 12, 0, 3))
+    assert _zitoun(_trexe(tmp_path, ifc, gymnes=g))["TOYVLO_1", 270][0] == "gymni_opsi"
+
+
 def _imiypaithrios(p: Path, **paxi: float) -> Path:
     """Ημιυπαίθριος 3 × 2 μ. ανοιχτός προς −y, με δωμάτια αριστερά, δεξιά και πίσω, και δύο κολόνες στο άνοιγμα.
 

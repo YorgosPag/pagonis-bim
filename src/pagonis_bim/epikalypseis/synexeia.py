@@ -118,6 +118,9 @@ class Apaitisi:
         default=1.0, metadata={"pigi": "χωρίς πηγή: σε πλατύτερη όψη ο χώρος δίπλα στην άκρη της δεν μετρά"}
     )
     max_platos_pareias_m: float = field(default=0.45, metadata={"pigi": "χωρίς πηγή: πλατύτερη όψη δεν είναι παρειά"})
+    thea_ekso_m: float = field(
+        default=8.0, metadata={"pigi": "χωρίς πηγή: χωρίς χώρο μπροστά, εμπόδιο πιο κοντά από τόσο ίσως είναι φρεάτιο"}
+    )
     max_anoigma_m: float = field(default=8.0, metadata={"pigi": "χωρίς πηγή: ως τόσο απέχει η απέναντι παρειά"})
 
 
@@ -381,6 +384,7 @@ class Kommati:
     toixos: bool = False  # τοίχος πλήρωσης, όχι φέρων
     dipla: str = ""  # τι χώρος είναι στο πλάι, πάνω ή κάτω, όταν πίσω δεν βρέθηκε χώρος ή είναι έξω
     elaxisto: float = 0.0  # το πάχος μόνωσης που ζητά η `apaitisi`
+    amfivolo: bool = False  # έξω μόνο κατά την απόσταση, και απέναντι κάτι κλείνει τη θέα: ίσως φρεάτιο ή κλιμακοστάσιο
     lepti: bool = False  # έχει μόνωση, λεπτότερη από το `elaxisto`
 
 
@@ -796,12 +800,17 @@ def vres(st: Mapping[str, _Soma], layers: Any, r: Rythmisi, xoroi: Sequence[Xoro
                     elif apo and mon.intersection(box(x0, z0 - 1e4, x1, z0)).area < o.min_emvado_m2:
                         ektos = EKTOS_KATO
                     piso, dipla, elaxisto, emvado = "", "", 0.0, float(p.area)
+                    amfivolo = False
                     if einai_toixos or (ap is not None and ektos in ("", EKTOS_KATO)):
                         piso = _piso(p, d, nd, kleista, mprosta, o) if ektos in ("", EKTOS_KATO) else PISO_AGNOSTO
                     if ap is not None and ektos in ("", EKTOS_KATO):
                         if piso in (PISO_AGNOSTO, PISO_EKSO):
                             dipla = _dipla(p, d, nd, mprosta, piso, o, ap)
                         sto_anoigma = _parei(p, d, nd, epipedo, thea, o, ap)
+                        amfivolo = (
+                            _xoros_mprosta(p, d, nd, mprosta, o) is None
+                            and _eleftheri(p, d, thea(nd), o, ap.thea_ekso_m) < o.min_eleftheri
+                        )
                         elaxisto = ap.paxos_anoigmatos_m if sto_anoigma else ap.paxos_opsis_m
                         if lepti:
                             emvado *= _leptes(p, d, nd, monoseis, elaxisto - ap.anoxi_paxous_m)
@@ -828,6 +837,7 @@ def vres(st: Mapping[str, _Soma], layers: Any, r: Rythmisi, xoroi: Sequence[Xoro
                             toixos=einai_toixos,
                             dipla=dipla,
                             elaxisto=elaxisto,
+                            amfivolo=amfivolo,
                             lepti=lepti,
                         )
                     )

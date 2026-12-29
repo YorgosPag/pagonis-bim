@@ -87,7 +87,7 @@ EIDI_LATHOUS = {
     "asynexeia": "η μόνωση σταματά ενώ η όψη του φέροντος συνεχίζει",
     "gymni_opsi": "εξωτερική όψη χωρίς μόνωση, με θερμαινόμενο χώρο πίσω ή δίπλα της",
     "lepti_monosi": "μόνωση λεπτότερη από όσο ζητά η όψη",
-    "gymni_agnosti": "εξωτερική όψη χωρίς αρκετή μόνωση, δεν ελέγχθηκε τι χώρος είναι πίσω της",
+    "gymni_agnosti": "εξωτερική όψη χωρίς αρκετή μόνωση, δεν ελέγχθηκε τι χώρος είναι πίσω ή μπροστά της",
     "xoris_logo": "μόνωση που δεν γράφει τον λόγο της",
     "monosi_mesa": "μόνωση για συνέχεια όψης που βλέπει σε εσωτερικό χώρο",
 }
@@ -617,7 +617,9 @@ def _apaitisi(m: Montelo, kommatia: list[Kommati], g: Gymnes, a: Apaitisi) -> li
         if any(x.pianei(k.moires, k.kentro) for x in g.anamenontai):
             continue
         xoros = k.dipla or k.piso
-        if xoros == PISO_THERMAINOMENOS:
+        if xoros in (PISO_THERMAINOMENOS, PISO_AGNOSTO) and k.amfivolo:
+            eidos = "gymni_agnosti"
+        elif xoros == PISO_THERMAINOMENOS:
             eidos = "lepti_monosi" if k.lepti else "gymni_opsi"
         elif xoros == PISO_AGNOSTO:
             eidos = "gymni_agnosti"
@@ -635,10 +637,13 @@ def _apaitisi(m: Montelo, kommatia: list[Kommati], g: Gymnes, a: Apaitisi) -> li
         e = r[kleidi]
         e["emvado_m2"] = round(e["emvado_m2"] + k.emvado, 3)
         e["kommatia"].append(
-            _perigrafi_kommatiou(k) | {"elaxisto_paxos_m": k.elaxisto, "piso": k.piso, "dipla": k.dipla}
+            _perigrafi_kommatiou(k)
+            | {"elaxisto_paxos_m": k.elaxisto, "piso": k.piso, "dipla": k.dipla, "mprosta_amfivolo": k.amfivolo}
         )
         paxi = " ή ".join(f"{x * 100:g}" for x in sorted({y["elaxisto_paxos_m"] for y in e["kommatia"]}))
         e["logos"] = f"{e['emvado_m2']:.2f} m², όψη προς {k.moires}°, θέλει {paxi} εκ."
+        if any(y["mprosta_amfivolo"] for y in e["kommatia"]):
+            e["logos"] += " Μπροστά δεν υπάρχει χώρος στο IFC και κάτι κλείνει τη θέα: έξω ή φρεάτιο;"
     return list(r.values())
 
 
@@ -945,7 +950,7 @@ def _md(d: dict[str, Any], deigma: int = 60) -> str:
                 "- Μόνωση σε κάθε όψη θερμαινόμενου χώρου: **δεν ελέγχθηκε**, λείπει το `gymnes.apaitisi`"
                 if ap is None
                 else f"- Μόνωση σε κάθε όψη θερμαινόμενου χώρου: γυμνές {ap['gymni_opsi']} · λεπτή μόνωση "
-                f"{ap['lepti_monosi']} · **δεν ελέγχθηκαν {ap['gymni_agnosti']}**, το IFC δεν λέει τι είναι πίσω τους"
+                f"{ap['lepti_monosi']} · **δεν ελέγχθηκαν {ap['gymni_agnosti']}**, άγνωστο τι είναι πίσω ή μπροστά τους"
             ]
         ti = "δεν σταματούν" if ap is None else "όλες μαζί, και όσες ο κανόνας δεν τις θέλει με μόνωση"
         g += [

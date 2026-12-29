@@ -287,12 +287,14 @@ def _ktirio(
     agnoountai: Sequence[str],
     anoxi_simeiou: float,
     meridio_olou: float,
+    orio_simeiou: int,
     ergates: ProcessPoolExecutor,
     simeiose: Callable[[str], None],
 ) -> dict[str, Any]:
     kleidi = None
     if apothiki is not None:
-        parametroi = (orio_efygan, sorted(agnoountai), anoxi_simeiou, meridio_olou, repr(paragogos.SETTINGS))
+        simeiou = (anoxi_simeiou, meridio_olou, orio_simeiou)
+        parametroi = (orio_efygan, sorted(agnoountai), *simeiou, repr(paragogos.SETTINGS))
         kleidi = apothikes.kleidi(sha_arxeiou(k.palio), sha_arxeiou(k.neo), *parametroi)
         if d := apothikes.pare_ktirio(apothiki, kleidi, k.onoma, exodos):
             simeiose(f"{k.onoma}: έτοιμο από την αποθήκη")
@@ -326,6 +328,7 @@ def _ktirio(
         etoima = sygkrisi.simeia(plegmata, anoxi=anoxi_simeiou, meridio_olou=meridio_olou)
         apothikes.fylaxe_simeia(apothiki, kleidi, *etoima)
     pou, idia = etoima
+    pou, varia = simeia.me_orio(pou, orio_simeiou)
     pou |= dict.fromkeys(me_sxima & os_ogkos, simeia.OLO)
     simeiose(f"{k.onoma}: σημεία αλλαγής")
     al = _xoris_idia(al, idia)
@@ -360,11 +363,18 @@ def _ktirio(
     stoixeia = {g: eggrafi_stoixeiou(g, "neo") for g in al.nea}
     stoixeia |= {g: eggrafi_stoixeiou(g, "allaxe") for g in al.allaxan}
     stoixeia |= {g: eggrafi_stoixeiou(g, "efyge") for g in al.efygan}
+    olo_apo_orio = sum(g in varia and "simeio" in e for g, e in stoixeia.items())
     d = {
         "ktirio": k.onoma,
         "vasi": {"arxeio": k.palio.name, "sha256": palia.sha256},
         "neo": {"arxeio": k.neo.name, "sha256": nea.sha256},
-        "synopsi": {"nea": len(al.nea), "efygan": len(al.efygan), "allaxan": len(al.allaxan), "idia": al.idia},
+        "synopsi": {
+            "nea": len(al.nea),
+            "efygan": len(al.efygan),
+            "allaxan": len(al.allaxan),
+            "idia": al.idia,
+            "olo_apo_orio": olo_apo_orio,
+        },
         "eidi": dict(sorted(Counter(e for v in al.allaxan.values() for e in v).items())),
         "xoroi": al.xoroi,
         "orofoi": orofoi,
@@ -388,6 +398,7 @@ def paragogi(
     agnoountai: Sequence[str] = AGNOOUNTAI,
     anoxi_simeiou: float = simeia.ANOXI,
     meridio_olou: float = simeia.MERIDIO_OLOU,
+    orio_simeiou: int = simeia.ORIO_SIMEIOU,
     paragogos: types.ModuleType | None = None,
     simeiose: Callable[[str], None] = lambda _: None,
 ) -> dict[str, Any]:
@@ -403,6 +414,8 @@ def paragogi(
         raise ValueError(f"το όνομα κτιρίου μπαίνει σε όνομα αρχείου, μόνο λατινικά γράμματα και αριθμοί: {kakon}")
     if not (anoxi_simeiou > 0 and 0 < meridio_olou <= 1):
         raise ValueError("η ανοχή του σημείου αλλαγής είναι θετική, και το μέρος του «όλο» από 0 ως 1")
+    if orio_simeiou < 1:
+        raise ValueError(f"το όριο χαρακτήρων του σημείου αλλαγής είναι θετικό: {orio_simeiou}")
     if any(m.lower() == _APAGOREYMENOS_FAKELOS for m in exodos.parts):
         raise ValueError(f"η έξοδος δεν γράφεται κάτω από «{_APAGOREYMENOS_FAKELOS}»: {exodos}")
     if exodos.exists() and any(exodos.iterdir()):
@@ -426,6 +439,7 @@ def paragogi(
                     agnoountai=agnoountai,
                     anoxi_simeiou=anoxi_simeiou,
                     meridio_olou=meridio_olou,
+                    orio_simeiou=orio_simeiou,
                     ergates=ergates,
                     simeiose=simeiose,
                 )

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from typing import Any
 
@@ -97,6 +98,39 @@ def test_omada_se_enan_ogko_einai_olo(tmp_path: Path) -> None:
     n["F0"].Representation = n.f.create_entity("IfcProductDefinitionShape", None, None, [n.sxima((1000, 1000, 900))])
     k, _ = _vgale(p, n.grapse(tmp_path / "b.ifc"))
     assert [x["simeio"] for x in k["stoixeia"].values() if x["kat"] == "allaxe"] == [s.OLO]
+
+
+def test_varu_simeio_ginetai_olo() -> None:
+    d = s.simeio(kouti(8.1, 4, 0.2), kouti(8, 4, 0.2))
+    n = len(json.dumps(d, separators=(",", ":")))
+    pou = {"a": d, "b": s.OLO, "c": {}}
+    assert s.me_orio(pou, n) == (pou, set())
+    assert s.me_orio(pou, n - 1) == ({**pou, "a": s.OLO}, {"a"})  # το «όλο» από άλλη αιτία δεν μετρά
+
+
+def test_to_orio_sto_paketo(palio: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    m = Montelo.apo(palio)
+    g = m["STATHERO"].GlobalId
+    m["STATHERO"].Representation = m.f.create_entity(
+        "IfcProductDefinitionShape", None, None, [m.sxima((1000, 1000, 800))]
+    )
+    neo, ap = m.grapse(tmp_path / "neo.ifc"), tmp_path / "apothiki"
+    prin = _vgale(palio, neo, apothiki=ap)[0]
+    assert isinstance(prin["stoixeia"][g]["simeio"], dict)
+    # άλλο όριο με την ίδια αποθήκη: δεν επιστρέφει το κτίριο που βγήκε με το παλιό
+    ex = tmp_path / "ex"
+    ktirio = ["--ktirio", "A", str(palio), str(neo), "--apothiki", str(ap)]
+    assert main(["paketo-allagon", str(ex), *ktirio, "--orio-simeiou", "10"]) == 0
+    k = json.loads((ex / pa.ARXEIO).read_text(encoding="utf-8"))["ktiria"][0]
+    assert k["stoixeia"][g]["simeio"] == s.OLO
+    assert k["synopsi"] == {**prin["synopsi"], "olo_apo_orio": 1}
+    assert "«όλο» λόγω ορίου 1" in capsys.readouterr().out
+
+
+def test_lathos_orio_simeiou(palio: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    ktirio = ["--ktirio", "A", str(palio), str(palio)]
+    assert main(["paketo-allagon", str(tmp_path / "ex"), *ktirio, "--orio-simeiou", "0"]) == 2
+    assert "όριο χαρακτήρων" in capsys.readouterr().err
 
 
 @pytest.mark.parametrize("orisma", [("--anoxi-simeiou", "0"), ("--meridio-olou", "1.5")])

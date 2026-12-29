@@ -68,6 +68,9 @@ def _h(*meri: bytes) -> str:
     return h.hexdigest()[:32]
 
 
+KENO_SXIMA = _h()  # γεωμετρία στοιχείου χωρίς σχήμα και χωρίς ανοίγματα
+
+
 def plegma(korifes: NDArray[np.float64], trigona: NDArray[np.int64]) -> bytes:
     """Ίδιο πλέγμα → ίδια bytes, σε όποια σειρά κι αν γράφονται κορυφές και τρίγωνα. Η φορά κάθε τριγώνου μετρά."""
     k, antistoixia = np.unique(np.rint(korifes).astype(np.int64), axis=0, return_inverse=True)

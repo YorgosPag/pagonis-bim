@@ -2,6 +2,7 @@
 
 - `ktiria/<κλειδί>/`: το έτοιμο πακέτο ενός κτιρίου. Το κλειδί περιέχει ό,τι το καθορίζει: τα sha256 των δύο IFC, τις
   παραμέτρους και τον κώδικα που το βγάζει. Αλλάζει κάτι, αλλάζει το κλειδί· δεν υπάρχει ακύρωση που ξεχνιέται.
+- `simeia/<κλειδί>.json`: τα σημεία αλλαγής ενός κτιρίου, με το ίδιο κλειδί. Διακοπή στα GLB δεν τα ξαναβγάζει.
 - `plegmata/<κλειδί>.npy`: τα τρίγωνα ενός στοιχείου που έκοψε η OpenCascade, η πιο αργή πράξη.
 
 Κάθε εγγραφή γράφεται ολόκληρη σε προσωρινό όνομα και μετά μετονομάζεται. Χαλασμένη εγγραφή αγνοείται."""
@@ -128,6 +129,37 @@ def _katharise(ktiria: Path) -> None:
     ola = sorted((p for p in ktiria.iterdir() if not p.name.startswith("_")), key=lambda p: -p.stat().st_mtime)
     for p in ola[KRATA_KTIRIA:]:
         shutil.rmtree(p, ignore_errors=True)
+
+
+def _athroismeno(d: Any) -> str:
+    s = json.dumps(d, ensure_ascii=False, separators=(",", ":"))
+    return json.dumps({"athroisma": _h(s.encode()), "d": s}, ensure_ascii=False)
+
+
+def pare_simeia(apothiki: Path | None, k: str | None) -> tuple[dict[str, Any], set[str]] | None:
+    if apothiki is None or k is None:
+        return None
+    try:
+        eggrafi = json.loads((apothiki / "simeia" / f"{k}.json").read_bytes())
+        if _h(eggrafi["d"].encode()) != eggrafi["athroisma"]:
+            return None
+        pou, idia = json.loads(eggrafi["d"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+    return pou, set(idia)
+
+
+def fylaxe_simeia(apothiki: Path | None, k: str | None, pou: dict[str, Any], idia: set[str]) -> None:
+    if apothiki is None or k is None:
+        return
+    fakelos = apothiki / "simeia"
+    with contextlib.suppress(OSError):
+        fakelos.mkdir(parents=True, exist_ok=True)
+        with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=fakelos, suffix=".tmp", delete=False) as x:
+            x.write(_athroismeno([pou, sorted(idia)]))
+        Path(x.name).replace(fakelos / f"{k}.json")
+        for p in sorted(fakelos.glob("*.json"), key=lambda p: -p.stat().st_mtime)[KRATA_KTIRIA:]:
+            p.unlink(missing_ok=True)
 
 
 def pare_plegma(apothiki: Path | None, k: str) -> NDArray[np.float64] | None:

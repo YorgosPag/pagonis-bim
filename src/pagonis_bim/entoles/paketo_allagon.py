@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from ..paketo_allagon import ARXEIO, ORIO_EFYGAN, Ktirio, OrioEfygan, paragogi
+from ..paketo_allagon.simeia import ANOXI, MERIDIO_OLOU
 
 ONOMA = "paketo-allagon"
 PERIGRAFI = "μικρό 3D μόνο με όσα άλλαξαν ανάμεσα σε δύο IFC, και λίστα με όσα κρύβονται (ADR-0026)"
@@ -32,6 +33,18 @@ def parser(sub: Any) -> argparse.ArgumentParser:
         default=ORIO_EFYGAN,
         help=f"πόσα στοιχεία επιτρέπεται να λείπουν από το νέο IFC, ανά κτίριο (προεπιλογή: {ORIO_EFYGAN})",
     )
+    g.add_argument(
+        "--anoxi-simeiou",
+        type=float,
+        default=ANOXI,
+        help=f"σημείο αλλαγής: πιο κοντά από τόσα μέτρα είναι η ίδια επιφάνεια (προεπιλογή: {ANOXI})",
+    )
+    g.add_argument(
+        "--meridio-olou",
+        type=float,
+        default=MERIDIO_OLOU,
+        help=f"από αυτό το μέρος της επιφάνειας και πάνω, άλλαξε όλο το στοιχείο (προεπιλογή: {MERIDIO_OLOU})",
+    )
     return g
 
 
@@ -50,6 +63,8 @@ def trexe(a: argparse.Namespace) -> int:
             Path(a.exodos),
             apothiki=Path(a.apothiki) if a.apothiki else None,
             orio_efygan=a.orio_efygan,
+            anoxi_simeiou=a.anoxi_simeiou,
+            meridio_olou=a.meridio_olou,
             simeiose=simeiose,
         )
     except OrioEfygan as e:

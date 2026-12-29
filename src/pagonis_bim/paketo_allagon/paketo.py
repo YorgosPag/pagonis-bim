@@ -19,18 +19,20 @@ import tempfile
 import types
 from collections import Counter
 from collections.abc import Callable, Collection, Iterable, Iterator, Sequence
+from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 import ifcopenshell.geom
 import ifcopenshell.util.element as uel
+import numpy as np
 
 from ..glb_arthroseis import arthroseis_ifc
 from ..glb_klasi import emploutismos as _k
 from ..glb_orofon import KRATISE_PROEPILOGI, fortose_paragogo
 from ..glb_orofon import paragogi as glb_orofon
-from . import layers
+from . import layers, simeia
 from .apotypoma import AGNOOUNTAI, EIDI, KENO_SXIMA, Apotypomata, apotypomata, diavase
 from .trigonismos import XorisTrigona, lista, soma, trigona_sti_mnimi
 
@@ -191,9 +193,16 @@ def _xoris_aplopoiisi(S: dict[str, Any]) -> Iterator[None]:
 
 
 def _glb(
-    f: Any, arxeio: Path, gids: set[str], koutia: set[str], prosorinos: Path, paragogos: types.ModuleType
+    f: Any,
+    arxeio: Path,
+    gids: set[str],
+    koutia: set[str],
+    prosorinos: Path,
+    paragogos: types.ModuleType,
+    trigona: dict[str, simeia.Trigona],
 ) -> dict[str, tuple[bytes, dict[str, Any]]]:
-    """Όροφος → (GLB, εγγραφή του στο index). `koutia`: μπαίνουν μόνο για να κριθεί τι κρύβουν, δεν βγαίνουν στο GLB."""
+    """Όροφος → (GLB, εγγραφή του στο index). `koutia`: μπαίνουν μόνο για να κριθεί τι κρύβουν, δεν βγαίνουν στο GLB.
+    Στο `trigona` μπαίνουν τα τρίγωνα των στοιχείων του GLB, στις συντεταγμένες της σελίδας."""
     if not gids:
         return {}
     S = paragogos.SETTINGS
@@ -213,6 +222,7 @@ def _glb(
     fainontai = [o for o in m["objs"] if not any(o["n"].startswith(d) for d in S["DROP"] if d not in _kratise(S))]
     if not fainontai:
         return {}
+    trigona.update(_trigona(src / "montelo_3d.bin", fainontai, paragogos))
     (src / "montelo_3d.json").write_text(json.dumps(m, ensure_ascii=True), encoding="ascii", newline="\n")
     with _xoris_aplopoiisi(S):
         glb_orofon(src, glb, kratise=_kratise(S), paragogos=paragogos)
@@ -235,6 +245,19 @@ def _glb(
         apo[o["id"]] = b, {**o, "bytes": len(b), "sha256": hashlib.sha256(b).hexdigest(), "gid": gid}
     _ola_vgikan(f, {o["gid"] for o in fainontai}, vgikan)
     apo[""] = b"", {"layers": ix["layers"], "materials": ix["materials"]}
+    return apo
+
+
+def _trigona(arxeio: Path, objs: list[dict[str, Any]], paragogos: types.ModuleType) -> dict[str, simeia.Trigona]:
+    b, apo = arxeio.read_bytes(), {}
+    for o in objs:
+        meri = []
+        for off, n, ioff, nt, _ in o["seg"]:
+            v = np.frombuffer(b, np.float32, n * 3, off).reshape(-1, 3).astype(np.float64)
+            tx, tz = paragogos.SETTINGS["TX"]
+            v = np.stack([v[:, 0] - tx, v[:, 1], tz - v[:, 2]], axis=1) / 100.0
+            meri.append(v[np.frombuffer(b, np.uint32, nt * 3, ioff).reshape(-1, 3)])
+        apo[o["gid"]] = np.concatenate(meri)
     return apo
 
 
@@ -263,6 +286,9 @@ def _ktirio(
     apothiki: Path | None,
     orio_efygan: int,
     agnoountai: Sequence[str],
+    anoxi_simeiou: float,
+    meridio_olou: float,
+    ergates: ProcessPoolExecutor,
     simeiose: Callable[[str], None],
 ) -> dict[str, Any]:
     palia = apotypomata(k.palio, apothiki=apothiki, agnoountai=agnoountai)
@@ -289,7 +315,12 @@ def _ktirio(
     fakeloi = {thesi[g][0] for g in vgainoun} - {""}
     koutia = {g for g, (fakelos, _, onoma) in thesi.items() if fakelos in fakeloi and onoma.startswith(prothema)}
     prosorinos.mkdir()
-    glb = _glb(f, k.neo, vgainoun, koutia, prosorinos, paragogos)
+    # ό,τι ο παραγωγός δείχνει ως έναν όγκο ή ως κουτί δεν έχει στο 3D τις δικές του επιφάνειες
+    os_ogkos = {g for g in al.allaxan if _omada(nea.stoixeia[g][_DIADROMI], omades) or thesi[g][2].startswith(prothema)}
+    me_sxima = {g for g, e in al.allaxan.items() if "geometria" in e}
+    sygkrisi = simeia.Sygkrisi(ergates, k.palio, me_sxima - os_ogkos)
+    trigona: dict[str, simeia.Trigona] = {}
+    glb = _glb(f, k.neo, vgainoun, koutia, prosorinos, paragogos, trigona)
     simeiose(f"{k.onoma}: GLB")
     koina = glb.pop("", (b"", {}))[1]
     orofoi = []
@@ -298,6 +329,10 @@ def _ktirio(
         (exodos / onoma).write_bytes(b)
         orofoi.append({"arxeio": onoma, **eggrafi})
     sto_glb = {g for o in orofoi for g in o.pop("gid")}
+    pou = dict.fromkeys(me_sxima & os_ogkos & sto_glb, simeia.OLO) | sygkrisi.simeia(
+        {g: t for g, t in trigona.items() if g in sygkrisi.gids}, anoxi=anoxi_simeiou, meridio_olou=meridio_olou
+    )
+    simeiose(f"{k.onoma}: σημεία αλλαγής")
 
     def eggrafi_stoixeiou(g: str, kat: str) -> dict[str, Any]:
         s = (palia if kat == "efyge" else nea).stoixeia[g]
@@ -306,6 +341,8 @@ def _ktirio(
             d["sto_glb"] = g in sto_glb
         if kat == "allaxe":
             d["eidi"] = al.allaxan[g]
+            if g in pou:
+                d["simeio"] = pou[g]
         return d
 
     stoixeia = {g: eggrafi_stoixeiou(g, "neo") for g in al.nea}
@@ -320,6 +357,7 @@ def _ktirio(
         "xoroi": al.xoroi,
         "orofoi": orofoi,
         **koina,
+        "monada_simeiou": simeia.MONADA,
         "kryvontai": sorted(kryvontai),
         "stoixeia": dict(sorted(stoixeia.items())),
         "idiotites": {g: _idiotites(f.by_guid(g)) for g in sorted({*al.nea, *al.allaxan})},
@@ -333,6 +371,8 @@ def paragogi(
     apothiki: Path | None = None,
     orio_efygan: int = ORIO_EFYGAN,
     agnoountai: Sequence[str] = AGNOOUNTAI,
+    anoxi_simeiou: float = simeia.ANOXI,
+    meridio_olou: float = simeia.MERIDIO_OLOU,
     paragogos: types.ModuleType | None = None,
     simeiose: Callable[[str], None] = lambda _: None,
 ) -> dict[str, Any]:
@@ -346,13 +386,15 @@ def paragogi(
         raise ValueError("θέλει τουλάχιστον ένα κτίριο, και κάθε κτίριο μία φορά")
     if kakon := [o for o in onomata if not (o.isascii() and o.isalnum())]:
         raise ValueError(f"το όνομα κτιρίου μπαίνει σε όνομα αρχείου, μόνο λατινικά γράμματα και αριθμοί: {kakon}")
+    if not (anoxi_simeiou > 0 and 0 < meridio_olou <= 1):
+        raise ValueError("η ανοχή του σημείου αλλαγής είναι θετική, και το μέρος του «όλο» από 0 ως 1")
     if any(m.lower() == _APAGOREYMENOS_FAKELOS for m in exodos.parts):
         raise ValueError(f"η έξοδος δεν γράφεται κάτω από «{_APAGOREYMENOS_FAKELOS}»: {exodos}")
     if exodos.exists() and any(exodos.iterdir()):
         raise ValueError(f"ο φάκελος εξόδου δεν είναι άδειος: {exodos}")
     mod = paragogos if paragogos is not None else fortose_paragogo()
     exodos.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(dir=exodos.parent, prefix="_paketo_") as t:
+    with tempfile.TemporaryDirectory(dir=exodos.parent, prefix="_paketo_") as t, simeia.ergates() as ergates:
         neos = Path(t) / "exodos"
         neos.mkdir()
         d = {
@@ -367,6 +409,9 @@ def paragogi(
                     apothiki=None if apothiki is None else Path(apothiki).resolve(),
                     orio_efygan=orio_efygan,
                     agnoountai=agnoountai,
+                    anoxi_simeiou=anoxi_simeiou,
+                    meridio_olou=meridio_olou,
+                    ergates=ergates,
                     simeiose=simeiose,
                 )
                 for k in ktiria

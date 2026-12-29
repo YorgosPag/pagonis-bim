@@ -50,7 +50,7 @@ from .elegxos import (
 from .epilogi import Epilogi, diavase_epilogi, ylika
 from .metrisi import Koino, metrise
 from .somata import Plegma, anoixto_mikos, loxos, prosimos_ogkos
-from .synexeia import Kommati, OriaSynexeias, Rythmisi, Xoros, diavase_rythmisi, ekso_xoros, vres
+from .synexeia import Kommati, OriaSynexeias, Rythmisi, Xoros, diavase_rythmisi, ekso_xoros, vlepei_mesa, vres
 
 ARXEIO_PYLIS = "pyli_epikalypseon.json"
 ARXEIO_PYLIS_MD = "PYLI_EPIKALYPSEON.md"
@@ -70,6 +70,7 @@ EIDI_LATHOUS = {
     "loxos": "κατακόρυφος σωλήνας που γέρνει ή αλλάζει διατομή",
     "asynexeia": "η μόνωση σταματά ενώ η όψη του φέροντος συνεχίζει",
     "xoris_logo": "μόνωση που δεν γράφει τον λόγο της",
+    "monosi_mesa": "μόνωση για συνέχεια όψης που βλέπει σε εσωτερικό χώρο",
 }
 # όσα ευρήματα ενός στοιχείου δέχονται κανόνα, και το μέγιστό του· το ανάποδο διορθώνεται, δεν εξαιρείται
 EIDI_SOMATOS = {"anoixto": "megisto_m", "loxos": "megisto_m", "asynexeia": "megisto_m2"}
@@ -473,6 +474,30 @@ def krine_logous(m: Montelo, gids: Iterable[str], kan: Kanones) -> list[dict[str
     return ev
 
 
+def krine_monosi_mesa(m: Montelo, gids: Iterable[str], kan: Kanones) -> list[dict[str, Any]]:
+    """Κομμάτια με λόγο «συνέχεια όψης» που μπροστά τους έχουν εσωτερικό χώρο. Θέλει όλα τα πλέγματα."""
+    r = kan.synexeia
+    if r is None or r.idiotita_logou is None:
+        return []
+    lista = [
+        g
+        for g in sorted(set(gids) & m.st.keys())
+        if r.monosi.pianei(m.stoixeia[g], m.layers(g) if r.monosi.layer else [])
+        and uel.get_pset(m.stoixeia[g], *r.idiotita_logou) == r.logos_synexeias
+    ]
+    if not lista:
+        return []
+    xoroi = m.xoroi(r)
+    x = r.agnooun
+    agnooun = {g for g in m.st if x is not None and x.pianei(m.stoixeia[g], m.layers(g) if x.layer else [])}
+    ev = []
+    for g in lista:
+        mesa, ekso = vlepei_mesa(g, m.st, agnooun, xoroi)
+        if mesa >= r.oria.min_emvado_m2 and mesa >= ekso:
+            ev.append(_somatos(m, g, "monosi_mesa", logos=f"{mesa:.2f} m² μέσα, {ekso:.2f} m² έξω"))
+    return ev
+
+
 def _kleidi(e: dict[str, Any]) -> tuple[str, str]:
     """Το ζεύγος, ή το στοιχείο με κενό δεύτερο μέρος."""
     return e["a"]["global_id"], e["b"]["global_id"] if e["b"] else ""
@@ -587,16 +612,16 @@ def pyli(
     ev, metrithikan = _krine_zevgi(m, zevgi, kan, diergasies)
     ev += krine_somata(m, elegxomena, kan) + krine_logous(m, elegxomena, kan)
     asynexeies, ektos = krine_synexeia(m, kan)
-    ev += asynexeies
+    ev += asynexeies + krine_monosi_mesa(m, m.st, kan)
     if mv is not None:
         lathi = [e for e in ev if e["kathestos"] == "lathos"]
         mv.fortose(x for e in lathi for x in _kleidi(e) if x)
         zv = [z for e in lathi if (z := _kleidi(e))[1] and z[0] in mv.st and z[1] in mv.st]
         monoi = {z[0] for e in lathi if not (z := _kleidi(e))[1] and z[0] in mv.stoixeia}
         palia = _krine_zevgi(mv, zv, kan, 1)[0] + krine_somata(mv, monoi, kan) + krine_logous(mv, monoi, kan)
-        if any(e["eidos"] == "asynexeia" for e in lathi):
+        if any(e["eidos"] in ("asynexeia", "monosi_mesa") for e in lathi):
             mv.fortose(mv.stoixeia)
-            palia += krine_synexeia(mv, kan)[0]
+            palia += krine_synexeia(mv, kan)[0] + krine_monosi_mesa(mv, mv.st, kan)
         prin = {_tautotita(e): e for e in palia}
         for e in lathi:
             e["neo"] = _neo_lathos(e, prin.get(_tautotita(e)), kan.oria)

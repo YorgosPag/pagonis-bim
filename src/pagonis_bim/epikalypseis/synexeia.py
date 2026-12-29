@@ -7,7 +7,7 @@
 from __future__ import annotations
 
 import dataclasses
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any, Protocol
 
@@ -29,6 +29,7 @@ EMPODIA = Epilogi(
 EKTOS_ARMOS = "μέσα σε αρμό"
 EKTOS_EKSOSTIS = "μέτωπο εξώστη"
 EKTOS_MESA = "δεν βλέπει έξω"
+VATHOS_XOROY_M = 0.05  # χωρίς πηγή: τόσο πέρα από το κομμάτι που λείπει κοιτάμε σε ποιον χώρο είμαστε
 EKTOS_KATO = "μόνωση μόνο από πάνω"
 
 
@@ -64,6 +65,7 @@ class Rythmisi:
     eksostis: Epilogi | None = None  # μέτωπα εξωστών: δεν μπαίνουν (§107.3)
     agnooun: Epilogi | None = None  # χρώμα, σοβάς: δεν καλύπτουν και δεν εμποδίζουν
     empodia: Epilogi = EMPODIA  # όσα κλείνουν τη θέα προς τα έξω
+    xoroi_ekso: Epilogi | None = None  # IfcSpace που είναι έξω, αν δεν το λέει το PredefinedType (π.χ. εξώστης)
     armoi: tuple[Armos, ...] = ()
     idiotita_logou: tuple[str, str] | None = None  # (Pset, ιδιότητα) με τον λόγο κάθε μόνωσης (§107.4)
     logoi: tuple[str, ...] = ("θερμική", "συνέχεια όψης")
@@ -81,7 +83,7 @@ def diavase_rythmisi(d: Any) -> Rythmisi:
         if not str(d["pigi"]).strip():
             raise ValueError("η πηγή δεν μένει κενή")
         k: dict[str, Any] = {"pigi": str(d["pigi"])}
-        for n in ("feron", "monosi", "xamila", "eksostis", "agnooun", "empodia"):
+        for n in ("feron", "monosi", "xamila", "eksostis", "agnooun", "empodia", "xoroi_ekso"):
             if n in d:
                 k[n] = diavase_epilogi(d[n])
                 if k[n].ola:
@@ -118,6 +120,36 @@ class _Soma(Protocol):
     def v(self) -> Fl: ...
     @property
     def t(self) -> NDArray[np.int64]: ...
+
+
+@dataclass(frozen=True)
+class Xoros:
+    """Το σώμα ενός IfcSpace και αν ο χώρος είναι έξω (εξώστης, ημιυπαίθριος) ή μέσα."""
+
+    ekso: bool
+    v: Fl
+    t: NDArray[np.int64]
+
+    def periexei(self, q: Fl) -> bool:
+        if (q <= self.v.min(axis=0)).any() or (q >= self.v.max(axis=0)).any():
+            return False
+        # λοξή ακτίνα, για να μην πέσει πάνω σε ακμές· μονός αριθμός τομών = μέσα
+        d = np.array([0.5773, 0.5211, 0.6286])
+        a, b, c = (self.v[self.t[:, i]] for i in range(3))
+        e1, e2, w = b - a, c - a, q - a
+        h, k = np.cross(d, e2), np.cross(w, e1)
+        det = (e1 * h).sum(axis=1)
+        ok = np.abs(det) > 1e-12
+        det = np.where(ok, det, 1.0)
+        x, y, s = (w * h).sum(axis=1) / det, (k @ d) / det, (e2 * k).sum(axis=1) / det
+        return int((ok & (x >= 0) & (y >= 0) & (x + y <= 1) & (s > 0)).sum()) % 2 == 1
+
+
+def ekso_xoros(e: Any, r: Rythmisi) -> bool | None:
+    """Έξω, μέσα, ή κενό όταν ο χώρος δεν το λέει."""
+    if r.xoroi_ekso is not None and r.xoroi_ekso.pianei(e, []):
+        return True
+    return {"EXTERNAL": True, "INTERNAL": False}.get(str(getattr(e, "PredefinedType", None)))
 
 
 @dataclass(frozen=True)
@@ -185,7 +217,8 @@ def _leipoun(gymna: list[tuple[int, Any]], monosi: Any, o: OriaSynexeias) -> lis
             x0, _, x1, _ = p.bounds
             for sg, apo in ((-1, "κάτω"), (1, "πάνω")):
                 zoni = shapely.union_all([translate(p, 0, sg * h) for h in bimata]).difference(p)
-                dipla = _meri(monosi.intersection(zoni))
+                # μια γραμμή λίγων χιλιοστών από κομμάτι που πέφτει πάνω στο ίδιο σημείο δεν είναι μόνωση δίπλα
+                dipla = [q for q in _meri(monosi.intersection(zoni)) if q.bounds[3] - q.bounds[1] > 5e-3]
                 platos = shapely.union_all([box(q.bounds[0], 0, q.bounds[2], 1) for q in dipla]).area
                 if platos >= o.kalypsi * (x1 - x0):
                     r.append((i, p, apo))
@@ -196,11 +229,31 @@ def _leipoun(gymna: list[tuple[int, Any]], monosi: Any, o: OriaSynexeias) -> lis
     return r
 
 
+def _simeia(p: Any) -> list[tuple[float, float]]:
+    """Πλέγμα σημείων πάνω στο κομμάτι (κατά μήκος, ύψος)."""
+    x0, z0, x1, z1 = p.bounds
+    plegma = [(float(x), float(z)) for x in np.linspace(x0, x1, 7)[1:-1] for z in np.linspace(z0, z1, 9)[1:-1]]
+    return [s for s in plegma if p.contains(shapely.Point(s))] or [p.representative_point().coords[0]]
+
+
+def _xoros_mprosta(p: Any, d: float, nd: Fl, xoroi: Sequence[Xoros], o: OriaSynexeias) -> bool | None:
+    """Αν μπροστά στην όψη είναι έξω, κατά τους χώρους του IFC. Κενό όταν στη μισή όψη δεν υπάρχει χώρος.
+
+    Ο εξώστης υπερισχύει: ο χώρος ολόκληρου του διαμερίσματος συχνά τον περιέχει."""
+    s = _simeia(p)
+    ekso = mesa = 0
+    for u, z in s:
+        q = np.array([*((d + o.kommati_m + VATHOS_XOROY_M) * nd + u * np.array([-nd[1], nd[0]])), z])
+        v = {x.ekso for x in xoroi if x.periexei(q)}
+        ekso += True in v
+        mesa += v == {False}
+    return None if 2 * (ekso + mesa) < len(s) else ekso >= mesa
+
+
 def _eleftheri(p: Any, d: float, uz: Fl, w: Fl, o: OriaSynexeias) -> float:
     """Μέρος της όψης που έχει ελεύθερο χώρο μπροστά: ακτίνες κάθετες στην όψη, μετά το πάχος του κομματιού."""
     x0, z0, x1, z1 = p.bounds
-    plegma = [(x, z) for x in np.linspace(x0, x1, 7)[1:-1] for z in np.linspace(z0, z1, 9)[1:-1]]
-    simeia = [s for s in plegma if p.contains(shapely.Point(s))] or [p.representative_point().coords[0]]
+    simeia = _simeia(p)
     apo, os = d + o.kommati_m + 0.02, d + o.eleftheri_m
     k = (w.max(1) > apo) & (w.min(1) < os)
     k &= (uz[:, :, 0].max(1) > x0) & (uz[:, :, 0].min(1) < x1) & (uz[:, :, 1].max(1) > z0) & (uz[:, :, 1].min(1) < z1)
@@ -219,8 +272,10 @@ def _eleftheri(p: Any, d: float, uz: Fl, w: Fl, o: OriaSynexeias) -> float:
     return 1 - kleista / len(simeia)
 
 
-def vres(st: Mapping[str, _Soma], layers: Any, r: Rythmisi) -> list[Kommati]:
-    """Κάθε κομμάτι όψης φέροντος όπου λείπει η συνέχεια της μόνωσης. `layers(gid)`: τα layers ενός στοιχείου."""
+def vres(st: Mapping[str, _Soma], layers: Any, r: Rythmisi, xoroi: Sequence[Xoros] = ()) -> list[Kommati]:
+    """Κάθε κομμάτι όψης φέροντος όπου λείπει η συνέχεια της μόνωσης. `layers(gid)`: τα layers ενός στοιχείου.
+
+    Αν η όψη είναι έξω το λέει ο χώρος μπροστά της. Χωρίς χώρο εκεί, κρίνει ο ελεύθερος χώρος ως το πρώτο εμπόδιο."""
     o = r.oria
 
     def pianei(x: Epilogi | None, g: str) -> bool:
@@ -291,9 +346,13 @@ def vres(st: Mapping[str, _Soma], layers: Any, r: Rythmisi) -> list[Kommati]:
                     ektos = f"{EKTOS_ARMOS}: {armos[0]}"
                 elif i in eksostis:
                     ektos = EKTOS_EKSOSTIS
-                elif _eleftheri(p, d, *thea, o) < o.min_eleftheri:
+                elif (
+                    not ekso
+                    if (ekso := _xoros_mprosta(p, d, nd, xoroi, o)) is not None
+                    else _eleftheri(p, d, *thea, o) < o.min_eleftheri
+                ):
                     ektos = EKTOS_MESA
-                elif apo == "πάνω" and mon.intersection(box(x0, z0 - 1e4, x1, z0)).area < o.min_emvado_m2:
+                elif mon.intersection(box(x0, z0 - 1e4, x1, z0)).area < o.min_emvado_m2:
                     ektos = EKTOS_KATO
                 k = p.representative_point()
                 thesi = d * nd + k.x * np.array([-nd[1], nd[0]])

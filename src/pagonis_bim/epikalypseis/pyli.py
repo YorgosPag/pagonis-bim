@@ -49,7 +49,7 @@ from .elegxos import (
 )
 from .epilogi import Epilogi, diavase_epilogi, ylika
 from .metrisi import Koino, metrise
-from .somata import Plegma, anoixto_mikos, loxos, prosimos_ogkos
+from .somata import Plegma, anoixta_kelyfi, anoixto_mikos, idio_plegma, loxos, prosimos_ogkos
 from .synexeia import (
     ALLOI_OROFOI,
     PISO_AGNOSTO,
@@ -228,6 +228,7 @@ class Montelo:
         }
         self.st: dict[str, Stoixeio] = {}
         self._layers: dict[str, list[str]] = {}
+        self._kelyfi: dict[str, list[Fl]] = {}
 
     def fortose(self, gids: Iterable[str]) -> None:
         """Πλέγματα για τα στοιχεία που δεν έχουν ακόμη. Χωρίς πλέγμα δεν μπαίνουν στο `st`."""
@@ -249,6 +250,14 @@ class Montelo:
         pl = {i: p for i, p in etoima_trigona(self.f, me, xoris_anoigmata=True).items() if len(p[1])}
         pl |= plegmata(self.f, [e for e in me if e.id() not in pl], nimata=self.nimata, xoris_anoigmata=True)
         return r | {str(e.GlobalId): pl[e.id()] for e in me if e.id() in pl}
+
+    def anoixta(self, gids: Iterable[str], o: Oria) -> dict[str, list[Fl]]:
+        """Τα κουτιά των κελυφών που δεν κλείνουν, για όσα στοιχεία λογαριάζονται ανοιχτά στερεά."""
+        gids = sorted(set(gids))
+        for g, soma in self.akopa(x for x in gids if x not in self._kelyfi).items():
+            anoixto = anoixto_mikos(soma, o.korifi_m)[0] > o.anoixto_m
+            self._kelyfi[g] = (anoixta_kelyfi(soma, o.korifi_m) or [self.st[g].kouti]) if anoixto else []
+        return {g: self._kelyfi[g] for g in gids}
 
     def xoroi(self, r: Rythmisi) -> list[Xoros]:
         """Οι IfcSpace που λένε αν είναι μέσα ή έξω, με το σώμα τους."""
@@ -320,12 +329,27 @@ def _synolo(e: Any) -> str:
     return str(e.GlobalId)
 
 
+def _einai_epikalypsi(k: Koino, o: Oria) -> bool:
+    return k.vathos > o.vathos_m + o.strogg_m and k.ogkos > o.ogkos_m3
+
+
 def krine(m: Montelo, ga: str, gb: str, k: Koino, kan: Kanones) -> dict[str, Any] | None:
     """Η εγγραφή ενός ζεύγους, ή `None` αν δεν υπάρχει επικάλυψη πάνω από τα όρια."""
     o = kan.oria
+    epikalypsi = _einai_epikalypsi(k, o)
+    # Σε ανοιχτό πλέγμα δύο κενά στην ίδια ακτίνα ισοσταθμίζονται και μοιάζουν με γεμάτο σώμα: ο όγκος δεν ισχύει.
+    # Μετρά σε όλο το ύψος, γιατί οι ακτίνες είναι κατακόρυφες.
+    anoixta, diplo = [], False
+    if epikalypsi:
+        kouti = _koino_kouti(m.st[ga], m.st[gb])
+        for g, kelyfi in m.anoixta((ga, gb), o).items():
+            if any((np.minimum(x[3:5], kouti[3:5]) - np.maximum(x[:2], kouti[:2]) > -o.strogg_m).all() for x in kelyfi):
+                anoixta.append(str(m.stoixeia[g].Name or g))
+        if anoixta:
+            k, epikalypsi = Koino(akyro=1.0), False
+            diplo = idio_plegma((m.st[ga].v, m.st[ga].t), (m.st[gb].v, m.st[gb].t), o.korifi_m)
     if ga > gb:
         ga, gb = gb, ga
-    epikalypsi = k.vathos > o.vathos_m + o.strogg_m and k.ogkos > o.ogkos_m3
     if not epikalypsi and k.akyro <= o.akyro:
         return None
     a, b = m.st[ga], m.st[gb]
@@ -347,12 +371,16 @@ def krine(m: Montelo, ga: str, gb: str, k: Koino, kan: Kanones) -> dict[str, Any
         return e | {"kathestos": "themiti", "eidos": "ifc", "logos": sxesi}
     if epikalypsi and k.ogkos >= o.diplo * max(a.ogkos, b.ogkos):
         return e | {"eidos": "diplo", "logos": f"κοινός όγκος {k.ogkos / max(a.ogkos, b.ogkos, 1e-12):.0%}"}
+    if diplo:
+        return e | {"eidos": "diplo", "logos": "ίδιο πλέγμα"}
     dilomeni = sxesi is not None and sxesi != SXESI_CLASH
     vathia = k.vathos > o.dilomeni_vathos_m + o.strogg_m
     if dilomeni and not vathia and k.akyro <= o.akyro:
         return e | {"kathestos": "themiti", "eidos": "ifc", "logos": sxesi}
     if dilomeni and not vathia:  # το βάθος που μετρήθηκε δεν είναι όλο
         return e | {"kathestos": "dilomeni_vathia", "eidos": "ifc", "logos": f"{sxesi}, το βάθος δεν μετρήθηκε όλο"}
+    if anoixta and not dilomeni:
+        return e | {"eidos": "anelegkto", "logos": f"δεν μετρήθηκε, ανοιχτό πλέγμα: {', '.join(anoixta)}"}
     if k.akyro > o.akyro and not dilomeni:
         return e | {"eidos": "anelegkto", "logos": f"δεν μετρήθηκε το {k.akyro:.1%} του κοινού κουτιού"}
     vathyteroi = []

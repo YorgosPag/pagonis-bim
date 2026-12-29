@@ -78,7 +78,10 @@ def test_paravasi_nomou_thelei_arthro(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="χωρίς άρθρο"):
         sovara.elegxos_nok(_nok(tmp_path / "n.json", ifc, lathi=2), sha)
     e = sovara.elegxos_nok(_nok(tmp_path / "n.json", ifc, lathi=2, piges=["άρθρο 1"], mazi=["a" * 64]), sha)
-    assert (e.lathi, e.piges, e.eisodos["mazi"]) == (2, ["άρθρο 1"], ["a" * 64])
+    assert (e.lathi, e.piges, e.mazi) == (2, ["άρθρο 1"], ["a" * 64])
+    # ό,τι δεν κρίνεται αυτόματα δεν αφήνει 0
+    ana = _nok(tmp_path / "n.json", ifc, ametrita=["χώρος Χ στο όριο, κρίνει ο μηχανικός"])
+    assert sovara.elegxos_nok(ana, sha).lathi is None
     assert sovara.elegxos_nok(_nok(tmp_path / "n.json", ifc, lathi=None), sha).lathi is None
 
 
@@ -99,6 +102,12 @@ def test_sygkrousi_metra_mono_ston_feronta(tmp_path: Path) -> None:
     assert "PLAKA" in sovara.keimeno(d)
 
     g = json.loads(pyli.read_text(encoding="utf-8"))
+    # ανοιχτό στερεό του φέροντα: η πύλη μπορεί να μην είδε όλες τις συγκρούσεις
+    anoixto = {**g["evrimata"][0], "a": feron["vrethikan"][0]["a"], "b": feron["vrethikan"][0]["b"]}
+    anoixto |= {"kathestos": "lathos", "eidos": "anoixto"}
+    assert (
+        _lathi(sovara.sovara(ifc, pyli=_grapse(tmp_path / "q.json", g | {"evrimata": [anoixto]}), **k))["feron"] is None
+    )
     # σύγκρουση που δεν μετρήθηκε, στον φέροντα: ποτέ 0
     ametriti = [x | {"eidos": "anelegkto"} for x in g["evrimata"]]
     assert (

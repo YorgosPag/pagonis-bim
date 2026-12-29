@@ -11,7 +11,7 @@ import sys
 from collections import Counter
 from collections.abc import Mapping, Sequence, Set
 from dataclasses import dataclass, field
-from functools import cached_property
+from functools import cache, cached_property
 from typing import Any, Protocol
 
 import numpy as np
@@ -716,18 +716,19 @@ def ekdosi() -> str:
     return ekdosi_kodika(sys.modules[__name__], epilogi)
 
 
-def _zones(p: Any, d: float, o: OriaSynexeias, ap: Apaitisi | None) -> list[Zoni]:
-    """Ό,τι μπορεί να διαβάσει η `_krine` για ένα κομμάτι: μπροστά του ως εκεί που κοιτά, πίσω του, και στα πλάγια."""
+def _zones(p: Any, d: float, o: OriaSynexeias, ap: Apaitisi | None) -> list[tuple[str, Zoni]]:
+    """Ό,τι μπορεί να διαβάσει η κρίση ενός κομματιού: τι το σκεπάζει ή είναι πίσω του, οι χώροι γύρω του, η θέα."""
     x0, z0, x1, z1 = p.bounds
-    piso, konta = max(o.piso_m, o.kommati_m), o.kommati_m + VATHOS_XOROY_M
-    if ap is None:
-        return [(d - piso, d + max(konta, o.eleftheri_m), x0, x1, z0, z1)]
-    h, m = ap.dipla_m, ap.max_anoigma_m
-    return [
-        (d - piso, d + max(konta, o.eleftheri_m, ap.thea_ekso_m, m), x0, x1, z0, z1),
-        (d - piso, d + konta, x0 - h, x1 + h, z0 - h, z1 + h),
-        (d, d + 0.15, x0 - m, x1 + m, z0, z1),  # η `_parei` κοιτά κατά μήκος της όψης
+    piso = max(o.piso_m, o.kommati_m)
+    h, thea = (0.0, o.eleftheri_m) if ap is None else (ap.dipla_m, max(o.eleftheri_m, ap.thea_ekso_m, ap.max_anoigma_m))
+    r: list[tuple[str, Zoni]] = [
+        ("kleista", (d - piso, d + 0.01, x0, x1, z0, z1)),
+        ("xoroi", (d - piso, d + o.kommati_m + VATHOS_XOROY_M, x0 - h, x1 + h, z0 - h, z1 + h)),
+        ("empodia", (d, d + thea, x0, x1, z0, z1)),
     ]
+    if ap is not None:  # η `_parei` κοιτά κατά μήκος της όψης
+        r.append(("empodia", (d, d + 0.15, x0 - ap.max_anoigma_m, x1 + ap.max_anoigma_m, z0, z1)))
+    return r
 
 
 def vres(
@@ -770,7 +771,6 @@ def vres(
     tr, tp = ola[kat], poios[kat]
     nn, emvada = n[kat, :2] / np.linalg.norm(n[kat, :2], axis=1)[:, None], m[kat] / 2
     einai_empodio = np.array([pianei(r.empodia, g) for g in gids], bool)
-    empodia = einai_empodio[poios]
     syn = float(np.cos(np.radians(o.gonia_moires)))
     mk = monosi[tp]
     gymna_ektos: dict[int, str] = {}
@@ -786,28 +786,39 @@ def vres(
     rolos = [tuple(bool(x[i]) for x in (feron, monosi, toixos, einai_empodio)) for i in range(len(gids))]
     geitones = Geitones(
         [(st[g].v, st[g].t, rolos[i]) for i, g in enumerate(gids)]
-        + [(x.v, x.t, ("xoros", x.ekso, x.onoma, x.thermansi)) for x in xoroi]
+        + [(x.v, x.t, ("xoros", x.ekso, x.onoma, x.thermansi)) for x in xoroi],
+        {
+            "kleista": np.concatenate([feron | toixos, np.zeros(len(xoroi), dtype=np.bool_)]),
+            "empodia": np.concatenate([einai_empodio, np.zeros(len(xoroi), dtype=np.bool_)]),
+            "xoroi": np.arange(len(gids) + len(xoroi)) >= len(gids),
+        },
     )
     geitones_monosi = Geitones([(x.v, x.t, ()) for x in monoseis.x])
     # χωρίς τα κείμενα και τις ζώνες ορόφων, που δεν μπαίνουν σε καμία μέτρηση εδώ
     arithmoi = [getattr(ap, f.name) for f in dataclasses.fields(Apaitisi) if f.name.endswith("_m")] if ap else None
     kanones = (dataclasses.astuple(o), arithmoi, r.gymnes is None)
-    theas: dict[bytes, _Thea] = {}
+    oria_tr = np.cumsum([0, *(len(st[g].t) for g in gids)])
 
-    def thea(nd: Fl) -> _Thea:
-        k = nd.tobytes()
-        if k not in theas:
-            theas[k] = _Thea(ola[empodia], nd)
-        return theas[k]
+    def thea_gyro(p: Any, d: float, nd: Fl) -> Any:
+        """Τι κλείνει τη θέα γύρω από το κομμάτι, ανά διεύθυνση: μόνο από όσα στοιχεία είναι στο κλειδί του."""
+        poia = geitones.poia(nd, [z for z in _zones(p, d, o, ap) if z[0] == "empodia"])
+        tr = np.concatenate([ola[:0], *(ola[oria_tr[i] : oria_tr[i + 1]] for i in poia)])
+        return cache(lambda k: _Thea(tr, np.frombuffer(k)))
 
     def leptes(p: Any, d: float, nd: Fl, paxos: float) -> float:
         x0, z0, x1, z1 = p.bounds
-        ekei = geitones_monosi.se(nd, [(d, d + paxos, x0, x1, z0, z1)])
+        ekei = geitones_monosi.se(nd, [("", (d, d + paxos, x0, x1, z0, z1))])
         kleidi = ("lepti", p.wkb, d, nd, paxos, ekei)
         return float(apothiki.pare(kleidi, _leptes, p, d, nd, monoseis, paxos))
 
     def krine(i: int, p: Any, d: float, nd: Fl, ektos: str, apo: str, olo: float, kato: bool) -> Any:
         """Αν η όψη μετρά και τι χώρος είναι γύρω της. `kato`: έχει μόνωση και από κάτω της, στο ίδιο επίπεδο."""
+        ana_diefthynsi = thea_gyro(p, d, nd)
+
+        def thea(n: Fl) -> _Thea:
+            r: _Thea = ana_diefthynsi(n.tobytes())
+            return r
+
         if ektos:
             pass
         elif _thammeno(p, d, nd, feronta, soma[i]):

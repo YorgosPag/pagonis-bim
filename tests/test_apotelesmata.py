@@ -73,12 +73,14 @@ def test_geitones_se_strameni_zoni() -> None:
 
     n = np.array([np.cos(0.6), np.sin(0.6)])
     konta, makria = kyvos(*(2 * n)), kyvos(*(5 * n))
-    zoni = [(1.0, 3.0, -0.5, 0.5, 0.0, 1.0)]
+    zoni = [("", (1.0, 3.0, -0.5, 0.5, 0.0, 1.0))]
     k = Geitones([konta, makria]).se(n, zoni)
     assert k and k == Geitones([konta]).se(n, zoni) == Geitones([konta, kyvos(*(6 * n))]).se(n, zoni)
     assert k != Geitones([konta, kyvos(*(2.5 * n))]).se(n, zoni)
     assert k != Geitones([kyvos(*(2 * n), "άλλο")]).se(n, zoni)
     assert Geitones([]).se(n, zoni) == b""
+    omades = {"a": np.array([False, True])}
+    assert Geitones([konta, makria], omades).se(n, [("a", zoni[0][1])]) == b""
 
 
 def _allages(m: Montelo, xoroi: list[Any]) -> list[tuple[str, dict[str, Any], list[Any]]]:

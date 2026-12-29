@@ -17,7 +17,7 @@ import platform
 import sqlite3
 import struct
 import sys
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from types import ModuleType, TracebackType
@@ -152,11 +152,17 @@ class Geitones:
     Κάθε σώμα έρχεται με όσες ιδιότητές του διαβάζει ο έλεγχος. Πιάνεται με το κουτί του, άρα ίσως και παραπάνω από όσα
     χρειάζονται, ποτέ λιγότερα."""
 
-    def __init__(self, somata: Iterable[tuple[Fl, NDArray[np.int64], tuple[Any, ...]]]) -> None:
+    def __init__(
+        self,
+        somata: Iterable[tuple[Fl, NDArray[np.int64], tuple[Any, ...]]],
+        omades: Mapping[str, NDArray[np.bool_]] | None = None,
+    ) -> None:
+        """`omades`: ποια σώματα διαβάζει κάθε μέρος του υπολογισμού. Το όνομα γράφεται στη ζώνη, κενό είναι όλα."""
         lista = list(somata)
         if any(not len(v) for v, _, _ in lista):
             raise ValueError("σώμα χωρίς κορυφές")
         self.apotypomata = [apotypoma(v, t, i) for v, t, i in lista]
+        self.omades = {"": np.ones(len(lista), dtype=np.bool_), **(omades or {})}
         self._v = np.concatenate([v for v, _, _ in lista]) if lista else np.zeros((0, 3))
         self._arxi = np.cumsum([0, *(len(v) for v, _, _ in lista)])[:-1]
         self._oria: dict[bytes, tuple[Fl, Fl]] = {}
@@ -169,14 +175,19 @@ class Geitones:
             self._oria[k] = np.minimum.reduceat(s, self._arxi), np.maximum.reduceat(s, self._arxi)
         return self._oria[k]
 
-    def se(self, n: Fl, zones: Iterable[Zoni]) -> bytes:
-        """Το αποτύπωμα όσων αγγίζουν κάποια από τις ζώνες, με τη σειρά τους. `n`: η διεύθυνση της όψης."""
-        if not self.apotypomata:
-            return b""
-        kato, ano = self._se(n)
-        k = np.zeros(len(kato), dtype=np.bool_)
-        for z in zones:
-            k |= (kato <= np.array(z[1::2]) + PERITHORIO_M).all(axis=1) & (ano >= np.array(z[::2]) - PERITHORIO_M).all(
-                axis=1
-            )
-        return b"".join(self.apotypomata[i] for i in np.flatnonzero(k))
+    def poia(self, n: Fl, zones: Iterable[tuple[str, Zoni]]) -> NDArray[np.intp]:
+        """Όσα αγγίζουν κάποια από τις ζώνες (ομάδα, όρια), με τη σειρά τους. `n`: η διεύθυνση της όψης."""
+        k = np.zeros(len(self.apotypomata), dtype=np.bool_)
+        if len(k):
+            kato, ano = self._se(n)
+            for omada, z in zones:
+                k |= (
+                    self.omades[omada]
+                    & (kato <= np.array(z[1::2]) + PERITHORIO_M).all(axis=1)
+                    & (ano >= np.array(z[::2]) - PERITHORIO_M).all(axis=1)
+                )
+        return np.flatnonzero(k)
+
+    def se(self, n: Fl, zones: Iterable[tuple[str, Zoni]]) -> bytes:
+        """Το αποτύπωμα όσων δίνει το `poia`."""
+        return b"".join(self.apotypomata[i] for i in self.poia(n, zones))

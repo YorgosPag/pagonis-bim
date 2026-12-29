@@ -9,6 +9,7 @@
     "egkrinoun": { "description": "Όσοι παίρνουν αποφάσεις στο έργο.", "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "#/$defs/keimeno" } },
     "anoxi_m": { "description": "Ανοχή μέτρων και θέσεων σε m.", "type": "number", "exclusiveMinimum": 0, "maximum": 0.1 },
     "anoxi_m2": { "description": "Ανοχή εμβαδού σε τ.μ.", "type": "number", "exclusiveMinimum": 0, "maximum": 1 },
+    "ekdoseis": { "description": "Οι εκδόσεις του μοντέλου με τη σειρά που βγαίνουν.", "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "#/$defs/keimeno" } },
     "ktiria": {
       "type": "object",
       "minProperties": 1,
@@ -57,6 +58,7 @@
           }
         },
         "ktiria": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string" } },
+        "mpainei_se": { "description": "Η πρώτη έκδοση που πρέπει να την τηρεί, από τις ekdoseis.", "$ref": "#/$defs/keimeno" },
         "antikathista": { "type": "array", "uniqueItems": true, "items": { "type": "string" } },
         "elegxoi": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/elegxos" } },
         "den_elegxetai": { "description": "Ό,τι δεν πιάνουν οι έλεγχοι, με τον λόγο.", "$ref": "#/$defs/keimeno" }

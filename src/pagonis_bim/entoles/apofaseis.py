@@ -26,6 +26,9 @@ def parser(sub: Any) -> argparse.ArgumentParser:
     p.add_argument(
         "--ifc", action="append", required=True, metavar="ΚΤΙΡΙΟ=ΑΡΧΕΙΟ", help="το IFC κάθε κτιρίου (μόνο ανάγνωση)"
     )
+    p.add_argument(
+        "--ekdosi", metavar="ΟΝΟΜΑ", help="ποια έκδοση είναι τα IFC: όσες αποφάσεις μπαίνουν αργότερα «αναμένονται»"
+    )
     p.add_argument("--proigoumenes", metavar="JSON", help="το προηγούμενο αρχείο αποφάσεων: καμία δεν χάνεται")
     p.add_argument("--nimata", type=int, default=None, help="νήματα τριγωνισμού (προεπιλογή: όλοι οι πυρήνες)")
     return p
@@ -50,7 +53,7 @@ def trexe(a: argparse.Namespace) -> int:
             raise ValueError("η έξοδος δεν γράφεται σε φάκελο «public» ή μέσα σε repository git")
         ap = diavase_apofaseis(Path(a.apofaseis))
         allaxan = sygkrine_ekdoseis(diavase_apofaseis(Path(a.proigoumenes)), ap) if a.proigoumenes else []
-        d = elegxe(ap, diavase_ifc(a.ifc), a.nimata)
+        d = elegxe(ap, diavase_ifc(a.ifc), a.nimata, a.ekdosi)
         d["allaxe_o_elegxos"] = allaxan
         k = keimeno(d)
         if allaxan:

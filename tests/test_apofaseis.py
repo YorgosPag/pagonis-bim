@@ -9,7 +9,15 @@ from typing import Any
 
 import pytest
 
-from pagonis_bim.apofaseis import DEN_ELEGXETAI, PARAVIAZETAI, TIREITAI, diavase_apofaseis, elegxe, sygkrine_ekdoseis
+from pagonis_bim.apofaseis import (
+    ANAMENETAI,
+    DEN_ELEGXETAI,
+    PARAVIAZETAI,
+    TIREITAI,
+    diavase_apofaseis,
+    elegxe,
+    sygkrine_ekdoseis,
+)
 from pagonis_bim.cli import main
 from test_dxf3d import _pset
 from test_ids import ftiaxe_ids
@@ -52,6 +60,34 @@ def _arxeio(p: Path, *apofaseis: dict[str, Any], **ktirio: Any) -> Path:
     }
     p.write_text(json.dumps(d, ensure_ascii=False), encoding="utf-8")
     return p
+
+
+def test_anamenetai_mono_prin_apo_tin_ekdosi_tis(tmp_path: Path) -> None:
+    lathos, sosto = {"platos_y": 1.2}, {"platos_y": 1.5}
+    a = _arxeio(
+        tmp_path / "a.json",
+        _apofasi(1, mpainei_se="μεγάλη", elegxoi=[_geom(orofoi=["1"], metra=lathos)]),
+        _apofasi(2, mpainei_se="μεγάλη", elegxoi=[_geom(orofoi=["1"], metra=sosto)]),
+        _apofasi(3, mpainei_se="μεγάλη", den_elegxetai="λόγος"),
+        _apofasi(4, mpainei_se="πρόχειρη", elegxoi=[_geom(orofoi=["1"], metra=lathos)]),
+        _apofasi(5, elegxoi=[_geom(orofoi=["1"], metra=lathos)]),
+    )
+    d = json.loads(a.read_text(encoding="utf-8"))
+    ifc = {"Χ": _ktirio(tmp_path / "k.ifc")}
+    with pytest.raises(ValueError, match="δεν είναι στις ekdoseis"):
+        diavase_apofaseis(a)
+    a.write_text(json.dumps({**d, "ekdoseis": ["πρόχειρη", "μεγάλη"]}, ensure_ascii=False), encoding="utf-8")
+    ap = diavase_apofaseis(a)
+
+    def kat(ekdosi: str | None) -> list[str]:
+        return [x["katastasi"] for x in elegxe(ap, ifc, 1, ekdosi)["apofaseis"]]
+
+    # ακόμη κι αν το μέτρο βγαίνει ήδη σωστό, πριν από την έκδοσή της δεν γράφεται «τηρείται»
+    assert kat("πρόχειρη") == [ANAMENETAI, ANAMENETAI, DEN_ELEGXETAI, PARAVIAZETAI, PARAVIAZETAI]
+    # στην έκδοσή της, ή όταν δεν δηλωθεί έκδοση, η χαλάρωση δεν ισχύει
+    assert kat("μεγάλη") == kat(None) == [PARAVIAZETAI, TIREITAI, DEN_ELEGXETAI, PARAVIAZETAI, PARAVIAZETAI]
+    with pytest.raises(ValueError, match="άγνωστη έκδοση"):
+        kat("άλλη")
 
 
 def _trexe(tmp: Path, ifc: Path, *apofaseis: dict[str, Any], **ktirio: Any) -> list[dict[str, Any]]:

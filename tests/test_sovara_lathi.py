@@ -110,7 +110,7 @@ def test_sygkrousi_metra_mono_ston_feronta(tmp_path: Path) -> None:
     )
     # σύγκρουση που δεν μετρήθηκε, στον φέροντα: ποτέ 0
     # το ίδιο με στοιχείο του φέροντα σε λάθος θέση: δεν ακουμπά τίποτα, άρα «καμία σύγκρουση» δεν λέει τίποτα
-    for eidos in ("anelegkto", "ektos_ktiriou", "pio_megalo_apo_ktirio"):
+    for eidos in ("anelegkto", "ektos_ktiriou", "pio_megalo_apo_ktirio", "opi_dyo_fores"):
         ametriti = [x | {"eidos": eidos} for x in g["evrimata"]]
         q = _grapse(tmp_path / "q.json", g | {"evrimata": ametriti})
         assert _lathi(sovara.sovara(ifc, pyli=q, **k))["feron"] is None

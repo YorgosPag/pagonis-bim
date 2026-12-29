@@ -35,7 +35,7 @@ TITLOI = {
 }
 SYGKROUSEIS = ("diplo", "epikalypsi", "vathytera")  # όσα ευρήματα της πύλης είναι σύγκρουση
 # όσα λένε ότι η πύλη δεν μέτρησε, ή όχι με σιγουριά: στοιχείο σε λάθος θέση δεν ακουμπά τίποτα
-AMETRITA = ("anelegkto", "anoixto", "xoris_plegma", *EIDI_THESIS)
+AMETRITA = ("anelegkto", "anoixto", "xoris_plegma", "opi_dyo_fores", *EIDI_THESIS)
 SHA = re.compile(r"[0-9a-f]{64}")
 
 

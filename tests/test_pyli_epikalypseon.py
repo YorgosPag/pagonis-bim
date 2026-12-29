@@ -448,6 +448,79 @@ def test_stoixeio_xoris_soma_grafetai(tmp_path: Path) -> None:
     assert "Δεν ελέγχθηκαν 1 στοιχεία που δεν έχουν ούτε σώμα ούτε μέρη** (IfcFurniture 1)" in _md(r.dedomena)
 
 
+GEMATI: list[Kouti] = [(0, 0, 0, 3, 3, 0.1)]
+ME_TRYPA: list[Kouti] = [(0, 0, 0, 1, 3, 0.1), (2, 0, 0, 3, 3, 0.1), (1, 0, 0, 2, 1, 0.1), (1, 2, 0, 2, 3, 0.1)]
+OPI: Kouti = (1, 1, -0.1, 2, 2, 0.2)
+
+
+def _plaka_me_opi(p: Path, plaka: list[Kouti], opi: Kouti) -> Path:
+    m = Mont([("01", 0.0)])
+    a = m.stoixeio("IfcSlab", "PLAKA", "01", plaka)
+    b = m.stoixeio("IfcOpeningElement", "OPI", "01", [opi])
+    m.stoixeio("IfcFurniture", "B", "01", [(0.2, 0.2, 0.05, 0.4, 0.4, 0.5)])
+    m.f.create_entity(
+        "IfcRelVoidsElement",
+        GlobalId=ifcopenshell.guid.new(),
+        RelatingBuildingElement=a,
+        RelatedOpeningElement=b,
+    )
+    return m.grapse(p)
+
+
+@pytest.mark.parametrize(
+    ("plaka", "opi", "logos"),
+    [
+        (GEMATI, OPI, None),
+        (ME_TRYPA, OPI, "το σώμα έχει ήδη τρύπα εκεί"),
+        (GEMATI, (1, 1, 0.5, 2, 2, 0.8), "έξω από το σώμα"),
+    ],
+)
+def test_anoigma_pou_den_kovei(tmp_path: Path, plaka: list[Kouti], opi: Kouti, logos: str | None) -> None:
+    """Προειδοποίηση με όνομα, GlobalId και πλήθος. Δεν είναι λάθος όσο ο όγκος βγαίνει σωστός."""
+    d = pyli(_plaka_me_opi(tmp_path / "a.ifc", plaka, opi), "episimi", nimata=1).dedomena
+    assert not any(e["eidos"] == "opi_dyo_fores" for e in d["evrimata"])
+    assert ("δεν κόβουν υλικό" in _md(d)) is (logos is not None)
+    if logos is None:
+        assert d["diples_opes"] == []
+        return
+    (x,) = d["diples_opes"]
+    assert (x["stoixeio"]["onoma"], x["plithos"]) == ("PLAKA", 1)
+    assert [(a["onoma"], len(a["global_id"]), a["logos"]) for a in x["anoigmata"]] == [("OPI", 22, logos)]
+    assert x["ogkos_me_m3"] == pytest.approx(x["ogkos_xoris_m3"])
+
+
+@pytest.mark.parametrize(("epipleon", "lathos"), [(0.0, False), (0.0004, False), (16.0, True), (-1.6, True)])
+def test_lathos_ogkos_meta_to_kopsimo(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, epipleon: float, lathos: bool
+) -> None:
+    """Ο τριγωνιστής έβγαλε λάθος σώμα: σταματά με την αιτία, και η επικάλυψη με τον γείτονα μένει και τη γράφει."""
+    fortose = pyli_mod.Montelo.fortose
+
+    def me_lathos(self: Any, gids: Any) -> None:  # ένα κουτί παραπάνω πιο πέρα, ανάποδο όταν ο όγκος αφαιρεί
+        prin = set(self.st)
+        fortose(self, gids)
+        for x in (x for g, x in self.st.items() if g not in prin and x.e.Name == "PLAKA" and epipleon):
+            a = abs(epipleon) ** (1 / 3)
+            v, t = _plegma([(5, 5, 0, 5 + a, 5 + a, a)])
+            x.t = np.concatenate([x.t, (t if epipleon > 0 else t[:, ::-1]) + len(x.v)])
+            x.v = np.concatenate([x.v, v])
+
+    monkeypatch.setattr(pyli_mod.Montelo, "fortose", me_lathos)
+    ifc = _plaka_me_opi(tmp_path / "a.ifc", ME_TRYPA, OPI)
+    d = pyli(ifc, "episimi", nimata=1).dedomena
+    ev = {frozenset(_zevgos(e)): e for e in d["evrimata"]}
+    zevgos = ev[frozenset({"PLAKA", "B"})]
+    assert zevgos["kathestos"] == "lathos" and ("αιτία: ο όγκος του «PLAKA»" in zevgos["logos"]) is lathos
+    assert (frozenset({"PLAKA"}) in ev) is lathos
+    if lathos:
+        x = ev[frozenset({"PLAKA"})]
+        assert x["eidos"] == "opi_dyo_fores" and "0.8000 m³ χωρίς τα ανοίγματα" in x["logos"]
+
+
+def _zevgos(e: dict[str, Any]) -> list[str]:
+    return [x["onoma"] for x in (e["a"], e["b"]) if x]
+
+
 def test_entoli(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     ifc = str(_montelo(tmp_path / "a.ifc"))
     ex = tmp_path / "ex"

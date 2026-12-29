@@ -2,13 +2,18 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
+import shutil
+from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
 import ifcopenshell.api.geometry
 import numpy as np
 import pytest
+import shapely
 
 from pagonis_bim import paketo_allagon as pa
 from pagonis_bim.cli import main
@@ -139,3 +144,99 @@ def test_lathos_parametros(
 ) -> None:
     assert main(["paketo-allagon", str(tmp_path / "ex"), "--ktirio", "A", str(palio), str(palio), *orisma]) == 2
     assert "ανοχή" in capsys.readouterr().err
+
+
+def _leptes_trypes() -> Any:
+    # Έγκυρο φτιαχτό σχήμα: δύο τρύπες που αγγίζονται σε μία γωνία, η μία λεπτή σαν λεπίδα. Μετά τα δύο buffer του
+    # καθαρίσματος η GEOS το αφήνει να κόβει τον εαυτό του, και ο τριγωνισμός σταματά («convex corner»).
+    m = 0.0031
+    exo = [(-m, -m), (2.7431, -m), (2.7431, 0.8230999999999999), (-m, 0.8230999999999999)]
+    trypes = [
+        [(2.74, 0), (2.74, 0.82), (0, 0.82)],
+        [(0.93472, 0.82136), (0.934719999999993, 0.82136), (0, 0.82)],
+    ]
+    return shapely.Polygon(exo, trypes)
+
+
+def test_ekfylismeno_polygono_metrietai(monkeypatch: pytest.MonkeyPatch) -> None:
+    p = _leptes_trypes()
+    assert p.is_valid
+    a = kouti(3, 1, 0.1)[:1]  # το τρίγωνο δίνει μόνο το επίπεδο· το περίγραμμα είναι το φτιαχτό
+    monkeypatch.setattr(s, "_enoseis", lambda t, o, n: np.array([p if len(t) else shapely.Polygon()]))
+    r = s._leipei(a, a[:0], s.ANOXI)
+    # η μεγάλη τρύπα μένει τρύπα: απλή επιδιόρθωση του τελικού σχήματος τη γέμιζε, και το εμβαδό διπλασιαζόταν
+    assert s._emvado(r).sum() == pytest.approx(p.area, abs=0.003)
+
+    monkeypatch.setattr(s, "_plegma", lambda x: x)  # χωρίς τον κάναβο, το ίδιο σχήμα δεν μετριέται και το λέει
+    with pytest.raises(s.DenMetrithike, match="εμβαδό"):
+        s._leipei(a, a[:0], s.ANOXI)
+    monkeypatch.setattr(s, "_paraleila", lambda x, d: shapely.buffer(x, d, join_style="mitre"))
+    with pytest.raises(s.DenMetrithike, match="convex corner"):  # το αρχικό σφάλμα
+        s._leipei(a, a[:0], s.ANOXI)
+
+
+def test_perigramma_pou_kovei_ton_eafto_tou_den_metrietai() -> None:
+    with pytest.raises(ValueError, match="κόβει τον εαυτό του"):
+        s._plegma(np.array([shapely.Polygon([(0, 0), (1, 1), (1, 0), (0, 1)])]))
+
+
+def test_trigona_pou_xanoun_epifaneia_einai_lathos(monkeypatch: pytest.MonkeyPatch) -> None:
+    pragmatiko = shapely.constrained_delaunay_triangles
+    monkeypatch.setattr(
+        shapely,
+        "constrained_delaunay_triangles",
+        lambda m: [shapely.GeometryCollection(x.geoms[1:]) for x in pragmatiko(m)],
+    )
+    with pytest.raises(s.DenMetrithike, match="τριγωνισμός"):
+        s.simeio(kouti(8.1, 4, 0.2), kouti(8, 4, 0.2))
+
+
+def test_to_paketo_synexizei_kai_dilonei_o_ti_den_metrithike(
+    palio: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def xalasmeno(*_: Any) -> Any:
+        raise shapely.errors.GEOSException("φτιαχτό σφάλμα")
+
+    @contextlib.contextmanager
+    def edo() -> Iterator[ThreadPoolExecutor]:  # στην ίδια διεργασία, αλλιώς η αλλαγή του τεστ δεν φτάνει ως εκεί
+        with ThreadPoolExecutor(1) as x:
+            yield x
+
+    m = Montelo.apo(palio)
+    g, kin = m["STATHERO"].GlobalId, m["KINEITAI"].GlobalId
+    m["STATHERO"].Representation = m.f.create_entity(
+        "IfcProductDefinitionShape", None, None, [m.sxima((1000, 1000, 800))]
+    )
+    t = np.eye(4)
+    t[:3, 3] = (3000, 500, 0)
+    ifcopenshell.api.geometry.edit_object_placement(m.f, product=m["KINEITAI"], matrix=t, is_si=False)
+    neo, ap = m.grapse(tmp_path / "neo.ifc"), tmp_path / "apothiki"
+    monkeypatch.setattr(s, "ergates", edo)
+    monkeypatch.setattr(shapely, "constrained_delaunay_triangles", xalasmeno)
+    ktirio = ["--ktirio", "A", str(palio), str(neo), "--apothiki", str(ap)]
+    for ex in ("ex1", "ex2"):
+        assert main(["paketo-allagon", str(tmp_path / ex), *ktirio]) == 0
+        k = json.loads((tmp_path / ex / pa.ARXEIO).read_text(encoding="utf-8"))["ktiria"][0]
+        assert [(x["gid"], x["onoma"], x["logos"]) for x in k["den_metrithikan"]] == [
+            (g, "STATHERO", "τριγωνισμός: φτιαχτό σφάλμα")
+        ]
+        assert k["stoixeia"][g]["kat"] == "allaxe" and "geometria" in k["stoixeia"][g]["eidi"]
+        assert k["stoixeia"][g]["simeio"] == s.OLO and k["stoixeia"][g]["sto_glb"]
+        assert k["stoixeia"][kin]["simeio"] == s.OLO
+        assert k["synopsi"]["olo_apo_orio"] == 0
+        ekso = capsys.readouterr().out
+        assert "δεν μετρήθηκε" in ekso and g in ekso and kin not in ekso
+        shutil.rmtree(ap / "ktiria")  # τη δεύτερη φορά τα σημεία έρχονται από την αποθήκη, μαζί με τη δήλωση
+
+
+def test_neo_xoris_trigona_dilonetai(palio: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    m = Montelo.apo(palio)
+    g = m["STATHERO"].GlobalId
+    m["STATHERO"].Representation = m.f.create_entity(
+        "IfcProductDefinitionShape", None, None, [m.sxima((1000, 1000, 800))]
+    )
+    pragmatiko = s.plegmata_selidas
+    monkeypatch.setattr(s, "plegmata_selidas", lambda *a: {k: v for k, v in pragmatiko(*a).items() if k != g})
+    k, _ = _vgale(palio, m.grapse(tmp_path / "neo.ifc"))
+    assert [x["gid"] for x in k["den_metrithikan"]] == [g]
+    assert k["stoixeia"][g]["simeio"] == s.OLO

@@ -93,6 +93,11 @@ def trexe(a: argparse.Namespace) -> int:
             f"GLB {len(k['orofoi'])} ({b / 1e6:.2f} MB) · "
             f"«όλο» λόγω ορίου {s['olo_apo_orio']}"
         )
+        for x in k["den_metrithikan"]:
+            print(
+                f"⚠ {k['ktirio']}: το σημείο αλλαγής δεν μετρήθηκε, γράφτηκε «όλο»: "
+                f"{x['klasi']} {x['onoma']} {x['gid']}: {x['logos']}"
+            )
         for x in k["rola"]["olokliro"]:
             print(
                 f"⚠ {k['ktirio']}: ρολό με όλα τα φυλλαράκια ({x['fyllarakia']}): {x['onoma']} {x['gid']}: {x['logos']}"

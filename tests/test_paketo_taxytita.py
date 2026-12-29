@@ -137,6 +137,21 @@ def test_diakopi_krata_to_ktirio_pou_teleiose(palio: Path, tmp_path: Path, monke
     assert _vgale(palio, neo, apothiki=ap)[0]["synopsi"]["nea"] == 1
 
 
+def test_diakopi_sta_glb_krata_ta_simeia(palio: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    neo, ap = _neo(palio, tmp_path / "neo.ifc"), tmp_path / "ap"
+    with monkeypatch.context() as mp:
+        mp.setattr(paketo, "_glb", lambda *a: (_ for _ in ()).throw(KeyboardInterrupt))
+        with pytest.raises(KeyboardInterrupt):
+            _vgale(palio, neo, apothiki=ap)
+    xoris, _ = _vgale(palio, neo)
+    monkeypatch.setattr(simeia, "plegmata_selidas", lambda *a: pytest.fail("ξαναβγήκαν"))
+    assert pa.paragogi([pa.Ktirio("A", palio, neo)], tmp_path / "ex2", apothiki=ap)["ktiria"][0] == xoris
+    # χαλασμένη εγγραφή δεν χρησιμοποιείται
+    p = next((ap / "simeia").glob("*.json"))
+    p.write_bytes(p.read_bytes()[:-1])
+    assert apothiki.pare_simeia(ap, p.stem) is None
+
+
 @pytest.mark.parametrize("ti", ["glb", "json"])
 def test_xalasmeni_eggrafi_ksanavgainei(palio: Path, tmp_path: Path, ti: str) -> None:
     neo, ap = _neo(palio, tmp_path / "neo.ifc"), tmp_path / "ap"

@@ -313,11 +313,14 @@ def _ktirio(
     # ό,τι ο παραγωγός δείχνει ως έναν όγκο ή ως κουτί δεν έχει στο 3D τις δικές του επιφάνειες
     os_ogkos = {g for g in al.allaxan if _omada(nea.stoixeia[g][_DIADROMI], omades) or thesi[g][2].startswith(prothema)}
     me_sxima = {g for g, e in al.allaxan.items() if "geometria" in e}
-    pros_sygkrisi = sorted(me_sxima - os_ogkos)
-    sygkrisi = simeia.Sygkrisi(ergates, k.palio, {g: str(palia.stoixeia[g][0]) for g in pros_sygkrisi}, apothiki)
-    plegmata = simeia.plegmata_selidas(f, {g: str(nea.stoixeia[g][0]) for g in pros_sygkrisi}, apothiki)
-    simeiose(f"{k.onoma}: πλέγματα του νέου")
-    pou, idia = sygkrisi.simeia(plegmata, anoxi=anoxi_simeiou, meridio_olou=meridio_olou)
+    if (etoima := apothikes.pare_simeia(apothiki, kleidi)) is None:
+        pros_sygkrisi = sorted(me_sxima - os_ogkos)
+        sygkrisi = simeia.Sygkrisi(ergates, k.palio, {g: str(palia.stoixeia[g][0]) for g in pros_sygkrisi}, apothiki)
+        plegmata = simeia.plegmata_selidas(f, {g: str(nea.stoixeia[g][0]) for g in pros_sygkrisi}, apothiki)
+        simeiose(f"{k.onoma}: πλέγματα του νέου")
+        etoima = sygkrisi.simeia(plegmata, anoxi=anoxi_simeiou, meridio_olou=meridio_olou)
+        apothikes.fylaxe_simeia(apothiki, kleidi, *etoima)
+    pou, idia = etoima
     pou |= dict.fromkeys(me_sxima & os_ogkos, simeia.OLO)
     simeiose(f"{k.onoma}: σημεία αλλαγής")
     al = _xoris_idia(al, idia)

@@ -555,6 +555,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\antigrafo_bim.ps1 [-Pi
 
 `python -m pagonis_bim treis-listes <αποφάσεις.json> <apofaseis_apotelesma.json> <φάκελος> --sygkrisi ΚΤΙΡΙΟ=<sygkrisi.json>` → μετά από νέο μοντέλο: τι ισχύει ακόμη, τι παραβιάζεται, τι άλλαξε, με έγκριση ανά γραμμή. `docs/entoles/treis-listes.md`, ADR-0031.
 
+`python -m pagonis_bim katastasi-ekdosis <μητρώο.json> <φάκελος> [--eisagogi] [--katastasi <κατάσταση> --montelo <κωδικός> --ifc <μοντέλο.ifc> …]` → σε εργασία, κοινή, εγκεκριμένη ή αρχείο, ανά sha256, μόνο με προσθήκη γραμμών. `docs/entoles/katastasi-ekdosis.md`, ADR-0033.
+
 `python -m pagonis_bim fyllo-katopsis <μοντέλο.ifc> <φάκελος εξόδου> --orofos <όνομα> [--klimaka 100] [--xarti auto] [--prosanatolismos auto]` → φύλλο σχεδίου κάτοψης SVG σε κλίμακα κατά ISO 128 / 216 / 5457 / 7200 (πάχη γραμμών, πλαίσιο, πινακίδα, γραφική κλίμακα) + `fyllo.json`· το IFC δεν αλλάζει. Περιγραφή: `docs/entoles/fyllo-katopsis.md`.
 
 `python -m pagonis_bim fyllo-dxf-paketo <φάκελος> --paketo <πακέτο> --imerologia <φάκελος>` → τα φύλλα λεπτομερειών σε DXF R2018 που αλλάζει (διαστάσεις, οδηγοί, διαγραμμίσεις, πεδία πινακίδας), μόνο όσα άλλαξαν, με `lista.json`· με `--dwg <έξοδος>` ελέγχει τα DWG που βγήκαν από αυτά. Περιγραφή: `docs/entoles/fyllo-dxf-paketo.md`, ADR-0017.

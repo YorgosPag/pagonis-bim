@@ -359,6 +359,123 @@ def test_toixoi_plirosis_kata_ton_xoro_piso(tmp_path: Path) -> None:
     assert "### πίσω: αποθήκη: τα πρώτα" in md and "δεν λέει αν θερμαίνονται: ALLO." in md
 
 
+APAITISI: dict[str, Any] = {"paxos_opsis_m": 0.1, "pigi": "φανταστικός κανόνας"}
+
+
+def _zitoun(r: Any, moires: int | None = None) -> dict[Any, tuple[str, float]]:
+    """(στοιχείο, όψη) → (είδος λάθους, το πάχος που ζητά ο κανόνας)."""
+    return {
+        (e["a"]["onoma"], e["opsi_moires"]): (e["eidos"], e["kommatia"][0]["elaxisto_paxos_m"])
+        for e in r.dedomena["evrimata"]
+        if e["kathestos"] == "lathos" and e["eidos"] in ("gymni_opsi", "gymni_agnosti", "lepti_monosi")
+        if moires in (None, e["opsi_moires"])
+    }
+
+
+def test_apaitisi_gymni_opsi_einai_lathos(tmp_path: Path) -> None:
+    ifc = _me_toyvla(tmp_path / "a.ifc")
+    g: dict[str, Any] = {"toixoi": TOIXOI, "apaitisi": APAITISI, "zones": {"ισόγειο": ["01"]}}
+    r = _trexe(tmp_path, ifc, gymnes=g)
+    # αποθήκη (2) και τοίχος με έξω και από τις δύο πλευρές (5) δεν θέλουν, το 6 έχει 10 εκ.
+    assert _zitoun(r, 270) == {
+        ("TOYVLO_1", 270): ("gymni_opsi", 0.1),
+        ("TOYVLO_3", 270): ("gymni_agnosti", 0.1),
+        ("TOYVLO_4", 270): ("gymni_agnosti", 0.1),
+    }
+    assert not r.perna
+    grapse_pyli(r, tmp_path / "g")
+    assert "**δεν ελέγχθηκαν " in (tmp_path / "g" / ARXEIO_PYLIS_MD).read_text(encoding="utf-8")
+    # λεπτότερη από όσο θέλει η όψη
+    paxos = {"apaitisi": APAITISI | {"paxos_opsis_m": 0.12}}
+    assert _zitoun(_trexe(tmp_path, ifc, gymnes=g | paxos), 270)["TOYVLO_6", 270] == ("lepti_monosi", 0.12)
+    # ζώνη με δικό της κανόνα
+    assert not _zitoun(_trexe(tmp_path, ifc, gymnes=g | {"apaitisi": APAITISI | {"zones_ektos": ["ισόγειο"]}}))
+    # εξαίρεση του έργου, ως τα m² που γράφει
+    k = {
+        "kodikos": "G",
+        "a": {"onoma": "TOYVLO_1"},
+        "eidos": "gymni_opsi",
+        "megisto_m2": 6.1,
+        "logos": "x",
+        "pigi": "y",
+    }
+    assert ("TOYVLO_1", 270) not in _zitoun(_trexe(tmp_path, ifc, gymnes=g, eksaireseis=[k]))
+
+
+def test_apaitisi_monosi_mono_apo_pano(tmp_path: Path) -> None:
+    # η κάτω κολόνα έχει μόνωση μόνο από πάνω της: η συνέχεια δεν τη ζητά, ο θερμαινόμενος χώρος τη ζητά
+    en = [("IfcCovering", "MONOSI_2", (0.0, -0.1, 3.0, 0.4, 0.0, 6.0))]
+    ifc = _montelo(tmp_path / "a.ifc", en, xoris="MONOSI_1")
+    g = {"toixoi": TOIXOI, "apaitisi": APAITISI}
+    assert ("KOLONA_1", 270) not in _zitoun(_trexe(tmp_path, ifc, gymnes={"toixoi": TOIXOI}))
+    _xoros(ifc, "SPITI", "INTERNAL", (-2, 0.4, 0, 2, 4, 6))
+    assert _zitoun(_trexe(tmp_path, ifc, gymnes=g), 270) == {("KOLONA_1", 270): ("gymni_opsi", 0.1)}
+
+
+def test_apaitisi_dokari_pano_apo_ton_xoro(tmp_path: Path) -> None:
+    """Δοκός και πλάκα πιο ψηλά από την οροφή του χώρου: μετρά ο χώρος που είναι από κάτω ή από πάνω τους."""
+    en = [("IfcSlab", "DOKARI", (50, 0, 2.5, 54, 0.25, 2.85)), ("IfcSlab", "PLAKA", (60, 0, 2.85, 64, 4, 3))]
+    ifc = _montelo(tmp_path / "a.ifc", en)
+    g = {"toixoi": TOIXOI, "apaitisi": APAITISI}
+    v = _zitoun(_trexe(tmp_path, ifc, gymnes=g), 270)
+    assert (v["DOKARI", 270][0], v["PLAKA", 270][0]) == ("gymni_agnosti", "gymni_agnosti")
+    _xoros(ifc, "SPITI", "INTERNAL", (50, 0.25, 0, 54, 4, 2.45))
+    _xoros(ifc, "SPITI_2", "INTERNAL", (60, 0.25, 3, 64, 4, 6))
+    v = _zitoun(_trexe(tmp_path, ifc, gymnes=g), 270)
+    assert (v["DOKARI", 270][0], v["PLAKA", 270][0]) == ("gymni_opsi", "gymni_opsi")
+
+
+def _imiypaithrios(p: Path, **paxi: float) -> Path:
+    """Ημιυπαίθριος 3 × 2 μ. ανοιχτός προς −y, με δωμάτια αριστερά, δεξιά και πίσω, και δύο κολόνες στο άνοιγμα.
+
+    `paxi`: πάχος μόνωσης, `parei` στην κολόνα προς το άνοιγμα, `piso` στην κολόνα προς τα μέσα, `plaino` στον τοίχο."""
+    x = {"parei": 0.03, "piso": 0.1, "plaino": 0.1} | paxi
+    s = 100.0
+    lista: list[tuple[str, str, Kouti]] = [
+        ("IfcColumn", "KOL_A", (s - 0.2, 0, 0, s + 0.3, 0.3, 3)),
+        ("IfcColumn", "KOL_D", (s + 2.7, 0, 0, s + 3.2, 0.3, 3)),
+        ("IfcWall", "TOYVLO_A", (s - 0.2, 0.3, 0, s, 2, 3)),
+        ("IfcWall", "TOYVLO_D", (s + 3, 0.3, 0, s + 3.2, 2, 3)),
+        ("IfcWall", "TOYVLO_PISO", (s - 0.2, 2, 0, s + 3.2, 2.2, 3)),
+        ("IfcWall", "TOYVLO_OPSI_A", (s - 3, 0, 0, s - 0.2, 0.2, 3)),
+        ("IfcWall", "TOYVLO_OPSI_D", (s + 3.2, 0, 0, s + 6, 0.2, 3)),
+        ("IfcCovering", "MONOSI_OPSI_A", (s - 3, -0.1, 0, s + 0.3, 0, 3)),
+        ("IfcCovering", "MONOSI_OPSI_D", (s + 2.7, -0.1, 0, s + 6, 0, 3)),
+        ("IfcCovering", "MONOSI_PISO", (s + 0.1, 1.9, 0, s + 2.9, 2, 3)),
+        ("IfcCovering", "MONOSI_D1", (s + 2.7, 0.3, 0, s + 3, 0.4, 3)),
+        ("IfcCovering", "MONOSI_D2", (s + 2.9, 0.4, 0, s + 3, 1.9, 3)),
+        ("IfcCovering", "MONOSI_D3", (s + 2.67, 0, 0, s + 2.7, 0.3, 3)),
+    ]
+    if x["parei"]:
+        lista.append(("IfcCovering", "MONOSI_A3", (s + 0.3, 0, 0, s + 0.3 + x["parei"], 0.3, 3)))
+    lista.append(("IfcCovering", "MONOSI_A1", (s, 0.3, 0, s + 0.3, 0.3 + x["piso"], 3)))
+    lista.append(("IfcCovering", "MONOSI_A2", (s, 0.3 + x["piso"], 0, s + x["plaino"], 2, 3)))
+    ifc = _montelo(p, lista)
+    _xoros(ifc, "IMI", "EXTERNAL", (s, 0, 0, s + 3, 2, 3))
+    _xoros(ifc, "DOMATIO_A", "INTERNAL", (s - 3, 0.2, 0, s - 0.2, 4, 3))
+    _xoros(ifc, "DOMATIO_D", "INTERNAL", (s + 3.2, 0.2, 0, s + 6, 4, 3))
+    return _xoros(ifc, "DOMATIO_P", "INTERNAL", (s - 0.2, 2.2, 0, s + 3.2, 4, 3))
+
+
+@pytest.mark.parametrize(
+    ("paxi", "lathos"),
+    [
+        ({}, {}),
+        ({"parei": 0.0}, {("KOL_A", 0): ("gymni_opsi", 0.03)}),
+        ({"parei": 0.02}, {("KOL_A", 0): ("lepti_monosi", 0.03)}),
+        # οι άλλες όψεις μέσα στον ημιυπαίθριο θέλουν το πάχος της όψης
+        ({"plaino": 0.03}, {("TOYVLO_A", 0): ("lepti_monosi", 0.1)}),
+        ({"piso": 0.03}, {("KOL_A", 90): ("lepti_monosi", 0.1)}),
+    ],
+)
+def test_apaitisi_mesa_se_imiypaithrio(tmp_path: Path, paxi: dict[str, float], lathos: dict[Any, Any]) -> None:
+    ifc = _imiypaithrios(tmp_path / "a.ifc", **paxi)
+    v = _zitoun(_trexe(tmp_path, ifc, gymnes={"toixoi": TOIXOI, "apaitisi": APAITISI}))
+    esoterikes = {("KOL_A", 0), ("KOL_A", 90), ("TOYVLO_A", 0), ("KOL_A", 270), ("KOL_D", 180), ("KOL_D", 90)}
+    esoterikes |= {("TOYVLO_D", 180), ("TOYVLO_PISO", 270), ("TOYVLO_OPSI_A", 270)}
+    assert {k: x for k, x in v.items() if k in esoterikes} == lathos
+
+
 def test_gymnes_mono_stin_episimi(tmp_path: Path) -> None:
     ifc = _montelo(tmp_path / "a.ifc")
     r = pyli(ifc, "procheiri", kanones=_kan(tmp_path / "k.json", gymnes={}), vasi=ifc, nimata=1)
@@ -449,6 +566,12 @@ def test_rythmisi_den_xanetai_siopila(tmp_path: Path) -> None:
         {"gymnes": {"ypogeies": ["Α"]}},
         {"gymnes": {"toixoi": {"poia": {"onoma": "X"}, "pigi": "x"}}},
         {"gymnes": {"toixoi": TOIXOI | {"pigi": " "}}},
+        {"gymnes": {"apaitisi": APAITISI}},
+        {"gymnes": {"toixoi": TOIXOI, "apaitisi": {"pigi": "x"}}},
+        {"gymnes": {"toixoi": TOIXOI, "apaitisi": APAITISI | {"pigi": " "}}},
+        {"gymnes": {"toixoi": TOIXOI, "apaitisi": APAITISI | {"paxos_opsis_m": 0.02}}},
+        {"gymnes": {"toixoi": TOIXOI, "apaitisi": APAITISI | {"zones_ektos": ["Α"]}}},
+        {"gymnes": {"toixoi": TOIXOI, "apaitisi": APAITISI | {"agnosto": 1}}},
         {"gymnes": {"toixoi": TOIXOI | {"thermainomenoi": "ola"}}},
         {"gymnes": {"toixoi": TOIXOI | {"mi_thermainomenoi": [{"poia": {"onoma": "X"}, "logos": "x"}]}}},
         {

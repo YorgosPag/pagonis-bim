@@ -199,10 +199,13 @@ class Efarmogi:
         else:
             self._rel("IfcRelContainedInSpatialStructure", gid, RelatedElements=[e], RelatingStructure=orofos)
 
-    def neo_stoixeio(self, klasi: str, gid: str, s: Soma, goneas: Any, context: Any) -> Any:
+    def neo_stoixeio(
+        self, klasi: str, gid: str, s: Soma, goneas: Any, context: Any, thesi: Pinakas | None = None
+    ) -> Any:
         """Στοιχείο που σχεδιάστηκε από την αρχή: μόνο κλάση και σχήμα, τα άλλα τα συμπληρώνει ο αρχιτέκτονας."""
         g = goneas.ObjectPlacement
-        eidos, i = self._antikeimena(s, self.kosmos(g))
+        w = self.kosmos(g) if thesi is None else thesi
+        eidos, i = self._antikeimena(s, w)
         r = self.f.create_entity(
             "IfcShapeRepresentation",
             ContextOfItems=context,
@@ -214,7 +217,7 @@ class Efarmogi:
             klasi,
             GlobalId=gid,
             OwnerHistory=self.oh,
-            ObjectPlacement=self.neo_thesi(g, self.kosmos(g)),
+            ObjectPlacement=self.neo_thesi(g, w),
             Representation=self.f.create_entity("IfcProductDefinitionShape", Representations=[r]),
         )
 

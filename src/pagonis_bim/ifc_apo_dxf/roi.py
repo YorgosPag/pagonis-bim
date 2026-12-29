@@ -102,11 +102,8 @@ class _Roi:
     def statikos(self, e: Any, ti: str) -> None:
         """Φέρον στοιχείο, ή άνοιγμα σε φέρον στοιχείο, που άλλαξε: πάντα στη λίστα έγκρισης."""
         x = e.VoidsElements[0].RelatingBuildingElement if e.is_a(ANOIGMA) and e.VoidsElements else e
-        lb = loadbearing(x)
-        if lb is False or not (lb or x.is_a("IfcWall") or any(x.is_a(k) for k in FEROUSES)):
-            return
-        sim = "" if lb else ", το μοντέλο δεν γράφει αν είναι φέρον"
-        self.grapse("statikos_elegxos", e.GlobalId, f"{ti}, θέλει στατικό έλεγχο{sim}")
+        if (sim := simeiosi_statikou(x)) is not None:
+            self.grapse("statikos_elegxos", e.GlobalId, f"{ti}, θέλει στατικό έλεγχο{sim}")
 
     # --- αλλαγές ------------------------------------------------------------------------------------------------
 
@@ -313,13 +310,14 @@ class _Roi:
         )
         agnosta = []
         for a in lista:
-            k = klaseis.get(a.layer) or ({a.layer} if self._klasi_stoixeiou(a.layer) else set())
+            k = klaseis.get(a.layer) or ({a.layer} if klasi_stoixeiou(self.f.schema_identifier, a.layer) else set())
             s = soma(a.ontotita)
             logos = (
                 "το layer δεν λέει ποιο είδος στοιχείου είναι"
                 if len(k) != 1
                 else "θέλει τύπο ή στοιχείο όπου ανήκει, και μπαίνει στο μοντέλο"
-                if not self._klasi_stoixeiou(klasi := next(iter(k))) or any(klasi == x for x in (*KOUFOMATA, ANOIGMA))
+                if not klasi_stoixeiou(self.f.schema_identifier, klasi := next(iter(k)))
+                or any(klasi == x for x in (*KOUFOMATA, ANOIGMA))
                 else "το σχήμα δεν κλείνει, έχει καμπύλη ή δεν έχει ύψος"
                 if s is None or soma_ctx is None or not self.orofoi
                 else None
@@ -344,18 +342,6 @@ class _Roi:
             self.statikos(n, "νέο στοιχείο")
         return agnosta
 
-    def _klasi_stoixeiou(self, k: str) -> bool:
-        try:
-            d = ifcopenshell.schema_by_name(self.f.schema_identifier).declaration_by_name(k)
-        except RuntimeError:
-            return False
-        y: Any = d.as_entity()
-        if y is None or y.is_abstract():
-            return False
-        while y is not None and y.name() != "IfcElement":
-            y = y.supertype()
-        return y is not None
-
     # --- σβησμένα -----------------------------------------------------------------------------------------------
 
     def diagrafes(self, leipoun: set[str], diagrafi: set[str]) -> dict[str, list[dict[str, Any]]]:
@@ -377,6 +363,28 @@ class _Roi:
             self.ef.svise(self.f.by_guid(g))
             del self.perimeno[g]
         return dict(r)
+
+
+def klasi_stoixeiou(sxima: str, k: str) -> bool:
+    """Όνομα κλάσης του σχήματος IFC που γίνεται στοιχείο."""
+    try:
+        d = ifcopenshell.schema_by_name(sxima).declaration_by_name(k)
+    except RuntimeError:
+        return False
+    y: Any = d.as_entity()
+    if y is None or y.is_abstract():
+        return False
+    while y is not None and y.name() != "IfcElement":
+        y = y.supertype()
+    return y is not None
+
+
+def simeiosi_statikou(e: Any) -> str | None:
+    """None όταν δεν είναι φέρον. Αλλιώς κενό, ή σημείωση ότι το μοντέλο δεν το γράφει."""
+    lb = loadbearing(e)
+    if lb is False or not (lb or e.is_a("IfcWall") or any(e.is_a(k) for k in FEROUSES)):
+        return None
+    return "" if lb else ", το μοντέλο δεν γράφει αν είναι φέρον"
 
 
 def a_embado(a: Apotypoma) -> float:
@@ -515,7 +523,7 @@ def stise(
     tmp = exodos.with_name(exodos.stem + ".tmp.ifc")
     try:
         r.f.write(str(tmp))
-        _aftoelegxos(tmp, r)
+        elegxos_epistrofis(tmp, r.perimeno, r.vasi, r.nimata)
         an = {
             "ekdosi": 1,
             "dxf": {"arxeio": dxf.name, "sha256": sha256(dxf)},
@@ -569,17 +577,17 @@ def _paxos(r: _Roi, g: str, e: Any, neo: Any) -> None:
         r.grapse("epivevaiose", g, t)
 
 
-def _aftoelegxos(tmp: Path, r: _Roi) -> None:
+def elegxos_epistrofis(tmp: Path, perimeno: Mapping[str, Any], vasi: Mapping[str, Any], nimata: int | None) -> None:
     """Το νέο IFC εξάγεται ξανά και κάθε στοιχείο συγκρίνεται με ό,τι έπρεπε να βγει."""
-    mo = diavase(tmp, r.nimata)
+    mo = diavase(tmp, nimata)
     nea = _ana_gid(ftiaxe(mo, "", mo.stoixeia, defaultdict(list)))
-    lathi = [f"λείπει το {g}" for g in r.perimeno.keys() - nea.keys()]
-    lathi += [f"περισσεύει το {g}" for g in nea.keys() - r.perimeno.keys()]
-    for g, p in r.perimeno.items():
+    lathi = [f"λείπει το {g}" for g in perimeno.keys() - nea.keys()]
+    lathi += [f"περισσεύει το {g}" for g in nea.keys() - perimeno.keys()]
+    for g, p in perimeno.items():
         if g not in nea:
             continue
         if isinstance(p, np.ndarray):
-            m = diafora(r.vasi[g], nea[g])
+            m = diafora(vasi[g], nea[g])
             ok = m is not None and np.abs(m - p).max() <= 1e-3
         else:
             ok = idio_sxima(p, nea[g])

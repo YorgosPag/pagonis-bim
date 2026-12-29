@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import contextlib
+import json
 from collections import Counter
 from collections.abc import Iterator, Mapping
 from concurrent.futures import Future, ProcessPoolExecutor
@@ -26,6 +27,7 @@ Trigona = NDArray[np.float64]  # (πλήθος, 3 κορυφές, 3 συντετ
 # Σχεδιαστικές τιμές χωρίς εξωτερική πηγή, παράμετροι της εντολής.
 ANOXI = 0.001  # μ.: επιφάνειες πιο κοντά από τόσο είναι η ίδια
 MERIDIO_OLOU = 0.9  # από αυτό το μέρος της νέας επιφάνειας και πάνω, άλλαξε όλο το στοιχείο
+ORIO_SIMEIOU = 5000  # χαρακτήρες στο paketo.json ανά στοιχείο: σημείο πιο βαρύ από τόσο γράφεται «όλο»
 ERGATES = 4  # διεργασίες για τη σύγκριση: με μία, ο χρόνος του πακέτου μεγαλώνει κατά το ένα τρίτο
 OLO = "olo"
 Simeio = str | dict[str, list[int]]
@@ -217,6 +219,12 @@ def simeio(neo: Trigona, palio: Trigona | None, *, anoxi: float = ANOXI, meridio
         return OLO
     d = {"neo": nea, "efyge": _leipei(p, n, anoxi)}
     return {k: _akeraia(t) for k, t in d.items() if len(t)}
+
+
+def me_orio(pou: Mapping[str, Simeio], orio: int) -> tuple[dict[str, Simeio], set[str]]:
+    """Σημείο που θα έπιανε πάνω από `orio` χαρακτήρες γίνεται `OLO`· και ποια GlobalId το έπαθαν."""
+    varia = {g for g, s in pou.items() if isinstance(s, dict) and len(json.dumps(s, separators=(",", ":"))) > orio}
+    return {g: OLO if g in varia else s for g, s in pou.items()}, varia
 
 
 def _ena(o: tuple[Trigona, Trigona | None, float, float]) -> Simeio:

@@ -139,7 +139,7 @@ def _features(ex: Path) -> dict[str, dict[str, Any]]:
 
 def test_idio_ifc_kanena_glb(palio: Path) -> None:
     k, ex = _vgale(palio, palio)
-    assert k["synopsi"] == {"nea": 0, "efygan": 0, "allaxan": 0, "idia": 5}
+    assert k["synopsi"] == {"nea": 0, "efygan": 0, "allaxan": 0, "idia": 5, "olo_apo_orio": 0}
     assert (k["orofoi"], k["kryvontai"], k["stoixeia"]) == ([], [], {})
     assert [p.name for p in ex.iterdir()] == [pa.ARXEIO]
 
@@ -157,7 +157,7 @@ def test_mono_osa_allaxan(palio: Path, tmp_path: Path) -> None:
     neo = m.kyvos("NEO", (0, 5000, 3000))
     k, ex = _vgale(palio, m.grapse(tmp_path / "neo.ifc"))
 
-    assert k["synopsi"] == {"nea": 1, "efygan": 1, "allaxan": 3, "idia": 1}
+    assert k["synopsi"] == {"nea": 1, "efygan": 1, "allaxan": 3, "idia": 1, "olo_apo_orio": 0}
     assert {n: k["stoixeia"][gid[n]]["eidi"] for n in ("KINEITAI", "IDIOTITA", "YLIKO")} == {
         "KINEITAI": ["geometria"],
         "IDIOTITA": ["idiotites"],

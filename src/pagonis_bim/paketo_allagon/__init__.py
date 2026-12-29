@@ -2,6 +2,7 @@
 
 from .apotypoma import EIDI, Apotypomata, apotypomata, diavase
 from .paketo import ARXEIO, ORIO_EFYGAN, Allages, Ktirio, OrioEfygan, allages, paragogi
+from .trigonismos import XorisTrigona
 
 __all__ = [
     "ARXEIO",
@@ -11,6 +12,7 @@ __all__ = [
     "Apotypomata",
     "Ktirio",
     "OrioEfygan",
+    "XorisTrigona",
     "allages",
     "apotypomata",
     "diavase",

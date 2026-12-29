@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import importlib.util
 import json
 import sys
@@ -31,7 +32,7 @@ from pagonis_bim.cli import main
 from pagonis_bim.glb_klasi import emploutismos as glb
 from pagonis_bim.glb_orofon import fortose_paragogo
 from pagonis_bim.paketo_allagon import apotypoma as apo
-from pagonis_bim.paketo_allagon import layers, paketo
+from pagonis_bim.paketo_allagon import layers, paketo, trigonismos
 
 KYVOS_V = [(x, y, z) for z in (0.0, 1.0) for y in (0.0, 1.0) for x in (0.0, 1.0)]
 KYVOS_T = [
@@ -337,3 +338,118 @@ def test_lathos_eisodos(palio: Path, tmp_path: Path, ktiria: list[str], exodos: 
     with pytest.raises(ValueError, match=minima):
         pa.paragogi([pa.Ktirio(o, palio, palio) for o in ktiria], tmp_path / exodos)
     assert paketo.ORIO_EFYGAN > 0
+
+
+@pytest.mark.parametrize(
+    ("klasi", "yliko", "onoma", "eidos", "perimeno"),
+    [
+        ("IfcMember", "ΚΟΥΦ_Α", "Χ", None, "ΚΟΥΦΩΜΑΤΑ"),
+        ("IfcDoor", "ΘΥΡ_Α", "Χ", None, "ΚΟΥΦΩΜΑΤΑ"),
+        ("IfcWall.SOLIDWALL", "ΤΟΥΒΛΟ", "ΠΟΔΙΑ_1", None, "ΤΟΙΧΟΠΟΙΙΕΣ"),
+        ("IfcCovering.USERDEFINED", "ΜΑΡΜΑΡΟ", "Χ", "ΠΟΔΙΑ", "ΚΟΥΦΩΜΑΤΑ"),
+        ("IfcCovering.USERDEFINED", "ΜΑΡΜΑΡΟ", "Χ", "COPING", "ΕΞΩΣΤΕΣ"),
+        ("IfcCovering.INSULATION", "ΜΟΝ_ΠΕΤΡΟΒΑΜΒΑΚΑΣ", "Χ", None, "ΘΕΡΜΟΠΡΟΣΟΨΗ"),
+        ("IfcCovering.INSULATION", "ΜΟΝ_XPS", "Χ", None, "ΣΤΕΓΗ"),
+        ("IfcBeam", "ΦΕΡ_ΣΕΝΑΖ", "Χ", None, "ΣΕΝΑΖ_ΠΡΕΚΙΑ"),
+        ("IfcSlab.FLOOR", "ΦΕΡ_ΣΚΥΡΟΔΕΜΑ", "Χ", None, "ΦΕΡΩΝ"),
+        ("IfcBuildingElementProxy", "-", "Χ", None, "ΤΟΙΧΟΠΟΙΙΕΣ"),
+    ],
+)
+def test_layer_otan_to_ifc_den_grafei_kanena(
+    klasi: str, yliko: str, onoma: str, eidos: str | None, perimeno: str
+) -> None:
+    m = {"objs": [{"ly": "-", "ifc": klasi, "mat": yliko, "n": onoma, "gid": "g"}], "layers": {}}
+    layers.efarmose(m, {}, {"g": eidos})
+    assert m["objs"][0]["ly"] == perimeno
+
+
+def _eksothisi(m: Montelo, diastaseis: tuple[float, float, float]) -> Any:
+    """Το ίδιο κουτί με το `sxima`, γραμμένο ως εξώθηση ορθογωνίου."""
+    f, (x, y, z) = m.f, diastaseis
+    simeio = lambda *c: f.create_entity("IfcCartesianPoint", tuple(map(float, c)))  # noqa: E731
+    profil = f.create_entity(
+        "IfcRectangleProfileDef",
+        ProfileType="AREA",
+        Position=f.create_entity("IfcAxis2Placement2D", simeio(x / 2, y / 2)),
+        XDim=float(x),
+        YDim=float(y),
+    )
+    s = f.create_entity(
+        "IfcExtrudedAreaSolid",
+        profil,
+        f.create_entity("IfcAxis2Placement3D", simeio(0, 0, 0)),
+        f.create_entity("IfcDirection", (0.0, 0.0, 1.0)),
+        float(z),
+    )
+    return f.create_entity("IfcShapeRepresentation", m.soma, "Body", "SweptSolid", [s])
+
+
+def _os_eksothisi(m: Montelo, onoma: str, diastaseis: tuple[float, float, float]) -> Any:
+    e = m[onoma]
+    e.Representation = m.f.create_entity("IfcProductDefinitionShape", None, None, [_eksothisi(m, diastaseis)])
+    return e
+
+
+def test_eksothisi_me_anoigma_vgainei_kommeni(palio: Path, tmp_path: Path) -> None:
+    m = Montelo.apo(palio)
+    e = _os_eksothisi(m, "STATHERO", (1000, 1000, 2000))
+    s = e.Representation.Representations[0].Items[0]
+    m.f.create_entity("IfcPresentationLayerAssignment", "ΣΤΕΓΗ", None, [s])
+    opi = m.kyvos("OPI", (-100, 250, 250), (1200, 500, 500), klasi="IfcOpeningElement")
+    opi.Representation = m.f.create_entity("IfcProductDefinitionShape", None, None, [_eksothisi(m, (1200, 500, 500))])
+    ifcopenshell.api.feature.add_feature(m.f, feature=opi, element=e)
+    neo = m.grapse(tmp_path / "eksothisi.ifc")
+    prin = neo.read_bytes()
+    k, ex = _vgale(palio, neo)
+    [st] = k["stoixeia"].values()
+    assert (st["onoma"], st["sto_glb"], k["kryvontai"]) == ("STATHERO", True, [e.GlobalId])
+    ft = _features(ex)["STATHERO"]
+    assert ft["bb"] == pytest.approx([0, 0, -1, 1, 2, 0], abs=2e-3)
+    assert ft["t"] > 12  # η οπή κόπηκε
+    assert "ΣΤΕΓΗ" in k["layers"]
+    assert neo.read_bytes() == prin
+
+
+def test_ta_trigona_menoun_mono_oso_xreiazontai(palio: Path) -> None:
+    m = Montelo.apo(palio)
+    e = _os_eksothisi(m, "STATHERO", (1000, 1000, 2000))
+    s = e.Representation.Representations[0].Items[0]
+    la = m.f.create_entity("IfcPresentationLayerAssignment", "ΣΤΕΓΗ", None, [s])
+    opi = m.kyvos("OPI", (-100, 250, 250), (1200, 500, 500), klasi="IfcOpeningElement")
+    ifcopenshell.api.feature.add_feature(m.f, feature=opi, element=e)
+    rep = e.Representation
+    with pytest.raises(RuntimeError, match="διακοπή"), trigonismos.trigona_sti_mnimi(m.f, {e.GlobalId}):
+        [r] = e.Representation.Representations
+        assert (r.Items[0].is_a(), e.HasOpenings) == ("IfcTriangulatedFaceSet", ())
+        assert len(la.AssignedItems) == 2
+        raise RuntimeError("διακοπή")
+    assert (e.Representation, la.AssignedItems) == (rep, (s,))
+    assert [r.RelatedOpeningElement for r in e.HasOpenings] == [opi]
+
+
+@pytest.mark.parametrize("ti", ["trigonistis", "paragogos"])
+def test_sxima_pou_den_vgainei_stamata_to_paketo(
+    palio: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, ti: str
+) -> None:
+    m = Montelo.apo(palio)
+    _os_eksothisi(m, "STATHERO", (1000, 1000, 2000))
+    if ti == "trigonistis":
+        monkeypatch.setattr(trigonismos, "plegmata", lambda *_: {})
+    else:
+        monkeypatch.setattr(paketo, "trigona_sti_mnimi", lambda *_: contextlib.nullcontext())
+    with pytest.raises(pa.XorisTrigona, match="STATHERO"):
+        _vgale(palio, m.grapse(tmp_path / "neo.ifc"))
+    assert not (tmp_path / "ex_neo").exists()
+
+
+def test_allagmeno_pou_exase_to_sxima_tou_stamata_to_paketo(palio: Path, tmp_path: Path) -> None:
+    m = Montelo.apo(palio)
+    m["KINEITAI"].Representation = None
+    with pytest.raises(pa.XorisTrigona, match="KINEITAI"):
+        _vgale(palio, m.grapse(tmp_path / "keno.ifc"))
+    # αν χωρίστηκε σε μέρη, έρχονται εκείνα στη θέση του
+    meros = m.kyvos("MEROS", (3000, 0, 0))
+    ifcopenshell.api.aggregate.assign_object(m.f, products=[meros], relating_object=m["KINEITAI"])
+    k, ex = _vgale(palio, m.grapse(tmp_path / "meri.ifc"))
+    assert set(_features(ex)) == {"MEROS"}
+    assert m["KINEITAI"].GlobalId in k["kryvontai"]

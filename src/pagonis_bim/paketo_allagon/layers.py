@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import Any
 
 KENO = "-"
@@ -36,6 +37,36 @@ XROMATA = {
 }
 
 
+SKALES = ("ΠΑΤΗΜΑ", "ΡΙΧΤΙ", "ΚΟΛΛΑ_ΣΚΑΛΑΣ", "ΚΕΝΟ_ΣΚΑΛΑΣ", "ΑΝΤΙΟΛΙΣΘΗΤΙΚΗ")
+TOIXOI_KLIMAKOSTASIOU = ("ΓΥΨΟΣΟΒΑΣ_ΚΛΙΜΑΚΟΣΤΑΣΙΟΥ", "ΑΡΜΟΣ_ΕΛΑΦΡΟΥ_ΤΟΙΧΟΥ")
+DOMA = "RF"
+
+
+def layer_xoris_epipeda(o: Mapping[str, Any], eidos: str | None) -> str:
+    """Το layer όταν ολόκληρο το IFC δεν γράφει κανένα layer. Ίδιος κανόνας, με την ίδια σειρά, με το βήμα που
+    ετοιμάζει ένα τέτοιο IFC για την πλήρη παραγωγή. `eidos`: το ObjectType, μόνο για USERDEFINED."""
+    klasi, _, typos = str(o["ifc"]).partition(".")
+    n, mat = str(o["n"]), str(o["mat"])
+    petrovamvakas = mat == "ΜΟΝ_ΠΕΤΡΟΒΑΜΒΑΚΑΣ"
+    kanones = (
+        (mat.startswith(("ΚΟΥΦ_", "ΤΖΑΜΙ_")), KOUFOMATA),
+        (mat.startswith(THYRES), "ΤΟΙΧΟΠΟΙΙΕΣ"),
+        (klasi in ("IfcPipeFitting", "IfcPipeSegment", "IfcWasteTerminal"), "ΥΔΡΟΡΡΟΕΣ"),
+        (klasi == "IfcRailing", "ΚΑΓΚΕΛΑ"),
+        (klasi == "IfcStairFlight" or any(x in n for x in SKALES), "ΣΚΑΛΕΣ"),
+        (eidos in ("ΠΟΔΙΑ", "ΚΑΤΩΚΑΣΙ"), KOUFOMATA),
+        (eidos == "COPING" or typos == "MOLDING" or mat == "ΤΟΙΧ_ΧΡΩΜΑ_ΕΞΩΣΤΩΝ", "ΕΞΩΣΤΕΣ"),
+        (any(x in n for x in TOIXOI_KLIMAKOSTASIOU), "ΤΟΙΧΟΠΟΙΙΕΣ"),
+        (typos in ("INSULATION", "MEMBRANE") and not petrovamvakas, "ΣΤΕΓΗ"),
+        (typos == "ROOF" or (typos == "PARAPET" and o.get("orofos_ifc") == DOMA), "ΣΤΕΓΗ"),
+        (petrovamvakas or mat == "ΜΟΝ_ETICS_EPS_ΣΟΒΑΣ", "ΘΕΡΜΟΠΡΟΣΟΨΗ"),
+        (mat == "ΦΕΡ_ΣΕΝΑΖ", "ΣΕΝΑΖ_ΠΡΕΚΙΑ"),
+        (klasi == "IfcCovering", "ΔΑΠΕΔΑ"),
+        (mat == "ΦΕΡ_ΣΚΥΡΟΔΕΜΑ", "ΦΕΡΩΝ"),
+    )
+    return next((ly for isxyei, ly in kanones if isxyei), "ΤΟΙΧΟΠΟΙΙΕΣ")
+
+
 def layer(o: dict[str, Any]) -> str:
     """Το layer της σελίδας για ένα στοιχείο του `montelo_3d.json`."""
     ly, onoma, yliko, klasi = str(o["ly"]), str(o["n"]), str(o["mat"]), str(o["ifc"]).split(".")[0]
@@ -56,9 +87,12 @@ def layer(o: dict[str, Any]) -> str:
     return KENO
 
 
-def efarmose(m: dict[str, Any], xromata: dict[str, Any]) -> None:
-    """Αλλάζει το layer όπου χρειάζεται και συμπληρώνει τον πίνακα `layers`. `xromata`: ο πίνακας του παραγωγού."""
+def efarmose(m: dict[str, Any], xromata: dict[str, Any], eidi: Mapping[str, str | None] | None = None) -> None:
+    """Αλλάζει το layer όπου χρειάζεται και συμπληρώνει τον πίνακα `layers`. `xromata`: ο πίνακας του παραγωγού.
+    `eidi`: GlobalId → ObjectType, μόνο για IFC που δεν γράφει κανένα layer."""
     for o in m["objs"]:
+        if eidi is not None:
+            o["ly"] = layer_xoris_epipeda(o, eidi[o["gid"]])
         o["ly"] = layer(o)
         if o["ly"] not in m["layers"]:
             col = xromata.get(o["ly"]) or XROMATA.get(o["ly"])

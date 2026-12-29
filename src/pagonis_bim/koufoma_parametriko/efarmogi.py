@@ -52,6 +52,7 @@ class Rythmiseis:
     syromeno_vythisi: float = 0.0  # χιλ.: πόσο βυθίζεται στο δάπεδο η κάσα των συρόμενων
     syromeno_keno_odigou: float = 0.0  # χιλ.: ελάχιστο κενό κάσας συρόμενου και οδηγού ρολού
     syromeno_statero: tuple[tuple[str, str], ...] = ()  # (GlobalId, aristera | dexia): ποιο φύλλο μένει σταθερό
+    syromeno_diairesi: str = "mesi"  # mesi | isa_tzamia: πού μπαίνει το κολονάκι στο σταθερό και συρόμενο
     rolo: str = "rolo_183x213"
     onomata: str = "onomata"
     tzami_pachos: float | None = None
@@ -222,7 +223,7 @@ def metrise(
         yk_prin = yk
         if r.kourtina_sti_schismi:
             yk = round(thesi + float(kr["kourtina_apo_exo_koutiou"]), 1)
-    y_kasas, vythisi = 0.0, 0.0
+    y_kasas, vythisi, statero_seira = 0.0, 0.0, False
     if syromeno and r.seira_syromenou is not None:
         ks = kt.fortose_katalogo(r.seira_syromenou)
         # κάσα με άλλο βάθος: μένει στη θέση της η μέσα όψη, η διαφορά πάει προς τα έξω
@@ -237,6 +238,7 @@ def metrise(
                     f"κάσα {mesa:g} χιλ. πιο μέσα από τη σημερινή, για κενό {r.syromeno_keno_odigou:g} στον οδηγό"
                 )
         vythisi = r.syromeno_vythisi
+        statero_seira = ks["tropos"] == "syromeno_statero"
         statero = dict(r.syromeno_statero).get(w.GlobalId)
         if statero is not None:
             if ks["tropos"] != "syromeno_statero":
@@ -257,7 +259,10 @@ def metrise(
         fyllarakia_mm=ypsi,
         y_kasas=y_kasas,
         vythisi=vythisi,
+        diairesi=r.syromeno_diairesi if statero_seira else "mesi",
     )
+    if syromeno and r.seira_syromenou is not None:
+        proeid += kt.ektos_orion(p, kt.fortose_katalogo(r.seira_syromenou))
     oik = ("συρόμενη δίφυλλη" if syromeno else ("σταθερό" if p.statero else ("μονόφυλλο", "δίφυλλο")[n - 1])) + (
         " με ρολό" if rolo else " χωρίς ρολό"
     )
@@ -479,7 +484,7 @@ def _times(g: _Grafi, m: Metrimeno, k: kt.Koufoma, kat: dict[str, Any]) -> dict[
         return None if x is None else ("IfcLengthMeasure", round(x * g.mon, 7))
 
     t = kat["tzami_pachos"] if p.tzami_pachos is None else p.tzami_pachos
-    syr, anoigma = kat["tropos"] in kt.SYROMENA, kt.eleythero(p, kat)
+    syr, anoigma, fyllo = kat["tropos"] in kt.SYROMENA, kt.eleythero(p, kat), kt.diastaseis_fyllou(p, kat)
     profil = dict(kat["profil"])
     if "pichakia" in kat:
         profil["pichaki"] = kt.pichaki_gia(kat, float(t))["kodikos"]
@@ -499,6 +504,9 @@ def _times(g: _Grafi, m: Metrimeno, k: kt.Koufoma, kat: dict[str, Any]) -> dict[
         "HingeSide": None if p.fylla == 2 or p.statero else p.fora,
         "OuterPanel": p.fora if syr else None,
         "FixedPanel": p.fora if anoigma else None,
+        "SashWidth": mikos(fyllo[0]) if fyllo else None,
+        "SashHeight": mikos(fyllo[1]) if fyllo else None,
+        "MullionFromFixedSide": mikos(kt.apostasi_kolonakiou(p, kat)) if fyllo else None,
         "ClearOpeningWidth": mikos(anoigma[0]) if anoigma else None,
         "ClearOpeningHeight": mikos(anoigma[1]) if anoigma else None,
         "GlassThickness": mikos(float(t)),
@@ -669,6 +677,8 @@ def efarmose(eisodos: Path, exodos: Path, r: Rythmiseis | None = None, *, antika
         for seira in (r.seira, r.seira_syromenou):
             if seira is not None:
                 kt.elegxos_tzamiou(kt.fortose_katalogo(seira), r.tzami_pachos)
+    if r.syromeno_diairesi not in kt.DIAIRESEIS:
+        raise ValueError(f"διαίρεση: {' ή '.join(kt.DIAIRESEIS)}")
     for gid, plevra in r.syromeno_statero:
         if plevra not in ("aristera", "dexia"):
             raise ValueError(f"σταθερό φύλλο {gid}: aristera ή dexia")
@@ -833,6 +843,7 @@ def efarmose(eisodos: Path, exodos: Path, r: Rythmiseis | None = None, *, antika
                 "mono_rolo": kat is None,
                 "parametroi": asdict(m.p),
                 "eleythero": kt.eleythero(m.p, kat) if kat else None,
+                "fyllo_mm": kt.diastaseis_fyllou(m.p, kat) if kat else None,
                 "y_kourtinas": m.y_kourtinas,
                 "y_kourtinas_prin": m.y_kourtinas_prin,
                 "overall_prin": [round(x, 1) for x in prin],

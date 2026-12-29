@@ -16,6 +16,7 @@
 | `ClearOpeningWidth`, `ClearOpeningHeight` | καθαρό άνοιγμα με το συρόμενο φύλλο ανοιχτό |
 | `GlassThickness`, `GlassVisibleArea` | πάχος υαλοπίνακα, ορατό τζάμι σε m² |
 | `GlassComposition` | τζάμια και κενά από έξω, π.χ. «τριπλό, 4-12-4-12-4»· λείπει όταν δεν έχει πηγή |
+| `GlassPaneCount` | πλήθος τζαμιών του υαλοπίνακα· λείπει όταν δεν έχει πηγή |
 | `ShutterBoxHeight`, `ShutterBoxDepth`, `ShutterBoxSource` | κουτί ρολού |
 | `SlatCount`, `SlatSource`, `SlatCatalogueDifference` | φυλλαράκια, πηγή τους, διαφορά από τον κατάλογο |
 | `RollDiameterOpen`, `RollDiameterMax`, `RollFitsBox` | διάμετρος με το ρολό ανοιχτό, όριο του κουτιού, αν χωρά |
@@ -25,5 +26,5 @@
 
 Όσα δεν αφορούν το κούφωμα λείπουν.
 
-Ο τύπος του υαλοπίνακα (`IfcPlateType`) έχει `GlassComposition`, `GlassThickness`, `SpacerSource` (πηγή του αποστάτη) και
+Ο τύπος του υαλοπίνακα (`IfcPlateType`) έχει `GlassComposition`, `GlassPaneCount`, `GlassThickness`, `SpacerSource` (πηγή του αποστάτη) και
 `Generator`, μαζί με `Qto_PlateBaseQuantities`: πάχος και εμβαδόν ενός υαλοπίνακα, όσα τζάμια κι αν έχει.

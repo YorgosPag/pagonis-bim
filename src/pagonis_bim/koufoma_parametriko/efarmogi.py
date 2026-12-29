@@ -554,6 +554,7 @@ def _times(g: _Grafi, m: Metrimeno, k: kt.Koufoma, kat: dict[str, Any]) -> dict[
         "ClearOpeningHeight": mikos(anoigma[1]) if anoigma else None,
         "GlassThickness": mikos(float(t)),
         "GlassComposition": kt.perigrafi_synthesis(synthesi),
+        "GlassPaneCount": len(synthesi) // 2 + 1 if synthesi else None,
         "GlassVisibleArea": ("IfcReal", round(k.emvado_tzamiou_mm2 / 1e6, 4)),
         "NoSource": ", ".join([yal, *kat["choris_pigi"]]),
         "Proposal": kat.get("protasi"),
@@ -588,6 +589,7 @@ def _psets_yalopinaka(
         PSET,
         {
             "GlassComposition": kt.perigrafi_synthesis(d),
+            "GlassPaneCount": len(d) // 2 + 1 if d else None,
             "GlassThickness": ("IfcLengthMeasure", round(t * g.mon, 7)),
             "SpacerSource": kt.fortose_katalogo("yalopinakas")["pigi"] if len(d) > 1 else None,
             "Generator": ERGALEIO,

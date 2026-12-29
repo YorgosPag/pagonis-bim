@@ -465,6 +465,7 @@ def test_tzamia_sto_montelo(zeygos: tuple[Any, Any, dict[str, Any], Path], tmp_p
     assert [m.Name for m in uel.get_materials(e)] == [onom["yliko_tzamiou"], onom["yliko_apostati"]]
     t = uel.get_type(e)
     assert t.Name.endswith("_36_4-12-4-12-4") and "τριπλό" in t.Description
+    assert uel.get_psets(e)["PAG_KoufomaParametriko"]["GlassPaneCount"] == 3
     q = uel.get_psets(t)["Qto_PlateBaseQuantities"]
     v = np.array(items[0].Coordinates.CoordList)
     assert q["Width"] == pytest.approx(0.036)

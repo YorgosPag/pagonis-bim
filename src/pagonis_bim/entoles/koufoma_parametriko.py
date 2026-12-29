@@ -23,6 +23,16 @@ def parser(sub: Any) -> argparse.ArgumentParser:
     p.add_argument(
         "--seira-syromenou", help="κατάλογος συρόμενων (όνομα ή .json)· χωρίς αυτό στα συρόμενα αλλάζει μόνο το ρολό"
     )
+    p.add_argument(
+        "--syromeno-vythisi", type=float, default=0.0, help="πόσο βυθίζεται στο δάπεδο η κάσα των συρόμενων, χιλ."
+    )
+    p.add_argument(
+        "--syromeno-statero",
+        nargs="*",
+        default=(),
+        metavar="GLOBALID=ΠΛΕΥΡΑ",
+        help="ποιο φύλλο μένει σταθερό, όπως φαίνεται από έξω: aristera ή dexia (προεπιλογή: το έξω του μοντέλου)",
+    )
     p.add_argument("--rolo", default="rolo_183x213", help="κατάλογος ρολού (όνομα ή .json)")
     p.add_argument("--onomata", default="onomata", help="ονόματα κουφωμάτων και μερών στο μοντέλο (όνομα ή .json)")
     p.add_argument("--tzami-pachos", type=float, help="πάχος υαλοπίνακα, χιλ. (προεπιλογή: του καταλόγου)")
@@ -43,6 +53,8 @@ def trexe(a: argparse.Namespace) -> int:
         r = Rythmiseis(
             seira=a.seira,
             seira_syromenou=a.seira_syromenou,
+            syromeno_vythisi=a.syromeno_vythisi,
+            syromeno_statero=tuple((g, x) for g, _, x in (q.rpartition("=") for q in a.syromeno_statero)),
             rolo=a.rolo,
             onomata=a.onomata,
             tzami_pachos=a.tzami_pachos,

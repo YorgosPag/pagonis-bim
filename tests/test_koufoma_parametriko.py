@@ -240,6 +240,89 @@ def test_pachos_pou_den_pairnei_i_seira_einai_sfalma(
     assert not (d / "x.ifc").exists()
 
 
+def _statero(d: Path) -> str:
+    """Φανταστικός κατάλογος «ένα σταθερό και ένα συρόμενο»: απλά ορθογώνια, κανένα πραγματικό προφίλ."""
+
+    def k(y0: float, y1: float, z0: float, z1: float) -> list[list[float]]:
+        return [[y0, z0], [y1, z0], [y1, z1], [y0, z1]]
+
+    tmimata = {
+        "kasa": k(0, 120, 0, 40),
+        "prosarmogi": k(10, 60, 40, 50),
+        "odigos_kato": k(100, 118, 40, 46),
+        "odigos_pano": k(100, 118, 40, 48),
+        "fyllo": k(0, 60, 48, 110),
+        "kolonaki": k(0, 60, -30, 30),
+        "pichaki": k(48, 58, 40, 50),
+        "tzami_lasticho_exo": k(8, 10, 42, 48),
+        "tzami_lasticho_mesa": k(46, 48, 42, 48),
+    }
+    kat = {
+        "kodikos": "DOKIMI",
+        "kataskevastis": "δοκιμή",
+        "seira": "δοκιμή σταθερό και συρόμενο",
+        "tropos": "syromeno_statero",
+        "pigi": "φανταστικά στοιχεία",
+        "profil": {"kasa": "K", "fyllo": "F"},
+        "vathos_kasas": 120,
+        "fyllo_vathos": 64,
+        "fyllo_pichaki": 70,
+        "fyllo_pano_katevasma": 2,
+        "kolonaki_metatopisi": 10,
+        "tzami_exo_opsi": 10,
+        "tzami_akmi": 41,
+        "tzami_pachos": 36,
+        "pichakia": [{"tzami": [36, 36], "tmima": "pichaki", "kodikos": "P"}],
+        "choris_pigi": ["όλα"],
+        "tmimata": tmimata,
+        "kleisimata": {n: [] for n in tmimata},
+    }
+    (d / "statero.json").write_text(json.dumps(kat, ensure_ascii=False), encoding="utf-8")
+    return str(d / "statero.json")
+
+
+@pytest.mark.parametrize("fora", ["aristera", "dexia"])
+def test_statero_kai_syromeno(tmp_path: Path, fora: str) -> None:
+    kat = _statero(tmp_path)
+    p = kt.Parametroi(1900, 2000, fylla=2, fora=fora, seira=kat, tzami_pachos=36, y_kasas=-20, vythisi=30)
+    k = kt.kataskevase(p)
+    assert epikalypseis(k) == []
+    ex = 0 if fora == "aristera" else 1
+    v = np.vstack([s.koryfes for s in k.mere[(kt.KASA, 0)]])
+    assert v.min(0).tolist() == [0, -20, -30] and v.max(0).tolist() == [1900, 100, 2000]
+    # το συρόμενο στην πλευρά που δεν μένει σταθερή, και πιο μέσα από το κολονάκι
+    syr = np.vstack([s.koryfes for s in k.mere[(kt.FYLLO, 1 - ex)]])
+    kol = np.vstack([s.koryfes for s in k.mere[(kt.FYLLO, ex)]])
+    assert (syr[:, 0].mean() < 950) == (ex == 1)
+    assert syr[:, 1].min() > kol[:, 1].max()
+    assert kt.eleythero(p, kt.fortose_katalogo(kat)) == (860, 1930)
+
+
+def test_statero_sto_montelo(zeygos: tuple[Any, Any, dict[str, Any], Path], tmp_path: Path) -> None:
+    a, _, _, d = zeygos
+    w = next(x for x in a.by_type("IfcDoor") if x.Name == "ΚΟΥΦΩΜΑ_4")
+    r = Rythmiseis(
+        seira_syromenou=_statero(tmp_path),
+        syromeno_vythisi=30,
+        syromeno_statero=((w.GlobalId, "aristera"),),
+        mono=(w.GlobalId,),
+    )
+    ap = efarmose(d / "a.ifc", tmp_path / "s.ifc", r)
+    b = ifcopenshell.open(str(ap.arxeio))
+    n = b.by_guid(w.GlobalId)
+    assert {e.GlobalId for e in uel.get_decomposition(n)} == {e.GlobalId for e in uel.get_decomposition(w)}
+    ps = uel.get_psets(uel.get_type(n))["PAG_KoufomaParametriko"]
+    assert ps["FixedPanel"] == "aristera" and ps["FrameRecess"] == pytest.approx(0.03)
+    # η μέσα όψη της κάσας μένει στη θέση της, η διαφορά του βάθους πάει προς τα έξω
+    k = ap.anafora["koufomata"][0]
+    prin = kt.fortose_katalogo("aluplast_multi_sliding_80")["vathos_kasas"]
+    assert k["parametroi"]["y_kasas"] == pytest.approx(prin - 120, abs=0.1)
+    with pytest.raises(ValueError, match="βυθισμένες"):
+        efarmose(tmp_path / "s.ifc", tmp_path / "t.ifc", r)
+    with pytest.raises(ValueError, match="aristera ή dexia"):
+        efarmose(d / "a.ifc", tmp_path / "t.ifc", replace(r, syromeno_statero=((w.GlobalId, "mesa"),)))
+
+
 def test_proeidopoiisi_otan_to_rolo_den_chora(zeygos: tuple[Any, Any, dict[str, Any], Path]) -> None:
     koufomata = {x["Name"]: x for x in zeygos[2]["koufomata"]}
     assert any("δεν χωρά στο κουτί με 5 χιλ. αέρα" in x for x in koufomata["ΚΟΥΦΩΜΑ_4"]["proeidopoiiseis"])

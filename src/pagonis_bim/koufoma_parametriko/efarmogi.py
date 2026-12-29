@@ -49,6 +49,8 @@ KLASI_TYPOU = {
 class Rythmiseis:
     seira: str = "aluplast_ideal_4000"
     seira_syromenou: str | None = None  # None = στα συρόμενα αλλάζει μόνο το ρολό: κάσα, φύλλα, υαλοπίνακες μένουν
+    syromeno_vythisi: float = 0.0  # χιλ.: πόσο βυθίζεται στο δάπεδο η κάσα των συρόμενων
+    syromeno_statero: tuple[tuple[str, str], ...] = ()  # (GlobalId, aristera | dexia): ποιο φύλλο μένει σταθερό
     rolo: str = "rolo_183x213"
     onomata: str = "onomata"
     tzami_pachos: float | None = None
@@ -219,6 +221,17 @@ def metrise(
         yk_prin = yk
         if r.kourtina_sti_schismi:
             yk = round(thesi + float(kr["kourtina_apo_exo_koutiou"]), 1)
+    y_kasas, vythisi = 0.0, 0.0
+    if syromeno and r.seira_syromenou is not None:
+        ks = kt.fortose_katalogo(r.seira_syromenou)
+        # κάσα με άλλο βάθος: μένει στη θέση της η μέσα όψη, η διαφορά πάει προς τα έξω
+        y_kasas = mm(hi[1] - lo[1]) - float(ks["vathos_kasas"])
+        vythisi = r.syromeno_vythisi
+        statero = dict(r.syromeno_statero).get(w.GlobalId)
+        if statero is not None:
+            if ks["tropos"] != "syromeno_statero":
+                return None, f"σταθερό φύλλο: η σειρά {ks['seira']} δεν έχει"
+            fora = statero
     p = kt.Parametroi(
         platos=W,
         ypsos=H,
@@ -232,6 +245,8 @@ def metrise(
         vathos_koutiou=r.vathos_koutiou,
         kouti_thesi=thesi,
         fyllarakia_mm=ypsi,
+        y_kasas=y_kasas,
+        vythisi=vythisi,
     )
     oik = ("συρόμενη δίφυλλη" if syromeno else ("σταθερό" if p.statero else ("μονόφυλλο", "δίφυλλο")[n - 1])) + (
         " με ρολό" if rolo else " χωρίς ρολό"
@@ -400,12 +415,13 @@ def _ypsos_kleidi(p: kt.Parametroi, k: kt.Koufoma) -> str:
 def _typos_koufomatos(g: _Grafi, m: Metrimeno, k: kt.Koufoma, kat: dict[str, Any]) -> tuple[Any, list[Any]]:
     p = m.p
     porta = m.koufoma.is_a("IfcDoor")
-    syr = kat["tropos"] == "syromeno"
+    syr = kat["tropos"] in kt.SYROMENA
     fora = (
         "" if (p.fylla == 2 and not syr) or p.statero else {"aristera": "_ΑΡ", "dexia": "_ΔΕ", "pano": "_ΠΑΝΩ"}[p.fora]
     )
     eidos = "ΜΠΑΛΚΟΝΟΠΟΡΤΑ" if porta else "ΠΑΡΑΘΥΡΟ"
-    tropos = "ΣΥΡΟΜΕΝΗ_ΔΙΦΥΛΛΗ" if syr else ("ΣΤΑΘΕΡΟ" if p.statero else ("ΜΟΝΟΦΥΛΛ", "ΔΙΦΥΛΛ")[p.fylla - 1])
+    onoma_syr = "ΣΤΑΘΕΡΟ_ΚΑΙ_ΣΥΡΟΜΕΝΟ" if kat["tropos"] == "syromeno_statero" else "ΣΥΡΟΜΕΝΗ_ΔΙΦΥΛΛΗ"
+    tropos = onoma_syr if syr else ("ΣΤΑΘΕΡΟ" if p.statero else ("ΜΟΝΟΦΥΛΛ", "ΔΙΦΥΛΛ")[p.fylla - 1])
     if tropos.endswith("ΦΥΛΛ"):
         tropos += "Η" if porta else "Ο"
     onoma = f"{eidos}_{tropos}{'_ΡΟΛΟ' if p.rolo else ''}_{kat['kodikos']}_{_ypsos_kleidi(p, k)}{fora}_V01"
@@ -453,6 +469,7 @@ def _times(g: _Grafi, m: Metrimeno, k: kt.Koufoma, kat: dict[str, Any]) -> dict[
         return None if x is None else ("IfcLengthMeasure", round(x * g.mon, 7))
 
     t = kat["tzami_pachos"] if p.tzami_pachos is None else p.tzami_pachos
+    syr, anoigma = kat["tropos"] in kt.SYROMENA, kt.eleythero(p, kat)
     profil = dict(kat["profil"])
     if "pichakia" in kat:
         profil["pichaki"] = kt.pichaki_gia(kat, float(t))["kodikos"]
@@ -464,11 +481,16 @@ def _times(g: _Grafi, m: Metrimeno, k: kt.Koufoma, kat: dict[str, Any]) -> dict[
         "Source": kat["pigi"],
         "Status": "ΣΕ ΕΛΕΓΧΟ",
         "FrameWidth": mikos(p.platos),
-        "FrameHeight": mikos(p.ypsos),
+        "FrameHeight": mikos(p.ypsos + p.vythisi),
+        "FrameRecess": mikos(p.vythisi) if p.vythisi else None,
+        "FrameOffset": mikos(p.y_kasas) if p.y_kasas else None,
         "FrameDepth": mikos(float(kat["vathos_kasas"])),
         "PanelCount": p.fylla,
         "HingeSide": None if p.fylla == 2 or p.statero else p.fora,
-        "OuterPanel": p.fora if kat["tropos"] == "syromeno" else None,
+        "OuterPanel": p.fora if syr else None,
+        "FixedPanel": p.fora if anoigma else None,
+        "ClearOpeningWidth": mikos(anoigma[0]) if anoigma else None,
+        "ClearOpeningHeight": mikos(anoigma[1]) if anoigma else None,
         "GlassThickness": mikos(float(t)),
         "GlassVisibleArea": ("IfcReal", round(k.emvado_tzamiou_mm2 / 1e6, 4)),
         "NoSource": ", ".join(kat["choris_pigi"]),
@@ -636,7 +658,12 @@ def efarmose(eisodos: Path, exodos: Path, r: Rythmiseis | None = None, *, antika
         for seira in (r.seira, r.seira_syromenou):
             if seira is not None:
                 kt.elegxos_tzamiou(kt.fortose_katalogo(seira), r.tzami_pachos)
+    for gid, plevra in r.syromeno_statero:
+        if plevra not in ("aristera", "dexia"):
+            raise ValueError(f"σταθερό φύλλο {gid}: aristera ή dexia")
     f = ifcopenshell.open(str(eisodos))
+    if r.syromeno_vythisi and any(q.Name == "FrameRecess" for q in f.by_type("IfcPropertySingleValue")):
+        raise ValueError("το αρχείο έχει ήδη βυθισμένες κάσες: η εντολή τρέχει στο αρχικό μοντέλο")
     onom = _onomata(r.onomata)
     kanones = [(e, re.compile(p)) for e, p in onom["mere"]]
     rk, ektos = re.compile(onom["koufoma"]), re.compile(onom["ektos_typou"])
@@ -794,6 +821,7 @@ def efarmose(eisodos: Path, exodos: Path, r: Rythmiseis | None = None, *, antika
                 "typos": onoma_typou,
                 "mono_rolo": kat is None,
                 "parametroi": asdict(m.p),
+                "eleythero": kt.eleythero(m.p, kat) if kat else None,
                 "y_kourtinas": m.y_kourtinas,
                 "y_kourtinas_prin": m.y_kourtinas_prin,
                 "overall_prin": [round(x, 1) for x in prin],

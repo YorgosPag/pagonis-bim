@@ -41,6 +41,9 @@ def fortose_katalogo(onoma: str) -> dict[str, Any]:
     return d
 
 
+DIAIRESEIS = ("mesi", "isa_tzamia")
+
+
 @dataclass(frozen=True)
 class Parametroi:
     """Ένα κούφωμα. Μήκη σε χιλ. ``ypsos`` είναι το ύψος της κάσας, χωρίς το κουτί του ρολού."""
@@ -59,6 +62,7 @@ class Parametroi:
     fyllarakia_mm: tuple[float, float, float] | None = None  # ύψη πρώτο, τυπικό (= βήμα), τερματικό· None = καταλόγου
     y_kasas: float = 0.0  # έξω όψη της νέας κάσας από την έξω όψη της παλιάς· αρνητικό = πιο έξω
     vythisi: float = 0.0  # πόσο κατεβαίνει το κάτω προφίλ της κάσας κάτω από το τελικό δάπεδο
+    diairesi: str = "mesi"  # σταθερό και συρόμενο: κολονάκι στη μέση, ή εκεί που τα δύο ορατά τζάμια βγαίνουν ίσα
 
     def elegxos(self) -> None:
         if not (math.isfinite(self.platos) and math.isfinite(self.ypsos) and self.platos > 0 and self.ypsos > 0):
@@ -67,6 +71,8 @@ class Parametroi:
             raise ValueError("φύλλα: 1 ή 2")
         if not (math.isfinite(self.y_kasas) and math.isfinite(self.vythisi) and self.vythisi >= 0):
             raise ValueError("βύθιση της κάσας: μηδέν ή θετικός αριθμός")
+        if self.diairesi not in DIAIRESEIS:
+            raise ValueError(f"διαίρεση: {' ή '.join(DIAIRESEIS)}")
         if self.fora not in ("aristera", "dexia", "pano") or (self.fora == "pano" and self.fylla == 2):
             raise ValueError("φορά: aristera, dexia, ή pano μόνο στο μονόφυλλο")
 
@@ -259,6 +265,47 @@ def _syromeno(p: Parametroi, k: dict[str, Any]) -> tuple[dict[Kleidi, tuple[Ster
     return m, fat, emvado
 
 
+def _psila(k: dict[str, Any], tmima: str) -> float:
+    return max(float(h) for _, h in k["tmimata"][tmima])
+
+
+def apostasi_kolonakiou(p: Parametroi, k: dict[str, Any]) -> float:
+    """Άξονας του κολονακιού από την άκρη της κάσας στην πλευρά του σταθερού.
+
+    Ορατό σταθερό = c + s - 2·κάσα, ορατό συρόμενο = W - c + s - 2·φύλλο. Ίσα όταν c = W/2 - (φύλλο - κάσα)."""
+    if p.diairesi == "mesi":
+        return p.platos / 2
+    return p.platos / 2 - (_psila(k, "fyllo") - _psila(k, "kasa"))
+
+
+def diastaseis_fyllou(p: Parametroi, k: dict[str, Any]) -> tuple[float, float] | None:
+    """Εξωτερικό πλάτος και ύψος του συρόμενου φύλλου (χιλ.), μόνο για σταθερό και συρόμενο."""
+    if k["tropos"] != "syromeno_statero":
+        return None
+    h0 = min(float(h) for _, h in k["tmimata"]["fyllo"])
+    platos = p.platos - apostasi_kolonakiou(p, k) + float(k["kolonaki_metatopisi"]) - 2 * h0
+    return platos, p.ypsos + p.vythisi - float(k["fyllo_pano_katevasma"]) - 2 * h0
+
+
+def ektos_orion(p: Parametroi, k: dict[str, Any]) -> list[str]:
+    """Όσα μέτρα περνούν τα ``oria`` του καταλόγου. Χωρίς ``oria`` δεν ελέγχεται τίποτα."""
+    o, res = k.get("oria", {}), []
+    for onoma, kleidi, metra in (
+        ("κούφωμα", "koufoma", (p.platos, p.ypsos + p.vythisi)),
+        ("συρόμενο φύλλο", "fyllo", diastaseis_fyllou(p, k)),
+    ):
+        if metra is None:
+            continue
+        for ti, orio, praxi in (("πάνω από το μέγιστο", "megisto", 1), ("κάτω από το ελάχιστο", "elachisto", -1)):
+            q = o.get(f"{kleidi}_{orio}")
+            if q and any(praxi * (m - float(x)) > 0 for m, x in zip(metra, q, strict=True)):
+                res.append(f"{onoma} {metra[0]:g}×{metra[1]:g} χιλ., {ti} του καταλόγου {q[0]:g}×{q[1]:g}")
+        logos = o.get(f"{kleidi}_logos_megistos")
+        if logos and metra[1] / metra[0] > float(logos):
+            res.append(f"{onoma} {metra[0]:g}×{metra[1]:g} χιλ., πιο ψηλόστενο από 1:{logos:g} του καταλόγου")
+    return res
+
+
 def _syromeno_statero(p: Parametroi, k: dict[str, Any]) -> tuple[dict[Kleidi, tuple[Stereo, ...]], list[Any], float]:
     """Ένα σταθερό φύλλο (υαλοπίνακας μέσα στην κάσα) και ένα συρόμενο στη μέσα πλευρά.
 
@@ -272,7 +319,9 @@ def _syromeno_statero(p: Parametroi, k: dict[str, Any]) -> tuple[dict[Kleidi, tu
     pich = T[pichaki_gia(k, t)["tmima"]]
     s, a, y0 = (float(k[x]) for x in ("kolonaki_metatopisi", "tzami_akmi", "tzami_exo_opsi"))
     ex = 0 if p.fora == "aristera" else 1
-    fat = [(0.0, W / 2 + s), (W / 2 - s, W)]
+    c = apostasi_kolonakiou(p, k)
+    xc = c if ex == 0 else W - c
+    fat = [(0.0, xc + s), (xc - s, W)]
     (ea, eb), (sa, sb) = fat[ex], fat[1 - ex]
     m: dict[Kleidi, tuple[Stereo, ...]] = {}
     ka = min(h for _, h in T["odigos_kato"])  # οι οδηγοί πατούν στην κάσα και σταματούν στα πλαϊνά της
@@ -289,7 +338,7 @@ def _syromeno_statero(p: Parametroi, k: dict[str, Any]) -> tuple[dict[Kleidi, tu
             *(dachtylidi(T[n], xa, xb, za, zb, LASTICHA) for n in ("tzami_lasticho_exo", "tzami_lasticho_mesa")),
         )
 
-    m[(FYLLO, ex)] = tuple(_kolonaki(k, W / 2, H))
+    m[(FYLLO, ex)] = tuple(_kolonaki(k, xc, H))
     m[(PICHAKI, ex)] = (dachtylidi(pich, ea, eb, 0, H, PROFIL),)
     m[(YALOPINAKAS, ex)] = yalopinakas(ea, eb, 0, H)
     # το συρόμενο: ο υαλοπίνακας και το πηχάκι κάθονται στο φύλλο όπως στην κάσα, πιο μέσα κατά «fyllo_pichaki»
@@ -303,11 +352,18 @@ def _syromeno_statero(p: Parametroi, k: dict[str, Any]) -> tuple[dict[Kleidi, tu
 
 
 def eleythero(p: Parametroi, k: dict[str, Any]) -> tuple[float, float] | None:
-    """Καθαρό πλάτος και ύψος με το συρόμενο φύλλο ανοιχτό (χιλ.), μόνο για σταθερό και συρόμενο."""
+    """Καθαρό πλάτος και ύψος με το συρόμενο φύλλο ανοιχτό (χιλ.), μόνο για σταθερό και συρόμενο.
+
+    Ανοιχτό = το φύλλο φτάνει στο απέναντι πλαϊνό με το κενό που έχει κλειστό. Το πλάτος το ορίζει ό,τι προεξέχει
+    περισσότερο: το προσαρμογικό στο κολονάκι ή η πίσω ακμή του φύλλου. Αναστολέας και χερούλι δεν μετριούνται."""
     if k["tropos"] != "syromeno_statero":
         return None
-    h = max(float(q[1]) for q in k["tmimata"]["prosarmogi"])
-    return p.platos / 2 + float(k["kolonaki_metatopisi"]) - 2 * h, p.ypsos + p.vythisi - 2 * h
+    h = _psila(k, "prosarmogi")
+    fyllo = diastaseis_fyllou(p, k)
+    assert fyllo is not None
+    kolonaki = apostasi_kolonakiou(p, k) - float(k["kolonaki_metatopisi"]) + h
+    piso_akmi = min(float(z) for _, z in k["tmimata"]["fyllo"]) + fyllo[0]
+    return p.platos - h - max(kolonaki, piso_akmi), p.ypsos + p.vythisi - 2 * h
 
 
 @dataclass(frozen=True)

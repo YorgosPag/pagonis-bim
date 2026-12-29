@@ -298,12 +298,41 @@ def test_statero_kai_syromeno(tmp_path: Path, fora: str) -> None:
     assert kt.eleythero(p, kt.fortose_katalogo(kat)) == (860, 1930)
 
 
+@pytest.mark.parametrize("fora", ["aristera", "dexia"])
+def test_isa_tzamia(tmp_path: Path, fora: str) -> None:
+    onoma = _statero(tmp_path)
+    kat = kt.fortose_katalogo(onoma)
+    p = kt.Parametroi(1900, 2000, fylla=2, fora=fora, seira=onoma, tzami_pachos=36, diairesi="isa_tzamia")
+    k = kt.kataskevase(p)
+    assert epikalypseis(k) == []
+    ex = 0 if fora == "aristera" else 1
+    z = [max(h for _, h in kat["tmimata"][n]) for n in ("kasa", "fyllo")]
+    orata = [b - a - 2 * (z[0] if i == ex else z[1]) for i, (a, b) in enumerate(k.fatnomata)]
+    assert orata[0] == pytest.approx(orata[1])
+    # το φύλλο που χτίστηκε έχει τα μέτρα που γράφονται, και ανοιχτό αφήνει το πέρασμα που γράφεται
+    syr = np.vstack([s.koryfes for s in k.mere[(kt.FYLLO, 1 - ex)]])
+    platos, ypsos = np.ptp(syr[:, 0]), np.ptp(syr[:, 2])
+    assert kt.diastaseis_fyllou(p, kat) == (pytest.approx(platos), pytest.approx(ypsos))
+    eleythero = kt.eleythero(p, kat)
+    assert eleythero is not None and eleythero[0] == pytest.approx(1900 - 50 - (48 + platos))
+    mesi = kt.eleythero(replace(p, diairesi="mesi"), kat)
+    assert mesi is not None and mesi[0] == 860
+    assert kt.ektos_orion(p, kat) == []
+    minima = kt.ektos_orion(p, kat | {"oria": {"fyllo_megisto": [platos - 1, 3000], "koufoma_megisto": [1900, 2000]}})
+    assert len(minima) == 1 and "συρόμενο φύλλο" in minima[0]
+    logos = kt.ektos_orion(p, kat | {"oria": {"fyllo_logos_megistos": ypsos / platos - 0.01}})
+    assert len(logos) == 1 and "ψηλόστενο" in logos[0]
+    with pytest.raises(ValueError, match="διαίρεση"):
+        kt.kataskevase(replace(p, diairesi="allo"))
+
+
 def test_statero_sto_montelo(zeygos: tuple[Any, Any, dict[str, Any], Path], tmp_path: Path) -> None:
     a, _, _, d = zeygos
     w = next(x for x in a.by_type("IfcDoor") if x.Name == "ΚΟΥΦΩΜΑ_4")
     r = Rythmiseis(
         seira_syromenou=_statero(tmp_path),
         syromeno_vythisi=30,
+        syromeno_diairesi="isa_tzamia",
         syromeno_statero=((w.GlobalId, "aristera"),),
         mono=(w.GlobalId,),
     )
@@ -312,6 +341,7 @@ def test_statero_sto_montelo(zeygos: tuple[Any, Any, dict[str, Any], Path], tmp_
     n = b.by_guid(w.GlobalId)
     assert {e.GlobalId for e in uel.get_decomposition(n)} == {e.GlobalId for e in uel.get_decomposition(w)}
     ps = uel.get_psets(uel.get_type(n))["PAG_KoufomaParametriko"]
+    assert ps["MullionFromFixedSide"] == pytest.approx(ps["FrameWidth"] / 2 - 0.07)
     assert ps["FixedPanel"] == "aristera" and ps["FrameRecess"] == pytest.approx(0.03)
     # η μέσα όψη της κάσας μένει στη θέση της, η διαφορά του βάθους πάει προς τα έξω
     k = ap.anafora["koufomata"][0]

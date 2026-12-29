@@ -10,6 +10,7 @@ from typing import Any
 import ifcopenshell
 
 from ..koufoma_parametriko import Rythmiseis, arxeio_anaforas, efarmose
+from ..koufoma_parametriko.kataskevi import DIAIRESEIS
 
 ONOMA = "koufoma-parametriko"
 PERIGRAFI = "εξωτερικά κουφώματα: κλειστά στερεά από διατομές καταλόγου, τύποι και κοινά σχήματα, σε νέο IFC (ADR-0035)"
@@ -36,6 +37,12 @@ def parser(sub: Any) -> argparse.ArgumentParser:
         metavar="GLOBALID=ΠΛΕΥΡΑ",
         help="ποιο φύλλο μένει σταθερό, όπως φαίνεται από έξω: aristera ή dexia (προεπιλογή: το έξω του μοντέλου)",
     )
+    p.add_argument(
+        "--syromeno-diairesi",
+        default="mesi",
+        choices=DIAIRESEIS,
+        help="σταθερό και συρόμενο: κολονάκι στη μέση, ή εκεί που τα δύο ορατά τζάμια βγαίνουν ίσα σε πλάτος",
+    )
     p.add_argument("--rolo", default="rolo_183x213", help="κατάλογος ρολού (όνομα ή .json)")
     p.add_argument("--onomata", default="onomata", help="ονόματα κουφωμάτων και μερών στο μοντέλο (όνομα ή .json)")
     p.add_argument("--tzami-pachos", type=float, help="πάχος υαλοπίνακα, χιλ. (προεπιλογή: του καταλόγου)")
@@ -59,6 +66,7 @@ def trexe(a: argparse.Namespace) -> int:
             syromeno_vythisi=a.syromeno_vythisi,
             syromeno_keno_odigou=a.syromeno_keno_odigou,
             syromeno_statero=tuple((g, x) for g, _, x in (q.rpartition("=") for q in a.syromeno_statero)),
+            syromeno_diairesi=a.syromeno_diairesi,
             rolo=a.rolo,
             onomata=a.onomata,
             tzami_pachos=a.tzami_pachos,

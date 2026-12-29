@@ -29,6 +29,8 @@
  "tzami_exo_opsi": 38,
  "tzami_akmi": 99,
  "tzami_pachos": 24,
+ "syntheseis": {"24": "4-16-4", "36": "4-12-4-12-4"},
+ "syntheseis_pigi": "24: σ. 28, 36: σ. 47 και 48 (μετρημένα στο σχέδιο)",
  "fyllo_mesa_opsi": 89,
  "xerouli_apostasi": 65.5,
  "mentese_thesi": [31.5, 75.5],

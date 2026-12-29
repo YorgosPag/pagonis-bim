@@ -1,0 +1,217 @@
+"""Συνέχεια όψης στην πύλη (§107, ADR-0030): μόνο συνθετικά δεδομένα."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any
+
+import ifcopenshell.api.material
+import ifcopenshell.api.pset
+import numpy as np
+import pytest
+
+from pagonis_bim.epikalypseis.pyli import ARXEIO_PYLIS_MD, diavase_kanones, grapse_pyli, pyli
+from test_symfiliosi import Kouti, Mont
+
+RYTHMISI: dict[str, Any] = {
+    "feron": {"klasi": ["IfcColumn", "IfcSlab", "IfcWall", "IfcBeam"], "yliko": "^BETON"},
+    "monosi": {"klasi": "IfcCovering", "onoma": "^MONOSI"},
+    "xamila": {"onoma": "^STITHAIO"},
+    "eksostis": {"onoma": "^EKSOSTIS"},
+    "agnooun": {"onoma": "^XROMA"},
+    "pigi": "φανταστικός κανόνας",
+}
+
+
+def _kan(p: Path, **alla: Any) -> Path:
+    eks = alla.pop("eksaireseis", [])
+    p.write_text(json.dumps({"synexeia_opsis": RYTHMISI | alla, "eksaireseis": eks}), encoding="utf-8")
+    return p
+
+
+def _montelo(
+    p: Path,
+    epipleon: list[tuple[str, str, Kouti]] | None = None,
+    xoris: str = "",
+    moires: float = 0.0,
+    psila: float = 6.0,
+    logos: str | None = None,
+) -> Path:
+    """Κολόνα 40 × 40 σε δύο ορόφους. Η όψη προς −y έχει μόνωση 10 εκ. στον πρώτο όροφο, όχι στον δεύτερο."""
+    m = Mont([("01", 0.0)])
+    beton = ifcopenshell.api.material.add_material(m.f, name="BETON_30")
+    gonia = np.radians(moires)
+    strofi = np.array([[np.cos(gonia), -np.sin(gonia), 0], [np.sin(gonia), np.cos(gonia), 0], [0, 0, 1]])
+    lista: list[tuple[str, str, Kouti]] = [
+        ("IfcColumn", "KOLONA_1", (0, 0, 0, 0.4, 0.4, 3)),
+        ("IfcColumn", "KOLONA_2", (0, 0, 3, 0.4, 0.4, psila)),
+        ("IfcCovering", "MONOSI_1", (0, -0.1, 0, 0.4, 0, 3)),
+        *(epipleon or []),
+    ]
+    for klasi, onoma, k in lista:
+        if onoma == xoris:
+            continue
+        e = m.stoixeio(klasi, onoma, "01", [k])
+        s = e.Representation.Representations[0].Items[0].Coordinates
+        s.CoordList = [tuple(float(x) for x in strofi @ np.array(c)) for c in s.CoordList]
+        if klasi in ("IfcColumn", "IfcSlab"):
+            ifcopenshell.api.material.assign_material(m.f, products=[e], material=beton)
+        if onoma.startswith("MONOSI") and logos is not None:
+            ps = ifcopenshell.api.pset.add_pset(m.f, product=e, name="Monosi")
+            ifcopenshell.api.pset.edit_pset(m.f, pset=ps, properties={"Logos": logos})
+    return m.grapse(p)
+
+
+def _trexe(tmp: Path, ifc: Path, **alla: Any) -> Any:
+    return pyli(ifc, "episimi", kanones=_kan(tmp / "k.json", **alla), nimata=1)
+
+
+def _asynexeies(r: Any) -> list[tuple[str, int, float]]:
+    return [
+        (e["a"]["onoma"], e["opsi_moires"], e["emvado_m2"])
+        for e in r.dedomena["evrimata"]
+        if e["eidos"] == "asynexeia" and e["kathestos"] == "lathos"
+    ]
+
+
+def _ektos(r: Any) -> dict[str, str]:
+    return {e["stoixeio"]["onoma"]: e["logos"] for e in r.dedomena["synexeia_opsis"]["ektos"]}
+
+
+@pytest.mark.parametrize("moires", [0.0, 33.0])
+def test_leipei_i_synexeia(tmp_path: Path, moires: float) -> None:
+    r = _trexe(tmp_path, _montelo(tmp_path / "a.ifc", moires=moires))
+    assert not r.perna
+    # μόνο η όψη που συνεχίζει, όχι γύρω γύρω (§107.2)
+    assert _asynexeies(r) == [("KOLONA_2", 270 + int(moires), pytest.approx(0.4 * 3, rel=0.01))]
+    e = r.dedomena["evrimata"][0]
+    assert e["kommatia"][0]["apo"] == "κάτω"
+    assert e["kommatia"][0]["z"] == pytest.approx([3.0, 6.0], abs=0.003)
+    grapse_pyli(r, tmp_path / "ex")
+    assert "η μόνωση σταματά" in (tmp_path / "ex" / ARXEIO_PYLIS_MD).read_text(encoding="utf-8")
+
+
+def test_me_to_kommati_perna(tmp_path: Path) -> None:
+    synexeia = [("IfcCovering", "MONOSI_2", (0, -0.1, 3, 0.4, 0, 6))]
+    assert _trexe(tmp_path, _montelo(tmp_path / "a.ifc", synexeia)).perna
+    # μισό κομμάτι: λείπει το υπόλοιπο
+    miso = [("IfcCovering", "MONOSI_2", (0, -0.1, 3, 0.4, 0, 5))]
+    assert _asynexeies(_trexe(tmp_path, _montelo(tmp_path / "b.ifc", miso)))[0][2] == pytest.approx(0.4, rel=0.02)
+
+
+def test_synexizei_mesa_apo_plaka_kai_se_epomeno_orofo(tmp_path: Path) -> None:
+    # το ένα γυμνό κομμάτι δίνει συνέχεια στο επόμενο
+    ano = [("IfcColumn", "KOLONA_3", (0.0, 0.0, 6.0, 0.4, 0.4, 9.0))]
+    r = _trexe(tmp_path, _montelo(tmp_path / "a.ifc", ano))
+    assert sorted(x[0] for x in _asynexeies(r)) == ["KOLONA_2", "KOLONA_3"]
+
+
+def test_allo_epipedo_i_platos_den_metra(tmp_path: Path) -> None:
+    # η πάνω κολόνα 5 εκ. πιο μέσα, και μία τρεις φορές φαρδύτερη: δεν είναι η ίδια όψη
+    mesa = [("IfcColumn", "MESA", (0.0, 0.05, 3.0, 0.4, 0.4, 6.0))]
+    assert _trexe(tmp_path, _montelo(tmp_path / "a.ifc", mesa, xoris="KOLONA_2")).perna
+    fardia = [("IfcColumn", "FARDIA", (0.0, 0.0, 3.0, 1.2, 0.4, 6.0))]
+    assert _trexe(tmp_path, _montelo(tmp_path / "b.ifc", fardia, xoris="KOLONA_2")).perna
+
+
+def test_oti_den_mpainei_grafetai_me_ton_logo_tou(tmp_path: Path) -> None:
+    # μέτωπο εξώστη
+    r = _trexe(
+        tmp_path,
+        _montelo(tmp_path / "a.ifc", [("IfcSlab", "EKSOSTIS", (0, 0, 3, 0.4, 0.4, 3.2))], xoris="KOLONA_2"),
+    )
+    assert (r.perna, _ektos(r)) == (True, {"EKSOSTIS": "μέτωπο εξώστη"})
+    # χαμηλό τοιχάκι: ούτε στη λίστα
+    r = _trexe(
+        tmp_path,
+        _montelo(tmp_path / "b.ifc", [("IfcColumn", "STITHAIO", (0, 0, 3, 0.4, 0.4, 4))], xoris="KOLONA_2"),
+    )
+    assert (r.perna, _ektos(r)) == (True, {})
+    # τοίχος μισό μέτρο μπροστά
+    r = _trexe(tmp_path, _montelo(tmp_path / "c.ifc", [("IfcWall", "T", (-2, -0.7, 3, 2, -0.5, 6))]))
+    assert (r.perna, _ektos(r)) == (True, {"KOLONA_2": "δεν βλέπει έξω"})
+    # μόνωση μόνο από πάνω
+    r = _trexe(tmp_path, _montelo(tmp_path / "d.ifc", [("IfcColumn", "KATO", (0, 0, -3, 0.4, 0.4, 0))]))
+    assert [x[0] for x in _asynexeies(r)] == ["KOLONA_2"]
+    assert _ektos(r) == {"KATO": "μόνωση μόνο από πάνω"}
+
+
+def test_zoni_armou(tmp_path: Path) -> None:
+    ifc = _montelo(tmp_path / "a.ifc")
+    armos = {"onoma": "αρμός 1–2", "kouti": [-1, -0.1, 0, 2, 0, 9], "pigi": "φανταστική μελέτη"}
+    r = _trexe(tmp_path, ifc, armoi=[armos])
+    assert (r.perna, _ektos(r)) == (True, {"KOLONA_2": "μέσα σε αρμό: αρμός 1–2"})
+    # αρμός στην άλλη πλευρά της κολόνας δεν την αφορά
+    assert not _trexe(tmp_path, ifc, armoi=[armos | {"kouti": [-1, 0.4, 0, 2, 0.5, 9]}]).perna
+
+
+def test_kalymmeni_opsi_kai_xroma(tmp_path: Path) -> None:
+    # τοίχος που ακουμπά στην όψη την καλύπτει, το χρώμα όχι
+    toixos = [("IfcWall", "TOIXOS", (0.0, -3.0, 3.0, 0.4, 0.0, 6.0))]
+    assert _trexe(tmp_path, _montelo(tmp_path / "a.ifc", toixos)).perna
+    xroma = [("IfcCovering", "XROMA", (0.0, -0.002, 3.0, 0.4, 0.0, 6.0))]
+    assert len(_asynexeies(_trexe(tmp_path, _montelo(tmp_path / "b.ifc", xroma)))) == 1
+
+
+def test_kanonas_os_ta_tetragonika(tmp_path: Path) -> None:
+    ifc = _montelo(tmp_path / "a.ifc")
+    k = {"kodikos": "S", "a": {"onoma": "KOLONA_2"}, "eidos": "asynexeia", "megisto_m2": 1.3, "logos": "x", "pigi": "y"}
+    assert _trexe(tmp_path, ifc, eksaireseis=[k]).perna
+    assert not _trexe(tmp_path, ifc, eksaireseis=[k | {"megisto_m2": 1.0}]).perna
+
+
+def test_logos_monosis(tmp_path: Path) -> None:
+    synexeia = [("IfcCovering", "MONOSI_2", (0.0, -0.1, 3.0, 0.4, 0.0, 6.0))]
+    for logos, perna in (("συνέχεια όψης", True), ("θερμική", True), ("άλλο", False), (None, False)):
+        r = _trexe(tmp_path, _montelo(tmp_path / f"{logos}.ifc", synexeia, logos=logos), idiotita_logou="Monosi.Logos")
+        assert r.perna is perna
+        assert {e["eidos"] for e in r.dedomena["evrimata"]} == (set() if perna else {"xoris_logo"})
+
+
+def test_procheiri_mono_nea(tmp_path: Path) -> None:
+    k = _kan(tmp_path / "k.json")
+    palio, idio = (
+        _montelo(tmp_path / "v.ifc"),
+        _montelo(tmp_path / "i.ifc", [("IfcWall", "ALLO", (9, 9, 0, 10, 10, 1))]),
+    )
+    r = pyli(idio, "procheiri", vasi=palio, kanones=k, nimata=1)
+    assert (r.perna, len(_asynexeies(r))) == (True, 1)
+    psilo = _montelo(tmp_path / "p.ifc", psila=7.0)
+    r = pyli(psilo, "procheiri", vasi=palio, kanones=k, nimata=1)
+    assert [e["neo"] for e in r.dedomena["evrimata"]] == ["μεγάλωσε"]
+    # έφυγε η μόνωση που υπήρχε: το λάθος είναι στον φέροντα που δεν άλλαξε
+    plires = _montelo(tmp_path / "f.ifc", [("IfcCovering", "MONOSI_2", (0, -0.1, 3, 0.4, 0, 6))])
+    r = pyli(palio, "procheiri", vasi=plires, kanones=k, nimata=1)
+    assert [e["neo"] for e in r.dedomena["evrimata"]] == ["νέο"]
+
+
+def test_rythmisi_den_xanetai_siopila(tmp_path: Path) -> None:
+    ifc = _montelo(tmp_path / "a.ifc", [("IfcCovering", "MONOSI_2", (0, -0.1, 3, 0.4, 0, 6))])
+    me, xoris = _kan(tmp_path / "me.json"), tmp_path / "xoris.json"
+    xoris.write_text("{}", encoding="utf-8")
+    r = pyli(ifc, "episimi", kanones=xoris, kanones_prin=me, nimata=1)
+    assert (r.perna, r.dedomena["nees_eksaireseis"]) == (False, ["synexeia_opsis"])
+    grapse_pyli(r, tmp_path / "ex")
+    assert "δεν ελέγχθηκε" in (tmp_path / "ex" / ARXEIO_PYLIS_MD).read_text(encoding="utf-8")
+    # επιλογή που δεν πιάνει τίποτα είναι σφάλμα, όχι «όλα καλά»
+    with pytest.raises(ValueError, match="monosi"):
+        _trexe(tmp_path, ifc, monosi={"onoma": "LATHOS"})
+
+
+@pytest.mark.parametrize(
+    "alla",
+    [
+        {"pigi": " "},
+        {"feron": "ola"},
+        {"agnosto": 1},
+        {"oria": {"kalypsi": 0}},
+        {"armoi": [{"onoma": "a", "kouti": [0, 0, 0, 1, 1, 1], "pigi": ""}]},
+        {"armoi": [{"onoma": "a", "kouti": [0, 0, 0, 0, 1, 1], "pigi": "x"}]},
+        {"idiotita_logou": "Logos"},
+        {"logoi": []},
+    ],
+)
+def test_lathos_rythmisi(tmp_path: Path, alla: dict[str, Any]) -> None:
+    with pytest.raises(ValueError, match="synexeia_opsis"):
+        diavase_kanones(_kan(tmp_path / "k.json", **alla))

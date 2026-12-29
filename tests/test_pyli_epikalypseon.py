@@ -15,7 +15,14 @@ import pytest
 from pagonis_bim.cli import main
 from pagonis_bim.epikalypseis.elegxos import ypopsifia
 from pagonis_bim.epikalypseis.metrisi import metrise
-from pagonis_bim.epikalypseis.pyli import ARXEIO_PYLIS, ARXEIO_PYLIS_BCF, ARXEIO_PYLIS_MD, diavase_kanones, pyli
+from pagonis_bim.epikalypseis.pyli import (
+    ARXEIO_PYLIS,
+    ARXEIO_PYLIS_BCF,
+    ARXEIO_PYLIS_MD,
+    diavase_kanones,
+    grapse_pyli,
+    pyli,
+)
 from pagonis_bim.epikalypseis.somata import anoixto_mikos, tomi
 from test_symfiliosi import Mont, _plegma
 
@@ -56,6 +63,52 @@ def test_lepti_epikalypsi_vgainei_akrivis(moires: float) -> None:
 
 def test_agisi_den_einai_epikalypsi() -> None:
     assert _metra(_tr([(0, 0, 0, 1, 1, 1)]), _tr([(0.5, 0.5, 1, 2, 2, 2)])).ogkos == 0
+
+
+@pytest.mark.parametrize("moires", [0.0, 17.3])
+def test_agisi_me_thoryvo_den_einai_epikalypsi(moires: float) -> None:
+    """Στερεά που ταιριάζουν ακριβώς, με θόρυβο στρογγύλευσης ως 1e-7 σε κάθε κορυφή: κανένας κοινός όγκος.
+
+    Σωλήνας με 24 πλευρές μέσα στην τρύπα μιας πλάκας: το κοινό κουτί είναι όλος ο σωλήνας, και κάθε ακμή του πέφτει
+    πάνω σε όψη του άλλου. Το ίδιο με κουτί σε τετράγωνη τρύπα, και με δύο κουτιά που αγγίζουν σε όψη."""
+    zari = np.random.default_rng(7)
+
+    def thoryvos(t: Any) -> Any:
+        """Ίδια μετατόπιση σε κάθε τρίγωνο της ίδιας κορυφής, αλλιώς το σώμα ανοίγει."""
+        k, pou = np.unique(t.reshape(-1, 3).round(9), axis=0, return_inverse=True)
+        return (k + zari.uniform(-1e-7, 1e-7, k.shape))[pou.reshape(-1)].reshape(-1, 3, 3)
+
+    def prisma(eksw: Any, mesa: Any, z0: float, z1: float) -> Any:
+        """Δαχτυλίδι ανάμεσα σε δύο περιγράμματα με ίδιο πλήθος κορυφών, ή γεμάτο πρίσμα όταν `mesa` είναι σημείο."""
+        r = []
+        for i in range(len(eksw)):
+            a, b, c, d = eksw[i - 1], eksw[i], mesa[i - 1], mesa[i]
+            for p, q, s in ((a, b, d), (a, d, c)):
+                if len({tuple(x) for x in (p, q, s)}) == 3:
+                    r += [[(*p, z1), (*q, z1), (*s, z1)], [(*q, z0), (*p, z0), (*s, z0)]]
+            for (p, q), fora in (((a, b), 1), ((c, d), -1)):
+                if tuple(p) != tuple(q):
+                    t = [[(*p, z0), (*q, z0), (*q, z1)], [(*p, z0), (*q, z1), (*p, z1)]]
+                    r += t if fora == 1 else [x[::-1] for x in t]
+        return np.array(r)
+
+    g = math.radians(moires)
+    strofi = np.array([[math.cos(g), -math.sin(g), 0], [math.sin(g), math.cos(g), 0], [0, 0, 1]])
+    for plevres in (4, 24):
+        f = 2 * np.pi * (np.arange(plevres) + 0.5) / plevres
+        kyklos = np.stack([np.cos(f), np.sin(f)], axis=1)
+        plaka = prisma(kyklos * 0.6, kyklos * 0.05, 0, 0.07) @ strofi.T + [12.3, -45.6, 3.0]
+        solinas = prisma(kyklos * 0.05, kyklos * 0, -1, 1) @ strofi.T + [12.3, -45.6, 3.0]
+        for _ in range(5):
+            k = _metra(thoryvos(plaka), thoryvos(solinas))
+            assert (k.akyro, k.vathos < 1e-6, k.ogkos < 1e-9) == (0, True, True)
+        # και το αντίστροφο: σωλήνας 2 χιλ. πιο χοντρός από την τρύπα φαίνεται
+        xontros = prisma(kyklos * 0.052, kyklos * 0, -1, 1) @ strofi.T + [12.3, -45.6, 3.0]
+        assert _metra(thoryvos(plaka), thoryvos(xontros)).ogkos == pytest.approx(
+            plevres / 2 * math.sin(2 * math.pi / plevres) * (0.052**2 - 0.05**2) * 0.07, rel=0.25
+        )
+    a, b = _tr([(0, 0, 0, 1, 1, 1)], moires), _tr([(1, 0.2, 0.2, 2, 0.8, 0.8)], moires)
+    assert _metra(thoryvos(a), thoryvos(b)).ogkos < 1e-6
 
 
 def test_loxo_sxima() -> None:
@@ -162,6 +215,25 @@ def test_dilosi_ifc_kai_clash(tmp_path: Path) -> None:
     # το «Clash» του προτύπου είναι εύρημα ελέγχου, όχι άδεια
     r = pyli(_montelo(tmp_path / "b.ifc", dilosi="Clash"), "episimi", nimata=1)
     assert SOL in _onomata(r.dedomena)
+
+
+def test_dilomeni_alla_vathia_vgainei_xorista(tmp_path: Path) -> None:
+    ifc = _montelo(tmp_path / "a.ifc", dilosi="", metatopisi=-0.06)  # ο σωλήνας μπαίνει 66 χιλ., το στήριγμα έχει 50
+    r = pyli(ifc, "episimi", nimata=1)
+    assert _onomata(r.dedomena, "themiti") == {KAG: "ifc", SOL: "ifc"}  # 50 χιλ. ακριβώς: στο όριο
+    k = tmp_path / "o.json"
+    k.write_text(json.dumps({"oria": {"dilomeni_vathos_m": 0.03}}), encoding="utf-8")
+    r = pyli(ifc, "episimi", kanones=k, nimata=1)
+    assert _onomata(r.dedomena, "dilomeni_vathia") == {SOL: "ifc"}
+    # ο γονέας με το μέρος του μένει θεμιτός όσο βαθιά κι αν είναι, και η λίστα δεν προσθέτει λάθος
+    assert _onomata(r.dedomena, "themiti") == {KAG: "ifc"}
+    assert (r.dedomena["synolo"]["dilomenes_vathies"], r.dedomena["synolo"]["stamatoun"]) == (1, 1)
+    grapse_pyli(r, tmp_path / "ex")
+    assert "IfcRelInterferesElements" in (tmp_path / "ex" / ARXEIO_PYLIS_MD).read_text(encoding="utf-8")
+    # κανόνας του έργου για αυτό το βάθος τη δέχεται
+    kan = json.loads(_kanones(k, 0.06).read_text(encoding="utf-8")) | {"oria": {"dilomeni_vathos_m": 0.03}}
+    k.write_text(json.dumps(kan), encoding="utf-8")
+    assert _onomata(pyli(ifc, "episimi", kanones=k, nimata=1).dedomena, "themiti")[SOL] == "kanonas"
 
 
 def test_kanonas_isxyei_os_to_vathos_tou(tmp_path: Path) -> None:

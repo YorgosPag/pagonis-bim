@@ -549,7 +549,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\antigrafo_bim.ps1 [-Pi
 
 `python -m pagonis_bim ifc-neo-apo-dxf <σχέδιο>.dxf <νέο.ifc>` → IFC από το μηδέν, χωρίς αρχικό· ό,τι δεν γράφει το σχέδιο παίρνει προεπιλογή και γράφεται για επιβεβαίωση. `docs/entoles/ifc-neo-apo-dxf.md`.
 
-`python -m pagonis_bim elegxos-epikalypseon <μοντέλο.ifc> <φάκελος> --pyli episimi|procheiri [--vasi <βάση.ifc>] [--eksaireseis <έργο.json>]` → αυστηρή πύλη επικαλύψεων: κωδικός 1 όταν κοινός όγκος δύο στοιχείων δεν δηλώνεται στο IFC ούτε σε κανόνα του έργου. Το πρόχειρο σταματά μόνο σε νέο λάθος. `docs/entoles/elegxos-epikalypseon.md`, ADR-0029.
+`python -m pagonis_bim elegxos-epikalypseon <μοντέλο.ifc> <φάκελος> --pyli episimi|procheiri [--vasi <βάση.ifc>] [--eksaireseis <έργο.json>]` → αυστηρή πύλη επικαλύψεων: κωδικός 1 όταν κοινός όγκος δύο στοιχείων δεν δηλώνεται στο IFC ούτε σε κανόνα του έργου. Το πρόχειρο σταματά μόνο σε νέο λάθος. `docs/entoles/elegxos-epikalypseon.md`, ADR-0029. Με `synexeia_opsis` στο αρχείο του έργου βρίσκει και όψεις όπου η μόνωση σταματά πριν από το τέλος τους, ADR-0030.
 
 `python -m pagonis_bim apofaseis <αποφάσεις.json> <φάκελος> --ifc ΚΤΙΡΙΟ=<μοντέλο.ifc>` → οι αποφάσεις του έργου απέναντι στο νέο IFC: τηρείται, παραβιάζεται, δεν ελέγχεται αυτόματα. Το αρχείο αποφάσεων μένει έξω από το repo. `docs/entoles/apofaseis.md`, ADR-0027.
 

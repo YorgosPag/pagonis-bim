@@ -263,7 +263,7 @@ def test_diplo_den_eksaireitai_me_kanona(tmp_path: Path) -> None:
         {"a": {}},
         {"a": {"onoma": ""}},
         {"a": "ola", "b": "ola"},
-        {"a": {"typos": "x"}},
+        {"a": {"agnosto": "x"}},
         {"a": {"onoma": "("}},
         {"sxolio": "x"},
     ],

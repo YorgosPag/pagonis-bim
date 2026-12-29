@@ -8,7 +8,7 @@ from typing import Any
 
 import ifcopenshell.util.element as uel
 
-MORFES = ("onoma", "makry_onoma", "layer", "yliko")
+MORFES = ("onoma", "makry_onoma", "layer", "yliko", "typos")
 
 
 @dataclass(frozen=True)
@@ -21,6 +21,7 @@ class Epilogi:
     makry_onoma: re.Pattern[str] | None = None  # το LongName, που έχουν οι χώροι
     layer: re.Pattern[str] | None = None
     yliko: re.Pattern[str] | None = None
+    typos: re.Pattern[str] | None = None  # το PredefinedType, του στοιχείου ή του τύπου του
     ola: bool = False
     idiotites: dict[tuple[str, str], re.Pattern[str]] = field(default_factory=dict)  # (Pset, ιδιότητα) → μοτίβο
 
@@ -34,6 +35,7 @@ class Epilogi:
             )
             and (self.layer is None or any(self.layer.search(x) for x in layers))
             and (self.yliko is None or any(self.yliko.search(x) for x in ylika(e)))
+            and (self.typos is None or self.typos.search(str(uel.get_predefined_type(e) or "")) is not None)
             and all(
                 (t := uel.get_pset(e, *k)) is not None and m.search(str(t)) is not None
                 for k, m in self.idiotites.items()
@@ -55,7 +57,7 @@ def diavase_epilogi(x: Any) -> Epilogi:
     kleidia = {"klasi", "global_id", "idiotites", *MORFES}
     if not isinstance(x, dict) or not x or set(x) - kleidia or not all(x.values()):
         raise ValueError(f"κάθε επιλογή θέλει «ola» ή κάποιο από τα {', '.join(sorted(kleidia))}")
-    onoma, makry, layer, yliko = (re.compile(x[k]) if k in x else None for k in MORFES)
+    onoma, makry, layer, yliko, typos = (re.compile(x[k]) if k in x else None for k in MORFES)
     idiotites = {}
     for k, v in dict(x.get("idiotites", {})).items():
         pset, _, idiotita = str(k).partition(".")
@@ -63,4 +65,4 @@ def diavase_epilogi(x: Any) -> Epilogi:
             raise ValueError("idiotites = {«Pset.Ιδιότητα»: μοτίβο}")
         idiotites[pset, idiotita] = re.compile(v)
     klasi, gids = _lista(x.get("klasi", ())), _lista(x.get("global_id", ()))
-    return Epilogi(klasi, gids, onoma, makry, layer, yliko, idiotites=idiotites)
+    return Epilogi(klasi, gids, onoma, makry, layer, yliko, typos, idiotites=idiotites)

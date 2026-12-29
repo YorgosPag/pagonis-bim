@@ -114,7 +114,7 @@ def test_sygkrousi_metra_mono_ston_feronta(tmp_path: Path) -> None:
         _lathi(sovara.sovara(ifc, pyli=_grapse(tmp_path / "q.json", g | {"evrimata": ametriti}), **k))["feron"] is None
     )
     assert _lathi(sovara.sovara(ifc, pyli=_grapse(tmp_path / "q.json", g | {"evrimata": []}), **k))["feron"] == 0
-    for alla in ({"vathmida": "procheiri"}, {"sha256_ifc": "0" * 64}):
+    for alla in ({"vathmida": "procheiri"}, {"sha256_ifc": "0" * 64}, {"apotelesmata": {"etoima": 1, "nea": 0}}):
         assert _lathi(sovara.sovara(ifc, pyli=_grapse(tmp_path / "q.json", g | alla), **k))["feron"] is None
 
 

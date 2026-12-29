@@ -38,6 +38,11 @@ def parser(sub: Any) -> argparse.ArgumentParser:
     )
     g.add_argument("--eksaireseis-prin", default=None, help="το εγκεκριμένο JSON: ό,τι νέο ή αλλαγμένο σταματά")
     g.add_argument("--apothiki", default=None, help="αποθήκη πλεγμάτων (.sqlite), ώστε να μετρά μόνο ό,τι άλλαξε")
+    g.add_argument(
+        "--apotelesmata",
+        default=None,
+        help="αποθήκη αποτελεσμάτων (.sqlite): ξαναμετρά μόνο ό,τι άλλαξε. Η έγκριση έκδοσης θέλει έλεγχο χωρίς αυτήν",
+    )
     g.add_argument("--diergasies", type=int, default=1, help="διεργασίες για τη μέτρηση των ζευγών (προεπιλογή 1)")
     p.add_argument("--force", action="store_true", help="αντικατάσταση υπάρχουσας αναφοράς")
     return p
@@ -56,6 +61,7 @@ def _trexe_pyli(a: argparse.Namespace, ifc: Path, fakelos: Path) -> int:
         apothiki=d(a.apothiki),
         nimata=a.nimata,
         diergasies=a.diergasies,
+        apotelesmata=d(a.apotelesmata),
     )
     grammena = grapse_pyli(r, fakelos)
     s = r.dedomena["synolo"]
@@ -72,8 +78,8 @@ def _trexe_pyli(a: argparse.Namespace, ifc: Path, fakelos: Path) -> int:
 
 def trexe(a: argparse.Namespace) -> int:
     try:
-        if not a.pyli and any((a.vasi, a.eksaireseis, a.eksaireseis_prin, a.apothiki)):
-            raise ValueError("--vasi, --eksaireseis, --eksaireseis-prin και --apothiki θέλουν --pyli")
+        if not a.pyli and any((a.vasi, a.eksaireseis, a.eksaireseis_prin, a.apothiki, a.apotelesmata)):
+            raise ValueError("--vasi, --eksaireseis, --eksaireseis-prin, --apothiki και --apotelesmata θέλουν --pyli")
         if a.pyli and a.parametroi:
             raise ValueError("--parametroi δεν αλλάζει την πύλη: τα όριά της γράφονται στο --eksaireseis")
         if a.eksaireseis_prin and not a.eksaireseis:

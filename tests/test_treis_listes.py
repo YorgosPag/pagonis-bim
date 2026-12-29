@@ -90,15 +90,15 @@ def test_kathe_apofasi_kai_kathe_allagi_exei_grammi(ergo: dict[str, Any]) -> Non
     sy = [s["global_id"] for x in ergo["sygkriseis"].values() for s in x["stoixeia"]]
     stis_listes = json.dumps([x for x in d["grammes"] if x["lista"] == ALLAXE], ensure_ascii=False)
     assert sy and all(g in stis_listes for g in sy)
-    assert any("IfcSlab σβήστηκαν" in t for t in ana[ALLAXE]) and any("άλλαξαν: σχήμα" in t for t in ana[ALLAXE])
+    assert "IfcSlab, σβήστηκαν" in ana[ALLAXE]
     assert d["synopsi"]["synolo"]["xoris_apantisi"] == len(d["grammes"])
 
 
 def test_montelo_pou_ksanastithike_me_neous_kodikous(ergo: dict[str, Any]) -> None:
     d = stise(ergo["elegxos"], ergo["sygkriseis"])
     psi = {x["ti"]: [s["onoma"] for s in x["stoixeia"]] for x in d["grammes"] if x["ktirio"] == "Ψ"}
-    assert psi["IfcWall άλλαξε μόνο ο κωδικός IFC"] == ["Τ1"]
-    assert [v for k, v in psi.items() if k.startswith("IfcSlab άλλαξε κωδικός IFC και σχήμα")] == [["ΠΛΑΤΕΙΑ"]]
+    assert psi["IfcWall, άλλαξε μόνο ο κωδικός IFC"] == ["Τ1"]
+    assert [v for k, v in psi.items() if k.startswith("IfcSlab, άλλαξε κωδικός IFC και σχήμα")] == [["ΠΛΑΤΕΙΑ"]]
     assert not any("νέα" in k or "σβήστηκαν" in k for k in psi)
 
 
@@ -108,7 +108,7 @@ def test_diplo_onoma_den_zevgaronei(ergo: dict[str, Any]) -> None:
     plaka = next(s for s in sy["Ψ"]["stoixeia"] if s["katastasi"] == "neo" and s["onoma"] == "ΠΛΑΤΕΙΑ")
     sy["Ψ"]["stoixeia"].append({**plaka, "global_id": "ALLO", "meta": {**plaka["meta"], "geometria": "0" * 64}})
     ti = {x["ti"]: len(x["stoixeia"]) for x in stise(ergo["elegxos"], sy)["grammes"] if x["ktirio"] == "Ψ"}
-    assert (ti["IfcSlab νέα"], ti["IfcSlab σβήστηκαν"]) == (2, 1)
+    assert (ti["IfcSlab, νέα"], ti["IfcSlab, σβήστηκαν"]) == (2, 1)
 
 
 def test_svismena_apo_to_sxedio(ergo: dict[str, Any]) -> None:
@@ -125,13 +125,12 @@ def test_svismena_apo_to_sxedio(ergo: dict[str, Any]) -> None:
         empodia=["κάτι μένει"],
     )
     d = stise(ergo["elegxos"], ergo["sygkriseis"], {"Χ": sx})
-    r = {x["ti"]: [s["global_id"] for s in x["stoixeia"]] for x in d["grammes"] if x["orofos"] in ("1", None)}
-    assert r["σβήστηκαν στο σχέδιο και μένουν στο μοντέλο"] == ["G1"]
+    r = {x["ti"]: [s["global_id"] for s in x["stoixeia"]] for x in d["grammes"] if x["ktirio"] == "Χ"}
+    assert r["σβήστηκαν στο σχέδιο και μένουν στο μοντέλο"] == ["G1", "G3"]
     assert r["σβήστηκαν στο σχέδιο και στο μοντέλο"] == ["G2"]
     assert r["πέρασαν από το σχέδιο στο μοντέλο"] == ["G4"]  # το άλλο το λέει ήδη η σύγκριση
     assert r["θέλουν στατικό έλεγχο"] == ["G5"]
     assert {"νέα στο σχέδιο που δεν αναγνωρίστηκαν", "το μοντέλο δεν εγκρίνεται ακόμη"} <= r.keys()
-    assert "G3" in json.dumps(d["grammes"])
     assert d["xoris_sxedio"] == ["Ψ"]
 
 
@@ -166,12 +165,18 @@ def test_apantiseis(ergo: dict[str, Any]) -> None:
     ap = _ola(d)
     ap["apantiseis"][0] |= {"apofasi": "aporriptetai", "logos": "όχι έτσι"}
     r = vale_apantiseis(d, ap, ["Μηχανικός Χ"])
-    assert r["synopsi"]["synolo"] == {"grammes": n, "egkrinetai": n - 1, "aporriptetai": 1, "xoris_apantisi": 0}
+    assert r["synopsi"]["synolo"] == {
+        "grammes": n,
+        "egkrinetai": n - 1,
+        "me_ektos": 0,
+        "aporriptetai": 1,
+        "xoris_apantisi": 0,
+    }
     assert "απορρίφθηκε, Μηχανικός Χ" in keimeno(r) and "λόγος: όχι έτσι" in keimeno(r)
     for alla, minima in (
         ({"apo": "πράκτορας"}, "δεν είναι σε όσους αποφασίζουν"),
         ({"pote": ""}, "λείπει το πότε"),
-        ({"apofasi": "aporriptetai", "logos": " "}, "απόρριψη χωρίς λόγο"),
+        ({"apofasi": "aporriptetai", "logos": " "}, "εξαίρεση χωρίς λόγο"),
         ({"apofasi": "ναι"}, "όχι «ναι»"),
         ({"kleidi": "0" * 16}, "δεν υπάρχει γραμμή"),
     ):
@@ -181,6 +186,60 @@ def test_apantiseis(ergo: dict[str, Any]) -> None:
     ap["apantiseis"].append(ap["apantiseis"][0])
     with pytest.raises(ValueError, match="δύο απαντήσεις"):
         vale_apantiseis(d, ap, ["Μηχανικός Χ"])
+
+
+def test_idia_allagi_mia_grammi(ergo: dict[str, Any]) -> None:
+    """Οι δύο εξώστες που βάθυναν είναι μία γραμμή, σε όποιον όροφο κι αν είναι, με όλα τα στοιχεία μέσα."""
+    d = stise(ergo["elegxos"], ergo["sygkriseis"])
+    x = next(x for x in d["grammes"] if x["ti"].startswith("διαστάσεις +0,4 m"))
+    assert (x["orofoi"], [s["onoma"] for s in x["stoixeia"]]) == (["1", "2"], ["ΕΞ1Α", "ΕΞ2Α"])
+    assert all("διαστάσεις" in s["ti"] for s in x["stoixeia"])
+    # ίδιο μέτρο σε άλλη κλάση και μαζί αλλαγή ιδιότητας: μία γραμμή η καθεμιά, χωρίς να χάνεται καμία
+    sy = copy.deepcopy(ergo["sygkriseis"])
+    arx = next(s for s in sy["Χ"]["stoixeia"] if s["onoma"] == "ΕΞ1Α")
+    logos = {"eidos": "idiotites", "pedio": "P.Λόγος", "prin": None, "meta": "νέος"}
+    for i in range(3):
+        allo = {"global_id": f"M{i}", "klasi": "IfcCovering", "onoma": f"ΜΑΡΜΑΡΟ{i}"}
+        kodikos = {"eidos": "idiotites", "pedio": "P.Κωδικός", "prin": f"α{i}", "meta": f"β{i}"}
+        eidi = [*arx["eidi_allagis"], "idiotites"]
+        sy["Χ"]["stoixeia"].append({**arx, **allo, "eidi_allagis": eidi, "allages": [*arx["allages"], logos, kodikos]})
+    r = {x["ti"]: {s["onoma"] for s in x["stoixeia"]} for x in stise(ergo["elegxos"], sy)["grammes"] if x["ktirio"]}
+    marmara = {"ΜΑΡΜΑΡΟ0", "ΜΑΡΜΑΡΟ1", "ΜΑΡΜΑΡΟ2"}
+    assert r[x["ti"]] == {"ΕΞ1Α", "ΕΞ2Α"} | marmara
+    assert r["P.Λόγος κενό → νέος"] == r["P.Κωδικός, άλλη τιμή στο καθένα"] == marmara
+
+
+def test_meros_pigainei_me_to_koufoma_tou(ergo: dict[str, Any]) -> None:
+    sy = copy.deepcopy(ergo["sygkriseis"])
+    s = next(s for s in sy["Χ"]["stoixeia"] if s["katastasi"] == "diagrafike")
+    kouf = {**s, "global_id": "K", "klasi": "IfcWindow", "onoma": "ΠΑΡ", "goneas": None}
+    fyllo = {**s, "global_id": "F", "klasi": "IfcMember", "onoma": "ΦΥΛΛΟ", "goneas": "K", "goneas_onoma": "ΠΑΡ"}
+    sy["Χ"]["stoixeia"] += [kouf, fyllo, {**fyllo, "global_id": "T", "klasi": "IfcPlate", "goneas": "F"}]
+    d = stise(ergo["elegxos"], sy)
+    x = next(x for x in d["grammes"] if x["ti"] == "IfcWindow, σβήστηκαν")
+    assert {s["global_id"]: s["ti"] for s in x["stoixeia"]} == {"K": "", "F": "μέρος του «ΠΑΡ»", "T": "μέρος του «ΠΑΡ»"}
+
+
+def test_eksairesi_enos_stoixeiou(ergo: dict[str, Any]) -> None:
+    d = stise(ergo["elegxos"], ergo["sygkriseis"])
+    i, x = next((i, x) for i, x in enumerate(d["grammes"]) if x["ti"].startswith("διαστάσεις +0,4 m"))
+    g = [s["global_id"] for s in x["stoixeia"]]
+    ap = _ola(d)
+    ap["apantiseis"][i] |= {"ektos": g[:1], "logos": "αυτός μένει όπως ήταν"}
+    r = vale_apantiseis(d, ap, ["Μηχανικός Χ"])
+    assert (r["synopsi"]["synolo"]["me_ektos"], r["grammes"][i]["apantisi"]["ektos"]) == (1, g[:1])
+    assert f"εξαιρούνται 1: {g[0]}" in keimeno(r)
+    for alla, minima in (
+        ({"ektos": g[:1], "logos": ""}, "χωρίς λόγο"),
+        ({"ektos": ["ALLO"], "logos": "x"}, "δεν είναι στη γραμμή"),
+        ({"ektos": g, "logos": "x"}, "μόνο όταν τα υπόλοιπα"),
+        ({"ektos": g[:1], "logos": "x", "apofasi": "aporriptetai"}, "μόνο όταν τα υπόλοιπα"),
+        ({"ektos": g[:1], "logos": "x", "apofasi": ""}, "η απόφαση είναι"),
+        ({"ektos": g[0], "logos": "x"}, "θέλει λίστα"),
+    ):
+        ap["apantiseis"][i] = _ola(d)["apantiseis"][i] | alla
+        with pytest.raises(ValueError, match=minima):
+            vale_apantiseis(d, ap, ["Μηχανικός Χ"])
 
 
 def test_palia_egkrisi_den_perna_se_neo_montelo(ergo: dict[str, Any]) -> None:
@@ -209,6 +268,10 @@ def test_entoli(tmp_path: Path, ergo: dict[str, Any], capsys: pytest.CaptureFixt
     assert "περιμένουν απάντηση" in (ex / "treis_listes.txt").read_text(encoding="utf-8")
     assert json.loads((ex / "apantiseis_keno.json").read_text(encoding="utf-8")) == protypo(d)
     assert main([*o, "--apantiseis", g("ap.json", _ola(d))]) == 0
+    i, x = next((i, x) for i, x in enumerate(d["grammes"]) if x["ti"].startswith("διαστάσεις"))
+    ektos = _ola(d)
+    ektos["apantiseis"][i] |= {"ektos": [x["stoixeia"][0]["global_id"]], "logos": "όχι αυτό"}
+    assert main([*o, "--apantiseis", g("ap.json", ektos)]) == 1
     assert main([*o, "--apantiseis", g("ap.json", _ola(d, apofasi="aporriptetai", logos="όχι"))]) == 1
     capsys.readouterr()
     ergo["arxeio"].write_text(ergo["arxeio"].read_text(encoding="utf-8") + "\n", encoding="utf-8")

@@ -22,7 +22,7 @@ import uuid
 from collections import Counter
 from collections.abc import Iterable
 from concurrent.futures import ProcessPoolExecutor
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
@@ -37,6 +37,7 @@ from ..entoles_koina import bcf
 from ..meleti.elegxoi import grapse_bcf
 from ..plegma import etoima_trigona, plegmata
 from ..plegma_apothiki import kleidia, plegmata_me_apothiki
+from .anoixta import Epafi, metrise_anoixta
 from .elegxos import (
     SXESI_CLASH,
     Fl,
@@ -82,7 +83,7 @@ EIDI_LATHOUS = {
     "diplo": "το ίδιο στοιχείο δύο φορές",
     "epikalypsi": "επικάλυψη χωρίς δήλωση και χωρίς κανόνα",
     "vathytera": "επικάλυψη βαθύτερη από όσο επιτρέπει ο κανόνας",
-    "anelegkto": "δεν μετρήθηκε, το σώμα δεν κλείνει",
+    "anelegkto": "δεν κρίθηκε, το σώμα δεν κλείνει",
     "xoris_plegma": "στοιχείο χωρίς σώμα που να διαβάζεται",
     "anoixto": "ανοιχτό στερεό",
     "anapodo": "στερεό με τα τρίγωνα προς τα μέσα",
@@ -112,6 +113,12 @@ class Oria:
     strogg_m: float = field(default=5e-5, metadata={"pigi": "χωρίς πηγή: στρογγύλεμα συντεταγμένων του IFC"})
     diplo: float = field(default=0.95, metadata={"pigi": "χωρίς πηγή: μέρος του όγκου και των δύο που είναι κοινό"})
     akyro: float = field(default=0.001, metadata={"pigi": "χωρίς πηγή: μέρος του κοινού κουτιού που δεν μετρήθηκε"})
+    ektos: float = field(
+        default=0.1, metadata={"pigi": "χωρίς πηγή: αριθμός περιέλιξης ως τόσο, το σημείο είναι έξω από ανοιχτό σώμα"}
+    )
+    mesa: float = field(
+        default=0.9, metadata={"pigi": "χωρίς πηγή: αριθμός περιέλιξης από τόσο, το σημείο είναι μέσα σε ανοιχτό σώμα"}
+    )
     vima_m: float = field(default=0.05, metadata={"pigi": "χωρίς πηγή: βήμα κανάβου ανάμεσα στις κορυφές"})
     korifi_m: float = field(default=1e-4, metadata={"pigi": "χωρίς πηγή: κορυφές πιο κοντά από τόσο είναι η ίδια"})
     anoixto_m: float = field(default=0.001, metadata={"pigi": "χωρίς πηγή: μήκος ανοιχτών ακμών που μετρά"})
@@ -238,6 +245,7 @@ class Montelo:
         self.st: dict[str, Stoixeio] = {}
         self._layers: dict[str, list[str]] = {}
         self._kelyfi: dict[str, list[Fl]] = {}
+        self._mikos: dict[str, float] = {}
 
     def fortose(self, gids: Iterable[str]) -> None:
         """Πλέγματα για τα στοιχεία που δεν έχουν ακόμη. Χωρίς πλέγμα δεν μπαίνουν στο `st`."""
@@ -264,9 +272,14 @@ class Montelo:
         """Τα κουτιά των κελυφών που δεν κλείνουν, για όσα στοιχεία λογαριάζονται ανοιχτά στερεά."""
         gids = sorted(set(gids))
         for g, soma in self.akopa(x for x in gids if x not in self._kelyfi).items():
-            anoixto = anoixto_mikos(soma, o.korifi_m)[0] > o.anoixto_m
+            anoixto = self.anoixto_mikos(g, soma, o) > o.anoixto_m
             self._kelyfi[g] = (anoixta_kelyfi(soma, o.korifi_m) or [self.st[g].kouti]) if anoixto else []
         return {g: self._kelyfi[g] for g in gids}
+
+    def anoixto_mikos(self, gid: str, soma: Plegma, o: Oria) -> float:
+        if gid not in self._mikos:
+            self._mikos[gid] = anoixto_mikos(soma, o.korifi_m)[0]
+        return self._mikos[gid]
 
     def xoroi(self, r: Rythmisi) -> list[Xoros]:
         """Οι IfcSpace που λένε αν είναι μέσα ή έξω, με το σώμα τους."""
@@ -346,17 +359,34 @@ def krine(m: Montelo, ga: str, gb: str, k: Koino, kan: Kanones) -> dict[str, Any
     """Η εγγραφή ενός ζεύγους, ή `None` αν δεν υπάρχει επικάλυψη πάνω από τα όρια."""
     o = kan.oria
     epikalypsi = _einai_epikalypsi(k, o)
-    # Σε ανοιχτό πλέγμα δύο κενά στην ίδια ακτίνα ισοσταθμίζονται και μοιάζουν με γεμάτο σώμα: ο όγκος δεν ισχύει.
-    # Μετρά σε όλο το ύψος, γιατί οι ακτίνες είναι κατακόρυφες.
-    anoixta, diplo = [], False
-    if epikalypsi:
-        kouti = _koino_kouti(m.st[ga], m.st[gb])
-        for g, kelyfi in m.anoixta((ga, gb), o).items():
-            if any((np.minimum(x[3:5], kouti[3:5]) - np.maximum(x[:2], kouti[:2]) > -o.strogg_m).all() for x in kelyfi):
-                anoixta.append(str(m.stoixeia[g].Name or g))
-        if anoixta:
-            k, epikalypsi = Koino(akyro=1.0), False
-            diplo = idio_plegma((m.st[ga].v, m.st[ga].t), (m.st[gb].v, m.st[gb].t), o.korifi_m)
+    # Σε ανοιχτό πλέγμα δύο κενά στην ίδια ακτίνα ισοσταθμίζονται και μοιάζουν με γεμάτο σώμα, ή κρύβουν ένα γεμάτο:
+    # ό,τι κι αν έβγαλαν οι ακτίνες δεν ισχύει. Μετρά σε όλο το ύψος, γιατί οι ακτίνες είναι κατακόρυφες.
+    kouti = _koino_kouti(m.st[ga], m.st[gb])
+    anoixta = [
+        str(m.stoixeia[g].Name or g)
+        for g, kelyfi in m.anoixta((ga, gb), o).items()
+        if any((np.minimum(x[3:5], kouti[3:5]) - np.maximum(x[:2], kouti[:2]) > -o.strogg_m).all() for x in kelyfi)
+    ]
+    if not anoixta and k.akyro > o.akyro:
+        # Το σώμα κλείνει στο IFC και χάλασε στο κόψιμο των ανοιγμάτων. Χωρίς τα ανοίγματα είναι μεγαλύτερο: αν ούτε
+        # έτσι υπάρχει επικάλυψη, δεν υπάρχει καθόλου.
+        pa, pb = m.akopa((ga, gb)).values()
+        olo = metrise(pa[0][pa[1]], pb[0][pb[1]], kouti, o.vima_m, o.max_kelia)
+        if olo.akyro <= o.akyro and not _einai_epikalypsi(olo, o):
+            return None
+    diplo, epafi = False, Epafi()
+    if anoixta or k.akyro > o.akyro:
+        sa, sb = m.st[ga], m.st[gb]
+        diplo = idio_plegma((sa.v, sa.t), (sb.v, sb.t), o.korifi_m)
+        epafi = metrise_anoixta(sa.v[sa.t], sb.v[sb.t], kouti, o.vathos_m + o.strogg_m, o.ektos, o.mesa)
+        if epafi.vathos:
+            k, epikalypsi = Koino(vathos=epafi.vathos, kentro=epafi.simeio, akyro=1.0), False
+        elif epafi.avevaio or diplo:
+            k, epikalypsi = Koino(kentro=epafi.avevaio, akyro=1.0), False
+        elif anoixta:
+            return None
+        else:  # οι ακτίνες που χάλασαν δεν κρύβουν τίποτα, οι υπόλοιπες ισχύουν
+            k = replace(k, akyro=0.0)
     if ga > gb:
         ga, gb = gb, ga
     if not epikalypsi and k.akyro <= o.akyro:
@@ -386,12 +416,14 @@ def krine(m: Montelo, ga: str, gb: str, k: Koino, kan: Kanones) -> dict[str, Any
     vathia = k.vathos > o.dilomeni_vathos_m + o.strogg_m
     if dilomeni and not vathia and k.akyro <= o.akyro:
         return e | {"kathestos": "themiti", "eidos": "ifc", "logos": sxesi}
-    if dilomeni and not vathia:  # το βάθος που μετρήθηκε δεν είναι όλο
+    if dilomeni and k.akyro > o.akyro:  # το βάθος που μετρήθηκε δεν είναι όλο
         return e | {"kathestos": "dilomeni_vathia", "eidos": "ifc", "logos": f"{sxesi}, το βάθος δεν μετρήθηκε όλο"}
-    if anoixta and not dilomeni:
-        return e | {"eidos": "anelegkto", "logos": f"δεν μετρήθηκε, ανοιχτό πλέγμα: {', '.join(anoixta)}"}
-    if k.akyro > o.akyro and not dilomeni:
-        return e | {"eidos": "anelegkto", "logos": f"δεν μετρήθηκε το {k.akyro:.1%} του κοινού κουτιού"}
+    if k.akyro > o.akyro:
+        # κανόνας του έργου δεν το δέχεται: το βάθος είναι «τόσο τουλάχιστον», όχι «τόσο»
+        poia = f"ανοιχτό πλέγμα: {', '.join(anoixta)}" if anoixta else "πλέγμα που δεν κλείνει παντού"
+        if epafi.vathos:
+            return e | {"logos": f"βάθος τουλάχιστον, ο όγκος δεν μετριέται, {poia}"}
+        return e | {"eidos": "anelegkto", "logos": f"δεν μετρήθηκε, {poia}"}
     vathyteroi = []
     for kn in kan.lista:
         if kn.b is None:
@@ -434,7 +466,7 @@ def krine_somata(m: Montelo, gids: Iterable[str], kan: Kanones) -> list[dict[str
     gids = sorted(gids)
     r = [_somatos(m, g, "xoris_plegma") for g in gids if g not in m.st]
     for g, soma in m.akopa(x for x in gids if x in m.st).items():
-        mikos = anoixto_mikos(soma, o.korifi_m)[0]
+        mikos = m.anoixto_mikos(g, soma, o)
         if mikos > o.anoixto_m:
             r.append(_somatos(m, g, "anoixto", mikos, f"ανοιχτές ακμές {mikos:.3f} m"))
         elif prosimos_ogkos(soma) <= 0:
@@ -747,6 +779,8 @@ def _neo_lathos(e: dict[str, Any], prin: dict[str, Any] | None, o: Oria) -> str 
     """Γιατί το λάθος μετρά ως νέο, ή `None` αν υπήρχε ήδη ίδιο στη βάση."""
     if prin is None or prin["kathestos"] != "lathos":
         return "νέο"
+    if e["eidos"] == "anelegkto":  # στο πρόχειρο κρίνονται μόνο όσα άλλαξαν: το παλιό «δεν ξέρουμε» δεν τα καλύπτει
+        return "άλλαξε και δεν μετρήθηκε"
     if prin["eidos"] != e["eidos"]:
         return "άλλαξε είδος"
     if e["vathos_m"] > prin["vathos_m"] + o.vathos_m or e["ogkos_m3"] > prin["ogkos_m3"] * 1.01 + o.ogkos_m3:

@@ -8,6 +8,8 @@ from typing import Any
 
 import ifcopenshell.util.element as uel
 
+MORFES = ("onoma", "makry_onoma", "layer", "yliko")
+
 
 @dataclass(frozen=True)
 class Epilogi:
@@ -16,6 +18,7 @@ class Epilogi:
     klasi: tuple[str, ...] = ()
     global_id: tuple[str, ...] = ()
     onoma: re.Pattern[str] | None = None
+    makry_onoma: re.Pattern[str] | None = None  # το LongName, που έχουν οι χώροι
     layer: re.Pattern[str] | None = None
     yliko: re.Pattern[str] | None = None
     ola: bool = False
@@ -26,6 +29,9 @@ class Epilogi:
             (not self.klasi or any(e.is_a(k) for k in self.klasi))
             and (not self.global_id or str(e.GlobalId) in self.global_id)
             and (self.onoma is None or self.onoma.search(str(e.Name or "")) is not None)
+            and (
+                self.makry_onoma is None or self.makry_onoma.search(str(getattr(e, "LongName", None) or "")) is not None
+            )
             and (self.layer is None or any(self.layer.search(x) for x in layers))
             and (self.yliko is None or any(self.yliko.search(x) for x in ylika(e)))
             and all(
@@ -46,14 +52,15 @@ def _lista(x: Any) -> tuple[str, ...]:
 def diavase_epilogi(x: Any) -> Epilogi:
     if x == "ola":
         return Epilogi(ola=True)
-    kleidia = {"klasi", "global_id", "onoma", "layer", "yliko", "idiotites"}
+    kleidia = {"klasi", "global_id", "idiotites", *MORFES}
     if not isinstance(x, dict) or not x or set(x) - kleidia or not all(x.values()):
         raise ValueError(f"κάθε επιλογή θέλει «ola» ή κάποιο από τα {', '.join(sorted(kleidia))}")
-    onoma, layer, yliko = (re.compile(x[k]) if k in x else None for k in ("onoma", "layer", "yliko"))
+    onoma, makry, layer, yliko = (re.compile(x[k]) if k in x else None for k in MORFES)
     idiotites = {}
     for k, v in dict(x.get("idiotites", {})).items():
         pset, _, idiotita = str(k).partition(".")
         if not pset or not idiotita or not isinstance(v, str) or not v:
             raise ValueError("idiotites = {«Pset.Ιδιότητα»: μοτίβο}")
         idiotites[pset, idiotita] = re.compile(v)
-    return Epilogi(_lista(x.get("klasi", ())), _lista(x.get("global_id", ())), onoma, layer, yliko, idiotites=idiotites)
+    klasi, gids = _lista(x.get("klasi", ())), _lista(x.get("global_id", ()))
+    return Epilogi(klasi, gids, onoma, makry, layer, yliko, idiotites=idiotites)

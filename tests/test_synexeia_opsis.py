@@ -307,6 +307,58 @@ def test_opseis_xoris_katholou_monosi(tmp_path: Path) -> None:
     assert "αναμένεται, επόμενη έκδοση: D-1 βόρεια (x)" in md and "### ισόγειο: τα πρώτα 4 από 4" in md
 
 
+TOIXOI: dict[str, Any] = {
+    "poia": {"klasi": "IfcWall", "onoma": "^TOYVLO"},
+    "thermainomenoi": {"onoma": "^(SPITI|DOMATIO)"},
+    "mi_thermainomenoi": [{"poia": {"makry_onoma": "^Αποθήκη"}, "logos": "αποθήκη", "pigi": "φανταστική απόφαση"}],
+    "pigi": "φανταστικός κανόνας",
+}
+
+
+def _me_toyvla(p: Path) -> Path:
+    """Έξι τοίχοι 2 × 3 μ. πάχους 20 εκ. στη σειρά, με άλλο χώρο πίσω από τον καθένα. Έξω είναι το −y."""
+    toixoi: list[tuple[str, str, Kouti]] = [
+        ("IfcWall", f"TOYVLO_{n}", (x, 0, 0, x + 2, 0.2, 3)) for n, x in enumerate((10, 20, 30, 40, 50, 60), 1)
+    ]
+    ifc = _montelo(p, [*toixoi, ("IfcCovering", "MONOSI_6", (60, -0.1, 0, 62, 0, 3))])
+    # το διαμέρισμα περιέχει τον τοίχο, το δωμάτιο και η αποθήκη είναι μέσα του
+    _xoros(ifc, "SPITI", "INTERNAL", (10, 0, 0, 22, 4, 3))
+    _xoros(ifc, "DOMATIO", "INTERNAL", (10, 0.2, 0, 12, 4, 3))
+    _xoros(ifc, "K-1", "INTERNAL", (20, 0.23, 0, 22, 4, 3))
+    _xoros(ifc, "ALLO", "INTERNAL", (30, 0.2, 0, 32, 4, 3))
+    _xoros(ifc, "EKSOSTIS", "EXTERNAL", (50, 0.2, 0, 52, 2, 3))
+    _xoros(ifc, "SPITI_2", "INTERNAL", (60, 0, 0, 62, 4, 3))
+    f = ifcopenshell.open(str(ifc))
+    next(e for e in f.by_type("IfcSpace") if e.Name == "K-1").LongName = "Αποθήκη 1"
+    f.write(str(ifc))
+    return ifc
+
+
+def test_toixoi_plirosis_kata_ton_xoro_piso(tmp_path: Path) -> None:
+    ifc = _me_toyvla(tmp_path / "a.ifc")
+    xoris, r = _trexe(tmp_path, ifc, gymnes={}), _trexe(tmp_path, ifc, gymnes={"toixoi": TOIXOI})
+    t = r.dedomena["synexeia_opsis"]["gymnes"]["toixoi"]
+
+    def mprosta(k: str) -> list[tuple[str, float]]:
+        return [(e["stoixeio"]["onoma"], e["m2"]) for e in t["piso"][k]["opseis"] if e["moires"] == 270]
+
+    m2 = pytest.approx(6, rel=0.01)
+    assert mprosta("θερμαινόμενος") == [("TOYVLO_1", m2)]
+    assert mprosta("αποθήκη") == [("TOYVLO_2", m2)]
+    assert sorted(mprosta("άγνωστο")) == [("TOYVLO_3", m2), ("TOYVLO_4", m2)]
+    assert mprosta("έξω και από τις δύο πλευρές") == [("TOYVLO_5", m2)]
+    assert (t["stoixeia"], t["xoroi_xoris_apantisi"]) == (6, ["ALLO"])
+    # ο φέρων, τα λάθη και το αν περνά δεν αλλάζουν
+    a, b = (dict(x.dedomena["synexeia_opsis"]["gymnes"]) for x in (xoris, r))
+    assert a.pop("toixoi") is None and b.pop("toixoi") and a == b
+    assert _asynexeies(r) == _asynexeies(xoris) and r.perna == xoris.perna
+    grapse_pyli(xoris, tmp_path / "x")
+    assert "λείπει το `synexeia_opsis.gymnes.toixoi`" in (tmp_path / "x" / ARXEIO_PYLIS_MD).read_text(encoding="utf-8")
+    grapse_pyli(r, tmp_path / "g")
+    md = (tmp_path / "g" / ARXEIO_PYLIS_MD).read_text(encoding="utf-8")
+    assert "### πίσω: αποθήκη: τα πρώτα" in md and "δεν λέει αν θερμαίνονται: ALLO." in md
+
+
 def test_gymnes_mono_stin_episimi(tmp_path: Path) -> None:
     ifc = _montelo(tmp_path / "a.ifc")
     r = pyli(ifc, "procheiri", kanones=_kan(tmp_path / "k.json", gymnes={}), vasi=ifc, nimata=1)
@@ -395,6 +447,15 @@ def test_rythmisi_den_xanetai_siopila(tmp_path: Path) -> None:
         {"idiotita_logou": "A.B", "logos_synexeias": "άλλος"},
         {"gymnes": {"agnosto": 1}},
         {"gymnes": {"ypogeies": ["Α"]}},
+        {"gymnes": {"toixoi": {"poia": {"onoma": "X"}, "pigi": "x"}}},
+        {"gymnes": {"toixoi": TOIXOI | {"pigi": " "}}},
+        {"gymnes": {"toixoi": TOIXOI | {"thermainomenoi": "ola"}}},
+        {"gymnes": {"toixoi": TOIXOI | {"mi_thermainomenoi": [{"poia": {"onoma": "X"}, "logos": "x"}]}}},
+        {
+            "gymnes": {
+                "toixoi": TOIXOI | {"mi_thermainomenoi": [{"poia": {"onoma": "X"}, "logos": "άγνωστο", "pigi": "x"}]}
+            }
+        },
         {"gymnes": {"anamenontai": [{"onoma": "a"}]}},
         {
             "gymnes": {

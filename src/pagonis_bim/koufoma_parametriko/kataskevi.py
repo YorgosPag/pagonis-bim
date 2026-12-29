@@ -448,7 +448,7 @@ class Tyligma:
     megisti: float  # όση χωρά στο κουτί γύρω από τον άξονα, με τον αέρα του καταλόγου σε κάθε πλευρά
     choros: float  # το ίδιο χωρίς αέρα
     grammi: float | None = None  # η γραμμή του πίνακα κατασκευαστή· None = από τον τύπο
-    alles: tuple[tuple[str, str], ...] = ()  # (πηγή, τι λέει) για κάθε άλλη πηγή
+    alles: tuple[tuple[str, float | None, float, str], ...] = ()  # άλλη πηγή: όνομα, διάμετρος, επιπλέον χώρος, κρίση
 
     @property
     def chora(self) -> bool:
@@ -461,15 +461,19 @@ class Tyligma:
             return EKTOS_PINAKA
         if self.diametros > self.choros:
             return DEN_CHORA
-        return CHORA if self.chora and all(k != DEN_CHORA for _, k in self.alles) else ORIAKA
+        return CHORA if self.chora and all(k == CHORA for *_, k in self.alles) else ORIAKA
 
 
-def _alli_pigi(ypsos: float, q: dict[str, Any], choros: float) -> str:
-    """Πίνακας με λίγες γραμμές: η διάμετρος είναι ανάμεσα στην προηγούμενη και στην επόμενη."""
-    d = [(float(h), float(x) + float(q["choros_epipleon"])) for h, x in q["diametroi"]]
-    if any(h <= ypsos and x > choros for h, x in d):
-        return DEN_CHORA
-    return CHORA if any(h >= ypsos and x <= choros for h, x in d) else "χωρίς στοιχείο για αυτό το ύψος"
+def _grammi(ypsos: float, pinakas: Any) -> tuple[float | None, float | None]:
+    """Η πρώτη γραμμή του πίνακα που καλύπτει το ύψος: (ύψος, διάμετρος)."""
+    return min(((float(h), float(d)) for h, d in pinakas if h >= ypsos), default=(None, None))
+
+
+def _alli_pigi(ypsos: float, q: dict[str, Any], choros: float) -> tuple[str, float | None, float, str]:
+    _, d = _grammi(ypsos, q["diametroi"])
+    epipleon = float(q["choros_epipleon"])
+    krisi = EKTOS_PINAKA if d is None else (CHORA if d + epipleon <= choros else DEN_CHORA)
+    return str(q["pigi"]), d, epipleon, krisi
 
 
 def tyligma(ypsos: float, r: dict[str, Any]) -> Tyligma:
@@ -484,8 +488,8 @@ def tyligma(ypsos: float, r: dict[str, Any]) -> Tyligma:
     if pin is None:
         return Tyligma(ypsos, math.sqrt(axonas**2 + 4 * ypsos * t / math.pi), megisti, choros)
     olo = ypsos + float(pin["ypsos_sto_kouti"])
-    h, d = min(((float(h), float(d)) for h, d in pin["diametroi"] if h >= olo), default=(None, None))
-    alles = tuple((str(q["pigi"]), _alli_pigi(olo, q, choros)) for q in pin.get("alles_piges", ()))
+    h, d = _grammi(olo, pin["diametroi"])
+    alles = tuple(_alli_pigi(olo, q, choros) for q in pin.get("alles_piges", ()))
     return Tyligma(olo, d, megisti, choros, h, alles)
 
 

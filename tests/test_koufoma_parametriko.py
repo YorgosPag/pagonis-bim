@@ -374,7 +374,7 @@ FYLLARAKI = {
     "platos_megisto": 1500,
     "emvado_megisto_m2": 3.0,
     "alles_piges": [
-        {"pigi": "δεύτερη", "diametroi": [[1400, 130], [1900, 150]], "choros_epipleon": 20},
+        {"pigi": "δεύτερη", "diametroi": [[1400, 130], [1900, 135], [2000, 150]], "choros_epipleon": 20},
     ],
 }
 
@@ -391,15 +391,15 @@ def fyllaraki(tmp_path: Path) -> str:
     [
         (900, 100, kt.CHORA, kt.CHORA),  # ακριβώς στη γραμμή 1000
         (901, 130, kt.CHORA, kt.CHORA),
-        (1600, 145, kt.CHORA, "χωρίς στοιχείο για αυτό το ύψος"),
+        (1700, 145, kt.CHORA, kt.CHORA),
         (1850, 145, kt.ORIAKA, kt.DEN_CHORA),
-        (2150, 155, kt.ORIAKA, kt.DEN_CHORA),  # μπαίνει, αλλά με λιγότερο αέρα
-        (2201, None, kt.EKTOS_PINAKA, kt.DEN_CHORA),
+        (2150, 155, kt.ORIAKA, kt.EKTOS_PINAKA),  # μπαίνει, αλλά με λιγότερο αέρα
+        (2201, None, kt.EKTOS_PINAKA, kt.EKTOS_PINAKA),
     ],
 )
 def test_diametros_apo_ton_pinaka(fyllaraki: str, ypsos: float, diametros: float, krisi: str, alli: str) -> None:
     t = kt.tyligma(ypsos, kt.katalogos_rolou(ROLO, fyllaraki))
-    assert (t.ypsos, t.diametros, t.krisi, dict(t.alles)["δεύτερη"]) == (ypsos + 100, diametros, krisi, alli)
+    assert (t.ypsos, t.diametros, t.krisi, t.alles[0][3]) == (ypsos + 100, diametros, krisi, alli)
 
 
 def test_fyllaraki_oria_kai_axonas(tmp_path: Path, fyllaraki: str) -> None:
@@ -439,7 +439,7 @@ def test_nea_fyllarakia_sto_montelo(
         return [e for e in es if (e.Name or "").startswith("Φυλλαράκι")]
 
     palia, nea = fylla(b, ena), fylla(c, ena)
-    assert x["fyllarakia"] == len(nea) == len(palia) + ap.anafora["synopsi"]["nea_fyllarakia"] > len(palia)
+    assert x["fyllarakia"] == len(nea) == len(palia) + sum(ap.anafora["synopsi"]["nea_stoicheia"].values()) > len(palia)
     assert {e.GlobalId: e.Name for e in palia}.items() <= {e.GlobalId: e.Name for e in nea}.items()
     assert len({e.Name for e in nea}) == len(nea)
     assert len({uel.get_aggregate(e).GlobalId for e in nea}) == 1
@@ -458,6 +458,27 @@ def test_nea_fyllarakia_sto_montelo(
     assert {e.GlobalId for e in nea} == {
         e.GlobalId for e in fylla(ifcopenshell.open(str(efarmose(d / "b.ifc", tmp_path / "g.ifc", r).arxeio)), ena)
     }
+
+
+def test_enas_odigos_ginetai_dyo(zeygos: tuple[Any, Any, dict[str, Any], Path], tmp_path: Path) -> None:
+    f = ifcopenshell.open(str(zeygos[3] / "a.ifc"))
+    w = next(x for x in f.by_type("IfcWindow") if x.Name == "ΚΟΥΦΩΜΑ_1")
+    od = sorted((e for e in uel.get_decomposition(w) if "ΟΔΗΓΟΣ" in e.Name), key=lambda e: str(e.Name))
+    for e, n in zip(od, ("ΟΔΗΓΟΣ_1", "ΟΔΗΓΟΣ_2"), strict=True):
+        e.Name = n
+    prin = {i: v for i, (v, _) in plegmata(f, od, nimata=1).items()}
+    thesi, menei = prin[od[0].id()].mean(0), od[1].GlobalId
+    ifcopenshell.api.root.remove_product(f, product=od[0])
+    f.write(str(tmp_path / "e.ifc"))
+    r = Rythmiseis(tzami_pachos=36, fyllaraki=None, mono=(w.GlobalId,))
+    ap = efarmose(tmp_path / "e.ifc", tmp_path / "f.ifc", r)
+    assert len(ap.anafora["synopsi"]["nea_stoicheia"]) == 1
+    c = ifcopenshell.open(str(ap.arxeio))
+    nea = {e.Name: e for e in uel.get_decomposition(c.by_guid(w.GlobalId)) if "ΟΔΗΓΟΣ" in e.Name}
+    assert sorted(nea) == ["ΟΔΗΓΟΣ_1", "ΟΔΗΓΟΣ_2"]
+    assert nea["ΟΔΗΓΟΣ_2"].GlobalId == menei
+    v = next(iter(plegmata(c, [nea["ΟΔΗΓΟΣ_1"]], nimata=1).values()))[0]
+    assert np.abs(v.mean(0) - thesi).max() < 0.002
 
 
 def test_proeidopoiisi_otan_to_rolo_den_chora(zeygos: tuple[Any, Any, dict[str, Any], Path]) -> None:

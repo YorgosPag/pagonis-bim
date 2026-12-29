@@ -281,6 +281,80 @@ def test_arthrosi_mpainei_sto_glb(palio: Path, tmp_path: Path) -> None:
     assert "plaisio" in ft
 
 
+def _montelo_rolou(p: Path) -> Montelo:
+    """Δύο ρολά: κουτί, οδηγός και κουρτίνα χωρίς σχήμα με δύο φυλλαράκια το καθένα."""
+    m = Montelo()
+
+    def komvos(onoma: str, typos: str, meri: list[Any]) -> Any:
+        e = ifcopenshell.api.root.create_entity(m.f, ifc_class="IfcShadingDevice", name=onoma)
+        e.PredefinedType, e.ObjectType = "USERDEFINED", typos
+        ifcopenshell.api.spatial.assign_container(m.f, products=[e], relating_structure=m.orofos)
+        ifcopenshell.api.geometry.edit_object_placement(m.f, product=e, matrix=np.eye(4), is_si=False)
+        ifcopenshell.api.aggregate.assign_object(m.f, products=meri, relating_object=e)
+        return e
+
+    for r in "AB":
+        x = 0 if r == "A" else 5000
+        meros = lambda n, z, d, x=x, r=r: m.kyvos(f"{n}_{r}", (x, 0, z), d, klasi="IfcShadingDevice")  # noqa: E731
+        fylla = [meros(f"FYLLO{i}", 100 * i, (1000, 20, 90)) for i in range(2)]
+        koyrtina = komvos(f"KOURTINA_{r}", "ΚΟΥΡΤΙΝΑ", fylla)
+        meri = [meros("KASA", 2000, (1000, 200, 200)), meros("ODIGOS", 0, (20, 60, 2000)), koyrtina]
+        komvos(f"ROLO_{r}", "ΡΟΛΟ", meri)
+    m.grapse(p)
+    return m
+
+
+def _arthrosi_rolou(m: Montelo, onoma: str, thesi: float) -> None:
+    times = {"JointType": "ROLL", "LowerLimit": 0.0, "UpperLimit": 1.2, "DefaultValue": thesi}
+    m.idiotita(m[onoma], "PAGONIS_Arthrosi", times)
+
+
+def test_allagi_arthrosis_stin_kourtina_ftanei_sta_fyllarakia(tmp_path: Path) -> None:
+    """Η κουρτίνα δεν έχει σχήμα: η νέα της θέση φαίνεται μόνο αν βγουν ξανά τα φυλλαράκια που την κληρονομούν."""
+    m = _montelo_rolou(tmp_path / "p.ifc")
+    _arthrosi_rolou(m, "KOURTINA_A", 0.4)
+    k, ex = _vgale(tmp_path / "p.ifc", m.grapse(tmp_path / "n.ifc"))
+    fts = _features(ex)
+    assert {n: ft["arth"][0]["DefaultValue"] for n, ft in fts.items() if "arth" in ft} == {
+        "FYLLO0_A": 0.4,
+        "FYLLO1_A": 0.4,
+    }
+    # όλο το ρολό μαζί, ώστε η σελίδα να το κινεί ως ένα· το άλλο ρολό δεν αγγίζεται
+    assert set(fts) == {"FYLLO0_A", "FYLLO1_A", "KASA_A", "ODIGOS_A"}
+    assert {ft["gid"] for ft in fts.values()} <= set(k["kryvontai"])
+    assert {s["onoma"]: (s["eidi"], s["sto_glb"]) for s in k["stoixeia"].values()} == {
+        "KOURTINA_A": (["idiotites"], False),
+        "FYLLO0_A": (["idiotites"], True),
+        "FYLLO1_A": (["idiotites"], True),
+    }
+
+    # και η αλλαγή μόνο της τιμής, σε ρολό που είχε ήδη άρθρωση
+    _arthrosi_rolou(m, "KOURTINA_A", 0.7)
+    _, ex = _vgale(tmp_path / "n.ifc", m.grapse(tmp_path / "n2.ifc"))
+    assert _features(ex)["FYLLO1_A"]["arth"][0]["DefaultValue"] == 0.7
+
+
+def test_allagi_enos_fyllarakiou_vgazei_olo_to_rolo(tmp_path: Path) -> None:
+    m = _montelo_rolou(tmp_path / "p.ifc")
+    ifcopenshell.api.root.remove_product(m.f, product=m["FYLLO0_B"])
+    k, ex = _vgale(tmp_path / "p.ifc", m.grapse(tmp_path / "n.ifc"))
+    assert set(_features(ex)) == {"FYLLO1_B", "KASA_B", "ODIGOS_B"}
+    assert [(s["onoma"], s["kat"]) for s in k["stoixeia"].values()] == [("FYLLO0_B", "efyge")]
+
+
+def test_allagi_koufomatos_ftanei_sto_fyllo(tmp_path: Path) -> None:
+    """Η φορά του ανοιγόμενου φύλλου διαβάζεται από το κούφωμα: αλλάζει ο τρόπος λειτουργίας, βγαίνει και το φύλλο."""
+    m = Montelo()
+    thyra = m.kyvos("ΘΥΡΑ", klasi="IfcDoor")
+    thyra.OperationType = "SLIDING_TO_LEFT"
+    fyllo = m.kyvos("ΑΝΟΙΓΟΜΕΝΟ_ΦΥΛΛΟ", klasi="IfcMember")
+    ifcopenshell.api.aggregate.assign_object(m.f, products=[fyllo], relating_object=thyra)
+    p = m.grapse(tmp_path / "p.ifc")
+    thyra.OperationType = "SINGLE_SWING_LEFT"
+    _, ex = _vgale(p, m.grapse(tmp_path / "n.ifc"))
+    assert _features(ex)["ΑΝΟΙΓΟΜΕΝΟ_ΦΥΛΛΟ"]["fora"] == [0.0, 0.0, -1.0]
+
+
 def test_orio_efygan_kai_kommeno_arxeio(palio: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     m = Montelo.apo(palio)
     ifcopenshell.api.root.remove_product(m.f, product=m["FEVGEI"])

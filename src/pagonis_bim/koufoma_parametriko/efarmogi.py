@@ -48,12 +48,11 @@ KLASI_TYPOU = {
 @dataclass
 class Rythmiseis:
     seira: str = "aluplast_ideal_4000"
-    seira_syromenou: str = "aluplast_multi_sliding_80"
+    seira_syromenou: str | None = None  # None = στα συρόμενα αλλάζει μόνο το ρολό: κάσα, φύλλα, υαλοπίνακες μένουν
     rolo: str = "rolo_183x213"
     onomata: str = "onomata"
     tzami_pachos: float | None = None
     vathos_koutiou: float | None = None  # None = του καταλόγου ρολού
-    syromena_mono_rolo: bool = False  # στα συρόμενα αλλάζει μόνο το ρολό: κάσα, φύλλα και υαλοπίνακες μένουν
     kourtina_sti_schismi: bool = False  # κουρτίνα και οδηγοί πάνε στη σχισμή του κουτιού· αλλιώς μένουν στη θέση τους
     kouti_mesa: tuple[tuple[str, float], ...] = ()  # (GlobalId, χιλ.): το κουτί αυτού του κουφώματος πιο μέσα
     mono: tuple[str, ...] = ()  # GlobalId κουφωμάτων· κενό = όλα
@@ -227,7 +226,7 @@ def metrise(
         fora=fora,
         statero=n == 1 and (kt.XEROULI, 0) not in res and (kt.MENTESES_KATO, 0) not in res,
         seira=r.seira_syromenou if syromeno else r.seira,
-        tzami_pachos=None if syromeno else r.tzami_pachos,
+        tzami_pachos=None if syromeno and r.seira_syromenou is None else r.tzami_pachos,
         rolo=r.rolo if rolo else None,
         xerouli_ypsos=xerouli,
         vathos_koutiou=r.vathos_koutiou,
@@ -633,6 +632,10 @@ def efarmose(eisodos: Path, exodos: Path, r: Rythmiseis | None = None, *, antika
         raise ValueError("η έξοδος είναι το ίδιο αρχείο με την είσοδο")
     if exodos.exists() and not antikatastasi:
         raise ValueError(f"υπάρχει ήδη: {exodos.name} (--force για αντικατάσταση)")
+    if r.tzami_pachos is not None:
+        for seira in (r.seira, r.seira_syromenou):
+            if seira is not None:
+                kt.elegxos_tzamiou(kt.fortose_katalogo(seira), r.tzami_pachos)
     f = ifcopenshell.open(str(eisodos))
     onom = _onomata(r.onomata)
     kanones = [(e, re.compile(p)) for e, p in onom["mere"]]
@@ -688,7 +691,7 @@ def efarmose(eisodos: Path, exodos: Path, r: Rythmiseis | None = None, *, antika
             paraleipseis.append({"GlobalId": m.koufoma.GlobalId, "Name": m.koufoma.Name, "logos": logos})
             continue
         w = m.koufoma
-        kat = kt.fortose_katalogo(m.p.seira)
+        kat = kt.fortose_katalogo(m.p.seira) if m.p.seira else None  # None: αλλάζει μόνο το ρολό
         kat_r = kt.fortose_katalogo(m.p.rolo) if m.p.rolo else {}
         if m.p.rolo:
             if rolo is None or rolo == w:
@@ -698,9 +701,8 @@ def efarmose(eisodos: Path, exodos: Path, r: Rythmiseis | None = None, *, antika
             _typos_rolou(g, rolo, m, k, kat_r, egine)
             _arthrosi_rolou(g, m, kat_r)
         ergasies: list[tuple[Any, str, tuple[Stereo, ...], float]] = []
-        mono_rolo = r.syromena_mono_rolo and kat["tropos"] == "syromeno"
         for (eidos, i), es in m.mere.items():
-            if mono_rolo and eidos not in MERE_ROLOU:
+            if kat is None and eidos not in MERE_ROLOU:
                 continue
             st = k.mere[(kt.ODIGOS, 0)] + k.mere[(kt.ODIGOS, 1)] if i < 0 else k.mere[(eidos, i)]
             if eidos == kt.YALOPINAKAS and (kt.PICHAKI, i) not in m.mere and (kt.PICHAKI, i) in k.mere:
@@ -763,7 +765,7 @@ def efarmose(eisodos: Path, exodos: Path, r: Rythmiseis | None = None, *, antika
         ]
         w.OverallWidth, w.OverallHeight = (round(x * g.mon, 7) for x in nea)
         ypar = uel.get_type(w)
-        if mono_rolo:
+        if kat is None:
             onoma_typou = ypar.Name if ypar else None
         elif ypar is None:
             t, occ = _typos_koufomatos(g, m, k, kat)
@@ -778,25 +780,31 @@ def efarmose(eisodos: Path, exodos: Path, r: Rythmiseis | None = None, *, antika
                 RelatedObjects=(w,),
                 RelatingPropertyDefinition=pset,
             )
+        tyl = kt.tyligma(m.p.ypsos, kat_r) if m.p.rolo else None
+        if tyl and not tyl.chora:
+            m.proeidopoiiseis.append(
+                f"το ρολό δεν χωρά στο κουτί με {kat_r['aeras_rolou']:g} χιλ. αέρα:"
+                f" Ø{tyl.diametros:.1f}, χωρά ως Ø{tyl.megisti:.0f}"
+            )
         grammes.append(
             {
                 "GlobalId": w.GlobalId,
                 "Name": w.Name,
                 "oikogeneia": m.oikogeneia,
                 "typos": onoma_typou,
-                "mono_rolo": mono_rolo,
+                "mono_rolo": kat is None,
                 "parametroi": asdict(m.p),
                 "y_kourtinas": m.y_kourtinas,
                 "y_kourtinas_prin": m.y_kourtinas_prin,
                 "overall_prin": [round(x, 1) for x in prin],
                 "overall": [round(x, 1) for x in nea],
-                "tzami_m2": round(k.emvado_tzamiou_mm2 / 1e6, 4),
+                "tzami_m2": round(k.emvado_tzamiou_mm2 / 1e6, 4) if kat else None,
                 "trigona_prin": m.trigona_prin,
                 "trigona": trig,
                 "kommatia": len(ergasies),
                 "plaisio": np.round(m.M, 4).tolist(),
-                "rolo_anoichto_mm": round(kt.tyligma(m.p.ypsos, kat_r).diametros, 1) if m.p.rolo else None,
-                "rolo_chora": kt.tyligma(m.p.ypsos, kat_r).chora if m.p.rolo else None,
+                "rolo_anoichto_mm": round(tyl.diametros, 1) if tyl else None,
+                "rolo_chora": tyl.chora if tyl else None,
                 "proeidopoiiseis": m.proeidopoiiseis,
             }
         )

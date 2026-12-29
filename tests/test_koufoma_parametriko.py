@@ -176,7 +176,8 @@ def test_idia_oria_kai_kleista_koina_schimata(zeygos: tuple[Any, Any, dict[str, 
     assert prin.keys() == meta.keys()
     for g, x in prin.items():
         assert np.abs(x - meta[g]).max() < 0.0006, a.by_guid(g).Name
-    for g in prin:
+    syromeno = next(w for w in a.by_type("IfcDoor") if w.Name == "ΚΟΥΦΩΜΑ_4")
+    for g in prin.keys() - {e.GlobalId for e in uel.get_decomposition(syromeno)}:
         rep = b.by_guid(g).Representation.Representations[0]
         assert rep.RepresentationType == "MappedRepresentation"
         assert all(i.Closed for i in rep.Items[0].MappingSource.MappedRepresentation.Items)
@@ -209,19 +210,40 @@ def test_kourtina_sti_schismi_kai_kouti_mesa(zeygos: tuple[Any, Any, dict[str, A
     assert x["y_kourtinas"] - x["y_kourtinas_prin"] == pytest.approx(12, abs=0.2)
 
 
-def test_syromena_mono_rolo(zeygos: tuple[Any, Any, dict[str, Any], Path]) -> None:
+def test_syromena_choris_seira_mono_rolo(zeygos: tuple[Any, Any, dict[str, Any], Path]) -> None:
     a, _, _, d = zeygos
     w = next(x for x in a.by_type("IfcDoor") if x.Name == "ΚΟΥΦΩΜΑ_4")
-    b = ifcopenshell.open(
-        str(efarmose(d / "a.ifc", d / "s.ifc", Rythmiseis(syromena_mono_rolo=True, mono=(w.GlobalId,))).arxeio)
-    )
-    tropoi = {
-        re.split(r"_\d", e.Name)[0]: e.Representation.Representations[0].RepresentationType
-        for e in uel.get_decomposition(b.by_guid(w.GlobalId))
-        if e.Representation
-    }
+
+    def tropoi_me(r: Rythmiseis, onoma: str) -> dict[str, str]:
+        b = ifcopenshell.open(str(efarmose(d / "a.ifc", d / onoma, r).arxeio))
+        return {
+            re.split(r"_\d", e.Name)[0]: e.Representation.Representations[0].RepresentationType
+            for e in uel.get_decomposition(b.by_guid(w.GlobalId))
+            if e.Representation
+        }
+
+    tropoi = tropoi_me(Rythmiseis(tzami_pachos=36, mono=(w.GlobalId,)), "s1.ifc")
     assert tropoi["ΤΕΛΑΡΟ"] == tropoi["ΑΝΟΙΓΟΜΕΝΟ_ΦΥΛΛΟ"] == tropoi["ΣΥΣΤΗΜΑ_ΤΖΑΜΙΩΝ"] == "Tessellation"
     assert tropoi["ΚΟΥΤΙ_ΡΟΛΟΥ"] == "MappedRepresentation"
+    rita = tropoi_me(Rythmiseis(seira_syromenou="aluplast_multi_sliding_80", mono=(w.GlobalId,)), "s2.ifc")
+    assert set(rita.values()) == {"MappedRepresentation"}
+
+
+def test_pachos_pou_den_pairnei_i_seira_einai_sfalma(
+    zeygos: tuple[Any, Any, dict[str, Any], Path], capsys: pytest.CaptureFixture[str]
+) -> None:
+    d = zeygos[3]
+    args = ["koufoma-parametriko", str(d / "a.ifc"), str(d / "x.ifc")]
+    assert main([*args, "--tzami-pachos", "36", "--seira-syromenou", "aluplast_multi_sliding_80"]) == 2
+    assert "άλλο πάχος δεν έχει πηγή" in capsys.readouterr().err
+    assert main([*args, "--tzami-pachos", "30"]) == 2
+    assert not (d / "x.ifc").exists()
+
+
+def test_proeidopoiisi_otan_to_rolo_den_chora(zeygos: tuple[Any, Any, dict[str, Any], Path]) -> None:
+    koufomata = {x["Name"]: x for x in zeygos[2]["koufomata"]}
+    assert any("δεν χωρά στο κουτί με 5 χιλ. αέρα" in x for x in koufomata["ΚΟΥΦΩΜΑ_4"]["proeidopoiiseis"])
+    assert koufomata["ΚΟΥΦΩΜΑ_1"]["proeidopoiiseis"] == []
 
 
 PLIRES = {

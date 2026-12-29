@@ -1,7 +1,7 @@
 # `koufoma-parametriko` (ADR-0035)
 
 ```powershell
-python -m pagonis_bim koufoma-parametriko <μοντέλο.ifc> <νέο.ifc> [--seira aluplast_ideal_4000] [--seira-syromenou aluplast_multi_sliding_80] [--rolo rolo_183x213] [--onomata onomata] [--tzami-pachos 36] [--vathos-koutiou 213] [--syromena-mono-rolo] [--kourtina-sti-schismi] [--kouti-mesa <GlobalId>=<χιλ.> …] [--mono <GlobalId> …] [--force]
+python -m pagonis_bim koufoma-parametriko <μοντέλο.ifc> <νέο.ifc> [--seira aluplast_ideal_4000] [--seira-syromenou <κατάλογος>] [--rolo rolo_183x213] [--onomata onomata] [--tzami-pachos 36] [--vathos-koutiou 213] [--kourtina-sti-schismi] [--kouti-mesa <GlobalId>=<χιλ.> …] [--mono <GlobalId> …] [--force]
 ```
 
 Ξαναχτίζει κάθε εξωτερικό κούφωμα από παραμέτρους και κατάλογο κατασκευαστή, με **κλειστά στερεά**. Γράφει **νέο** IFC·
@@ -28,8 +28,9 @@ python -m pagonis_bim koufoma-parametriko <μοντέλο.ifc> <νέο.ifc> [--s
 
 ## Επιλογές
 
-- `--tzami-pachos`: το πηχάκι βγαίνει από τον κατάλογο. Πάχος χωρίς πηχάκι στον κατάλογο σταματά την εντολή.
-- `--syromena-mono-rolo`: στα συρόμενα αλλάζει μόνο το ρολό. Χρειάζεται όσο η σειρά του συρόμενου δεν είναι αποφασισμένη.
+- `--tzami-pachos`: το πηχάκι βγαίνει από τον κατάλογο. Πάχος που δεν το παίρνει η σειρά, και των συρόμενων αν δόθηκε, σταματά την
+  εντολή πριν γραφτεί αρχείο.
+- `--seira-syromenou`: χωρίς αυτό στα συρόμενα αλλάζει **μόνο το ρολό**. Κάσα, φύλλα και υαλοπίνακες μένουν όπως είναι.
 - `--kourtina-sti-schismi`: κουρτίνα και οδηγοί πάνε εκεί που είναι η σχισμή του κουτιού.
 - `--kouti-mesa`: το κουτί συγκεκριμένων κουφωμάτων πιο μέσα, όπου η μόνωση αρχίζει πιο κοντά.
 
@@ -39,7 +40,7 @@ python -m pagonis_bim koufoma-parametriko <μοντέλο.ifc> <νέο.ifc> [--s
 `choris_pigi` και στο IFC (`NoSource`): σχήμα και θέση χερουλιού και μεντεσέ, τύπος οδηγού, φυλλαράκι του μοντέλου.
 
 Διάμετρος τυλιγμένου ρολού: `D = √(a² + 4·H·t/π)`, με `a` τον άξονα, `H` το ύψος που τυλίγεται και `t` το πάχος του
-φυλλαριού. Αν δεν χωρά στο κουτί, γράφεται στην αναφορά και στο IFC (`RollFitsBox`). Το κουτί δεν μεγαλώνει μόνο του.
+φυλλαριού. Αν δεν χωρά στο κουτί με τον αέρα του καταλόγου (`aeras_rolou`), γράφεται στην αναφορά και στο IFC (`RollFitsBox`). Το κουτί δεν μεγαλώνει μόνο του.
 
 ## Αναφορά
 

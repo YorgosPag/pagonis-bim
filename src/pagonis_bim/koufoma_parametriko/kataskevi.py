@@ -49,7 +49,7 @@ class Parametroi:
     fylla: int = 1
     fora: str = "aristera"  # μεντεσέδες του μονόφυλλου, όπως φαίνεται από έξω: aristera, dexia ή pano (ανάκλιση)
     statero: bool = False
-    seira: str = "aluplast_ideal_4000"
+    seira: str | None = "aluplast_ideal_4000"  # None = μόνο το ρολό, κάσα και φύλλα δεν χτίζονται
     tzami_pachos: float | None = None  # None = του καταλόγου
     rolo: str | None = None  # κατάλογος ρολού
     xerouli_ypsos: float | None = None  # άξονας του χερουλιού πάνω από την κάτω ακμή της κάσας· None = μισό ύψος
@@ -215,11 +215,19 @@ def _xerouli(x: float, y: float, z: float, *, orizontio: bool = False) -> tuple[
     )
 
 
+def elegxos_tzamiou(k: dict[str, Any], tzami: float) -> None:
+    """Σφάλμα αν η σειρά δεν παίρνει υαλοπίνακα με αυτό το πάχος."""
+    if "pichakia" in k:
+        pichaki_gia(k, tzami)
+    elif tzami != k["tzami_pachos"]:
+        raise ValueError(f"{k['seira']}: υαλοπίνακας {k['tzami_pachos']:g} χιλ., άλλο πάχος δεν έχει πηγή")
+
+
 def _syromeno(p: Parametroi, k: dict[str, Any]) -> tuple[dict[Kleidi, tuple[Stereo, ...]], list[Any], float]:
     if p.fylla != 2:
         raise ValueError(f"{k['seira']}: μόνο δίφυλλο")
-    if p.tzami_pachos is not None and p.tzami_pachos != k["tzami_pachos"]:
-        raise ValueError(f"{k['seira']}: υαλοπίνακας {k['tzami_pachos']:g} χιλ., άλλο πάχος δεν έχει πηγή")
+    if p.tzami_pachos is not None:
+        elegxos_tzamiou(k, p.tzami_pachos)
     W, H = p.platos, p.ypsos
     m: dict[Kleidi, tuple[Stereo, ...]] = {(KASA, 0): (dachtylidi(_zeygi(k["tmimata"]["kasa"]), 0, W, 0, H, PROFIL),)}
     fyllo = _zeygi(k["tmimata"]["fyllo"])
@@ -251,7 +259,7 @@ class Tyligma:
     """Το ρολό όλο ανοιχτό: διάμετρος από το ύψος της κουρτίνας και το πάχος του φυλλαριού."""
 
     diametros: float
-    megisti: float  # όση χωρά στο κουτί γύρω από τον άξονα
+    megisti: float  # όση χωρά στο κουτί γύρω από τον άξονα, με τον αέρα του καταλόγου σε κάθε πλευρά
 
     @property
     def chora(self) -> bool:
@@ -263,7 +271,7 @@ def tyligma(ypsos: float, r: dict[str, Any]) -> Tyligma:
     axonas, t = float(r["axonas_diametros"]), float(r["fyllaraki_pachos"])
     tx, meta = float(r["toixoma"]), float(r["axonas_apo_kourtina"]) + float(r["kourtina_apo_exo_koutiou"])
     megisti = min(float(r["ypsos"]) - 2 * tx, 2 * (float(r["vathos"]) - tx - meta), 2 * (meta - tx))
-    return Tyligma(math.sqrt(axonas**2 + 4 * ypsos * t / math.pi), megisti)
+    return Tyligma(math.sqrt(axonas**2 + 4 * ypsos * t / math.pi), megisti - 2 * float(r["aeras_rolou"]))
 
 
 def _rolo(
@@ -319,10 +327,15 @@ def _rolo(
 def kataskevase(p: Parametroi, y_kourtinas: float = -62.0) -> Koufoma:
     """``y_kourtinas``: άξονας της κουρτίνας από την έξω όψη της κάσας (αρνητικό = έξω)."""
     p.elegxos()
-    k = fortose_katalogo(p.seira)
-    m, fat, emvado = (_syromeno if k["tropos"] == "syromeno" else _anoigomeno)(p, k)
+    m: dict[Kleidi, tuple[Stereo, ...]] = {}
+    fat: list[Any] = []
+    emvado = 0.0
+    piges: list[str] = []
+    if p.seira is not None:
+        k = fortose_katalogo(p.seira)
+        m, fat, emvado = (_syromeno if k["tropos"] == "syromeno" else _anoigomeno)(p, k)
+        piges.append(str(k["pigi"]))
     fyl: list[tuple[str, float]] = []
-    piges = [str(k["pigi"])]
     ypsos_koutiou = 0.0
     if p.rolo is not None:
         r = fortose_katalogo(p.rolo)

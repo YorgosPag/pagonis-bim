@@ -20,14 +20,13 @@ def parser(sub: Any) -> argparse.ArgumentParser:
     p.add_argument("ifc", help="το μοντέλο (.ifc, μόνο ανάγνωση)")
     p.add_argument("exodos", help="το νέο IFC (+ αναφορά <όνομα>.koufoma_parametriko.json δίπλα)")
     p.add_argument("--seira", default="aluplast_ideal_4000", help="κατάλογος ανοιγόμενων (όνομα ή .json)")
-    p.add_argument("--seira-syromenou", default="aluplast_multi_sliding_80", help="κατάλογος συρόμενων (όνομα ή .json)")
+    p.add_argument(
+        "--seira-syromenou", help="κατάλογος συρόμενων (όνομα ή .json)· χωρίς αυτό στα συρόμενα αλλάζει μόνο το ρολό"
+    )
     p.add_argument("--rolo", default="rolo_183x213", help="κατάλογος ρολού (όνομα ή .json)")
     p.add_argument("--onomata", default="onomata", help="ονόματα κουφωμάτων και μερών στο μοντέλο (όνομα ή .json)")
-    p.add_argument("--tzami-pachos", type=float, help="πάχος υαλοπίνακα ανοιγόμενων, χιλ. (προεπιλογή: του καταλόγου)")
+    p.add_argument("--tzami-pachos", type=float, help="πάχος υαλοπίνακα, χιλ. (προεπιλογή: του καταλόγου)")
     p.add_argument("--vathos-koutiou", type=float, help="βάθος κουτιού ρολού, χιλ. (προεπιλογή: του καταλόγου)")
-    p.add_argument(
-        "--syromena-mono-rolo", action="store_true", help="στα συρόμενα αλλάζει μόνο το ρολό, κάσα και φύλλα μένουν"
-    )
     p.add_argument(
         "--kourtina-sti-schismi", action="store_true", help="κουρτίνα και οδηγοί πάνε στη σχισμή του κουτιού"
     )
@@ -48,7 +47,6 @@ def trexe(a: argparse.Namespace) -> int:
             onomata=a.onomata,
             tzami_pachos=a.tzami_pachos,
             vathos_koutiou=a.vathos_koutiou,
-            syromena_mono_rolo=a.syromena_mono_rolo,
             kourtina_sti_schismi=a.kourtina_sti_schismi,
             kouti_mesa=tuple((g, float(x)) for g, _, x in (q.rpartition("=") for q in a.kouti_mesa)),
             mono=tuple(a.mono),

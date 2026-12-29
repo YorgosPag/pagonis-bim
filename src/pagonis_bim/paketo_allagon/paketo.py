@@ -134,6 +134,11 @@ def _grigoro_sxima(f: Any) -> Callable[[Any, Any], Any]:
     return create_shape
 
 
+def _etoimo(mod: types.ModuleType) -> Callable[[Any], bool]:
+    """Υαλοπίνακας με χωριστά τζάμια: ο παραγωγός διαβάζει κάθε σώμα του με το δικό του υλικό."""
+    return lambda e: isinstance(mod.yalopinakas(e), dict)
+
+
 def _montelo3d(f: Any, arxeio: Path, gids: Collection[str], exodos: Path) -> dict[str, Any]:
     """Τρέχει τον `ifc_se_montelo3d.py` μόνο για τα `gids` → το `montelo_3d.json` του. Ο κώδικάς του δεν αλλάζει."""
     spec = importlib.util.spec_from_file_location("ifc_se_montelo3d", VENDOR_MONTELO)
@@ -152,7 +157,7 @@ def _montelo3d(f: Any, arxeio: Path, gids: Collection[str], exodos: Path) -> dic
     argv = sys.argv
     sys.argv = [VENDOR_MONTELO.name, str(arxeio), str(exodos)]
     try:
-        with trigona_sti_mnimi(f, gids, theseis), contextlib.redirect_stdout(io.StringIO()):
+        with trigona_sti_mnimi(f, gids, theseis, _etoimo(mod)), contextlib.redirect_stdout(io.StringIO()):
             mod.main()
     finally:
         sys.argv = argv

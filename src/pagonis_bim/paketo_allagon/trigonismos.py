@@ -6,7 +6,7 @@
 from __future__ import annotations
 
 import contextlib
-from collections.abc import Collection, Iterator
+from collections.abc import Callable, Collection, Iterator
 from typing import Any
 
 import ifcopenshell.util.unit as uun
@@ -40,10 +40,14 @@ def _theli(e: Any) -> bool:
 
 
 @contextlib.contextmanager
-def trigona_sti_mnimi(f: Any, gids: Collection[str], theseis: Theseis | None = None) -> Iterator[None]:
-    """Όσο διαρκεί, τα `gids` έχουν σώμα από τρίγωνα με κομμένες τις οπές. Μετά το `f` δείχνει ξανά ό,τι έδειχνε."""
+def trigona_sti_mnimi(
+    f: Any, gids: Collection[str], theseis: Theseis | None = None, etoimo: Callable[[Any], bool] = lambda _: False
+) -> Iterator[None]:
+    """Όσο διαρκεί, τα `gids` έχουν σώμα από τρίγωνα με κομμένες τις οπές. Μετά το `f` δείχνει ξανά ό,τι έδειχνε.
+
+    `etoimo`: στοιχείο που ο παραγωγός το διαβάζει όπως είναι. Εδώ θα γινόταν ένα σώμα με ένα υλικό."""
     thesi = (theseis or Theseis()).get_local_placement
-    stoixeia = [e for e in (f.by_guid(g) for g in sorted(gids)) if e.is_a("IfcElement") and _theli(e)]
+    stoixeia = [e for e in (f.by_guid(g) for g in sorted(gids)) if e.is_a("IfcElement") and _theli(e) and not etoimo(e)]
     if not stoixeia:
         yield
         return

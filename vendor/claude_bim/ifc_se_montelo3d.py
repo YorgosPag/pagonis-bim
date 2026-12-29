@@ -47,8 +47,9 @@ import ifcopenshell.geom
 import ifcopenshell.util.element as uel
 import ifcopenshell.util.placement as upl
 import ifcopenshell.util.unit as uun
+from ifcopenshell.util.placement import get_mappeditem_transformation
 
-EKDOSI = '1.3 (23/12/2026)'
+EKDOSI = '1.4 (29/12/2026)'
 # Ιστορικό αλλαγών:
 #   1.0          C-06: στοιχεία IfcElement (IfcTriangulatedFaceSet) → montelo_3d.json / .bin
 #   1.1          + χώροι IfcSpace → montelo_3d_xoroi.json (C-07, σημ. 18)
@@ -58,6 +59,9 @@ EKDOSI = '1.3 (23/12/2026)'
 #                (ISO 16739-1, IfcRelVoidsElement)· έλεγχος λογικότητας (όρια, εμβαδό)· αποτυχία ή απόρριψη →
 #                γεωμετρία χωρίς τρύπα + ΠΡΟΣΟΧΗ στην αναφορά (τα πλέγματα του C4D δεν είναι πάντα κλειστά στερεά).
 #                Τα δωμάτια / χώροι της 1.2 μένουν ως έχουν.
+#   1.4 29/12    Υαλοπίνακας με χωριστά τζάμια: όταν τα διαφανή σώματα είναι δύο ή περισσότερα και όσα δηλώνει το μοντέλο
+#                (IDIOTITES_FYLLON), κάθε τζάμι και κάθε αποστάτης γράφεται ως δικό του seg με το υλικό του, σε ένα
+#                αντικείμενο με ένα GlobalId ('yal'). Διαβάζεται και μέσα από IfcMappedItem. Κάθε άλλο στοιχείο όπως στην 1.3.
 EIDOS_DOMATIO = 'ΔΩΜΑΤΙΟ'     # IfcSpace.ObjectType των δωματίων (DOM-01/02)
 TX, TZ = 4817.6, 3677.4                       # ergo_kolokytha.py MODEL_TX (ίδια με c4d_se_ifc / ifc_se_nok_eisodoi)
 L_OFS, L_STEP = -300.0, 300.0
@@ -74,6 +78,8 @@ LAYERS = {
     'ΕΡΚΕΡ': [0.2353, 0.7059, 0.6275], 'ΣΤΕΓΗ': [0.4706, 0.2353, 0.1569],
 }
 OPOLYGON = 5100
+# 1.4: πλήθος τζαμιών ενός υαλοπίνακα. Πρώτα το πρότυπο (Pset_DoorWindowGlazingType.GlassLayers, ISO 16739-1).
+IDIOTITES_FYLLON = ('GlassLayers', 'GlassPaneCount')
 
 
 def md5(path):
@@ -122,6 +128,54 @@ def style_rgb_tr(ss):
             c = st.SurfaceColour
             return [float(c.Red), float(c.Green), float(c.Blue)], float(st.Transparency or 0.0)
     return None, 0.0
+
+
+def _trigona(items, M):
+    """1.4: [(IfcTriangulatedFaceSet, πίνακας στο πλαίσιο του στοιχείου)] και μέσα από IfcMappedItem· None αν υπάρχει άλλο σχήμα."""
+    r = []
+    for it in items:
+        if it.is_a('IfcMappedItem'):
+            mesa = _trigona(it.MappingSource.MappedRepresentation.Items, M @ np.asarray(get_mappeditem_transformation(it), dtype=np.float64))
+            if mesa is None:
+                return None
+            r += mesa
+        elif it.is_a('IfcTriangulatedFaceSet'):
+            r.append((it, M))
+        else:
+            return None
+    return r
+
+
+def yalopinakas(el):
+    """1.4: τα χωριστά σώματα ενός υαλοπίνακα, πρώτα τα τζάμια: {'fylla': n, 'somata': [(faceset, πίνακας, υλικό, στυλ, τζάμι;)],
+    'ektos': πόσα έμειναν έξω}. None για κάθε στοιχείο που δεν έχει δύο ή περισσότερα διαφανή σώματα· κείμενο αιτίας όταν
+    έχει, αλλά δεν συμφωνούν με το πλήθος που δηλώνει το μοντέλο.
+    Εκτός από τα τζάμια μένουν τα σώματα με υλικό του στοιχείου (αποστάτης). Τα υπόλοιπα (λάστιχα) είναι μικροεξαρτήματα (§82.6)."""
+    if el.Representation is None or getattr(el, 'HasOpenings', None):
+        return None
+    reps = [r for r in el.Representation.Representations if (r.RepresentationIdentifier or '') == 'Body']
+    items = [it for r in reps for it in r.Items]
+    if len(items) < 2 and not any(it.is_a('IfcMappedItem') for it in items):
+        return None
+    tr = _trigona(items, np.eye(4))
+    if tr is None or len(tr) < 2:
+        return None
+    styl = [(it, M, surface_style(it)) for it, M in tr]
+    tzamia = [x for x in styl if x[2] is not None and style_rgb_tr(x[2])[1] > 0]
+    if len(tzamia) < 2:
+        return None
+    ps = uel.get_psets(el)
+    n = next((d[k] for k in IDIOTITES_FYLLON for d in ps.values() if d.get(k)), None)
+    if n is None:
+        return None
+    if int(n) != len(tzamia):
+        return 'δηλώνει %s τζάμια, έχει %d διαφανή σώματα' % (n, len(tzamia))
+    ylika = [m.Name for m in uel.get_materials(el)]
+    alla = [x for x in styl if not any(x is t for t in tzamia)]
+    meta = [x for x in alla if x[2] is not None and x[2].Name in ylika]
+    onoma = next((y for y in ylika if y not in [x[2].Name for x in meta]), tzamia[0][2].Name)
+    return {'fylla': len(tzamia), 'ektos': len(alla) - len(meta),
+            'somata': [(it, M, onoma, s, True) for it, M, s in tzamia] + [(it, M, s.Name, s, False) for it, M, s in meta]}
 
 
 def layer_of(rep, items):
@@ -250,7 +304,11 @@ def main():
         if R is None:
             continue
         reps = [r for r in R.Representations if (r.RepresentationIdentifier or '') == 'Body']
-        fs = [(r, it) for r in reps for it in r.Items if it.is_a('IfcTriangulatedFaceSet')]
+        yal = yalopinakas(el)                            # 1.4: χωριστά τζάμια
+        if isinstance(yal, str):
+            rep.append('ΠΡΟΣΟΧΗ: υαλοπίνακας %s «%s»: %s — μένει ένα σώμα' % (el.GlobalId, el.Name, yal))
+            yal = None
+        fs = [(r, it) for r in reps for it in r.Items if yal or it.is_a('IfcTriangulatedFaceSet')]
         if not fs:
             if any(it for r in reps for it in r.Items):
                 cnt['body_xwris_trigwna'] += 1           # άλλη γεωμετρία (π.χ. extrusion) — δεν υπάρχει στο P01
@@ -262,10 +320,17 @@ def main():
         mt = uel.get_material(el, should_skip_usage=True)
         mname = mt.Name if (mt is not None and mt.is_a('IfcMaterial')) else (pc.get('Υλικό_C4D') or '-')
         ss_item = surface_style(fs[0][1])
+        if yal:
+            mname, ss_item = yal['somata'][0][2], yal['somata'][0][3]
         if pc.get('Υλικό_C4D') and pc['Υλικό_C4D'] != mname:
             cnt['yliko_pset_diaferei'] += 1
         if ss_item is not None and ss_item.Name != mname:
             cnt['yliko_styl_diaferei'] += 1
+        for _, _, y, s, _ in (yal['somata'] if yal else []):
+            if y != mname and y not in mats:             # 1.4: το υλικό του αποστάτη
+                rgb, tr = style_rgb_tr(s)
+                mats[y] = {'ty': 'IFC', 'uc': 1, 'col': [round(c, 4) for c in rgb] if rgb else [0.7, 0.7, 0.7], 'br': 1.0,
+                           'ut': 1 if tr > 0 else 0, 'tcol': [1.0, 1.0, 1.0], 'tbr': round(tr, 4), 'ua': 0, 'csh': None}
         if mname not in mats:
             ss = ss_item or (material_style(mt) if mt is not None else None)
             rgb, tr = style_rgb_tr(ss) if ss is not None else (None, 0.0)
@@ -310,12 +375,14 @@ def main():
             cnt['orofos_diadromis_ne_ifc'] += 1
         # γεωμετρία → C4D (εκ.)
         Ps, Is, nn = [], [], 0
-        for _, it in fs:
+        for it, Mt in ([(x[0], M @ x[1]) for x in yal['somata']] if yal else [(it, M) for _, it in fs]):
             P = np.asarray(it.Coordinates.CoordList, dtype=np.float64)
-            P = (np.c_[P, np.ones(len(P))] @ M.T)[:, :3] * sc
+            P = (np.c_[P, np.ones(len(P))] @ Mt.T)[:, :3] * sc
             T = np.asarray(it.CoordIndex, dtype=np.int64) - 1
+            if yal and it.PnIndex:
+                T = np.asarray(it.PnIndex, dtype=np.int64)[T] - 1
             Ps.append(P)
-            Is.append(T[:, [0, 2, 1]] + nn)            # αντίστροφη της εναλλαγής του c4d_se_ifc (κατοπτρισμός αξόνων)
+            Is.append(T[:, [0, 2, 1]] + (0 if yal else nn))   # αντίστροφη της εναλλαγής του c4d_se_ifc (κατοπτρισμός αξόνων)
             nn += len(P)
             if len(fs) > 1:
                 cnt['polla_facesets'] += 1
@@ -351,6 +418,14 @@ def main():
              'seg': [[off, len(W), ioff, nt, mname]], 'nt': nt, 'bb': bb,
              'gid': el.GlobalId, 'ifc': el.is_a() + ('.' + el.PredefinedType if getattr(el, 'PredefinedType', None) else ''),
              'orofos_ifc': stc}
+        if yal:                                         # 1.4: ένα seg ανά σώμα με τοπικούς δείκτες
+            o['seg'], arxi, trig = [], 0, 0
+            for Pi, Ii, x in zip(Ps, Is, yal['somata']):
+                o['seg'].append([off + 12 * arxi, len(Pi), ioff + 12 * trig, len(Ii), x[2]])
+                arxi, trig = arxi + len(Pi), trig + len(Ii)
+            o['yal'] = {'fylla': yal['fylla'], 'tzami': [bool(x[4]) for x in yal['somata']]}
+            cnt['yalopinakes'] += 1
+            cnt['yal_ektos'] += yal['ektos']
         (objs if k is not None else newk).append(o)
         cnt['stoixeia'] += 1
         cnt['trigwna'] += nt
@@ -465,6 +540,8 @@ def main():
                % (len(newk), cnt['xwris_diadromi_c4d'], cnt['layer_apo_ifc'], cnt['layer_agnwsto']))
     rep.append('έλεγχοι υλικού: PGH_C4D ≠ IfcMaterial %d · στυλ γεωμετρίας ≠ IfcMaterial %d · Body χωρίς τρίγωνα %d · πολλά face sets %d'
                % (cnt['yliko_pset_diaferei'], cnt['yliko_styl_diaferei'], cnt['body_xwris_trigwna'], cnt['polla_facesets']))
+    if cnt['yalopinakes']:
+        rep.append('1.4 υαλοπίνακες με χωριστά τζάμια: %d · σώματα εκτός (λάστιχα, §82.6): %d' % (cnt['yalopinakes'], cnt['yal_ektos']))
     rep.append('όροφος από τη διαδρομή C4D ≠ IfcBuildingStorey: %d' % cnt['orofos_diadromis_ne_ifc'])
     afair = ', '.join('%s %d' % (k[len('afairesi_'):], v) for k, v in sorted(cnt.items()) if k.startswith('afairesi_')) or '0'
     rep.append('οπές (IfcFeatureElementSubtraction) εκτός αντικειμένων: %s · φορείς με οπές %d: κομμένοι %d (οπές %d), '

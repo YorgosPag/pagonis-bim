@@ -1,0 +1,134 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Αποφάσεις έργου ως ελέγξιμοι κανόνες (ADR-0027)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["ekdosi_sxhmatos", "egkrinoun", "ktiria", "apofaseis"],
+  "properties": {
+    "ekdosi_sxhmatos": { "const": "1.0" },
+    "egkrinoun": { "description": "Όσοι παίρνουν αποφάσεις στο έργο.", "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "#/$defs/keimeno" } },
+    "anoxi_m": { "description": "Ανοχή μέτρων και θέσεων σε m.", "type": "number", "exclusiveMinimum": 0, "maximum": 0.1 },
+    "anoxi_m2": { "description": "Ανοχή εμβαδού σε τ.μ.", "type": "number", "exclusiveMinimum": 0, "maximum": 1 },
+    "ktiria": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "arxi": { "description": "Αρχή του τοπικού συστήματος, σε συντεταγμένες IFC (m).", "type": "array", "prefixItems": [{ "type": "number" }, { "type": "number" }], "minItems": 2, "maxItems": 2 },
+          "strofi_moires": { "description": "Γωνία του τοπικού άξονα x από τον x του IFC, αριστερόστροφα.", "type": "number" },
+          "axonas_symmetrias": {
+            "description": "Κατακόρυφο επίπεδο συμμετρίας: x = τιμή ή y = τιμή, στο τοπικό σύστημα.",
+            "type": "object", "additionalProperties": false, "minProperties": 1, "maxProperties": 1,
+            "properties": { "x": { "type": "number" }, "y": { "type": "number" } }
+          }
+        }
+      }
+    },
+    "apofaseis": { "type": "array", "items": { "$ref": "#/$defs/apofasi" } }
+  },
+  "$defs": {
+    "keimeno": { "type": "string", "pattern": "\\S" },
+    "orio": {
+      "oneOf": [
+        { "type": "number" },
+        { "type": "object", "additionalProperties": false, "minProperties": 1, "properties": { "min": { "type": "number" }, "max": { "type": "number" } } }
+      ]
+    },
+    "diastima": { "type": "array", "prefixItems": [{ "type": "number" }, { "type": "number" }], "minItems": 2, "maxItems": 2 },
+    "apofasi": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kodikos", "titlos", "pigi", "ktiria"],
+      "anyOf": [{ "required": ["elegxoi"] }, { "required": ["den_elegxetai"] }],
+      "properties": {
+        "kodikos": { "type": "string", "pattern": "^ΑΠ-[0-9]{3,}$" },
+        "titlos": { "$ref": "#/$defs/keimeno" },
+        "pigi": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["apo", "pote", "logia"],
+          "properties": {
+            "apo": { "$ref": "#/$defs/keimeno" },
+            "pote": { "type": "string", "pattern": "^20[0-9]{2}-[01][0-9]-[0-3][0-9]T[0-2][0-9]:[0-5][0-9]$" },
+            "logia": { "description": "Η απόφαση όπως γράφτηκε, χωρίς ερμηνεία.", "$ref": "#/$defs/keimeno" },
+            "arxeio": { "$ref": "#/$defs/keimeno" }
+          }
+        },
+        "ktiria": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string" } },
+        "antikathista": { "type": "array", "uniqueItems": true, "items": { "type": "string" } },
+        "elegxoi": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/elegxos" } },
+        "den_elegxetai": { "description": "Ό,τι δεν πιάνουν οι έλεγχοι, με τον λόγο.", "$ref": "#/$defs/keimeno" }
+      }
+    },
+    "epilogi": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "klaseis": { "type": "array", "minItems": 1, "items": { "type": "string", "pattern": "^Ifc[A-Za-z]+$" } },
+        "onoma": { "description": "Μοτίβο ονόματος, π.χ. «ΤΟΙΧΟΣ_*».", "$ref": "#/$defs/keimeno" },
+        "idiotites": {
+          "description": "Pset → ιδιότητα → τιμή ή μοτίβο. Για στοιχείο με δικό του κωδικό, π.χ. αριθμό κολόνας.",
+          "type": "object", "minProperties": 1,
+          "additionalProperties": { "type": "object", "minProperties": 1, "additionalProperties": { "$ref": "#/$defs/keimeno" } }
+        },
+        "perioxi": {
+          "description": "Κουτί που πρέπει να τέμνει το στοιχείο. z από τη στάθμη του ορόφου όταν δίνονται όροφοι.",
+          "type": "object", "additionalProperties": false, "minProperties": 1,
+          "properties": { "x": { "$ref": "#/$defs/diastima" }, "y": { "$ref": "#/$defs/diastima" }, "z": { "$ref": "#/$defs/diastima" } }
+        }
+      }
+    },
+    "elegxos": {
+      "type": "object",
+      "required": ["eidos"],
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "required": ["epilogi"],
+          "anyOf": [{ "required": ["metra"] }, { "required": ["plithos"] }],
+          "properties": {
+            "eidos": { "const": "geometria" },
+            "titlos": { "$ref": "#/$defs/keimeno" },
+            "orofoi": { "description": "Ο έλεγχος γίνεται χωριστά σε κάθε όροφο.", "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string" } },
+            "kai_symmetriko": { "description": "Ίδιος έλεγχος και στον καθρέφτη.", "type": "boolean" },
+            "epilogi": { "$ref": "#/$defs/epilogi" },
+            "plithos": { "$ref": "#/$defs/orio" },
+            "mazi": { "description": "Τα μέτρα αφορούν όλα τα στοιχεία μαζί, όχι το καθένα.", "type": "boolean" },
+            "metra": {
+              "type": "object", "additionalProperties": false, "minProperties": 1,
+              "properties": {
+                "platos_x": { "$ref": "#/$defs/orio" }, "platos_y": { "$ref": "#/$defs/orio" }, "ypsos": { "$ref": "#/$defs/orio" },
+                "x_min": { "$ref": "#/$defs/orio" }, "x_max": { "$ref": "#/$defs/orio" },
+                "y_min": { "$ref": "#/$defs/orio" }, "y_max": { "$ref": "#/$defs/orio" },
+                "z_min": { "$ref": "#/$defs/orio" }, "z_max": { "$ref": "#/$defs/orio" },
+                "paxos": { "description": "Η μικρότερη οριζόντια διάσταση, για στοιχείο παράλληλο στους άξονες.", "$ref": "#/$defs/orio" },
+                "embado": { "description": "Οριζόντια προβολή σε τ.μ.", "$ref": "#/$defs/orio" }
+              }
+            }
+          }
+        },
+        {
+          "additionalProperties": false,
+          "required": ["epitrepta"],
+          "properties": {
+            "eidos": { "const": "layers" },
+            "titlos": { "$ref": "#/$defs/keimeno" },
+            "epilogi": { "$ref": "#/$defs/epilogi" },
+            "epitrepta": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "#/$defs/keimeno" } }
+          }
+        },
+        {
+          "additionalProperties": false,
+          "required": ["arxeio"],
+          "properties": {
+            "eidos": { "const": "ids" },
+            "titlos": { "$ref": "#/$defs/keimeno" },
+            "arxeio": { "description": "Αρχείο .ids δίπλα στο αρχείο αποφάσεων.", "$ref": "#/$defs/keimeno" }
+          }
+        }
+      ]
+    }
+  }
+}

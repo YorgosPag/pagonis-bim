@@ -137,6 +137,15 @@ def test_oti_den_mpainei_grafetai_me_ton_logo_tou(tmp_path: Path) -> None:
     assert _ektos(r) == {"KATO": "μόνωση μόνο από πάνω"}
 
 
+def test_dyo_feronta_sto_idio_simeio(tmp_path: Path) -> None:
+    # δύο κολόνες η μία μέσα στην άλλη: η πρώτη δεν γίνεται «μόνωση από κάτω» για τη δεύτερη
+    kato = [("IfcColumn", f"KATO_{i}", (0, 0, -3, 0.4, 0.4, 0)) for i in (1, 2)]
+    r = _trexe(tmp_path, _montelo(tmp_path / "a.ifc", kato, xoris="KOLONA_2"))
+    assert _asynexeies(r) == []
+    assert _ektos(r) == {"KATO_1": "μόνωση μόνο από πάνω", "KATO_2": "μόνωση μόνο από πάνω"}
+    assert {e["apo"] for e in r.dedomena["synexeia_opsis"]["ektos"]} == {"πάνω"}
+
+
 def test_zoni_armou(tmp_path: Path) -> None:
     ifc = _montelo(tmp_path / "a.ifc")
     armos = {"onoma": "αρμός 1–2", "kouti": [-1, -0.1, 0, 2, 0, 9], "pigi": "φανταστική μελέτη"}

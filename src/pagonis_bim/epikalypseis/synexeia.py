@@ -185,7 +185,8 @@ def _leipoun(gymna: list[tuple[int, Any]], monosi: Any, o: OriaSynexeias) -> lis
             x0, _, x1, _ = p.bounds
             for sg, apo in ((-1, "κάτω"), (1, "πάνω")):
                 zoni = shapely.union_all([translate(p, 0, sg * h) for h in bimata]).difference(p)
-                dipla = _meri(monosi.intersection(zoni))
+                # μια γραμμή λίγων χιλιοστών από κομμάτι που πέφτει πάνω στο ίδιο σημείο δεν είναι μόνωση δίπλα
+                dipla = [q for q in _meri(monosi.intersection(zoni)) if q.bounds[3] - q.bounds[1] > 5e-3]
                 platos = shapely.union_all([box(q.bounds[0], 0, q.bounds[2], 1) for q in dipla]).area
                 if platos >= o.kalypsi * (x1 - x0):
                     r.append((i, p, apo))
@@ -293,7 +294,7 @@ def vres(st: Mapping[str, _Soma], layers: Any, r: Rythmisi) -> list[Kommati]:
                     ektos = EKTOS_EKSOSTIS
                 elif _eleftheri(p, d, *thea, o) < o.min_eleftheri:
                     ektos = EKTOS_MESA
-                elif apo == "πάνω" and mon.intersection(box(x0, z0 - 1e4, x1, z0)).area < o.min_emvado_m2:
+                elif mon.intersection(box(x0, z0 - 1e4, x1, z0)).area < o.min_emvado_m2:
                     ektos = EKTOS_KATO
                 k = p.representative_point()
                 thesi = d * nd + k.x * np.array([-nd[1], nd[0]])

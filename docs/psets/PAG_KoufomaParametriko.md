@@ -11,6 +11,7 @@
 | `FrameWidth`, `FrameHeight`, `FrameDepth` | μέτρα κάσας |
 | `PanelCount`, `HingeSide`, `OuterPanel` | φύλλα, πλευρά μεντεσέδων, ποιο φύλλο είναι έξω στο συρόμενο |
 | `FixedPanel` | ποιο φύλλο μένει σταθερό, στις σειρές με ένα σταθερό και ένα συρόμενο |
+| `SashWidth`, `SashHeight`, `MullionFromFixedSide` | εξωτερικά μέτρα του συρόμενου φύλλου, άξονας του κολονακιού από την πλευρά του σταθερού |
 | `FrameRecess`, `FrameOffset` | πόσο κάτω από το δάπεδο είναι η κάσα, πόσο μετακινήθηκε η έξω όψη της (αρνητικό = προς τα έξω) |
 | `ClearOpeningWidth`, `ClearOpeningHeight` | καθαρό άνοιγμα με το συρόμενο φύλλο ανοιχτό |
 | `GlassThickness`, `GlassVisibleArea` | πάχος υαλοπίνακα, ορατό τζάμι σε m² |

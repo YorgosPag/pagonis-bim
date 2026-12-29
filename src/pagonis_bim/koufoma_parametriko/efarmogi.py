@@ -56,6 +56,7 @@ class Rythmiseis:
     rolo: str = "rolo_183x213"
     onomata: str = "onomata"
     tzami_pachos: float | None = None
+    tzami_synthesi: str | None = None  # π.χ. «4-12-4-12-4»· None = του καταλόγου για αυτό το πάχος
     vathos_koutiou: float | None = None  # None = του καταλόγου ρολού
     kourtina_sti_schismi: bool = False  # κουρτίνα και οδηγοί πάνε στη σχισμή του κουτιού· αλλιώς μένουν στη θέση τους
     kouti_mesa: tuple[tuple[str, float], ...] = ()  # (GlobalId, χιλ.): το κουτί αυτού του κουφώματος πιο μέσα
@@ -244,6 +245,11 @@ def metrise(
             if ks["tropos"] != "syromeno_statero":
                 return None, f"σταθερό φύλλο: η σειρά {ks['seira']} δεν έχει"
             fora = statero
+    synthesi = r.tzami_synthesi
+    dilosi = [str(v) for d in uel.get_psets(w).values() for v in d.values()]
+    if any(re.search(_onomata(r.onomata)["eniaio_tzami"], v) for v in dilosi):
+        synthesi = kt.ENIAIO
+        proeid.append("τζάμι ασφαλείας: η σύνθεση δεν έχει πηγή, ο υαλοπίνακας μένει ένα σώμα")
     p = kt.Parametroi(
         platos=W,
         ypsos=H,
@@ -252,6 +258,7 @@ def metrise(
         statero=n == 1 and (kt.XEROULI, 0) not in res and (kt.MENTESES_KATO, 0) not in res,
         seira=r.seira_syromenou if syromeno else r.seira,
         tzami_pachos=None if syromeno and r.seira_syromenou is None else r.tzami_pachos,
+        tzami_synthesi=synthesi,
         rolo=r.rolo if rolo else None,
         xerouli_ypsos=xerouli,
         vathos_koutiou=r.vathos_koutiou,
@@ -290,17 +297,51 @@ class _Grafi:
         """Υλικό και στυλ υαλοπίνακα: του αρχείου αν υπάρχει, αλλιώς νέο διαφανές."""
         if onoma not in self.ylika:
             f = self.f
+            apostatis = onoma == self.onom["yliko_apostati"]
             y = next((m for m in f.by_type("IfcMaterial") if m.Name == onoma), None)
             s = next((q for q in f.by_type("IfcSurfaceStyle") if q.Name == onoma), None)
             if y is None:
                 y = f.create_entity("IfcMaterial", Name=onoma, Category="ΚΟΥΦ")
             if s is None:
                 k = "diafaneia_thampou" if onoma == self.onom["yliko_thampo"] else "diafaneia_tzamiou"
-                rgb = f.create_entity("IfcColourRgb", None, *(float(x) for x in self.onom["chroma_tzamiou"]))
-                ren = f.create_entity("IfcSurfaceStyleRendering", rgb, float(self.onom[k]), ReflectanceMethod="GLASS")
+                chroma = self.onom["chroma_apostati" if apostatis else "chroma_tzamiou"]
+                rgb = f.create_entity("IfcColourRgb", None, *(float(x) for x in chroma))
+                ren = f.create_entity(
+                    "IfcSurfaceStyleRendering",
+                    rgb,
+                    0.0 if apostatis else float(self.onom[k]),
+                    ReflectanceMethod="METAL" if apostatis else "GLASS",
+                )
                 s = f.create_entity("IfcSurfaceStyle", onoma, "BOTH", (ren,))
             self.ylika[onoma] = (y, s)
         return self.ylika[onoma]
+
+    def yalopinakas(self, onoma: str, tzamia: int) -> tuple[Any, Any, Any]:
+        """Υλικό του στοιχείου, στυλ κάθε τζαμιού, στυλ αποστάτη.
+
+        ``tzamia`` διαφανή σώματα στη σειρά σκουραίνουν: το καθένα παίρνει τη ρίζα της διαφάνειας, ώστε όλα μαζί να
+        δείχνουν όσο το ένα σώμα."""
+        y, s = self.style(onoma)
+        if tzamia < 2:
+            return y, s, None
+        ya, sa = self.style(self.onom["yliko_apostati"])
+        kl = f"{onoma}_{tzamia}"
+        if kl not in self.ylika:
+            f = self.f
+            styles = []
+            for q in s.Styles:
+                if q.is_a("IfcSurfaceStyleShading") and getattr(q, "Transparency", None):
+                    times = [getattr(q, q.attribute_name(i)) for i in range(len(q))]
+                    q = f.create_entity(q.is_a(), *times)
+                    q.Transparency = round(float(q.Transparency) ** (1 / tzamia), 4)
+                styles.append(q)
+            if f.schema == "IFC2X3":
+                yliko = f.create_entity("IfcMaterialList", (y, ya))
+            else:
+                mere = [f.create_entity("IfcMaterialConstituent", m.Name, None, m) for m in (y, ya)]
+                yliko = f.create_entity("IfcMaterialConstituentSet", kl, None, mere)
+            self.ylika[kl] = (yliko, f.create_entity("IfcSurfaceStyle", kl, s.Side, styles))
+        return *self.ylika[kl], sa
 
     def map(self, stereo: tuple[Stereo, ...], styles: dict[str, Any], context: Any) -> tuple[Any, Any]:
         """Το κοινό σχήμα και η μετατόπιση (χιλ.) του στο πλαίσιο του κουφώματος."""
@@ -484,6 +525,8 @@ def _times(g: _Grafi, m: Metrimeno, k: kt.Koufoma, kat: dict[str, Any]) -> dict[
         return None if x is None else ("IfcLengthMeasure", round(x * g.mon, 7))
 
     t = kat["tzami_pachos"] if p.tzami_pachos is None else p.tzami_pachos
+    synthesi = kt.synthesi_tzamiou(p, kat)
+    yal = kt.fortose_katalogo("yalopinakas")["choris_pigi"] if synthesi else "σύνθεση του υαλοπίνακα"
     syr, anoigma, fyllo = kat["tropos"] in kt.SYROMENA, kt.eleythero(p, kat), kt.diastaseis_fyllou(p, kat)
     profil = dict(kat["profil"])
     if "pichakia" in kat:
@@ -510,8 +553,10 @@ def _times(g: _Grafi, m: Metrimeno, k: kt.Koufoma, kat: dict[str, Any]) -> dict[
         "ClearOpeningWidth": mikos(anoigma[0]) if anoigma else None,
         "ClearOpeningHeight": mikos(anoigma[1]) if anoigma else None,
         "GlassThickness": mikos(float(t)),
+        "GlassComposition": kt.perigrafi_synthesis(synthesi),
+        "GlassPaneCount": len(synthesi) // 2 + 1 if synthesi else None,
         "GlassVisibleArea": ("IfcReal", round(k.emvado_tzamiou_mm2 / 1e6, 4)),
-        "NoSource": ", ".join(kat["choris_pigi"]),
+        "NoSource": ", ".join([yal, *kat["choris_pigi"]]),
         "Proposal": kat.get("protasi"),
         "Generator": ERGALEIO,
     }
@@ -531,6 +576,36 @@ def _times(g: _Grafi, m: Metrimeno, k: kt.Koufoma, kat: dict[str, Any]) -> dict[
             "RollFitsBox": ty.chora,
         }
     return d
+
+
+def _psets_yalopinaka(
+    g: _Grafi, kleidi: str, p: kt.Parametroi, kat: dict[str, Any], platos: float, ypsos: float
+) -> list[Any]:
+    """Σύνθεση και ποσότητες του υαλοπίνακα. Το εμβαδόν μετρά μία φορά, όσα τζάμια κι αν έχει."""
+    f, d = g.f, kt.synthesi_tzamiou(p, kat)
+    t = float(kat["tzami_pachos"] if p.tzami_pachos is None else p.tzami_pachos)
+    ps = g.pset(
+        f"{kleidi}/{PSET}",
+        PSET,
+        {
+            "GlassComposition": kt.perigrafi_synthesis(d),
+            "GlassPaneCount": len(d) // 2 + 1 if d else None,
+            "GlassThickness": ("IfcLengthMeasure", round(t * g.mon, 7)),
+            "SpacerSource": kt.fortose_katalogo("yalopinakas")["pigi"] if len(d) > 1 else None,
+            "Generator": ERGALEIO,
+        },
+    )
+    klimaka = uun.calculate_unit_scale(f, "AREAUNIT")
+    q = f.create_entity(
+        "IfcElementQuantity",
+        GlobalId=g.gid(f"{kleidi}/qto"),
+        Name="Qto_PlateBaseQuantities",
+        Quantities=[
+            f.create_entity("IfcQuantityLength", "Width", None, None, round(t * g.mon, 7)),
+            f.create_entity("IfcQuantityArea", "NetArea", None, None, round(platos * ypsos / 1e6 / klimaka, 6)),
+        ],
+    )
+    return [ps, q]
 
 
 def _pset_rolou(k: kt.Koufoma, r: dict[str, Any]) -> tuple[dict[str, float], dict[str, tuple[float, float]]]:
@@ -677,6 +752,10 @@ def efarmose(eisodos: Path, exodos: Path, r: Rythmiseis | None = None, *, antika
         for seira in (r.seira, r.seira_syromenou):
             if seira is not None:
                 kt.elegxos_tzamiou(kt.fortose_katalogo(seira), r.tzami_pachos)
+    for seira in (r.seira, r.seira_syromenou):
+        if seira is not None:
+            p = kt.Parametroi(1, 1, seira=seira, tzami_pachos=r.tzami_pachos, tzami_synthesi=r.tzami_synthesi)
+            kt.synthesi_tzamiou(p, kt.fortose_katalogo(seira))
     if r.syromeno_diairesi not in kt.DIAIRESEIS:
         raise ValueError(f"διαίρεση: {' ή '.join(kt.DIAIRESEIS)}")
     for gid, plevra in r.syromeno_statero:
@@ -760,7 +839,8 @@ def efarmose(eisodos: Path, exodos: Path, r: Rythmiseis | None = None, *, antika
             (e, eidos, k.mere[(eidos, 0)], z) for e, (eidos, z) in zip(m.fyllarakia, k.fyllarakia, strict=True)
         ]
         thampo = bool(re.search(onom["thampo"], w.Name or "")) and not m.p.rolo
-        yl_tz, st_tz = g.style(onom["yliko_thampo" if thampo else "yliko_tzamiou"])
+        n_tz = len(kt.synthesi_tzamiou(m.p, kat)) // 2 + 1 if kat else 1
+        yl_tz, st_tz, st_ap = g.yalopinakas(onom["yliko_thampo" if thampo else "yliko_tzamiou"], n_tz)
         trig = 0
         for e, eidos, st, z in ergasies:
             rep = next(q for q in e.Representation.Representations if q.RepresentationIdentifier in ("Body", None))
@@ -768,6 +848,8 @@ def efarmose(eisodos: Path, exodos: Path, r: Rythmiseis | None = None, *, antika
             styles = {s.yliko: palio for s in st}
             if eidos == kt.YALOPINAKAS:
                 styles[kt.TZAMI] = st_tz
+                if kt.APOSTATIS in styles:
+                    styles[kt.APOSTATIS] = st_ap
                 if kt.PROFIL in styles:
                     kasa = m.mere[(kt.KASA, 0)][0].Representation.Representations[0]
                     styles[kt.PROFIL] = _style_apo(kasa) or styles[kt.PROFIL]
@@ -802,6 +884,14 @@ def efarmose(eisodos: Path, exodos: Path, r: Rythmiseis | None = None, *, antika
                 )  # fmt: skip
                 if neos:
                     t.RepresentationMaps = (rmap,)
+                    if eidos == kt.YALOPINAKAS and kat is not None:
+                        synthesi = kt.perigrafi_synthesis(kt.synthesi_tzamiou(m.p, kat))
+                        pachos = kat["tzami_pachos"] if m.p.tzami_pachos is None else m.p.tzami_pachos
+                        t.Name = f"{(e.Name or eidos).split('.')[0]}_{x:.0f}x{xz:.0f}_{pachos:g}"
+                        if synthesi:
+                            t.Name += "_" + synthesi.split(", ")[1]
+                            t.Description = f"υαλοπίνακας {synthesi}"
+                        t.HasPropertySets = _psets_yalopinaka(g, kl_t, m.p, kat, x, xz)
                 occ.append(e)
             if eidos == kt.YALOPINAKAS:
                 _yliko(f, g, e, yl_tz)

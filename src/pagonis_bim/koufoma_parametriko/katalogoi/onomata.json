@@ -19,6 +19,9 @@
   ["termatiko", "· τερματικό$"]
  ],
  "yliko_tzamiou": "ΚΟΥΦ_ΤΖΑΜΙ",
+ "yliko_apostati": "ΚΟΥΦ_ΑΠΟΣΤΑΤΗΣ",
+ "chroma_apostati": [0.72, 0.73, 0.74],
+ "eniaio_tzami": "laminated|τζάμι ασφαλείας",
  "yliko_thampo": "ΚΟΥΦ_ΤΖΑΜΙ_ΘΑΜΠΟ",
  "thampo": "ΛΟΥΤΡΟΥ",
  "chroma_tzamiou": [0.7608, 0.9569, 0.9176],

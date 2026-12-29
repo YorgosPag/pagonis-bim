@@ -15,6 +15,7 @@ import ifcopenshell.api.geometry
 import ifcopenshell.api.project
 import ifcopenshell.api.root
 import ifcopenshell.api.unit
+import ifcopenshell.guid
 import ifcopenshell.util.element as uel
 import numpy as np
 import pytest
@@ -417,3 +418,71 @@ def test_entoli_grafei_anafora_kai_den_patei_exodo(zeygos: tuple[Any, Any, dict[
     assert main(args) == 0
     assert (d / "e.ifc.koufoma_parametriko.json").exists()
     assert main(args) == 2
+
+
+@pytest.mark.parametrize("synthesi, pachos, tzamia", [("4-12-4-12-4", 36, 3), ("6-26-4", 36, 2), ("4-16-4", 24, 2)])
+def test_tzamia_chorista(synthesi: str, pachos: float, tzamia: int) -> None:
+    p = kt.Parametroi(900, 1200, tzami_pachos=pachos, tzami_synthesi=synthesi)
+    k, eniaio = kt.kataskevase(p), kt.kataskevase(replace(p, tzami_synthesi=kt.ENIAIO))
+    st = k.mere[(kt.YALOPINAKAS, 0)]
+    gyali = [s for s in st if s.yliko == kt.TZAMI]
+    apostates = [s for s in st if s.yliko == kt.APOSTATIS]
+    assert (len(gyali), len(apostates)) == (tzamia, tzamia - 1)
+    assert all(s.kleisto() for s in st) and epikalypseis(k) == []
+    # έξω και μέσα όψη, περίγραμμα και ορατό εμβαδόν ίδια με το ένα σώμα
+    ena = next(s for s in eniaio.mere[(kt.YALOPINAKAS, 0)] if s.yliko == kt.TZAMI)
+    v = np.vstack([s.koryfes for s in gyali])
+    assert (v.min(0).tolist(), v.max(0).tolist()) == tuple(list(x) for x in ena.oria())
+    assert k.emvado_tzamiou_mm2 == eniaio.emvado_tzamiou_mm2
+    # ο αποστάτης γεμίζει το κενό και κρύβεται πίσω από το φύλλο
+    pachi = [float(x) for x in synthesi.split("-")]
+    assert [s.oria()[1][1] - s.oria()[0][1] for s in apostates] == pytest.approx(pachi[1::2])
+    fyllo = kt.fortose_katalogo(p.seira or "")["tmimata"]["fyllo"]
+    r = kt.fortose_katalogo("yalopinakas")
+    akmi = kt.fortose_katalogo(p.seira or "")["tzami_akmi"] + r["apostatis_apo_akmi"] + r["apostatis_ypsos"]
+    assert akmi < max(h for _, h in fyllo)
+
+
+@pytest.mark.parametrize("lathos", ["4-12-4", "4-12-4-12", "4-a-28", "0-36-0"])
+def test_lathos_synthesi_stamata(lathos: str) -> None:
+    with pytest.raises(ValueError, match="σύνθεση υαλοπίνακα"):
+        kt.kataskevase(kt.Parametroi(900, 1200, tzami_pachos=36, tzami_synthesi=lathos))
+
+
+def test_tzamia_sto_montelo(zeygos: tuple[Any, Any, dict[str, Any], Path], tmp_path: Path) -> None:
+    a, b, _, d = zeygos
+    w = next(x for x in b.by_type("IfcWindow") if x.Name == "ΚΟΥΦΩΜΑ_1")
+    assert uel.get_psets(uel.get_type(w))["PAG_KoufomaParametriko"]["GlassComposition"] == "τριπλό, 4-12-4-12-4"
+    e = next(x for x in uel.get_decomposition(w) if x.is_a("IfcPlate"))
+    assert a.by_guid(e.GlobalId).Name == e.Name
+    items = e.Representation.Representations[0].Items[0].MappingSource.MappedRepresentation.Items
+    styles = [i.StyledByItem[0].Styles[0] for i in items if i.StyledByItem]
+    gyali = [s for s in styles if s.Name == "ΚΟΥΦ_ΤΖΑΜΙ_3"]
+    assert len(gyali) == 3 and sum(s.Name == "ΚΟΥΦ_ΑΠΟΣΤΑΤΗΣ" for s in styles) == 2
+    onom = kt.fortose_katalogo("onomata")
+    # τα τρία μαζί αφήνουν όσο φως αφήνει το ένα
+    assert gyali[0].Styles[0].Transparency ** 3 == pytest.approx(onom["diafaneia_tzamiou"], abs=1e-3)
+    assert [m.Name for m in uel.get_materials(e)] == [onom["yliko_tzamiou"], onom["yliko_apostati"]]
+    t = uel.get_type(e)
+    assert t.Name.endswith("_36_4-12-4-12-4") and "τριπλό" in t.Description
+    assert uel.get_psets(e)["PAG_KoufomaParametriko"]["GlassPaneCount"] == 3
+    q = uel.get_psets(t)["Qto_PlateBaseQuantities"]
+    v = np.array(items[0].Coordinates.CoordList)
+    assert q["Width"] == pytest.approx(0.036)
+    assert q["NetArea"] == pytest.approx(np.ptp(v[:, 0]) * np.ptp(v[:, 2]), abs=1e-5)
+    # τζάμι ασφαλείας: χωρίς πηγή για τη σύνθεση μένει ένα σώμα
+    pa = next(x for x in a.by_type("IfcWindow") if x.Name == "ΚΟΥΦΩΜΑ_1")
+    m = ifcopenshell.open(str(d / "a.ifc"))
+    val = m.create_entity("IfcPropertySingleValue", "Τζάμι", None, m.create_entity("IfcLabel", "laminated"), None)
+    ps = m.create_entity("IfcPropertySet", GlobalId=ifcopenshell.guid.new(), Name="X", HasProperties=(val,))
+    m.create_entity(
+        "IfcRelDefinesByProperties",
+        GlobalId=ifcopenshell.guid.new(),
+        RelatedObjects=(m.by_guid(pa.GlobalId),),
+        RelatingPropertyDefinition=ps,
+    )
+    m.write(str(tmp_path / "l.ifc"))
+    ap = efarmose(tmp_path / "l.ifc", tmp_path / "m.ifc", Rythmiseis(tzami_pachos=36, mono=(pa.GlobalId,)))
+    assert any("ασφαλείας" in x for x in ap.anafora["koufomata"][0]["proeidopoiiseis"])
+    with pytest.raises(ValueError, match="άθροισμα"):
+        efarmose(d / "a.ifc", tmp_path / "n.ifc", Rythmiseis(tzami_pachos=36, tzami_synthesi="4-16-4"))

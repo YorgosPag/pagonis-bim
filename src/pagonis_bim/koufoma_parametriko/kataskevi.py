@@ -19,6 +19,8 @@ import shapely
 from .geometria import Simeio2, Stereo, dachtylidi, dachtylidi_kyklou, kouti, prisma
 
 PROFIL, LASTICHA, TZAMI, SIDERIKA, ROLO = "profil", "lasticha", "tzami", "siderika", "rolo"
+APOSTATIS = "apostatis"  # το πλαίσιο που κρατά χωριστά τα τζάμια ενός υαλοπίνακα
+ENIAIO = "eniaio"  # υαλοπίνακας ένα σώμα: η σύνθεση δεν έχει πηγή
 
 KASA, FYLLO, PICHAKI, YALOPINAKAS = "kasa", "fyllo", "pichaki", "yalopinakas"
 XEROULI, MENTESES_KATO, MENTESES_PANO = "xerouli", "menteses_kato", "menteses_pano"
@@ -55,6 +57,7 @@ class Parametroi:
     statero: bool = False
     seira: str | None = "aluplast_ideal_4000"  # None = μόνο το ρολό, κάσα και φύλλα δεν χτίζονται
     tzami_pachos: float | None = None  # None = του καταλόγου
+    tzami_synthesi: str | None = None  # π.χ. «4-12-4-12-4» από έξω· None = του καταλόγου· «eniaio» = ένα σώμα
     rolo: str | None = None  # κατάλογος ρολού
     xerouli_ypsos: float | None = None  # άξονας του χερουλιού πάνω από την κάτω ακμή της κάσας· None = μισό ύψος
     vathos_koutiou: float | None = None  # None = του καταλόγου
@@ -151,6 +154,54 @@ def pichaki_gia(k: dict[str, Any], tzami: float) -> dict[str, Any]:
     raise ValueError(f"υαλοπίνακας {tzami:g} χιλ.: ο κατάλογος της {k['seira']} έχει πηχάκι για {dektos}")
 
 
+def synthesi_tzamiou(p: Parametroi, k: dict[str, Any]) -> tuple[float, ...]:
+    """Πάχη από έξω προς τα μέσα: τζάμι, κενό, τζάμι … Κενή όταν ο υαλοπίνακας μένει ένα σώμα.
+
+    Το άθροισμα πρέπει να είναι το πάχος του υαλοπίνακα, αλλιώς σφάλμα."""
+    if p.tzami_synthesi == ENIAIO:
+        return ()
+    t = float(k["tzami_pachos"] if p.tzami_pachos is None else p.tzami_pachos)
+    keimeno = p.tzami_synthesi or k.get("syntheseis", {}).get(f"{t:g}")
+    if keimeno is None:
+        return ()
+    try:
+        d = tuple(float(x.replace(",", ".")) for x in keimeno.split("-"))
+    except ValueError:
+        d = ()
+    if len(d) % 2 == 0 or not all(math.isfinite(x) and x > 0 for x in d):
+        raise ValueError(f"σύνθεση υαλοπίνακα «{keimeno}»: τζάμι-κενό-τζάμι, π.χ. 4-16-4")
+    if abs(sum(d) - t) > 0.01:
+        raise ValueError(f"σύνθεση υαλοπίνακα «{keimeno}»: άθροισμα {sum(d):g} χιλ., το πάχος είναι {t:g}")
+    return d
+
+
+def perigrafi_synthesis(d: tuple[float, ...]) -> str | None:
+    if not d:
+        return None
+    n = len(d) // 2 + 1
+    return f"{ {1: 'μονό', 2: 'διπλό', 3: 'τριπλό'}.get(n, f'{n} τζάμια') }, {'-'.join(f'{x:g}' for x in d)}"
+
+
+def _tzamia(
+    p: Parametroi, k: dict[str, Any], xa: float, xb: float, za: float, zb: float, y0: float
+) -> tuple[Stereo, ...]:
+    """Ο υαλοπίνακας στο ορθογώνιο: ένα σώμα ανά τζάμι και ένας αποστάτης σε κάθε κενό. Το κενό δεν είναι σώμα."""
+    d = synthesi_tzamiou(p, k)
+    if not d:
+        t = float(k["tzami_pachos"] if p.tzami_pachos is None else p.tzami_pachos)
+        return (kouti(xa, xb, y0, y0 + t, za, zb, TZAMI),)
+    r = fortose_katalogo("yalopinakas")
+    h0 = float(r["apostatis_apo_akmi"])
+    h1 = h0 + float(r["apostatis_ypsos"])
+    y = [y0 + sum(d[:i]) for i in range(len(d) + 1)]
+    tzamia = [kouti(xa, xb, y[i], y[i + 1], za, zb, TZAMI) for i in range(0, len(d), 2)]
+    kena = [
+        dachtylidi([(y[i], h0), (y[i + 1], h0), (y[i + 1], h1), (y[i], h1)], xa, xb, za, zb, APOSTATIS)
+        for i in range(1, len(d), 2)
+    ]
+    return (*tzamia, *kena)
+
+
 def _anoigomeno(p: Parametroi, k: dict[str, Any]) -> tuple[dict[Kleidi, tuple[Stereo, ...]], list[Any], float]:
     W, H = p.platos, p.ypsos
     m: dict[Kleidi, tuple[Stereo, ...]] = {}
@@ -180,7 +231,7 @@ def _anoigomeno(p: Parametroi, k: dict[str, Any]) -> tuple[dict[Kleidi, tuple[St
         )
         m[(PICHAKI, i)] = (dachtylidi(pich, xa, xb, 0, H, PROFIL),)
         m[(YALOPINAKAS, i)] = (
-            kouti(xa + a, xb - a, y0, y0 + t, a, H - a, TZAMI),
+            *_tzamia(p, k, xa + a, xb - a, a, H - a, y0),
             dachtylidi(T["tzami_lasticho_exo"], xa, xb, 0, H, LASTICHA),
             dachtylidi(las, xa, xb, 0, H, LASTICHA),
         )
@@ -247,7 +298,7 @@ def _syromeno(p: Parametroi, k: dict[str, Any]) -> tuple[dict[Kleidi, tuple[Ster
     h0 = min(h for _, h in fyllo)
     s = h0 + float(k["fyllo_ypsos"]) / 2
     fat = [(0.0, W / 2 + s), (W / 2 - s, W)]
-    a, y0, t = float(k["tzami_akmi"]), float(k["tzami_exo_opsi"]), float(k["tzami_pachos"])
+    a, y0 = float(k["tzami_akmi"]), float(k["tzami_exo_opsi"])
     z1 = max(h for _, h in fyllo)
     # όπως στη φορά του μονόφυλλου: «aristera» = το αριστερό φύλλο τρέχει στην έξω τροχιά
     exo = 0 if p.fora == "aristera" else 1
@@ -257,7 +308,7 @@ def _syromeno(p: Parametroi, k: dict[str, Any]) -> tuple[dict[Kleidi, tuple[Ster
         m[(YALOPINAKAS, i)] = tuple(
             q.metakinisi(0, dy, 0)
             for q in (
-                kouti(xa + a, xb - a, y0, y0 + t, a, H - a, TZAMI),
+                *_tzamia(p, k, xa + a, xb - a, a, H - a, y0),
                 *(dachtylidi(q, xa, xb, 0, H, LASTICHA) for q in lasticha),
             )
         )
@@ -334,7 +385,7 @@ def _syromeno_statero(p: Parametroi, k: dict[str, Any]) -> tuple[dict[Kleidi, tu
 
     def yalopinakas(xa: float, xb: float, za: float, zb: float) -> tuple[Stereo, ...]:
         return (
-            kouti(xa + a, xb - a, y0, y0 + t, za + a, zb - a, TZAMI),
+            *_tzamia(p, k, xa + a, xb - a, za + a, zb - a, y0),
             *(dachtylidi(T[n], xa, xb, za, zb, LASTICHA) for n in ("tzami_lasticho_exo", "tzami_lasticho_mesa")),
         )
 

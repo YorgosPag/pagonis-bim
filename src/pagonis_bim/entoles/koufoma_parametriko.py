@@ -46,6 +46,11 @@ def parser(sub: Any) -> argparse.ArgumentParser:
     p.add_argument("--rolo", default="rolo_183x213", help="κατάλογος ρολού (όνομα ή .json)")
     p.add_argument("--onomata", default="onomata", help="ονόματα κουφωμάτων και μερών στο μοντέλο (όνομα ή .json)")
     p.add_argument("--tzami-pachos", type=float, help="πάχος υαλοπίνακα, χιλ. (προεπιλογή: του καταλόγου)")
+    p.add_argument(
+        "--tzami-synthesi",
+        metavar="4-12-4-12-4",
+        help="τζάμια και κενά από έξω, χιλ.· το άθροισμα είναι το πάχος (προεπιλογή: του καταλόγου για το πάχος)",
+    )
     p.add_argument("--vathos-koutiou", type=float, help="βάθος κουτιού ρολού, χιλ. (προεπιλογή: του καταλόγου)")
     p.add_argument(
         "--kourtina-sti-schismi", action="store_true", help="κουρτίνα και οδηγοί πάνε στη σχισμή του κουτιού"
@@ -70,6 +75,7 @@ def trexe(a: argparse.Namespace) -> int:
             rolo=a.rolo,
             onomata=a.onomata,
             tzami_pachos=a.tzami_pachos,
+            tzami_synthesi=a.tzami_synthesi,
             vathos_koutiou=a.vathos_koutiou,
             kourtina_sti_schismi=a.kourtina_sti_schismi,
             kouti_mesa=tuple((g, float(x)) for g, _, x in (q.rpartition("=") for q in a.kouti_mesa)),

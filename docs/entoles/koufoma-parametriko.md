@@ -1,7 +1,7 @@
 # `koufoma-parametriko` (ADR-0035)
 
 ```powershell
-python -m pagonis_bim koufoma-parametriko <μοντέλο.ifc> <νέο.ifc> [--seira aluplast_ideal_4000] [--seira-syromenou <κατάλογος>] [--rolo rolo_183x213] [--onomata onomata] [--tzami-pachos 36] [--vathos-koutiou 213] [--kourtina-sti-schismi] [--kouti-mesa <GlobalId>=<χιλ.> …] [--mono <GlobalId> …] [--force]
+python -m pagonis_bim koufoma-parametriko <μοντέλο.ifc> <νέο.ifc> [--seira aluplast_ideal_4000] [--seira-syromenou <κατάλογος>] [--rolo rolo_183x213] [--onomata onomata] [--tzami-pachos 36] [--tzami-synthesi 4-12-4-12-4] [--vathos-koutiou 213] [--kourtina-sti-schismi] [--kouti-mesa <GlobalId>=<χιλ.> …] [--mono <GlobalId> …] [--force]
 ```
 
 Ξαναχτίζει κάθε εξωτερικό κούφωμα από παραμέτρους και κατάλογο κατασκευαστή, με **κλειστά στερεά**. Γράφει **νέο** IFC·
@@ -30,6 +30,10 @@ python -m pagonis_bim koufoma-parametriko <μοντέλο.ifc> <νέο.ifc> [--s
 
 - `--tzami-pachos`: το πηχάκι βγαίνει από τον κατάλογο. Πάχος που δεν το παίρνει η σειρά, και των συρόμενων αν δόθηκε, σταματά την
   εντολή πριν γραφτεί αρχείο.
+- `--tzami-synthesi 4-12-4-12-4`: τζάμια και κενά από έξω προς τα μέσα. Το άθροισμα είναι το πάχος, αλλιώς η εντολή
+  σταματά. Χωρίς αυτό ισχύει το `syntheseis` του καταλόγου για το πάχος· αν δεν υπάρχει, ο υαλοπίνακας μένει ένα σώμα.
+  Κάθε τζάμι είναι χωριστό κλειστό σώμα και κάθε κενό έχει περιμετρικό αποστάτη (`yalopinakas.json`). Το κενό δεν είναι
+  σώμα. Το στοιχείο IFC μένει ένα. Κούφωμα που δηλώνει τζάμι ασφαλείας μένει με ένα σώμα και το λέει η αναφορά.
 - `--seira-syromenou`: χωρίς αυτό στα συρόμενα αλλάζει **μόνο το ρολό**. Κάσα, φύλλα και υαλοπίνακες μένουν όπως είναι.
   Κάσα με άλλο βάθος από του μοντέλου κρατά στη θέση της τη **μέσα** όψη· η διαφορά πάει προς τα έξω. Αν φτάνει στον
   οδηγό του ρολού, η εντολή σταματά.

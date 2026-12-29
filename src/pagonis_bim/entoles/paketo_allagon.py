@@ -51,6 +51,11 @@ def parser(sub: Any) -> argparse.ArgumentParser:
         default=ORIO_SIMEIOU,
         help=f"σημείο αλλαγής με πάνω από τόσους χαρακτήρες γράφεται «όλο» (προεπιλογή: {ORIO_SIMEIOU})",
     )
+    g.add_argument(
+        "--ola-ta-fyllarakia",
+        action="store_true",
+        help="κρατά όλα τα φυλλαράκια των ρολών (προεπιλογή: ένα ανά κουρτίνα, όπου η σελίδα σχεδιάζει τα υπόλοιπα)",
+    )
     return g
 
 
@@ -72,6 +77,7 @@ def trexe(a: argparse.Namespace) -> int:
             anoxi_simeiou=a.anoxi_simeiou,
             meridio_olou=a.meridio_olou,
             orio_simeiou=a.orio_simeiou,
+            ola_ta_fyllarakia=a.ola_ta_fyllarakia,
             simeiose=simeiose,
         )
     except OrioEfygan as e:
@@ -87,5 +93,9 @@ def trexe(a: argparse.Namespace) -> int:
             f"GLB {len(k['orofoi'])} ({b / 1e6:.2f} MB) · "
             f"«όλο» λόγω ορίου {s['olo_apo_orio']}"
         )
+        for x in k["rola"]["olokliro"]:
+            print(
+                f"⚠ {k['ktirio']}: ρολό με όλα τα φυλλαράκια ({x['fyllarakia']}): {x['onoma']} {x['gid']}: {x['logos']}"
+            )
     print(f"{ARXEIO} → {a.exodos} · σύνολο {time.monotonic() - arxi:.1f} δευτ.")
     return 0

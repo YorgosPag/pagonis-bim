@@ -527,3 +527,17 @@ def test_allagmeno_pou_exase_to_sxima_tou_stamata_to_paketo(palio: Path, tmp_pat
     k, ex = _vgale(palio, m.grapse(tmp_path / "meri.ifc"))
     assert set(_features(ex)) == {"MEROS"}
     assert m["KINEITAI"].GlobalId in k["kryvontai"]
+
+
+def test_meri_rolou_pou_efygan_mia_plirisis_eggrafi(tmp_path: Path) -> None:
+    """Ρολό που έφυγε: ένα μέρος λέει τι ήταν και πόσα, τα υπόλοιπα γράφονται μόνο για να τα κρύψει η σελίδα."""
+    m = _montelo_rolou(tmp_path / "p.ifc")
+    efygan = {m[n].GlobalId: n for n in ("FYLLO0_B", "FYLLO1_B")}
+    for n in efygan.values():
+        ifcopenshell.api.root.remove_product(m.f, product=m[n])
+    k, _ = _vgale(tmp_path / "p.ifc", m.grapse(tmp_path / "n.ifc"))
+    assert k["synopsi"]["efygan"] == 2
+    assert set(k["stoixeia"]) == set(efygan) <= set(k["kryvontai"])
+    plires, sketo = sorted(k["stoixeia"].values(), key=len, reverse=True)
+    assert plires["meri"] == 2 and plires["onoma"] in efygan.values()
+    assert sketo == {"kat": "efyge"}

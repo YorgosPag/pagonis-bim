@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from pathlib import Path
 from typing import Any
 
 import ifcopenshell.util.element as uel
@@ -11,6 +12,7 @@ import ifcopenshell.util.unit as uun
 import numpy as np
 
 from ..plegma import etoima_trigona, plegmata
+from ..plegma_apothiki import plegmata_me_apothiki
 from .elegxos import ANOIGOUN, Pinakas, Stoixeio, elegxos
 
 EKTOS = ("IfcFeatureElementSubtraction", "IfcVirtualElement", "IfcAnnotation", "IfcGrid", "IfcSpatialStructureElement")
@@ -26,12 +28,13 @@ def _goneas(e: Any) -> Any:
     return e
 
 
-def fortose(f: Any, ktirio: str) -> tuple[list[Pinakas], list[Stoixeio], list[str]]:
+def fortose(f: Any, ktirio: str, apothiki: Path | None = None) -> tuple[list[Pinakas], list[Stoixeio], list[str]]:
     """(τρίγωνα ανά στοιχείο σε μέτρα, στοιχεία, GlobalId όσων δεν διαβάστηκε η γεωμετρία)."""
     ola = [e for e in f.by_type("IfcProduct") if getattr(e, "Representation", None) is not None]
     ola = [e for e in ola if e.is_a("IfcSpace") or not any(e.is_a(k) for k in EKTOS)]
     pl = etoima_trigona(f, ola)
-    pl |= plegmata(f, [e for e in ola if e.id() not in pl])
+    loipa = [e for e in ola if e.id() not in pl]
+    pl |= plegmata(f, loipa) if apothiki is None else plegmata_me_apothiki(f, loipa, apothiki)[0]
     V, M, leipoun = [], [], []
     for e in ola:
         if e.id() not in pl or not len(pl[e.id()][1]):
@@ -62,14 +65,14 @@ def _orofos(ol: list[tuple[float, str]], z: float) -> str:
     return kato[-1] if kato else (ol[0][1] if ol else "")
 
 
-def ektelesi(montela: list[tuple[str, Any]], P: dict[str, Any]) -> dict[str, Any]:
+def ektelesi(montela: list[tuple[str, Any]], P: dict[str, Any], apothiki: Path | None = None) -> dict[str, Any]:
     """`montela`: (όνομα κτιρίου, ανοιχτό IFC). `P`: τιμές παραμέτρων. Συντεταγμένες αναφοράς: κόσμος του IFC, μέτρα."""
     Vs: list[Pinakas] = []
     M: list[Stoixeio] = []
     leipoun: dict[str, list[str]] = {}
     ol: dict[str, list[tuple[float, str]]] = {}
     for kt, f in montela:
-        v, m, le = fortose(f, kt)
+        v, m, le = fortose(f, kt, apothiki)
         Vs += v
         M += m
         ol[kt] = orofoi(f)
@@ -79,6 +82,12 @@ def ektelesi(montela: list[tuple[str, Any]], P: dict[str, Any]) -> dict[str, Any
         raise ValueError("κανένα στοιχείο με γεωμετρία")
     V: Pinakas = np.concatenate(Vs)
     E = np.repeat(np.arange(len(Vs)), [len(v) for v in Vs])
+    n = np.concatenate([[0], np.cumsum([len(v) for v in Vs])])
+    kentra = np.array([(v.reshape(-1, 3).min(0) + v.reshape(-1, 3).max(0)) / 2 for v in Vs])
+    exo = np.abs(kentra - np.median(kentra, axis=0)).max(1) > P["MAKRIA"]
+    if exo.any():
+        lista = ", ".join(f"{M[i]['g']} {M[i]['n']}" for i in np.flatnonzero(exo)[:5])
+        raise ValueError(f"{int(exo.sum())} στοιχεία πάνω από {P['MAKRIA']:g} μ. μακριά από το κτίριο: {lista}")
     # μικρές συντεταγμένες, παράλληλες στο κτίριο: αλλιώς οι γεωαναφερμένες χάνουν ακρίβεια στα 32 bit
     arxi = np.floor(V.reshape(-1, 3).min(0)) if np.abs(V).max() > 5000 else np.zeros(3)
     a = math.radians(P["STROFI"])
@@ -86,7 +95,6 @@ def ektelesi(montela: list[tuple[str, Any]], P: dict[str, Any]) -> dict[str, Any
     V -= arxi
     V[..., :2] = V[..., :2] @ st
     V = V.astype(np.float32)
-    n = np.concatenate([[0], np.cumsum([len(v) for v in Vs])])
     for i, stoixeio in enumerate(M):
         q = V[n[i] : n[i + 1]].reshape(-1, 3)
         stoixeio["b"] = [*map(float, q.min(0)), *map(float, q.max(0))]

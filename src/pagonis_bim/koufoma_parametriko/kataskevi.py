@@ -59,6 +59,7 @@ class Parametroi:
     tzami_pachos: float | None = None  # None = του καταλόγου
     tzami_synthesi: str | None = None  # π.χ. «4-12-4-12-4» από έξω· None = του καταλόγου· «eniaio» = ένα σώμα
     rolo: str | None = None  # κατάλογος ρολού
+    fyllaraki: str | None = None  # κατάλογος φυλλαριού με πίνακα διαμέτρων· None = το φυλλαράκι του ρολού
     xerouli_ypsos: float | None = None  # άξονας του χερουλιού πάνω από την κάτω ακμή της κάσας· None = μισό ύψος
     vathos_koutiou: float | None = None  # None = του καταλόγου
     kouti_thesi: float | None = None  # έξω όψη του κουτιού από την έξω όψη της κάσας· None = από την κουρτίνα
@@ -417,24 +418,92 @@ def eleythero(p: Parametroi, k: dict[str, Any]) -> tuple[float, float] | None:
     return p.platos - h - max(kolonaki, piso_akmi), p.ypsos + p.vythisi - 2 * h
 
 
+def katalogos_rolou(rolo: str, fyllaraki: str | None = None) -> dict[str, Any]:
+    """Το κουτί, ο οδηγός και ο άξονας του ``rolo`` με το φυλλαράκι του ``fyllaraki``· None = του ``rolo``."""
+    r = fortose_katalogo(rolo)
+    if fyllaraki is None:
+        return r
+    f = fortose_katalogo(fyllaraki)
+    if f["axonas_diametros"] != r["axonas_diametros"]:
+        raise ValueError(f"φυλλαράκι {f['kodikos']}: πίνακας για άξονα {f['axonas_diametros']:g}, όχι του κουτιού")
+    return r | {
+        "fyllaraki_ypsos": f["ypsos"],
+        "proto_ypsos": f["ypsos"],
+        "fyllaraki_pachos": f["pachos"],
+        "fyllaraki_pigi": f["pigi"],
+        "fyllaraki_diafora": None,
+        "pinakas": f,
+    }
+
+
+CHORA, ORIAKA, DEN_CHORA, EKTOS_PINAKA = "χωρά", "χωρά οριακά", "δεν χωρά", "εκτός πίνακα"
+
+
 @dataclass(frozen=True)
 class Tyligma:
-    """Το ρολό όλο ανοιχτό: διάμετρος από το ύψος της κουρτίνας και το πάχος του φυλλαριού."""
+    """Το ρολό όλο ανοιχτό."""
 
-    diametros: float
+    ypsos: float  # ύψος κουρτίνας που τυλίγεται
+    diametros: float | None  # None = το ύψος περνά την τελευταία γραμμή του πίνακα
     megisti: float  # όση χωρά στο κουτί γύρω από τον άξονα, με τον αέρα του καταλόγου σε κάθε πλευρά
+    choros: float  # το ίδιο χωρίς αέρα
+    grammi: float | None = None  # η γραμμή του πίνακα κατασκευαστή· None = από τον τύπο
+    alles: tuple[tuple[str, float | None, float, str], ...] = ()  # άλλη πηγή: όνομα, διάμετρος, επιπλέον χώρος, κρίση
 
     @property
     def chora(self) -> bool:
-        return self.diametros <= self.megisti
+        return self.diametros is not None and self.diametros <= self.megisti
+
+    @property
+    def krisi(self) -> str:
+        """``χωρά οριακά``: μπαίνει στο κουτί αλλά με λιγότερο αέρα, ή άλλη πηγή λέει ότι δεν μπαίνει."""
+        if self.diametros is None:
+            return EKTOS_PINAKA
+        if self.diametros > self.choros:
+            return DEN_CHORA
+        return CHORA if self.chora and all(k == CHORA for *_, k in self.alles) else ORIAKA
+
+
+def _grammi(ypsos: float, pinakas: Any) -> tuple[float | None, float | None]:
+    """Η πρώτη γραμμή του πίνακα που καλύπτει το ύψος: (ύψος, διάμετρος)."""
+    return min(((float(h), float(d)) for h, d in pinakas if h >= ypsos), default=(None, None))
+
+
+def _alli_pigi(ypsos: float, q: dict[str, Any], choros: float) -> tuple[str, float | None, float, str]:
+    _, d = _grammi(ypsos, q["diametroi"])
+    epipleon = float(q["choros_epipleon"])
+    krisi = EKTOS_PINAKA if d is None else (CHORA if d + epipleon <= choros else DEN_CHORA)
+    return str(q["pigi"]), d, epipleon, krisi
 
 
 def tyligma(ypsos: float, r: dict[str, Any]) -> Tyligma:
-    """Εμβαδό του ρολού = ύψος × πάχος φυλλαριού, γύρω από τον άξονα. Τυλίγεται όλο το ύψος του ανοίγματος."""
+    """Διάμετρος από τον πίνακα του κατασκευαστή, στην πρώτη γραμμή που καλύπτει το ύψος μαζί με ό,τι μένει στο κουτί.
+
+    Χωρίς πίνακα: εμβαδό του ρολού = ύψος × πάχος φυλλαριού, γύρω από τον άξονα."""
     axonas, t = float(r["axonas_diametros"]), float(r["fyllaraki_pachos"])
     tx, meta = float(r["toixoma"]), float(r["axonas_apo_kourtina"]) + float(r["kourtina_apo_exo_koutiou"])
-    megisti = min(float(r["ypsos"]) - 2 * tx, 2 * (float(r["vathos"]) - tx - meta), 2 * (meta - tx))
-    return Tyligma(math.sqrt(axonas**2 + 4 * ypsos * t / math.pi), megisti - 2 * float(r["aeras_rolou"]))
+    choros = min(float(r["ypsos"]) - 2 * tx, 2 * (float(r["vathos"]) - tx - meta), 2 * (meta - tx))
+    megisti = choros - 2 * float(r["aeras_rolou"])
+    pin = r.get("pinakas")
+    if pin is None:
+        return Tyligma(ypsos, math.sqrt(axonas**2 + 4 * ypsos * t / math.pi), megisti, choros)
+    olo = ypsos + float(pin["ypsos_sto_kouti"])
+    h, d = _grammi(olo, pin["diametroi"])
+    alles = tuple(_alli_pigi(olo, q, choros) for q in pin.get("alles_piges", ()))
+    return Tyligma(olo, d, megisti, choros, h, alles)
+
+
+def ektos_orion_rolou(platos: float, ypsos: float, r: dict[str, Any]) -> list[str]:
+    """Πλάτος και εμβαδόν της κουρτίνας πάνω από όσο επιτρέπει ο πίνακας του φυλλαριού."""
+    pin = r.get("pinakas")
+    if pin is None:
+        return []
+    res, m2 = [], platos * ypsos / 1e6
+    if platos > float(pin["platos_megisto"]):
+        res.append(f"ρολό: πλάτος {platos:g}, επιτρέπεται ως {pin['platos_megisto']:g}")
+    if m2 > float(pin["emvado_megisto_m2"]):
+        res.append(f"ρολό: εμβαδόν {m2:.2f} m², επιτρέπεται ως {pin['emvado_megisto_m2']:g}")
+    return res
 
 
 def _rolo(
@@ -504,7 +573,7 @@ def kataskevase(p: Parametroi, y_kourtinas: float = -62.0) -> Koufoma:
     fyl: list[tuple[str, float]] = []
     ypsos_koutiou = 0.0
     if p.rolo is not None:
-        r = fortose_katalogo(p.rolo)
+        r = katalogos_rolou(p.rolo, p.fyllaraki)
         if p.y_kasas and y_kourtinas + float(r["odigos_vathos"]) / 2 > p.y_kasas:
             raise ValueError("η κάσα πέφτει πάνω στον οδηγό του ρολού")
         mr, fyl = _rolo(p, r, y_kourtinas)

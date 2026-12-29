@@ -19,7 +19,10 @@
 | `GlassPaneCount` | πλήθος τζαμιών του υαλοπίνακα· λείπει όταν δεν έχει πηγή |
 | `ShutterBoxHeight`, `ShutterBoxDepth`, `ShutterBoxSource` | κουτί ρολού |
 | `SlatCount`, `SlatSource`, `SlatCatalogueDifference` | φυλλαράκια, πηγή τους, διαφορά από τον κατάλογο |
-| `RollDiameterOpen`, `RollDiameterMax`, `RollFitsBox` | διάμετρος με το ρολό ανοιχτό, όριο του κουτιού, αν χωρά |
+| `SlatHeight`, `SlatThickness` | ύψος και πάχος τυπικού φυλλαριού |
+| `RollCurtainHeight` | ύψος κουρτίνας που τυλίγεται, μαζί με ό,τι μένει στο κουτί |
+| `RollDiameterOpen`, `RollDiameterMax`, `RollFitsBox` | διάμετρος με το ρολό ανοιχτό, όριο του κουτιού με τον αέρα του καταλόγου, αν χωρά με αυτόν· χωρίς διάμετρο όταν το ύψος είναι εκτός πίνακα |
+| `RollVerdict`, `RollOtherSources` | χωρά, χωρά οριακά, δεν χωρά, εκτός πίνακα· τι λέει κάθε άλλη πηγή |
 | `Proposal` | τι είναι πρόταση και τι περιμένει (`protasi` του καταλόγου) |
 | `NoSource` | όσα δεν έχουν πηγή |
 | `Generator` | εργαλείο και έκδοση |

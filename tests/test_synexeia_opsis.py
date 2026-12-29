@@ -123,6 +123,8 @@ def test_kathe_lorida_krinetai_moni_tis(tmp_path: Path, moires: float) -> None:
     # μόνωση στο 60 % του πλάτους: λείπει μόνο πάνω από αυτήν, 24 από τα 40 εκ.
     en = [("IfcCovering", "MONOSI_60", (0, -0.1, 0, 0.24, 0, 3))]
     r = _trexe(tmp_path, _montelo(tmp_path / "a.ifc", en, xoris="MONOSI_1", moires=moires))
+    assert r.dedomena["evrimata"][0]["kommatia"][0]["gymno_platos_m"] == pytest.approx(0.4, abs=0.005)
+    assert "η γυμνή όψη είναι φαρδύτερη" in r.dedomena["evrimata"][0]["logos"]
     assert _asynexeies(r) == [("KOLONA_2", 270 + int(moires), pytest.approx(0.24 * 3, rel=0.02))]
     assert r.dedomena["evrimata"][0]["kommatia"][0]["platos_m"] == pytest.approx(0.24, abs=0.005)
     # το υπόλοιπο 40 % έχει μόνωση από πάνω: δύο κομμάτια, το καθένα από τη δική του μεριά
@@ -147,6 +149,14 @@ def test_monosi_synexeias_pou_vlepei_mesa(tmp_path: Path) -> None:
         r = _trexe(tmp_path, ifc, idiotita_logou="Monosi.Logos")
         lathi = sorted(e["a"]["onoma"] for e in r.dedomena["evrimata"] if e["eidos"] == "monosi_mesa")
         assert (r.perna, lathi) == (perna, [] if perna else ["MONOSI_1", "MONOSI_2"])
+        kommatia = 2 if logos == "συνέχεια όψης" else 0
+        assert r.dedomena["synexeia_opsis"]["monosi_mesa"] == {
+            "kommatia": kommatia,
+            "xoris_xoro": kommatia if typos == "NOTDEFINED" else 0,
+        }
+        grapse_pyli(r, tmp_path / typos)
+        md = (tmp_path / typos / ARXEIO_PYLIS_MD).read_text(encoding="utf-8")
+        assert (f"Χωρίς συμπέρασμα {kommatia}" in md) is (typos == "NOTDEFINED" or not kommatia)
     # ο χώρος του διαμερίσματος συχνά περιέχει και τον τοίχο: η πίσω όψη, πάνω στον φέροντα, δεν βλέπει μέσα
     ifc = _montelo(tmp_path / "b.ifc", synexeia, logos="συνέχεια όψης")
     _xoros(ifc, "DIAMERISMA", "INTERNAL", (-2, -0.02, 0, 2, 5, 6))
@@ -246,6 +256,19 @@ def test_kanonas_os_ta_tetragonika(tmp_path: Path) -> None:
     k = {"kodikos": "S", "a": {"onoma": "KOLONA_2"}, "eidos": "asynexeia", "megisto_m2": 1.3, "logos": "x", "pigi": "y"}
     assert _trexe(tmp_path, ifc, eksaireseis=[k]).perna
     assert not _trexe(tmp_path, ifc, eksaireseis=[k | {"megisto_m2": 1.0}]).perna
+
+
+def test_antifatikoi_xoroi_grafontai(tmp_path: Path) -> None:
+    """Αποθήκη πάνω στον ημιυπαίθριο: μετρά ως έξω αλλά γράφεται. Διαμέρισμα που τον περιέχει: κανονικό."""
+    for onoma, k, antifasi in (("APOTHIKI", (-2, -3, 3, 2, -0.02, 6), True), ("DIAM", (-5, -5, 0, 5, 5, 6), False)):
+        ifc = _xoros(_montelo(tmp_path / f"{onoma}.ifc"), "IMIYPAITHRIOS", "EXTERNAL", (-3, -3, 3, 2, -0.02, 6))
+        r = _trexe(tmp_path, _xoros(ifc, onoma, "INTERNAL", k))
+        assert [x[0] for x in _asynexeies(r)] == ["KOLONA_2"]
+        xoroi = r.dedomena["evrimata"][0]["kommatia"][0]["antifatikoi_xoroi"]
+        assert xoroi == ([onoma, "IMIYPAITHRIOS"] if antifasi else [])
+        grapse_pyli(r, tmp_path / onoma)
+        md = (tmp_path / onoma / ARXEIO_PYLIS_MD).read_text(encoding="utf-8")
+        assert ("Αντιφατικοί χώροι σε 1 κομμάτια" in md) is antifasi
 
 
 def test_opsi_mesa_se_allon_feronta(tmp_path: Path) -> None:

@@ -123,6 +123,86 @@ def test_mikri_edrasi_sti_mia_plevra(tmp_path: Path) -> None:
     assert not _elegxe(m, tmp_path / "a.ifc", ergo).lathi
 
 
+KANONAS: dict[str, Any] = {
+    "kodikos": "E25",
+    "toixos": {"klasi": "IfcWall", "onoma": "^T"},
+    "paxos_m": 0.25,
+    "max_anoigma_m": 1.0,
+    "max_toublo_m": 0.6,
+    "edrasi_m": 0.1,
+}
+
+
+def _ergo(p: Path, **alla: Any) -> Path:
+    d = {"edrasi_kanones": {"timi": [KANONAS | alla], "pigi": "φανταστική μελέτη"}}
+    p.write_text(json.dumps(d), encoding="utf-8")
+    return p
+
+
+def test_kanonas_edrasis_mono_opou_tairiazei(tmp_path: Path) -> None:
+    # άνοιγμα 1 μ., τούβλο 60 εκ. πάνω από το πρέκι, έδραση 10 και 20 εκ.
+    m = _me_preki((1.4, 0, 2.2, 2.7, 0.25, 2.4))
+    r = _elegxe(m, tmp_path / "a.ifc", _ergo(tmp_path / "e.json"))
+    assert not r.lathi
+    assert [(x["onoma"], x["kanonas"], x["toublo_m"]) for x in r.me_kanona] == [("PREKI", "E25", 0.6)]
+    for alla in (
+        {"max_anoigma_m": 0.9},
+        {"max_toublo_m": 0.5},
+        {"paxos_m": 0.1},
+        {"toixos": {"onoma": "^ESOTERIKOS"}},
+    ):
+        r = _elegxe(m, tmp_path / "a.ifc", _ergo(tmp_path / "e.json", **alla))
+        assert [x["logos"] for x in r.lathi] == ["έδραση 10 εκ. αντί για 20"]
+    # κάτω και από τον κανόνα
+    r = _elegxe(m, tmp_path / "a.ifc", _ergo(tmp_path / "e.json", edrasi_m=0.15))
+    assert [x["logos"] for x in r.lathi] == ["έδραση 10 εκ. αντί για 15"]
+
+
+def test_kanonas_edrasis_metra_olo_to_toublo(tmp_path: Path) -> None:
+    """Ο τοίχος από πάνω είναι δύο κομμάτια, το δεύτερο με άλλο όνομα: μετρά το ύψος και των δύο."""
+    m = _me_preki((1.4, 0, 2.2, 2.7, 0.25, 2.4))
+    m.toixos("T7", (0, 0, 3, 4, 0.25, 3.3))
+    ifc = tmp_path / "a.ifc"
+    assert _elegxe(m, ifc, _ergo(tmp_path / "e.json")).lathi
+    r = _elegxe(m, ifc, _ergo(tmp_path / "e.json", max_toublo_m=0.9))
+    assert not r.lathi and r.me_kanona[0]["toublo_m"] == 0.9
+    m.toixos("ALLOS", (0, 0, 3.3, 4, 0.25, 3.4))
+    assert _elegxe(m, ifc, _ergo(tmp_path / "e.json", max_toublo_m=2)).lathi
+
+
+def test_kanonas_edrasis_xoris_toublo_apo_pano(tmp_path: Path) -> None:
+    """Δοκάρι ακριβώς πάνω από το πρέκι: τον τοίχο τον λένε τα κομμάτια όπου πατά."""
+    m = _kommatia(None)
+    m.vale("IfcBeam", "DOKARI", (0, 0, 2.4, 4, 0.25, 3))
+    m.preki("PREKI", (1.4, 0, 2.2, 2.7, 0.25, 2.4))
+    r = _elegxe(m, tmp_path / "a.ifc", _ergo(tmp_path / "e.json"))
+    assert not r.lathi and r.me_kanona[0]["toublo_m"] == 0
+    assert _elegxe(m, tmp_path / "a.ifc", _ergo(tmp_path / "e.json", toixos={"onoma": "^T1$"})).lathi
+
+
+def _katevasma(onoma: str, syndesi: bool) -> Toixos:
+    """Δοκάρι στα 2,40, και κάτω του κατέβασμα μπετόν 20 εκ. όσο το άνοιγμα."""
+    m = _kommatia(None)
+    d = m.vale("IfcBeam", "DOKARI", (0, 0, 2.4, 4, 0.25, 3))
+    k = m.vale("IfcBeam", onoma, (1.5, 0, 2.2, 2.5, 0.25, 2.4))
+    m.toixos("T4", (0, 0, 2.2, 1.5, 0.25, 2.4))
+    m.toixos("T5", (2.5, 0, 2.2, 4, 0.25, 2.4))
+    if syndesi:
+        m.f.create_entity(
+            "IfcRelConnectsElements", GlobalId=ifcopenshell.guid.new(), RelatingElement=d, RelatedElement=k
+        )
+    return m
+
+
+def test_katevasma_dokariou_krata_xoris_edrasi(tmp_path: Path) -> None:
+    r = _elegxe(_katevasma("ΚΑΤΕΒΑΣΜΑ_1", True), tmp_path / "a.ifc")
+    assert (r.lathi, r.ametrita, r.anoigmata[0]["pano"]) == ([], [], "stirizei")
+    # και όταν το όνομά του το βάζει στα πρέκια, αρκεί η δηλωμένη σύνδεση με το δοκάρι που ακουμπά
+    r = _elegxe(_katevasma("ΠΡΕΚΙ_1", True), tmp_path / "b.ifc")
+    assert not r.lathi and [x["onoma"] for x in r.kremasta] == ["ΠΡΕΚΙ_1"]
+    assert [x["eidos"] for x in _elegxe(_katevasma("ΠΡΕΚΙ_1", False), tmp_path / "c.ifc").lathi] == ["edrasi"]
+
+
 def _se_kolona(syndesi: bool) -> Toixos:
     """Δεξιά του ανοίγματος κολόνα αντί για τοίχος: το πρέκι την ακουμπά, δεν πατά πάνω της."""
     m = Toixos()
@@ -234,6 +314,11 @@ def test_entoli(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
         {"edrasi_m": {"timi": 0.1}},
         {"allo": {"timi": 1, "pigi": "x"}},
         {"edrasi_m": {"timi": 0, "pigi": "x"}},
+        {"edrasi_kanones": {"timi": [KANONAS]}},
+        {"edrasi_kanones": {"timi": [KANONAS, KANONAS], "pigi": "x"}},
+        {"edrasi_kanones": {"timi": [KANONAS | {"edrasi_m": 0}], "pigi": "x"}},
+        {"edrasi_kanones": {"timi": [KANONAS | {"toixos": "ola"}], "pigi": "x"}},
+        {"edrasi_kanones": {"timi": [{"kodikos": "X"}], "pigi": "x"}},
     ):
         ergo = tmp_path / "e.json"
         ergo.write_text(json.dumps(kako), encoding="utf-8")

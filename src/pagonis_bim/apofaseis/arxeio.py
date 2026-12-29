@@ -72,6 +72,8 @@ def _logiki(d: dict[str, Any]) -> tuple[list[str], dict[str, str]]:
         ana[k] = a
         if a["pigi"]["apo"] not in d["egkrinoun"]:
             ev.append(f"{k}: «{a['pigi']['apo']}» δεν είναι σε όσους αποφασίζουν (egkrinoun)")
+        if "mpainei_se" in a and a["mpainei_se"] not in d.get("ekdoseis", []):
+            ev.append(f"{k}: η έκδοση «{a['mpainei_se']}» δεν είναι στις ekdoseis")
         for kt in a["ktiria"]:
             if kt not in d["ktiria"]:
                 ev.append(f"{k}: άγνωστο κτίριο «{kt}»")
@@ -132,7 +134,7 @@ def sygkrine_ekdoseis(palio: Arxeio, neo: Arxeio) -> list[str]:
             ev.append(f"{k}: έλειψε")
         elif any(a.get(x) != n[k].get(x) for x in STATHERA):
             ev.append(f"{k}: ξαναγράφτηκε. Η νέα απόφαση γράφεται σε νέα γραμμή, με antikathista")
-        elif any(a.get(x) != n[k].get(x) for x in ("elegxoi", "den_elegxetai")):
+        elif any(a.get(x) != n[k].get(x) for x in ("elegxoi", "den_elegxetai", "mpainei_se")):
             allaxan.append(k)
     if ev:
         raise ValueError("σε σχέση με το προηγούμενο αρχείο αποφάσεων: " + " · ".join(ev))

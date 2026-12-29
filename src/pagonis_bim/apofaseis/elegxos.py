@@ -24,9 +24,10 @@ from ..katopseis.ifc import sha256
 from .arxeio import Arxeio
 
 TIREITAI, PARAVIAZETAI, DEN_ELEGXETAI = "τηρείται", "παραβιάζεται", "δεν ελέγχεται αυτόματα"
-SEIRA = (PARAVIAZETAI, DEN_ELEGXETAI, TIREITAI)  # η απόφαση παίρνει το πρώτο που βρεθεί στα μέρη της
+ANAMENETAI = "αναμένεται"  # μπαίνει σε επόμενη έκδοση: ούτε παραβίαση ούτε τηρείται
+SEIRA = (PARAVIAZETAI, ANAMENETAI, DEN_ELEGXETAI, TIREITAI)  # η απόφαση παίρνει το πρώτο που βρεθεί στα μέρη της
 MAX_GRAMMES = 12  # στοιχεία ανά έλεγχο στο κείμενο· το JSON τα έχει όλα
-TITLOI = ("ΠΑΡΑΒΙΑΖΟΝΤΑΙ", "ΔΕΝ ΕΛΕΓΧΟΝΤΑΙ ΑΥΤΟΜΑΤΑ", "ΤΗΡΟΥΝΤΑΙ")
+TITLOI = ("ΠΑΡΑΒΙΑΖΟΝΤΑΙ", "ΑΝΑΜΕΝΟΝΤΑΙ", "ΔΕΝ ΕΛΕΓΧΟΝΤΑΙ ΑΥΤΟΜΑΤΑ", "ΤΗΡΟΥΝΤΑΙ")
 METRA = {
     "platos_x": "πλάτος κατά x",
     "platos_y": "πλάτος κατά y",
@@ -290,8 +291,22 @@ def _ids(e: Mapping[str, Any], kt: _Ktirio, a: Arxeio) -> list[dict[str, Any]]:
 ELEGXOI = {"geometria": _geometria, "layers": _layers, "ids": _ids}
 
 
-def elegxe(a: Arxeio, ifc: Mapping[str, Path], nimata: int | None = None) -> dict[str, Any]:
-    """Κάθε απόφαση που ισχύει, απέναντι στο IFC του κτιρίου της. Τα IFC μόνο διαβάζονται."""
+def _anamenetai(a: Arxeio, ekdosi: str | None) -> set[str]:
+    """Οι αποφάσεις που μπαίνουν σε έκδοση μετά από αυτή που ελέγχεται."""
+    seira: list[str] = a.dedomena.get("ekdoseis", [])
+    if ekdosi is None:
+        return set()
+    if ekdosi not in seira:
+        raise ValueError(f"άγνωστη έκδοση «{ekdosi}», το αρχείο αποφάσεων έχει: {', '.join(seira) or 'καμία'}")
+    argotera = seira[seira.index(ekdosi) + 1 :]
+    return {x["kodikos"] for x in a.apofaseis if x.get("mpainei_se") in argotera}
+
+
+def elegxe(a: Arxeio, ifc: Mapping[str, Path], nimata: int | None = None, ekdosi: str | None = None) -> dict[str, Any]:
+    """Κάθε απόφαση που ισχύει, απέναντι στο IFC του κτιρίου της. Τα IFC μόνο διαβάζονται.
+
+    `ekdosi`: ποια έκδοση είναι τα IFC. Χωρίς αυτήν ισχύουν όλες, και όσες μπαίνουν αργότερα βγαίνουν παραβίαση."""
+    anamenontai = _anamenetai(a, ekdosi)
     agnosta = sorted(ifc.keys() - a.dedomena["ktiria"].keys())
     if agnosta:
         raise ValueError(f"το αρχείο αποφάσεων δεν έχει κτίριο «{', '.join(agnosta)}»")
@@ -311,17 +326,25 @@ def elegxe(a: Arxeio, ifc: Mapping[str, Path], nimata: int | None = None) -> dic
                 meri += [{"ktirio": k, **g} for g in grammes]
         if "den_elegxetai" in ap:
             meri.append({"ktirio": None, **_grammi(DEN_ELEGXETAI, "χωρίς έλεγχο", [ap["den_elegxetai"]])})
+        katastasi = next(s for s in SEIRA if any(m["katastasi"] == s for m in meri))
+        if ap["kodikos"] in anamenontai and katastasi != DEN_ELEGXETAI:
+            katastasi = ANAMENETAI
+            for m in meri:
+                if m["katastasi"] == PARAVIAZETAI:
+                    m["katastasi"] = ANAMENETAI
         apot.append(
             {
                 "kodikos": ap["kodikos"],
                 "titlos": ap["titlos"],
                 "pigi": ap["pigi"],
-                "katastasi": next(s for s in SEIRA if any(m["katastasi"] == s for m in meri)),
+                "mpainei_se": ap.get("mpainei_se"),
+                "katastasi": katastasi,
                 "meri": meri,
             }
         )
     return {
-        "ekdosi_sxhmatos": "1.0",
+        "ekdosi_sxhmatos": "1.1",
+        "ekdosi": ekdosi,
         "apofaseis_arxeio": {"onoma": a.diadromi.name, "sha256": a.sha256},
         "ifc": {k: {"onoma": x.ifc.name, "sha256": x.sha256} for k, x in kt.items()},
         "anoxi_m": a.anoxi,
@@ -336,6 +359,8 @@ def keimeno(d: Mapping[str, Any]) -> str:
     """Το ίδιο αποτέλεσμα για άνθρωπο: πρώτα όσα παραβιάζονται."""
     g = [f"Αποφάσεις: {d['apofaseis_arxeio']['onoma']} ({d['apofaseis_arxeio']['sha256'][:12]})"]
     g += [f"Κτίριο {k}: {x['onoma']} ({x['sha256'][:12]})" for k, x in d["ifc"].items()]
+    if d["ekdosi"]:
+        g.append(f"Έκδοση που ελέγχεται: {d['ekdosi']}")
     g.append(f"Ανοχή {_ar(d['anoxi_m'])} m, {_ar(d['anoxi_m2'])} τ.μ.")
     for s, titlos in zip(SEIRA, TITLOI, strict=True):
         ap = [x for x in d["apofaseis"] if x["katastasi"] == s]
@@ -343,6 +368,8 @@ def keimeno(d: Mapping[str, Any]) -> str:
         for x in ap:
             ok = sum(m["katastasi"] == TIREITAI for m in x["meri"])
             g.append(f"- {x['kodikos']} {x['titlos']} ({x['pigi']['apo']}, {x['pigi']['pote'].replace('T', ' ')})")
+            if s == ANAMENETAI:
+                g.append(f"    μπαίνει στην έκδοση: {x['mpainei_se']}")
             if s != TIREITAI and ok:
                 g.append(f"    τηρούνται {ok} από {len(x['meri'])} μέρη")
             for m in x["meri"]:

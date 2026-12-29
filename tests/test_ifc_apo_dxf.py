@@ -18,7 +18,7 @@ from ezdxf.filemanagement import readfile
 from pagonis_bim.cli import main
 from pagonis_bim.dxf3d import exagage, stoixeia
 from pagonis_bim.dxf3d.theasi import KATALIXI
-from pagonis_bim.ifc_apo_dxf import stise
+from pagonis_bim.ifc_apo_dxf import Oria, stise
 from pagonis_bim.plegma import plegmata
 from test_dxf3d import _anoigma, _pset, _vafi, _yliko
 from test_symfiliosi import Mont
@@ -209,6 +209,10 @@ def test_toixos_pou_tentothike(tmp_path: Path) -> None:
 def test_anoigma_pou_den_kovei_pia(tmp_path: Path) -> None:
     _, _, an = _trexe(tmp_path, lambda d, o: _teentose(o["Τ1"], 0, 1.5))
     assert not an["egkrisimo"] and "κόβει μόνο κατά 50%" in _ti(an, "epivevaiose")["ΑΝ1"]
+    _, _, an = _trexe(tmp_path, lambda d, o: _teentose(o["Τ1"], 0, 1.5), oria=Oria(kopsimo=0.4))
+    assert an["egkrisimo"] and an["oria"] == {"epafi": 0.02, "sygkrousi": 0.001, "kopsimo": 0.4}
+    with pytest.raises(ValueError, match="τα όρια"):
+        Oria(kopsimo=1.2)
 
 
 def test_antigrafo_neos_kodikos(tmp_path: Path) -> None:

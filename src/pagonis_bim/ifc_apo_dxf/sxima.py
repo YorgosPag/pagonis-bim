@@ -8,6 +8,7 @@ from typing import Any
 
 import numpy as np
 from numpy.typing import NDArray
+from shapely import contains_xy
 from shapely.geometry import MultiPoint, Polygon
 from shapely.ops import unary_union
 
@@ -176,5 +177,80 @@ def idio_sxima(a: Any, b: Any) -> bool:
             if ga.symmetric_difference(gb).area > ANOXI_SXIMATOS * max(1.0, ga.length):
                 return False
         return True
+    for x, y in ((sa, sb), (sb, sa)):
+        if x and y and x.prismata and y.plegma is not None:
+            return _idio_me_plegma(x, y.plegma)
     d = np.linalg.norm(pa[:, None, :] - pb[None, :, :], axis=2) if len(pa) * len(pb) < 4_000_000 else None
     return d is not None and bool(max(d.min(0).max(), d.min(1).max()) <= ANOXI_SXIMATOS)
+
+
+VIMA = 0.1  # m: πόσο πυκνά δειγματίζονται οι επιφάνειες στη σύγκριση πρισμάτων και πλέγματος
+MEGISTA_VIMATA = 24
+
+
+def _vimata(m: float) -> int:
+    return int(np.clip(np.ceil(m / VIMA), 2, MEGISTA_VIMATA))
+
+
+def _idio_me_plegma(s: Soma, p: Plegma) -> bool:
+    """Το ίδιο στερεό ως πρίσματα και ως πλέγμα. Το πλέγμα δεν βγαίνει έξω από τα πρίσματα (όψεις μέσα στο στερεό, όπου
+    ενώνονται δύο κομμάτια, δεν μετρούν), και όλη η εξωτερική επιφάνεια των πρισμάτων υπάρχει στο πλέγμα."""
+    e = ANOXI_SXIMATOS
+    z = sorted({q for _, a, b in s.prismata for q in (a, b)})
+    strata = [
+        (a, b, unary_union([k for k, c, d in s.prismata if c < (a + b) / 2 < d]))
+        for a, b in pairwise(z)
+        if b - a > ANOXI
+    ]
+    tr = p[0][p[1]]
+    q = np.vstack([_se_trigono(t) for t in tr])
+    mesa = np.zeros(len(q), dtype=bool)
+    for a, b, g in strata:
+        if not g.is_empty:
+            mesa |= (q[:, 2] >= a - e) & (q[:, 2] <= b + e) & contains_xy(g.buffer(e), q[:, 0], q[:, 1])
+    if not mesa.all():
+        return False
+    exo = [np.empty((0, 3))]
+    for a, b, g in strata:
+        for r in (r for k in getattr(g, "geoms", (g,)) if not k.is_empty for r in (k.exterior, *k.interiors)):
+            n = max(_vimata(r.length), len(r.coords))
+            xy = [r.interpolate((i + 0.5) / n, normalized=True).coords[0][:2] for i in range(n)]
+            exo += [np.array([(x, y, a + (b - a) * h) for x, y in xy]) for h in (0.25, 0.75)]
+    kena = Polygon()
+    for (_, h, kato), (_, _, pano) in pairwise([(0, z[0], kena), *strata, (0, 0, kena)]):
+        k = kato.symmetric_difference(pano).buffer(-2 * e)
+        exo += [np.array([(x, y, h) for x, y in _se_poligono(g)]) for g in getattr(k, "geoms", (k,)) if not g.is_empty]
+    return _apostasi(np.vstack(exo), tr) <= e
+
+
+def _se_trigono(t: Pinakas) -> Pinakas:
+    n = _vimata(float(np.linalg.norm(t - np.roll(t, 1, axis=0), axis=1).max()))
+    b = np.array([(i / n, j / n, 1 - (i + j) / n) for i in range(n + 1) for j in range(n + 1 - i)])
+    r: Pinakas = b @ t
+    return r
+
+
+def _se_poligono(g: Any) -> list[tuple[float, float]]:
+    x0, y0, x1, y1 = g.bounds
+    x, y = (np.linspace(a, b, 2 * _vimata(b - a) + 1)[1::2] for a, b in ((x0, x1), (y0, y1)))
+    q = np.array(np.meshgrid(x, y)).reshape(2, -1).T
+    o = g.representative_point()
+    return [(o.x, o.y), *((float(a), float(b)) for a, b in q[contains_xy(g, q[:, 0], q[:, 1])])]
+
+
+def _apostasi(q: Pinakas, tr: Pinakas) -> float:
+    """Η μεγαλύτερη απόσταση των σημείων από την επιφάνεια των τριγώνων."""
+    r = np.full(len(q), np.inf)
+    for a, b, c in tr:
+        for u, v in ((a, b), (b, c), (c, a)):
+            w = v - u
+            t = np.clip((q - u) @ w / max(float(w @ w), 1e-18), 0, 1)
+            r = np.minimum(r, np.linalg.norm(q - u - t[:, None] * w, axis=1))
+        n = np.cross(b - a, c - a)
+        m = float(np.linalg.norm(n))
+        if m <= 1e-12:
+            continue
+        n /= m
+        mesa = np.all([(np.cross(v - u, q - u) @ n) >= 0 for u, v in ((a, b), (b, c), (c, a))], axis=0)
+        r = np.where(mesa, np.minimum(r, np.abs((q - a) @ n)), r)
+    return float(r.max(initial=0.0))

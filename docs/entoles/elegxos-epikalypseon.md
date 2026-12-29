@@ -152,7 +152,7 @@ pagonis-bim elegxos-epikalypseon <μοντέλο.ifc> <φάκελος> --pyli pr
 ```
 
 Υποχρεωτικά είναι τα `feron`, `monosi` και `pigi`. Το `kouti` είναι x0, y0, z0, x1, y1, z1 σε μέτρα. Προαιρετικά:
-`empodia` (τι κλείνει τη θέα προς τα έξω), `logoi` (οι επιτρεπτοί λόγοι) και `oria`:
+`xoroi_ekso` (ποιοι `IfcSpace` είναι έξω, π.χ. εξώστες), `empodia` (τι κλείνει τη θέα προς τα έξω), `logoi` (οι επιτρεπτοί λόγοι) και `oria`:
 
 | Όριο | Προεπιλογή (χωρίς πηγή) |
 |---|---|
@@ -162,6 +162,6 @@ pagonis-bim elegxos-epikalypseon <μοντέλο.ifc> <φάκελος> --pyli pr
 | `kalypsi` | 0,95 του πλάτους |
 | `megisto_keno_m` | 0,40 m, ως πόσο απέχει το «αμέσως» |
 | `kommati_m` | 0,10 m, πάχος του κομματιού που λείπει |
-| `eleftheri_m` · `min_eleftheri` | 2,0 m · 0,5, πότε η όψη βλέπει έξω |
+| `eleftheri_m` · `min_eleftheri` | 2,0 m · 0,5, πότε η όψη βλέπει έξω, μόνο όπου μπροστά της δεν υπάρχει `IfcSpace` |
 
 Κανόνας που δέχεται μια θέση: `eidos` `asynexeia` με `megisto_m2`.

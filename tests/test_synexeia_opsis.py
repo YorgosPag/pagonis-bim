@@ -6,8 +6,10 @@ import json
 from pathlib import Path
 from typing import Any
 
+import ifcopenshell
 import ifcopenshell.api.material
 import ifcopenshell.api.pset
+import ifcopenshell.guid
 import numpy as np
 import pytest
 
@@ -144,6 +146,46 @@ def test_dyo_feronta_sto_idio_simeio(tmp_path: Path) -> None:
     assert _asynexeies(r) == []
     assert _ektos(r) == {"KATO_1": "μόνωση μόνο από πάνω", "KATO_2": "μόνωση μόνο από πάνω"}
     assert {e["apo"] for e in r.dedomena["synexeia_opsis"]["ektos"]} == {"πάνω"}
+
+
+def _xoros(ifc: Path, onoma: str, typos: str, k: Kouti) -> Path:
+    f = ifcopenshell.open(str(ifc))
+    pr = next(e for e in f.by_type("IfcColumn"))
+    e = f.create_entity("IfcSpace", ifcopenshell.guid.new(), Name=onoma, PredefinedType=typos)
+    e.ObjectPlacement = pr.ObjectPlacement
+    x0, y0, z0, x1, y1, z1 = (float(x) for x in k)
+    g = [(x, y, z) for z in (z0, z1) for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y1))]
+    opseis = [(1, 4, 3, 2), (5, 6, 7, 8), (1, 2, 6, 5), (2, 3, 7, 6), (3, 4, 8, 7), (4, 1, 5, 8)]
+    soma = f.create_entity(
+        "IfcPolygonalFaceSet",
+        f.create_entity("IfcCartesianPointList3D", g),
+        True,
+        [f.create_entity("IfcIndexedPolygonalFace", o) for o in opseis],
+    )
+    cx = pr.Representation.Representations[0].ContextOfItems
+    r = f.create_entity("IfcShapeRepresentation", cx, "Body", "Tessellation", [soma])
+    e.Representation = f.create_entity("IfcProductDefinitionShape", Representations=[r])
+    f.write(str(ifc))
+    return ifc
+
+
+def test_o_xoros_mprosta_leei_an_einai_ekso(tmp_path: Path) -> None:
+    mprosta = (-2, -5, 3, 2, -0.02, 6)
+    # σαλόνι με 5 μ. ελεύθερα μπροστά: μέσα, όσο μακριά κι αν είναι ο απέναντι τοίχος
+    ifc = _xoros(_montelo(tmp_path / "a.ifc"), "SALONI", "INTERNAL", mprosta)
+    r = _trexe(tmp_path, ifc)
+    assert r.perna and _ektos(r) == {"KOLONA_2": "δεν βλέπει έξω"}
+    # ημιυπαίθριος με τοίχο στο 1,5 μ.: έξω, κι ας κλείνει μπροστά και κι ας τον περιέχει ο χώρος του διαμερίσματος
+    toixos = [("IfcWall", "TOIXOS", (-2, -1.7, 0, 2, -1.5, 6))]
+    ifc = _montelo(tmp_path / "b.ifc", toixos)
+    assert _trexe(tmp_path, ifc).perna
+    _xoros(_xoros(ifc, "HM-1", "USERDEFINED", (-2, -1.5, 3, 2, 0, 6)), "DIAMERISMA", "INTERNAL", mprosta)
+    assert _asynexeies(_trexe(tmp_path, ifc, xoroi_ekso={"onoma": "^HM-"})) == [
+        ("KOLONA_2", 270, pytest.approx(1.2, rel=0.01))
+    ]
+    # χώρος που δεν λέει μέσα ή έξω δεν αποφασίζει
+    ifc = _xoros(_montelo(tmp_path / "c.ifc"), "ALLO", "NOTDEFINED", mprosta)
+    assert len(_asynexeies(_trexe(tmp_path, ifc))) == 1
 
 
 def test_zoni_armou(tmp_path: Path) -> None:

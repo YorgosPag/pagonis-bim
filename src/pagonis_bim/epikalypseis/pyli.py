@@ -50,7 +50,7 @@ from .elegxos import (
 from .epilogi import Epilogi, diavase_epilogi, ylika
 from .metrisi import Koino, metrise
 from .somata import Plegma, anoixto_mikos, loxos, prosimos_ogkos
-from .synexeia import Kommati, OriaSynexeias, Rythmisi, diavase_rythmisi, vres
+from .synexeia import Kommati, OriaSynexeias, Rythmisi, Xoros, diavase_rythmisi, ekso_xoros, vres
 
 ARXEIO_PYLIS = "pyli_epikalypseon.json"
 ARXEIO_PYLIS_MD = "PYLI_EPIKALYPSEON.md"
@@ -234,6 +234,12 @@ class Montelo:
         pl = {i: p for i, p in etoima_trigona(self.f, me, xoris_anoigmata=True).items() if len(p[1])}
         pl |= plegmata(self.f, [e for e in me if e.id() not in pl], nimata=self.nimata, xoris_anoigmata=True)
         return r | {str(e.GlobalId): pl[e.id()] for e in me if e.id() in pl}
+
+    def xoroi(self, r: Rythmisi) -> list[Xoros]:
+        """Οι IfcSpace που λένε αν είναι μέσα ή έξω, με το σώμα τους."""
+        eidos = {e.id(): x for e in self.f.by_type("IfcSpace") if (x := ekso_xoros(e, r)) is not None}
+        pl = plegmata(self.f, [self.f.by_id(i) for i in eidos], nimata=self.nimata) if eidos else {}
+        return [Xoros(eidos[i], *pl[i]) for i in sorted(pl) if len(pl[i][1])]
 
     def layers(self, gid: str) -> list[str]:
         if gid not in self._layers:
@@ -427,7 +433,8 @@ def krine_synexeia(m: Montelo, kan: Kanones) -> tuple[list[dict[str, Any]], list
         return [], []
     r: dict[tuple[str, int], dict[str, Any]] = {}
     ektos = []
-    for k in sorted(vres(m.st, m.layers, kan.synexeia), key=lambda k: (k.gid, k.moires, -k.emvado, k.kentro)):
+    xoroi = m.xoroi(kan.synexeia)
+    for k in sorted(vres(m.st, m.layers, kan.synexeia, xoroi), key=lambda k: (k.gid, k.moires, -k.emvado, k.kentro)):
         if k.ektos:
             ektos.append(
                 {"stoixeio": _perigrafi(m, k.gid), "moires": k.moires, "logos": k.ektos} | _perigrafi_kommatiou(k)

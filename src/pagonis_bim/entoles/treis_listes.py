@@ -72,4 +72,4 @@ def trexe(a: argparse.Namespace) -> int:
         return 2
     print(k, end="")
     s = d["synopsi"]["synolo"]
-    return 0 if s["egkrinetai"] == s["grammes"] and not s["me_ektos"] else 1
+    return 0 if s["egkrinetai"] == s["grammes"] and not s["me_ektos"] and not s["empodia"] else 1

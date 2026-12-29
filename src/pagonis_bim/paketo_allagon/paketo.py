@@ -33,7 +33,7 @@ from ..glb_klasi import emploutismos as _k
 from ..glb_orofon import KRATISE_PROEPILOGI, fortose_paragogo
 from ..glb_orofon import paragogi as glb_orofon
 from . import layers, simeia
-from .apotypoma import AGNOOUNTAI, EIDI, KENO_SXIMA, Apotypomata, apotypomata, diavase
+from .apotypoma import AGNOOUNTAI, EIDI, KENO_SXIMA, Apotypomata, Ypomontelo, apotypomata, diavase
 from .trigonismos import XorisTrigona, lista, soma, trigona_sti_mnimi
 
 EKDOSI_SXIMATOS = 1
@@ -44,8 +44,7 @@ VENDOR_MONTELO = Path(__file__).resolve().parents[3] / "vendor" / "claude_bim" /
 ORIO_EFYGAN = 300
 YPOGEIO, YPOGEIO_ONOMA, YPOGEIO_FAKELOS = "-1", "Υπόγειο", "ΥΠΟΓΕΙΟ"
 _APAGOREYMENOS_FAKELOS = "public"
-_KLASI, _OROFOS, _ONOMA, _DIADROMI = 3, 4, 5, 6  # θέσεις στο αποτύπωμα (apotypoma.py)
-_FILTRO = frozenset({"IfcProduct", "IfcElement", "IfcMember", "IfcShadingDevice", "IfcDoor", "IfcWindow", "IfcSpace"})
+_KLASI, _OROFOS, _ONOMA, _DIADROMI, _ROLO = 3, 4, 5, 6, 7  # θέσεις στο αποτύπωμα (apotypoma.py)
 
 
 class OrioEfygan(ValueError):
@@ -105,26 +104,18 @@ def _omada(diadromi: str | None, omades: Collection[str]) -> str | None:
 
 
 def _adelfia(gids: Iterable[str], pou: Apotypomata, omades: Collection[str]) -> set[str]:
-    """Τα στοιχεία μαζί με όσα δείχνει ο παραγωγός στον ίδιο όγκο: ο όγκος κρύβεται και ξαναβγαίνει ολόκληρος."""
+    """Τα στοιχεία μαζί με όσα δείχνει ο παραγωγός στον ίδιο όγκο, και με τα υπόλοιπα μέρη του ίδιου ρολού: κρύβονται
+    και ξαναβγαίνουν όλα μαζί. Μισό ρολό στο ζωντανό και μισό στο πακέτο δεν θα κινούνταν ως ένα."""
     gids = set(gids)
-    theloun = {_omada(pou.stoixeia[g][_DIADROMI], omades) for g in gids if g in pou.stoixeia} - {None}
+
+    def synola(s: list[str | None]) -> set[tuple[str, str | None]]:
+        ola = {("ogkos", _omada(s[_DIADROMI], omades)), ("rolo", s[_ROLO])}
+        return {x for x in ola if x[1] is not None}
+
+    theloun = {x for g in gids if g in pou.stoixeia for x in synola(pou.stoixeia[g])}
     if not theloun:
         return gids
-    return gids | {g for g, s in pou.stoixeia.items() if _omada(s[_DIADROMI], omades) in theloun}
-
-
-class _Ypomontelo:
-    """Το ίδιο IFC, αλλά οι κατάλογοι στοιχείων δίνουν μόνο όσα ζητήθηκαν."""
-
-    def __init__(self, f: Any, gids: Collection[str]) -> None:
-        self._f, self._gids = f, gids
-
-    def by_type(self, typos: str, *a: Any) -> list[Any]:
-        r = self._f.by_type(typos, *a)
-        return [e for e in r if e.GlobalId in self._gids] if typos in _FILTRO else list(r)
-
-    def __getattr__(self, onoma: str) -> Any:
-        return getattr(self._f, onoma)
+    return gids | {g for g, s in pou.stoixeia.items() if synola(s) & theloun}
 
 
 def _montelo3d(f: Any, arxeio: Path, gids: Collection[str], exodos: Path) -> dict[str, Any]:
@@ -135,7 +126,7 @@ def _montelo3d(f: Any, arxeio: Path, gids: Collection[str], exodos: Path) -> dic
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     # μόνο μέσα σε αυτό το αντίγραφο του module: το πραγματικό ifcopenshell μένει όπως είναι
-    mod.ifcopenshell = types.SimpleNamespace(open=lambda _: _Ypomontelo(f, gids), geom=ifcopenshell.geom)  # type: ignore[attr-defined]
+    mod.ifcopenshell = types.SimpleNamespace(open=lambda _: Ypomontelo(f, gids), geom=ifcopenshell.geom)  # type: ignore[attr-defined]
     # το υπόγειο είναι δικός του όροφος στη σελίδα· ο παραγωγός ξέρει μόνο από το ισόγειο και πάνω
     mod.OROFOI = [(int(YPOGEIO), YPOGEIO_FAKELOS), *mod.OROFOI]  # type: ignore[attr-defined]
     mod.STOREY_TOP = {YPOGEIO: YPOGEIO_FAKELOS, **mod.STOREY_TOP}  # type: ignore[attr-defined]
@@ -227,7 +218,7 @@ def _glb(
     with _xoris_aplopoiisi(S):
         glb_orofon(src, glb, kratise=_kratise(S), paragogos=paragogos)
     ix = json.loads((glb / "montelo_3d_index.json").read_text(encoding="utf-8"))
-    oikogeneia = _Ypomontelo(f, _me_progonous(f, gids))
+    oikogeneia = Ypomontelo(f, _me_progonous(f, gids))
     klaseis, arthroseis = _k.pliroforia(oikogeneia), arthroseis_ifc(oikogeneia)
     apo: dict[str, tuple[bytes, dict[str, Any]]] = {}
     vgikan: set[str] = set()

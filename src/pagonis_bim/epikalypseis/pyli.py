@@ -246,6 +246,7 @@ class Montelo:
         self._layers: dict[str, list[str]] = {}
         self._kelyfi: dict[str, list[Fl]] = {}
         self._mikos: dict[str, float] = {}
+        self._akopa: dict[str, Plegma | None] = {}
 
     def fortose(self, gids: Iterable[str]) -> None:
         """Πλέγματα για τα στοιχεία που δεν έχουν ακόμη. Χωρίς πλέγμα δεν μπαίνουν στο `st`."""
@@ -263,10 +264,12 @@ class Montelo:
     def akopa(self, gids: Iterable[str]) -> dict[str, Plegma]:
         """Το σώμα όπως το γράφει το IFC: το κόψιμο των ανοιγμάτων αφήνει δικές του περιττές όψεις."""
         r = {g: (self.st[g].v, self.st[g].t) for g in gids}
-        me = [self.stoixeia[g] for g in r if getattr(self.stoixeia[g], "HasOpenings", None)]
-        pl = {i: p for i, p in etoima_trigona(self.f, me, xoris_anoigmata=True).items() if len(p[1])}
-        pl |= plegmata(self.f, [e for e in me if e.id() not in pl], nimata=self.nimata, xoris_anoigmata=True)
-        return r | {str(e.GlobalId): pl[e.id()] for e in me if e.id() in pl}
+        me = {g for g in r if getattr(self.stoixeia[g], "HasOpenings", None)}
+        nea = [self.stoixeia[g] for g in sorted(me - self._akopa.keys())]
+        pl = {i: p for i, p in etoima_trigona(self.f, nea, xoris_anoigmata=True).items() if len(p[1])}
+        pl |= plegmata(self.f, [e for e in nea if e.id() not in pl], nimata=self.nimata, xoris_anoigmata=True)
+        self._akopa |= {str(e.GlobalId): pl.get(e.id()) for e in nea}
+        return r | {g: x for g in me if (x := self._akopa[g]) is not None}
 
     def anoixta(self, gids: Iterable[str], o: Oria) -> dict[str, list[Fl]]:
         """Τα κουτιά των κελυφών που δεν κλείνουν, για όσα στοιχεία λογαριάζονται ανοιχτά στερεά."""
@@ -805,6 +808,7 @@ def _krine_zevgi(
     m: Montelo, zevgi: list[tuple[str, str]], kan: Kanones, diergasies: int
 ) -> tuple[list[dict[str, Any]], int]:
     metra = metrise_zevgi(m.st, zevgi, kan.oria, diergasies)
+    m.anoixta({g for z in metra for g in z}, kan.oria)  # όλα μαζί: ένα ένα στο `krine` ο τριγωνισμός είναι πολύ αργός
     return [e for (a, b), k in metra.items() if (e := krine(m, a, b, k, kan)) is not None], len(metra)
 
 

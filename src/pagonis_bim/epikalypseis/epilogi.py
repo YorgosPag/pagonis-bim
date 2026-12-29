@@ -1,0 +1,48 @@
+"""Ποια στοιχεία πιάνει μία επιλογή του αρχείου έργου της πύλης (ADR-0029)."""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+from typing import Any
+
+import ifcopenshell.util.element as uel
+
+
+@dataclass(frozen=True)
+class Epilogi:
+    """Όσα κλειδιά δίνονται πρέπει να ισχύουν όλα."""
+
+    klasi: tuple[str, ...] = ()
+    global_id: tuple[str, ...] = ()
+    onoma: re.Pattern[str] | None = None
+    layer: re.Pattern[str] | None = None
+    yliko: re.Pattern[str] | None = None
+    ola: bool = False
+
+    def pianei(self, e: Any, layers: list[str]) -> bool:
+        return self.ola or (
+            (not self.klasi or any(e.is_a(k) for k in self.klasi))
+            and (not self.global_id or str(e.GlobalId) in self.global_id)
+            and (self.onoma is None or self.onoma.search(str(e.Name or "")) is not None)
+            and (self.layer is None or any(self.layer.search(x) for x in layers))
+            and (self.yliko is None or any(self.yliko.search(x) for x in ylika(e)))
+        )
+
+
+def ylika(e: Any) -> list[str]:
+    return sorted(str(getattr(y, "Name", None) or "") for y in uel.get_materials(e))
+
+
+def _lista(x: Any) -> tuple[str, ...]:
+    return (x,) if isinstance(x, str) else tuple(str(y) for y in x)
+
+
+def diavase_epilogi(x: Any) -> Epilogi:
+    if x == "ola":
+        return Epilogi(ola=True)
+    kleidia = {"klasi", "global_id", "onoma", "layer", "yliko"}
+    if not isinstance(x, dict) or not x or set(x) - kleidia or not all(x.values()):
+        raise ValueError(f"κάθε επιλογή θέλει «ola» ή κάποιο από τα {', '.join(sorted(kleidia))}")
+    onoma, layer, yliko = (re.compile(x[k]) if k in x else None for k in ("onoma", "layer", "yliko"))
+    return Epilogi(_lista(x.get("klasi", ())), _lista(x.get("global_id", ())), onoma, layer, yliko)

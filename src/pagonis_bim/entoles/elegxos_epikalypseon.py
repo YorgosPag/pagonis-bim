@@ -33,7 +33,9 @@ def parser(sub: Any) -> argparse.ArgumentParser:
         help="κάθε επικάλυψη θεμιτή ή λάθος: η επίσημη σταματά με ένα λάθος, η πρόχειρη μόνο σε νέο λάθος",
     )
     g.add_argument("--vasi", default=None, help="το μοντέλο βάσης της πρόχειρης βαθμίδας (.ifc)")
-    g.add_argument("--eksaireseis", default=None, help="JSON του έργου με όρια και εξαιρέσεις (λόγος και πηγή)")
+    g.add_argument(
+        "--eksaireseis", default=None, help="JSON του έργου: όρια, εξαιρέσεις με λόγο και πηγή, συνέχεια όψης"
+    )
     g.add_argument("--eksaireseis-prin", default=None, help="το εγκεκριμένο JSON: ό,τι νέο ή αλλαγμένο σταματά")
     g.add_argument("--apothiki", default=None, help="αποθήκη πλεγμάτων (.sqlite), ώστε να μετρά μόνο ό,τι άλλαξε")
     g.add_argument("--diergasies", type=int, default=1, help="διεργασίες για τη μέτρηση των ζευγών (προεπιλογή 1)")
@@ -57,9 +59,12 @@ def _trexe_pyli(a: argparse.Namespace, ifc: Path, fakelos: Path) -> int:
     )
     grammena = grapse_pyli(r, fakelos)
     s = r.dedomena["synolo"]
+    syn = r.dedomena["synexeia_opsis"]
     print(
         f"πύλη {a.pyli}: {'περνά' if r.perna else 'ΣΤΑΜΑΤΑ'} · λάθη {s['lathi']}, σταματούν {s['stamatoun']} · "
         f"θεμιτές από IFC {s['themites_ifc']}, από κανόνα {s['themites_kanona']} · "
+        f"δηλωμένες αλλά βαθιές {s['dilomenes_vathies']} · "
+        f"συνέχεια όψης {'δεν ελέγχθηκε' if syn is None else syn['lathi']} · "
         f"νέες εξαιρέσεις χωρίς έγκριση {len(r.dedomena['nees_eksaireseis'])} → {grammena[2]}"
     )
     return 0 if r.perna else 1

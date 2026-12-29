@@ -79,14 +79,29 @@ class _Akt:
         return zz, fora
 
 
-def _synexeia(m: NDArray[np.bool_], d: Fl) -> Fl:
-    """Σε κάθε γραμμή του πίνακα, το μήκος της συνεχόμενης λωρίδας όπου ανήκει κάθε κελί."""
-    r = np.zeros(m.shape)
-    for i, g in enumerate(m):
-        akra = np.flatnonzero(np.diff(np.concatenate([[0], g.astype(np.int8), [0]])))
-        for a, b in zip(akra[::2], akra[1::2], strict=True):
-            r[i, a:b] = d[a:b].sum()
-    return r
+def _vathos(ypsos: Fl, gx: Fl, gy: Fl) -> float:
+    """Πλευρά του μεγαλύτερου κύβου που χωρά στον κοινό όγκο. `ypsos`: η πιο ψηλή κοινή λωρίδα κάθε κελιού.
+
+    Όχι το μικρότερο από ύψος και πλάτη: σε λεπτή γωνία ή δαχτυλίδι οι δύο σκέλες μαζί μοιάζουν με βαθιά επικάλυψη."""
+
+    def xora(d: float) -> bool:
+        kena = np.pad(np.cumsum(np.cumsum(ypsos < d - 1e-7, axis=0), axis=1), ((1, 0), (1, 0)))
+        ex, ey = (np.searchsorted(g, g[:-1] + d - 1e-7) for g in (gx, gy))
+        x, y = np.flatnonzero(ex < len(gx)), np.flatnonzero(ey < len(gy))
+        if not len(x) or not len(y):
+            return False
+        ex, ey = ex[x], ey[y]
+        mesa = kena[np.ix_(ey, ex)] - kena[np.ix_(y, ex)] - kena[np.ix_(ey, x)] + kena[np.ix_(y, x)]
+        return bool((mesa == 0).any())
+
+    pano = min(float(ypsos.max()), float(gx[-1] - gx[0]), float(gy[-1] - gy[0]))
+    if xora(pano):
+        return pano
+    kato = 0.0
+    while pano - kato > 1e-5:
+        mesi = (kato + pano) / 2
+        kato, pano = (mesi, pano) if xora(mesi) else (kato, mesi)
+    return kato
 
 
 def _katheta(tr: Fl) -> Fl:
@@ -196,8 +211,7 @@ def _metra(ta: Fl, tb: Fl, kouti: Fl, vima: float, max_kelia: int) -> Koino:
     m = megisto > 1e-6
     if not m.any():
         return Koino(akyro=akyro)
-    vathos = np.minimum(np.minimum(megisto, _synexeia(m, dx)), _synexeia(m.T, dy).T)
     ix, iy = np.flatnonzero(m.any(axis=0)), np.flatnonzero(m.any(axis=1))
     lo = np.array([gx[ix[0]], gy[iy[0]], z0])
     k = (lo + np.array([gx[ix[-1] + 1], gy[iy[-1] + 1], z1])) / 2
-    return Koino(float((mikos * dx * dy[:, None]).sum()), float(vathos.max()), tuple(float(x) for x in k), akyro)
+    return Koino(float((mikos * dx * dy[:, None]).sum()), _vathos(megisto, gx, gy), tuple(float(x) for x in k), akyro)

@@ -65,6 +65,14 @@ def test_loxo_sxima() -> None:
     assert k.ogkos == pytest.approx(0.5 * 0.3 * 0.6, rel=0.02)
 
 
+def test_vathos_se_lepti_gonia() -> None:
+    # σώμα που τυλίγει γωνία και μπαίνει 3 χιλ. και στις δύο όψεις: βάθος 3 χιλ., όχι όσο το σκέλος
+    gonia = _tr([(0.997, -1, 0, 1.5, 1.5, 1), (-1, 0.997, 0, 0.997, 1.5, 1)])
+    k = _metra(_tr([(0, 0, 0, 1, 1, 1)]), gonia)
+    assert k.vathos == pytest.approx(0.003, abs=2e-5)
+    assert k.ogkos == pytest.approx(0.003 + 0.997 * 0.003, rel=1e-3)
+
+
 def test_polles_korifes_den_xanoun_tin_epikalypsi() -> None:
     # 300 κομμάτια των 3 εκ. με κενά 7 χιλ.: περισσότερες κορυφές από τα κελιά, ένα μόνο μπαίνει 2 χιλ. στον τοίχο
     komm: list[Kouti] = [(i * 0.037, 0.198 if i == 217 else 0.2, 0, i * 0.037 + 0.03, 0.3, 1) for i in range(300)]

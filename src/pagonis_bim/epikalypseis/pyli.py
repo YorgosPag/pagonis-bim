@@ -82,6 +82,7 @@ EIDI_THESIS = ("ektos_ktiriou", "pio_megalo_apo_ktirio")  # δεν τα δέχε
 EIDI_LATHOUS = {
     "ektos_ktiriou": "στοιχείο ή άνοιγμα έξω από το κτίριο",
     "pio_megalo_apo_ktirio": "στοιχείο ή άνοιγμα μεγαλύτερο από το κτίριο",
+    "opi_dyo_fores": "ο όγκος βγαίνει λάθος μετά το κόψιμο των ανοιγμάτων, συνήθως από οπή που κόβεται δύο φορές",
     "diplo": "το ίδιο στοιχείο δύο φορές",
     "epikalypsi": "επικάλυψη χωρίς δήλωση και χωρίς κανόνα",
     "vathytera": "επικάλυψη βαθύτερη από όσο επιτρέπει ο κανόνας",
@@ -130,6 +131,9 @@ class Oria:
     )
     mikro_m: float = field(
         default=0.001, metadata={"pigi": "χωρίς πηγή: στοιχείο με μέγιστη διάσταση κάτω από τόσο είναι ύποπτο"}
+    )
+    opi_ogkos: float = field(
+        default=0.001, metadata={"pigi": "χωρίς πηγή: μέρος του όγκου που επιτρέπεται να προσθέσει το κόψιμο"}
     )
     max_kelia: int = field(default=200, metadata={"pigi": "χωρίς πηγή: κελιά κανάβου ανά άξονα"})
 
@@ -495,6 +499,53 @@ def poly_mikra(m: Montelo, o: Oria) -> list[dict[str, Any]]:
     """Στοιχεία που χωρούν σε κύβο μικρότερο από το όριο, όπως όταν γράφτηκε λάθος μονάδα μήκους προς τα κάτω."""
     megethi = ((g, float((x.kouti[3:] - x.kouti[:3]).max())) for g, x in sorted(m.st.items()))
     return [_perigrafi(m, g) | {"megisti_diastasi_m": round(d, 7)} for g, d in megethi if d < o.mikro_m]
+
+
+def krine_opes(m: Montelo, gids: Iterable[str], kan: Kanones) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """(λάθη, προειδοποιήσεις) για στοιχεία με ανοίγματα.
+
+    Λάθος: το κόψιμο μεγάλωσε τον όγκο ή τον έβγαλε αρνητικό, άρα ό,τι μετριέται πάνω στο σώμα δεν ισχύει.
+    Προειδοποίηση: άνοιγμα που δεν κόβει υλικό, γιατί το σώμα έχει ήδη την τρύπα ή γιατί το άνοιγμα είναι αλλού."""
+    o = kan.oria
+    opes = {
+        g: [r.RelatedOpeningElement for r in m.stoixeia[g].HasOpenings if r.RelatedOpeningElement.Representation]
+        for g in sorted(gids)
+        if g in m.st and getattr(m.stoixeia[g], "HasOpenings", None)
+    }
+    pl = plegmata(m.f, [x for v in opes.values() for x in v], nimata=m.nimata)
+    pl = {i: x for i, x in pl.items() if np.isfinite(x[0]).all()}
+    lathi, proeid = [], []
+    for g, (v, t) in m.akopa(opes).items():
+        prin, meta = prosimos_ogkos((v, t)), prosimos_ogkos((m.st[g].v, m.st[g].t))
+        ogkoi = {"ogkos_xoris_m3": round(prin, 7), "ogkos_me_m3": round(meta, 7)}
+        if prin > 0 and (meta < 0 or meta - prin > max(o.ogkos_m3, o.opi_ogkos * prin)):
+            logos = f"όγκος {prin:.4f} m³ χωρίς τα ανοίγματα, {meta:.4f} με αυτά"
+            lathi.append(_somatos(m, g, "opi_dyo_fores", logos=logos) | ogkoi)
+        kouti = np.concatenate([v.min(axis=0), v.max(axis=0)])
+        xoris = []
+        for x in opes[g]:
+            if x.id() not in pl:  # το λέει ήδη ο έλεγχος θέσης
+                continue
+            a = pl[x.id()][0][pl[x.id()][1]]
+            k = np.concatenate([np.maximum(kouti[:3], a.min(axis=(0, 1))), np.minimum(kouti[3:], a.max(axis=(0, 1)))])
+            mesa = float((k[3:] - k[:3]).min()) > o.strogg_m
+            koino = metrise(v[t], a, k, o.vima_m, o.max_kelia) if mesa else Koino()
+            if koino.akyro <= o.akyro and koino.ogkos <= o.ogkos_m3:
+                logos = "το σώμα έχει ήδη τρύπα εκεί" if mesa else "έξω από το σώμα"
+                xoris.append({"global_id": str(x.GlobalId), "onoma": x.Name or "", "logos": logos})
+        if xoris:
+            proeid.append({"stoixeio": _perigrafi(m, g), "plithos": len(xoris), "anoigmata": xoris} | ogkoi)
+    return lathi, proeid
+
+
+def _grapse_aitia(ev: list[dict[str, Any]], lathi: list[dict[str, Any]]) -> None:
+    """Στα ζεύγη στοιχείου με λάθος όγκο γράφεται η αιτία. Μένουν λάθη: τίποτα δεν κρύβεται."""
+    kaka = {e["a"]["global_id"] for e in lathi}
+    for e in ev:
+        if e["b"] and e["kathestos"] == "lathos":
+            for x in (x for x in (e["a"], e["b"]) if x["global_id"] in kaka):
+                aitia = f"αιτία: ο όγκος του «{x['onoma']}» βγαίνει λάθος από τα ανοίγματά του"
+                e["logos"] = f"{e['logos']} · {aitia}" if e["logos"] else aitia
 
 
 def krine_somata(m: Montelo, gids: Iterable[str], kan: Kanones) -> list[dict[str, Any]]:
@@ -883,6 +934,9 @@ def pyli(
     ]
     ev, metrithikan = _krine_zevgi(m, zevgi, kan, diergasies)
     ev += krine_theseis(m, kan) + krine_somata(m, elegxomena, kan) + krine_logous(m, elegxomena, kan)
+    lathos_opes, diples_opes = krine_opes(m, elegxomena, kan)
+    _grapse_aitia(ev, lathos_opes)
+    ev += lathos_opes
     if vathmida == "procheiri":
         kan = _xoris_gymnes(kan)  # βαρύ, και δεν σταματά τίποτα
     apo = Apotelesmata(apotelesmata, ELEGXOS, ekdosi())
@@ -895,6 +949,7 @@ def pyli(
         zv = [z for e in lathi if (z := _kleidi(e))[1] and z[0] in mv.st and z[1] in mv.st]
         monoi = {z[0] for e in lathi if not (z := _kleidi(e))[1] and z[0] in mv.stoixeia}
         palia = _krine_zevgi(mv, zv, kan, 1)[0] + krine_somata(mv, monoi, kan) + krine_logous(mv, monoi, kan)
+        palia += krine_opes(mv, monoi, kan)[0]
         if any(e["eidos"] in EIDI_THESIS or _kleidi(e)[0] in m.anoigmata for e in lathi):
             mv.fortose(mv.stoixeia)
             palia += krine_theseis(mv, kan)
@@ -942,6 +997,7 @@ def pyli(
             "dilomenes_vathies": len(vathies),
         },
         "poly_mikra": poly_mikra(m, kan.oria),
+        "diples_opes": diples_opes,
         "xoris_soma": [{"global_id": g, "klasi": e.is_a(), "onoma": e.Name or ""} for g, e in xoris_soma],
         "lathi_ana_eidos": dict(sorted(Counter(e["eidos"] for e in lathi).items())),
         "synexeia_opsis": None
@@ -1022,6 +1078,11 @@ def _md(d: dict[str, Any], deigma: int = 60) -> str:
         g += [
             f"- **Προειδοποίηση:** {len(x)} στοιχεία με μέγιστη διάσταση κάτω από {orio:g} χιλ. Δεν σταματούν. "
             f"Λάθος μονάδα μήκους; {onomata}" + (", τα υπόλοιπα στο JSON" if len(x) > deigma else "")
+        ]
+    if x := d["diples_opes"]:
+        g += [
+            f"- **Προειδοποίηση:** {sum(y['plithos'] for y in x)} ανοίγματα σε {len(x)} στοιχεία δεν κόβουν υλικό. "
+            "Δεν σταματούν όσο ο όγκος βγαίνει σωστός (δικός τους πίνακας)"
         ]
     if x := d["xoris_soma"]:
         ana = ", ".join(f"{k} {n}" for k, n in sorted(Counter(y["klasi"] for y in x).items()))
@@ -1117,6 +1178,16 @@ def _md(d: dict[str, Any], deigma: int = 60) -> str:
             g.append(
                 f"| {e['id']} | {e['a']['orofos']} | {a} | {b} | {e['logos']} | {e['ogkos_m3'] * 1e6:,.0f} κ.εκ. | "
                 f"{e['vathos_m'] * 1000:.1f} χιλ. |"
+            )
+    if x := d["diples_opes"]:
+        g += ["", f"## Ανοίγματα που δεν κόβουν υλικό: τα πρώτα {min(deigma, len(x))} στοιχεία από {len(x)}", ""]
+        g += ["| στοιχείο | πλήθος | ανοίγματα | όγκος χωρίς | όγκος με |", "|---|---:|---|---:|---:|"]
+        for e in x[:deigma]:
+            y = e["stoixeio"]
+            opes = "<br>".join(f"«{a['onoma']}» `{a['global_id']}`, {a['logos']}" for a in e["anoigmata"])
+            onoma = f"{y['klasi']} «{y['onoma']}» `{y['global_id']}`"
+            g.append(
+                f"| {onoma} | {e['plithos']} | {opes} | {e['ogkos_xoris_m3']:.4f} m³ | {e['ogkos_me_m3']:.4f} m³ |"
             )
     if syn and syn["ektos"]:
         g += ["", "## Συνέχεια όψης: θέσεις που δεν μετρούν", "", "| Λόγος | Πλήθος | m² |", "|---|---:|---:|"]

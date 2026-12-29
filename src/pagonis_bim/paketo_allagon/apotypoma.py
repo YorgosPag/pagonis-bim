@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import hashlib
 import json
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -24,18 +24,25 @@ import ifcopenshell.util.unit as uun
 import numpy as np
 from numpy.typing import NDArray
 
-MORFI = 1  # αλλάζει όταν αλλάζει ο τρόπος που βγαίνει το αποτύπωμα: τα παλιά αρχεία της αποθήκης δεν ισχύουν πια
+from ..glb_arthroseis import arthroseis_ifc
+from ..glb_arthroseis.arthroseis import PSET as PSET_ARTHROSIS
+
+MORFI = 2  # αλλάζει όταν αλλάζει ο τρόπος που βγαίνει το αποτύπωμα: τα παλιά αρχεία της αποθήκης δεν ισχύουν πια
 EIDI = ("geometria", "idiotites", "yliko")
 # Αύξων αριθμός που γράφει κάθε εξαγωγή: αλλάζει χωρίς να έχει αλλάξει το στοιχείο.
 AGNOOUNTAI: tuple[str, ...] = ("Αύξων_εξαγωγής",)
 TELOS_STEP = b"END-ISO-10303-21;"
 _TAYTOTITA = ("GlobalId", "OwnerHistory")
 _GNORISMATA = ("Name", "ObjectType", "PredefinedType", "Tag", "Description")
+_FILTRO = frozenset({"IfcProduct", "IfcElement", "IfcMember", "IfcShadingDevice", "IfcDoor", "IfcWindow", "IfcSpace"})
+_KINOUMENA = ("IfcDoor", "IfcWindow", "IfcShadingDevice", "IfcMember")
+_DEKADIKA_KINISIS = 4  # μέτρα και μοίρες στα πεδία κίνησης: 0,1 χιλ., ώστε ο θόρυβος της εξαγωγής να μη γράφεται αλλαγή
 
 
 @dataclass(frozen=True)
 class Apotypomata:
-    """sha256 του IFC και, ανά GlobalId, `[γεωμετρία, ιδιότητες, υλικό, κλάση, όροφος, όνομα, διαδρομή]`."""
+    """sha256 του IFC και, ανά GlobalId, `[γεωμετρία, ιδιότητες, υλικό, κλάση, όροφος, όνομα, διαδρομή, ρολό]`.
+    Ρολό: το GlobalId του ρολού στο οποίο ανήκει το μέρος, ή None."""
 
     sha256: str
     stoixeia: dict[str, list[str | None]]
@@ -78,6 +85,60 @@ def plegma(korifes: NDArray[np.float64], trigona: NDArray[np.int64]) -> bytes:
     proto = t.argmin(axis=1)
     t = np.stack([t[np.arange(len(t)), (proto + i) % 3] for i in range(3)], axis=1)
     return k.tobytes() + t[np.lexsort((t[:, 2], t[:, 1], t[:, 0]))].tobytes()
+
+
+class Ypomontelo:
+    """Το ίδιο IFC, αλλά οι κατάλογοι στοιχείων δίνουν μόνο όσα ζητήθηκαν."""
+
+    def __init__(self, f: Any, gids: Collection[str]) -> None:
+        self._f, self._gids = f, gids
+
+    def by_type(self, typos: str, *a: Any) -> list[Any]:
+        r = self._f.by_type(typos, *a)
+        return [e for e in r if e.GlobalId in self._gids] if typos in _FILTRO else list(r)
+
+    def __getattr__(self, onoma: str) -> Any:
+        return getattr(self._f, onoma)
+
+
+def _stroggyla(v: Any) -> Any:
+    if isinstance(v, float):
+        return round(v, _DEKADIKA_KINISIS) + 0.0
+    if isinstance(v, dict):
+        return {k: _stroggyla(x) for k, x in v.items()}
+    return [_stroggyla(x) for x in v] if isinstance(v, (list, tuple)) else v
+
+
+def kinisi(f: Any) -> dict[str, str]:
+    """GlobalId → τα πεδία κίνησης που θα έγραφε το 3D στο στοιχείο (`glb-arthroseis`), ως κείμενο.
+
+    Ένα φυλλαράκι παίρνει την άρθρωση από την κουρτίνα του και τις διαστάσεις από τον τύπο του ρολού: αλλάζει η εικόνα
+    του χωρίς να αλλάξει τίποτα γραμμένο στο ίδιο."""
+    me_arthrosi = {
+        x
+        for p in f.by_type("IfcPropertySet")
+        if p.Name == PSET_ARTHROSIS
+        for x in (
+            *(e for r in p.DefinesOccurrence or () for e in r.RelatedObjects),
+            *(e for t in p.DefinesType or () for r in t.Types or () for e in r.RelatedObjects),
+        )
+    }
+    ypopsifia = {e.GlobalId for k in _KINOUMENA for e in f.by_type(k)}
+    ypopsifia |= {m.GlobalId for e in me_arthrosi for m in (e, *uel.get_decomposition(e))}
+    return {
+        g: json.dumps(_stroggyla(d), sort_keys=True, ensure_ascii=False)
+        for g, d in arthroseis_ifc(Ypomontelo(f, ypopsifia)).items()
+    }
+
+
+def _rolo(e: Any) -> str | None:
+    """Το ρολό του μέρους: ο πιο πάνω συνεχόμενος πρόγονος IfcShadingDevice. Η σελίδα το κινεί ως ένα σύνολο."""
+    if not e.is_a("IfcShadingDevice"):
+        return None
+    x: Any = e
+    while x is not None and x.is_a("IfcShadingDevice"):
+        e, x = x, uel.get_aggregate(x)
+    return str(e.GlobalId)
 
 
 class _Anagnosi:
@@ -147,8 +208,8 @@ class _Anagnosi:
             return plegma((k @ m[:3, :3].T + m[:3, 3]) * self.mm, t)
         return repr([round(float(x), 4) + 0.0 for x in m.reshape(-1)]).encode() + self.ontotita(it).encode()
 
-    def idiotites(self, e: Any) -> str:
-        meri = [f"{n}={getattr(e, n, None)!r}" for n in _GNORISMATA]
+    def idiotites(self, e: Any, kinisi: str = "") -> str:
+        meri = [f"kinisi={kinisi}", *(f"{n}={getattr(e, n, None)!r}" for n in _GNORISMATA)]
         for rel in getattr(e, "IsDefinedBy", None) or ():
             if rel.is_a("IfcRelDefinesByProperties"):
                 meri.append(self.ontotita(rel.RelatingPropertyDefinition))
@@ -201,14 +262,15 @@ def apotypomata(
         if d.get("morfi") == MORFI and d.get("agnoountai") == list(agnoountai):
             return Apotypomata(sha, d["stoixeia"])
     f = diavase(arxeio) if f is None else f
-    a = _Anagnosi(f, agnoountai)
+    a, kin = _Anagnosi(f, agnoountai), kinisi(f)
     apo: dict[str, list[str | None]] = {}
     for e in stoixeia(f):
         gid = str(e.GlobalId)
         if gid in apo:
             raise ValueError(f"διπλός GlobalId στο {arxeio.name}: {gid}")
         diadromi = (uel.get_pset(e, "PGH_C4D") or {}).get("Διαδρομή_C4D")
-        apo[gid] = [a.geometria(e), a.idiotites(e), a.yliko(e), e.is_a(), _orofos(e), e.Name, diadromi]
+        idiotites = a.idiotites(e, kin.get(gid, ""))
+        apo[gid] = [a.geometria(e), idiotites, a.yliko(e), e.is_a(), _orofos(e), e.Name, diadromi, _rolo(e)]
     if p is not None:
         p.parent.mkdir(parents=True, exist_ok=True)
         prosorino = p.with_suffix(".tmp")

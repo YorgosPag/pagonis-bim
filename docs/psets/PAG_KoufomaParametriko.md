@@ -17,6 +17,7 @@
 | `ShutterBoxHeight`, `ShutterBoxDepth`, `ShutterBoxSource` | κουτί ρολού |
 | `SlatCount`, `SlatSource`, `SlatCatalogueDifference` | φυλλαράκια, πηγή τους, διαφορά από τον κατάλογο |
 | `RollDiameterOpen`, `RollDiameterMax`, `RollFitsBox` | διάμετρος με το ρολό ανοιχτό, όριο του κουτιού, αν χωρά |
+| `Proposal` | τι είναι πρόταση και τι περιμένει (`protasi` του καταλόγου) |
 | `NoSource` | όσα δεν έχουν πηγή |
 | `Generator` | εργαλείο και έκδοση |
 

@@ -251,6 +251,46 @@ def test_kalymmeni_opsi_kai_xroma(tmp_path: Path) -> None:
     assert len(_asynexeies(_trexe(tmp_path, _montelo(tmp_path / "b.ifc", xroma)))) == 1
 
 
+def _gymnes(r: Any) -> dict[tuple[str, int], str]:
+    return {(e["stoixeio"]["onoma"], e["moires"]): e["zoni"] for e in r.dedomena["synexeia_opsis"]["gymnes"]["opseis"]}
+
+
+def test_opseis_xoris_katholou_monosi(tmp_path: Path) -> None:
+    """Οι τρεις πλευρές χωρίς καμία μόνωση βγαίνουν σε χωριστή λίστα. Η τέταρτη είναι λάθος συνέχειας, όχι εδώ."""
+    epipleon: list[tuple[str, str, Kouti]] = [
+        ("IfcSlab", "EKSOSTIS", (10, 0, 3, 12, 2, 3.2)),
+        ("IfcColumn", "PERGOLA", (20, 0, 0, 20.3, 0.3, 3)),
+        ("IfcWall", "TOIXOS", (0.5, -2, 0, 0.7, 2, 6)),  # κλείνει τη θέα προς +x
+    ]
+    ifc = _montelo(tmp_path / "a.ifc", epipleon)
+    xoris = _trexe(tmp_path, ifc)
+    assert xoris.dedomena["synexeia_opsis"]["gymnes"] is None
+    grapse_pyli(xoris, tmp_path / "x")
+    assert "**δεν ελέγχθηκαν**" in (tmp_path / "x" / ARXEIO_PYLIS_MD).read_text(encoding="utf-8")
+
+    pergola = {"poia": {"onoma": "^PERGOLA"}, "logos": "μένει εμφανής", "pigi": "φανταστική απόφαση"}
+    kamia = {"poia": {"onoma": "^DEN_YPARXEI"}, "logos": "άλλο", "pigi": "φανταστική απόφαση"}
+    r = _trexe(tmp_path, ifc, gymnes={"ektos": [pergola, kamia], "zones": {"ισόγειο": ["01"]}})
+    assert _gymnes(r) == {(f"KOLONA_{i}", g): "ισόγειο" for i in (1, 2) for g in (90, 180)}
+    gy = r.dedomena["synexeia_opsis"]["gymnes"]
+    assert gy["zones"] == {
+        "ισόγειο": {"opseis": 4, "m2": pytest.approx(4.8, rel=0.01)},
+        "όροφοι": {"opseis": 0, "m2": 0},
+    }
+    assert {k: x["kommatia"] for k, x in gy["ektos"].items()} == {
+        "άλλο": 0,
+        "δεν βλέπει έξω": 2,
+        "μένει εμφανής": 4,
+        "μέτωπο εξώστη": 4,
+    }
+    # τα λάθη και το αν περνά δεν αλλάζουν
+    assert _asynexeies(r) == _asynexeies(xoris) and r.perna == xoris.perna
+    assert r.dedomena["synexeia_opsis"]["ektos"] == xoris.dedomena["synexeia_opsis"]["ektos"]
+    grapse_pyli(r, tmp_path / "g")
+    md = (tmp_path / "g" / ARXEIO_PYLIS_MD).read_text(encoding="utf-8")
+    assert "ισόγειο 4 (4.8 m²) · όροφοι 0" in md and "### ισόγειο: τα πρώτα 4 από 4" in md
+
+
 def test_kanonas_os_ta_tetragonika(tmp_path: Path) -> None:
     ifc = _montelo(tmp_path / "a.ifc")
     k = {"kodikos": "S", "a": {"onoma": "KOLONA_2"}, "eidos": "asynexeia", "megisto_m2": 1.3, "logos": "x", "pigi": "y"}
@@ -329,6 +369,11 @@ def test_rythmisi_den_xanetai_siopila(tmp_path: Path) -> None:
         {"idiotita_logou": "Logos"},
         {"logoi": []},
         {"idiotita_logou": "A.B", "logos_synexeias": "άλλος"},
+        {"gymnes": {"agnosto": 1}},
+        {"gymnes": {"zones": {"Α": ["1"], "Β": ["1"]}}},
+        {"gymnes": {"zones": {"όροφοι": ["1"]}}},
+        {"gymnes": {"ektos": [{"poia": {"onoma": "X"}, "logos": "x", "pigi": " "}]}},
+        {"gymnes": {"ektos": [{"poia": "ola", "logos": "x", "pigi": "y"}]}},
     ],
 )
 def test_lathos_rythmisi(tmp_path: Path, alla: dict[str, Any]) -> None:

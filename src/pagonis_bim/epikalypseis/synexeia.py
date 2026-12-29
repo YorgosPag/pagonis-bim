@@ -15,7 +15,7 @@ import numpy as np
 import shapely
 from numpy.typing import NDArray
 from shapely.affinity import translate
-from shapely.geometry import box
+from shapely.geometry import Polygon, box
 
 from .epilogi import Epilogi, diavase_epilogi
 
@@ -32,6 +32,7 @@ EKTOS_MESA = "δεν βλέπει έξω"
 EKTOS_THAMMENO = "μέσα σε άλλον φέροντα"
 VATHOS_XOROY_M = 0.05  # χωρίς πηγή: τόσο πέρα από το κομμάτι που λείπει κοιτάμε σε ποιον χώρο είμαστε
 EKTOS_KATO = "μόνωση μόνο από πάνω"
+ALLOI_OROFOI = "όροφοι"
 
 
 @dataclass(frozen=True)
@@ -58,6 +59,24 @@ class Armos:
 
 
 @dataclass(frozen=True)
+class GymnoApoApofasi:
+    poia: Epilogi
+    logos: str
+    pigi: str
+
+
+@dataclass(frozen=True)
+class Gymnes:
+    """Λίστα με τις όψεις που δεν έχουν καθόλου μόνωση. Ενημερώνει, δεν σταματά."""
+
+    ektos: tuple[GymnoApoApofasi, ...] = ()  # όσα μια απόφαση του έργου θέλει γυμνά
+    zones: tuple[tuple[str, tuple[str, ...]], ...] = ()  # (όνομα, όροφοι του IFC), π.χ. υπόγειο και πιλοτή χωριστά
+
+    def zoni(self, orofos: str) -> str:
+        return next((z for z, orofoi in self.zones if orofos in orofoi), ALLOI_OROFOI)
+
+
+@dataclass(frozen=True)
 class Rythmisi:
     """Το ``synexeia_opsis`` του αρχείου έργου."""
 
@@ -74,6 +93,26 @@ class Rythmisi:
     logoi: tuple[str, ...] = ("θερμική", "συνέχεια όψης")
     logos_synexeias: str = "συνέχεια όψης"  # αυτός ο λόγος θέλει τη μόνωση να βλέπει έξω
     oria: OriaSynexeias = field(default_factory=OriaSynexeias)
+    gymnes: Gymnes | None = None  # χωρίς αυτό δεν βγαίνει η λίστα
+
+
+def _diavase_gymnes(d: Any) -> Gymnes:
+    if not isinstance(d, dict) or set(d) - {"ektos", "zones"}:
+        raise ValueError("gymnes = {ektos, zones}")
+    ektos = []
+    for x in d.get("ektos", []):
+        if set(x) != {"poia", "logos", "pigi"} or not str(x["logos"]).strip() or not str(x["pigi"]).strip():
+            raise ValueError("κάθε gymnes.ektos θέλει poia, logos και pigi")
+        ektos.append(GymnoApoApofasi(diavase_epilogi(x["poia"]), str(x["logos"]), str(x["pigi"])))
+        if ektos[-1].poia.ola:
+            raise ValueError("το gymnes.ektos δεν γίνεται «ola»")
+    zones = d.get("zones", {})
+    if not isinstance(zones, dict) or not all(isinstance(v, list) and v for v in zones.values()):
+        raise ValueError("gymnes.zones = {όνομα: [όροφοι του IFC]}")
+    orofoi = [str(o) for v in zones.values() for o in v]
+    if len(orofoi) != len(set(orofoi)) or ALLOI_OROFOI in zones:
+        raise ValueError(f"gymnes.zones: κάθε όροφος σε μία ζώνη, το όνομα «{ALLOI_OROFOI}» είναι για τους υπόλοιπους")
+    return Gymnes(tuple(ektos), tuple((str(k), tuple(str(o) for o in v)) for k, v in zones.items()))
 
 
 def diavase_rythmisi(d: Any) -> Rythmisi:
@@ -118,6 +157,8 @@ def diavase_rythmisi(d: Any) -> Rythmisi:
         oria = OriaSynexeias(**d.get("oria", {}))
         if any(not isinstance(x, (int, float)) or isinstance(x, bool) or x <= 0 for x in dataclasses.astuple(oria)):
             raise ValueError("κάθε όριο είναι θετικός αριθμός")
+        if "gymnes" in d:
+            k["gymnes"] = _diavase_gymnes(d["gymnes"])
         return Rythmisi(**k, armoi=tuple(armoi), oria=oria)
     except (TypeError, ValueError, KeyError) as e:
         raise ValueError(f"synexeia_opsis: {e}") from e
@@ -173,7 +214,7 @@ class Kommati:
     platos: tuple[float, float]  # κατά μήκος της όψης
     z: tuple[float, float]
     kentro: tuple[float, float, float]
-    apo: str  # «κάτω» ή «πάνω»: από πού έρχεται η μόνωση
+    apo: str  # «κάτω» ή «πάνω»: από πού έρχεται η μόνωση. Κενό: δεν έχει ούτε από κάτω ούτε από πάνω
     ektos: str
     gymno: float  # πλάτος ολόκληρης της γυμνής όψης, από την οποία αυτό είναι μία λωρίδα
     antifatikoi: tuple[str, ...]  # χώροι του IFC που διαφωνούν αν εδώ είναι έξω
@@ -229,8 +270,10 @@ def _diastimata(g: Any, elaxisto: float) -> list[tuple[float, float]]:
     return [x for x in r if x[1] - x[0] >= elaxisto]
 
 
-def _leipoun(gymna: list[tuple[int, Any]], monosi: Any, o: OriaSynexeias) -> list[tuple[int, Any, str]]:
-    """Όσα γυμνά κομμάτια έχουν μόνωση αμέσως από κάτω ή από πάνω. Το ένα δίνει συνέχεια στο επόμενο.
+def _leipoun(
+    gymna: list[tuple[int, Any]], monosi: Any, o: OriaSynexeias
+) -> tuple[list[tuple[int, Any, str]], list[tuple[int, Any]]]:
+    """(γυμνά κομμάτια με μόνωση αμέσως από κάτω ή από πάνω, τα υπόλοιπα). Το ένα δίνει συνέχεια στο επόμενο.
 
     Κάθε κατακόρυφη λωρίδα κρίνεται μόνη της: αν η μόνωση πιάνει μέρος του πλάτους, λείπει μόνο εκείνο το μέρος."""
     r: list[tuple[int, Any, str]] = []
@@ -263,7 +306,7 @@ def _leipoun(gymna: list[tuple[int, Any]], monosi: Any, o: OriaSynexeias) -> lis
                 ypoloipa = epomena
             menoun += [(i, y) for y in ypoloipa]
         oura = menoun
-    return r
+    return r, oura
 
 
 def _simeia(p: Any) -> list[tuple[float, float]]:
@@ -337,6 +380,8 @@ def _eleftheri(p: Any, d: float, uz: Fl, w: Fl, o: OriaSynexeias) -> float:
 def vres(st: Mapping[str, _Soma], layers: Any, r: Rythmisi, xoroi: Sequence[Xoros] = ()) -> list[Kommati]:
     """Κάθε κομμάτι όψης φέροντος όπου λείπει η συνέχεια της μόνωσης. `layers(gid)`: τα layers ενός στοιχείου.
 
+    Με `gymnes` στη ρύθμιση, και όσα δεν έχουν μόνωση ούτε από κάτω ούτε από πάνω (κενό `apo`).
+
     Αν η όψη είναι έξω το λέει ο χώρος μπροστά της. Χωρίς χώρο εκεί, κρίνει ο ελεύθερος χώρος ως το πρώτο εμπόδιο."""
     o = r.oria
 
@@ -360,12 +405,15 @@ def vres(st: Mapping[str, _Soma], layers: Any, r: Rythmisi, xoroi: Sequence[Xoro
     empodia = np.array([pianei(r.empodia, g) for g in gids], bool)[poios]
     syn = float(np.cos(np.radians(o.gonia_moires)))
     fk, mk = feron[tp], monosi[tp]
+    gymna_ektos: dict[int, str] = {}
+    for x in reversed(r.gymnes.ektos if r.gymnes else ()):
+        gymna_ektos |= {i: x.logos for i, g in enumerate(gids) if feron[i] and pianei(x.poia, g)}
     apotelesma: list[Kommati] = []
     for nd in _dieythynseis(nn[fk], emvada[fk], syn):
         pros, apenanti = nn @ nd > syn, nn @ -nd > syn
         fe = _Opseis(tr[fk & pros], tp[fk & pros], nd)
         mo = _Opseis(tr[mk & apenanti], tp[mk & apenanti], nd)
-        if not len(mo.d):
+        if not len(mo.d) and r.gymnes is None:
             continue
         alla = _Opseis(tr[~mk & apenanti], tp[~mk & apenanti], nd)
         epipeda: list[float] = []
@@ -375,9 +423,9 @@ def vres(st: Mapping[str, _Soma], layers: Any, r: Rythmisi, xoroi: Sequence[Xoro
         thea: tuple[Fl, Fl] | None = None
         for d in epipeda:
             sm = mo.sto(d, o.anoxi_m)
-            if sm.start == sm.stop:
+            if sm.start == sm.stop and r.gymnes is None:
                 continue
-            mon = mo.enosi(sm)
+            mon = mo.enosi(sm) if sm.start < sm.stop else Polygon()
             sf = fe.sto(d, o.anoxi_m)
             monomeno = mon.buffer(2e-3)
             sa = alla.sto(d, o.anoxi_m)
@@ -389,7 +437,8 @@ def vres(st: Mapping[str, _Soma], layers: Any, r: Rythmisi, xoroi: Sequence[Xoro
                     # τι άλλο ακουμπά στην όψη: μόνο γύρω από το κομμάτι, σε ένα επίπεδο πέφτουν χιλιάδες τρίγωνα
                     kalymma = alla.enosi(sa.start + dentro.query(p)).buffer(2e-3)
                     gymna += [(int(i), q) for q in _xoris_lorides(p.difference(kalymma), o)]
-            for i, p, apo in _leipoun(gymna, mon, o):
+            synexeies, menoun = _leipoun(gymna, mon, o)
+            for i, p, apo in synexeies + [(i, p, "") for i, p in menoun if r.gymnes is not None]:
                 if thea is None:
                     te = ola[empodia]
                     y = np.array([-nd[1], nd[0]])
@@ -408,6 +457,8 @@ def vres(st: Mapping[str, _Soma], layers: Any, r: Rythmisi, xoroi: Sequence[Xoro
                     ektos = f"{EKTOS_ARMOS}: {armos[0]}"
                 elif i in eksostis:
                     ektos = EKTOS_EKSOSTIS
+                elif not apo and i in gymna_ektos:
+                    ektos = gymna_ektos[i]
                 elif _thammeno(p, d, nd, st, [g for j, g in enumerate(gids) if feron[j] and j != i]):
                     ektos = EKTOS_THAMMENO
                 elif (
@@ -416,7 +467,7 @@ def vres(st: Mapping[str, _Soma], layers: Any, r: Rythmisi, xoroi: Sequence[Xoro
                     else _eleftheri(p, d, *thea, o) < o.min_eleftheri
                 ):
                     ektos = EKTOS_MESA
-                elif mon.intersection(box(x0, z0 - 1e4, x1, z0)).area < o.min_emvado_m2:
+                elif apo and mon.intersection(box(x0, z0 - 1e4, x1, z0)).area < o.min_emvado_m2:
                     ektos = EKTOS_KATO
                 k = p.representative_point()
                 thesi = d * nd + k.x * np.array([-nd[1], nd[0]])

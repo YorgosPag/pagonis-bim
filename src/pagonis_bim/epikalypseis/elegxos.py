@@ -41,6 +41,7 @@ ARXEIO = "epikalypseis.json"
 ARXEIO_MD = "ANAFORA.md"
 ARXEIO_BCF = "epikalypseis.bcf"
 EKDOSI = 2
+SXESI_CLASH = "IfcRelInterferesElements/Clash"
 XORIS_PIGI = "χωρίς πηγή (ΠΑΡ-01: προεπιλογή του εργαλείου, αλλάζει με --parametroi)"
 
 KATIGORIES = {"a": "α — διπλά στοιχεία", "b": "β — συνεπίπεδες όψεις (z-fighting)", "g": "γ — σκληρές συγκρούσεις"}
@@ -339,24 +340,45 @@ def _orofos(e: Any) -> str:
     return "—"
 
 
-def dilomena_zevgi(f: Any) -> set[frozenset[int]]:
-    """Ζεύγη που δηλώνει το ίδιο το IFC (σύνθεση, σύνδεση, ηθελημένη επικάλυψη, κούφωμα σε φέρον)."""
-    z: set[frozenset[int]] = set()
+def dilomenes_sxeseis(f: Any) -> dict[frozenset[int], str]:
+    """Ζεύγη που δηλώνει το ίδιο το IFC, με τη σχέση που το λέει (σύνθεση, σύνδεση, ηθελημένη επικάλυψη, άνοιγμα).
 
-    def pros(a: Any, b: Any) -> None:
+    `IfcRelInterferesElements` με είδος «Clash» δεν δηλώνει πρόθεση αλλά εύρημα ελέγχου: βγαίνει χωριστά."""
+    z: dict[frozenset[int], str] = {}
+
+    def pros(a: Any, b: Any, sxesi: str) -> None:
         if a is not None and b is not None and a.id() != b.id():
-            z.add(frozenset((a.id(), b.id())))
+            z.setdefault(frozenset((a.id(), b.id())), sxesi)
 
-    for r in f.by_type("IfcRelAggregates") + f.by_type("IfcRelNests"):
-        for o in r.RelatedObjects:
-            pros(r.RelatingObject, o)
-    for klasi in ("IfcRelConnectsElements", "IfcRelInterferesElements"):
+    for klasi in ("IfcRelAggregates", "IfcRelNests"):
         for r in f.by_type(klasi):
-            pros(r.RelatingElement, r.RelatedElement)
+            for o in r.RelatedObjects:
+                pros(r.RelatingObject, o, klasi)
     gemisma = {r.RelatingOpeningElement.id(): r.RelatedBuildingElement for r in f.by_type("IfcRelFillsElement")}
     for r in f.by_type("IfcRelVoidsElement"):
-        pros(r.RelatingBuildingElement, gemisma.get(r.RelatedOpeningElement.id()))
+        pros(r.RelatingBuildingElement, gemisma.get(r.RelatedOpeningElement.id()), "IfcRelVoidsElement")
+    clash = []
+    for klasi in ("IfcRelInterferesElements", "IfcRelConnectsElements"):
+        for r in f.by_type(klasi):
+            if str(getattr(r, "InterferenceType", None) or "").casefold() == "clash":
+                clash.append(r)
+            else:
+                pros(r.RelatingElement, r.RelatedElement, klasi)
+    for r in f.by_type("IfcRelConnectsPorts"):
+        akra = []
+        for port in (r.RelatingPort, r.RelatedPort):
+            akra += [n.RelatingObject for n in getattr(port, "Nests", None) or ()]
+            akra += [n.RelatedElement for n in getattr(port, "ContainedIn", None) or ()]
+        if len(akra) == 2:
+            pros(akra[0], akra[1], "IfcRelConnectsPorts")
+    for r in clash:
+        pros(r.RelatingElement, r.RelatedElement, SXESI_CLASH)
     return z
+
+
+def dilomena_zevgi(f: Any) -> set[frozenset[int]]:
+    """Ζεύγη που δηλώνει το ίδιο το IFC (σύνθεση, σύνδεση, ηθελημένη επικάλυψη, κούφωμα σε φέρον)."""
+    return set(dilomenes_sxeseis(f))
 
 
 def _nomimi(a: Any, b: Any, par: Parametroi) -> bool:

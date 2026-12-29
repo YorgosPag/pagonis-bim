@@ -14,7 +14,7 @@ import pytest
 from pagonis_bim.apotelesmata import PINAKAS, Apotelesmata, Geitones, apotypoma
 from pagonis_bim.epikalypseis.pyli import ARXEIO_PYLIS_MD, Montelo, diavase_kanones, grapse_pyli, pyli
 from pagonis_bim.epikalypseis.synexeia import ELEGXOS, PISO_AGNOSTO, PISO_THERMAINOMENOS, vres
-from test_synexeia_opsis import APAITISI, TOIXOI, _imiypaithrios, _kan, _montelo
+from test_synexeia_opsis import APAITISI, TOIXOI, _imiypaithrios, _kan, _montelo, _xoros
 
 GYMNES = {"toixoi": TOIXOI, "apaitisi": APAITISI}
 
@@ -107,11 +107,20 @@ def test_grigoros_idios_me_ton_pliri_se_kathe_allagi(tmp_path: Path) -> None:
     ifc = _imiypaithrios(
         tmp_path / "a.ifc",
         epipleon=[
-            ("IfcWall", "TOYVLO_PANO", (98, 0, 3.3, 99, 0.2, 6)),  # γυμνός, χωρίς χώρο μπροστά ή πίσω
-            ("IfcWall", "APENANTI", (98, -6.5, 0, 101.5, -6.3, 7)),  # κλείνει τη θέα από μακριά
+            ("IfcWall", "TOYVLO_PANO", (98, 0, 3.3, 99, 0.2, 6)),  # γυμνός, χωρίς χώρο μπροστά
+            # πίσω του ο μεγάλος χώρος, και πίσω από το χώρισμα ο μικρός: ποιος μετρά το κρίνει το χώρισμα
+            ("IfcWall", "TOYVLO_XORISMA", (98, 0.27, 3.3, 99, 0.33, 6)),
+            ("IfcWall", "APENANTI", (98, -6.5, 0, 99.5, -6.3, 7)),  # κλείνει τη θέα από μακριά
+            ("IfcWall", "FRAGMA", (99.9, -1.2, 0, 103.1, -1, 3)),  # κλείνει τον ημιυπαίθριο: η παρειά δεν βγάζει έξω
             ("IfcWall", "SKEPASTRO", (99.5, 0, 3, 103.5, 2, 3.2)),
         ],
         plaino=0.05,
+    )
+    _xoros(
+        _xoros(ifc, "APOTHIKI", "INTERNAL", (97, 0.2, 3.3, 99, 3, 6)),
+        "DOMATIO_X",
+        "INTERNAL",
+        (98, 0.34, 3.3, 99, 1, 6),
     )
     kan = diavase_kanones(_kan(tmp_path / "k.json", gymnes=GYMNES)).synexeia
     assert kan is not None and kan.gymnes is not None and kan.gymnes.apaitisi is not None
@@ -119,6 +128,21 @@ def test_grigoros_idios_me_ton_pliri_se_kathe_allagi(tmp_path: Path) -> None:
     m.fortose(m.stoixeia)
     xoroi = m.xoroi(kan)
     vasi = vres(m.st, m.layers, kan, xoroi)
+    # η θέα μετριέται μόνο από όσα είναι στο κλειδί: ο απέναντι τοίχος, στα 6,3 μ., πρέπει να είναι μέσα
+    onoma = {str(e.Name): g for g, e in m.stoixeia.items()}
+
+    def amfivoles(k: list[Any]) -> list[bool]:
+        return [x.amfivolo for x in k if x.gid == onoma["TOYVLO_PANO"] and x.moires == 270]
+
+    xoris = {g: x for g, x in m.st.items() if g != onoma["APENANTI"]}
+    assert (amfivoles(vasi), amfivoles(vres(xoris, m.layers, kan, xoroi))) == ([True], [False])
+    # το ίδιο στα πλάγια: με το φράγμα η στενή όψη της κολόνας δεν είναι παρειά ανοίγματος, και θέλει 10 εκ.
+    xoris = {g: x for g, x in m.st.items() if g != onoma["FRAGMA"]}
+    lepta = [
+        [x.elaxisto for x in k if x.gid == onoma["KOL_A"] and x.moires == 0]
+        for k in (vasi, vres(xoris, m.layers, kan, xoroi))
+    ]
+    assert lepta == [[0.1], []]
     with Apotelesmata(tmp_path / "r.sqlite", ELEGXOS, "1") as a:
         assert vres(m.st, m.layers, kan, xoroi, a) == vasi
         nea = a.m.nea

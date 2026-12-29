@@ -44,6 +44,12 @@ def parser(sub: Any) -> argparse.ArgumentParser:
         help="σταθερό και συρόμενο: κολονάκι στη μέση, ή εκεί που τα δύο ορατά τζάμια βγαίνουν ίσα σε πλάτος",
     )
     p.add_argument("--rolo", default="rolo_183x213", help="κατάλογος ρολού (όνομα ή .json)")
+    p.add_argument(
+        "--fyllaraki",
+        default="fyllaraki_alu_37_ax40",
+        metavar="ΚΑΤΑΛΟΓΟΣ|modelo",
+        help="φυλλαράκι ρολού με πίνακα διαμέτρων (όνομα ή .json)· modelo = μένουν του μοντέλου",
+    )
     p.add_argument("--onomata", default="onomata", help="ονόματα κουφωμάτων και μερών στο μοντέλο (όνομα ή .json)")
     p.add_argument("--tzami-pachos", type=float, help="πάχος υαλοπίνακα, χιλ. (προεπιλογή: του καταλόγου)")
     p.add_argument(
@@ -73,6 +79,7 @@ def trexe(a: argparse.Namespace) -> int:
             syromeno_statero=tuple((g, x) for g, _, x in (q.rpartition("=") for q in a.syromeno_statero)),
             syromeno_diairesi=a.syromeno_diairesi,
             rolo=a.rolo,
+            fyllaraki=None if a.fyllaraki == "modelo" else a.fyllaraki,
             onomata=a.onomata,
             tzami_pachos=a.tzami_pachos,
             tzami_synthesi=a.tzami_synthesi,

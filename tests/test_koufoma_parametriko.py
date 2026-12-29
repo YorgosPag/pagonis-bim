@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import itertools
 import json
 import re
 from dataclasses import replace
@@ -119,7 +120,7 @@ def zeygos(tmp_path_factory: pytest.TempPathFactory) -> tuple[Any, Any, dict[str
     ty = ifcopenshell.api.root.create_entity(m.f, ifc_class="IfcWindowType", name="κρυφό φύλλο")
     m.f.create_entity("IfcRelDefinesByType", GlobalId=ifcopenshell.guid.new(), RelatedObjects=[kryfo], RelatingType=ty)
     m.f.write(str(d / "a.ifc"))
-    ap = efarmose(d / "a.ifc", d / "b.ifc", Rythmiseis(tzami_pachos=36))
+    ap = efarmose(d / "a.ifc", d / "b.ifc", Rythmiseis(tzami_pachos=36, fyllaraki=None))
     return ifcopenshell.open(str(d / "a.ifc")), ifcopenshell.open(str(ap.arxeio)), ap.anafora, d
 
 
@@ -331,6 +332,7 @@ def test_statero_sto_montelo(zeygos: tuple[Any, Any, dict[str, Any], Path], tmp_
     a, _, _, d = zeygos
     w = next(x for x in a.by_type("IfcDoor") if x.Name == "ΚΟΥΦΩΜΑ_4")
     r = Rythmiseis(
+        fyllaraki=None,
         seira_syromenou=_statero(tmp_path),
         syromeno_vythisi=30,
         syromeno_diairesi="isa_tzamia",
@@ -361,9 +363,106 @@ def test_statero_sto_montelo(zeygos: tuple[Any, Any, dict[str, Any], Path], tmp_
         efarmose(d / "a.ifc", tmp_path / "t.ifc", replace(r, syromeno_statero=((w.GlobalId, "mesa"),)))
 
 
+FYLLARAKI = {
+    "kodikos": "FANTASTIKO_40x9",
+    "pigi": "φανταστικός πίνακας",
+    "ypsos": 40,
+    "pachos": 9,
+    "axonas_diametros": 40,
+    "diametroi": [[1000, 100], [1500, 130], [2000, 145], [2300, 155]],
+    "ypsos_sto_kouti": 100,
+    "platos_megisto": 1500,
+    "emvado_megisto_m2": 3.0,
+    "alles_piges": [
+        {"pigi": "δεύτερη", "diametroi": [[1400, 130], [1900, 150]], "choros_epipleon": 20},
+    ],
+}
+
+
+@pytest.fixture
+def fyllaraki(tmp_path: Path) -> str:
+    x = tmp_path / "fyllaraki.json"
+    x.write_text(json.dumps(FYLLARAKI), encoding="utf-8")
+    return str(x)
+
+
+@pytest.mark.parametrize(
+    ("ypsos", "diametros", "krisi", "alli"),
+    [
+        (900, 100, kt.CHORA, kt.CHORA),  # ακριβώς στη γραμμή 1000
+        (901, 130, kt.CHORA, kt.CHORA),
+        (1600, 145, kt.CHORA, "χωρίς στοιχείο για αυτό το ύψος"),
+        (1850, 145, kt.ORIAKA, kt.DEN_CHORA),
+        (2150, 155, kt.ORIAKA, kt.DEN_CHORA),  # μπαίνει, αλλά με λιγότερο αέρα
+        (2201, None, kt.EKTOS_PINAKA, kt.DEN_CHORA),
+    ],
+)
+def test_diametros_apo_ton_pinaka(fyllaraki: str, ypsos: float, diametros: float, krisi: str, alli: str) -> None:
+    t = kt.tyligma(ypsos, kt.katalogos_rolou(ROLO, fyllaraki))
+    assert (t.ypsos, t.diametros, t.krisi, dict(t.alles)["δεύτερη"]) == (ypsos + 100, diametros, krisi, alli)
+
+
+def test_fyllaraki_oria_kai_axonas(tmp_path: Path, fyllaraki: str) -> None:
+    r = kt.katalogos_rolou(ROLO, fyllaraki)
+    assert kt.ektos_orion_rolou(1500, 2000, r) == []
+    assert [x.split(",")[0] for x in kt.ektos_orion_rolou(1600, 2000, r)] == [
+        "ρολό: πλάτος 1600",
+        "ρολό: εμβαδόν 3.20 m²",
+    ]
+    x = tmp_path / "allos_axonas.json"
+    x.write_text(json.dumps(FYLLARAKI | {"axonas_diametros": 60}), encoding="utf-8")
+    with pytest.raises(ValueError, match="άξονα 60"):
+        kt.katalogos_rolou(ROLO, str(x))
+
+
+def test_o_katalogos_fyllariou_grafei_piges() -> None:
+    f = kt.fortose_katalogo(Rythmiseis().fyllaraki or "")
+    for x in (f, *f["alles_piges"]):
+        assert x["pigi"]
+        ypsi, diametroi = zip(*x["diametroi"], strict=True)
+        assert list(ypsi) == sorted(ypsi) and list(diametroi) == sorted(diametroi)
+    assert f["ypsos_sto_kouti_pigi"]
+
+
+def test_nea_fyllarakia_sto_montelo(
+    zeygos: tuple[Any, Any, dict[str, Any], Path], tmp_path: Path, fyllaraki: str
+) -> None:
+    _, b, _, d = zeygos  # το b έχει ήδη τύπους ρολών: δύο ρολά μοιράζονται έναν
+    ena, dyo = (next(w for w in b.by_type("IfcWindow") if w.Name == n) for n in ("ΚΟΥΦΩΜΑ_1", "ΚΟΥΦΩΜΑ_2"))
+    r = Rythmiseis(tzami_pachos=36, fyllaraki=fyllaraki, mono=(ena.GlobalId,))
+    ap = efarmose(d / "b.ifc", tmp_path / "f.ifc", r)
+    c = ifcopenshell.open(str(ap.arxeio))
+    x = ap.anafora["koufomata"][0]
+
+    def fylla(f: Any, w: Any) -> list[Any]:
+        es = uel.get_decomposition(f.by_guid(w.GlobalId))
+        return [e for e in es if (e.Name or "").startswith("Φυλλαράκι")]
+
+    palia, nea = fylla(b, ena), fylla(c, ena)
+    assert x["fyllarakia"] == len(nea) == len(palia) + ap.anafora["synopsi"]["nea_fyllarakia"] > len(palia)
+    assert {e.GlobalId: e.Name for e in palia}.items() <= {e.GlobalId: e.Name for e in nea}.items()
+    assert len({e.Name for e in nea}) == len(nea)
+    assert len({uel.get_aggregate(e).GlobalId for e in nea}) == 1
+    # συνεχόμενα από κάτω ως πάνω, χωρίς κενό και χωρίς επικάλυψη
+    v = sorted((v[:, 2].min() * 1000, v[:, 2].max() * 1000) for v, _ in plegmata(c, nea, nimata=1).values())
+    assert all(p[1] == pytest.approx(q[0], abs=0.01) for p, q in itertools.pairwise(v))
+    assert {round(q - p) for p, q in v[1:]} == {40}
+    assert v[-1][1] >= 3000 + x["parametroi"]["ypsos"]
+    # το άλλο ρολό κρατά τον τύπο του και τα φυλλαράκια του
+    rolo = {w.Name: next(e for e in uel.get_decomposition(w) if e.Name == "ΡΟΛΟ_ΣΥΝΟΛΟ") for w in (ena, dyo)}
+    p = {n: uel.get_psets(uel.get_type(c.by_guid(e.GlobalId)))["PAGONIS_Rolo"] for n, e in rolo.items()}
+    assert p["ΚΟΥΦΩΜΑ_1"]["SlatPitch"] == pytest.approx(0.04)
+    assert p["ΚΟΥΦΩΜΑ_2"]["SlatPitch"] == pytest.approx(0.05929, abs=1e-5)
+    assert len(fylla(c, dyo)) == len(fylla(b, dyo))
+    # ίδια είσοδος, ίδιο αρχείο: και τα νέα GlobalId
+    assert {e.GlobalId for e in nea} == {
+        e.GlobalId for e in fylla(ifcopenshell.open(str(efarmose(d / "b.ifc", tmp_path / "g.ifc", r).arxeio)), ena)
+    }
+
+
 def test_proeidopoiisi_otan_to_rolo_den_chora(zeygos: tuple[Any, Any, dict[str, Any], Path]) -> None:
     koufomata = {x["Name"]: x for x in zeygos[2]["koufomata"]}
-    assert any("δεν χωρά στο κουτί με 5 χιλ. αέρα" in x for x in koufomata["ΚΟΥΦΩΜΑ_4"]["proeidopoiiseis"])
+    assert any("δεν χωρά στο κουτί" in x and "με 5 χιλ. αέρα" in x for x in koufomata["ΚΟΥΦΩΜΑ_4"]["proeidopoiiseis"])
     assert koufomata["ΚΟΥΦΩΜΑ_1"]["proeidopoiiseis"] == []
 
 

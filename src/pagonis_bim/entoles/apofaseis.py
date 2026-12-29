@@ -34,12 +34,12 @@ def parser(sub: Any) -> argparse.ArgumentParser:
     return p
 
 
-def diavase_ifc(zeygi: Sequence[str]) -> dict[str, Path]:
+def diavase_ktiria(zeygi: Sequence[str], orisma: str = "--ifc") -> dict[str, Path]:
     r: dict[str, Path] = {}
     for s in zeygi:
         k, _, p = s.partition("=")
         if not k or not p or k in r:
-            raise ValueError(f"το --ifc θέλει ΚΤΙΡΙΟ=ΑΡΧΕΙΟ, μία φορά για κάθε κτίριο, όχι «{s}»")
+            raise ValueError(f"το {orisma} θέλει ΚΤΙΡΙΟ=ΑΡΧΕΙΟ, μία φορά για κάθε κτίριο, όχι «{s}»")
         r[k] = Path(p)
         if not r[k].is_file():
             raise ValueError(f"δεν βρέθηκε: {p}")
@@ -53,7 +53,7 @@ def trexe(a: argparse.Namespace) -> int:
             raise ValueError("η έξοδος δεν γράφεται σε φάκελο «public» ή μέσα σε repository git")
         ap = diavase_apofaseis(Path(a.apofaseis))
         allaxan = sygkrine_ekdoseis(diavase_apofaseis(Path(a.proigoumenes)), ap) if a.proigoumenes else []
-        d = elegxe(ap, diavase_ifc(a.ifc), a.nimata, a.ekdosi)
+        d = elegxe(ap, diavase_ktiria(a.ifc), a.nimata, a.ekdosi)
         d["allaxe_o_elegxos"] = allaxan
         k = keimeno(d)
         if allaxan:

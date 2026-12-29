@@ -27,6 +27,9 @@ def parser(sub: Any) -> argparse.ArgumentParser:
         "--syromeno-vythisi", type=float, default=0.0, help="πόσο βυθίζεται στο δάπεδο η κάσα των συρόμενων, χιλ."
     )
     p.add_argument(
+        "--syromeno-keno-odigou", type=float, default=0.0, help="ελάχιστο κενό κάσας συρόμενου και οδηγού ρολού, χιλ."
+    )
+    p.add_argument(
         "--syromeno-statero",
         nargs="*",
         default=(),
@@ -54,6 +57,7 @@ def trexe(a: argparse.Namespace) -> int:
             seira=a.seira,
             seira_syromenou=a.seira_syromenou,
             syromeno_vythisi=a.syromeno_vythisi,
+            syromeno_keno_odigou=a.syromeno_keno_odigou,
             syromeno_statero=tuple((g, x) for g, _, x in (q.rpartition("=") for q in a.syromeno_statero)),
             rolo=a.rolo,
             onomata=a.onomata,

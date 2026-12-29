@@ -50,6 +50,7 @@ class Rythmiseis:
     seira: str = "aluplast_ideal_4000"
     seira_syromenou: str | None = None  # None = στα συρόμενα αλλάζει μόνο το ρολό: κάσα, φύλλα, υαλοπίνακες μένουν
     syromeno_vythisi: float = 0.0  # χιλ.: πόσο βυθίζεται στο δάπεδο η κάσα των συρόμενων
+    syromeno_keno_odigou: float = 0.0  # χιλ.: ελάχιστο κενό κάσας συρόμενου και οδηγού ρολού
     syromeno_statero: tuple[tuple[str, str], ...] = ()  # (GlobalId, aristera | dexia): ποιο φύλλο μένει σταθερό
     rolo: str = "rolo_183x213"
     onomata: str = "onomata"
@@ -226,6 +227,15 @@ def metrise(
         ks = kt.fortose_katalogo(r.seira_syromenou)
         # κάσα με άλλο βάθος: μένει στη θέση της η μέσα όψη, η διαφορά πάει προς τα έξω
         y_kasas = mm(hi[1] - lo[1]) - float(ks["vathos_kasas"])
+        if rolo:
+            # όπου δεν φτάνει το κενό ως τον οδηγό, όλη η κάσα πάει τόσο πιο μέσα
+            odigos = yk + float(kt.fortose_katalogo(r.rolo)["odigos_vathos"]) / 2
+            mesa = round(odigos + r.syromeno_keno_odigou - y_kasas, 1)
+            if mesa > 0 and r.syromeno_keno_odigou > 0:
+                y_kasas = round(y_kasas + mesa, 1)
+                proeid.append(
+                    f"κάσα {mesa:g} χιλ. πιο μέσα από τη σημερινή, για κενό {r.syromeno_keno_odigou:g} στον οδηγό"
+                )
         vythisi = r.syromeno_vythisi
         statero = dict(r.syromeno_statero).get(w.GlobalId)
         if statero is not None:
@@ -494,6 +504,7 @@ def _times(g: _Grafi, m: Metrimeno, k: kt.Koufoma, kat: dict[str, Any]) -> dict[
         "GlassThickness": mikos(float(t)),
         "GlassVisibleArea": ("IfcReal", round(k.emvado_tzamiou_mm2 / 1e6, 4)),
         "NoSource": ", ".join(kat["choris_pigi"]),
+        "Proposal": kat.get("protasi"),
         "Generator": ERGALEIO,
     }
     if p.rolo:

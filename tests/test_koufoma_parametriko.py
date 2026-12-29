@@ -317,6 +317,13 @@ def test_statero_sto_montelo(zeygos: tuple[Any, Any, dict[str, Any], Path], tmp_
     k = ap.anafora["koufomata"][0]
     prin = kt.fortose_katalogo("aluplast_multi_sliding_80")["vathos_kasas"]
     assert k["parametroi"]["y_kasas"] == pytest.approx(prin - 120, abs=0.1)
+    # μεγαλύτερο κενό ως τον οδηγό: η κάσα πάει πιο μέσα, και το λέει η αναφορά
+    y0 = k["parametroi"]["y_kasas"]
+    odigos = k["y_kourtinas"] + kt.fortose_katalogo(ROLO)["odigos_vathos"] / 2
+    q = replace(r, syromeno_keno_odigou=y0 - odigos + 3)
+    k3 = efarmose(d / "a.ifc", tmp_path / "k.ifc", q).anafora["koufomata"][0]
+    assert k3["parametroi"]["y_kasas"] == pytest.approx(y0 + 3, abs=0.11)
+    assert any("πιο μέσα από τη σημερινή" in x for x in k3["proeidopoiiseis"])
     with pytest.raises(ValueError, match="βυθισμένες"):
         efarmose(tmp_path / "s.ifc", tmp_path / "t.ifc", r)
     with pytest.raises(ValueError, match="aristera ή dexia"):

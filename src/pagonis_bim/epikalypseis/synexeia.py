@@ -9,6 +9,7 @@ from __future__ import annotations
 import dataclasses
 from collections.abc import Mapping, Sequence, Set
 from dataclasses import dataclass, field
+from functools import cached_property
 from typing import Any, Protocol
 
 import numpy as np
@@ -66,11 +67,27 @@ class GymnoApoApofasi:
 
 
 @dataclass(frozen=True)
+class Anamenetai:
+    """Όψεις που μια απόφαση τις μονώνει σε επόμενη έκδοση. Μένουν στη λίστα, με την ένδειξη."""
+
+    onoma: str
+    kouti: tuple[float, ...]
+    moires: int
+    ekdosi: str
+    pigi: str
+
+    def pianei(self, moires: int, kentro: tuple[float, float, float]) -> bool:
+        return moires == self.moires and all(self.kouti[i] <= kentro[i] <= self.kouti[i + 3] for i in range(3))
+
+
+@dataclass(frozen=True)
 class Gymnes:
     """Λίστα με τις όψεις που δεν έχουν καθόλου μόνωση. Ενημερώνει, δεν σταματά."""
 
     ektos: tuple[GymnoApoApofasi, ...] = ()  # όσα μια απόφαση του έργου θέλει γυμνά
     zones: tuple[tuple[str, tuple[str, ...]], ...] = ()  # (όνομα, όροφοι του IFC), π.χ. υπόγειο και πιλοτή χωριστά
+    anamenontai: tuple[Anamenetai, ...] = ()
+    ypogeies: tuple[str, ...] = ()  # ζώνες που ίσως έχουν χώμα απέξω. Η πύλη δεν διαβάζει έδαφος: γράφεται «άγνωστο»
 
     def zoni(self, orofos: str) -> str:
         return next((z for z, orofoi in self.zones if orofos in orofoi), ALLOI_OROFOI)
@@ -96,9 +113,16 @@ class Rythmisi:
     gymnes: Gymnes | None = None  # χωρίς αυτό δεν βγαίνει η λίστα
 
 
+def _diavase_kouti(x: Any, onoma: str) -> tuple[float, ...]:
+    kouti = tuple(float(y) for y in x)
+    if len(kouti) != 6 or any(kouti[i] >= kouti[i + 3] for i in range(3)):
+        raise ValueError(f"{onoma}: kouti = x0, y0, z0, x1, y1, z1 σε μέτρα")
+    return kouti
+
+
 def _diavase_gymnes(d: Any) -> Gymnes:
-    if not isinstance(d, dict) or set(d) - {"ektos", "zones"}:
-        raise ValueError("gymnes = {ektos, zones}")
+    if not isinstance(d, dict) or set(d) - {"ektos", "zones", "anamenontai", "ypogeies"}:
+        raise ValueError("gymnes = {ektos, zones, anamenontai, ypogeies}")
     ektos = []
     for x in d.get("ektos", []):
         if set(x) != {"poia", "logos", "pigi"} or not str(x["logos"]).strip() or not str(x["pigi"]).strip():
@@ -112,7 +136,26 @@ def _diavase_gymnes(d: Any) -> Gymnes:
     orofoi = [str(o) for v in zones.values() for o in v]
     if len(orofoi) != len(set(orofoi)) or ALLOI_OROFOI in zones:
         raise ValueError(f"gymnes.zones: κάθε όροφος σε μία ζώνη, το όνομα «{ALLOI_OROFOI}» είναι για τους υπόλοιπους")
-    return Gymnes(tuple(ektos), tuple((str(k), tuple(str(o) for o in v)) for k, v in zones.items()))
+    ypogeies = d.get("ypogeies", [])
+    if not isinstance(ypogeies, list) or set(ypogeies) - set(zones):
+        raise ValueError("gymnes.ypogeies: ονόματα από τις zones")
+    anamenontai = []
+    for x in d.get("anamenontai", []):
+        if set(x) != {"onoma", "kouti", "moires", "ekdosi", "pigi"} or not all(
+            str(x[k]).strip() for k in ("onoma", "ekdosi", "pigi")
+        ):
+            raise ValueError("κάθε gymnes.anamenontai θέλει onoma, kouti, moires, ekdosi και pigi")
+        moires = float(x["moires"])
+        if moires != int(moires) or not 0 <= moires < 360:
+            raise ValueError(f"gymnes.anamenontai {x['onoma']}: moires ακέραιος από 0 ως 359")
+        kouti = _diavase_kouti(x["kouti"], f"gymnes.anamenontai {x['onoma']}")
+        anamenontai.append(Anamenetai(str(x["onoma"]), kouti, int(moires), str(x["ekdosi"]), str(x["pigi"])))
+    return Gymnes(
+        tuple(ektos),
+        tuple((str(k), tuple(str(o) for o in v)) for k, v in zones.items()),
+        tuple(anamenontai),
+        tuple(ypogeies),
+    )
 
 
 def diavase_rythmisi(d: Any) -> Rythmisi:
@@ -135,10 +178,7 @@ def diavase_rythmisi(d: Any) -> Rythmisi:
         for a in d.get("armoi", []):
             if set(a) != {"onoma", "kouti", "pigi"} or not str(a["pigi"]).strip():
                 raise ValueError("κάθε αρμός θέλει onoma, kouti και pigi")
-            kouti = tuple(float(x) for x in a["kouti"])
-            if len(kouti) != 6 or any(kouti[i] >= kouti[i + 3] for i in range(3)):
-                raise ValueError(f"αρμός {a['onoma']}: kouti = x0, y0, z0, x1, y1, z1 σε μέτρα")
-            armoi.append(Armos(str(a["onoma"]), kouti, str(a["pigi"])))
+            armoi.append(Armos(str(a["onoma"]), _diavase_kouti(a["kouti"], f"αρμός {a['onoma']}"), str(a["pigi"])))
         if "idiotita_logou" in d:
             pset, _, idiotita = str(d["idiotita_logou"]).partition(".")
             if not pset or not idiotita:
@@ -182,8 +222,12 @@ class Xoros:
     t: NDArray[np.int64]
     onoma: str = ""
 
+    @cached_property
+    def kouti(self) -> tuple[Fl, Fl]:
+        return self.v.min(axis=0), self.v.max(axis=0)
+
     def periexei(self, q: Fl) -> bool:
-        if (q <= self.v.min(axis=0)).any() or (q >= self.v.max(axis=0)).any():
+        if (q <= self.kouti[0]).any() or (q >= self.kouti[1]).any():
             return False
         # λοξή ακτίνα, για να μην πέσει πάνω σε ακμές· μονός αριθμός τομών = μέσα
         d = np.array([0.5773, 0.5211, 0.6286])
@@ -195,6 +239,19 @@ class Xoros:
         det = np.where(ok, det, 1.0)
         x, y, s = (w * h).sum(axis=1) / det, (k @ d) / det, (e2 * k).sum(axis=1) / det
         return int((ok & (x >= 0) & (y >= 0) & (x + y <= 1) & (s > 0)).sum()) % 2 == 1
+
+
+class Somata:
+    """Σώματα με τα κουτιά τους σε πίνακα: πρώτα το κουτί, μετά η ακριβής εξέταση."""
+
+    def __init__(self, x: Sequence[Xoros]) -> None:
+        self.x = np.array([*x, None], dtype=object)[:-1]
+        self.kato = np.array([s.kouti[0] for s in x], dtype=np.float64).reshape(-1, 3)
+        self.ano = np.array([s.kouti[1] for s in x], dtype=np.float64).reshape(-1, 3)
+
+    def konta(self, q: Fl) -> list[Xoros]:
+        """Όσα το κουτί τους αγγίζει το κουτί των σημείων."""
+        return list(self.x[(self.kato < q.max(axis=0)).all(axis=1) & (self.ano > q.min(axis=0)).all(axis=1)])
 
 
 def ekso_xoros(e: Any, r: Rythmisi) -> bool | None:
@@ -279,7 +336,7 @@ def _leipoun(
     r: list[tuple[int, Any, str]] = []
     bimata = np.unique([*np.arange(0.01, o.megisto_keno_m, min(o.min_platos_m, 0.05)), o.megisto_keno_m])
     oura = list(gymna)
-    allagi = True
+    allagi = not monosi.is_empty
     while allagi:
         allagi = False
         menoun: list[tuple[int, Any]] = []
@@ -316,28 +373,35 @@ def _simeia(p: Any) -> list[tuple[float, float]]:
     return [s for s in plegma if p.contains(shapely.Point(s))] or [p.representative_point().coords[0]]
 
 
-def _xoros_mprosta(p: Any, d: float, nd: Fl, xoroi: Sequence[Xoros], o: OriaSynexeias) -> bool | None:
+def _mprosta(p: Any, d: float, nd: Fl) -> Fl:
+    """Τα σημεία του κομματιού στον χώρο, στο επίπεδο `d` κατά τη διεύθυνση της όψης."""
+    s = np.array(_simeia(p), dtype=np.float64)
+    return np.column_stack([d * nd + s[:, :1] * np.array([-nd[1], nd[0]]), s[:, 1]])
+
+
+def _xoros_mprosta(p: Any, d: float, nd: Fl, xoroi: Somata, o: OriaSynexeias) -> bool | None:
     """Αν μπροστά στην όψη είναι έξω, κατά τους χώρους του IFC. Κενό όταν στη μισή όψη δεν υπάρχει χώρος.
 
     Ο εξώστης υπερισχύει: ο χώρος ολόκληρου του διαμερίσματος συχνά τον περιέχει."""
-    s = _simeia(p)
+    s = _mprosta(p, d + o.kommati_m + VATHOS_XOROY_M, nd)
+    konta = xoroi.konta(s)
     ekso = mesa = 0
-    for u, z in s:
-        q = np.array([*((d + o.kommati_m + VATHOS_XOROY_M) * nd + u * np.array([-nd[1], nd[0]])), z])
-        v = {x.ekso for x in xoroi if x.periexei(q)}
+    for q in s:
+        v = {x.ekso for x in konta if x.periexei(q)}
         ekso += True in v
         mesa += v == {False}
     return None if 2 * (ekso + mesa) < len(s) else ekso >= mesa
 
 
-def _antifatikoi(p: Any, d: float, nd: Fl, xoroi: Sequence[Xoros], o: OriaSynexeias) -> tuple[str, ...]:
+def _antifatikoi(p: Any, d: float, nd: Fl, xoroi: Somata, o: OriaSynexeias) -> tuple[str, ...]:
     """Χώροι στο ίδιο σημείο μπροστά στην όψη, ένας έξω και ένας μέσα, που δεν μπορούν να ισχύουν και οι δύο.
 
     Χώρος που περιέχει ολόκληρο τον εξώστη δεν είναι αντίφαση: έτσι γράφεται συχνά το διαμέρισμα."""
     r: set[str] = set()
-    for u, z in _simeia(p):
-        q = np.array([*((d + o.kommati_m + VATHOS_XOROY_M) * nd + u * np.array([-nd[1], nd[0]])), z])
-        ekei = [x for x in xoroi if x.periexei(q)]
+    s = _mprosta(p, d + o.kommati_m + VATHOS_XOROY_M, nd)
+    konta = xoroi.konta(s)
+    for q in s:
+        ekei = [x for x in konta if x.periexei(q)]
         for a in (x for x in ekei if x.ekso):
             for b in (x for x in ekei if not x.ekso):
                 if (b.v.min(axis=0) > a.v.min(axis=0) + 0.02).any() or (b.v.max(axis=0) < a.v.max(axis=0) - 0.02).any():
@@ -345,25 +409,33 @@ def _antifatikoi(p: Any, d: float, nd: Fl, xoroi: Sequence[Xoros], o: OriaSynexe
     return tuple(sorted(r))
 
 
-def _thammeno(p: Any, d: float, nd: Fl, st: Mapping[str, _Soma], alloi: Sequence[str]) -> bool:
+def _thammeno(p: Any, d: float, nd: Fl, feronta: Somata, idio: Xoros) -> bool:
     """Αν η μισή όψη βρίσκεται μέσα στο σώμα άλλου φέροντα. Η ίδια η επικάλυψη κρίνεται χωριστά."""
-    y = np.array([-nd[1], nd[0]])
-    q = [np.array([*((d + 0.01) * nd + u * y), z]) for u, z in _simeia(p)]
-    kato, ano = np.min(q, axis=0), np.max(q, axis=0)
-    konta = [st[g] for g in alloi if (st[g].v.min(axis=0) < ano).all() and (st[g].v.max(axis=0) > kato).all()]
-    somata = [Xoros(False, s.v, s.t) for s in konta]
+    q = _mprosta(p, d + 0.01, nd)
+    somata = [x for x in feronta.konta(q) if x is not idio]
     return 2 * sum(any(x.periexei(k) for x in somata) for k in q) >= len(q)
 
 
-def _eleftheri(p: Any, d: float, uz: Fl, w: Fl, o: OriaSynexeias) -> float:
+class _Thea:
+    """Τα τρίγωνα που κλείνουν τη θέα σε μία διεύθυνση, με τα όριά τους."""
+
+    def __init__(self, te: Fl, nd: Fl) -> None:
+        y = np.array([-nd[1], nd[0]])
+        self.uz = np.stack([te[:, :, :2] @ y, te[:, :, 2]], axis=2)
+        self.w = te[:, :, :2] @ nd
+        self.w0, self.w1 = self.w.min(axis=1), self.w.max(axis=1)
+        self.uz0, self.uz1 = self.uz.min(axis=1), self.uz.max(axis=1)
+
+
+def _eleftheri(p: Any, d: float, t: _Thea, o: OriaSynexeias) -> float:
     """Μέρος της όψης που έχει ελεύθερο χώρο μπροστά: ακτίνες κάθετες στην όψη, μετά το πάχος του κομματιού."""
     x0, z0, x1, z1 = p.bounds
     simeia = _simeia(p)
     apo, os = d + o.kommati_m + 0.02, d + o.eleftheri_m
-    k = (w.max(1) > apo) & (w.min(1) < os)
-    k &= (uz[:, :, 0].max(1) > x0) & (uz[:, :, 0].min(1) < x1) & (uz[:, :, 1].max(1) > z0) & (uz[:, :, 1].min(1) < z1)
-    a, e1, e2 = uz[k, 0], uz[k, 1] - uz[k, 0], uz[k, 2] - uz[k, 0]
-    w = w[k]
+    k = np.flatnonzero((t.w1 > apo) & (t.w0 < os))
+    k = k[(t.uz1[k] > (x0, z0)).all(axis=1) & (t.uz0[k] < (x1, z1)).all(axis=1)]
+    uz, w = t.uz[k], t.w[k]
+    a, e1, e2 = uz[:, 0], uz[:, 1] - uz[:, 0], uz[:, 2] - uz[:, 0]
     det = e1[:, 0] * e2[:, 1] - e1[:, 1] * e2[:, 0]
     m = np.abs(det) > 1e-9
     a, e1, e2, w, det = a[m], e1[m], e2[m], w[m], det[m]
@@ -408,6 +480,9 @@ def vres(st: Mapping[str, _Soma], layers: Any, r: Rythmisi, xoroi: Sequence[Xoro
     gymna_ektos: dict[int, str] = {}
     for x in reversed(r.gymnes.ektos if r.gymnes else ()):
         gymna_ektos |= {i: x.logos for i, g in enumerate(gids) if feron[i] and pianei(x.poia, g)}
+    mprosta = Somata(xoroi)
+    soma = {i: Xoros(False, st[g].v, st[g].t) for i, g in enumerate(gids) if feron[i]}
+    feronta = Somata(list(soma.values()))
     apotelesma: list[Kommati] = []
     for nd in _dieythynseis(nn[fk], emvada[fk], syn):
         pros, apenanti = nn @ nd > syn, nn @ -nd > syn
@@ -420,7 +495,7 @@ def vres(st: Mapping[str, _Soma], layers: Any, r: Rythmisi, xoroi: Sequence[Xoro
         for d in np.unique(fe.d.round(3)):
             if not epipeda or d - epipeda[-1] > o.anoxi_m:
                 epipeda.append(float(d))
-        thea: tuple[Fl, Fl] | None = None
+        thea: _Thea | None = None
         for d in epipeda:
             sm = mo.sto(d, o.anoxi_m)
             if sm.start == sm.stop and r.gymnes is None:
@@ -440,9 +515,7 @@ def vres(st: Mapping[str, _Soma], layers: Any, r: Rythmisi, xoroi: Sequence[Xoro
             synexeies, menoun = _leipoun(gymna, mon, o)
             for i, p, apo in synexeies + [(i, p, "") for i, p in menoun if r.gymnes is not None]:
                 if thea is None:
-                    te = ola[empodia]
-                    y = np.array([-nd[1], nd[0]])
-                    thea = np.stack([te[:, :, :2] @ y, te[:, :, 2]], axis=2), te[:, :, :2] @ nd
+                    thea = _Thea(ola[empodia], nd)
                 x0, z0, x1, z1 = p.bounds
                 gonies = np.array([d * nd + u * np.array([-nd[1], nd[0]]) for u in (x0, x1)])
                 gonies = np.concatenate([gonies, gonies + o.kommati_m * nd])
@@ -459,12 +532,12 @@ def vres(st: Mapping[str, _Soma], layers: Any, r: Rythmisi, xoroi: Sequence[Xoro
                     ektos = EKTOS_EKSOSTIS
                 elif not apo and i in gymna_ektos:
                     ektos = gymna_ektos[i]
-                elif _thammeno(p, d, nd, st, [g for j, g in enumerate(gids) if feron[j] and j != i]):
+                elif _thammeno(p, d, nd, feronta, soma[i]):
                     ektos = EKTOS_THAMMENO
                 elif (
                     not ekso
-                    if (ekso := _xoros_mprosta(p, d, nd, xoroi, o)) is not None
-                    else _eleftheri(p, d, *thea, o) < o.min_eleftheri
+                    if (ekso := _xoros_mprosta(p, d, nd, mprosta, o)) is not None
+                    else _eleftheri(p, d, thea, o) < o.min_eleftheri
                 ):
                     ektos = EKTOS_MESA
                 elif apo and mon.intersection(box(x0, z0 - 1e4, x1, z0)).area < o.min_emvado_m2:
@@ -485,7 +558,7 @@ def vres(st: Mapping[str, _Soma], layers: Any, r: Rythmisi, xoroi: Sequence[Xoro
                             (float(b.bounds[2] - b.bounds[0]) for j, b in gymna if j == i and b.intersects(p)),
                             default=float(x1 - x0),
                         ),
-                        antifatikoi=() if ektos else _antifatikoi(p, d, nd, xoroi, o),
+                        antifatikoi=() if ektos else _antifatikoi(p, d, nd, mprosta, o),
                     )
                 )
     return apotelesma

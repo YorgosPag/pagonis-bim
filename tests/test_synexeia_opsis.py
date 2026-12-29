@@ -263,20 +263,35 @@ def test_opseis_xoris_katholou_monosi(tmp_path: Path) -> None:
         ("IfcWall", "TOIXOS", (0.5, -2, 0, 0.7, 2, 6)),  # κλείνει τη θέα προς +x
     ]
     ifc = _montelo(tmp_path / "a.ifc", epipleon)
+    f = ifcopenshell.open(str(ifc))
+    e = next(e for e in f.by_type("IfcColumn") if e.Name == "PERGOLA")  # ο ρόλος από ιδιότητα, όχι από το όνομα
+    ifcopenshell.api.pset.edit_pset(
+        f, pset=ifcopenshell.api.pset.add_pset(f, product=e, name="P"), properties={"Eidos": "pergola"}
+    )
+    f.write(str(ifc))
     xoris = _trexe(tmp_path, ifc)
     assert xoris.dedomena["synexeia_opsis"]["gymnes"] is None
     grapse_pyli(xoris, tmp_path / "x")
     assert "**δεν ελέγχθηκαν**" in (tmp_path / "x" / ARXEIO_PYLIS_MD).read_text(encoding="utf-8")
 
-    pergola = {"poia": {"onoma": "^PERGOLA"}, "logos": "μένει εμφανής", "pigi": "φανταστική απόφαση"}
+    pergola = {"poia": {"idiotites": {"P.Eidos": "^pergola$"}}, "logos": "μένει εμφανής", "pigi": "φανταστική απόφαση"}
     kamia = {"poia": {"onoma": "^DEN_YPARXEI"}, "logos": "άλλο", "pigi": "φανταστική απόφαση"}
-    r = _trexe(tmp_path, ifc, gymnes={"ektos": [pergola, kamia], "zones": {"ισόγειο": ["01"]}})
+    voreia = {"onoma": "D-1 βόρεια", "kouti": [-1, 0.3, -1, 1, 0.5, 7], "moires": 90, "ekdosi": "επόμενη", "pigi": "x"}
+    gymnes = {"ektos": [pergola, kamia], "zones": {"ισόγειο": ["01"]}, "ypogeies": ["ισόγειο"], "anamenontai": [voreia]}
+    r = _trexe(tmp_path, ifc, gymnes=gymnes)
     assert _gymnes(r) == {(f"KOLONA_{i}", g): "ισόγειο" for i in (1, 2) for g in (90, 180)}
     gy = r.dedomena["synexeia_opsis"]["gymnes"]
     assert gy["zones"] == {
-        "ισόγειο": {"opseis": 4, "m2": pytest.approx(4.8, rel=0.01)},
-        "όροφοι": {"opseis": 0, "m2": 0},
+        "ισόγειο": {
+            "opseis": 4,
+            "m2": pytest.approx(4.8, rel=0.01),
+            "anamenontai": 2,
+            "anamenontai_m2": pytest.approx(2.4, rel=0.01),
+            "xoma_agnosto": True,
+        },
+        "όροφοι": {"opseis": 0, "m2": 0, "anamenontai": 0, "anamenontai_m2": 0, "xoma_agnosto": False},
     }
+    assert {e["moires"]: (e["anamenetai"] or {}).get("ekdosi") for e in gy["opseis"]} == {90: "επόμενη", 180: None}
     assert {k: x["kommatia"] for k, x in gy["ektos"].items()} == {
         "άλλο": 0,
         "δεν βλέπει έξω": 2,
@@ -288,7 +303,16 @@ def test_opseis_xoris_katholou_monosi(tmp_path: Path) -> None:
     assert r.dedomena["synexeia_opsis"]["ektos"] == xoris.dedomena["synexeia_opsis"]["ektos"]
     grapse_pyli(r, tmp_path / "g")
     md = (tmp_path / "g" / ARXEIO_PYLIS_MD).read_text(encoding="utf-8")
-    assert "ισόγειο 4 (4.8 m²) · όροφοι 0" in md and "### ισόγειο: τα πρώτα 4 από 4" in md
+    assert "ισόγειο 4 (4.8 m², αναμένονται 2.4, χώμα απέξω: άγνωστο) · όροφοι 0" in md
+    assert "αναμένεται, επόμενη έκδοση: D-1 βόρεια (x)" in md and "### ισόγειο: τα πρώτα 4 από 4" in md
+
+
+def test_gymnes_mono_stin_episimi(tmp_path: Path) -> None:
+    ifc = _montelo(tmp_path / "a.ifc")
+    r = pyli(ifc, "procheiri", kanones=_kan(tmp_path / "k.json", gymnes={}), vasi=ifc, nimata=1)
+    assert r.dedomena["synexeia_opsis"]["gymnes"] is None
+    grapse_pyli(r, tmp_path / "g")
+    assert "**δεν ελέγχθηκαν**, βγαίνουν μόνο" in (tmp_path / "g" / ARXEIO_PYLIS_MD).read_text(encoding="utf-8")
 
 
 def test_kanonas_os_ta_tetragonika(tmp_path: Path) -> None:
@@ -370,6 +394,16 @@ def test_rythmisi_den_xanetai_siopila(tmp_path: Path) -> None:
         {"logoi": []},
         {"idiotita_logou": "A.B", "logos_synexeias": "άλλος"},
         {"gymnes": {"agnosto": 1}},
+        {"gymnes": {"ypogeies": ["Α"]}},
+        {"gymnes": {"anamenontai": [{"onoma": "a"}]}},
+        {
+            "gymnes": {
+                "anamenontai": [
+                    {"onoma": "a", "kouti": [0, 0, 0, 1, 1, 0], "moires": 0, "ekdosi": "x", "pigi": "y"},
+                ]
+            }
+        },
+        {"feron": {"idiotites": {"XorisPset": "x"}}},
         {"gymnes": {"zones": {"Α": ["1"], "Β": ["1"]}}},
         {"gymnes": {"zones": {"όροφοι": ["1"]}}},
         {"gymnes": {"ektos": [{"poia": {"onoma": "X"}, "logos": "x", "pigi": " "}]}},

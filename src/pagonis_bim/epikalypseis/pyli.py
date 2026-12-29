@@ -444,7 +444,7 @@ def _perigrafi_kommatiou(k: Kommati) -> dict[str, Any]:
 
 def _gymnes(m: Montelo, kommatia: list[Kommati], r: Gymnes) -> dict[str, Any]:
     """Οι όψεις χωρίς καθόλου μόνωση, ανά ζώνη ορόφων. Και πόσες έμειναν έξω, με τον λόγο τους."""
-    opseis: dict[tuple[str, int], dict[str, Any]] = {}
+    opseis: dict[tuple[str, int, str], dict[str, Any]] = {}
     # λόγος που δεν έπιασε τίποτα μένει με 0: φαίνεται ότι η επιλογή δεν βρήκε στοιχείο
     ektos: dict[str, dict[str, Any]] = {x.logos: {"kommatia": 0, "m2": 0.0} for x in r.ektos}
     for k in kommatia:
@@ -454,8 +454,18 @@ def _gymnes(m: Montelo, kommatia: list[Kommati], r: Gymnes) -> dict[str, Any]:
             x["m2"] += k.emvado
             continue
         st = _perigrafi(m, k.gid)
+        zoni = r.zoni(st["orofos"])
+        a = next((x for x in r.anamenontai if x.pianei(k.moires, k.kentro)), None)
         e = opseis.setdefault(
-            (k.gid, k.moires), {"zoni": r.zoni(st["orofos"]), "stoixeio": st, "moires": k.moires, "kommatia": []}
+            (k.gid, k.moires, a.onoma if a else ""),
+            {
+                "zoni": zoni,
+                "stoixeio": st,
+                "moires": k.moires,
+                "anamenetai": {"onoma": a.onoma, "ekdosi": a.ekdosi, "pigi": a.pigi} if a else None,
+                "xoma": "άγνωστο" if zoni in r.ypogeies else None,
+                "kommatia": [],
+            },
         )
         e["kommatia"].append(_perigrafi_kommatiou(k))
     for e in opseis.values():
@@ -464,12 +474,25 @@ def _gymnes(m: Montelo, kommatia: list[Kommati], r: Gymnes) -> dict[str, Any]:
     zones = {}
     for z in (*(z for z, _ in r.zones), ALLOI_OROFOI):
         m2 = [e["m2"] for e in lista if e["zoni"] == z]
-        zones[z] = {"opseis": len(m2), "m2": round(sum(m2), 2)}
+        anam = [e["m2"] for e in lista if e["zoni"] == z and e["anamenetai"]]
+        zones[z] = {
+            "opseis": len(m2),
+            "m2": round(sum(m2), 2),
+            "anamenontai": len(anam),
+            "anamenontai_m2": round(sum(anam), 2),
+            "xoma_agnosto": z in r.ypogeies,
+        }
     return {
         "zones": zones,
         "ektos": {k: x | {"m2": round(x["m2"], 2)} for k, x in sorted(ektos.items())},
         "opseis": lista,
     }
+
+
+def _xoris_gymnes(kan: Kanones) -> Kanones:
+    if kan.synexeia is None:
+        return kan
+    return dataclasses.replace(kan, synexeia=dataclasses.replace(kan.synexeia, gymnes=None))
 
 
 def krine_synexeia(
@@ -673,6 +696,8 @@ def pyli(
     ]
     ev, metrithikan = _krine_zevgi(m, zevgi, kan, diergasies)
     ev += krine_somata(m, elegxomena, kan) + krine_logous(m, elegxomena, kan)
+    if vathmida == "procheiri":
+        kan = _xoris_gymnes(kan)  # βαρύ, και δεν σταματά τίποτα
     asynexeies, ektos, gymnes = krine_synexeia(m, kan)
     vlepoun_mesa, monosi_mesa = krine_monosi_mesa(m, m.st, kan)
     ev += asynexeies + vlepoun_mesa
@@ -684,10 +709,7 @@ def pyli(
         palia = _krine_zevgi(mv, zv, kan, 1)[0] + krine_somata(mv, monoi, kan) + krine_logous(mv, monoi, kan)
         if any(e["eidos"] in ("asynexeia", "monosi_mesa") for e in lathi):
             mv.fortose(mv.stoixeia)
-            xoris = dataclasses.replace(kan.synexeia, gymnes=None) if kan.synexeia else None
-            palia += (
-                krine_synexeia(mv, dataclasses.replace(kan, synexeia=xoris))[0] + krine_monosi_mesa(mv, mv.st, kan)[0]
-            )
+            palia += krine_synexeia(mv, kan)[0] + krine_monosi_mesa(mv, mv.st, kan)[0]
         prin = {_tautotita(e): e for e in palia}
         for e in lathi:
             e["neo"] = _neo_lathos(e, prin.get(_tautotita(e)), kan.oria)
@@ -797,10 +819,17 @@ def _md(d: dict[str, Any], deigma: int = 60) -> str:
     if syn:
         gy = syn["gymnes"]
         g += [
-            "- Όψεις χωρίς καθόλου μόνωση: **δεν ελέγχθηκαν**, λείπει το `synexeia_opsis.gymnes`"
+            "- Όψεις χωρίς καθόλου μόνωση: **δεν ελέγχθηκαν**, "
+            + ("λείπει το `synexeia_opsis.gymnes`" if episimi else "βγαίνουν μόνο στην επίσημη βαθμίδα")
             if gy is None
             else "- Όψεις χωρίς καθόλου μόνωση, δεν σταματούν: "
-            + " · ".join(f"{z} {x['opseis']} ({x['m2']:.1f} m²)" for z, x in gy["zones"].items())
+            + " · ".join(
+                f"{z} {x['opseis']} ({x['m2']:.1f} m²"
+                + (f", αναμένονται {x['anamenontai_m2']:.1f}" if x["anamenontai"] else "")
+                + (", χώμα απέξω: άγνωστο" if x["xoma_agnosto"] else "")
+                + ")"
+                for z, x in gy["zones"].items()
+            )
         ]
     antif = [k for e in lathi for k in e.get("kommatia", []) if k["antifatikoi_xoroi"]]
     if antif:
@@ -845,11 +874,14 @@ def _md(d: dict[str, Any], deigma: int = 60) -> str:
         for z in gy["zones"]:
             o = [e for e in gy["opseis"] if e["zoni"] == z]
             g += ["", f"### {z}: τα πρώτα {min(deigma, len(o))} από {len(o)}", ""]
-            g += ["| όροφος | στοιχείο | όψη | m² |", "|---|---|---:|---:|"] if o else ["Καμία."]
+            g += ["| όροφος | στοιχείο | όψη | m² | σημείωση |", "|---|---|---:|---:|---|"] if o else ["Καμία."]
             for e in o[:deigma]:
                 x = e["stoixeio"]
                 onoma = f"{x['klasi']} «{x['onoma']}» `{x['global_id']}`"
-                g.append(f"| {x['orofos']} | {onoma} | {e['moires']}° | {e['m2']:.2f} |")
+                a = e["anamenetai"]
+                ti = f"αναμένεται, {a['ekdosi']} έκδοση: {a['onoma']} ({a['pigi']})" if a else ""
+                ti = ti or ("χώμα απέξω: άγνωστο" if e["xoma"] else "")
+                g.append(f"| {x['orofos']} | {onoma} | {e['moires']}° | {e['m2']:.2f} | {ti} |")
         g += ["", "| Δεν μπήκαν στη λίστα | κομμάτια | m² |", "|---|---:|---:|"]
         g += [f"| {k} | {x['kommatia']} | {x['m2']:.2f} |" for k, x in gy["ektos"].items()]
     g += ["", "## Εξαιρέσεις του έργου", ""]

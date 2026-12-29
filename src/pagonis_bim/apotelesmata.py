@@ -172,7 +172,9 @@ class Geitones:
         if k not in self._oria:
             x, y, z = self._v.T
             s = np.stack([x * n[0] + y * n[1], y * n[0] - x * n[1], z], axis=1)
-            self._oria[k] = np.minimum.reduceat(s, self._arxi), np.maximum.reduceat(s, self._arxi)
+            # ανά άξονα, σε συνεχόμενη μνήμη: η `poia` τα διαβάζει χιλιάδες φορές
+            kato, ano = (np.ascontiguousarray(f.reduceat(s, self._arxi).T) for f in (np.minimum, np.maximum))
+            self._oria[k] = kato, ano
         return self._oria[k]
 
     def poia(self, n: Fl, zones: Iterable[tuple[str, Zoni]]) -> NDArray[np.intp]:
@@ -181,11 +183,10 @@ class Geitones:
         if len(k):
             kato, ano = self._se(n)
             for omada, z in zones:
-                k |= (
-                    self.omades[omada]
-                    & (kato <= np.array(z[1::2]) + PERITHORIO_M).all(axis=1)
-                    & (ano >= np.array(z[::2]) - PERITHORIO_M).all(axis=1)
-                )
+                m = self.omades[omada].copy()
+                for i in range(3):
+                    m &= (kato[i] <= z[2 * i + 1] + PERITHORIO_M) & (ano[i] >= z[2 * i] - PERITHORIO_M)
+                k |= m
         return np.flatnonzero(k)
 
     def se(self, n: Fl, zones: Iterable[tuple[str, Zoni]]) -> bytes:

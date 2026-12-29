@@ -139,6 +139,7 @@ class Xoros:
     ekso: bool
     v: Fl
     t: NDArray[np.int64]
+    onoma: str = ""
 
     def periexei(self, q: Fl) -> bool:
         if (q <= self.v.min(axis=0)).any() or (q >= self.v.max(axis=0)).any():
@@ -174,6 +175,8 @@ class Kommati:
     kentro: tuple[float, float, float]
     apo: str  # «κάτω» ή «πάνω»: από πού έρχεται η μόνωση
     ektos: str
+    gymno: float  # πλάτος ολόκληρης της γυμνής όψης, από την οποία αυτό είναι μία λωρίδα
+    antifatikoi: tuple[str, ...]  # χώροι του IFC που διαφωνούν αν εδώ είναι έξω
 
 
 def _meri(g: Any) -> list[Any]:
@@ -282,6 +285,21 @@ def _xoros_mprosta(p: Any, d: float, nd: Fl, xoroi: Sequence[Xoros], o: OriaSyne
         ekso += True in v
         mesa += v == {False}
     return None if 2 * (ekso + mesa) < len(s) else ekso >= mesa
+
+
+def _antifatikoi(p: Any, d: float, nd: Fl, xoroi: Sequence[Xoros], o: OriaSynexeias) -> tuple[str, ...]:
+    """Χώροι στο ίδιο σημείο μπροστά στην όψη, ένας έξω και ένας μέσα, που δεν μπορούν να ισχύουν και οι δύο.
+
+    Χώρος που περιέχει ολόκληρο τον εξώστη δεν είναι αντίφαση: έτσι γράφεται συχνά το διαμέρισμα."""
+    r: set[str] = set()
+    for u, z in _simeia(p):
+        q = np.array([*((d + o.kommati_m + VATHOS_XOROY_M) * nd + u * np.array([-nd[1], nd[0]])), z])
+        ekei = [x for x in xoroi if x.periexei(q)]
+        for a in (x for x in ekei if x.ekso):
+            for b in (x for x in ekei if not x.ekso):
+                if (b.v.min(axis=0) > a.v.min(axis=0) + 0.02).any() or (b.v.max(axis=0) < a.v.max(axis=0) - 0.02).any():
+                    r |= {a.onoma, b.onoma}
+    return tuple(sorted(r))
 
 
 def _thammeno(p: Any, d: float, nd: Fl, st: Mapping[str, _Soma], alloi: Sequence[str]) -> bool:
@@ -412,6 +430,11 @@ def vres(st: Mapping[str, _Soma], layers: Any, r: Rythmisi, xoroi: Sequence[Xoro
                         kentro=(float(thesi[0]), float(thesi[1]), float(k.y)),
                         apo=apo,
                         ektos=ektos,
+                        gymno=max(
+                            (float(b.bounds[2] - b.bounds[0]) for j, b in gymna if j == i and b.intersects(p)),
+                            default=float(x1 - x0),
+                        ),
+                        antifatikoi=() if ektos else _antifatikoi(p, d, nd, xoroi, o),
                     )
                 )
     return apotelesma

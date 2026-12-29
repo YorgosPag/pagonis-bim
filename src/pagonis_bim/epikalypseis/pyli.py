@@ -240,7 +240,8 @@ class Montelo:
         """Οι IfcSpace που λένε αν είναι μέσα ή έξω, με το σώμα τους."""
         eidos = {e.id(): x for e in self.f.by_type("IfcSpace") if (x := ekso_xoros(e, r)) is not None}
         pl = plegmata(self.f, [self.f.by_id(i) for i in eidos], nimata=self.nimata) if eidos else {}
-        return [Xoros(eidos[i], *pl[i]) for i in sorted(pl) if len(pl[i][1])]
+        onoma = {e.id(): str(e.Name or "") for e in self.f.by_type("IfcSpace")}
+        return [Xoros(eidos[i], *pl[i], onoma=onoma[i]) for i in sorted(pl) if len(pl[i][1])]
 
     def layers(self, gid: str) -> list[str]:
         if gid not in self._layers:
@@ -423,7 +424,9 @@ def _perigrafi_kommatiou(k: Kommati) -> dict[str, Any]:
         "m2": round(k.emvado, 3),
         "platos_m": round(k.platos[1] - k.platos[0], 3),
         "z": [round(x, 3) for x in k.z],
+        "gymno_platos_m": round(k.gymno, 3),
         "apo": k.apo,
+        "antifatikoi_xoroi": list(k.antifatikoi),
         "thesi": [round(x, 3) for x in k.kentro],
     }
 
@@ -453,6 +456,12 @@ def krine_synexeia(m: Montelo, kan: Kanones) -> tuple[list[dict[str, Any]], list
         e["emvado_m2"] = round(e["emvado_m2"] + k.emvado, 3)
         e["kommatia"].append(_perigrafi_kommatiou(k))
         e["logos"] = f"{e['emvado_m2']:.2f} m², όψη προς {k.moires}°, μόνωση από {k.apo}"
+        gymno = max(x["gymno_platos_m"] - x["platos_m"] for x in e["kommatia"])
+        if gymno >= kan.synexeia.oria.min_platos_m:
+            e["logos"] += ", η γυμνή όψη είναι φαρδύτερη"
+        if any(x["antifatikoi_xoroi"] for x in e["kommatia"]):
+            onomata = sorted({y for x in e["kommatia"] for y in x["antifatikoi_xoroi"]})
+            e["logos"] += f", αντιφατικοί χώροι: {', '.join(onomata)}"
     ev = list(r.values())
     _me_kanones(m, ev, kan)
     return ev, ektos
@@ -474,11 +483,15 @@ def krine_logous(m: Montelo, gids: Iterable[str], kan: Kanones) -> list[dict[str
     return ev
 
 
-def krine_monosi_mesa(m: Montelo, gids: Iterable[str], kan: Kanones) -> list[dict[str, Any]]:
-    """Κομμάτια με λόγο «συνέχεια όψης» που μπροστά τους έχουν εσωτερικό χώρο. Θέλει όλα τα πλέγματα."""
+def krine_monosi_mesa(
+    m: Montelo, gids: Iterable[str], kan: Kanones
+) -> tuple[list[dict[str, Any]], dict[str, int] | None]:
+    """Κομμάτια με λόγο «συνέχεια όψης» που μπροστά τους έχουν εσωτερικό χώρο. Θέλει όλα τα πλέγματα.
+
+    Το δεύτερο λέει πόσα κοιτάχτηκαν και πόσα δεν έχουν κανέναν χώρο μπροστά: για αυτά δεν βγήκε συμπέρασμα."""
     r = kan.synexeia
     if r is None or r.idiotita_logou is None:
-        return []
+        return [], None
     lista = [
         g
         for g in sorted(set(gids) & m.st.keys())
@@ -486,16 +499,18 @@ def krine_monosi_mesa(m: Montelo, gids: Iterable[str], kan: Kanones) -> list[dic
         and uel.get_pset(m.stoixeia[g], *r.idiotita_logou) == r.logos_synexeias
     ]
     if not lista:
-        return []
+        return [], {"kommatia": 0, "xoris_xoro": 0}
     xoroi = m.xoroi(r)
     x = r.agnooun
     agnooun = {g for g in m.st if x is not None and x.pianei(m.stoixeia[g], m.layers(g) if x.layer else [])}
     ev = []
+    xoris = 0
     for g in lista:
         mesa, ekso = vlepei_mesa(g, m.st, agnooun, xoroi)
+        xoris += mesa == ekso == 0
         if mesa >= r.oria.min_emvado_m2 and mesa >= ekso:
             ev.append(_somatos(m, g, "monosi_mesa", logos=f"{mesa:.2f} m² μέσα, {ekso:.2f} m² έξω"))
-    return ev
+    return ev, {"kommatia": len(lista), "xoris_xoro": xoris}
 
 
 def _kleidi(e: dict[str, Any]) -> tuple[str, str]:
@@ -612,7 +627,8 @@ def pyli(
     ev, metrithikan = _krine_zevgi(m, zevgi, kan, diergasies)
     ev += krine_somata(m, elegxomena, kan) + krine_logous(m, elegxomena, kan)
     asynexeies, ektos = krine_synexeia(m, kan)
-    ev += asynexeies + krine_monosi_mesa(m, m.st, kan)
+    vlepoun_mesa, monosi_mesa = krine_monosi_mesa(m, m.st, kan)
+    ev += asynexeies + vlepoun_mesa
     if mv is not None:
         lathi = [e for e in ev if e["kathestos"] == "lathos"]
         mv.fortose(x for e in lathi for x in _kleidi(e) if x)
@@ -621,7 +637,7 @@ def pyli(
         palia = _krine_zevgi(mv, zv, kan, 1)[0] + krine_somata(mv, monoi, kan) + krine_logous(mv, monoi, kan)
         if any(e["eidos"] in ("asynexeia", "monosi_mesa") for e in lathi):
             mv.fortose(mv.stoixeia)
-            palia += krine_synexeia(mv, kan)[0] + krine_monosi_mesa(mv, mv.st, kan)
+            palia += krine_synexeia(mv, kan)[0] + krine_monosi_mesa(mv, mv.st, kan)[0]
         prin = {_tautotita(e): e for e in palia}
         for e in lathi:
             e["neo"] = _neo_lathos(e, prin.get(_tautotita(e)), kan.oria)
@@ -667,6 +683,7 @@ def pyli(
             "armoi": [dataclasses.asdict(a) for a in kan.synexeia.armoi],
             "oria": dataclasses.asdict(kan.synexeia.oria),
             "lathi": sum(e["eidos"] == "asynexeia" for e in lathi),
+            "monosi_mesa": monosi_mesa,
             "ektos": ektos,
         },
         "nees_eksaireseis": nees,
@@ -720,6 +737,18 @@ def _md(d: dict[str, Any], deigma: int = 60) -> str:
         else f"- Συνέχεια όψης: λείπει σε {syn['lathi']} όψεις · {len(syn['ektos'])} θέσεις δεν μετρούν"
     ]
     lathi = [e for e in d["evrimata"] if e["kathestos"] == "lathos"]
+    if syn and (n := syn["monosi_mesa"]):
+        g += [
+            f"- Μόνωση για συνέχεια όψης: κοιτάχτηκαν {n['kommatia']} κομμάτια, βλέπουν μέσα "
+            f"{d['lathi_ana_eidos'].get('monosi_mesa', 0)}. **Χωρίς συμπέρασμα {n['xoris_xoro']}**: "
+            "το IFC δεν έχει κανέναν χώρο μπροστά τους"
+        ]
+    antif = [k for e in lathi for k in e.get("kommatia", []) if k["antifatikoi_xoroi"]]
+    if antif:
+        g += [
+            f"- **Αντιφατικοί χώροι σε {len(antif)} κομμάτια, {sum(k['m2'] for k in antif):.2f} m²**: το IFC έχει στο "
+            "ίδιο σημείο έναν χώρο έξω και έναν μέσα. Μετρήθηκαν ως έξω"
+        ]
     g += ["", "## Λάθη ανά είδος", "", "| Είδος | Πλήθος |", "|---|---:|"]
     g += [f"| {t} | {d['lathi_ana_eidos'].get(k, 0)} |" for k, t in EIDI_LATHOUS.items()]
     g += ["", f"## Λάθη: τα πρώτα {min(deigma, len(lathi))} από {len(lathi)}", ""]

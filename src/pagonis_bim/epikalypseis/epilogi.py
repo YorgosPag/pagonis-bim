@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 import ifcopenshell.util.element as uel
@@ -19,6 +19,7 @@ class Epilogi:
     layer: re.Pattern[str] | None = None
     yliko: re.Pattern[str] | None = None
     ola: bool = False
+    idiotites: dict[tuple[str, str], re.Pattern[str]] = field(default_factory=dict)  # (Pset, ιδιότητα) → μοτίβο
 
     def pianei(self, e: Any, layers: list[str]) -> bool:
         return self.ola or (
@@ -27,6 +28,10 @@ class Epilogi:
             and (self.onoma is None or self.onoma.search(str(e.Name or "")) is not None)
             and (self.layer is None or any(self.layer.search(x) for x in layers))
             and (self.yliko is None or any(self.yliko.search(x) for x in ylika(e)))
+            and all(
+                (t := uel.get_pset(e, *k)) is not None and m.search(str(t)) is not None
+                for k, m in self.idiotites.items()
+            )
         )
 
 
@@ -41,8 +46,14 @@ def _lista(x: Any) -> tuple[str, ...]:
 def diavase_epilogi(x: Any) -> Epilogi:
     if x == "ola":
         return Epilogi(ola=True)
-    kleidia = {"klasi", "global_id", "onoma", "layer", "yliko"}
+    kleidia = {"klasi", "global_id", "onoma", "layer", "yliko", "idiotites"}
     if not isinstance(x, dict) or not x or set(x) - kleidia or not all(x.values()):
         raise ValueError(f"κάθε επιλογή θέλει «ola» ή κάποιο από τα {', '.join(sorted(kleidia))}")
     onoma, layer, yliko = (re.compile(x[k]) if k in x else None for k in ("onoma", "layer", "yliko"))
-    return Epilogi(_lista(x.get("klasi", ())), _lista(x.get("global_id", ())), onoma, layer, yliko)
+    idiotites = {}
+    for k, v in dict(x.get("idiotites", {})).items():
+        pset, _, idiotita = str(k).partition(".")
+        if not pset or not idiotita or not isinstance(v, str) or not v:
+            raise ValueError("idiotites = {«Pset.Ιδιότητα»: μοτίβο}")
+        idiotites[pset, idiotita] = re.compile(v)
+    return Epilogi(_lista(x.get("klasi", ())), _lista(x.get("global_id", ())), onoma, layer, yliko, idiotites=idiotites)

@@ -1,0 +1,346 @@
+"""Από παράμετροι σε κλειστά στερεά: κάσα, κολονάκι, φύλλα, πηχάκια, υαλοπίνακας, σιδερικά, ρολό (ADR-0035).
+
+Κάθε διάσταση διατομής έρχεται από κατάλογο (``katalogoi/*.json``) που γράφει την πηγή του. Ό,τι δεν έχει πηγή το
+λέει ο κατάλογος. Κανένα κομμάτι δεν μπαίνει μέσα σε άλλο: όπου δύο κομμάτια συναντιούνται, ακουμπούν σε επίπεδο.
+"""
+
+from __future__ import annotations
+
+import itertools
+import json
+import math
+from dataclasses import dataclass
+from importlib import resources
+from pathlib import Path
+from typing import Any
+
+import shapely
+
+from .geometria import Simeio2, Stereo, dachtylidi, dachtylidi_kyklou, kouti, prisma
+
+PROFIL, LASTICHA, TZAMI, SIDERIKA, ROLO = "profil", "lasticha", "tzami", "siderika", "rolo"
+
+KASA, FYLLO, PICHAKI, YALOPINAKAS = "kasa", "fyllo", "pichaki", "yalopinakas"
+XEROULI, MENTESES_KATO, MENTESES_PANO = "xerouli", "menteses_kato", "menteses_pano"
+KOUTI, AXONAS, TYLIGMENO, ODIGOS = "kouti", "axonas", "tyligmeno", "odigos"
+TYPIKO, PROTO, TERMATIKO = "typiko", "proto", "termatiko"
+
+Kleidi = tuple[str, int]
+
+
+def fortose_katalogo(onoma: str) -> dict[str, Any]:
+    """Κατάλογος του πακέτου με όνομα, ή αρχείο .json με διαδρομή."""
+    if onoma.endswith(".json"):
+        keimeno = Path(onoma).read_text(encoding="utf-8")
+    else:
+        keimeno = (resources.files(__package__) / "katalogoi" / f"{onoma.lower()}.json").read_text(encoding="utf-8")
+    d: dict[str, Any] = json.loads(keimeno)
+    if not d.get("pigi"):
+        raise ValueError(f"ο κατάλογος {onoma} δεν γράφει πηγή")
+    return d
+
+
+@dataclass(frozen=True)
+class Parametroi:
+    """Ένα κούφωμα. Μήκη σε χιλ. ``ypsos`` είναι το ύψος της κάσας, χωρίς το κουτί του ρολού."""
+
+    platos: float
+    ypsos: float
+    fylla: int = 1
+    fora: str = "aristera"  # μεντεσέδες του μονόφυλλου, όπως φαίνεται από έξω: aristera, dexia ή pano (ανάκλιση)
+    statero: bool = False
+    seira: str | None = "aluplast_ideal_4000"  # None = μόνο το ρολό, κάσα και φύλλα δεν χτίζονται
+    tzami_pachos: float | None = None  # None = του καταλόγου
+    rolo: str | None = None  # κατάλογος ρολού
+    xerouli_ypsos: float | None = None  # άξονας του χερουλιού πάνω από την κάτω ακμή της κάσας· None = μισό ύψος
+    vathos_koutiou: float | None = None  # None = του καταλόγου
+    kouti_thesi: float | None = None  # έξω όψη του κουτιού από την έξω όψη της κάσας· None = από την κουρτίνα
+    fyllarakia_mm: tuple[float, float, float] | None = None  # ύψη πρώτο, τυπικό (= βήμα), τερματικό· None = καταλόγου
+
+    def elegxos(self) -> None:
+        if not (math.isfinite(self.platos) and math.isfinite(self.ypsos) and self.platos > 0 and self.ypsos > 0):
+            raise ValueError("πλάτος και ύψος: θετικοί αριθμοί")
+        if self.fylla not in (1, 2):
+            raise ValueError("φύλλα: 1 ή 2")
+        if self.fora not in ("aristera", "dexia", "pano") or (self.fora == "pano" and self.fylla == 2):
+            raise ValueError("φορά: aristera, dexia, ή pano μόνο στο μονόφυλλο")
+
+
+@dataclass(frozen=True)
+class Koufoma:
+    p: Parametroi
+    mere: dict[Kleidi, tuple[Stereo, ...]]
+    fyllarakia: tuple[tuple[str, float], ...]  # (είδος, κάτω ακμή) από κάτω προς τα πάνω
+    fatnomata: tuple[tuple[float, float], ...]  # ακμές «εικονικής κάσας» κάθε φύλλου
+    emvado_tzamiou_mm2: float  # ορατός υαλοπίνακας
+    ypsos_koutiou: float
+    piges: tuple[str, ...]
+
+    @property
+    def ypsos_synoliko(self) -> float:
+        return self.p.ypsos + self.ypsos_koutiou
+
+
+def _zeygi(d: Any) -> list[Simeio2]:
+    return [(float(a), float(b)) for a, b in d]
+
+
+def _polygono(n: int, aktina: float, strofi: float = 0.0) -> list[Simeio2]:
+    return [
+        (aktina * math.cos(strofi + 2 * math.pi * i / n), aktina * math.sin(strofi + 2 * math.pi * i / n))
+        for i in range(n)
+    ]
+
+
+def diatomi_fyllarakiou(pachos: float, ypsos: float) -> list[Simeio2]:
+    """Οκτάγωνη διατομή, βάθος κεντραρισμένο στο 0, κάτω ακμή στο 0 (όπως το ``SlatProfile``)."""
+    b, h = pachos / 2, ypsos
+    k, q = min(5.0, h / 4), b * 0.55
+    return [(-q, 0.0), (q, 0.0), (b, k), (b, h - k), (q, h), (-q, h), (-b, h - k), (-b, k)]
+
+
+def _kolonaki(k: dict[str, Any], xc: float, H: float) -> list[Stereo]:
+    """Το κολονάκι γύρω από το ``xc``. Τα άκρα του κόβονται πάνω στη διατομή της οριζόντιας κάσας, λωρίδα λωρίδα."""
+    kasa = _zeygi(k["tmimata"]["kasa"])
+    kol = shapely.Polygon([(xc + h, d) for d, h in _zeygi(k["tmimata"]["kolonaki"])])
+    y: list[float] = []
+    for d in sorted({d for d, _ in kasa}):  # τα βάθη όπου αλλάζει το πάνω περίγραμμα της κάσας
+        if not y or d - y[-1] > 0.05:
+            y.append(d)
+
+    def pano(m: float) -> float:
+        return max(
+            p[1] + (q[1] - p[1]) * (m - p[0]) / (q[0] - p[0])
+            for p, q in zip(kasa, [*kasa[1:], kasa[0]], strict=True)
+            if min(p[0], q[0]) <= m <= max(p[0], q[0]) and p[0] != q[0]
+        )
+
+    res = []
+    for a, b in itertools.pairwise(y):
+        # μέσα στη λωρίδα το περίγραμμα είναι ευθεία: δύο εσωτερικά σημεία δίνουν τις άκρες της
+        h1, h2 = pano(a + (b - a) / 4), pano(b - (b - a) / 4)
+        ha, hb = h1 - (h2 - h1) / 2, h2 + (h2 - h1) / 2
+
+        def klisi(q: Simeio2, a: float = a, b: float = b, ha: float = ha, hb: float = hb) -> float:
+            return ha + (hb - ha) * (q[1] - a) / (b - a)
+
+        for g in shapely.get_parts(kol.intersection(shapely.box(xc - 1e3, a, xc + 1e3, b))):
+            if g.geom_type == "Polygon" and g.area > 0.01:
+                poly = [(round(u, 3), round(v, 3)) for u, v in g.exterior.coords[:-1]]
+                res.append(prisma(poly, "z", klisi, lambda q, f=klisi: H - f(q), PROFIL))  # type: ignore[misc]
+    return res
+
+
+def pichaki_gia(k: dict[str, Any], tzami: float) -> dict[str, Any]:
+    """Το πηχάκι του καταλόγου για αυτό το πάχος υαλοπίνακα."""
+    for q in k["pichakia"]:
+        if q["tzami"][0] <= tzami <= q["tzami"][1]:
+            return dict(q)
+    dektos = ", ".join(f"{q['tzami'][0]:g}–{q['tzami'][1]:g}" for q in k["pichakia"])
+    raise ValueError(f"υαλοπίνακας {tzami:g} χιλ.: ο κατάλογος της {k['seira']} έχει πηχάκι για {dektos}")
+
+
+def _anoigomeno(p: Parametroi, k: dict[str, Any]) -> tuple[dict[Kleidi, tuple[Stereo, ...]], list[Any], float]:
+    W, H = p.platos, p.ypsos
+    m: dict[Kleidi, tuple[Stereo, ...]] = {}
+    T = {n: _zeygi(q) for n, q in k["tmimata"].items()}
+    kasa = [dachtylidi(T["kasa"], 0, W, 0, H, PROFIL)]
+    s = float(k["kolonaki_metatopisi"])
+    if p.fylla == 2:
+        kasa += _kolonaki(k, W / 2, H)
+        fat = [(0.0, W / 2 + s), (W / 2 - s, W)]
+    else:
+        fat = [(0.0, W)]
+    kasa += [dachtylidi(T["kasa_lasticho"], xa, xb, 0, H, LASTICHA) for xa, xb in fat]
+    m[(KASA, 0)] = tuple(kasa)
+
+    t = float(k["tzami_pachos"] if p.tzami_pachos is None else p.tzami_pachos)
+    pich = T[pichaki_gia(k, t)["tmima"]]
+    y0 = float(k["tzami_exo_opsi"])
+    # το λάστιχο του πηχακιού ακουμπά στη μέσα όψη του υαλοπίνακα
+    las = [(d + y0 + t - float(k["lasticho_mesa_gia_opsi"]), h) for d, h in T["tzami_lasticho_mesa"]]
+    a = float(k["tzami_akmi"])
+    z1 = max(h for _, h in T["fyllo"])
+    emvado = 0.0
+    for i, (xa, xb) in enumerate(fat):
+        m[(FYLLO, i)] = (
+            dachtylidi(T["fyllo"], xa, xb, 0, H, PROFIL),
+            dachtylidi(T["fyllo_lasticho_mesa"], xa, xb, 0, H, LASTICHA),
+        )
+        m[(PICHAKI, i)] = (dachtylidi(pich, xa, xb, 0, H, PROFIL),)
+        m[(YALOPINAKAS, i)] = (
+            kouti(xa + a, xb - a, y0, y0 + t, a, H - a, TZAMI),
+            dachtylidi(T["tzami_lasticho_exo"], xa, xb, 0, H, LASTICHA),
+            dachtylidi(las, xa, xb, 0, H, LASTICHA),
+        )
+        emvado += (xb - xa - 2 * z1) * (H - 2 * z1)
+        if p.statero:
+            continue
+        aristera = (i == 0) if p.fylla == 2 else p.fora == "aristera"
+        xm, ym = k["mentese_thesi"]
+        ypsos_x = H / 2 if p.xerouli_ypsos is None else p.xerouli_ypsos
+        yf, xa_x = float(k["fyllo_mesa_opsi"]), float(k["xerouli_apostasi"])
+        if p.fora == "pano" and p.fylla == 1:
+            tomi = [(ym + v, H - xm + u) for u, v in _polygono(8, 6.0, math.pi / 8)]
+            for eidos, xk in ((MENTESES_KATO, 0.8 * W), (MENTESES_PANO, 0.2 * W)):
+                m[(eidos, i)] = (prisma(tomi, "x", xk - 46.0, xk + 46.0, SIDERIKA),)
+            m[(XEROULI, i)] = _xerouli(W / 2, yf, xa_x, orizontio=True)
+            continue
+        x = xa + xm if aristera else xb - xm
+        kyklos = [(x + u, ym + v) for u, v in _polygono(8, 6.0, math.pi / 8)]
+        for eidos, zk in ((MENTESES_KATO, 53.0), (MENTESES_PANO, H - 145.0)):
+            m[(eidos, i)] = (prisma(kyklos, "z", zk, zk + 92.0, SIDERIKA),)
+        m[(XEROULI, i)] = _xerouli(xb - xa_x if aristera else xa + xa_x, yf, ypsos_x)
+    return m, fat, emvado
+
+
+def _xerouli(x: float, y: float, z: float, *, orizontio: bool = False) -> tuple[Stereo, ...]:
+    """Ροζέτα, λαιμός και λαβή προς τα κάτω (θέση κλειστό). Το σχήμα είναι σχηματικό, χωρίς πηγή.
+
+    ``orizontio``: πάνω σε οριζόντιο προφίλ, κεντραρισμένο στο ``x``."""
+
+    def pano_se(poly: list[Simeio2]) -> list[Simeio2]:
+        return [(x + v + 44, z + u) for u, v in poly] if orizontio else [(x + u, z + v) for u, v in poly]
+
+    def okta(b: float, h: float, c: float) -> list[Simeio2]:
+        return [(-b + c, -h), (b - c, -h), (b, -h + c), (b, h - c), (b - c, h), (-b + c, h), (-b, h - c), (-b, -h + c)]
+
+    rozeta = pano_se(okta(14, 35, 4))
+    laimos = pano_se(_polygono(8, 9.0, math.pi / 8))
+    lavi = pano_se([(u, v - 55) for u, v in okta(10.5, 68, 5)])
+    return (
+        prisma(rozeta, "y", y, y + 10, SIDERIKA),
+        prisma(laimos, "y", y + 10, y + 40, SIDERIKA),
+        prisma(lavi, "y", y + 40, y + 55, SIDERIKA),
+    )
+
+
+def elegxos_tzamiou(k: dict[str, Any], tzami: float) -> None:
+    """Σφάλμα αν η σειρά δεν παίρνει υαλοπίνακα με αυτό το πάχος."""
+    if "pichakia" in k:
+        pichaki_gia(k, tzami)
+    elif tzami != k["tzami_pachos"]:
+        raise ValueError(f"{k['seira']}: υαλοπίνακας {k['tzami_pachos']:g} χιλ., άλλο πάχος δεν έχει πηγή")
+
+
+def _syromeno(p: Parametroi, k: dict[str, Any]) -> tuple[dict[Kleidi, tuple[Stereo, ...]], list[Any], float]:
+    if p.fylla != 2:
+        raise ValueError(f"{k['seira']}: μόνο δίφυλλο")
+    if p.tzami_pachos is not None:
+        elegxos_tzamiou(k, p.tzami_pachos)
+    W, H = p.platos, p.ypsos
+    m: dict[Kleidi, tuple[Stereo, ...]] = {(KASA, 0): (dachtylidi(_zeygi(k["tmimata"]["kasa"]), 0, W, 0, H, PROFIL),)}
+    fyllo = _zeygi(k["tmimata"]["fyllo"])
+    lasticha = [_zeygi(k["tmimata"][n]) for n in ("tzami_lasticho_exo", "tzami_lasticho_mesa")]
+    # τα δύο φύλλα σκεπάζονται στη μέση κατά ένα ολόκληρο προφίλ
+    h0 = min(h for _, h in fyllo)
+    s = h0 + float(k["fyllo_ypsos"]) / 2
+    fat = [(0.0, W / 2 + s), (W / 2 - s, W)]
+    a, y0, t = float(k["tzami_akmi"]), float(k["tzami_exo_opsi"]), float(k["tzami_pachos"])
+    z1 = max(h for _, h in fyllo)
+    # όπως στη φορά του μονόφυλλου: «aristera» = το αριστερό φύλλο τρέχει στην έξω τροχιά
+    exo = 0 if p.fora == "aristera" else 1
+    for i, (xa, xb) in enumerate(fat):
+        dy = float(k["trochies"][0 if i == exo else 1])
+        m[(FYLLO, i)] = (dachtylidi(fyllo, xa, xb, 0, H, PROFIL).metakinisi(0, dy, 0),)
+        m[(YALOPINAKAS, i)] = tuple(
+            q.metakinisi(0, dy, 0)
+            for q in (
+                kouti(xa + a, xb - a, y0, y0 + t, a, H - a, TZAMI),
+                *(dachtylidi(q, xa, xb, 0, H, LASTICHA) for q in lasticha),
+            )
+        )
+    emvado = (W - 2 * z1 - float(k["fyllo_ypsos"])) * (H - 2 * z1)
+    return m, fat, emvado
+
+
+@dataclass(frozen=True)
+class Tyligma:
+    """Το ρολό όλο ανοιχτό: διάμετρος από το ύψος της κουρτίνας και το πάχος του φυλλαριού."""
+
+    diametros: float
+    megisti: float  # όση χωρά στο κουτί γύρω από τον άξονα, με τον αέρα του καταλόγου σε κάθε πλευρά
+
+    @property
+    def chora(self) -> bool:
+        return self.diametros <= self.megisti
+
+
+def tyligma(ypsos: float, r: dict[str, Any]) -> Tyligma:
+    """Εμβαδό του ρολού = ύψος × πάχος φυλλαριού, γύρω από τον άξονα. Τυλίγεται όλο το ύψος του ανοίγματος."""
+    axonas, t = float(r["axonas_diametros"]), float(r["fyllaraki_pachos"])
+    tx, meta = float(r["toixoma"]), float(r["axonas_apo_kourtina"]) + float(r["kourtina_apo_exo_koutiou"])
+    megisti = min(float(r["ypsos"]) - 2 * tx, 2 * (float(r["vathos"]) - tx - meta), 2 * (meta - tx))
+    return Tyligma(math.sqrt(axonas**2 + 4 * ypsos * t / math.pi), megisti - 2 * float(r["aeras_rolou"]))
+
+
+def _rolo(
+    p: Parametroi, r: dict[str, Any], y_kourtinas: float
+) -> tuple[dict[Kleidi, tuple[Stereo, ...]], list[tuple[str, float]]]:
+    W, H = p.platos, p.ypsos
+    D = float(r["vathos"] if p.vathos_koutiou is None else p.vathos_koutiou)
+    Y, tx, ks = float(r["ypsos"]), float(r["toixoma"]), float(r["schismi_platos"]) / 2
+    a = y_kourtinas - float(r["kourtina_apo_exo_koutiou"]) if p.kouti_thesi is None else p.kouti_thesi
+    c = y_kourtinas
+    if not a + tx < c - ks < c + ks < a + D - tx:
+        raise ValueError("η σχισμή του κουτιού δεν πέφτει πάνω στην κουρτίνα")
+    kap = float(r["kapaki"])
+    tomi = [
+        (c + ks, H), (a + D, H), (a + D, H + Y), (a, H + Y), (a, H), (c - ks, H), (c - ks, H + tx), (a + tx, H + tx),
+        (a + tx, H + Y - tx), (a + D - tx, H + Y - tx), (a + D - tx, H + tx), (c + ks, H + tx),
+    ]  # fmt: skip
+    m: dict[Kleidi, tuple[Stereo, ...]] = {
+        (KOUTI, 0): (
+            prisma(tomi, "x", kap, W - kap, ROLO),
+            kouti(0, kap, a, a + D, H, H + Y, ROLO),
+            kouti(W - kap, W, a, a + D, H, H + Y, ROLO),
+        )
+    }
+    kentro = (c + float(r["axonas_apo_kourtina"]), H + Y / 2)
+    # κλειστή κουρτίνα: μένει τυλιγμένη στον άξονα μόνο η τελευταία στροφή
+    R = float(r["axonas_diametros"]) / 2 / math.cos(math.pi / 8) / math.cos(math.pi / 16) + float(r["fyllaraki_pachos"])
+    axonas = _polygono(8, float(r["axonas_diametros"]) / 2 / math.cos(math.pi / 8), math.pi / 8)
+    m[(AXONAS, 0)] = (prisma([(kentro[0] + u, kentro[1] + v) for u, v in axonas], "x", kap, W - kap, ROLO),)
+    e = float(r["perithorio_akrou"])
+    n = 16
+    esoteriko = _polygono(n, float(r["axonas_diametros"]) / 2 / math.cos(math.pi / 8) / math.cos(math.pi / n), 0)
+    m[(TYLIGMENO, 0)] = (dachtylidi_kyklou(kentro, _polygono(n, R), esoteriko, kap + e, W - kap - e, ROLO),)
+    ow, od, ot = (float(r[x]) for x in ("odigos_platos", "odigos_vathos", "odigos_toixoma"))
+    u0, u1 = c - od / 2, c + od / 2
+    u = [(0, u0), (ow, u0), (ow, u0 + ot), (ot, u0 + ot), (ot, u1 - ot), (ow, u1 - ot), (ow, u1), (0.0, u1)]
+    m[(ODIGOS, 0)] = (prisma(u, "z", 0, H, ROLO),)
+    m[(ODIGOS, 1)] = (prisma([(W - x, y) for x, y in u], "z", 0, H, ROLO),)
+
+    b = float(r["fyllaraki_pachos"]) / 2
+    hp, p1, ht = p.fyllarakia_mm or tuple(float(r[x]) for x in ("proto_ypsos", "fyllaraki_ypsos", "termatiko_ypsos"))
+    bt = float(r["termatiko_pachos"]) / 2
+
+    for eidos, bb, hh in ((TYPIKO, b, p1), (PROTO, b, hp), (TERMATIKO, bt, ht)):
+        m[(eidos, 0)] = (prisma([(c + y, z) for y, z in diatomi_fyllarakiou(2 * bb, hh)], "x", e, W - e, ROLO),)
+    plithos = max(0, math.ceil((H - hp - ht) / p1 - 1e-3))
+    fyl = [(TERMATIKO, 0.0)] + [(TYPIKO, ht + i * p1) for i in range(plithos)] + [(PROTO, ht + plithos * p1)]
+    if fyl[-1][1] + hp > H + Y - tx:
+        raise ValueError("η κουρτίνα δεν χωρά στο κουτί")
+    return m, fyl
+
+
+def kataskevase(p: Parametroi, y_kourtinas: float = -62.0) -> Koufoma:
+    """``y_kourtinas``: άξονας της κουρτίνας από την έξω όψη της κάσας (αρνητικό = έξω)."""
+    p.elegxos()
+    m: dict[Kleidi, tuple[Stereo, ...]] = {}
+    fat: list[Any] = []
+    emvado = 0.0
+    piges: list[str] = []
+    if p.seira is not None:
+        k = fortose_katalogo(p.seira)
+        m, fat, emvado = (_syromeno if k["tropos"] == "syromeno" else _anoigomeno)(p, k)
+        piges.append(str(k["pigi"]))
+    fyl: list[tuple[str, float]] = []
+    ypsos_koutiou = 0.0
+    if p.rolo is not None:
+        r = fortose_katalogo(p.rolo)
+        mr, fyl = _rolo(p, r, y_kourtinas)
+        m |= mr
+        piges.append(str(r["pigi"]))
+        ypsos_koutiou = float(r["ypsos"])
+    return Koufoma(p, m, tuple(fyl), tuple(fat), emvado, ypsos_koutiou, tuple(piges))

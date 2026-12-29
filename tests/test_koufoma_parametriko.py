@@ -1,0 +1,299 @@
+"""`koufoma-parametriko` και `koufoma-diatomes` (ADR-0035): μόνο συνθετικά δεδομένα, κανένα στοιχείο έργου."""
+
+from __future__ import annotations
+
+import json
+import re
+from dataclasses import replace
+from pathlib import Path
+from typing import Any
+
+import ifcopenshell
+import ifcopenshell.api.aggregate
+import ifcopenshell.api.context
+import ifcopenshell.api.geometry
+import ifcopenshell.api.project
+import ifcopenshell.api.root
+import ifcopenshell.api.unit
+import ifcopenshell.util.element as uel
+import numpy as np
+import pytest
+import shapely
+
+from pagonis_bim.cli import main
+from pagonis_bim.glb_arthroseis.arthroseis import PSET, arthroseis_ifc
+from pagonis_bim.koufoma_parametriko import Rythmiseis, diatomes, efarmose
+from pagonis_bim.koufoma_parametriko import kataskevi as kt
+from pagonis_bim.koufoma_parametriko.elegxos import epikalypseis, epikalypseis_stereon
+from pagonis_bim.koufoma_parametriko.geometria import kouti
+from pagonis_bim.plegma import plegmata
+
+ROLO = "rolo_183x213"
+PERIPTOSEIS = [
+    kt.Parametroi(700, 900, tzami_pachos=36),
+    kt.Parametroi(700, 900, fora="pano", tzami_pachos=36),
+    kt.Parametroi(600, 800, statero=True, tzami_pachos=24),
+    kt.Parametroi(900, 1200, fora="dexia", tzami_pachos=36, rolo=ROLO),
+    kt.Parametroi(1300, 1200, fylla=2, tzami_pachos=36, rolo=ROLO),
+    kt.Parametroi(1900, 2000, fylla=2, seira="aluplast_multi_sliding_80", rolo=ROLO),
+]
+ONOMATA = {
+    kt.KASA: ("IfcMember", "ΤΕΛΑΡΟ"),
+    kt.FYLLO: ("IfcMember", "ΑΝΟΙΓΟΜΕΝΟ_ΦΥΛΛΟ"),
+    kt.PICHAKI: ("IfcMember", "ΠΗΧΑΚΙ"),
+    kt.YALOPINAKAS: ("IfcPlate", "ΣΥΣΤΗΜΑ_ΤΖΑΜΙΩΝ"),
+    kt.MENTESES_KATO: ("IfcDiscreteAccessory", "ΜΕΝΤΕΣΕΣ_ΚΑΤΩ"),
+    kt.MENTESES_PANO: ("IfcDiscreteAccessory", "ΜΕΝΤΕΣΕΣ_ΕΠΑΝΩ"),
+    kt.XEROULI: ("IfcDiscreteAccessory", "ΧΕΡΟΥΛΙ"),
+    kt.KOUTI: ("IfcShadingDevice", "ΚΟΥΤΙ_ΡΟΛΟΥ"),
+    kt.AXONAS: ("IfcShadingDevice", "ΑΞΟΝΑΣ"),
+    kt.TYLIGMENO: ("IfcShadingDevice", "ΡΟΛΟ"),
+    kt.ODIGOS: ("IfcShadingDevice", "ΟΔΗΓΟΣ"),
+}
+
+
+class _Montelo:
+    """Συνθετικό IFC σε μέτρα: κάθε κούφωμα με τα μέρη του, χωρίς τύπους και χωρίς κοινά σχήματα."""
+
+    def __init__(self) -> None:
+        self.f = f = ifcopenshell.api.project.create_file(version="IFC4X3")
+        self.ergo = ifcopenshell.api.root.create_entity(f, ifc_class="IfcProject", name="ΔΟΚΙΜΗ")
+        ifcopenshell.api.unit.assign_unit(f, length={"is_metric": True, "raw": "METERS"})
+        m = ifcopenshell.api.context.add_context(f, context_type="Model")
+        self.soma = ifcopenshell.api.context.add_context(
+            f, context_type="Model", context_identifier="Body", target_view="MODEL_VIEW", parent=m
+        )
+
+    def stoixeio(self, klasi: str, onoma: str, ypo: Any, stereo: tuple[Any, ...], M: Any, z: float = 0.0) -> Any:
+        f = self.f
+        e = ifcopenshell.api.root.create_entity(f, ifc_class=klasi, name=onoma)
+        if ypo is not None:
+            ifcopenshell.api.aggregate.assign_object(f, products=[e], relating_object=ypo)
+        ifcopenshell.api.geometry.edit_object_placement(f, product=e, matrix=np.eye(4), is_si=True)
+        items = []
+        for s in stereo:
+            v = np.c_[np.add(s.koryfes, (0, 0, z)), np.ones(len(s.koryfes))] @ M.T
+            items.append(
+                f.create_entity(
+                    "IfcTriangulatedFaceSet",
+                    Coordinates=f.create_entity(
+                        "IfcCartesianPointList3D", CoordList=np.round(v[:, :3] / 1000, 7).tolist()
+                    ),
+                    CoordIndex=[[i + 1 for i in t] for t in s.trigona()],
+                )
+            )
+        if items:
+            rep = f.create_entity("IfcShapeRepresentation", self.soma, "Body", "Tessellation", items)
+            ifcopenshell.api.geometry.assign_representation(f, product=e, representation=rep)
+        return e
+
+    def koufoma(self, onoma: str, p: kt.Parametroi, x: float, klasi: str = "IfcWindow") -> Any:
+        k = kt.kataskevase(p)
+        c, s = np.cos(0.4), np.sin(0.4)
+        M = np.array([[c, -s, 0, x], [s, c, 0, 500.0], [0, 0, 1, 3000.0], [0, 0, 0, 1]])
+        w = self.stoixeio(klasi, onoma, None, (), M)
+        for (eidos, i), st in k.mere.items():
+            if eidos in ONOMATA:
+                kl, n = ONOMATA[eidos]
+                self.stoixeio(kl, n if eidos == kt.TYLIGMENO else f"{n}_{i}", w, st, M)
+        if p.rolo:
+            rolo = self.stoixeio("IfcShadingDevice", "ΡΟΛΟ_ΣΥΝΟΛΟ", w, (), M)
+            kourtina = self.stoixeio("IfcShadingDevice", "ΚΟΥΡΤΙΝΑ", rolo, (), M)
+            for j, (eidos, z) in enumerate(k.fyllarakia):
+                n = {kt.TYPIKO: f"τυπικό {j}", kt.PROTO: "πρώτο", kt.TERMATIKO: "τερματικό"}[eidos]
+                self.stoixeio("IfcShadingDevice", f"Φυλλαράκι · {n}", kourtina, k.mere[(eidos, 0)], M, z)
+        return w
+
+
+@pytest.fixture(scope="module")
+def zeygos(tmp_path_factory: pytest.TempPathFactory) -> tuple[Any, Any, dict[str, Any], Path]:
+    d = tmp_path_factory.mktemp("kouf")
+    m = _Montelo()
+    m.koufoma("ΚΟΥΦΩΜΑ_1", PERIPTOSEIS[3], 0)
+    m.koufoma("ΚΟΥΦΩΜΑ_2", PERIPTOSEIS[3], 4000)
+    m.koufoma("ΚΟΥΦΩΜΑ_3", PERIPTOSEIS[4], 8000, "IfcDoor")
+    m.koufoma("ΚΟΥΦΩΜΑ_4", PERIPTOSEIS[5], 12000, "IfcDoor")
+    m.koufoma("ΚΟΥΦΩΜΑ_5", PERIPTOSEIS[0], 16000)
+    kryfo = m.koufoma("ΚΟΥΦΩΜΑ_6", PERIPTOSEIS[2], 20000)
+    ty = ifcopenshell.api.root.create_entity(m.f, ifc_class="IfcWindowType", name="κρυφό φύλλο")
+    m.f.create_entity("IfcRelDefinesByType", GlobalId=ifcopenshell.guid.new(), RelatedObjects=[kryfo], RelatingType=ty)
+    m.f.write(str(d / "a.ifc"))
+    ap = efarmose(d / "a.ifc", d / "b.ifc", Rythmiseis(tzami_pachos=36))
+    return ifcopenshell.open(str(d / "a.ifc")), ifcopenshell.open(str(ap.arxeio)), ap.anafora, d
+
+
+@pytest.mark.parametrize("p", PERIPTOSEIS, ids=lambda p: f"{p.platos:g}x{p.ypsos:g}-{p.fylla}-{p.seira[9:]}")
+def test_kathe_kommati_kleisto_kai_kamia_epikalypsi(p: kt.Parametroi) -> None:
+    k = kt.kataskevase(p)
+    for kleidi, st in k.mere.items():
+        for s in st:
+            assert s.kleisto(), kleidi
+            assert s.ogkos() > 0, kleidi
+    assert epikalypseis(k) == []
+
+
+def test_o_elegxos_piani_epikalypsi() -> None:
+    a = kouti(0, 100, 0, 100, 0, 100, kt.PROFIL)
+    assert epikalypseis_stereon([("a", a), ("b", a.metakinisi(100, 0, 0))]) == []
+    assert epikalypseis_stereon([("a", a), ("b", a.metakinisi(97, 0, 0))]) == [("a", "b", 300.0)]
+
+
+def test_yalopinakas_choris_pichaki_den_ftiaxnetai() -> None:
+    with pytest.raises(ValueError, match="πηχάκι"):
+        kt.kataskevase(kt.Parametroi(700, 900, tzami_pachos=30))
+    with pytest.raises(ValueError, match="δεν έχει πηγή"):
+        kt.kataskevase(replace(PERIPTOSEIS[5], tzami_pachos=36))
+
+
+def test_diametros_tyligmenou_rolou() -> None:
+    r = kt.fortose_katalogo(ROLO)
+    mikro, megalo = kt.tyligma(1200, r), kt.tyligma(2400, r)
+    assert mikro.diametros < megalo.diametros
+    assert mikro.chora and not megalo.chora
+    assert kt.tyligma(0, r).diametros == pytest.approx(r["axonas_diametros"])
+
+
+def test_menoun_ta_idia_stoixeia(zeygos: tuple[Any, Any, dict[str, Any], Path]) -> None:
+    a, b, anafora, _ = zeygos
+    assert anafora["synopsi"]["koufomata"] == 5
+    assert [x["Name"] for x in anafora["paraleipseis"]] == ["ΚΟΥΦΩΜΑ_6"]
+    onomata = {e.GlobalId: (e.is_a(), e.Name) for e in a.by_type("IfcElement")}
+    assert {e.GlobalId: (e.is_a(), e.Name) for e in b.by_type("IfcElement")} == onomata
+    for e in a.by_type("IfcElement"):
+        p, q = uel.get_aggregate(e), uel.get_aggregate(b.by_guid(e.GlobalId))
+        assert (p and p.GlobalId) == (q and q.GlobalId)
+
+
+def test_idia_oria_kai_kleista_koina_schimata(zeygos: tuple[Any, Any, dict[str, Any], Path]) -> None:
+    a, b, _, _ = zeygos
+    kryfo = {e.GlobalId for w in a.by_type("IfcWindow") if w.Name == "ΚΟΥΦΩΜΑ_6" for e in uel.get_decomposition(w)}
+
+    def oria(f: Any) -> dict[str, Any]:
+        es = [e for e in f.by_type("IfcElement") if e.Representation and e.GlobalId not in kryfo]
+        return {f.by_id(i).GlobalId: np.r_[v.min(0), v.max(0)] for i, (v, _) in plegmata(f, es, nimata=1).items()}
+
+    prin, meta = oria(a), oria(b)
+    assert prin.keys() == meta.keys()
+    for g, x in prin.items():
+        assert np.abs(x - meta[g]).max() < 0.0006, a.by_guid(g).Name
+    syromeno = next(w for w in a.by_type("IfcDoor") if w.Name == "ΚΟΥΦΩΜΑ_4")
+    for g in prin.keys() - {e.GlobalId for e in uel.get_decomposition(syromeno)}:
+        rep = b.by_guid(g).Representation.Representations[0]
+        assert rep.RepresentationType == "MappedRepresentation"
+        assert all(i.Closed for i in rep.Items[0].MappingSource.MappedRepresentation.Items)
+    ena, dyo = (next(w for w in b.by_type("IfcWindow") if w.Name == n) for n in ("ΚΟΥΦΩΜΑ_1", "ΚΟΥΦΩΜΑ_2"))
+    assert uel.get_type(ena) == uel.get_type(dyo)
+    assert (ena.OverallWidth, ena.OverallHeight) == pytest.approx((0.9, 1.383))
+
+
+def test_kathe_rolo_diavazetai_apo_ti_selida(zeygos: tuple[Any, Any, dict[str, Any], Path]) -> None:
+    _, b, _, _ = zeygos
+    provlimata: list[dict[str, Any]] = []
+    arth = arthroseis_ifc(b, provlimata)
+    assert provlimata == []
+    kourtines = [e for e in b.by_type("IfcShadingDevice") if e.Name == "ΚΟΥΡΤΙΝΑ"]
+    assert len(kourtines) == 4
+    for e in kourtines:
+        x = uel.get_pset(e, PSET)
+        assert x["JointType"] == "ROLL"
+        assert 0 <= x["DefaultValue"] <= 1
+        assert arth[e.GlobalId]["rolo"]["SlatPitch"] == pytest.approx(0.05929, abs=1e-5)
+
+
+def test_kourtina_sti_schismi_kai_kouti_mesa(zeygos: tuple[Any, Any, dict[str, Any], Path]) -> None:
+    a, _, _, d = zeygos
+    w = next(x for x in a.by_type("IfcWindow") if x.Name == "ΚΟΥΦΩΜΑ_1")
+    r = Rythmiseis(tzami_pachos=36, kourtina_sti_schismi=True, kouti_mesa=((w.GlobalId, 12.0),), mono=(w.GlobalId,))
+    x = efarmose(d / "a.ifc", d / "c.ifc", r).anafora["koufomata"][0]
+    apo_exo = kt.fortose_katalogo(ROLO)["kourtina_apo_exo_koutiou"]
+    assert x["y_kourtinas"] - x["parametroi"]["kouti_thesi"] == pytest.approx(apo_exo)
+    assert x["y_kourtinas"] - x["y_kourtinas_prin"] == pytest.approx(12, abs=0.2)
+
+
+def test_syromena_choris_seira_mono_rolo(zeygos: tuple[Any, Any, dict[str, Any], Path]) -> None:
+    a, _, _, d = zeygos
+    w = next(x for x in a.by_type("IfcDoor") if x.Name == "ΚΟΥΦΩΜΑ_4")
+
+    def tropoi_me(r: Rythmiseis, onoma: str) -> dict[str, str]:
+        b = ifcopenshell.open(str(efarmose(d / "a.ifc", d / onoma, r).arxeio))
+        return {
+            re.split(r"_\d", e.Name)[0]: e.Representation.Representations[0].RepresentationType
+            for e in uel.get_decomposition(b.by_guid(w.GlobalId))
+            if e.Representation
+        }
+
+    tropoi = tropoi_me(Rythmiseis(tzami_pachos=36, mono=(w.GlobalId,)), "s1.ifc")
+    assert tropoi["ΤΕΛΑΡΟ"] == tropoi["ΑΝΟΙΓΟΜΕΝΟ_ΦΥΛΛΟ"] == tropoi["ΣΥΣΤΗΜΑ_ΤΖΑΜΙΩΝ"] == "Tessellation"
+    assert tropoi["ΚΟΥΤΙ_ΡΟΛΟΥ"] == "MappedRepresentation"
+    rita = tropoi_me(Rythmiseis(seira_syromenou="aluplast_multi_sliding_80", mono=(w.GlobalId,)), "s2.ifc")
+    assert set(rita.values()) == {"MappedRepresentation"}
+
+
+def test_pachos_pou_den_pairnei_i_seira_einai_sfalma(
+    zeygos: tuple[Any, Any, dict[str, Any], Path], capsys: pytest.CaptureFixture[str]
+) -> None:
+    d = zeygos[3]
+    args = ["koufoma-parametriko", str(d / "a.ifc"), str(d / "x.ifc")]
+    assert main([*args, "--tzami-pachos", "36", "--seira-syromenou", "aluplast_multi_sliding_80"]) == 2
+    assert "άλλο πάχος δεν έχει πηγή" in capsys.readouterr().err
+    assert main([*args, "--tzami-pachos", "30"]) == 2
+    assert not (d / "x.ifc").exists()
+
+
+def test_proeidopoiisi_otan_to_rolo_den_chora(zeygos: tuple[Any, Any, dict[str, Any], Path]) -> None:
+    koufomata = {x["Name"]: x for x in zeygos[2]["koufomata"]}
+    assert any("δεν χωρά στο κουτί με 5 χιλ. αέρα" in x for x in koufomata["ΚΟΥΦΩΜΑ_4"]["proeidopoiiseis"])
+    assert koufomata["ΚΟΥΦΩΜΑ_1"]["proeidopoiiseis"] == []
+
+
+PLIRES = {
+    "pigi": "φανταστικό προφίλ",
+    "tmimata": {
+        "kasa": {  # 60×40 με θάλαμο και εγκοπή πλάτους 4 στην πάνω πλευρά
+            "yliko": "pvc",
+            "polygona": [
+                [
+                    [[0, 0], [60, 0], [60, 40], [32, 40], [32, 30], [28, 30], [28, 40], [0, 40]],
+                    [[5, 5], [5, 25], [55, 25], [55, 5]],
+                ]
+            ],
+        }
+    },
+}
+KANONES = {"tmimata": {"kasa": {"apo": ["kasa"], "aktina": 2.6, "anoxi": 0.4}}}
+
+
+def test_elafry_einai_to_perigramma_tou_plirous() -> None:
+    d = diatomes.ftiaxe_elafry(PLIRES, KANONES)
+    g, plires = shapely.Polygon(d["tmimata"]["kasa"]), diatomes.schima(PLIRES, "kasa")
+    assert g.area == pytest.approx(2400, abs=1)
+    assert len(d["kleisimata"]["kasa"]) == 1
+    dil = shapely.box(*d["kleisimata"]["kasa"][0])
+    assert diatomes.elegxos(plires, g, dil) == []
+    assert diatomes.elegxos(plires, g), "η εγκοπή χωρίς δήλωση είναι διαφωνία"
+    assert diatomes.elegxos(plires, shapely.box(0, 0, 60.7, 40), dil)
+    assert diatomes.elegxos(plires, shapely.box(0, 0, 60, 39.3), dil)
+
+
+def test_koufoma_diatomes(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    p, k, n = tmp_path / "plires.json", tmp_path / "k.json", tmp_path / "n.json"
+    p.write_text(json.dumps(PLIRES), encoding="utf-8")
+    k.write_text(json.dumps({"seira": "Χ", "kanones": KANONES}), encoding="utf-8")
+    assert main(["koufoma-diatomes", str(p), str(k)]) == 1
+    assert main(["koufoma-diatomes", str(p), str(k), "--exodos", str(n)]) == 0
+    assert main(["koufoma-diatomes", str(p), str(n)]) == 0
+    d = json.loads(n.read_text(encoding="utf-8"))
+    d["tmimata"]["kasa"][0][0] += 0.3
+    n.write_text(json.dumps(d), encoding="utf-8")
+    capsys.readouterr()
+    assert main(["koufoma-diatomes", str(p), str(n)]) == 1
+    assert "διαφέρει" in capsys.readouterr().out
+
+
+def test_entoli_grafei_anafora_kai_den_patei_exodo(zeygos: tuple[Any, Any, dict[str, Any], Path]) -> None:
+    a, _, _, d = zeygos
+    g = next(w.GlobalId for w in a.by_type("IfcWindow") if w.Name == "ΚΟΥΦΩΜΑ_5")
+    args = ["koufoma-parametriko", str(d / "a.ifc"), str(d / "e.ifc"), "--tzami-pachos", "36", "--mono", g]
+    assert main(args) == 0
+    assert (d / "e.ifc.koufoma_parametriko.json").exists()
+    assert main(args) == 2

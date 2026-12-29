@@ -20,6 +20,7 @@ LISTES = {
     PARAVIAZETAI: "2. ΠΑΡΑΒΙΑΖΟΝΤΑΙ Ή ΔΕΝ ΕΛΕΓΧΘΗΚΑΝ",
     ALLAXE: "3. ΑΛΛΑΞΑΝ ΣΤΑ ΣΧΕΔΙΑ",
 }
+EMPODIO = "το μοντέλο δεν εγκρίνεται όσο υπάρχουν εμπόδια, όποια απάντηση κι αν δοθεί εδώ"
 EGKRINETAI, APORRIPTETAI = "egkrinetai", "aporriptetai"
 APANTISEIS = {EGKRINETAI: "εγκρίθηκε", APORRIPTETAI: "απορρίφθηκε"}
 EKDOSI = "1.0"
@@ -46,7 +47,7 @@ def _grammi(lista: str, ktirio: str | None, orofoi: Iterable[str], ti: str, stoi
     """Το κλειδί βγαίνει από όλο το περιεχόμενο: αν αλλάξει κάτι στη γραμμή, παλιά απάντηση δεν της ταιριάζει."""
     r = {"lista": lista, "ktirio": ktirio, "orofoi": list(orofoi), "ti": ti, "stoixeia": list(stoixeia)}
     k = hashlib.sha256(json.dumps(r, ensure_ascii=False, sort_keys=True).encode("utf-8")).hexdigest()
-    return {"kleidi": k[:16], **r, "apantisi": None}
+    return {"kleidi": k[:16], **r, "empodio": ti == EMPODIO, "apantisi": None}
 
 
 def _st(
@@ -223,7 +224,7 @@ def _apo_sxedio(k: str, d: Mapping[str, Any], gnosta: set[str]) -> list[dict[str
         r.append(_grammi(ALLAXE, k, (), "νέα στο σχέδιο που δεν αναγνωρίστηκαν", st))
     if d.get("empodia"):
         st = [_st(None, None, None, x) for x in d["empodia"]]
-        r.append(_grammi(ALLAXE, k, (), "το μοντέλο δεν εγκρίνεται ακόμη", st))
+        r.append(_grammi(ALLAXE, k, (), EMPODIO, st))
     return r
 
 
@@ -270,6 +271,7 @@ def _synopsi(d: Mapping[str, Any]) -> dict[str, Any]:
             "me_ektos": sum(bool(x["apantisi"] and x["apantisi"]["ektos"]) for x in g),
             APORRIPTETAI: ap.count(APORRIPTETAI),
             "xoris_apantisi": ap.count(None),
+            "empodia": sum(len(x["stoixeia"]) for x in g if x["empodio"]),
         }
 
     return {k: metra([x for x in d["grammes"] if x["lista"] == k]) for k in LISTES} | {"synolo": metra(d["grammes"])}
@@ -347,6 +349,8 @@ def keimeno(d: Mapping[str, Any]) -> str:
         f"Γραμμές {s['grammes']} · εγκρίθηκαν {s[EGKRINETAI]}, με εξαιρέσεις {s['me_ektos']} · "
         f"απορρίφθηκαν {s[APORRIPTETAI]} · περιμένουν απάντηση {s['xoris_apantisi']}"
     )
+    if s["empodia"]:
+        g.append(f"ΕΜΠΟΔΙΑ {s['empodia']}: {EMPODIO}")
     for lista, titlos in LISTES.items():
         gr = [x for x in d["grammes"] if x["lista"] == lista]
         g += ["", f"{titlos}: {len(gr)}"]

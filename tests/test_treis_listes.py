@@ -14,6 +14,7 @@ import pytest
 from pagonis_bim.apofaseis import diavase_apofaseis, elegxe
 from pagonis_bim.cli import main
 from pagonis_bim.listes import ALLAXE, ISXYEI, PARAVIAZETAI, keimeno, protypo, stise, vale_apantiseis
+from pagonis_bim.listes.listes import EMPODIO
 from pagonis_bim.sygkrisi import exagogi
 from test_apofaseis import EXOSTIS, _apofasi, _arxeio, _geom, _ktirio
 from test_symfiliosi import Mont
@@ -130,8 +131,27 @@ def test_svismena_apo_to_sxedio(ergo: dict[str, Any]) -> None:
     assert r["σβήστηκαν στο σχέδιο και στο μοντέλο"] == ["G2"]
     assert r["πέρασαν από το σχέδιο στο μοντέλο"] == ["G4"]  # το άλλο το λέει ήδη η σύγκριση
     assert r["θέλουν στατικό έλεγχο"] == ["G5"]
-    assert {"νέα στο σχέδιο που δεν αναγνωρίστηκαν", "το μοντέλο δεν εγκρίνεται ακόμη"} <= r.keys()
+    assert {"νέα στο σχέδιο που δεν αναγνωρίστηκαν", EMPODIO} <= r.keys()
     assert d["xoris_sxedio"] == ["Ψ"]
+
+
+def test_me_empodia_den_egkrinetai_pote(ergo: dict[str, Any], tmp_path: Path) -> None:
+    def g(onoma: str, x: Any) -> str:
+        (tmp_path / onoma).write_text(json.dumps(x, ensure_ascii=False), encoding="utf-8")
+        return str(tmp_path / onoma)
+
+    o = ["treis-listes", str(ergo["arxeio"]), g("e.json", ergo["elegxos"]), str(tmp_path / "ex")]
+    for i, (k, x) in enumerate(ergo["sygkriseis"].items()):
+        o += ["--sygkrisi", f"{k}={g(f's{i}.json', x)}"]
+    empodia: list[str]
+    for empodia, kodikos in ([], 0), (["κάτι μένει", "κι άλλο"], 1):
+        sx = _sxedio(ergo["elegxos"]["ifc"]["Χ"]["sha256"], empodia=empodia)
+        oo = [*o, "--sxedio", f"Χ={g('sx.json', sx)}"]
+        assert main(oo) == 1
+        d = json.loads((tmp_path / "ex" / "treis_listes.json").read_text(encoding="utf-8"))
+        assert main([*oo, "--apantiseis", g("ap.json", _ola(d))]) == kodikos  # όλες οι γραμμές εγκρίθηκαν
+        t = (tmp_path / "ex" / "treis_listes.txt").read_text(encoding="utf-8")
+        assert "περιμένουν απάντηση 0" in t and (f"ΕΜΠΟΔΙΑ 2: {EMPODIO}" in t) is bool(empodia)
 
 
 def test_ktirio_xoris_sygkrisi_einai_grammi(ergo: dict[str, Any]) -> None:
@@ -171,6 +191,7 @@ def test_apantiseis(ergo: dict[str, Any]) -> None:
         "me_ektos": 0,
         "aporriptetai": 1,
         "xoris_apantisi": 0,
+        "empodia": 0,
     }
     assert "απορρίφθηκε, Μηχανικός Χ" in keimeno(r) and "λόγος: όχι έτσι" in keimeno(r)
     for alla, minima in (

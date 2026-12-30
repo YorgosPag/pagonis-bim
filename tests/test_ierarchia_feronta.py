@@ -288,3 +288,21 @@ def test_lathos_eisodos_stamata(k: Ktirio, tmp_path: Path) -> None:
         p.write_text(json.dumps(lathos), encoding="utf-8")
         with pytest.raises(ValueError):
             diavase_parametrous(p)
+
+
+def test_oi_mikres_kopes_mazi_pernoun_to_orio(k: Ktirio) -> None:
+    k.vale("DOKARI", "IfcBeam", (0, 0.05, 2.4, 5, 0.3, 3))
+    k.vale("KOLONA_1", "IfcColumn", (-0.2, 0, 0, 0.7, 0.4, 3))  # 14 % η κάθε μία
+    k.vale("KOLONA_2", "IfcColumn", (4.3, 0, 0, 5.2, 0.4, 3))
+    k.vale("ALLO", "IfcBeam", (0, 0.4, 2.4, 0.3, 5, 3))
+    k.vale("TOIXIO", "IfcWall", (0, 4.8, 0, 3, 5.05, 3))
+    d = k.trexe(k.zevgos("DOKARI", "KOLONA_1"), k.zevgos("DOKARI", "KOLONA_2"), k.zevgos("ALLO", "TOIXIO"))
+    assert _plithi(d) == (1, 2, 0)
+    assert d["kopes"][0]["kovetai"]["onoma"] == "ALLO"
+    assert {tuple(x["kritiria"]) for x in d["asymfonies"]} == {("synoliko_pososto",)}
+    assert d["asymfonies"][0]["pososto_se_oles_tis_kopes"] == pytest.approx(0.28, abs=1e-4)
+    # μία ερώτηση για το στοιχείο που κόβεται, όχι μία ανά κολόνα
+    (er,) = d["erotiseis"]
+    assert er["global_ids"][0] == k.e["DOKARI"].GlobalId
+    assert "KOLONA_1" in er["keimeno"] and "KOLONA_2" in er["keimeno"]
+    assert er["kouti"] == pytest.approx([-0.5, -0.45, 1.9, 5.5, 0.8, 3.5])

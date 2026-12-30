@@ -33,7 +33,8 @@ from .pyli import EIDI_THESIS, Oria
 from .somata import Plegma, anoixto_mikos, prosimos_ogkos, tomi
 
 ARXEIO, ARXEIO_MD, ARXEIO_BCF = "ierarchia_feronta.json", "IERARCHIA_FERONTA.md", "pros_statiko.bcf"
-EKDOSI = 1
+EKDOSI = 2
+ERGALEIO = "pagonis_bim.epikalypseis.ierarchia"
 THEMELIO, PLAKA, KOLONA, TOIXIO, DOKARI = "themelio", "plaka", "kolona", "toixio", "dokari"
 SEIRA = (THEMELIO, PLAKA, KOLONA, TOIXIO, DOKARI)
 ONOMATA = {THEMELIO: "θεμέλιο", PLAKA: "πλάκα", KOLONA: "κολόνα", TOIXIO: "τοιχίο", DOKARI: "δοκάρι"}
@@ -48,11 +49,13 @@ ROLOI: dict[tuple[str, str], str] = {
     **{("IfcBeam", t): DOKARI for t in ("BEAM", "T_BEAM", "SPANDREL", "EDGEBEAM", "LINTEL", "JOIST")},
 }
 POSOSTO, KOMMATIA, PLAKES, DIATOMI = "pososto", "kommatia", "plaka_se_plaka", "diatomi"
+SYNOLO = "synoliko_pososto"
 KRITIRIA = {
     POSOSTO: "χάνει μεγάλο μέρος του όγκου του",
     KOMMATIA: "η κοπή το εξαφανίζει ή το χωρίζει",
     PLAKES: "δύο πλάκες μπαίνουν η μία στην άλλη",
     DIATOMI: "η δηλωμένη διατομή διαφέρει από το σχήμα",
+    SYNOLO: "όλες οι κοπές μαζί του παίρνουν μεγάλο μέρος του όγκου",
 }
 AMETRITA = ("anelegkto", "anoixto", "anapodo", "xoris_plegma", "opi_dyo_fores", *EIDI_THESIS)
 DIASTASEIS = re.compile(r"\s*(\d+(?:[.,]\d+)?)\s*[×xXχΧ*]\s*(\d+(?:[.,]\d+)?)\s*")
@@ -361,33 +364,59 @@ def katataxi(z: Zevgos, par: ParametroiIerarchias, diatomes: dict[str, str | boo
     return r | ({"lista": "asymfonies", "kritiria": kritiria} if kritiria else {"lista": "kopes"})
 
 
+def krine_synola(listes: dict[str, list[dict[str, Any]]], par: ParametroiIerarchias) -> None:
+    """Το όριο ισχύει και για όλες τις κοπές ενός στοιχείου μαζί: αν το περνά, πάνε όλες στον στατικό.
+
+    Κομμάτι που το κόβουν δύο στοιχεία μετρά δύο φορές, άρα το σύνολο βγαίνει ίσο ή μεγαλύτερο από το πραγματικό."""
+    synolika = Counter[str]()
+    for x in listes["kopes"]:
+        synolika[x["kovetai"]["global_id"]] += x["pososto"]
+    kopes = []
+    for x in listes["kopes"]:
+        synolo = synolika[x["kovetai"]["global_id"]]
+        x["pososto_se_oles_tis_kopes"] = round(synolo, 5)
+        if synolo > par.max_pososto:
+            ti = f"όλες οι κοπές του μαζί παίρνουν το {synolo:.1%} του όγκου, όριο {par.max_pososto:.0%}"
+            listes["asymfonies"].append(x | {"kritiria": {SYNOLO: ti}})
+        else:
+            kopes.append(x)
+    listes["kopes"] = kopes
+
+
 def erotiseis(asymfonies: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Ένα θέμα ανά ερώτηση: ίδιο πρώτο κριτήριο και ίδιο στοιχείο που κόβει."""
+    """Ένα θέμα ανά ερώτηση: ίδιο πρώτο κριτήριο και ίδιο στοιχείο που κόβει. Στο σύνολο κοπών, ίδιο που κόβεται."""
     omades: dict[tuple[str, str], list[dict[str, Any]]] = {}
     for x in asymfonies:
-        omades.setdefault((next(iter(x["kritiria"])), x["kovei"]["global_id"]), []).append(x)
+        kritirio = next(iter(x["kritiria"]))
+        omades.setdefault((kritirio, x["kovetai" if kritirio == SYNOLO else "kovei"]["global_id"]), []).append(x)
     r = []
     for (kritirio, gid), xs in sorted(omades.items()):
-        gids = sorted({x["kovetai"]["global_id"] for x in xs})
+        koino, alla = ("kovetai", "kovei") if kritirio == SYNOLO else ("kovei", "kovetai")
+        gids = sorted({x[alla]["global_id"] for x in xs})
         r.append(
             {
                 "guid": str(uuid.uuid5(uuid.NAMESPACE_URL, "/".join(("pagonis-bim/ierarchia", kritirio, gid, *gids)))),
-                "titlos": f"{xs[0]['kovei']['onoma']}: {KRITIRIA[kritirio]} ({len(xs)})",
+                "titlos": f"{xs[0][koino]['onoma']}: {KRITIRIA[kritirio]} ({len(xs)})",
                 "kritirio": kritirio,
                 "global_ids": [gid, *gids],
+                "kovontai": sorted({x["kovetai"]["global_id"] for x in xs}),
                 "zevgi": [x["id"] for x in xs],
-                "keimeno": _keimeno_erotisis(xs),
+                "keimeno": _keimeno_erotisis(xs, kritirio),
             }
         )
     return r
 
 
-def _keimeno_erotisis(xs: list[dict[str, Any]]) -> str:
-    g = [f"Τι βλέπουμε: τα παρακάτω στοιχεία μπαίνουν μέσα στο «{xs[0]['kovei']['onoma']}»."]
-    for x in xs:
-        thesi = ", ".join(f"{c:.2f}" for c in x["thesi"])
-        g.append(f"- {x['kovetai']['onoma']}: {' · '.join(x['kritiria'].values())}. Θέση ({thesi}) m.")
-    g.append("Ερώτηση: είναι σωστή η στάθμη, η θέση και η διατομή τους; Αν όχι, ποια είναι η σωστή τιμή;")
+def _keimeno_erotisis(xs: list[dict[str, Any]], kritirio: str) -> str:
+    if kritirio == SYNOLO:
+        g = [f"Τι βλέπουμε: στο «{xs[0]['kovetai']['onoma']}» {xs[0]['kritiria'][SYNOLO]}. Το κόβουν:"]
+        grammes = [(x["kovei"]["onoma"], f"παίρνει το {x['pososto']:.1%}") for x in xs]
+    else:
+        g = [f"Τι βλέπουμε: τα παρακάτω στοιχεία μπαίνουν μέσα στο «{xs[0]['kovei']['onoma']}»."]
+        grammes = [(x["kovetai"]["onoma"], " · ".join(x["kritiria"].values())) for x in xs]
+    for x, (onoma, ti) in zip(xs, grammes, strict=True):
+        g.append(f"- {onoma}: {ti}. Θέση ({', '.join(f'{c:.2f}' for c in x['thesi'])}) m.")
+    g.append("Ερώτηση: είναι σωστή η στάθμη, η θέση και η διατομή; Αν όχι, ποια είναι η σωστή τιμή;")
     g.append("Δεν άλλαξε τίποτα στο μοντέλο.")
     return "\n".join(g)
 
@@ -458,19 +487,15 @@ def ierarchia(
         z = Zevgos(a, b, float(e["ogkos_m3"]), float(e["vathos_m"]), e["thesi"], e["eidos"], str(e.get("id", "")))
         x = katataxi(z, par, diatomes)
         listes[x.pop("lista")].append(x)
-    synolika = Counter[str]()
-    for x in listes["kopes"]:
-        synolika[x["kovetai"]["global_id"]] += x["pososto"]
-    for x in listes["kopes"]:
-        x["pososto_se_oles_tis_kopes"] = round(synolika[x["kovetai"]["global_id"]], 5)
+    krine_synola(listes, par)
     er = erotiseis(listes["asymfonies"])
     for x in er:
-        v = np.concatenate([meri[g].plegma[0] for g in x["global_ids"][1:]])  # type: ignore[index]
+        v = np.concatenate([meri[g].plegma[0] for g in x["kovontai"]])  # type: ignore[index]
         x["kouti"] = [round(float(c), 3) for c in (*(v.min(0) - PERITHORIO), *(v.max(0) + PERITHORIO))]
     prok = asdict(ParametroiIerarchias())
     return {
         "ekdosi": EKDOSI,
-        "ergaleio": "pagonis_bim.epikalypseis.ierarchia",
+        "ergaleio": ERGALEIO,
         "ifc": ifc.name,
         "ifc_sha256": sha,
         "pyli": {"arxeio": pyli.name, "sha256": apotypoma(pyli)},
@@ -566,5 +591,5 @@ def grapse(d: dict[str, Any], fakelos: Path) -> list[Path]:
         )
         for x in d["erotiseis"]
     ]
-    grapse_bcf(themata, pb, syggrafeas="pagonis_bim.epikalypseis.ierarchia")
+    grapse_bcf(themata, pb, syggrafeas=ERGALEIO)
     return [pj, pm, pb]

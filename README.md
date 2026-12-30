@@ -559,6 +559,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\antigrafo_bim.ps1 [-Pi
 
 `python -m pagonis_bim sovara-lathi <μοντέλο.ifc> <φάκελος> [--nok <nok.json>] [--pyli <pyli_epikalypseon.json> --ergo <φέρων.json>]` → όσα λάθη σταματούν την έγκριση μιας έκδοσης, δεμένα με το sha256 της· ό,τι δεν ελέγχθηκε δεν γράφεται 0. `docs/entoles/sovara-lathi.md`, ADR-0033.
 
+`python -m pagonis_bim ierarchia-feronta <μοντέλο.ifc> <φάκελος> --pyli <pyli_epikalypseon.json> --ergo <φέρων.json> [--parametroi <όρια.json>]` → επικαλύψεις μπετόν με μπετόν: ποιο κόβει ποιο, και ποιες είναι ερώτηση για τον στατικό (BCF)· το IFC δεν αλλάζει. `docs/entoles/ierarchia-feronta.md`, ADR-0038.
+
 `python -m pagonis_bim prekia <μοντέλο.ifc> <φάκελος> [--ergo <έργο.json>]` → τοιχοποιία πάνω από κενό χωρίς πρέκι, δοκάρι ή πλάκα, και πρέκι με μικρή έδραση, από τα σώματα. `docs/entoles/prekia.md`, ADR-0034.
 
 `python -m pagonis_bim fyllo-katopsis <μοντέλο.ifc> <φάκελος εξόδου> --orofos <όνομα> [--klimaka 100] [--xarti auto] [--prosanatolismos auto]` → φύλλο σχεδίου κάτοψης SVG σε κλίμακα κατά ISO 128 / 216 / 5457 / 7200 (πάχη γραμμών, πλαίσιο, πινακίδα, γραφική κλίμακα) + `fyllo.json`· το IFC δεν αλλάζει. Περιγραφή: `docs/entoles/fyllo-katopsis.md`.

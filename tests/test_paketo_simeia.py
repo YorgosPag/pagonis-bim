@@ -180,6 +180,69 @@ def test_perigramma_pou_kovei_ton_eafto_tou_den_metrietai() -> None:
         s._plegma(np.array([shapely.Polygon([(0, 0), (1, 1), (1, 0), (0, 1)])]))
 
 
+def test_enosi_plaision_pou_epikalyptontai_sxedon_se_idies_grammes() -> None:
+    # Δύο φτιαχτά πλαίσια 1,5 × 2 μ., το ένα πάνω στο εσωτερικό χείλος του άλλου, με θόρυβο λίγων μικρών στις κορυφές.
+    plaisia = [
+        [(-8.802e-06, 6.72e-07), (1.500007667, -7.924e-06), (1.500006623, 1.999991218), (-6.692e-06, 2.000000072)],
+        [
+            (0.007802313, 0.007801533),
+            (1.492208524, 0.007809214),
+            (1.492204595, 1.992190458),
+            (0.007804924, 1.992195724),
+        ],
+        [
+            (0.007700463, 0.007700275),
+            (1.492300563, 0.007699373),
+            (1.492299328, 1.992300649),
+            (0.007699996, 1.992300414),
+        ],
+        [
+            (0.007769566, 0.007770876),
+            (1.492229522, 0.007769136),
+            (1.492229728, 1.992230745),
+            (0.007769114, 1.992230717),
+        ],
+    ]
+    t = []
+    for e, m in (plaisia[:2], plaisia[2:]):
+        for i, j in ((0, 1), (1, 2), (2, 3), (3, 0)):
+            t += [[e[i], e[j], m[j]], [e[i], m[j], m[i]]]
+    p = shapely.polygons(np.array(t))
+    assert not shapely.is_valid(shapely.union_all(p))  # η αιτία: κέλυφος μέσα σε κέλυφος, χωρίς σφάλμα
+    r = s._enosi(p)
+    assert shapely.is_valid(r)
+    # το δεύτερο πλαίσιο είναι όλο μέσα στο πρώτο, εκτός από λίγα μικρά
+    assert shapely.area(r) == pytest.approx(1.5 * 2 - 1.4844 * 1.9844, abs=1e-4)
+
+
+def test_paraleila_xoris_keno_kelyfos() -> None:
+    # Δύο φτιαχτές λεπτές λωρίδες που σχεδόν αγγίζονται, με κορυφές ήδη πάνω στον κάναβο.
+    a = [(-0.0011402, 0.003834), (-0.0017103, 0.0057511), (1.5308182, 0.4574505)]
+    b = [
+        (0.9652661, 0.2884437),
+        (0.9652664, 0.2884438),
+        (1.3828972, 0.412408),
+        (9.3e-06, -3.13e-05),
+        (0.8610949, 0.2576684),
+    ]
+    x = np.array([shapely.MultiPolygon([shapely.Polygon(a), shapely.Polygon(b)])])
+    assert shapely.is_valid(x).all()
+    me_kanavo = shapely.buffer(shapely.set_precision(x, s._KANAVOS), s.ANOXI, join_style="mitre")
+    assert not shapely.is_valid(me_kanavo).any()  # η αιτία
+    r = s._paraleila(s._plegma(x), s.ANOXI)
+    assert shapely.is_valid(r).all()
+    meri = shapely.buffer(shapely.get_parts(x), s.ANOXI, join_style="mitre")  # ανεξάρτητα: κάθε λωρίδα μόνη της
+    assert shapely.area(r)[0] == pytest.approx(shapely.area(shapely.union_all(meri)), abs=1e-6)
+
+
+def test_enosi_me_emvado_pou_den_ginetai(monkeypatch: pytest.MonkeyPatch) -> None:
+    p = shapely.polygons(np.array([[(0, 0), (1, 0), (1, 1)], [(0, 0), (2, 0), (1, 1)]]))
+    for lathos in (shapely.Polygon(), shapely.box(0, 0, 3, 3)):
+        monkeypatch.setattr(shapely, "union_all", lambda *a, x=lathos, **k: x)
+        with pytest.raises(ValueError, match="εμβαδό"):
+            s._enosi(p)
+
+
 def test_trigona_pou_xanoun_epifaneia_einai_lathos(monkeypatch: pytest.MonkeyPatch) -> None:
     pragmatiko = shapely.constrained_delaunay_triangles
     monkeypatch.setattr(

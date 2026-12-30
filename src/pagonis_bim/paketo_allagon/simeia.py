@@ -134,10 +134,13 @@ def _xoris_koina(neo: Trigona, palio: Trigona, anoxi: float) -> tuple[Trigona, T
 
 def _plegma(s: NDArray[Any]) -> NDArray[Any]:
     """Οι κορυφές πάνω σε κάναβο `_KANAVOS`: σχεδόν διπλές κορυφές και τρύπες χωρίς εμβαδό φεύγουν.
-    Με αυτές η GEOS βγάζει περίγραμμα που κόβει τον εαυτό του, ή χάνει μια κανονική τρύπα δίπλα τους."""
+    Με αυτές η GEOS βγάζει περίγραμμα που κόβει τον εαυτό του, ή χάνει μια κανονική τρύπα δίπλα τους.
+
+    Μένουν οι στρογγυλεμένες κορυφές, όχι και ο κάναβος ως ιδιότητα του σχήματος (δεύτερο `set_precision`): με αυτήν το
+    `buffer` στρογγυλεύει και τις ενδιάμεσες τομές του, και αφήνει κέλυφος χωρίς εμβαδό μέσα σε άλλο."""
     if not shapely.is_valid(s).all():
         raise ValueError("το περίγραμμα κόβει τον εαυτό του")
-    r: NDArray[Any] = shapely.set_precision(s, _KANAVOS)
+    r: NDArray[Any] = shapely.set_precision(shapely.set_precision(s, _KANAVOS), 0)
     return r
 
 
@@ -155,7 +158,8 @@ def _paraleila(s: NDArray[Any], apostasi: float) -> NDArray[Any]:
 def _enosi(p: NDArray[Any]) -> Any:
     """Η ένωση τριγώνων του ίδιου επιπέδου. Τα τρίγωνα ενός πλέγματος σχεδόν πάντα μοιράζονται ακέραιες ακμές, και τότε
     η ένωση κάλυψης δίνει το ίδιο σε πολύ λιγότερο χρόνο. Αν έλειπε ακμή ή υπήρχε επικάλυψη, θα φαινόταν στο εμβαδό ή
-    στην εγκυρότητα, και γίνεται η γενική ένωση."""
+    στην εγκυρότητα, και γίνεται η γενική ένωση. Εκείνη πάνω στον κάναβο: πλέγμα με επικαλύψεις και ακμές που περνούν
+    σε κλάσματα του μικρού η μία από την άλλη τη σταματά αλλιώς, ή της δίνει κέλυφος μέσα σε κέλυφος."""
     if len(p) == 1:
         return p[0]
     if len(p):
@@ -163,7 +167,11 @@ def _enosi(p: NDArray[Any]) -> Any:
             s = shapely.coverage_union_all(p)
             if abs(shapely.area(s) - shapely.area(p).sum()) <= _ELAXISTO_EMVADO / 100 and shapely.is_valid(s):
                 return s
-    return shapely.union_all(p)
+    s = shapely.union_all(p, grid_size=_KANAVOS)
+    e, perithorio = shapely.area(p), _ELAXISTO_EMVADO * (len(p) + 1)
+    if len(p) and not e.max() - perithorio <= shapely.area(s) <= e.sum() + perithorio:
+        raise ValueError("η ένωση έχει εμβαδό που δεν γίνεται")
+    return s
 
 
 def _enoseis(p: NDArray[Any], omada: NDArray[np.int64], plithos: int) -> NDArray[Any]:

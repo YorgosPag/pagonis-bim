@@ -24,6 +24,11 @@ from .kopi import plegmata_me_opes
 
 Trigona = NDArray[np.float64]  # (πλήθος, 3 κορυφές, 3 συντεταγμένες)
 
+
+class DenMetrithike(ValueError):
+    """Το σημείο αλλαγής ενός στοιχείου δεν βγήκε· το μήνυμα λέει ποια πράξη απέτυχε."""
+
+
 # Σχεδιαστικές τιμές χωρίς εξωτερική πηγή, παράμετροι της εντολής.
 ANOXI = 0.001  # μ.: επιφάνειες πιο κοντά από τόσο είναι η ίδια
 MERIDIO_OLOU = 0.9  # από αυτό το μέρος της νέας επιφάνειας και πάνω, άλλαξε όλο το στοιχείο
@@ -34,7 +39,16 @@ Simeio = str | dict[str, list[int]]
 MONADA = 0.0001  # μ.: οι συντεταγμένες γράφονται ακέραιες σε αυτή τη μονάδα
 _ELAXISTO_EMVADO = 1e-7  # τ.μ.: τρίγωνο χωρίς αξιόπιστη κάθετο
 _VIMA_KATHETOU = 0.002
+_KANAVOS = 1e-7  # μ.: δέκα χιλιάδες φορές πιο λεπτός από την προεπιλογή της ανοχής
 _PERITHORIO = 10  # ανοχές γύρω από το κουτί μιας ομάδας: οι μύτες του περιγράμματος φτάνουν ως 5 (όριο mitre)
+
+
+@contextlib.contextmanager
+def _praxi(onoma: str) -> Iterator[None]:
+    try:
+        yield
+    except (shapely.errors.ShapelyError, ArithmeticError, ValueError) as e:
+        raise DenMetrithike(f"{onoma}: {e}") from e
 
 
 def plegmata_selidas(f: Any, gids: Mapping[str, str], apothiki: Path | None = None) -> dict[str, Trigona]:
@@ -118,6 +132,26 @@ def _xoris_koina(neo: Trigona, palio: Trigona, anoxi: float) -> tuple[Trigona, T
     return ypoloipa(neo, kn), ypoloipa(palio, kp)
 
 
+def _plegma(s: NDArray[Any]) -> NDArray[Any]:
+    """Οι κορυφές πάνω σε κάναβο `_KANAVOS`: σχεδόν διπλές κορυφές και τρύπες χωρίς εμβαδό φεύγουν.
+    Με αυτές η GEOS βγάζει περίγραμμα που κόβει τον εαυτό του, ή χάνει μια κανονική τρύπα δίπλα τους."""
+    if not shapely.is_valid(s).all():
+        raise ValueError("το περίγραμμα κόβει τον εαυτό του")
+    r: NDArray[Any] = shapely.set_precision(s, _KANAVOS)
+    return r
+
+
+def _paraleila(s: NDArray[Any], apostasi: float) -> NDArray[Any]:
+    """Το περίγραμμα πιο έξω ή πιο μέσα κατά `apostasi`. Το εμβαδό αλλάζει το πολύ όσο μια λωρίδα τόσο φαρδιά, συν τις
+    μύτες (όριο mitre 5)· αλλιώς το αποτέλεσμα είναι λάθος, ακόμη κι αν μοιάζει έγκυρο."""
+    r = shapely.buffer(s, apostasi, join_style="mitre")
+    d = (shapely.area(r) - shapely.area(s)) * np.sign(apostasi)
+    orio = shapely.length(s) * abs(apostasi) + shapely.get_num_coordinates(s) * 25 * apostasi**2
+    if ((d < -_ELAXISTO_EMVADO) | (d > orio + _ELAXISTO_EMVADO)).any():
+        raise ValueError("το εμβαδό άλλαξε περισσότερο από όσο γίνεται")
+    return _plegma(r)
+
+
 def _enosi(p: NDArray[Any]) -> Any:
     """Η ένωση τριγώνων του ίδιου επιπέδου. Τα τρίγωνα ενός πλέγματος σχεδόν πάντα μοιράζονται ακέραιες ακμές, και τότε
     η ένωση κάλυψης δίνει το ίδιο σε πολύ λιγότερο χρόνο. Αν έλειπε ακμή ή υπήρχε επικάλυψη, θα φαινόταν στο εμβαδό ή
@@ -186,18 +220,23 @@ def _leipei(a: Trigona, b: Trigona, anoxi: float) -> Trigona:
     with np.errstate(divide="ignore", invalid="ignore"):  # προειδοποιήσεις της GEOS σε πολύ λεπτά κομμάτια
         p = polygona(b[jb], ob)
         axizoun = shapely.area(p) > _ELAXISTO_EMVADO
-        koina = _enoseis(p[axizoun], ob[axizoun], plithos)
+        with _praxi("ένωση επιφανειών"):
+            koina = _plegma(_enoseis(p[axizoun], ob[axizoun], plithos))
+            sximata = _plegma(_enoseis(polygona(a, omada), omada, plithos))
         # η ανοχή και στο περίγραμμα: ό,τι μένει πιο λεπτό από αυτήν δεν είναι αλλαγή
-        sximata = _enoseis(polygona(a, omada), omada, plithos)
-        sximata = shapely.difference(sximata, shapely.buffer(koina, anoxi, join_style="mitre"))
-        sximata = shapely.buffer(sximata, -anoxi / 2, join_style="mitre")
-        sximata = shapely.buffer(sximata, anoxi / 2, join_style="mitre")
+        with _praxi("αφαίρεση κοινής επιφάνειας"):
+            sximata = _plegma(shapely.difference(sximata, _paraleila(koina, anoxi)))
+        with _praxi("καθάρισμα λεπτών κομματιών"):
+            sximata = _paraleila(_paraleila(sximata, -anoxi / 2), anoxi / 2)
     meri, o = shapely.get_parts(sximata, return_index=True)
     menoun = (shapely.get_type_id(meri) == shapely.GeometryType.POLYGON) & (shapely.area(meri) > _ELAXISTO_EMVADO)
     meri, o = meri[menoun], o[menoun]
     if not len(meri):
         return a[:0]
-    tr, k = shapely.get_parts(shapely.constrained_delaunay_triangles(meri), return_index=True)
+    with _praxi("τριγωνισμός"):
+        tr, k = shapely.get_parts(shapely.constrained_delaunay_triangles(meri), return_index=True)
+        if (leipei := abs(shapely.area(tr).sum() - shapely.area(meri).sum())) > _ELAXISTO_EMVADO * len(meri):
+            raise ValueError(f"τα τρίγωνα διαφέρουν από το σχήμα κατά {leipei:.2g} τ.μ.")
     o = o[k]
     simeia = shapely.get_coordinates(tr).reshape(-1, 4, 2)[:, :3]
     r: Trigona = np.einsum("tik,tkj->tij", simeia, vasi[o]) + arxi[o, None]
@@ -227,9 +266,13 @@ def me_orio(pou: Mapping[str, Simeio], orio: int) -> tuple[dict[str, Simeio], se
     return {g: OLO if g in varia else s for g, s in pou.items()}, varia
 
 
-def _ena(o: tuple[Trigona, Trigona | None, float, float]) -> Simeio:
+def _ena(o: tuple[Trigona, Trigona | None, float, float]) -> tuple[Simeio, str | None]:
+    """Το σημείο, και γιατί δεν μετρήθηκε. Ό,τι δεν μετρήθηκε γράφεται «όλο»: ποτέ «ίδιο», ποτέ ως μικρή αλλαγή."""
     neo, palio, anoxi, meridio = o
-    return simeio(neo, palio, anoxi=anoxi, meridio_olou=meridio)
+    try:
+        return simeio(neo, palio, anoxi=anoxi, meridio_olou=meridio), None
+    except DenMetrithike as e:
+        return OLO, str(e)
 
 
 class Sygkrisi:
@@ -246,15 +289,18 @@ class Sygkrisi:
 
     def simeia(
         self, nea: Mapping[str, Trigona], *, anoxi: float, meridio_olou: float
-    ) -> tuple[dict[str, Simeio], set[str]]:
-        """Το σημείο αλλαγής ανά GlobalId, και όσα έχουν στην πραγματικότητα το ίδιο σχήμα, κομμένο σε άλλα τρίγωνα."""
+    ) -> tuple[dict[str, Simeio], set[str], dict[str, str]]:
+        """Το σημείο αλλαγής ανά GlobalId, όσα έχουν στην πραγματικότητα το ίδιο σχήμα, κομμένο σε άλλα τρίγωνα, και
+        όσα δεν μετρήθηκαν με τον λόγο."""
         if self._palia is None or not nea:
-            return {}, set()
+            return {}, set(), {}
         palia = self._palia.result()
         gids = sorted(nea, key=lambda g: (-len(nea[g]), g))  # πρώτα τα βαριά, για να μοιραστούν στις διεργασίες
         eisodoi = [(nea[g], palia.get(g), anoxi, meridio_olou) for g in gids]
-        pou = dict(zip(gids, self._ergates.map(_ena, eisodoi, chunksize=2), strict=True))
-        return pou, {g for g, s in pou.items() if not s and _idios_ogkos(nea[g], palia[g], anoxi)}
+        ola = dict(zip(gids, self._ergates.map(_ena, eisodoi, chunksize=2), strict=True))
+        pou = {g: s for g, (s, _) in ola.items()}
+        idia = {g for g, s in pou.items() if not s and _idios_ogkos(nea[g], palia[g], anoxi)}
+        return pou, idia, {g: logos for g, (_, logos) in ola.items() if logos is not None}
 
 
 @contextlib.contextmanager

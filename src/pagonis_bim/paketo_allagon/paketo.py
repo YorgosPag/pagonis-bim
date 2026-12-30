@@ -378,9 +378,12 @@ def _ktirio(
         sygkrisi = simeia.Sygkrisi(ergates, k.palio, {g: str(palia.stoixeia[g][0]) for g in pros_sygkrisi}, apothiki)
         plegmata = simeia.plegmata_selidas(f, {g: str(nea.stoixeia[g][0]) for g in pros_sygkrisi}, apothiki)
         simeiose(f"{k.onoma}: πλέγματα του νέου")
-        etoima = sygkrisi.simeia(plegmata, anoxi=anoxi_simeiou, meridio_olou=meridio_olou)
+        pou, idia, den_metrithikan = sygkrisi.simeia(plegmata, anoxi=anoxi_simeiou, meridio_olou=meridio_olou)
+        xoris = {g for g in pros_sygkrisi if g not in plegmata and nea.stoixeia[g][0] != KENO_SXIMA}
+        den_metrithikan |= dict.fromkeys(xoris, "δεν βγήκαν τρίγωνα από το νέο IFC")
+        etoima = pou | dict.fromkeys(xoris, simeia.OLO), idia, den_metrithikan
         apothikes.fylaxe_simeia(apothiki, kleidi, *etoima)
-    pou, idia = etoima
+    pou, idia, den_metrithikan = etoima
     pou, varia = simeia.me_orio(pou, orio_simeiou)
     pou |= dict.fromkeys(me_sxima & os_ogkos, simeia.OLO)
     simeiose(f"{k.onoma}: σημεία αλλαγής")
@@ -435,6 +438,10 @@ def _ktirio(
         "xoroi": al.xoroi,
         "orofoi": orofoi,
         **koina,
+        "den_metrithikan": [
+            {"gid": g, "klasi": nea.stoixeia[g][_KLASI], "onoma": nea.stoixeia[g][_ONOMA], "logos": logos}
+            for g, logos in sorted(den_metrithikan.items())
+        ],
         "monada_simeiou": simeia.MONADA,
         "kryvontai": sorted(kryvontai),
         "stoixeia": dict(sorted(stoixeia.items())),

@@ -136,27 +136,29 @@ def _athroismeno(d: Any) -> str:
     return json.dumps({"athroisma": _h(s.encode()), "d": s}, ensure_ascii=False)
 
 
-def pare_simeia(apothiki: Path | None, k: str | None) -> tuple[dict[str, Any], set[str]] | None:
+def pare_simeia(apothiki: Path | None, k: str | None) -> tuple[dict[str, Any], set[str], dict[str, str]] | None:
     if apothiki is None or k is None:
         return None
     try:
         eggrafi = json.loads((apothiki / "simeia" / f"{k}.json").read_bytes())
         if _h(eggrafi["d"].encode()) != eggrafi["athroisma"]:
             return None
-        pou, idia = json.loads(eggrafi["d"])
+        pou, idia, den_metrithikan = json.loads(eggrafi["d"])
     except (OSError, ValueError, KeyError, TypeError):
         return None
-    return pou, set(idia)
+    return pou, set(idia), den_metrithikan
 
 
-def fylaxe_simeia(apothiki: Path | None, k: str | None, pou: dict[str, Any], idia: set[str]) -> None:
+def fylaxe_simeia(
+    apothiki: Path | None, k: str | None, pou: dict[str, Any], idia: set[str], den_metrithikan: dict[str, str]
+) -> None:
     if apothiki is None or k is None:
         return
     fakelos = apothiki / "simeia"
     with contextlib.suppress(OSError):
         fakelos.mkdir(parents=True, exist_ok=True)
         with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=fakelos, suffix=".tmp", delete=False) as x:
-            x.write(_athroismeno([pou, sorted(idia)]))
+            x.write(_athroismeno([pou, sorted(idia), den_metrithikan]))
         Path(x.name).replace(fakelos / f"{k}.json")
         for p in sorted(fakelos.glob("*.json"), key=lambda p: -p.stat().st_mtime)[KRATA_KTIRIA:]:
             p.unlink(missing_ok=True)

@@ -35,16 +35,21 @@ def idio_allou(a: Pinakas, b: Pinakas) -> Pinakas | None:
 
 
 def aplo(p: Plegma) -> Plegma | None:
-    """Το περίγραμμα του σχήματος στη μικρότερη διάστασή του, με σταθερό πάχος. None αν δεν γίνεται ελαφρύτερο."""
+    """Το περίγραμμα του σχήματος στη μικρότερη διάστασή του, με σταθερό πάχος. None αν δεν έχει πάχος ή δεν γίνεται
+    ελαφρύτερο."""
     v, t = p
-    q = np.array(MultiPoint(v[:, :2]).minimum_rotated_rectangle.exterior.coords) if len(v) > 2 else v
-    if len(q) < 5:
-        return None
+    if len(v) < 3 or not isinstance(o := MultiPoint(v[:, :2]).minimum_rotated_rectangle, Polygon):
+        return None  # κατακόρυφο επίπεδο: στην κάτοψη είναι γραμμή
+    q = np.array(o.exterior.coords)
+    if np.linalg.norm(np.diff(q, axis=0), axis=1).min() < ANOXI:
+        return None  # το ίδιο, σε λοξή θέση
     x = q[1] - q[0]
     x = np.array([*(x / np.linalg.norm(x)), 0.0])
     axones = np.array([x, np.cross([0.0, 0.0, 1.0], x), [0.0, 0.0, 1.0]])
     k = v @ axones.T
     i = int(np.argmin(np.ptp(k, axis=0)))
+    if np.ptp(k[:, i]) < ANOXI:
+        return None  # οριζόντιο επίπεδο χωρίς πάχος
     a, b = [j for j in range(3) if j != i]
     g: Any = unary_union([y for y in map(Polygon, k[t][:, :, [a, b]]) if y.is_valid and y.area > 1e-12])
     g = g.buffer(APLOPOIISI / 2, join_style="mitre").buffer(-APLOPOIISI / 2, join_style="mitre").simplify(APLOPOIISI)

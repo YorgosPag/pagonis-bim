@@ -201,6 +201,17 @@ def test_aplo_sxima_kleisto_me_tin_trypa(orthio: tuple[int, int, int]) -> None:
     assert np.allclose([a[0].min(0), a[0].max(0)], [p.min(0), p.max(0)])
 
 
+@pytest.mark.parametrize("gonia", [0.0, 0.7])
+@pytest.mark.parametrize("orthio", [(0, 2, 1), (2, 0, 1), (0, 1, 2)])
+def test_epipedo_xoris_paxos_menei_opos_einai(orthio: tuple[int, int, int], gonia: float) -> None:
+    """Επίπεδο πλέγμα 20 × 20 σημείων, κατακόρυφο και οριζόντιο, ίσιο και στραμμένο στην κάτοψη."""
+    p = np.array([(0.01 * i, 0.01 * j, 0.0) for j in range(20) for i in range(20)])[:, orthio]
+    c, s = np.cos(gonia), np.sin(gonia)
+    t = [w for j in range(19) for n in range(20 * j, 20 * j + 19) for w in ((n, n + 1, n + 21), (n, n + 21, n + 20))]
+    assert len(t) == 722
+    assert aplo((p @ np.array([[c, s, 0], [-s, c, 0], [0, 0, 1]]) + (3, 5, 7), np.array(t))) is None
+
+
 def test_mikroeksartima_aplo_mono_sti_theasi(tmp_path: Path) -> None:
     m = Mont([("00", 0.0)])
     ravdos = [(0.01 * i, 0.0, 0.0, 0.01 * i + 0.02, 0.02, 0.1) for i in range(40)]

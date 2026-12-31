@@ -741,8 +741,9 @@ class Apotelesma:
     ifc: Path
     ifc_sha256: str
     grammes: list[dict[str, Any]]
-    orofoi: dict[str, Orofos]
+    orofoi: dict[str, Orofos]  # μόνο όσοι έχουν κουφώματα
     dxf: dict[str, tuple[Path, str]]
+    orofoi_ifc: list[str] = field(default_factory=list)  # τα ονόματα όλων των ορόφων του IFC
 
 
 def _onoma_xorou(x: Any) -> str:
@@ -892,7 +893,8 @@ def apografi(
             )
     if _sha256(ifc) != sha:
         raise RuntimeError("το IFC άλλαξε κατά την ανάγνωση")
-    return Apotelesma(ifc, sha, grammes, orofoi, dxf_info)
+    orofoi_ifc = sorted({_onoma_orofou(s) for s in f.by_type("IfcBuildingStorey")})
+    return Apotelesma(ifc, sha, grammes, orofoi, dxf_info, orofoi_ifc)
 
 
 # ---------------------------------------------------------------------------------------------------------------

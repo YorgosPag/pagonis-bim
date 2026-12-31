@@ -66,6 +66,26 @@ def test_ta_oria_tou_sxediou_einai_tou_ktiriou(
     assert (b - a).max() < 10  # και όχι οι κενές τιμές 1e20
 
 
+def test_ta_oria_me_strammena_kai_katoptrika_blocks(tmp_path: Path) -> None:
+    m = Mont([("00", 0.0)])
+    for i, (x, gonia) in enumerate([(1, 0.0), (1, 0.7), (-1, 0.4)]):  # το τρίτο σχήμα είναι κατοπτρικό
+        skala = [(x * 0.1 * k, 0.0, 0.0, x * (0.1 * k + 0.05), 0.1, 0.1 * (k + 1)) for k in range(10)]
+        e = m.stoixeio("IfcDiscreteAccessory", f"Χ{i}", "00", skala)
+        w = np.eye(4)
+        w[:2, :2] = [[np.cos(gonia), -np.sin(gonia)], [np.sin(gonia), np.cos(gonia)]]
+        w[:3, 3] = 3 * i - 2, 1, 0.5 * i
+        ifcopenshell.api.geometry.edit_object_placement(m.f, product=e, matrix=w)
+    exagage(m.grapse(tmp_path / "D.ifc"), tmp_path / "x", nimata=1)
+    d = readfile(_theasi(tmp_path))
+    blocks = list(d.modelspace())
+    assert [e.dxftype() for e in blocks] == ["INSERT"] * 3 and len({e.dxf.name for e in blocks}) == 1
+    assert any(e.matrix44().determinant() < 0 for e in blocks)
+    simeia = np.array([tuple(v) for e in blocks for q in e.virtual_entities() for v in q.vertices])
+    for x in (d, readfile(tmp_path / "x" / "D_3D.dxf")):
+        assert np.allclose(tuple(x.header["$EXTMIN"]), simeia.min(0), rtol=0, atol=1e-3)
+        assert np.allclose(tuple(x.header["$EXTMAX"]), simeia.max(0), rtol=0, atol=1e-3)
+
+
 def test_kathe_meros_me_to_diko_tou_xroma(tmp_path: Path) -> None:
     m = Mont([("00", 0.0)])
     t = m.stoixeio("IfcWall", "Τ", "00", [(0, 0, 0, 4, 0.2, 3)])

@@ -334,3 +334,56 @@ def test_anoixto_plegma_plakas_den_kryvei_to_keno(tmp_path: Path, xoris: tuple[i
     strosi(m, m.neo("IfcSlab", "Π"), [(0, -1.0, 2.8, 5.0, 3.0, 0.18)], xoris=xoris)
     (x,) = elegxos(m.grapse(tmp_path), nimata=1)["keno_gyro_apo_koufoma"]
     assert x["kena_m"]["pano"] >= 0.57 - 1e-3
+
+
+def miden_ypsos(e: Any) -> None:
+    """Σώμα με ύψος εξώθησης 0: υπάρχει στο IFC, αλλά δεν βγάζει τρίγωνα."""
+    e.Representation.Representations[0].Items[0].Depth = 0.0
+
+
+@pytest.mark.parametrize("poio", ["Τ", "Κ"])
+def test_soma_xoris_trigona_einai_lathos(tmp_path: Path, poio: str) -> None:
+    m = Montelo()
+    e = {
+        "Τ": m.neo("IfcWall", "Τ", (0, 0, 0, 5.0, 0.25, 2.8)),
+        "Κ": m.neo("IfcWindow", "Κ", (1.0, 0.05, 1, 1, 0.1, 1.2)),
+    }
+    assert onomata(elegxos(m.grapse(tmp_path), nimata=1), "koufoma_se_symtagi") == ["Κ"]
+    miden_ypsos(e[poio])
+    d = elegxos(m.grapse(tmp_path), nimata=1)
+    assert onomata(d, "soma_xoris_trigona") == [poio]
+    assert (d["lathi"], d["koufomata"], d["xoris_soma"], d["soma_olo_opi"]) == (1, 1, [], [])
+
+
+def test_toixos_poy_ton_kovei_olon_i_opi_grafetai_xorista(tmp_path: Path) -> None:
+    m = Montelo()
+    t = m.neo("IfcWall", "Τ", (0, 0, 0, 2.0, 0.25, 2.8))
+    m.opi(t, (0, 0, 0, 2.0, 0.25, 2.8))
+    d = elegxos(m.grapse(tmp_path), nimata=1)
+    assert (onomata(d, "soma_olo_opi"), d["soma_xoris_trigona"], d["lathi"]) == (["Τ"], [], 0)
+
+
+@pytest.mark.parametrize(("ypsos", "keno"), [(2.8, 0.7), (3.0, 0.9), (3.2, None), (4.0, None)])
+def test_keno_os_tin_plaka_den_kryvetai_oso_megalonei(tmp_path: Path, ypsos: float, keno: float | None) -> None:
+    """Πόρτα 2,10 με οπή ως την πλάκα: λάθος σε κάθε ύψος τοίχου, και πάνω από το 1 μ. (`null`)."""
+    m = Montelo()
+    t = m.neo("IfcWall", "Τ", (0, 0, 0, 5.0, 0.25, ypsos))
+    m.neo("IfcSlab", "κάτω", (0, -1.0, -0.2, 5.0, 3.0, 0.2))
+    m.neo("IfcSlab", "πάνω", (0, -1.0, ypsos, 5.0, 3.0, 0.2))
+    p = m.neo("IfcDoor", "Π", (1.0, 0.05, 0.0, 1.0, 0.1, 2.1))
+    m.opi(t, (1.0, -0.1, 0.0, 1.0, 0.5, ypsos), p)
+    d = elegxos(m.grapse(tmp_path), nimata=1)
+    assert [x["kena_m"]["pano"] for x in d["keno_gyro_apo_koufoma"]] == [keno]
+    assert (d["lathi"], d["koufoma_se_anoixto"]) == (1, [])
+
+
+def test_koufoma_xoris_opi_sto_anoixto_einai_pliroforia(tmp_path: Path) -> None:
+    """Ίδια πόρτα ανάμεσα σε δύο τοίχους, χωρίς οπή και χωρίς τίποτα από πάνω."""
+    m = Montelo()
+    m.neo("IfcSlab", "κάτω", (0, -1.0, -0.2, 5.0, 3.0, 0.2))
+    m.neo("IfcWall", "Α", (0, 0, 0, 1.0, 0.25, 4.0))
+    m.neo("IfcWall", "Δ", (2.0, 0, 0, 3.0, 0.25, 4.0))
+    m.neo("IfcDoor", "Π", (1.0, 0.05, 0.0, 1.0, 0.1, 2.1))
+    d = elegxos(m.grapse(tmp_path), nimata=1)
+    assert (d["lathi"], d["keno_gyro_apo_koufoma"]) == (0, [])
+    assert [x["kena_m"]["pano"] for x in d["koufoma_se_anoixto"]] == [None]

@@ -1,6 +1,6 @@
 """ΣΤΟΙΧ-01: κάθε δομικό στοιχείο έχει σώμα και όροφο, και κανένα κούφωμα δεν κάθεται σε συμπαγή τοίχο (ADR-0014).
 
-Τέσσερις κανόνες, μόνο ανάγνωση:
+Πέντε κανόνες, μόνο ανάγνωση:
 
 - `xoris_soma`: στοιχείο των κλάσεων `KLASEIS` χωρίς σώμα στο ίδιο και σε κανένα από τα κομμάτια του
   (IfcRelAggregates). Έτσι μένει ένας τοίχος όταν ένα script σβήσει τα κομμάτια του και αφήσει τον γονικό.
@@ -10,7 +10,10 @@
   `koufomata-opes`): εδώ μετριέται η γεωμετρία του τοίχου ΜΕΤΑ την αφαίρεση των ανοιγμάτων του. Ακτίνες κάθετες στο
   κούφωμα, σε πλέγμα μέσα στο περίγραμμά του· `kalypsi` = το μέρος τους που βρίσκει τοίχο στο βάθος του κουφώματος.
 - `keno_gyro_apo_koufoma`: το άνοιγμα του τοίχου είναι μεγαλύτερο από το κούφωμα μαζί με το κουτί του. Ακτίνες στο
-  επίπεδο του κουφώματος, από κάθε πλευρά του προς τα έξω, ως το πρώτο στερεό (`GEMISMA`).
+  επίπεδο του κουφώματος, από κάθε πλευρά του προς τα έξω, ως το πρώτο στερεό (`GEMISMA`). Κούφωμα που γεμίζει οπή
+  και δεν βρίσκει στερεό ως το `MEXRI_M` είναι επίσης λάθος (`null`).
+- `soma_xoris_trigona`: στοιχείο με σώμα που δεν βγάζει κανένα τρίγωνο (π.χ. μηδενικό ύψος). Οι δύο προηγούμενοι
+  κανόνες δεν το βλέπουν, άρα χωρίς αυτόν θα περνούσε σιωπηλά.
 
 Σώμα = αναπαράσταση `Body` ή `Facetation` με τουλάχιστον ένα Item. Ντετερμινιστικό: ίδιο IFC ⇒ ίδιο αποτέλεσμα.
 """
@@ -44,7 +47,7 @@ GEMISMA_KATO = (*GEMISMA, "IfcCovering")  # κάτω από πόρτα ή ποδ
 ANOXI_KENOU_M = 0.05  # αρμός τοποθέτησης· μεγαλύτερο κενό γράφεται
 ELAXISTO_GEMISMA_M = 0.06  # λωρίδα πιο λεπτή, με κενό πίσω της, δεν είναι πρέκι ούτε τοίχος
 SYNEXEIA_M = 0.005  # στερεά που απέχουν ως τόσο μετρούν ως ένα
-MEXRI_M = 1.0  # πιο μακριά δεν υπάρχει γέμισμα στην πλευρά αυτή (π.χ. κούφωμα κάτω από ανοιχτό στέγαστρο)
+MEXRI_M = 1.0  # πιο μακριά δεν υπάρχει γέμισμα στην πλευρά αυτή: λάθος αν το κούφωμα γεμίζει οπή, αλλιώς πληροφορία
 VATHI = (0.1, 0.3, 0.5, 0.7, 0.9)  # του πάχους του κουφώματος
 KOLLITES_M = 1e-4  # όψεις του ίδιου στοιχείου που απέχουν ως τόσο είναι στο ίδιο βάθος
 KONTA_M = 0.01  # τοίχος που απέχει ως τόσο από το βάθος του κουφώματος ανήκει στη θέση του
@@ -206,15 +209,16 @@ class Koufoma:
         return not ((oria[0] > self.b + d).any() or (oria[1] < self.a - d).any())
 
 
-def koufomata(f: Any, nimata: int | None = None) -> list[Koufoma]:
-    """Τα κουφώματα με γεωμετρία, κατά GlobalId."""
+def koufomata(f: Any, nimata: int | None = None) -> tuple[list[Koufoma], list[Any]]:
+    """(τα κουφώματα με γεωμετρία, όσα έχουν σώμα που δεν δίνει γεωμετρία), κατά GlobalId."""
     lista = sorted(
         (e for k in ("IfcDoor", "IfcWindow") for e in f.by_type(k) if einai_koufoma(e)), key=lambda e: str(e.GlobalId)
     )
     meri = {k.id(): [k, *ue.get_decomposition(k)] for k in lista}
     sim = simeia_koufomatos(f, list({m.id(): m for x in meri.values() for m in x}.values()), nimata)
     dika = {k.id(): [sim[m.id()] for m in meri[k.id()] if m.id() in sim] for k in lista}
-    return [Koufoma(f, k, np.vstack(dika[k.id()])) for k in lista if dika[k.id()]]
+    kena_ = [k for k in lista if not dika[k.id()] and any(exei_soma(m) for m in meri[k.id()])]
+    return [Koufoma(f, k, np.vstack(dika[k.id()])) for k in lista if dika[k.id()]], kena_
 
 
 def _exo(t: NDArray[np.float64]) -> float:
@@ -263,16 +267,16 @@ def kena(
     vima: float = VIMA_M,
     mexri: float = MEXRI_M,
     elaxisto_gemisma: float = ELAXISTO_GEMISMA_M,
-) -> dict[str, float]:
+) -> dict[str, float | None]:
     """Μέτρα κενού από κάθε πλευρά του κουφώματος ως το πρώτο γέμισμα (διάμεσος των θέσεων κατά μήκος).
 
-    Γέμισμα = στερεό με πάχος ≥ `elaxisto_gemisma` προς τα έξω. Πλευρά χωρίς στερεό ως το `mexri` δεν γράφεται.
+    Γέμισμα = στερεό με πάχος ≥ `elaxisto_gemisma` προς τα έξω. None σε πλευρά χωρίς στερεό ως το `mexri`.
     `stereo`: (μετρά μόνο κάτω από το κούφωμα;, τρίγωνα στο πλαίσιο του κουφώματος)."""
     n = int(np.argmin(k.hi - k.lo))
     z = 2 if n != 2 else 1
     u = 3 - n - z
     vathi = k.lo[n] + (k.hi[n] - k.lo[n]) * np.array(VATHI)
-    ap = {}
+    ap: dict[str, float | None] = {}
     for plevra, kata, allos, fora in (
         ("pano", z, u, 1),
         ("kato", z, u, -1),
@@ -292,8 +296,8 @@ def kena(
                     mesa[i] += _diastimata((w, s * exo), akri, fora)
         d = np.array([_keno(x, elaxisto_gemisma) for x in mesa])
         # το κούφωμα συχνά προεξέχει από τον τοίχο: αρκεί στερεό σε ένα από τα βάθη
-        if (mesi := float(np.median(d.reshape(len(vathi), m).min(axis=0)))) <= mexri:
-            ap[plevra] = round(mesi, 3)
+        mesi = float(np.median(d.reshape(len(vathi), m).min(axis=0)))
+        ap[plevra] = round(mesi, 3) if mesi <= mexri else None
     return ap
 
 
@@ -305,15 +309,20 @@ def koufomata_se_toixous(
     elaxisto: float = ORIO_MERIKIS,
     anoxi_kenou: float = ANOXI_KENOU_M,
     nimata: int | None = None,
-) -> tuple[int, list[dict[str, Any]], list[dict[str, Any]]]:
-    """(πλήθος κουφωμάτων με γεωμετρία, ζεύγη κούφωμα–τοίχος με κάλυψη ≥ `elaxisto`, κουφώματα με κενό γύρω τους)."""
-    kouf = koufomata(f, nimata)
+) -> dict[str, Any]:
+    """`koufomata`: πλήθος με σώμα · `zevgi`: κούφωμα–τοίχος με κάλυψη ≥ `elaxisto` · `keno`: κουφώματα με κενό γύρω
+    τους · `anoixti`: κουφώματα χωρίς οπή με πλευρά χωρίς στερεό · `xoris_trigona`, `olo_opi`: δες `elegxos`."""
+    kouf, xoris_trigona = koufomata(f, nimata)
     stereo = sorted({e.id(): e for c in GEMISMA_KATO for e in f.by_type(c)}.values(), key=lambda e: str(e.GlobalId))
     dika_tous = {m.id() for k in kouf for m in ue.get_decomposition(k.e)}
     stereo = [e for e in stereo if e.id() not in dika_tous]
     pl = plegmata(f, stereo, nimata=nimata)
     oria = {i: (v.min(axis=0), v.max(axis=0)) for i, (v, _) in pl.items()}
-    zevgi, me_keno = [], []
+    adeia = [e for e in stereo if e.id() not in pl and exei_soma(e) and any(e.is_a(c) for c in KLASEIS)]
+    # άδειο μόνο μετά την αφαίρεση των ανοιγμάτων = το σώμα υπάρχει, το κόβουν ολόκληρο οι οπές του
+    akopa = plegmata(f, adeia, nimata=nimata, xoris_anoigmata=True)
+    xoris_trigona += [e for e in adeia if e.id() not in akopa]
+    zevgi, me_keno, anoixti = [], [], []
     for k in kouf:
         gyro = []
         for t in stereo:
@@ -334,9 +343,19 @@ def koufomata_se_toixous(
             if q is not k and k.konta((q.a, q.b), MEXRI_M):
                 gyro.append((False, _se_plaisio(q.kouti().reshape(-1, 3), k.pin).reshape(-1, 3, 3)))
         d = kena(k, gyro, vima=vima)
-        if any(x > anoxi_kenou for x in d.values()):
+        # στην οπή τοίχου κάτι πρέπει να κλείνει κάθε πλευρά· χωρίς οπή το κούφωμα μπορεί να στέκει στο ανοιχτό
+        if any(x > anoxi_kenou if x is not None else k.opes for x in d.values()):
             me_keno.append({**_kartela(k.e), "kena_m": d})
-    return len(kouf), zevgi, me_keno
+        elif None in d.values():
+            anoixti.append({**_kartela(k.e), "kena_m": d})
+    return {
+        "koufomata": len(kouf) + sum(any(e.is_a(c) for c in ("IfcDoor", "IfcWindow")) for e in xoris_trigona),
+        "zevgi": zevgi,
+        "keno": me_keno,
+        "anoixti": anoixti,
+        "xoris_trigona": [_kartela(e) for e in sorted(xoris_trigona, key=lambda e: str(e.GlobalId))],
+        "olo_opi": [_kartela(e) for e in adeia if e.id() in akopa],
+    }
 
 
 def opes_se_gonea(f: Any) -> list[dict[str, Any]]:
@@ -373,7 +392,7 @@ def elegxos(
     anoxi_kenou: float = ANOXI_KENOU_M,
     nimata: int | None = None,
 ) -> dict[str, Any]:
-    """Οι τέσσερις κανόνες σε ένα IFC· dict έτοιμο για JSON. `lathi` = ευρήματα που κάνουν τον έλεγχο να αποτύχει."""
+    """Οι πέντε κανόνες σε ένα IFC· dict έτοιμο για JSON. `lathi` = ευρήματα που κάνουν τον έλεγχο να αποτύχει."""
     if not klaseis:
         raise ValueError("η λίστα κλάσεων δεν μπορεί να είναι κενή")
     if esoxi < 0 or vima <= 0 or anoxi_kenou < 0 or not 0 < orio_merikis <= orio <= 1:
@@ -383,10 +402,8 @@ def elegxos(
     ola, adeia, xoris = domi(f, klaseis)
     if not ola:
         raise ValueError(f"κανένα στοιχείο των κλάσεων {', '.join(klaseis)}, το IFC είναι άδειο ή κομμένο: {ifc}")
-    kouf, zevgi, me_keno = koufomata_se_toixous(
-        f, esoxi=esoxi, vima=vima, elaxisto=orio_merikis, anoxi_kenou=anoxi_kenou, nimata=nimata
-    )
-    symtagi = [z for z in zevgi if z["kalypsi"] >= orio]
+    k = koufomata_se_toixous(f, esoxi=esoxi, vima=vima, elaxisto=orio_merikis, anoxi_kenou=anoxi_kenou, nimata=nimata)
+    symtagi = [z for z in k["zevgi"] if z["kalypsi"] >= orio]
     plithos: dict[str, int] = {}
     for e in ola:
         plithos[e.is_a()] = plithos.get(e.is_a(), 0) + 1
@@ -402,12 +419,15 @@ def elegxos(
             "anoxi_kenou_m": anoxi_kenou,
         },
         "stoixeia": dict(sorted(plithos.items())),
-        "koufomata": kouf,
-        "lathi": len(adeia) + len(xoris) + len(symtagi) + len(me_keno),
+        "koufomata": k["koufomata"],
+        "lathi": sum(map(len, (adeia, xoris, symtagi, k["keno"], k["xoris_trigona"]))),
         "xoris_soma": [_kartela(e) for e in adeia],
         "xoris_orofo": [_kartela(e) for e in xoris],
         "koufoma_se_symtagi": symtagi,
-        "keno_gyro_apo_koufoma": me_keno,
+        "keno_gyro_apo_koufoma": k["keno"],
+        "soma_xoris_trigona": k["xoris_trigona"],
+        "soma_olo_opi": k["olo_opi"],
+        "koufoma_se_anoixto": k["anoixti"],
         "opi_mono_ston_gonea": opes_se_gonea(f),
-        "koufoma_meriki_kalypsi": [z for z in zevgi if z["kalypsi"] < orio],
+        "koufoma_meriki_kalypsi": [z for z in k["zevgi"] if z["kalypsi"] < orio],
     }

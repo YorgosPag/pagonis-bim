@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 from typing import Any
 
+import ifcopenshell.api.aggregate
 import ifcopenshell.api.feature
 import ifcopenshell.geom
 import ifcopenshell.util.placement as upl
@@ -202,6 +203,56 @@ def test_neo_ifc_sygkrinei_mono_oti_allaxe_sxima(palio: Path, tmp_path: Path, mo
     zitithikan.clear()
     assert pa.paragogi([pa.Ktirio("A", palio, neo3)], tmp_path / "ex3", apothiki=ap)["ktiria"][0] == xoris3
     assert zitithikan == [{m["KINEITAI"].GlobalId}]
+
+
+def _me_kai_xoris_apothiki(palio: Path, neo: Path, ap: Path, **k: Any) -> dict[str, Any]:
+    """Το κτίριο με την αποθήκη `ap`, αφού βεβαιωθεί ότι βγαίνει ίδιο και χωρίς αυτήν."""
+    ex = ap.parent / f"ex{len(list(ap.parent.glob('ex*')))}"
+    xoris, me = (
+        pa.paragogi([pa.Ktirio("A", palio, neo)], ex / onoma, apothiki=apothiki_, **k)["ktiria"][0]
+        for onoma, apothiki_ in (("xoris", None), ("me", ap))
+    )
+    assert me == xoris
+    return dict(xoris)
+
+
+def test_deyteri_allagi_tou_idiou_stoixeiou_ksanasygkrinetai(palio: Path, tmp_path: Path) -> None:
+    ktiria = []
+    for ypsos in (800, 700):
+        m = Montelo.apo(palio)
+        m["STATHERO"].Representation.Representations = [m.sxima((1000, 1000, ypsos))]
+        ktiria.append(_me_kai_xoris_apothiki(palio, m.grapse(tmp_path / f"neo{ypsos}.ifc"), tmp_path / "ap"))
+    assert ktiria[0]["stoixeia"] != ktiria[1]["stoixeia"]
+
+
+@pytest.mark.parametrize("parametros", [{"anoxi_simeiou": 0.01}, {"meridio_olou": 0.05}])
+def test_alli_parametros_ksanasygkrinei(palio: Path, tmp_path: Path, parametros: dict[str, float]) -> None:
+    m = Montelo.apo(palio)
+    m["STATHERO"].Representation.Representations = [m.sxima((1000, 1000, 995))]
+    neo, ap = m.grapse(tmp_path / "neo.ifc"), tmp_path / "ap"
+    proto = _me_kai_xoris_apothiki(palio, neo, ap)
+    assert _me_kai_xoris_apothiki(palio, neo, ap, **parametros)["stoixeia"] != proto["stoixeia"]
+
+
+def test_anoigma_tou_gonea_allazei_to_meros(tmp_path: Path) -> None:
+    """Ο τριγωνιστής κόβει από το μέρος και τα ανοίγματα του συνόλου: πρέπει να φαίνονται στο αποτύπωμά του."""
+    m, ap = Montelo(), tmp_path / "ap"
+    toixos = m.kyvos("TOIXOS", klasi="IfcWall")
+    toixos.Representation = None
+    meros = m.kyvos("MEROS", diastaseis=(3000, 200, 3000))
+    ifcopenshell.api.aggregate.assign_object(m.f, products=[meros], relating_object=toixos)
+    palio = m.grapse(tmp_path / "palio.ifc")
+    s = _sxima(meros)
+    arxika = s.CoordIndex
+    # ίδιο σχήμα, η κάτω όψη με την άλλη διαγώνιο
+    s.CoordIndex = [x for x in s.CoordIndex if x not in {(1, 3, 4), (1, 4, 2)}] + [(1, 3, 2), (3, 4, 2)]
+    assert _me_kai_xoris_apothiki(palio, m.grapse(tmp_path / "neo1.ifc"), ap)["stoixeia"] == {}
+    opi = m.kyvos("OPI", (1000, -100, 1000), (1000, 400, 1000), klasi="IfcOpeningElement")
+    ifcopenshell.api.feature.add_feature(m.f, feature=opi, element=toixos)
+    for onoma, trigona in (("neo2", s.CoordIndex), ("neo3", arxika)):  # neo3: άλλαξε μόνο το άνοιγμα του συνόλου
+        s.CoordIndex = trigona
+        k = _me_kai_xoris_apothiki(palio, m.grapse(tmp_path / f"{onoma}.ifc"), ap)
+        assert k["stoixeia"][meros.GlobalId]["eidi"] == ["geometria"]
 
 
 def test_sygkriseis_allou_kodika_svinontai(tmp_path: Path) -> None:

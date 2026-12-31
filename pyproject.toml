@@ -54,6 +54,8 @@ markers = [
 [tool.coverage.run]
 source = ["pagonis_bim"]
 branch = true
+# ADR-0039: η κάλυψη των 3 μερών ενώνεται σε άλλον υπολογιστή, άρα διαδρομές σχετικές με το repository
+relative_files = true
 
 [tool.coverage.report]
 # Όριο κάλυψης (BLD-07): μετρημένο στο CI (Linux, χωρίς Blender) — αιτιολόγηση στο README.

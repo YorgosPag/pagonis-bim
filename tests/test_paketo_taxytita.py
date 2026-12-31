@@ -291,6 +291,18 @@ def test_argo_plegma_menei_stin_apothiki(tmp_path: Path, monkeypatch: pytest.Mon
     assert np.array_equal(simeia.plegmata_selidas(m.f, gids, tmp_path)[e.GlobalId], proto[e.GlobalId])
 
 
+def test_plegma_me_palia_morfi_apotypomatos_den_diavazetai(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Το ίδιο αποτύπωμα σήμαινε άλλο σχήμα στην παλιά μορφή: μέρος κομμένο από το άνοιγμα του συνόλου."""
+    m, e = _toixos()
+    _sxima(e).CoordIndex = _sxima(e).CoordIndex[:-1]  # ανοιχτό: το κόβει ο αργός τριγωνιστής
+    gids = {e.GlobalId: "apotypoma"}
+    sosto = simeia.plegmata_selidas(m.f, gids)[e.GlobalId]
+    with monkeypatch.context() as palia:
+        palia.setattr(simeia, "MORFI", simeia.MORFI - 1)
+        apothiki.fylaxe_plegma(tmp_path, simeia.kleidi_plegmatos("apotypoma"), sosto[:1])
+    assert np.array_equal(simeia.plegmata_selidas(m.f, gids, tmp_path)[e.GlobalId], sosto)
+
+
 def test_i_ekdosi_kodika_vlepei_oti_fortonetai(tmp_path: Path) -> None:
     riza = tmp_path / "pk"
     (riza / "ypo").mkdir(parents=True)

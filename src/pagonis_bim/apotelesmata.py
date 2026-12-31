@@ -125,12 +125,21 @@ class Apotelesmata:
 
     def pare(self, kleidi: Sequence[Any], ypologise: Callable[..., Any], *orismata: Any) -> Any:
         """Το έτοιμο αποτέλεσμα του κλειδιού, ή ό,τι δίνει τώρα το `ypologise(*orismata)`. Τιμές JSON, ακριβείς."""
+        r = self.etoimo(kleidi)
+        return self.grapse(kleidi, ypologise(*orismata)) if r is None else r
+
+    def etoimo(self, kleidi: Sequence[Any]) -> Any:
+        """Το έτοιμο αποτέλεσμα του κλειδιού, αλλιώς `None`. Για όποιον μετρά μαζί όσα λείπουν."""
+        s = self._diavase(apotypoma(self.elegxos, self.ekdosi, *kleidi))
+        if s is None:
+            return None
+        self.m.etoima += 1
+        return json.loads(s)
+
+    def grapse(self, kleidi: Sequence[Any], timi: Any) -> Any:
+        """Κρατά αποτέλεσμα που μόλις μετρήθηκε (όχι `None`) και το δίνει όπως θα διαβαστεί."""
         k = apotypoma(self.elegxos, self.ekdosi, *kleidi)
-        s = self._diavase(k)
-        if s is not None:
-            self.m.etoima += 1
-            return json.loads(s)
-        s = json.dumps(ypologise(*orismata), ensure_ascii=False)
+        s = json.dumps(timi, ensure_ascii=False)
         self.m.nea += 1
         if self.db is not None:
             try:

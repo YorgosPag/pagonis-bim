@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 
 import pytest
-from shapely.geometry import Polygon, box
+from shapely.geometry import LineString, Polygon, box
 
 from pagonis_bim.symfiliosi import apostasi_oriou as ao
 
@@ -67,6 +67,73 @@ def test_gonia_toixou_den_einai_epafi() -> None:
     # κάθετος τοίχος που μόλις φτάνει στο όριο με πάχος 0,20: όχι κτίριο που εφάπτεται
     ktirio = _ktirio(2.0).union(box(18, 10, 20, 10.2))
     assert ao.elegxos(box(18, 9.2, 19.9, 10), "erker", ktirio, OIKOPEDO).katastasi == "fail"
+
+
+# εφάπτεται ανατολικά στο κομμάτι y 10 ως 12· πιο πάνω ο τοίχος μπαίνει 0,90 μέσα
+ME_ESOXI = box(5, 10, 20, 12).union(box(5, 12, 19.1, 25))
+
+
+@pytest.mark.parametrize("y", [(15, 20), (12, 14), (24, 25)])
+def test_esoxi_stin_idia_plevra_vgainei_kokkini(y: tuple[float, float]) -> None:
+    a = ao.elegxos(box(19.1, y[0], 19.6, y[1]), "erker", ME_ESOXI, OIKOPEDO)
+    assert (a.katastasi, a.kanonas) == ("fail", "211 παρ. 5δ")
+    assert a.toixos == pytest.approx(0.9, abs=0.002)
+    assert "αφήνει 0,90 μ." in ao.keimeno(a)
+
+
+def test_dipla_sto_kommati_pou_efaptetai_einai_ok() -> None:
+    a = ao.elegxos(_mprosta(0), "erker", ME_ESOXI, OIKOPEDO)
+    assert (a.katastasi, a.kanonas, a.simeiosi) == ("ok", "211 παρ. 11", "")
+    assert a.toixos == pytest.approx(0, abs=0.001)
+
+
+def test_apenanti_sto_kommati_pou_efaptetai_einai_ok() -> None:
+    # κάτω ο τοίχος στα 0,10 (μόνωση), πάνω σε εσοχή
+    ktirio = box(5, 10, 19.9, 16).union(box(5, 16, 19.1, 25))
+    a = ao.elegxos(box(19.9, 11, 19.95, 15), "diakosmitiko", ktirio, OIKOPEDO)
+    assert (a.katastasi, a.kanonas, a.simeiosi) == ("ok", "211 παρ. 11", ao.ANAGNOSI)
+    assert a.toixos == pytest.approx(0.1, abs=0.002)
+    # μισό απέναντι στην επαφή, μισό στην εσοχή
+    miso = Polygon([(19.9, 14), (19.95, 14), (19.95, 18), (19.1, 18), (19.1, 16), (19.9, 16)])
+    assert ao.elegxos(miso, "erker", ktirio, OIKOPEDO).katastasi == "fail"
+
+
+def test_exostis_prosopsis_dipla_se_ptyxi_tou_ktiriou() -> None:
+    # η πρόσοψη εφάπτεται ανατολικά· δυτικά το κτίριο βγαίνει μπροστά και ο εξώστης ακουμπά και εκεί
+    ktirio = box(5, 10, 20, 25).union(box(5, 8, 12, 10))
+    assert ao.elegxos(box(12, 8.8, 20, 10), "exostis", ktirio, OIKOPEDO).katastasi == "ok"
+
+
+def test_kena_kai_enosi_diastimaton() -> None:
+    assert ao._enose([(5, 6), (0, 2), (2, 3)]) == [(0, 3), (5, 6)]
+    assert ao._kena(1, 8, [(0, 3), (5, 6)]) == [(3, 5), (6, 8)]
+    assert ao._kena(1, 2, [(0, 3)]) == []
+    assert ao._kena(1, 2, []) == [(1, 2)]
+
+
+DROMOS_ANATOLIKA = LineString([(20, 0), (20, 30)])
+
+
+def test_plevra_dromou_oute_kokkini_oute_siopila_prasini() -> None:
+    a = ao.elegxos(_mprosta(0.6), "erker", _ktirio(0.6), OIKOPEDO, prosopa=[DROMOS_ANATOLIKA])
+    assert (a.katastasi, a.dromos) == ("den_elegxthike", pytest.approx(0.6))
+    assert "Δεν ελέγχθηκε" in ao.keimeno(a)
+
+
+def test_plevra_dromou_den_kryvei_tin_alli() -> None:
+    ktirio = box(5, 10, 19.4, 29.1)
+    a = ao.elegxos(box(17, 29.1, 19.4, 29.6), "erker", ktirio, OIKOPEDO, prosopa=[DROMOS_ANATOLIKA])
+    assert (a.katastasi, a.apostasi, a.dromos) == ("fail", pytest.approx(0.4), pytest.approx(0.6))
+
+
+def test_makria_apo_ton_dromo_einai_ok() -> None:
+    a = ao.elegxos(_mprosta(2.0), "erker", _ktirio(2.0), OIKOPEDO, prosopa=[DROMOS_ANATOLIKA])
+    assert (a.katastasi, a.dromos) == ("ok", None)
+
+
+def test_lathos_grammi_prosopou_stamata() -> None:
+    with pytest.raises(ValueError, match="γραμμή προσώπου"):
+        ao.elegxos(_mprosta(0.6), "erker", _ktirio(0.6), OIKOPEDO, prosopa=[LineString([(20, 0), (20, 12)])])
 
 
 def test_i_apostasi_epafis_einai_parametros() -> None:

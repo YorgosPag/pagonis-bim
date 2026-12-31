@@ -14,6 +14,7 @@ import numpy as np
 import pytest
 
 from pagonis_bim.cli import main
+from pagonis_bim.epikalypseis import pyli as pyli_mod
 from pagonis_bim.epikalypseis.anoixta import apostasi, metrise_anoixta, perielixi
 from pagonis_bim.epikalypseis.elegxos import ypopsifia
 from pagonis_bim.epikalypseis.metrisi import metrise
@@ -24,6 +25,7 @@ from pagonis_bim.epikalypseis.pyli import (
     Kanones,
     Montelo,
     Oria,
+    _md,
     diavase_kanones,
     grapse_pyli,
     krine,
@@ -342,6 +344,188 @@ def test_anelegkto_kai_xoris_plegma_stamatoun(tmp_path: Path) -> None:
         frozenset({"ANOIXTO"}): "anoixto",
         frozenset({"KENO"}): "xoris_plegma",
     }
+
+
+def _ktirio(p: Path, *epipleon: tuple[str, str, Kouti], anoigma: Kouti | None = None, plithos: int = 120) -> Path:
+    """Συνθετικό κτίριο 12 × 10 × 3 m με μικρούς κύβους που δεν ακουμπούν, και όσα του προσθέσεις."""
+    m = Mont([("01", 0.0)])
+    for i in range(plithos):
+        x, y = i % 12, i // 12
+        z = 0 if (x + y) % 2 else 2.5
+        st = m.stoixeio("IfcFurniture", f"K{i}", "01", [(x, y, z, x + 0.5, y + 0.5, z + 0.5)])
+    for klasi, onoma, k in epipleon:
+        m.stoixeio(klasi, onoma, "01", [k])
+    if anoigma is not None:
+        a = m.stoixeio("IfcOpeningElement", "ANOIGMA", "01", [anoigma])
+        m.f.create_entity(
+            "IfcRelVoidsElement",
+            GlobalId=ifcopenshell.guid.new(),
+            RelatingBuildingElement=st,
+            RelatedOpeningElement=a,
+        )
+    return m.grapse(p)
+
+
+DOKARI: Kouti = (3, 2.6, 1.5, 4.2, 2.7, 1.7)
+XILIA: Kouti = tuple(1000 * x for x in DOKARI)  # type: ignore[assignment]
+
+
+@pytest.mark.parametrize(
+    ("dokari", "eidos"),
+    [
+        (DOKARI, None),
+        (XILIA, "ektos_ktiriou"),
+        ((-8, 2.6, 1.5, 22, 2.7, 1.7), "pio_megalo_apo_ktirio"),
+        ((2.6, 2.6, 61, 2.8, 2.8, 61.2), None),
+        ((2.6, 2.6, 63, 2.8, 2.8, 63.2), "ektos_ktiriou"),
+    ],
+)
+def test_stoixeio_ekso_apo_to_ktirio(tmp_path: Path, dokari: Kouti, eidos: str | None) -> None:
+    """Δοκάρι επί 1000 φεύγει χιλιόμετρα μακριά και δεν ακουμπά τίποτα: οι επικαλύψεις μόνες τους θα περνούσαν."""
+    ifc = _ktirio(tmp_path / "a.ifc", ("IfcBeam", "DOKARI", dokari))
+    r = pyli(ifc, "episimi", nimata=1)
+    assert _onomata(r.dedomena) == ({} if eidos is None else {frozenset({"DOKARI"}): eidos})
+    assert r.perna is (eidos is None)
+    assert ("Έξω από το κτίριο ή μεγαλύτερα" in _md(r.dedomena)) is (eidos is not None)
+
+
+def test_ena_lathos_den_metakinei_to_ktirio(tmp_path: Path) -> None:
+    """Σε μικρό μοντέλο ένα στοιχείο χιλιόμετρα μακριά δεν βγάζει έξω τα σωστά."""
+    r = pyli(_ktirio(tmp_path / "a.ifc", ("IfcBeam", "DOKARI", XILIA), plithos=12), "episimi", nimata=1)
+    assert _onomata(r.dedomena) == {frozenset({"DOKARI"}): "ektos_ktiriou"}
+
+
+def test_to_perithorio_einai_parametros(tmp_path: Path) -> None:
+    ifc = _ktirio(tmp_path / "a.ifc", ("IfcBeam", "DOKARI", (2.6, 2.6, 63, 2.8, 2.8, 63.2)))
+    kan = tmp_path / "k.json"
+    kan.write_text(json.dumps({"oria": {"ktirio_perithorio_m": 80}}), encoding="utf-8")
+    assert pyli(ifc, "episimi", kan, nimata=1).perna
+
+
+def test_anoigma_ekso_apo_to_ktirio_kai_sto_proxeiro(tmp_path: Path) -> None:
+    """Το άνοιγμα έφυγε, το σώμα του τοίχου έμεινε ίδιο: το πρόχειρο το βλέπει. Ό,τι υπήρχε ήδη δεν το σταματά."""
+    kalo = _ktirio(tmp_path / "a.ifc", plithos=12)
+    kako = _ktirio(tmp_path / "b.ifc", plithos=12, anoigma=XILIA)
+    r = pyli(kako, "procheiri", vasi=kalo, nimata=1)
+    assert not r.perna
+    assert _onomata(r.dedomena) == {frozenset({"ANOIGMA"}): "ektos_ktiriou"}
+    r = pyli(kako, "procheiri", vasi=kako, nimata=1)
+    assert r.perna and r.dedomena["synolo"]["lathi"] == 1
+
+
+@pytest.mark.parametrize(("orio", "plithos"), [(None, 1), (0.0011, 1), (0.0013, 2), (0.0001, 0)])
+def test_poly_mikro_stoixeio_einai_proeidopoiisi(tmp_path: Path, orio: float | None, plithos: int) -> None:
+    """Δοκάρι χίλιες φορές μικρότερο μένει κοντά στο κτίριο: γράφεται με το όνομά του και δεν σταματά."""
+    mikro: Kouti = (0.7, 0.7, 0.7, 0.7009, 0.7001, 0.7001)
+    ligo_pano: Kouti = (0.7, 0.8, 0.7, 0.7012, 0.8001, 0.7001)
+    ifc = _ktirio(tmp_path / "a.ifc", ("IfcBeam", "MIKRO", mikro), ("IfcBeam", "ORIAKO", ligo_pano), plithos=12)
+    kan = tmp_path / "k.json"
+    kan.write_text(json.dumps({"oria": {} if orio is None else {"mikro_m": orio}}), encoding="utf-8")
+    r = pyli(ifc, "episimi", kan, nimata=1)
+    assert r.perna and [x["onoma"] for x in r.dedomena["poly_mikra"]] == ["MIKRO", "ORIAKO"][:plithos]
+    assert ("«MIKRO» `" in _md(r.dedomena)) is (plithos > 0)
+
+
+def test_mi_peperasmenes_syntetagmenes(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    alithina = pyli_mod.plegmata
+
+    def me_apeiro(f: Any, lista: list[Any], **kw: Any) -> Any:
+        pl = alithina(f, lista, **kw)
+        for e in lista:
+            if e.Name in ("K3", "ANOIGMA"):
+                pl[e.id()][0][0, 0] = np.inf
+        return pl
+
+    monkeypatch.setattr(pyli_mod, "plegmata", me_apeiro)
+    r = pyli(_ktirio(tmp_path / "a.ifc", plithos=12, anoigma=(11, 0, 0, 11.2, 0.2, 0.2)), "episimi", nimata=1)
+    assert _onomata(r.dedomena) == {frozenset({"K3"}): "xoris_plegma", frozenset({"ANOIGMA"}): "xoris_plegma"}
+    assert not r.perna
+
+
+def test_stoixeio_xoris_soma_grafetai(tmp_path: Path) -> None:
+    """Στοιχείο χωρίς σώμα και χωρίς μέρη δεν σταματά, αλλά γράφεται ότι δεν ελέγχθηκε. Το σύνολο με μέρη όχι."""
+    m = Mont([("01", 0.0)])
+    meros = m.stoixeio("IfcFurniture", "MEROS", "01", [(0, 0, 0, 1, 1, 1)])
+    kena = {n: m.stoixeio("IfcFurniture", n, "01", [(5, 5, 5, 6, 6, 6)]) for n in ("SYNOLO", "KENO")}
+    for e in kena.values():
+        e.Representation = None
+    ifcopenshell.api.aggregate.assign_object(m.f, products=[meros], relating_object=kena["SYNOLO"])
+    r = pyli(m.grapse(tmp_path / "a.ifc"), "episimi", nimata=1)
+    assert [x["onoma"] for x in r.dedomena["xoris_soma"]] == ["KENO"] and r.perna
+    assert "Δεν ελέγχθηκαν 1 στοιχεία που δεν έχουν ούτε σώμα ούτε μέρη** (IfcFurniture 1)" in _md(r.dedomena)
+
+
+GEMATI: list[Kouti] = [(0, 0, 0, 3, 3, 0.1)]
+ME_TRYPA: list[Kouti] = [(0, 0, 0, 1, 3, 0.1), (2, 0, 0, 3, 3, 0.1), (1, 0, 0, 2, 1, 0.1), (1, 2, 0, 2, 3, 0.1)]
+OPI: Kouti = (1, 1, -0.1, 2, 2, 0.2)
+
+
+def _plaka_me_opi(p: Path, plaka: list[Kouti], opi: Kouti) -> Path:
+    m = Mont([("01", 0.0)])
+    a = m.stoixeio("IfcSlab", "PLAKA", "01", plaka)
+    b = m.stoixeio("IfcOpeningElement", "OPI", "01", [opi])
+    m.stoixeio("IfcFurniture", "B", "01", [(0.2, 0.2, 0.05, 0.4, 0.4, 0.5)])
+    m.f.create_entity(
+        "IfcRelVoidsElement",
+        GlobalId=ifcopenshell.guid.new(),
+        RelatingBuildingElement=a,
+        RelatedOpeningElement=b,
+    )
+    return m.grapse(p)
+
+
+@pytest.mark.parametrize(
+    ("plaka", "opi", "logos"),
+    [
+        (GEMATI, OPI, None),
+        (ME_TRYPA, OPI, "το σώμα έχει ήδη τρύπα εκεί"),
+        (GEMATI, (1, 1, 0.5, 2, 2, 0.8), "έξω από το σώμα"),
+    ],
+)
+def test_anoigma_pou_den_kovei(tmp_path: Path, plaka: list[Kouti], opi: Kouti, logos: str | None) -> None:
+    """Προειδοποίηση με όνομα, GlobalId και πλήθος. Δεν είναι λάθος όσο ο όγκος βγαίνει σωστός."""
+    d = pyli(_plaka_me_opi(tmp_path / "a.ifc", plaka, opi), "episimi", nimata=1).dedomena
+    assert not any(e["eidos"] == "opi_dyo_fores" for e in d["evrimata"])
+    assert ("δεν κόβουν υλικό" in _md(d)) is (logos is not None)
+    if logos is None:
+        assert d["diples_opes"] == []
+        return
+    (x,) = d["diples_opes"]
+    assert (x["stoixeio"]["onoma"], x["plithos"]) == ("PLAKA", 1)
+    assert [(a["onoma"], len(a["global_id"]), a["logos"]) for a in x["anoigmata"]] == [("OPI", 22, logos)]
+    assert x["ogkos_me_m3"] == pytest.approx(x["ogkos_xoris_m3"])
+
+
+@pytest.mark.parametrize(("epipleon", "lathos"), [(0.0, False), (0.0004, False), (16.0, True), (-1.6, True)])
+def test_lathos_ogkos_meta_to_kopsimo(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, epipleon: float, lathos: bool
+) -> None:
+    """Ο τριγωνιστής έβγαλε λάθος σώμα: σταματά με την αιτία, και η επικάλυψη με τον γείτονα μένει και τη γράφει."""
+    fortose = pyli_mod.Montelo.fortose
+
+    def me_lathos(self: Any, gids: Any) -> None:  # ένα κουτί παραπάνω πιο πέρα, ανάποδο όταν ο όγκος αφαιρεί
+        prin = set(self.st)
+        fortose(self, gids)
+        for x in (x for g, x in self.st.items() if g not in prin and x.e.Name == "PLAKA" and epipleon):
+            a = abs(epipleon) ** (1 / 3)
+            v, t = _plegma([(5, 5, 0, 5 + a, 5 + a, a)])
+            x.t = np.concatenate([x.t, (t if epipleon > 0 else t[:, ::-1]) + len(x.v)])
+            x.v = np.concatenate([x.v, v])
+
+    monkeypatch.setattr(pyli_mod.Montelo, "fortose", me_lathos)
+    ifc = _plaka_me_opi(tmp_path / "a.ifc", ME_TRYPA, OPI)
+    d = pyli(ifc, "episimi", nimata=1).dedomena
+    ev = {frozenset(_zevgos(e)): e for e in d["evrimata"]}
+    zevgos = ev[frozenset({"PLAKA", "B"})]
+    assert zevgos["kathestos"] == "lathos" and ("αιτία: ο όγκος του «PLAKA»" in zevgos["logos"]) is lathos
+    assert (frozenset({"PLAKA"}) in ev) is lathos
+    if lathos:
+        x = ev[frozenset({"PLAKA"})]
+        assert x["eidos"] == "opi_dyo_fores" and "0.8000 m³ χωρίς τα ανοίγματα" in x["logos"]
+
+
+def _zevgos(e: dict[str, Any]) -> list[str]:
+    return [x["onoma"] for x in (e["a"], e["b"]) if x]
 
 
 def test_entoli(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:

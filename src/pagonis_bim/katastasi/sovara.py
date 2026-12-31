@@ -22,7 +22,7 @@ import numpy as np
 from ..epikalypseis.elegxos import Parametroi, _orofos
 from ..epikalypseis.epilogi import Epilogi, diavase_epilogi
 from ..epikalypseis.metrisi import metrise
-from ..epikalypseis.pyli import EIDI_LATHOUS, Oria
+from ..epikalypseis.pyli import EIDI_LATHOUS, EIDI_THESIS, Oria
 from ..koufomata.opes import KLASEIS, einai_koufoma, syndesi
 from ..plegma import plegmata
 
@@ -34,7 +34,8 @@ TITLOI = {
     OPI: "άνοιγμα γραμμένο αλλά όχι κομμένο",
 }
 SYGKROUSEIS = ("diplo", "epikalypsi", "vathytera")  # όσα ευρήματα της πύλης είναι σύγκρουση
-AMETRITA = ("anelegkto", "anoixto", "xoris_plegma")  # όσα λένε ότι η πύλη δεν μέτρησε, ή όχι με σιγουριά
+# όσα λένε ότι η πύλη δεν μέτρησε, ή όχι με σιγουριά: στοιχείο σε λάθος θέση δεν ακουμπά τίποτα
+AMETRITA = ("anelegkto", "anoixto", "xoris_plegma", "opi_dyo_fores", *EIDI_THESIS)
 SHA = re.compile(r"[0-9a-f]{64}")
 
 

@@ -19,15 +19,15 @@ from typing import Any
 
 import ifcopenshell
 import ifcopenshell.util.element as uel
-import ifcopenshell.util.placement as upl
 import ifcopenshell.util.unit as uun
 import numpy as np
 from numpy.typing import NDArray
 
 from ..glb_arthroseis import arthroseis_ifc
 from ..glb_arthroseis.arthroseis import PSET as PSET_ARTHROSIS
+from .theseis import Theseis
 
-MORFI = 2  # αλλάζει όταν αλλάζει ο τρόπος που βγαίνει το αποτύπωμα: τα παλιά αρχεία της αποθήκης δεν ισχύουν πια
+MORFI = 3  # αλλάζει όταν αλλάζει ο τρόπος που βγαίνει το αποτύπωμα: τα παλιά αρχεία της αποθήκης δεν ισχύουν πια
 EIDI = ("geometria", "idiotites", "yliko")
 # Αύξων αριθμός που γράφει κάθε εξαγωγή: αλλάζει χωρίς να έχει αλλάξει το στοιχείο.
 AGNOOUNTAI: tuple[str, ...] = ("Αύξων_εξαγωγής",)
@@ -148,7 +148,7 @@ class _Anagnosi:
         self.agnoountai = frozenset(agnoountai)
         self.mm = float(uun.calculate_unit_scale(f)) * 1000.0
         self.mnimi: dict[int, str] = {}
-        self.theseis: dict[int, NDArray[np.float64]] = {}
+        self.thesi = Theseis().get_local_placement
         self.layers = {
             x.id(): str(a.Name) for a in f.by_type("IfcPresentationLayerAssignment") for x in a.AssignedItems
         }
@@ -178,27 +178,21 @@ class _Anagnosi:
             return "(" + ",".join(sorted(meri) if xoris_seira else meri) + ")"
         return repr(round(v, 6) + 0.0) if isinstance(v, float) else repr(v)
 
-    def thesi(self, p: Any) -> NDArray[np.float64]:
-        """Ο πίνακας θέσης στον κόσμο. Όροφος και κτίριο υπολογίζονται μία φορά για όλα τα στοιχεία τους."""
-        if p is None:
-            return np.eye(4)
-        if p.id() not in self.theseis:
-            if p.is_a("IfcLocalPlacement"):
-                topiki = np.asarray(upl.get_axis2placement(p.RelativePlacement), dtype=float)
-                self.theseis[p.id()] = self.thesi(p.PlacementRelTo) @ topiki
-            else:
-                self.theseis[p.id()] = np.asarray(upl.get_local_placement(p), dtype=float)
-        return self.theseis[p.id()]
-
     def geometria(self, e: Any) -> str:
+        """Το σχήμα, η θέση και οι οπές. Στοιχείο με δικό του σχήμα παίρνει και τις οπές κάθε συνόλου όπου ανήκει ως
+        μέρος: ο τριγωνιστής αφαιρεί και εκείνες."""
         m = self.thesi(getattr(e, "ObjectPlacement", None))
         ana = getattr(e, "Representation", None)
         meri: list[bytes] = []
         for r in ana.Representations if ana else ():
             for it in r.Items:
                 meri.append(self._sxima(it, m))
-        for rel in getattr(e, "HasOpenings", None) or ():
-            meri.append(self.geometria(rel.RelatedOpeningElement).encode())
+        foreis = [e]
+        while meri and (goneas := uel.get_aggregate(foreis[-1])) is not None:
+            foreis.append(goneas)
+        for x in foreis:
+            for rel in getattr(x, "HasOpenings", None) or ():
+                meri.append(self.geometria(rel.RelatedOpeningElement).encode())
         return _h(*sorted(meri))
 
     def _sxima(self, it: Any, m: NDArray[np.float64]) -> bytes:

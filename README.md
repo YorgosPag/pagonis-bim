@@ -432,7 +432,7 @@ UTC, μέγεθος, sha256, αντίγραφο **εκτός git** και στι
 εφαρμογή ΤΟΤΕΕ 2412/86 (ΔΙΚ-01).
 
 ## Έλεγχοι σε κάθε PR (`.github/workflows/elegxoi-pr.yml`)
-`gitleaks` · `montela` · `ruff` (+ αναπαραγωγή του lock) · `pytest` (με κάλυψη) · `typoi` (mypy strict) · `pester`
+`gitleaks` · `montela` · `ruff` (+ αναπαραγωγή του lock) · `pytest` (με κάλυψη, σε 3 υπολογιστές: ADR-0039) · `typoi` (mypy strict) · `pester`
 (Windows) · `syntaxi`. Κάθε action **καρφωμένο σε SHA 40 ψηφίων** με σχόλιο έκδοσης· τιμές του GitHub μόνο μέσω `env`.
 - **Όριο κάλυψης 85%** (`pyproject.toml`): μετρημένο **90,4%** στο CI χωρίς Blender (16/12/2026). Τα ~5 μονάδες περιθώριο
   καλύπτουν τον κώδικα που τρέχει μόνο μέσα στο `blender -b` και τις διαφορές Windows/Linux· ένα νέο αδοκίμαστο module
@@ -558,6 +558,10 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\antigrafo_bim.ps1 [-Pi
 `python -m pagonis_bim katastasi-ekdosis <μητρώο.json> <φάκελος> [--eisagogi] [--katastasi <κατάσταση> --montelo <κωδικός> --ifc <μοντέλο.ifc> …]` → σε εργασία, κοινή, εγκεκριμένη ή αρχείο, ανά sha256, μόνο με προσθήκη γραμμών. `docs/entoles/katastasi-ekdosis.md`, ADR-0033.
 
 `python -m pagonis_bim sovara-lathi <μοντέλο.ifc> <φάκελος> [--nok <nok.json>] [--pyli <pyli_epikalypseon.json> --ergo <φέρων.json>]` → όσα λάθη σταματούν την έγκριση μιας έκδοσης, δεμένα με το sha256 της· ό,τι δεν ελέγχθηκε δεν γράφεται 0. `docs/entoles/sovara-lathi.md`, ADR-0033.
+
+`python -m pagonis_bim ierarchia-feronta <μοντέλο.ifc> <φάκελος> --pyli <pyli_epikalypseon.json> --ergo <φέρων.json> [--parametroi <όρια.json>]` → επικαλύψεις μπετόν με μπετόν: ποιο κόβει ποιο, και ποιες είναι ερώτηση για τον στατικό (BCF)· το IFC δεν αλλάζει. `docs/entoles/ierarchia-feronta.md`, ADR-0038.
+
+`python -m pagonis_bim ierarchia-dilosi <μοντέλο.ifc> <νέο.ifc> --kopes <ierarchia_feronta.json>` → γράφει τις κοπές ως `IfcRelInterferesElements` σε αντίγραφο του IFC, χωρίς να κόβει στερεά, με παλιό και νέο sha256. `docs/entoles/ierarchia-dilosi.md`, ADR-0038.
 
 `python -m pagonis_bim prekia <μοντέλο.ifc> <φάκελος> [--ergo <έργο.json>]` → τοιχοποιία πάνω από κενό χωρίς πρέκι, δοκάρι ή πλάκα, και πρέκι με μικρή έδραση, από τα σώματα. `docs/entoles/prekia.md`, ADR-0034.
 

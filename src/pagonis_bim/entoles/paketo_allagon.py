@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from ..paketo_allagon import ARXEIO, ORIO_EFYGAN, Ktirio, OrioEfygan, paragogi
-from ..paketo_allagon.simeia import ANOXI, MERIDIO_OLOU
+from ..paketo_allagon.simeia import ANOXI, MERIDIO_OLOU, ORIO_SIMEIOU
 
 ONOMA = "paketo-allagon"
 PERIGRAFI = "μικρό 3D μόνο με όσα άλλαξαν ανάμεσα σε δύο IFC, και λίστα με όσα κρύβονται (ADR-0026)"
@@ -45,6 +45,17 @@ def parser(sub: Any) -> argparse.ArgumentParser:
         default=MERIDIO_OLOU,
         help=f"από αυτό το μέρος της επιφάνειας και πάνω, άλλαξε όλο το στοιχείο (προεπιλογή: {MERIDIO_OLOU})",
     )
+    g.add_argument(
+        "--orio-simeiou",
+        type=int,
+        default=ORIO_SIMEIOU,
+        help=f"σημείο αλλαγής με πάνω από τόσους χαρακτήρες γράφεται «όλο» (προεπιλογή: {ORIO_SIMEIOU})",
+    )
+    g.add_argument(
+        "--ola-ta-fyllarakia",
+        action="store_true",
+        help="κρατά όλα τα φυλλαράκια των ρολών (προεπιλογή: ένα ανά κουρτίνα, όπου η σελίδα σχεδιάζει τα υπόλοιπα)",
+    )
     return g
 
 
@@ -65,6 +76,8 @@ def trexe(a: argparse.Namespace) -> int:
             orio_efygan=a.orio_efygan,
             anoxi_simeiou=a.anoxi_simeiou,
             meridio_olou=a.meridio_olou,
+            orio_simeiou=a.orio_simeiou,
+            ola_ta_fyllarakia=a.ola_ta_fyllarakia,
             simeiose=simeiose,
         )
     except OrioEfygan as e:
@@ -77,7 +90,17 @@ def trexe(a: argparse.Namespace) -> int:
         s, b = k["synopsi"], sum(o["bytes"] for o in k["orofoi"])
         print(
             f"{k['ktirio']}: νέα {s['nea']} · έφυγαν {s['efygan']} · άλλαξαν {s['allaxan']} · ίδια {s['idia']} · "
-            f"GLB {len(k['orofoi'])} ({b / 1e6:.2f} MB)"
+            f"GLB {len(k['orofoi'])} ({b / 1e6:.2f} MB) · "
+            f"«όλο» λόγω ορίου {s['olo_apo_orio']}"
         )
+        for x in k["den_metrithikan"]:
+            print(
+                f"⚠ {k['ktirio']}: το σημείο αλλαγής δεν μετρήθηκε, γράφτηκε «όλο»: "
+                f"{x['klasi']} {x['onoma']} {x['gid']}: {x['logos']}"
+            )
+        for x in k["rola"]["olokliro"]:
+            print(
+                f"⚠ {k['ktirio']}: ρολό με όλα τα φυλλαράκια ({x['fyllarakia']}): {x['onoma']} {x['gid']}: {x['logos']}"
+            )
     print(f"{ARXEIO} → {a.exodos} · σύνολο {time.monotonic() - arxi:.1f} δευτ.")
     return 0

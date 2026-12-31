@@ -1,0 +1,25 @@
+{
+ "kodikos": "ALU_37x8.5_AX40",
+ "pigi": "Rolladenplanet, Maßanleitung Rollladenpanzer Aluminium, σ. 2",
+ "pigi_url": "https://www.rolladenplanet.de/media/pdf/massanleitung_-_rolladenpanzer_alu.pdf",
+ "systima": "aluplast, plan profili, 2023-09, σ. 62: οδηγοί mini για φυλλαράκι περίπου 8 × 37· το φύλλο δεν δίνει κουτί, διάμετρο ή ύψος ρολού",
+ "ypsos": 37,
+ "pachos": 8.5,
+ "axonas_diametros": 40,
+ "diametroi": [[1000, 113.2], [1250, 116.4], [1500, 125.4], [1750, 133.9], [2000, 141.6], [2250, 148.5], [2500, 155.0]],
+ "ypsos_sto_kouti": 150,
+ "ypsos_sto_kouti_pigi": "Rolladenplanet, Maßanleitung Rollladenpanzer Aluminium, σ. 1: ύψος παραγγελίας = άνοιγμα + 150",
+ "platos_megisto": 3000,
+ "emvado_megisto_m2": 6.0,
+ "alles_piges": [
+  {
+   "pigi": "Ammon, Katalog Rollladen 08/2025, σ. 6",
+   "ypsos": 37,
+   "pachos": 8.3,
+   "axonas_diametros": 40,
+   "diametroi": [[1250, 122], [1500, 130], [1750, 138], [2000, 150], [2250, 158], [2500, 164]],
+   "choros_epipleon": 20,
+   "simeiosi": "δεν λέει αν το ύψος περιλαμβάνει προσθήκη για το κουτί· μέγιστα 3,0 μ. πλάτος, 2,5 μ. ύψος, περίπου 7 m²"
+  }
+ ]
+}

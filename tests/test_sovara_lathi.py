@@ -109,10 +109,11 @@ def test_sygkrousi_metra_mono_ston_feronta(tmp_path: Path) -> None:
         _lathi(sovara.sovara(ifc, pyli=_grapse(tmp_path / "q.json", g | {"evrimata": [anoixto]}), **k))["feron"] is None
     )
     # σύγκρουση που δεν μετρήθηκε, στον φέροντα: ποτέ 0
-    ametriti = [x | {"eidos": "anelegkto"} for x in g["evrimata"]]
-    assert (
-        _lathi(sovara.sovara(ifc, pyli=_grapse(tmp_path / "q.json", g | {"evrimata": ametriti}), **k))["feron"] is None
-    )
+    # το ίδιο με στοιχείο του φέροντα σε λάθος θέση: δεν ακουμπά τίποτα, άρα «καμία σύγκρουση» δεν λέει τίποτα
+    for eidos in ("anelegkto", "ektos_ktiriou", "pio_megalo_apo_ktirio", "opi_dyo_fores"):
+        ametriti = [x | {"eidos": eidos} for x in g["evrimata"]]
+        q = _grapse(tmp_path / "q.json", g | {"evrimata": ametriti})
+        assert _lathi(sovara.sovara(ifc, pyli=q, **k))["feron"] is None
     assert _lathi(sovara.sovara(ifc, pyli=_grapse(tmp_path / "q.json", g | {"evrimata": []}), **k))["feron"] == 0
     for alla in ({"vathmida": "procheiri"}, {"sha256_ifc": "0" * 64}, {"apotelesmata": {"etoima": 1, "nea": 0}}):
         assert _lathi(sovara.sovara(ifc, pyli=_grapse(tmp_path / "q.json", g | alla), **k))["feron"] is None

@@ -10,6 +10,7 @@ from typing import Any
 import ifcopenshell
 
 from ..koufoma_parametriko import Rythmiseis, arxeio_anaforas, efarmose
+from ..koufoma_parametriko.kataskevi import DIAIRESEIS
 
 ONOMA = "koufoma-parametriko"
 PERIGRAFI = "εξωτερικά κουφώματα: κλειστά στερεά από διατομές καταλόγου, τύποι και κοινά σχήματα, σε νέο IFC (ADR-0035)"
@@ -23,9 +24,39 @@ def parser(sub: Any) -> argparse.ArgumentParser:
     p.add_argument(
         "--seira-syromenou", help="κατάλογος συρόμενων (όνομα ή .json)· χωρίς αυτό στα συρόμενα αλλάζει μόνο το ρολό"
     )
+    p.add_argument(
+        "--syromeno-vythisi", type=float, default=0.0, help="πόσο βυθίζεται στο δάπεδο η κάσα των συρόμενων, χιλ."
+    )
+    p.add_argument(
+        "--syromeno-keno-odigou", type=float, default=0.0, help="ελάχιστο κενό κάσας συρόμενου και οδηγού ρολού, χιλ."
+    )
+    p.add_argument(
+        "--syromeno-statero",
+        nargs="*",
+        default=(),
+        metavar="GLOBALID=ΠΛΕΥΡΑ",
+        help="ποιο φύλλο μένει σταθερό, όπως φαίνεται από έξω: aristera ή dexia (προεπιλογή: το έξω του μοντέλου)",
+    )
+    p.add_argument(
+        "--syromeno-diairesi",
+        default="mesi",
+        choices=DIAIRESEIS,
+        help="σταθερό και συρόμενο: κολονάκι στη μέση, ή εκεί που τα δύο ορατά τζάμια βγαίνουν ίσα σε πλάτος",
+    )
     p.add_argument("--rolo", default="rolo_183x213", help="κατάλογος ρολού (όνομα ή .json)")
+    p.add_argument(
+        "--fyllaraki",
+        default="fyllaraki_alu_37_ax40",
+        metavar="ΚΑΤΑΛΟΓΟΣ|modelo",
+        help="φυλλαράκι ρολού με πίνακα διαμέτρων (όνομα ή .json)· modelo = μένουν του μοντέλου",
+    )
     p.add_argument("--onomata", default="onomata", help="ονόματα κουφωμάτων και μερών στο μοντέλο (όνομα ή .json)")
     p.add_argument("--tzami-pachos", type=float, help="πάχος υαλοπίνακα, χιλ. (προεπιλογή: του καταλόγου)")
+    p.add_argument(
+        "--tzami-synthesi",
+        metavar="4-12-4-12-4",
+        help="τζάμια και κενά από έξω, χιλ.· το άθροισμα είναι το πάχος (προεπιλογή: του καταλόγου για το πάχος)",
+    )
     p.add_argument("--vathos-koutiou", type=float, help="βάθος κουτιού ρολού, χιλ. (προεπιλογή: του καταλόγου)")
     p.add_argument(
         "--kourtina-sti-schismi", action="store_true", help="κουρτίνα και οδηγοί πάνε στη σχισμή του κουτιού"
@@ -43,9 +74,15 @@ def trexe(a: argparse.Namespace) -> int:
         r = Rythmiseis(
             seira=a.seira,
             seira_syromenou=a.seira_syromenou,
+            syromeno_vythisi=a.syromeno_vythisi,
+            syromeno_keno_odigou=a.syromeno_keno_odigou,
+            syromeno_statero=tuple((g, x) for g, _, x in (q.rpartition("=") for q in a.syromeno_statero)),
+            syromeno_diairesi=a.syromeno_diairesi,
             rolo=a.rolo,
+            fyllaraki=None if a.fyllaraki == "modelo" else a.fyllaraki,
             onomata=a.onomata,
             tzami_pachos=a.tzami_pachos,
+            tzami_synthesi=a.tzami_synthesi,
             vathos_koutiou=a.vathos_koutiou,
             kourtina_sti_schismi=a.kourtina_sti_schismi,
             kouti_mesa=tuple((g, float(x)) for g, _, x in (q.rpartition("=") for q in a.kouti_mesa)),

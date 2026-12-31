@@ -105,9 +105,20 @@ EIDI_LATHOUS = {
 # όσα ευρήματα ενός στοιχείου δέχονται κανόνα, και το μέγιστό του· το ανάποδο διορθώνεται, δεν εξαιρείται
 EIDI_OPSIS = ("asynexeia", "gymni_opsi", "lepti_monosi", "gymni_agnosti")  # μετριούνται σε m²
 EIDI_SOMATOS = {"anoixto": "megisto_m", "loxos": "megisto_m"} | dict.fromkeys(EIDI_OPSIS, "megisto_m2")
-PARTIDA = 64  # ζεύγη ανά παρτίδα σε κάθε διεργασία
-TRIGONA_PARTIDAS = 500_000  # και τρίγωνα ανά παρτίδα, περίπου 36 MB· ένα μόνο ζεύγος μπορεί να τα ξεπερνά
-KOMMATI_M = 3.0  # πλευρά του κύβου που χωρίζει το κτίριο σε κομμάτια, περίπου ένας όροφος· δεν αλλάζει αποτέλεσμα
+
+
+@dataclass(frozen=True)
+class Kommatiasma:
+    """Πώς μοιράζεται η μέτρηση (ADR-0040). Χωρίς πηγή: αφορά τον υπολογιστή και δεν αλλάζει αποτέλεσμα."""
+
+    kommati_m: float = 3.0  # πλευρά του κύβου που χωρίζει το κτίριο σε κομμάτια, περίπου ένας όροφος
+    zevgi: int = 64  # ζεύγη ανά παρτίδα
+    trigona: int = 500_000  # και τρίγωνα ανά παρτίδα, περίπου 36 MB· ένα μόνο ζεύγος μπορεί να τα ξεπερνά
+    anoixtes: int = 2  # παρτίδες στη μνήμη για κάθε διεργασία
+
+    def __post_init__(self) -> None:
+        if not (0 < self.kommati_m < float("inf") and min(self.zevgi, self.trigona, self.anoixtes) >= 1):
+            raise ValueError("το μέγεθος κομματιού και τα όρια των παρτίδων πρέπει να είναι θετικά")
 
 
 @dataclass(frozen=True)
@@ -383,19 +394,19 @@ def _partida(x: Partida) -> list[Koino]:
     return [metrise(tr[a], tr[b], k, vima, kelia) for a, b, k in zevgi]
 
 
-def _kommatia(st: dict[str, Stoixeio], lista: list[tuple[str, str, Fl]]) -> Iterator[list[int]]:
-    """Οι θέσεις της λίστας σε παρτίδες, κομμάτι-κομμάτι του κτιρίου: κύβοι πλευράς `KOMMATI_M`, από κάτω προς τα πάνω.
+def _kommatia(st: dict[str, Stoixeio], lista: list[tuple[str, str, Fl]], km: Kommatiasma) -> Iterator[list[int]]:
+    """Οι θέσεις της λίστας σε παρτίδες, κομμάτι-κομμάτι του κτιρίου: κύβοι πλευράς `kommati_m`, από κάτω προς τα πάνω.
 
     Τα ζεύγη μιας παρτίδας είναι γειτονικά, άρα μοιράζονται τα ίδια στοιχεία και τα τρίγωνά τους μπαίνουν μία φορά."""
     kentra = [(k[:3] + k[3:]) / 2 for _, _, k in lista]
-    kyvos = [tuple(int(np.floor(c[i] / KOMMATI_M)) for i in (2, 1, 0)) for c in kentra]
+    kyvos = [tuple(int(np.floor(c[i] / km.kommati_m)) for i in (2, 1, 0)) for c in kentra]
     partida: list[int] = []
     mesa: set[str] = set()
     trigona = 0
     for i in sorted(range(len(lista)), key=lambda i: (kyvos[i], i)):
         nea = {g for g in lista[i][:2] if g not in mesa}
         n = sum(len(st[g].t) for g in nea)
-        if partida and (len(partida) >= PARTIDA or trigona + n > TRIGONA_PARTIDAS):
+        if partida and (len(partida) >= km.zevgi or trigona + n > km.trigona):
             yield partida
             partida, mesa, trigona = [], set(), 0
             nea = set(lista[i][:2])
@@ -426,56 +437,77 @@ def apotelesmata_zevgon(arxeio: Path | None) -> Apotelesmata:
     return Apotelesmata(arxeio, ELEGXOS_ZEVGON, ekdosi_kodika(metrisi))
 
 
-def metrise_zevgi(
-    st: dict[str, Stoixeio],
-    zevgi: list[tuple[str, str]],
-    o: Oria,
-    diergasies: int = 1,
-    apo: Apotelesmata | None = None,
-) -> dict[tuple[str, str], Koino]:
-    """Κοινός όγκος κάθε ζεύγους που το κοινό του κουτί ξεπερνά τα όρια. Τα υπόλοιπα δεν μπορούν να τα ξεπεράσουν.
-
-    Τα τρίγωνα ετοιμάζονται ανά κομμάτι του κτιρίου (ADR-0040): η μνήμη δεν μεγαλώνει με το πλήθος των ζευγών."""
+def _megala(st: dict[str, Stoixeio], zevgi: list[tuple[str, str]], o: Oria) -> list[tuple[str, str, Fl]]:
+    """Τα ζεύγη που το κοινό τους κουτί ξεπερνά τα όρια, μαζί με αυτό. Τα υπόλοιπα δεν μπορούν να τα ξεπεράσουν."""
     lista: list[tuple[str, str, Fl]] = []
     for ga, gb in zevgi:
         k = _koino_kouti(st[ga], st[gb])
         d = k[3:] - k[:3]
         if float(d.min()) > o.vathos_m and float(np.prod(d)) > o.ogkos_m3:
             lista.append((ga, gb, k))
-    r: list[Koino] = [Koino()] * len(lista)
-    kleidia_z: list[tuple[Any, ...]] = []
+    return lista
+
+
+def _metra(
+    st: dict[str, Stoixeio],
+    lista: list[tuple[str, str, Fl]],
+    o: Oria,
+    diergasies: int,
+    apo: Apotelesmata | None,
+    km: Kommatiasma,
+) -> Iterator[tuple[int, Koino]]:
+    """(θέση στη λίστα, κοινός όγκος) κάθε ζεύγους, μόλις μετρηθεί: πρώτα τα έτοιμα, μετά ανά κομμάτι του κτιρίου.
+
+    Τα τρίγωνα ετοιμάζονται λίγα λίγα (ADR-0040): η μνήμη δεν μεγαλώνει με το πλήθος των ζευγών."""
     menoun = list(range(len(lista)))
+    trigona = {g: apotypoma(st[g].v[st[g].t]) for g in {g for z in lista for g in z[:2]}} if apo is not None else {}
+
+    def kleidi(i: int) -> tuple[Any, ...]:
+        # ό,τι διαβάζει η `metrise`: τρίγωνα των δύο, κοινό κουτί, βήμα και όριο κελιών (ADR-0036)
+        a, b, k = lista[i]
+        return trigona[a], trigona[b], k, float(o.vima_m), int(o.max_kelia)
+
     if apo is not None:
-        # το κλειδί έχει ό,τι διαβάζει η `metrise`: τρίγωνα των δύο, κοινό κουτί, βήμα και όριο κελιών (ADR-0036)
-        trigona = {g: apotypoma(st[g].v[st[g].t]) for g in {g for z in lista for g in z[:2]}}
-        kleidia_z = [(trigona[a], trigona[b], k, float(o.vima_m), int(o.max_kelia)) for a, b, k in lista]
         menoun = []
-        for i, kleidi in enumerate(kleidia_z):
-            if (x := apo.etoimo(kleidi)) is None:
+        for i in range(len(lista)):
+            if (x := apo.etoimo(kleidi(i))) is None:
                 menoun.append(i)
             else:
-                r[i] = Koino(x[0], x[1], tuple(x[2]), x[3])
-    kommatia = [[menoun[j] for j in x] for x in _kommatia(st, [lista[i] for i in menoun])]
+                yield i, Koino(x[0], x[1], tuple(x[2]), x[3])
+    kommatia = [[menoun[j] for j in x] for x in _kommatia(st, [lista[i] for i in menoun], km)]
 
     def partides() -> Iterator[Partida]:
         for x in kommatia:
             p = [lista[i] for i in x]
             yield {g: st[g].v[st[g].t] for g in {g for z in p for g in z[:2]}}, p, o.vima_m, o.max_kelia
 
-    def krata(x: list[int], koina: list[Koino]) -> None:  # μόλις τελειώσει η παρτίδα: ό,τι γράφτηκε μένει σε διακοπή
-        for i, koino in zip(x, koina, strict=True):
-            r[i] = koino
-            if apo is not None:
-                apo.grapse(kleidia_z[i], [koino.ogkos, koino.vathos, koino.kentro, koino.akyro])
+    def krata(x: list[int], koina: list[Koino]) -> Iterator[tuple[int, Koino]]:
+        if apo is not None:  # μόλις τελειώσει η παρτίδα: ό,τι γράφτηκε μένει σε διακοπή
+            for i, koino in zip(x, koina, strict=True):
+                apo.grapse(kleidi(i), [koino.ogkos, koino.vathos, koino.kentro, koino.akyro])
+        yield from zip(x, koina, strict=True)
 
     if diergasies > 1 and len(kommatia) > 1:
         with ProcessPoolExecutor(diergasies) as ex:
-            for x, koina in zip(kommatia, _me_seira(ex, partides(), 2 * diergasies), strict=True):
-                krata(x, koina)
+            for x, koina in zip(kommatia, _me_seira(ex, partides(), km.anoixtes * diergasies), strict=True):
+                yield from krata(x, koina)
     else:
         for x, p in zip(kommatia, partides(), strict=True):
-            krata(x, _partida(p))
-    return {(a, b): koino for (a, b, _), koino in zip(lista, r, strict=True)}
+            yield from krata(x, _partida(p))
+
+
+def metrise_zevgi(
+    st: dict[str, Stoixeio],
+    zevgi: list[tuple[str, str]],
+    o: Oria,
+    diergasies: int = 1,
+    apo: Apotelesmata | None = None,
+    km: Kommatiasma | None = None,
+) -> dict[tuple[str, str], Koino]:
+    """Κοινός όγκος κάθε ζεύγους που το κοινό του κουτί ξεπερνά τα όρια, με τη σειρά που δόθηκαν."""
+    lista = _megala(st, zevgi, o)
+    r = dict(_metra(st, lista, o, diergasies, apo, km or Kommatiasma()))
+    return {(a, b): r[i] for i, (a, b, _) in enumerate(lista)}
 
 
 # ---------------------------------------------------------------- κρίση
@@ -1034,11 +1066,18 @@ class Apofasi:
 
 
 def _krine_zevgi(
-    m: Montelo, zevgi: list[tuple[str, str]], kan: Kanones, diergasies: int, apo: Apotelesmata
+    m: Montelo, zevgi: list[tuple[str, str]], kan: Kanones, diergasies: int, apo: Apotelesmata, km: Kommatiasma
 ) -> tuple[list[dict[str, Any]], int]:
-    metra = metrise_zevgi(m.st, zevgi, kan.oria, diergasies, apo)
-    m.anoixta({g for z in metra for g in z}, kan.oria)  # όλα μαζί: ένα ένα στο `krine` ο τριγωνισμός είναι πολύ αργός
-    return [e for (a, b), k in metra.items() if (e := krine(m, a, b, k, kan)) is not None], len(metra)
+    """Κρίνει κάθε ζεύγος μόλις μετρηθεί και κρατά μόνο τα ευρήματα, με τη σειρά των ζευγών."""
+    lista = _megala(m.st, zevgi, kan.oria)
+    m.anoixta(
+        {g for z in lista for g in z[:2]}, kan.oria
+    )  # όλα μαζί: ένα ένα στο `krine` ο τριγωνισμός είναι πολύ αργός
+    ev: dict[int, dict[str, Any]] = {}
+    for i, k in _metra(m.st, lista, kan.oria, diergasies, apo, km):
+        if (e := krine(m, *lista[i][:2], k, kan)) is not None:
+            ev[i] = e
+    return [ev[i] for i in sorted(ev)], len(lista)
 
 
 def pyli(
@@ -1051,11 +1090,13 @@ def pyli(
     nimata: int | None = None,
     diergasies: int = 1,
     apotelesmata: Path | None = None,
+    kommatiasma: Kommatiasma | None = None,
 ) -> Apofasi:
     """Ο έλεγχος της βαθμίδας. Τίποτα δεν αλλάζει στο IFC.
 
     `apothiki`: έτοιμα πλέγματα. `apotelesmata`: έτοιμα αποτελέσματα όσων δεν άλλαξαν (ADR-0036)· η έγκριση έκδοσης δεν
-    τα δέχεται. Μπορεί να είναι το ίδιο αρχείο."""
+    τα δέχεται. Μπορεί να είναι το ίδιο αρχείο. `kommatiasma`: πώς μοιράζεται η μέτρηση, χωρίς να αλλάζει αποτέλεσμα."""
+    km = kommatiasma or Kommatiasma()
     if vathmida not in VATHMIDES:
         raise ValueError(f"άγνωστη βαθμίδα «{vathmida}»")
     if (vathmida == "procheiri") != (vasi is not None):
@@ -1079,7 +1120,7 @@ def pyli(
         if gids[i] in elegxomena or gids[j] in elegxomena or frozenset((gids[i], gids[j])) in xameni
     ]
     apo_z = apotelesmata_zevgon(apotelesmata)
-    ev, metrithikan = _krine_zevgi(m, zevgi, kan, diergasies, apo_z)
+    ev, metrithikan = _krine_zevgi(m, zevgi, kan, diergasies, apo_z, km)
     ev += krine_theseis(m, kan) + krine_somata(m, elegxomena, kan) + krine_logous(m, elegxomena, kan)
     lathos_opes, diples_opes = krine_opes(m, elegxomena, kan)
     _grapse_aitia(ev, lathos_opes)
@@ -1095,7 +1136,7 @@ def pyli(
         mv.fortose(x for e in lathi for x in _kleidi(e) if x)
         zv = [z for e in lathi if (z := _kleidi(e))[1] and z[0] in mv.st and z[1] in mv.st]
         monoi = {z[0] for e in lathi if not (z := _kleidi(e))[1] and z[0] in mv.stoixeia}
-        palia = _krine_zevgi(mv, zv, kan, 1, apo_z)[0] + krine_somata(mv, monoi, kan) + krine_logous(mv, monoi, kan)
+        palia = _krine_zevgi(mv, zv, kan, 1, apo_z, km)[0] + krine_somata(mv, monoi, kan) + krine_logous(mv, monoi, kan)
         palia += krine_opes(mv, monoi, kan)[0]
         if any(e["eidos"] in EIDI_THESIS or _kleidi(e)[0] in m.anoigmata for e in lathi):
             mv.fortose(mv.stoixeia)

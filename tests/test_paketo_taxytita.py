@@ -147,9 +147,70 @@ def test_diakopi_sta_glb_krata_ta_simeia(palio: Path, tmp_path: Path, monkeypatc
     monkeypatch.setattr(simeia, "plegmata_selidas", lambda *a: pytest.fail("ξαναβγήκαν"))
     assert pa.paragogi([pa.Ktirio("A", palio, neo)], tmp_path / "ex2", apothiki=ap)["ktiria"][0] == xoris
     # χαλασμένη εγγραφή δεν χρησιμοποιείται
-    p = next((ap / "simeia").glob("*.json"))
+    p = next((ap / "simeia").rglob("*.json"))
+    assert apothiki.pare_simeio(ap, p.stem) is not None
     p.write_bytes(p.read_bytes()[:-1])
-    assert apothiki.pare_simeia(ap, p.stem) is None
+    assert apothiki.pare_simeio(ap, p.stem) is None
+
+
+def _dyo_allages(palio: Path, p: Path) -> tuple[Montelo, Path]:
+    m = Montelo.apo(palio)
+    for onoma, ypsos in (("STATHERO", 800), ("YLIKO", 700)):
+        m[onoma].Representation.Representations = [m.sxima((1000, 1000, ypsos))]
+    return m, m.grapse(p)
+
+
+def test_diakopi_sti_sygkrisi_krata_osa_stoixeia_teleiosan(
+    palio: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _, neo = _dyo_allages(palio, tmp_path / "neo.ifc")
+    ap, fylaxe, kliseis = tmp_path / "ap", apothiki.fylaxe_simeio, []
+
+    def mia_kai_diakopi(*a: Any) -> None:
+        fylaxe(*a)
+        raise KeyboardInterrupt
+
+    with monkeypatch.context() as mp:
+        mp.setattr(simeia, "fylaxe_simeio", mia_kai_diakopi)
+        with pytest.raises(KeyboardInterrupt):
+            _vgale(palio, neo, apothiki=ap)
+    xoris, _ = _vgale(palio, neo)
+    monkeypatch.setattr(simeia, "fylaxe_simeio", lambda *a: (kliseis.append(a), fylaxe(*a)))
+    assert pa.paragogi([pa.Ktirio("A", palio, neo)], tmp_path / "ex2", apothiki=ap)["ktiria"][0] == xoris
+    assert len(kliseis) == 1  # το στοιχείο που είχε τελειώσει δεν ξανασυγκρίθηκε
+
+
+def test_neo_ifc_sygkrinei_mono_oti_allaxe_sxima(palio: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    m, neo = _dyo_allages(palio, tmp_path / "neo.ifc")
+    ap = tmp_path / "ap"
+    _vgale(palio, neo, apothiki=ap)
+    m.idiotita(m["IDIOTITA"], "Pset_Dokimi", {"A": "b"})  # άλλο αρχείο, ίδια σχήματα
+    neo2 = m.grapse(tmp_path / "neo2.ifc")
+    xoris, _ = _vgale(palio, neo2)
+    plegmata, zitithikan = simeia.plegmata_selidas, []
+
+    def me_katagrafi(f: Any, gids: Any, *a: Any) -> Any:
+        zitithikan.append(set(gids))
+        return plegmata(f, gids, *a)
+
+    monkeypatch.setattr(simeia, "plegmata_selidas", me_katagrafi)
+    assert pa.paragogi([pa.Ktirio("A", palio, neo2)], tmp_path / "ex2", apothiki=ap)["ktiria"][0] == xoris
+    assert zitithikan == []  # κανένα IFC δεν άνοιξε για πλέγματα
+    m["KINEITAI"].Representation.Representations = [m.sxima((1000, 1000, 600))]
+    neo3 = m.grapse(tmp_path / "neo3.ifc")
+    xoris3, _ = _vgale(palio, neo3)
+    zitithikan.clear()
+    assert pa.paragogi([pa.Ktirio("A", palio, neo3)], tmp_path / "ex3", apothiki=ap)["ktiria"][0] == xoris3
+    assert zitithikan == [{m["KINEITAI"].GlobalId}]
+
+
+def test_sygkriseis_allou_kodika_svinontai(tmp_path: Path) -> None:
+    (tmp_path / "simeia" / "palia_ekdosi").mkdir(parents=True)
+    (tmp_path / "simeia" / "palio_ktirio.json").write_text("{}", encoding="utf-8")
+    apothiki.fylaxe_simeio(tmp_path, "abcd", {"n": [1, 2]}, False, None)
+    assert [p.name for p in (tmp_path / "simeia").iterdir()] == [apothiki.ekdosi_kodika()[:16]]
+    assert apothiki.pare_simeio(tmp_path, "abcd") == ({"n": [1, 2]}, False, None)
+    assert apothiki.pare_simeio(tmp_path, "allo") is None
 
 
 @pytest.mark.parametrize("ti", ["glb", "json"])

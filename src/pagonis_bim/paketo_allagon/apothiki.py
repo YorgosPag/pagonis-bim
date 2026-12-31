@@ -2,7 +2,9 @@
 
 - `ktiria/<κλειδί>/`: το έτοιμο πακέτο ενός κτιρίου. Το κλειδί περιέχει ό,τι το καθορίζει: τα sha256 των δύο IFC, τις
   παραμέτρους και τον κώδικα που το βγάζει. Αλλάζει κάτι, αλλάζει το κλειδί· δεν υπάρχει ακύρωση που ξεχνιέται.
-- `simeia/<κλειδί>.json`: τα σημεία αλλαγής ενός κτιρίου, με το ίδιο κλειδί. Διακοπή στα GLB δεν τα ξαναβγάζει.
+- `simeia/<κώδικας>/<κλειδί>.json`: η σύγκριση ενός στοιχείου. Το κλειδί είναι τα αποτυπώματα της γεωμετρίας του στο
+  παλιό και στο νέο IFC και οι παράμετροι της σύγκρισης: διακοπή στη μέση κρατά όσα στοιχεία τελείωσαν, και νέο IFC
+  ξανασυγκρίνει μόνο όσα άλλαξαν σχήμα.
 - `plegmata/<κλειδί>.npy`: τα τρίγωνα ενός στοιχείου που έκοψε η OpenCascade, η πιο αργή πράξη.
 
 Κάθε εγγραφή γράφεται ολόκληρη σε προσωρινό όνομα και μετά μετονομάζεται. Χαλασμένη εγγραφή αγνοείται."""
@@ -136,31 +138,47 @@ def _athroismeno(d: Any) -> str:
     return json.dumps({"athroisma": _h(s.encode()), "d": s}, ensure_ascii=False)
 
 
-def pare_simeia(apothiki: Path | None, k: str | None) -> tuple[dict[str, Any], set[str], dict[str, str]] | None:
-    if apothiki is None or k is None:
+def _fakelos_simeion(apothiki: Path) -> Path:
+    return apothiki / "simeia" / ekdosi_kodika()[:16]
+
+
+def pare_simeio(apothiki: Path | None, k: str) -> tuple[Any, bool, str | None] | None:
+    """Η σύγκριση ενός στοιχείου: (σημείο, ίδιο σχήμα, γιατί δεν μετρήθηκε). None αν λείπει ή χάλασε."""
+    if apothiki is None:
         return None
     try:
-        eggrafi = json.loads((apothiki / "simeia" / f"{k}.json").read_bytes())
+        eggrafi = json.loads((_fakelos_simeion(apothiki) / k[:2] / f"{k}.json").read_bytes())
         if _h(eggrafi["d"].encode()) != eggrafi["athroisma"]:
             return None
-        pou, idia, den_metrithikan = json.loads(eggrafi["d"])
+        simeio, idio, logos = json.loads(eggrafi["d"])
     except (OSError, ValueError, KeyError, TypeError):
         return None
-    return pou, set(idia), den_metrithikan
+    return simeio, bool(idio), logos
 
 
-def fylaxe_simeia(
-    apothiki: Path | None, k: str | None, pou: dict[str, Any], idia: set[str], den_metrithikan: dict[str, str]
-) -> None:
-    if apothiki is None or k is None:
+def fylaxe_simeio(apothiki: Path | None, k: str, simeio: Any, idio: bool, logos: str | None) -> None:
+    """Κρατά τη σύγκριση ενός στοιχείου μόλις βγει: διακοπή μετά δεν τη χάνει."""
+    if apothiki is None:
         return
-    fakelos = apothiki / "simeia"
+    fakelos = _fakelos_simeion(apothiki)
     with contextlib.suppress(OSError):
-        fakelos.mkdir(parents=True, exist_ok=True)
-        with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=fakelos, suffix=".tmp", delete=False) as x:
-            x.write(_athroismeno([pou, sorted(idia), den_metrithikan]))
-        Path(x.name).replace(fakelos / f"{k}.json")
-        for p in sorted(fakelos.glob("*.json"), key=lambda p: -p.stat().st_mtime)[KRATA_KTIRIA:]:
+        if not fakelos.is_dir():
+            fakelos.mkdir(parents=True, exist_ok=True)
+            _mono_i_torini_ekdosi(fakelos)
+        (fakelos / k[:2]).mkdir(exist_ok=True)
+        with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=fakelos / k[:2], suffix=".tmp", delete=False) as x:
+            x.write(_athroismeno([simeio, idio, logos]))
+        Path(x.name).replace(fakelos / k[:2] / f"{k}.json")
+
+
+def _mono_i_torini_ekdosi(fakelos: Path) -> None:
+    """Συγκρίσεις από άλλον κώδικα δεν διαβάζονται ποτέ ξανά: σβήνονται όταν ανοίγει ο φάκελος της τωρινής έκδοσης."""
+    for p in fakelos.parent.iterdir():
+        if p == fakelos:
+            continue
+        if p.is_dir():
+            shutil.rmtree(p, ignore_errors=True)
+        else:
             p.unlink(missing_ok=True)
 
 

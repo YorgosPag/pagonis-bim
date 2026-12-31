@@ -373,17 +373,16 @@ def _ktirio(
     # ό,τι ο παραγωγός δείχνει ως έναν όγκο ή ως κουτί δεν έχει στο 3D τις δικές του επιφάνειες
     os_ogkos = {g for g in al.allaxan if _omada(nea.stoixeia[g][_DIADROMI], omades) or thesi[g][2].startswith(prothema)}
     me_sxima = {g for g, e in al.allaxan.items() if "geometria" in e}
-    if (etoima := apothikes.pare_simeia(apothiki, kleidi)) is None:
-        pros_sygkrisi = sorted(me_sxima - os_ogkos)
-        sygkrisi = simeia.Sygkrisi(ergates, k.palio, {g: str(palia.stoixeia[g][0]) for g in pros_sygkrisi}, apothiki)
-        plegmata = simeia.plegmata_selidas(f, {g: str(nea.stoixeia[g][0]) for g in pros_sygkrisi}, apothiki)
-        simeiose(f"{k.onoma}: πλέγματα του νέου")
-        pou, idia, den_metrithikan = sygkrisi.simeia(plegmata, anoxi=anoxi_simeiou, meridio_olou=meridio_olou)
-        xoris = {g for g in pros_sygkrisi if g not in plegmata and nea.stoixeia[g][0] != KENO_SXIMA}
-        den_metrithikan |= dict.fromkeys(xoris, "δεν βγήκαν τρίγωνα από το νέο IFC")
-        etoima = pou | dict.fromkeys(xoris, simeia.OLO), idia, den_metrithikan
-        apothikes.fylaxe_simeia(apothiki, kleidi, *etoima)
-    pou, idia, den_metrithikan = etoima
+    pou, idia, den_metrithikan = simeia.sygkrisi(
+        ergates,
+        k.palio,
+        f,
+        {g: (str(palia.stoixeia[g][0]), str(nea.stoixeia[g][0])) for g in sorted(me_sxima - os_ogkos)},
+        apothiki,
+        anoxi=anoxi_simeiou,
+        meridio_olou=meridio_olou,
+        simeiose=lambda vima: simeiose(f"{k.onoma}: {vima}"),
+    )
     pou, varia = simeia.me_orio(pou, orio_simeiou)
     pou |= dict.fromkeys(me_sxima & os_ogkos, simeia.OLO)
     simeiose(f"{k.onoma}: σημεία αλλαγής")

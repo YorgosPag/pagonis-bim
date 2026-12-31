@@ -14,26 +14,28 @@ from dataclasses import replace
 from typing import Any
 
 import ifcopenshell.util.element as uel
-import ifcopenshell.util.unit as uun
 import numpy as np
 from ezdxf import units
 from ezdxf.filemanagement import new as neo_dxf
 from ezdxf.math import Matrix44
 from numpy.typing import NDArray
 
-from ..katopseis.ifc import _thesi
 from ..plegma import etoima_trigona, plegmata
 from ..symfiliosi.geometria import Plegma
-from . import sxima
+from .elafrynsi import aplo, idio_allou
 from .emfanisi import FYLLARAKIA, OUDETERO, Emfanisi, Ylika, elegxos_oraton, ftiaxe_layers, ftiaxe_opsi
 from .montelo import XORIS, Montelo, emfanisi, onoma_ylikou
+from .sxima import kolla
 from .xdata import APPID, grapse_xdata, stoixeia
 
 KATALIXI = "_3D_ΘΕΑΣΗ_δεν_επιστρέφει.dxf"
 EV_LEIPOUN = "λείπουν από τη θέαση, δεν βγήκε πλέγμα"
+EV_APLA = "μικροεξάρτημα με πολλά τρίγωνα, πήρε απλό σχήμα μόνο στη θέαση"
 EV_TZAMI = "τζάμι αδιαφανές στο IFC, έγινε διάφανο μόνο στη θέαση"
 SIMA, THEASI = "Arxeio", "ΘΕΑΣΗ, δεν επιστρέφει"
 MIN_TRIGONA_BLOCK = 100  # μικρότερο σχήμα γράφεται επί τόπου· επιλογή μας
+EXARTIMA = "IfcDiscreteAccessory"
+TRIGONA_EXARTIMATON = 200  # εξάρτημα με περισσότερα γράφεται με απλό σχήμα· επιλογή μας, χωρίς πηγή
 # ObjectType με τα οποία το μοντέλο ονομάζει τα μέρη ενός κουφώματος
 FYLLARAKI, TZAMI = "ΦΥΛΛΑΡΑΚΙ", "ΥΑΛΟΠΙΝΑΚΑΣ"
 DIAFANEIA_TZAMION = 0.7  # τζάμι που στο IFC είναι αδιαφανές· επιλογή μας, χωρίς πηγή
@@ -49,6 +51,7 @@ def ftiaxe_theasi(
     egkekrimena: Mapping[str, Emfanisi],
     nimata: int | None = None,
     diafaneia_tzamion: float = DIAFANEIA_TZAMION,
+    trigona_exartimaton: int = TRIGONA_EXARTIMATON,
 ) -> tuple[Any, dict[str, list[str]]]:
     """(το σχέδιο, ευρήματα)."""
     if not 0 <= diafaneia_tzamion <= 1:
@@ -70,10 +73,12 @@ def ftiaxe_theasi(
         d.header.custom_vars.append(k, v)
     d.appids.new(APPID)
 
+    if trigona_exartimaton < 0:
+        raise ValueError(f"το όριο τριγώνων είναι θετικό ή 0, όχι {trigona_exartimaton}")
     ylika, ola = Ylika(d), []
     ev: dict[str, list[str]] = {EV_LEIPOUN: [], EV_TZAMI: []}
     for e in sorted(lista, key=lambda e: str(e.GlobalId)):
-        ti = f"{e.is_a()} «{e.Name or ''}» {e.GlobalId}"
+        ti = _titlos(e)
         if e.id() not in pl or not len(pl[e.id()][1]):
             ev[EV_LEIPOUN].append(ti)
             continue
@@ -87,7 +92,7 @@ def ftiaxe_theasi(
             ev[EV_TZAMI].append(ti)
         ola.append((e, layer, ylika.attribs(layer, next((y for x in g if (y := onoma_ylikou(x))), None), c)))
     ftiaxe_layers(d, ((layer, a) for _, layer, a in ola))
-    _grapse(d, ola, pl, float(uun.calculate_unit_scale(f)))
+    ev[EV_APLA] = _grapse(d, ola, pl, trigona_exartimaton)
     if ola:
         akra = [pl[e.id()][0] for e, _, _ in ola]
         ftiaxe_opsi(d, np.min([v.min(0) for v in akra], axis=0), np.max([v.max(0) for v in akra], axis=0))
@@ -95,8 +100,11 @@ def ftiaxe_theasi(
     return d, ev
 
 
-def _grapse(d: Any, ola: list[tuple[Any, str, dict[str, Any]]], pl: dict[int, Plegma], klimaka: float) -> None:
-    """Σχήμα που επαναλαμβάνεται (χερούλι, μεντεσές) γράφεται μία φορά ως block και τοποθετείται όσες φορές υπάρχει."""
+def _grapse(
+    d: Any, ola: list[tuple[Any, str, dict[str, Any]]], pl: dict[int, Plegma], trigona_exartimaton: int
+) -> list[str]:
+    """Σχήμα που επαναλαμβάνεται (χερούλι, φύλλο) γράφεται μία φορά ως block και τοποθετείται όσες φορές υπάρχει, όπου
+    κι αν είναι γραμμένη η θέση του στο IFC. Επιστρέφει όσα πήραν απλό σχήμα."""
 
     def mesh(xoros: Any, p: Plegma, a: dict[str, Any]) -> Any:
         q = xoros.add_mesh(dxfattribs=a)
@@ -104,27 +112,51 @@ def _grapse(d: Any, ola: list[tuple[Any, str, dict[str, Any]]], pl: dict[int, Pl
             w.vertices, w.faces = p[0].tolist(), p[1].tolist()
         return q
 
-    omades: dict[tuple[Any, ...], list[tuple[Any, NDArray[np.float64], Plegma]]] = defaultdict(list)
+    omades: dict[tuple[Any, ...], list[tuple[Plegma, list[tuple[Any, NDArray[np.float64]]]]]] = defaultdict(list)
     for e, _, a in ola:
-        m, (v, t) = _thesi(e, klimaka), pl[e.id()]
-        # 5 δεκαδικά: η στροφή αφήνει θόρυβο στα επόμενα ψηφία, και το ίδιο σχήμα δεν θα έβγαινε ίδιο
-        topiko = sxima.kolla((np.round((v - m[:3, 3]) @ m[:3, :3], 5) + 0.0, t))
-        omades[topiko[0].tobytes(), topiko[1].tobytes(), tuple(sorted(a.items()))].append((e, m, topiko))
-    ms, n = d.modelspace(), 0
-    for (*_, attribs), q in omades.items():
+        v, t = pl[e.id()]
+        megalo = len(t) >= MIN_TRIGONA_BLOCK
+        kleidi = (
+            len(v),
+            t.tobytes() if megalo else e.id(),
+            e.is_a(EXARTIMA),
+            tuple(sorted(a.items())),
+        )
+        for (w, _), meli in omades[kleidi]:
+            if (m := idio_allou(w, v)) is not None:
+                meli.append((e, m))
+                break
+        else:
+            omades[kleidi].append(((v, t), [(e, np.eye(4))]))
+    ms, n, apla = d.modelspace(), 0, []
+    for (*_, exartima, attribs), q in omades.items():
         a = dict(attribs)
-        block = None
-        if len(q) > 1 and len(q[0][2][1]) >= MIN_TRIGONA_BLOCK:
-            n += 1
-            block = d.blocks.new(f"ΘΕΑΣΗ_{n}")
-            grapse_xdata(mesh(block, q[0][2], a), {SIMA: THEASI}, {})  # μένει και μετά από EXPLODE
-        for e, m, _ in q:
-            if block is None:
-                o = mesh(ms, sxima.kolla(pl[e.id()]), a)
-            else:
-                o = ms.add_blockref(block.name, (0, 0, 0), dxfattribs=a)
-                o.transform(Matrix44(m.T.flatten()))
-            grapse_xdata(o, {"GlobalId": e.GlobalId, "IfcClass": e.is_a(), "Name": e.Name, SIMA: THEASI}, {})
+        for (v, t), meli in q:
+            p = kolla((v, t))
+            if exartima and trigona_exartimaton and len(t) > trigona_exartimaton and (x := aplo((v, t))) is not None:
+                p = x
+                apla += [_titlos(e) for e, _ in meli]
+            block = None
+            kentro = np.round(v.mean(0), 3)
+            if len(meli) > 1:
+                n += 1
+                block = d.blocks.new(f"ΘΕΑΣΗ_{n}")
+                topiko = (np.round(p[0] - kentro, 6) + 0.0, p[1])
+                grapse_xdata(mesh(block, topiko, a), {SIMA: THEASI}, {})  # μένει και μετά από EXPLODE
+            for e, m in meli:
+                if block is None:
+                    o = mesh(ms, p, a)
+                else:
+                    m = m.copy()
+                    m[:3, 3] += m[:3, :3] @ kentro
+                    o = ms.add_blockref(block.name, (0, 0, 0), dxfattribs=a)
+                    o.transform(Matrix44(m.T.flatten()))
+                grapse_xdata(o, {"GlobalId": e.GlobalId, "IfcClass": e.is_a(), "Name": e.Name, SIMA: THEASI}, {})
+    return apla
+
+
+def _titlos(e: Any) -> str:
+    return f"{e.is_a()} «{e.Name or ''}» {e.GlobalId}"
 
 
 def _goneis(e: Any) -> list[Any]:
@@ -158,4 +190,12 @@ def arnisou_theasi(d: Any, onoma: str) -> None:
         raise ValueError(f"{onoma}: {MIN_ARNISIS}")
 
 
-__all__ = ["DIAFANEIA_TZAMION", "KATALIXI", "MIN_ARNISIS", "arnisou_theasi", "einai_theasi", "ftiaxe_theasi"]
+__all__ = [
+    "DIAFANEIA_TZAMION",
+    "KATALIXI",
+    "MIN_ARNISIS",
+    "TRIGONA_EXARTIMATON",
+    "arnisou_theasi",
+    "einai_theasi",
+    "ftiaxe_theasi",
+]

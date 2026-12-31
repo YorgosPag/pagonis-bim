@@ -921,3 +921,50 @@ def test_entoli_sfalmata(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> 
 def test_i_tekmiriosi_exei_kathe_parametro() -> None:
     keimeno = (RIZA / "docs" / "entoles" / "xiliosta.md").read_text(encoding="utf-8")
     assert [k for k in PROEPILOGES if f"`{k}`" not in keimeno] == []
+
+
+@pytest.mark.parametrize(
+    ("onoma", "arthro", "fek"),
+    [
+        ("k_orofou", "άρθρο 3 παρ. 4", ("B-549-1994", "B-6326-2024")),
+        ("k_prosopsis", "άρθρο 3 παρ. 3", ("B-549-1994", "B-6326-2024")),
+        ("k_apothikis_esoteriki", "άρθρο 6 παρ. 4 ε΄", ("B-549-1994", "B-6326-2024")),
+        ("k_apothikis_akalyptos_epi_se", "άρθρο 6 παρ. 4 γ΄", ("B-549-1994", "B-6326-2024")),
+        ("k_apothikis_dromos_epi_se", "άρθρο 6 παρ. 4 β΄", ("B-549-1994", "B-6326-2024")),
+        ("k_thesis_pyloti", "άρθρο 7 παρ. 4 γ΄", ("B-549-1994", "B-6326-2024")),
+        ("k_thesis_akalyptos", "άρθρο 7 παρ. 4 β΄", ("B-549-1994", "B-6326-2024")),
+        ("k_anelkystira_isogeio", "άρθρο 4 παρ. Δ΄", ("B-1296-1977",)),
+        ("k_anelkystira_protos", "άρθρο 4 παρ. Δ΄", ("B-1296-1977",)),
+        ("k_anelkystira_vima", "άρθρο 4 παρ. Δ΄", ("B-1296-1977",)),
+    ],
+)
+def test_kathe_timi_nomou_parapempei_se_arthro_kai_exei_tekmirio(onoma: str, arthro: str, fek: tuple[str, ...]) -> None:
+    pigi = PROEPILOGES[onoma].pigi
+    assert arthro in pigi
+    assert "σελ." not in pigi
+    for f in fek:
+        eggrafi = json.loads((RIZA / "mitroo" / "piges" / f"FEK-{f}.json").read_text(encoding="utf-8"))
+        assert f"ΦΕΚ Β {eggrafi['praxi_isxyos']['fek']['arithmos']}" in pigi
+
+
+def test_times_nomou_opos_sta_fek() -> None:
+    """Οι τιμές όπως διαβάστηκαν στα ΦΕΚ Β 549/1994, Β 6326/2024 και Β 1296/1977 (#575)."""
+    pinakas = {se: [str(v) for v in grammi.values()] for se, grammi in PROEPILOGES["k_orofou"].timi.items()}
+    assert pinakas == {
+        "0": ["0.60", "0.90", "1.00", "1.05", "1.10", "1.15", "1.20", "1.25"],
+        "1.5": ["0.60", "1.20", "1.10", "1.05", "1.10", "1.15", "1.20", "1.25"],
+        "3": ["0.60", "1.25", "1.15", "1.10", "1.10", "1.15", "1.20", "1.25"],
+        "5": ["0.60", "1.30", "1.20", "1.15", "1.15", "1.15", "1.20", "1.25"],
+    }
+    assert [str(v) for v in PROEPILOGES["k_prosopsis"].timi.values()] == ["1.00", "1.05", "0.80", "0.80"]
+    monadikes = {
+        "k_apothikis_esoteriki": "0.15",
+        "k_apothikis_akalyptos_epi_se": "0.20",
+        "k_apothikis_dromos_epi_se": "0.25",
+        "k_thesis_pyloti": "0.15",
+        "k_thesis_akalyptos": "0.10",
+        "k_anelkystira_isogeio": "0.30",
+        "k_anelkystira_protos": "1.00",
+        "k_anelkystira_vima": "0.10",
+    }
+    assert {k: str(PROEPILOGES[k].timi) for k in monadikes} == monadikes

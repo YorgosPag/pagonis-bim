@@ -792,3 +792,23 @@ def test_kleidia_mia_fora_ana_montelo(tmp_path: Path, monkeypatch: pytest.Monkey
         r = pyli(neo, "procheiri", vasi=vasi, apothiki=tmp_path / "a.sqlite", nimata=1)
         assert r.dedomena["evrimata"] == xoris.dedomena["evrimata"]
     assert len(kliseis) == 4
+
+
+def test_kleidia_etoima_mono_gia_idio_arxeio(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """ADR-0036: ίδιο sha256 δίνει έτοιμα κλειδιά, ίδια με τα υπολογισμένα. Άλλα bytes ή άλλο περιβάλλον, όχι."""
+    p, db = _montelo(tmp_path / "a.ifc"), tmp_path / "a.sqlite"
+    kliseis: list[int] = []
+    monkeypatch.setattr(pyli_mod, "kleidia", lambda f, x: kliseis.append(1) or kleidia(f, x))
+
+    def trexe(apo: Path | None) -> tuple[dict[int, str | None], int]:
+        kliseis.clear()
+        return pyli_mod.Montelo(p, None, 1, apo).kleidia(), len(kliseis)
+
+    olo = trexe(None)
+    assert olo[1] == 1 and all(olo[0].values())
+    assert trexe(db) == olo
+    assert trexe(db) == (olo[0], 0)
+    p.write_bytes(p.read_bytes() + b"\n")
+    assert trexe(db) == olo
+    monkeypatch.setattr(pyli_mod, "perivallon", lambda: "άλλη έκδοση")
+    assert trexe(db) == olo

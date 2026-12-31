@@ -32,11 +32,12 @@ import ifcopenshell.util.unit as uun
 import numpy as np
 from shapely.errors import ShapelyError
 
+from .. import plegma, plegma_apothiki
 from ..apotelesmata import Apotelesmata, apotypoma, ekdosi_kodika
 from ..entoles_koina import bcf
 from ..meleti.elegxoi import grapse_bcf
 from ..plegma import etoima_trigona, plegmata
-from ..plegma_apothiki import kleidia, plegmata_me_apothiki
+from ..plegma_apothiki import kleidia, perivallon, plegmata_me_apothiki
 from . import metrisi
 from .elegxos import (
     SXESI_CLASH,
@@ -237,9 +238,12 @@ def diavase_kanones(p: Path | None) -> Kanones:
 class Montelo:
     """Ένα IFC ανοιχτό, με τα στοιχεία, τις δηλωμένες σχέσεις και όσα πλέγματα ζητήθηκαν."""
 
-    def __init__(self, ifc: Path, apothiki: Path | None, nimata: int | None) -> None:
+    def __init__(self, ifc: Path, apothiki: Path | None, nimata: int | None, apotelesmata: Path | None = None) -> None:
+        sha = _sha256(ifc) if apotelesmata is not None else None
         self.f = ifcopenshell.open(str(ifc))
-        self.apothiki, self.nimata = apothiki, nimata
+        self.apothiki, self.nimata, self.apotelesmata = apothiki, nimata, apotelesmata
+        # αρχείο που γράφτηκε ξανά την ώρα που άνοιγε δεν έχει βέβαιο αποτύπωμα
+        self.sha = sha if sha is not None and sha == _sha256(ifc) else None
         self.kl = float(uun.calculate_unit_scale(self.f))
         self.stoixeia: dict[str, Any] = {}
         self.anoigmata = {str(e.GlobalId): e for e in self.f.by_type("IfcOpeningElement") if e.Representation}
@@ -268,9 +272,18 @@ class Montelo:
         self._xoroi: tuple[Rythmisi, list[Xoros]] | None = None
 
     def kleidia(self) -> dict[int, str | None]:
-        """Το κλειδί περιεχομένου κάθε στοιχείου ανά step id, μία φορά: το αρχείο δεν αλλάζει όσο είναι ανοιχτό."""
+        """Το κλειδί περιεχομένου κάθε στοιχείου ανά step id, μία φορά: το αρχείο δεν αλλάζει όσο είναι ανοιχτό.
+
+        Με αποθήκη αποτελεσμάτων, αρχείο με ίδιο sha256 τα παίρνει έτοιμα."""
         if self._kleidia is None:
-            self._kleidia = kleidia(self.f, list(self.stoixeia.values()))
+            lista = list(self.stoixeia.values())
+            if self.sha is None:
+                self._kleidia = kleidia(self.f, lista)
+            else:
+                ids = [int(e.id()) for e in lista]
+                with Apotelesmata(self.apotelesmata, KLEIDIA_ARXEIOU, ekdosi_kodika(plegma, plegma_apothiki)) as a:
+                    r = a.pare((self.sha, perivallon(), np.array(ids)), lambda: list(kleidia(self.f, lista).values()))
+                self._kleidia = dict(zip(ids, r, strict=True))
         return self._kleidia
 
     def fortose(self, gids: Iterable[str]) -> None:
@@ -390,6 +403,7 @@ def _me_seira(ex: Executor, partides: Iterable[Partida], anoixtes: int) -> Itera
 
 
 ELEGXOS_ZEVGON = "koinos-ogkos-zevgon"  # στην κοινή αποθήκη αποτελεσμάτων
+KLEIDIA_ARXEIOU = "kleidia-arxeiou"  # στην ίδια αποθήκη: τα κλειδιά περιεχομένου όλων των στοιχείων ενός IFC
 
 
 def apotelesmata_zevgon(arxeio: Path | None) -> Apotelesmata:
@@ -1010,10 +1024,10 @@ def pyli(
         raise ValueError("το μοντέλο βάσης δίνεται στην πρόχειρη βαθμίδα, και μόνο σε αυτήν")
     kan = diavase_kanones(kanones)
     nees = kan.nees(diavase_kanones(kanones_prin)) if kanones_prin is not None else []
-    m = Montelo(ifc, apothiki, nimata)
+    m = Montelo(ifc, apothiki, nimata, apotelesmata)
     if not m.stoixeia:
         raise ValueError(f"{ifc.name}: κανένα στοιχείο με σώμα")
-    mv = Montelo(vasi, apothiki, nimata) if vasi is not None else None
+    mv = Montelo(vasi, apothiki, nimata, apotelesmata) if vasi is not None else None
     if mv is None:
         elegxomena: set[str] = set(m.stoixeia)
         xameni: set[frozenset[str]] = set()

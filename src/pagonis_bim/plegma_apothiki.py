@@ -138,6 +138,11 @@ def _rythmiseis() -> list[tuple[str, str]]:
     return ap
 
 
+def perivallon() -> str:
+    """Ό,τι μπαίνει στα κλειδιά και δεν είναι μέσα στο IFC, εκτός από τον κώδικα και το σύστημα."""
+    return repr((MORFI, _ekdosi_ifcopenshell(), _rythmiseis()))
+
+
 def _vasi(f: Any, a: _Apotypoma) -> bytes:
     """Ό,τι είναι κοινό για όλα τα στοιχεία του αρχείου."""
     h = hashlib.sha256(Path(plegma.__file__).read_bytes())

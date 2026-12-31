@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import math
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
@@ -680,3 +681,72 @@ def test_anoixto_mikos() -> None:
     v = np.vstack([v, (1, 0.5, 0)])
     t = np.array([*k, (3, 7, 5), (1, 8, 5), (8, 3, 5)])
     assert anoixto_mikos((v, t), 1e-4)[0] == 0
+
+
+def _seira_kouton(n: int) -> dict[str, Any]:
+    """Κουτιά στη σειρά, σε δύο ορόφους, που το καθένα μπαίνει 0,2 μ. στο επόμενο."""
+    st = {}
+    for i in range(n):
+        x, z = 1.0 * (i % 10), 3.0 * (i // 10)
+        tr = _tr([(x, 0.0, z, x + 1.2, 1.0 + 0.01 * i, z + 1.0)])
+        v = tr.reshape(-1, 3)
+        kouti = np.concatenate([v.min(0), v.max(0)])
+        t = np.arange(len(v)).reshape(-1, 3)
+        st[f"g{i}"] = pyli_mod.Stoixeio(None, v, t, kouti, 1.0, 1.0, "")
+    return st
+
+
+def _zevgi_seiras(n: int) -> list[tuple[str, str]]:
+    # Ανακατεμένη σειρά: το αποτέλεσμα δεν πρέπει να εξαρτάται από το πώς μοιράστηκαν τα ζεύγη.
+    z = [(f"g{i}", f"g{i + 1}") for i in range(n - 1) if i % 10 != 9]
+    return z[::2] + z[1::2]
+
+
+@pytest.mark.parametrize(("partida", "trigona", "pleura"), [(1, 500_000, 3.0), (3, 500_000, 0.7), (64, 30, 3.0)])
+def test_ta_kommatia_den_allazoun_apotelesma(
+    monkeypatch: pytest.MonkeyPatch, partida: int, trigona: int, pleura: float
+) -> None:
+    """ADR-0040: όσο μικρά κι αν είναι τα κομμάτια, κάθε ζεύγος μετριέται μία φορά και βγαίνει ίδιο, στην ίδια σειρά."""
+    st, zevgi, o = _seira_kouton(20), _zevgi_seiras(20), pyli_mod.Oria()
+    olo = pyli_mod.metrise_zevgi(st, zevgi, o)
+    assert list(olo) == zevgi
+    for (a, b), k in olo.items():
+        assert k == metrise(
+            st[a].v[st[a].t], st[b].v[st[b].t], pyli_mod._koino_kouti(st[a], st[b]), o.vima_m, o.max_kelia
+        )
+    monkeypatch.setattr(pyli_mod, "PARTIDA", partida)
+    monkeypatch.setattr(pyli_mod, "TRIGONA_PARTIDAS", trigona)
+    monkeypatch.setattr(pyli_mod, "KOMMATI_M", pleura)
+    assert list(pyli_mod.metrise_zevgi(st, zevgi, o).items()) == list(olo.items())
+    assert list(pyli_mod.metrise_zevgi(st, zevgi, o, 2).items()) == list(olo.items())
+
+
+def test_kathe_kommati_exei_geitonika_kai_orio_trigonon(monkeypatch: pytest.MonkeyPatch) -> None:
+    st = _seira_kouton(20)
+    lista = [(a, b, pyli_mod._koino_kouti(st[a], st[b])) for a, b in _zevgi_seiras(20)]
+    monkeypatch.setattr(pyli_mod, "TRIGONA_PARTIDAS", 60)
+    kommatia = list(pyli_mod._kommatia(st, lista))
+    assert sorted(i for x in kommatia for i in x) == list(range(len(lista)))
+    assert len(kommatia) > 1
+    for x in kommatia:
+        assert sum(len(st[g].t) for g in {g for i in x for g in lista[i][:2]}) <= 60
+
+
+def test_oi_partides_etoimazontai_ligo_ligo() -> None:
+    """Στη μνήμη μένουν το πολύ όσες παρτίδες επιτρέπονται, όσο μεγάλο κι αν είναι το κτίριο."""
+    etoimes = 0
+    plirothikan = 0
+    megisto = 0
+
+    def partides() -> Any:
+        nonlocal etoimes, megisto
+        for _ in range(12):
+            etoimes += 1
+            megisto = max(megisto, etoimes - plirothikan)
+            yield {}, [], 0.01, 10
+
+    with ThreadPoolExecutor(2) as ex:
+        for _ in pyli_mod._me_seira(ex, partides(), 3):
+            plirothikan += 1
+    assert (etoimes, plirothikan) == (12, 12)
+    assert megisto <= 3

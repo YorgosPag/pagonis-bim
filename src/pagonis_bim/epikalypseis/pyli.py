@@ -19,9 +19,9 @@ import hashlib
 import json
 import re
 import uuid
-from collections import Counter
-from collections.abc import Iterable
-from concurrent.futures import ProcessPoolExecutor
+from collections import Counter, deque
+from collections.abc import Iterable, Iterator
+from concurrent.futures import Executor, Future, ProcessPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -103,6 +103,8 @@ EIDI_LATHOUS = {
 EIDI_OPSIS = ("asynexeia", "gymni_opsi", "lepti_monosi", "gymni_agnosti")  # μετριούνται σε m²
 EIDI_SOMATOS = {"anoixto": "megisto_m", "loxos": "megisto_m"} | dict.fromkeys(EIDI_OPSIS, "megisto_m2")
 PARTIDA = 64  # ζεύγη ανά παρτίδα σε κάθε διεργασία
+TRIGONA_PARTIDAS = 500_000  # και τρίγωνα ανά παρτίδα, περίπου 36 MB· ένα μόνο ζεύγος μπορεί να τα ξεπερνά
+KOMMATI_M = 3.0  # πλευρά του κύβου που χωρίζει το κτίριο σε κομμάτια, περίπου ένας όροφος· δεν αλλάζει αποτέλεσμα
 
 
 @dataclass(frozen=True)
@@ -328,32 +330,78 @@ def _koino_kouti(a: Stoixeio, b: Stoixeio) -> Fl:
     return r
 
 
-def _partida(x: tuple[dict[str, Fl], list[tuple[str, str, Fl]], float, int]) -> list[Koino]:
+Partida = tuple[dict[str, Fl], list[tuple[str, str, Fl]], float, int]
+
+
+def _partida(x: Partida) -> list[Koino]:
     tr, zevgi, vima, kelia = x
     return [metrise(tr[a], tr[b], k, vima, kelia) for a, b, k in zevgi]
+
+
+def _kommatia(st: dict[str, Stoixeio], lista: list[tuple[str, str, Fl]]) -> Iterator[list[int]]:
+    """Οι θέσεις της λίστας σε παρτίδες, κομμάτι-κομμάτι του κτιρίου: κύβοι πλευράς `KOMMATI_M`, από κάτω προς τα πάνω.
+
+    Τα ζεύγη μιας παρτίδας είναι γειτονικά, άρα μοιράζονται τα ίδια στοιχεία και τα τρίγωνά τους μπαίνουν μία φορά."""
+    kentra = [(k[:3] + k[3:]) / 2 for _, _, k in lista]
+    kyvos = [tuple(int(np.floor(c[i] / KOMMATI_M)) for i in (2, 1, 0)) for c in kentra]
+    partida: list[int] = []
+    mesa: set[str] = set()
+    trigona = 0
+    for i in sorted(range(len(lista)), key=lambda i: (kyvos[i], i)):
+        nea = {g for g in lista[i][:2] if g not in mesa}
+        n = sum(len(st[g].t) for g in nea)
+        if partida and (len(partida) >= PARTIDA or trigona + n > TRIGONA_PARTIDAS):
+            yield partida
+            partida, mesa, trigona = [], set(), 0
+            nea = set(lista[i][:2])
+            n = sum(len(st[g].t) for g in nea)
+        partida.append(i)
+        mesa |= nea
+        trigona += n
+    if partida:
+        yield partida
+
+
+def _me_seira(ex: Executor, partides: Iterable[Partida], anoixtes: int) -> Iterator[list[Koino]]:
+    """Όπως το `ex.map`, αλλά με το πολύ `anoixtes` παρτίδες στη μνήμη: η επόμενη ετοιμάζεται όταν τελειώσει μία."""
+    oura: deque[Future[list[Koino]]] = deque()
+    for p in partides:
+        oura.append(ex.submit(_partida, p))
+        if len(oura) >= anoixtes:
+            yield oura.popleft().result()
+    while oura:
+        yield oura.popleft().result()
 
 
 def metrise_zevgi(
     st: dict[str, Stoixeio], zevgi: list[tuple[str, str]], o: Oria, diergasies: int = 1
 ) -> dict[tuple[str, str], Koino]:
-    """Κοινός όγκος κάθε ζεύγους που το κοινό του κουτί ξεπερνά τα όρια. Τα υπόλοιπα δεν μπορούν να τα ξεπεράσουν."""
+    """Κοινός όγκος κάθε ζεύγους που το κοινό του κουτί ξεπερνά τα όρια. Τα υπόλοιπα δεν μπορούν να τα ξεπεράσουν.
+
+    Τα τρίγωνα ετοιμάζονται ανά κομμάτι του κτιρίου (ADR-0040): η μνήμη δεν μεγαλώνει με το πλήθος των ζευγών."""
     lista: list[tuple[str, str, Fl]] = []
     for ga, gb in zevgi:
         k = _koino_kouti(st[ga], st[gb])
         d = k[3:] - k[:3]
         if float(d.min()) > o.vathos_m and float(np.prod(d)) > o.ogkos_m3:
             lista.append((ga, gb, k))
-    partides = []
-    for i in range(0, len(lista), PARTIDA):
-        p = lista[i : i + PARTIDA]
-        tr = {g: st[g].v[st[g].t] for z in p for g in z[:2]}
-        partides.append((tr, p, o.vima_m, o.max_kelia))
-    if diergasies > 1 and len(partides) > 1:
+    kommatia = list(_kommatia(st, lista))
+
+    def partides() -> Iterator[Partida]:
+        for x in kommatia:
+            p = [lista[i] for i in x]
+            yield {g: st[g].v[st[g].t] for g in {g for z in p for g in z[:2]}}, p, o.vima_m, o.max_kelia
+
+    r: list[Koino] = [Koino()] * len(lista)
+    if diergasies > 1 and len(kommatia) > 1:
         with ProcessPoolExecutor(diergasies) as ex:
-            apo = list(ex.map(_partida, partides))
+            apo = list(_me_seira(ex, partides(), 2 * diergasies))
     else:
-        apo = [_partida(p) for p in partides]
-    return {(a, b): k for (_, p, _, _), r in zip(partides, apo, strict=True) for (a, b, _), k in zip(p, r, strict=True)}
+        apo = [_partida(p) for p in partides()]
+    for x, koina in zip(kommatia, apo, strict=True):
+        for i, koino in zip(x, koina, strict=True):
+            r[i] = koino
+    return {(a, b): koino for (a, b, _), koino in zip(lista, r, strict=True)}
 
 
 # ---------------------------------------------------------------- κρίση

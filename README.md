@@ -432,7 +432,7 @@ UTC, μέγεθος, sha256, αντίγραφο **εκτός git** και στι
 εφαρμογή ΤΟΤΕΕ 2412/86 (ΔΙΚ-01).
 
 ## Έλεγχοι σε κάθε PR (`.github/workflows/elegxoi-pr.yml`)
-`gitleaks` · `montela` · `ruff` (+ αναπαραγωγή του lock) · `pytest` (με κάλυψη) · `typoi` (mypy strict) · `pester`
+`gitleaks` · `montela` · `ruff` (+ αναπαραγωγή του lock) · `pytest` (με κάλυψη, σε 3 υπολογιστές: ADR-0039) · `typoi` (mypy strict) · `pester`
 (Windows) · `syntaxi`. Κάθε action **καρφωμένο σε SHA 40 ψηφίων** με σχόλιο έκδοσης· τιμές του GitHub μόνο μέσω `env`.
 - **Όριο κάλυψης 85%** (`pyproject.toml`): μετρημένο **90,4%** στο CI χωρίς Blender (16/12/2026). Τα ~5 μονάδες περιθώριο
   καλύπτουν τον κώδικα που τρέχει μόνο μέσα στο `blender -b` και τις διαφορές Windows/Linux· ένα νέο αδοκίμαστο module

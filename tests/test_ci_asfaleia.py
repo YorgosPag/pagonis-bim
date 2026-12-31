@@ -81,8 +81,39 @@ def test_oi_elegxoi_tou_pr():
     assert {"gitleaks", "montela", "ruff", "pytest", "syntaxi", "typoi", "pester"} <= ergasies
     assert keimeno.count("--require-hashes") >= 3
     assert "--no-build-isolation -e ." in keimeno, "το πακέτο εγκαθίσταται κανονικά, χωρίς λήψη build backend"
-    assert "python -m pytest -n auto --cov" in keimeno and "python -m mypy" in keimeno
+    assert keimeno.count("python -m pytest -n auto --cov") == 1 and "python -m mypy" in keimeno
     assert 'python-version: "3.13.17"' in keimeno and '3.13"' not in keimeno
+
+
+def _ergasia(onoma: str) -> str:
+    """Το κείμενο μιας εργασίας του ελέγχου PR, χωρίς τα σχόλια ολόκληρης γραμμής."""
+    m = re.search(rf"^  {onoma}:\n(?:(?:    .*)?\n)+", _kodikas(PR_YML) + "\n", re.M)
+    assert m, onoma
+    return m.group(0)
+
+
+def test_pytest_se_tria_meri_xoris_na_xathei_kanena():
+    """ADR-0039: τα μέρη του matrix είναι ακριβώς τα 1..N του --meros, και η ένωση τα παίρνει όλα."""
+    meros = _ergasia("pytest-meros")
+    m = re.search(r"^ {8}meros: \[([\d, ]+)\]$", meros, re.M)
+    assert m
+    meri = [int(x) for x in m.group(1).split(",")]
+    assert meri == [1, 2, 3]
+    assert f'--meros "$MEROS/{len(meri)}"' in meros
+    assert "fail-fast: false" in meros and "continue-on-error" not in meros
+    enosi = _ergasia("pytest")
+    assert "coverage combine " + " ".join(f"kalypsi.{i}" for i in meri) in enosi
+
+
+def test_pytest_kokkinizei_otan_pesei_meros():
+    """Εργασία που παραλείπεται μετρά ως πράσινη στο ruleset: η `pytest` τρέχει πάντα και κοιτά το αποτέλεσμα."""
+    enosi = _ergasia("pytest")
+    assert re.search(r"^ {4}needs: pytest-meros$", enosi, re.M)
+    assert re.search(r"^ {4}if: always\(\)", enosi, re.M)
+    assert "APOTELESMA: ${{ needs.pytest-meros.result }}" in enosi
+    assert '[ "$APOTELESMA" != "success" ]' in enosi and "exit 1" in enosi
+    assert "python -m coverage report" in enosi and "fail-under" not in enosi and "fail_under=" not in enosi
+    assert "continue-on-error" not in enosi
 
 
 def test_lock_entoli_idia_se_readme_ci_kai_kefalida():

@@ -41,7 +41,7 @@ ANOTATO_PALION = 24
 # Έξω από το `src/`. Οι απόλυτες διαδρομές (`diadromi`) δεν μετρούν: README, `docs/` και `tools/` περιγράφουν την
 # εγκατάσταση του γραφείου, και φάκελος έργου μέσα σε διαδρομή πιάνεται ως `ergo`. Το κτίριο των τεστ είναι φανταστικό,
 # άρα εκεί οι θέσεις και οι κωδικοί ακινήτων δεν είναι εύρημα.
-MORFES_TEST = frozenset({"ergo", "chartis", "ktimatologio", "email", "globalid"})
+MORFES_TEST = frozenset({"ergo", "chartis", "ktimatologio", "email", "globalid", "syndesmos"})
 MORFES_EXO = MORFES_TEST | {"akinito", "syntetagmenes"}
 EKTOS_SAROSIS = "tests/test_times_ergou.py"  # τα φανταστικά παραδείγματα του ίδιου του ελέγχου
 _VENDOR = "αντίγραφο με md5 (AGENTS.md: ποτέ αλλαγή επί τόπου)· καθαρίζει στην πηγή και έρχεται ως νέο αντίγραφο"
@@ -113,7 +113,18 @@ GID = "2Vb7$" + "kQ_x9" + "ZrT4m" + "Lw0Ys" + "8c"  # τυχαίο, χωρίς �
         ("T (412345,678, 4512345,678)", "chartis"),
         ("N 4.512.345,6789", "chartis"),
         ("WGS84 23,1234567 / 38,1234567", "chartis"),
+        ("Χ 412345, Υ 4512345", "chartis"),
+        ("412345 / 4512345", "chartis"),
+        ("412.345 - 4.512.345", "chartis"),
+        ("4512345\t412345", "chartis"),
+        ("northing: 4512345", "chartis"),
         ("οικόπεδο 7, ΚΑΕΚ 012345678901", "ktimatologio"),
+        ("ΚΑΕΚ: 01 234 56 78 901", "ktimatologio"),
+        ("ΚΑΕΚ 01 234 5678901/0/0", "ktimatologio"),
+        ("https://drive.google.com/drive/folders/1FaNtAsTiKo_x-0", "syndesmos"),
+        ("https://drive.google.com/drive/u/0/folders/1FaNtAsTiKo_x-0?usp=sharing", "syndesmos"),
+        ("https://drive.google.com/open?id=1FaNtAsTiKo_x-0", "syndesmos"),
+        ("https://docs.google.com/spreadsheets/d/1FaNtAsTiKo_x-0/edit", "syndesmos"),
         ("λίστα: kapoios@gmail.com", "email"),
         ("?ergo=vounaki&akinito=<κωδικός>", "ergo"),
         ("python3 nok.py ergo_vounaki.py", "ergo"),
@@ -151,6 +162,12 @@ def test_piani_kathe_morfi(keimeno, morfi):
         "platos = 12.35",
         "EN 12464-2, ΦΕΚ Β΄ 3985/2023, άρθρο 11",
         '"Eastings": 400000.0, "Northings": 4500000.0',
+        "Χ 400000, Υ 4500000",
+        "4512345 τρίγωνα",
+        "comment 4512345, run 27",
+        "ΚΑΕΚ και ΚΗΔ: 2 έγγραφα, 2026",
+        "https://drive.google.com/drive/folders/<ΦΑΚΕΛΟΣ>",
+        "https://drive.google.com/drive/my-drive",
         "DOKIMASTIKO-PGE-A-ZZ-M3-A-0001.ifc και <ΕΡΓΟ>-PGE-A-ZZ-M3-A-0001.ifc",
         "ergo_<έργο>.py, ?ergo=<έργο>, ΕΡΓΑ/<ΕΡΓΟ>/_ΗΜΕΡΟΛΟΓΙΟ",
         "Co-Authored-By: Claude <noreply@anthropic.com>",

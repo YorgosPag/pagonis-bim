@@ -54,6 +54,17 @@ def test_kleista_plegmata_me_kommena_anoigmata(ktirio: tuple[Path, dict[str, str
     assert em.poiotita_fotismou(d) == em.ANA_OPSI and not d.audit().errors
 
 
+@pytest.mark.parametrize("arxeio", ["D_3D.dxf", f"D{KATALIXI}"])
+def test_ta_oria_tou_sxediou_einai_tou_ktiriou(
+    arxeio: str, ktirio: tuple[Path, dict[str, str]], tmp_path: Path
+) -> None:
+    d = readfile(tmp_path / "x" / arxeio)
+    simeia = np.array([tuple(v) for e in readfile(_theasi(tmp_path)).modelspace() for v in e.vertices])
+    a, b = (np.array(tuple(d.header[k])) for k in ("$EXTMIN", "$EXTMAX"))
+    assert (a <= simeia.min(0) + 1e-6).all() and (b >= simeia.max(0) - 1e-6).all()  # όλο το κτίριο μέσα
+    assert (b - a).max() < 10  # και όχι οι κενές τιμές 1e20
+
+
 def test_kathe_meros_me_to_diko_tou_xroma(tmp_path: Path) -> None:
     m = Mont([("00", 0.0)])
     t = m.stoixeio("IfcWall", "Τ", "00", [(0, 0, 0, 4, 0.2, 3)])

@@ -131,6 +131,24 @@ def test_xanakovetai_mono_oti_allaxe(tmp_path: Path, allagi: Callable[[Any, Any]
     assert _exodos(tmp_path / "1") == _paragogos(ifc, tmp_path / "p")
 
 
+def test_metakinisi_forea_me_opi_pou_menei_sti_thesi_tis(tmp_path: Path) -> None:
+    """Η θέση της οπής δεν κρέμεται από τον φορέα: όταν μετακινείται μόνο εκείνος, η οπή πέφτει σε άλλο σημείο του."""
+
+    def opi_ston_orofo(f: Any, _: Any) -> None:
+        orofos = f.by_type("IfcBuildingStorey")[0]
+        f.by_type("IfcOpeningElement")[0].ObjectPlacement = _thesi(f, orofos.ObjectPlacement)
+
+    def kai_metakinisi(f: Any, ctx: Any) -> None:
+        opi_ston_orofo(f, ctx)
+        f.by_guid(GID["a"]).ObjectPlacement.RelativePlacement.Location.Coordinates = (0.0, 1000.0, 0.0)
+
+    db = tmp_path / "kopes.sqlite"
+    ex.exagogi(_ifc(tmp_path / "prin.ifc", opi_ston_orofo), tmp_path / "0", apothiki=db)
+    ifc = _ifc(tmp_path / "meta.ifc", kai_metakinisi)
+    assert ex.exagogi(ifc, tmp_path / "1", apothiki=db) == ex.Metrisi(1, 1)
+    assert _exodos(tmp_path / "1") == _paragogos(ifc, tmp_path / "p")
+
+
 def test_oti_den_vgike_to_kovei_o_paragogos(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     ifc = _ifc(tmp_path / "m.ifc")
     monkeypatch.setattr(ex, "_kopse", lambda *_: iter(()))

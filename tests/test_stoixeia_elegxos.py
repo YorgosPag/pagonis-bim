@@ -387,3 +387,50 @@ def test_koufoma_xoris_opi_sto_anoixto_einai_pliroforia(tmp_path: Path) -> None:
     d = elegxos(m.grapse(tmp_path), nimata=1)
     assert (d["lathi"], d["keno_gyro_apo_koufoma"]) == (0, [])
     assert [x["kena_m"]["pano"] for x in d["koufoma_se_anoixto"]] == [None]
+
+
+def me_gonia(m: Montelo, *, W1: bool = True, arxi: float = 0.0) -> None:
+    """Δύο τοίχοι σε γωνία χωρίς κολόνα. Το W1 φτάνει ως τη γωνία, το W2 ξεκινά `arxi` μ. μετά από αυτήν."""
+    a = m.neo("IfcWall", "Α", (0, 0, 0, 4.0, 0.25, 2.8))
+    b = m.neo("IfcWall", "Β", (4.0, 0, 0, 0.25, 4.0, 2.8))
+    k1 = m.neo("IfcWindow", "W1", (2.5, 0.05, 1.0, 1.5, 0.10, 1.2)) if W1 else None
+    m.opi(a, (2.5, -0.1, 1.0, 1.5, 0.45, 1.2), k1)
+    k2 = m.neo("IfcWindow", "W2", (4.05, arxi, 1.0, 0.10, 1.5, 1.2))
+    m.opi(b, (3.9, 0.0, 1.0, 0.45, 1.5 + arxi, 1.2), k2)
+
+
+@pytest.mark.parametrize("gonia", [0.0, 30.0])
+def test_goniako_parathyro_xoris_kolona_einai_pliroforia(tmp_path: Path, gonia: float) -> None:
+    m = Montelo(gonia)
+    me_gonia(m)
+    p = m.grapse(tmp_path)
+    d = elegxos(p, nimata=1)
+    assert (d["lathi"], d["keno_gyro_apo_koufoma"], d["koufoma_se_anoixto"]) == (0, [], [])
+    (x,) = d["koufoma_se_gonia"]
+    assert (x["onoma"], x["kena_m"]["aristera"], x["gonia"]["aristera"]["onoma"]) == ("W2", None, "W1")
+    d = elegxos(p, nimata=1, gonia=0.05)  # οι άκρες απέχουν 7 εκ. στην κάτοψη: παράμετρος, όχι σταθερά
+    assert (d["lathi"], d["koufoma_se_gonia"], d["parametroi"]["gonia_m"]) == (1, [], 0.05)
+
+
+def test_goniako_parathyro_xoris_to_diplano_tou_menei_lathos(tmp_path: Path) -> None:
+    m = Montelo()
+    me_gonia(m, W1=False)
+    d = elegxos(m.grapse(tmp_path), nimata=1)
+    assert (d["lathi"], onomata(d, "keno_gyro_apo_koufoma"), d["koufoma_se_gonia"]) == (1, ["W2"], [])
+
+
+def test_goniako_parathyro_makria_apo_ti_gonia_menei_lathos(tmp_path: Path) -> None:
+    m = Montelo()
+    me_gonia(m, arxi=0.6)
+    d = elegxos(m.grapse(tmp_path), nimata=1)
+    assert "W2" in onomata(d, "keno_gyro_apo_koufoma") and d["koufoma_se_gonia"] == []
+
+
+def test_goniako_parathyro_me_keno_se_alli_plevra_menei_lathos(tmp_path: Path) -> None:
+    """Η γωνία συγχωρεί μόνο τη δική της πλευρά: κενό 30 εκ. στην άλλη άκρη του W2 μένει λάθος."""
+    m = Montelo()
+    me_gonia(m)
+    m.opi(next(t for t in m.f.by_type("IfcWall") if t.Name == "Β"), (3.9, 1.4, 1.0, 0.45, 0.4, 1.2))
+    d = elegxos(m.grapse(tmp_path), nimata=1)
+    assert (d["lathi"], onomata(d, "keno_gyro_apo_koufoma")) == (1, ["W2"])
+    assert onomata(d, "koufoma_se_gonia") == ["W2"]

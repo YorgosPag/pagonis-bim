@@ -11,7 +11,8 @@
   κούφωμα, σε πλέγμα μέσα στο περίγραμμά του· `kalypsi` = το μέρος τους που βρίσκει τοίχο στο βάθος του κουφώματος.
 - `keno_gyro_apo_koufoma`: το άνοιγμα του τοίχου είναι μεγαλύτερο από το κούφωμα μαζί με το κουτί του. Ακτίνες στο
   επίπεδο του κουφώματος, από κάθε πλευρά του προς τα έξω, ως το πρώτο στερεό (`GEMISMA`). Κούφωμα που γεμίζει οπή
-  και δεν βρίσκει στερεό ως το `MEXRI_M` είναι επίσης λάθος (`null`).
+  και δεν βρίσκει στερεό ως το `MEXRI_M` είναι επίσης λάθος (`null`). Πλευρά που συναντά άλλο κούφωμα σε γωνία, χωρίς
+  κολόνα ανάμεσα, είναι πληροφορία (`koufoma_se_gonia`).
 - `soma_xoris_trigona`: στοιχείο με σώμα που δεν βγάζει κανένα τρίγωνο (π.χ. μηδενικό ύψος). Οι δύο προηγούμενοι
   κανόνες δεν το βλέπουν, άρα χωρίς αυτόν θα περνούσε σιωπηλά.
 
@@ -48,6 +49,8 @@ ANOXI_KENOU_M = 0.05  # αρμός τοποθέτησης· μεγαλύτερο
 ELAXISTO_GEMISMA_M = 0.06  # λωρίδα πιο λεπτή, με κενό πίσω της, δεν είναι πρέκι ούτε τοίχος
 SYNEXEIA_M = 0.005  # στερεά που απέχουν ως τόσο μετρούν ως ένα
 MEXRI_M = 1.0  # πιο μακριά δεν υπάρχει γέμισμα στην πλευρά αυτή: λάθος αν το κούφωμα γεμίζει οπή, αλλιώς πληροφορία
+GONIA_M = 0.30  # άκρες δύο κουφωμάτων σε διαφορετική όψη που απέχουν ως τόσο στην κάτοψη κάνουν γωνιακό άνοιγμα
+GONIA_MOIRES = 20.0  # μικρότερη στροφή ανάμεσα στα δύο κουφώματα δεν είναι γωνία, είναι η ίδια όψη
 VATHI = (0.1, 0.3, 0.5, 0.7, 0.9)  # του πάχους του κουφώματος
 KOLLITES_M = 1e-4  # όψεις του ίδιου στοιχείου που απέχουν ως τόσο είναι στο ίδιο βάθος
 KONTA_M = 0.01  # τοίχος που απέχει ως τόσο από το βάθος του κουφώματος ανήκει στη θέση του
@@ -205,6 +208,20 @@ class Koufoma:
         opseis = [(0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)]
         return np.asarray(gonies[np.array([t for a, b, c, d in opseis for t in ((a, b, c), (a, c, d))])])
 
+    def axones(self) -> tuple[int, int, int]:
+        """(άξονας βάθους, κατακόρυφος, οριζόντιος της όψης)."""
+        n = int(np.argmin(self.hi - self.lo))
+        z = 2 if n != 2 else 1
+        return n, z, 3 - n - z
+
+    def akri(self, dexia: bool) -> NDArray[np.float64]:
+        """Η δεξιά ή αριστερή άκρη του στην κάτοψη του κόσμου: πέντε σημεία (x, y) σε όλο το βάθος."""
+        n, _, u = self.axones()
+        s = np.tile((self.lo + self.hi) / 2, (5, 1))
+        s[:, n] = np.linspace(self.lo[n], self.hi[n], 5)
+        s[:, u] = (self.hi if dexia else self.lo)[u]
+        return _se_plaisio(s, np.linalg.inv(self.pin))[:, :2]
+
     def konta(self, oria: tuple[NDArray[np.float64], NDArray[np.float64]], d: float) -> bool:
         return not ((oria[0] > self.b + d).any() or (oria[1] < self.a - d).any())
 
@@ -272,9 +289,7 @@ def kena(
 
     Γέμισμα = στερεό με πάχος ≥ `elaxisto_gemisma` προς τα έξω. None σε πλευρά χωρίς στερεό ως το `mexri`.
     `stereo`: (μετρά μόνο κάτω από το κούφωμα;, τρίγωνα στο πλαίσιο του κουφώματος)."""
-    n = int(np.argmin(k.hi - k.lo))
-    z = 2 if n != 2 else 1
-    u = 3 - n - z
+    n, z, u = k.axones()
     vathi = k.lo[n] + (k.hi[n] - k.lo[n]) * np.array(VATHI)
     ap: dict[str, float | None] = {}
     for plevra, kata, allos, fora in (
@@ -301,6 +316,37 @@ def kena(
     return ap
 
 
+def goniaka(k: Koufoma, alla: list[Koufoma], *, gonia: float = GONIA_M) -> dict[str, tuple[Koufoma, float]]:
+    """Πλευρές του `k` που συναντούν άλλο κούφωμα σε γωνία: πλευρά → (το άλλο, μέτρα ως αυτό κατά μήκος του `k`).
+
+    Γωνία = άλλη όψη (στροφή ≥ `GONIA_MOIRES`), άκρη με άκρη ως `gonia` στην κάτοψη, κοινό ύψος τουλάχιστον το μισό."""
+    n, _, u = k.axones()
+    ap: dict[str, tuple[Koufoma, float]] = {}
+    if n == 2:  # φεγγίτης: δεν έχει δεξιά και αριστερή άκρη σε όψη
+        return ap
+    for plevra, dexia in (("dexia", True), ("aristera", False)):
+        ypopsifia = []
+        for q in alla:
+            m, _, _ = q.axones()
+            koino = min(k.b[2], q.b[2]) - max(k.a[2], q.a[2])
+            if q is k or m == 2 or koino < 0.5 * (k.b[2] - k.a[2]):
+                continue
+            x, y = k.pin[n, :3], q.pin[m, :3]
+            if abs(float(x @ y)) > np.cos(np.radians(GONIA_MOIRES)) * float(np.linalg.norm(x) * np.linalg.norm(y)):
+                continue
+            d = min(
+                float(np.linalg.norm(k.akri(dexia)[:, None] - q.akri(p)[None], axis=2).min()) for p in (True, False)
+            )
+            if d <= gonia:
+                t = _se_plaisio(q.kouti().reshape(-1, 3), k.pin)[:, u]
+                os_ekei = float((t.min() - k.hi[u]) if dexia else (k.lo[u] - t.max()))
+                ypopsifia.append((d, str(q.e.GlobalId), q, max(0.0, os_ekei)))
+        if ypopsifia:
+            _, _, q, os_ekei = min(ypopsifia, key=lambda i: i[:2])
+            ap[plevra] = (q, os_ekei)
+    return ap
+
+
 def koufomata_se_toixous(
     f: Any,
     *,
@@ -308,10 +354,12 @@ def koufomata_se_toixous(
     vima: float = VIMA_M,
     elaxisto: float = ORIO_MERIKIS,
     anoxi_kenou: float = ANOXI_KENOU_M,
+    gonia: float = GONIA_M,
     nimata: int | None = None,
 ) -> dict[str, Any]:
     """`koufomata`: πλήθος με σώμα · `zevgi`: κούφωμα–τοίχος με κάλυψη ≥ `elaxisto` · `keno`: κουφώματα με κενό γύρω
-    τους · `anoixti`: κουφώματα χωρίς οπή με πλευρά χωρίς στερεό · `xoris_trigona`, `olo_opi`: δες `elegxos`."""
+    τους · `goniaka`: κουφώματα με πλευρά που συναντά άλλο κούφωμα σε γωνία ·
+    `anoixti`: κουφώματα χωρίς οπή με πλευρά χωρίς στερεό · `xoris_trigona`, `olo_opi`: δες `elegxos`."""
     kouf, xoris_trigona = koufomata(f, nimata)
     stereo = sorted({e.id(): e for c in GEMISMA_KATO for e in f.by_type(c)}.values(), key=lambda e: str(e.GlobalId))
     dika_tous = {m.id() for k in kouf for m in ue.get_decomposition(k.e)}
@@ -322,7 +370,7 @@ def koufomata_se_toixous(
     # άδειο μόνο μετά την αφαίρεση των ανοιγμάτων = το σώμα υπάρχει, το κόβουν ολόκληρο οι οπές του
     akopa = plegmata(f, adeia, nimata=nimata, xoris_anoigmata=True)
     xoris_trigona += [e for e in adeia if e.id() not in akopa]
-    zevgi, me_keno, anoixti = [], [], []
+    zevgi, me_keno, anoixti, se_gonia = [], [], [], []
     for k in kouf:
         gyro = []
         for t in stereo:
@@ -343,16 +391,27 @@ def koufomata_se_toixous(
             if q is not k and k.konta((q.a, q.b), MEXRI_M):
                 gyro.append((False, _se_plaisio(q.kouti().reshape(-1, 3), k.pin).reshape(-1, 3, 3)))
         d = kena(k, gyro, vima=vima)
+        # στη γωνία χωρίς κολόνα την πλευρά την κλείνει το άλλο κούφωμα, εκτός αν βρέθηκε στερεό πιο κοντά από αυτό
+        sti_gonia = {
+            p: q
+            for p, (q, os_ekei) in goniaka(k, kouf, gonia=gonia).items()
+            if (x := d[p]) is None or (x > anoxi_kenou and os_ekei <= x + 1e-3)
+        }
+        if sti_gonia:
+            alla = {p: {"gid": q.e.GlobalId, "onoma": q.e.Name} for p, q in sti_gonia.items()}
+            se_gonia.append({**_kartela(k.e), "kena_m": d, "gonia": alla})
+        ypoloipa = [x for p, x in d.items() if p not in sti_gonia]
         # στην οπή τοίχου κάτι πρέπει να κλείνει κάθε πλευρά· χωρίς οπή το κούφωμα μπορεί να στέκει στο ανοιχτό
-        if any(x > anoxi_kenou if x is not None else k.opes for x in d.values()):
+        if any(x > anoxi_kenou if x is not None else k.opes for x in ypoloipa):
             me_keno.append({**_kartela(k.e), "kena_m": d})
-        elif None in d.values():
+        elif None in ypoloipa:
             anoixti.append({**_kartela(k.e), "kena_m": d})
     return {
         "koufomata": len(kouf) + sum(any(e.is_a(c) for c in ("IfcDoor", "IfcWindow")) for e in xoris_trigona),
         "zevgi": zevgi,
         "keno": me_keno,
         "anoixti": anoixti,
+        "goniaka": se_gonia,
         "xoris_trigona": [_kartela(e) for e in sorted(xoris_trigona, key=lambda e: str(e.GlobalId))],
         "olo_opi": [_kartela(e) for e in adeia if e.id() in akopa],
     }
@@ -390,19 +449,24 @@ def elegxos(
     orio: float = ORIO_KALYPSIS,
     orio_merikis: float = ORIO_MERIKIS,
     anoxi_kenou: float = ANOXI_KENOU_M,
+    gonia: float = GONIA_M,
     nimata: int | None = None,
 ) -> dict[str, Any]:
     """Οι πέντε κανόνες σε ένα IFC· dict έτοιμο για JSON. `lathi` = ευρήματα που κάνουν τον έλεγχο να αποτύχει."""
     if not klaseis:
         raise ValueError("η λίστα κλάσεων δεν μπορεί να είναι κενή")
-    if esoxi < 0 or vima <= 0 or anoxi_kenou < 0 or not 0 < orio_merikis <= orio <= 1:
-        raise ValueError("θέλει εσοχή ≥ 0, βήμα > 0, ανοχή κενού ≥ 0 και 0 < όριο μερικής κάλυψης ≤ όριο κάλυψης ≤ 1")
+    if esoxi < 0 or vima <= 0 or anoxi_kenou < 0 or gonia < 0 or not 0 < orio_merikis <= orio <= 1:
+        raise ValueError(
+            "θέλει εσοχή ≥ 0, βήμα > 0, ανοχή κενού ≥ 0, γωνία ≥ 0 και 0 < όριο μερικής κάλυψης ≤ όριο κάλυψης ≤ 1"
+        )
     arxeio = anoikse(Path(ifc)).kyrio
     f = arxeio.model
     ola, adeia, xoris = domi(f, klaseis)
     if not ola:
         raise ValueError(f"κανένα στοιχείο των κλάσεων {', '.join(klaseis)}, το IFC είναι άδειο ή κομμένο: {ifc}")
-    k = koufomata_se_toixous(f, esoxi=esoxi, vima=vima, elaxisto=orio_merikis, anoxi_kenou=anoxi_kenou, nimata=nimata)
+    k = koufomata_se_toixous(
+        f, esoxi=esoxi, vima=vima, elaxisto=orio_merikis, anoxi_kenou=anoxi_kenou, gonia=gonia, nimata=nimata
+    )
     symtagi = [z for z in k["zevgi"] if z["kalypsi"] >= orio]
     plithos: dict[str, int] = {}
     for e in ola:
@@ -417,6 +481,7 @@ def elegxos(
             "orio": orio,
             "orio_merikis": orio_merikis,
             "anoxi_kenou_m": anoxi_kenou,
+            "gonia_m": gonia,
         },
         "stoixeia": dict(sorted(plithos.items())),
         "koufomata": k["koufomata"],
@@ -428,6 +493,7 @@ def elegxos(
         "soma_xoris_trigona": k["xoris_trigona"],
         "soma_olo_opi": k["olo_opi"],
         "koufoma_se_anoixto": k["anoixti"],
+        "koufoma_se_gonia": k["goniaka"],
         "opi_mono_ston_gonea": opes_se_gonea(f),
         "koufoma_meriki_kalypsi": [z for z in k["zevgi"] if z["kalypsi"] < orio],
     }

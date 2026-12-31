@@ -44,6 +44,12 @@ def parser(sub: Any) -> argparse.ArgumentParser:
         default=st.ANOXI_KENOU_M,
         help=f"αρμός γύρω από το κούφωμα σε μ. (προεπιλογή {st.ANOXI_KENOU_M:g})",
     )
+    p.add_argument(
+        "--gonia",
+        type=float,
+        default=st.GONIA_M,
+        help=f"μ. ανάμεσα στις άκρες δύο κουφωμάτων σε γωνία χωρίς κολόνα (προεπιλογή {st.GONIA_M:g})",
+    )
     p.add_argument("--nimata", type=int, default=None, help="νήματα τριγωνισμού (προεπιλογή όλοι οι πυρήνες)")
     return p
 
@@ -61,6 +67,7 @@ def trexe(a: argparse.Namespace) -> int:
             orio=a.orio,
             orio_merikis=a.orio_merikis,
             anoxi_kenou=a.anoxi_kenou,
+            gonia=a.gonia,
             nimata=a.nimata,
         )
     except (OSError, ValueError, RuntimeError, ifcopenshell.Error) as e:  # όχι IFC ⇒ 2, όχι traceback / 1

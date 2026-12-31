@@ -16,7 +16,8 @@ from ezdxf.filemanagement import readfile
 from pagonis_bim.cli import main
 from pagonis_bim.dxf3d import APPID, exagage, grapse_xdata, stoixeia
 from pagonis_bim.dxf3d import emfanisi as em
-from pagonis_bim.dxf3d.theasi import KATALIXI, arnisou_theasi, einai_theasi
+from pagonis_bim.dxf3d.elafrynsi import aplo, idio_allou
+from pagonis_bim.dxf3d.theasi import EV_APLA, KATALIXI, arnisou_theasi, einai_theasi
 from pagonis_bim.plegma import plegmata
 from test_dxf3d import _anoigma, _ktirio_xromata, _vafi
 from test_symfiliosi import Mont
@@ -166,3 +167,67 @@ def test_fyllarakia_pagomena_kai_tzamia_diafana(tmp_path: Path) -> None:
     exagage(ifc, tmp_path / "x", nimata=1, diafaneia_tzamion=0, force=True)
     e = {stoixeia(x)["Name"]: x for x in readfile(_theasi(tmp_path)).modelspace()}
     assert e["ΤΖ"].transparency == 0
+
+
+def test_katoptriko_sxima_einai_to_idio() -> None:
+    a = np.array([(0, 0, 0), (1, 0, 0), (0, 2, 0), (0, 0, 3), (1, 1, 4)], dtype=float)
+    b = a * (-1, 1, 1) + (5, 6, 7)
+    for x in (b, a @ np.array([[0, 1, 0], [-1, 0, 0], [0, 0, 1]]) + 3):
+        m = idio_allou(a, x)
+        assert m is not None and np.allclose(a @ m[:3, :3].T + m[:3, 3], x)
+    b[0, 0] += 0.001
+    assert idio_allou(a, b) is None
+
+
+@pytest.mark.parametrize("orthio", [(0, 1, 2), (2, 0, 1), (1, 2, 0)])
+def test_aplo_sxima_kleisto_me_tin_trypa(orthio: tuple[int, int, int]) -> None:
+    """Πλάκα 1,0 × 0,6 × 0,1 με τρύπα 0,4 × 0,2, από πολλά κομμάτια, σε τρεις στάσεις."""
+    v, t = [], []
+    for i in range(20):
+        for z in range(6):
+            if 6 <= i < 14 and z in (2, 3):
+                continue
+            q = [(0.05 * (i + a), 0.1 * (z + b), 0.1 * c) for c in (0, 1) for b in (0, 1) for a in (0, 1)]
+            n = len(v)
+            v += q
+            f = [(0, 2, 1), (1, 2, 3), (4, 5, 6), (5, 7, 6), (0, 1, 4), (1, 5, 4)]
+            f += [(2, 6, 3), (3, 6, 7), (0, 4, 2), (2, 4, 6), (1, 3, 5), (3, 7, 5)]
+            t += [[n + k for k in w] for w in f]
+    p = np.array(v)[:, orthio]
+    a = aplo((p, np.array(t)))
+    assert a is not None and len(a[1]) <= 32 and 2 * len(a[1]) <= len(t)
+    ogkos = sum(float(np.linalg.det(a[0][list(w)])) for w in a[1]) / 6
+    assert ogkos == pytest.approx(0.1 * (0.6 - 0.08), rel=1e-6)  # θετικός: οι όψεις κοιτούν προς τα έξω
+    assert np.allclose([a[0].min(0), a[0].max(0)], [p.min(0), p.max(0)])
+
+
+@pytest.mark.parametrize("gonia", [0.0, 0.7])
+@pytest.mark.parametrize("orthio", [(0, 2, 1), (2, 0, 1), (0, 1, 2)])
+def test_epipedo_xoris_paxos_menei_opos_einai(orthio: tuple[int, int, int], gonia: float) -> None:
+    """Επίπεδο πλέγμα 20 × 20 σημείων, κατακόρυφο και οριζόντιο, ίσιο και στραμμένο στην κάτοψη."""
+    p = np.array([(0.01 * i, 0.01 * j, 0.0) for j in range(20) for i in range(20)])[:, orthio]
+    c, s = np.cos(gonia), np.sin(gonia)
+    t = [w for j in range(19) for n in range(20 * j, 20 * j + 19) for w in ((n, n + 1, n + 21), (n, n + 21, n + 20))]
+    assert len(t) == 722
+    assert aplo((p @ np.array([[c, s, 0], [-s, c, 0], [0, 0, 1]]) + (3, 5, 7), np.array(t))) is None
+
+
+def test_mikroeksartima_aplo_mono_sti_theasi(tmp_path: Path) -> None:
+    m = Mont([("00", 0.0)])
+    ravdos = [(0.01 * i, 0.0, 0.0, 0.01 * i + 0.02, 0.02, 0.1) for i in range(40)]
+    x = m.stoixeio("IfcDiscreteAccessory", "Χ", "00", ravdos)
+    m.stoixeio("IfcMember", "Μ", "00", [(a, 1, c, d, 1.02, f) for a, _, c, d, _, f in ravdos])
+    ifc = m.grapse(tmp_path / "D.ifc")
+
+    def ksana(**k: Any) -> tuple[dict[str, Any], dict[str, int]]:
+        an = exagage(ifc, tmp_path / "x", nimata=1, force=True, **k)
+        ms = readfile(_theasi(tmp_path)).modelspace()
+        return an["evrimata"], {stoixeia(e)["Name"]: len(e.faces) for e in ms}
+
+    ev, n = ksana()
+    assert n["Χ"] == 12 and n["Μ"] > 200  # μόνο το εξάρτημα
+    assert ev[EV_APLA] == [f"IfcDiscreteAccessory «Χ» {x.GlobalId}"]
+    ev, n = ksana(trigona_exartimaton=0)
+    assert n["Χ"] > 200 and not ev.get(EV_APLA)
+    with pytest.raises(ValueError, match="όριο τριγώνων"):
+        ksana(trigona_exartimaton=-1)

@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-import dataclasses
 import json
 import math
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -17,15 +17,21 @@ import pytest
 from pagonis_bim import plegma_apothiki
 from pagonis_bim.cli import main
 from pagonis_bim.epikalypseis import pyli as pyli_mod
+from pagonis_bim.epikalypseis.anoixta import apostasi, metrise_anoixta, perielixi
 from pagonis_bim.epikalypseis.elegxos import ypopsifia
 from pagonis_bim.epikalypseis.metrisi import metrise
 from pagonis_bim.epikalypseis.pyli import (
     ARXEIO_PYLIS,
     ARXEIO_PYLIS_BCF,
     ARXEIO_PYLIS_MD,
+    Kanones,
+    Montelo,
+    Oria,
     _md,
     diavase_kanones,
     grapse_pyli,
+    krine,
+    metrise_zevgi,
     pyli,
 )
 from pagonis_bim.epikalypseis.somata import anoixto_mikos, tomi
@@ -332,7 +338,7 @@ def test_anelegkto_kai_xoris_plegma_stamatoun(tmp_path: Path) -> None:
     k = np.array(fs.Coordinates.CoordList)
     fs.CoordIndex = [t for t in fs.CoordIndex if k[np.array(t) - 1][:, 2].min() < 0.5]
     fs.Closed = False
-    m.stoixeio("IfcFurniture", "B", "01", [(0.2, 0.2, 0.2, 0.5, 0.5, 0.5)])
+    m.stoixeio("IfcFurniture", "B", "01", [(0.2, 0.2, 0.7, 0.5, 0.5, 0.95)])  # κάτω από την όψη που λείπει
     kenos = m.stoixeio("IfcFurniture", "KENO", "01", [(5, 5, 5, 6, 6, 6)])
     kenos.Representation.Representations[0].Items[0].CoordIndex = [(1, 1, 1)]
     r = pyli(m.grapse(tmp_path / "a.ifc"), "episimi", nimata=1)
@@ -660,6 +666,126 @@ def test_anoixto_plegma_den_dinei_arithmo(tmp_path: Path) -> None:
         assert ana["ALLOU"]["ogkos_m3"] == pytest.approx(0.5 * 0.6 * 0.6)
 
 
+def _anoixto_me(p: Path, kouti: tuple[float, ...], onoma: str = "SOMA", anoixto: bool = True) -> Path:
+    """Λεπτή πλάκα χωρίς την πάνω στενή όψη της, και ένα κουτί κοντά της."""
+    m = Mont([("01", 0.0)])
+    a = m.stoixeio("IfcCovering", "MONOSI", "01", [(0, 0, 0, 2, 0.1, 3)])
+    if anoixto:
+        _xoris_opsi(a, 3.0)
+    m.stoixeio("IfcPlate", onoma, "01", [kouti])
+    return m.grapse(p)
+
+
+@pytest.mark.parametrize(
+    ("kouti", "eidos", "vathos"),
+    [
+        ((0.5, 0.09, 1, 1, 0.3, 1.5), "epikalypsi", 0.01),  # μπαίνει 1 εκ.
+        ((0.5, 0.098, 1, 1, 0.3, 1.5), "epikalypsi", 0.002),  # μπαίνει 2 χιλ.
+        ((0.5, 0.02, 1, 1, 0.08, 1.5), "epikalypsi", 0.06),  # ολόκληρο μέσα, κανένα πρόσωπο δεν τέμνεται
+        ((0.5, 0.05, 1, 1, 0.1, 1.5), "epikalypsi", 0.05),  # μέσα, και ένα πρόσωπο συμπίπτει
+        ((-1, 0, 1, 3, 0.1, 1.5), "epikalypsi", 0.1),  # τη διαπερνά, και οι δύο μεγάλες όψεις συμπίπτουν
+        ((0.5, 0.1, 1, 1, 0.3, 1.5), None, 0),  # ακουμπά
+        ((0.5, 0.0995, 1, 1, 0.3, 1.5), None, 0),  # μισό χιλιοστό, κάτω από το όριο
+        ((0.5, 0.0992, 1, 1, 0.3, 1.5), None, 0),  # 0,8 χιλιοστά, κάτω από το όριο
+        ((0.5, 0.3, 1, 1, 0.5, 1.5), None, 0),  # μακριά
+        ((0.5, 0.02, 2.97, 1, 0.08, 3.2), "anelegkto", 0),  # στην τρύπα
+    ],
+)
+def test_anoixto_soma_metrietai(tmp_path: Path, kouti: Any, eidos: str | None, vathos: float) -> None:
+    r = pyli(_anoixto_me(tmp_path / "a.ifc", kouti), "episimi", nimata=1).dedomena
+    e = [x for x in r["evrimata"] if x["b"]]
+    assert [x["eidos"] for x in e] == ([eidos] if eidos else [])
+    if vathos:  # το βάθος είναι κάτω όριο
+        assert 0.5 * vathos < e[0]["vathos_m"] <= vathos + 1e-6
+        assert "βάθος τουλάχιστον" in e[0]["logos"] and "MONOSI" in e[0]["logos"]
+    # το ίδιο μοντέλο με κλειστό σώμα λέει το ίδιο, εκεί που δεν φταίει η τρύπα
+    if eidos != "anelegkto":
+        r = pyli(_anoixto_me(tmp_path / "k.ifc", kouti, anoixto=False), "episimi", nimata=1).dedomena
+        assert [x["eidos"] for x in r["evrimata"]] == ([eidos] if eidos else [])
+
+
+def test_procheiri_neo_soma_se_anoixto(tmp_path: Path) -> None:
+    """Η παλιά κατάσταση δεν κρύβει ό,τι άλλαξε, και ό,τι δεν άλλαξε δεν σταματά το πρόχειρο."""
+
+    def trexe(neo: tuple[float, ...], prin: tuple[float, ...]) -> Any:
+        v, n = _anoixto_me(tmp_path / "v.ifc", prin), _anoixto_me(tmp_path / "n.ifc", neo)
+        r = pyli(n, "procheiri", vasi=v, nimata=1)
+        return r.perna, [(e["eidos"], e["neo"]) for e in r.dedomena["evrimata"] if e["b"]]
+
+    trypa = (0.5, 0.02, 2.97, 1, 0.08, 3.2)
+    assert trexe(trypa, trypa) == (True, [])
+    assert trexe((0.5, 0.02, 2.96, 1, 0.08, 3.2), trypa) == (False, [("anelegkto", "άλλαξε και δεν μετρήθηκε")])
+    mesa = (0.5, 0.08, 1, 1, 0.3, 1.5)
+    assert trexe(mesa, (0.5, 0.1, 1, 1, 0.3, 1.5)) == (False, [("epikalypsi", "νέο")])
+    assert trexe((0.5, 0.08, 1, 1, 0.31, 1.5), mesa) == (True, [("epikalypsi", None)])
+
+
+@pytest.mark.parametrize(("y", "eidos"), [(0.102, None), (0.09, "epikalypsi")])
+def test_plegma_pou_xalase_sto_kopsimo(tmp_path: Path, y: float, eidos: str | None) -> None:
+    """Το IFC έχει κλειστό σώμα και το πλέγμα μετά το κόψιμο έχει τρύπα: κρίνει το σώμα χωρίς τα ανοίγματα."""
+    f = Mont([("01", 0.0)])
+    f.stoixeio("IfcCovering", "MONOSI", "01", [(0, 0, 0, 2, 0.1, 3), (0, 0.1, 0, 0.3, 1, 3)])  # γωνία
+    f.stoixeio("IfcPlate", "SOMA", "01", [(0.5, y, 2.5, 1, 0.3, 2.99), (0.5, 0, 3.1, 1, 0.3, 3.2)])
+    m = Montelo(f.grapse(tmp_path / "a.ifc"), None, 1)
+    m.fortose(m.stoixeia)
+    olo = {g: (x.v, x.t) for g, x in m.st.items()}
+    m.akopa = lambda gids: {g: olo[g] for g in gids}  # type: ignore[method-assign]
+    g = next(g for g, e in m.stoixeia.items() if e.Name == "MONOSI")
+    v, t = olo[g]
+    m.st[g] = replace(m.st[g], t=t[np.abs(v[t][:, :, 2] - 3).max(axis=1) > 1e-6])  # χωρίς την πάνω όψη
+    a, b = sorted(m.st)
+    k = metrise_zevgi(m.st, [(a, b)], Oria())[a, b]
+    assert k.akyro > 0.1
+    e = krine(m, a, b, k, Kanones())
+    assert (e and e["eidos"]) == eidos
+
+
+def test_loxes_ravdoi_vriskontai_apo_tis_tomes() -> None:
+    """Δύο λοξές ράβδοι που διασταυρώνονται μακριά από τη μέση τους: τα πρόσωπα μόνα τους δεν δίνουν σημείο."""
+    v = np.array([(x, y, z) for z in (0, 0.02) for y in (0, 0.02) for x in (0, 2)], float)
+    k = [(0, 2, 1), (1, 2, 3), (4, 5, 6), (5, 7, 6), (0, 1, 4), (1, 5, 4), (2, 6, 3), (3, 6, 7), (0, 4, 2), (2, 4, 6)]
+    tr = v[np.array([*k, (1, 3, 5), (3, 7, 5)])]
+
+    def ravdos(gonia: float, thesi: tuple[float, float, float]) -> Any:
+        c, s = np.cos(gonia), np.sin(gonia)
+        return tr @ np.array([[c, s, 0], [-s, c, 0], [0, 0, 1]]) + np.array(thesi)
+
+    def vathos(a: Any, b: Any) -> float:
+        oria = [(x.min(axis=(0, 1)), x.max(axis=(0, 1))) for x in (a, b)]
+        kouti = np.concatenate([np.maximum(oria[0][0], oria[1][0]), np.minimum(oria[0][1], oria[1][1])])
+        r = metrise_anoixta(a, b, kouti, 0.001, 0.1, 0.9)
+        assert not r.avevaio
+        return r.vathos
+
+    a = ravdos(0.7, (0, 0, 0))
+    for z, koino in ((0.01, 0.01), (0.015, 0.005)):
+        assert 0.001 < vathos(a, ravdos(-0.5, (0.1, 0.9, z))) <= koino + 1e-9
+    # πλάι πλάι: το κοινό κουτί είναι μεγάλο, η επικάλυψη λεπτή
+    n = np.array([-np.sin(0.7), np.cos(0.7)])
+    assert vathos(a, ravdos(0.7, (*(0.0193 * n), 0))) == 0  # 0,7 χιλιοστά, κάτω από το όριο
+    assert 0.001 < vathos(a, ravdos(0.7, (*(0.017 * n), 0))) <= 0.003 + 1e-9
+
+
+def test_perielixi_kai_apostasi() -> None:
+    v = np.array([(x, y, z) for z in (0, 1) for y in (0, 1) for x in (0, 1)], float)
+    k = [(0, 2, 1), (1, 2, 3), (4, 5, 6), (5, 7, 6), (0, 1, 4), (1, 5, 4), (2, 6, 3), (3, 6, 7), (0, 4, 2), (2, 4, 6)]
+    tr = v[np.array([*k, (1, 3, 5), (3, 7, 5)])]
+    p = np.array([(0.5, 0.5, 0.5), (0.1, 0.2, 0.9), (1.5, 0.5, 0.5), (2, 2, 2)])
+    assert perielixi(p, tr) == pytest.approx([1, 1, 0, 0], abs=1e-9)
+    assert perielixi(p[:1], tr[:-2]) == pytest.approx([5 / 6])  # λείπει μία από τις έξι όψεις
+    assert apostasi(p, tr) == pytest.approx([0.5, 0.1, 0.5, 3**0.5])
+    # πολλά τρίγωνα: οι μακρινές ομάδες προσεγγίζονται, το μέσα και το έξω μένουν καθαρά
+    for _ in range(4):
+        a, b, c = tr[:, 0], tr[:, 1], tr[:, 2]
+        d, e, f = (a + b) / 2, (b + c) / 2, (c + a) / 2
+        tr = np.concatenate([np.stack(x, axis=1) for x in ((a, d, f), (d, b, e), (f, e, c), (d, e, f))])
+    p = np.random.default_rng(1).uniform(-0.5, 1.5, (400, 3))
+    mesa = ((p > 0) & (p < 1)).all(axis=1)
+    ekso = np.linalg.norm(np.maximum(np.maximum(-p, p - 1), 0), axis=1)
+    assert apostasi(p, tr) == pytest.approx(np.where(mesa, np.minimum(p, 1 - p).min(axis=1), ekso))
+    assert len(tr) == 3072 and mesa.any() and perielixi(p, tr) == pytest.approx(mesa.astype(float), abs=0.02)
+
+
 def test_anoixto_diplo_vriskete_akomi(tmp_path: Path) -> None:
     m = Mont([("01", 0.0)])
     for onoma in ("A1", "A2"):
@@ -774,7 +900,7 @@ def test_etoimes_metriseis_zevgon_dinoun_idio_apotelesma(
     assert list(r.items()) == list(olo.items()) and (etoima, nea) == (7, len(olo) - 7)
     r, etoima, nea = trexe(zevgi, o)
     assert list(r.items()) == list(olo.items()) and (etoima, nea) == (len(olo), 0)
-    assert trexe(zevgi, dataclasses.replace(o, vima_m=o.vima_m * 2))[1:] == (0, len(olo))
+    assert trexe(zevgi, replace(o, vima_m=o.vima_m * 2))[1:] == (0, len(olo))
     st["g0"].v[:, 1] *= 2
     assert trexe(zevgi, o)[1:] == (len(olo) - 1, 1)
 

@@ -298,7 +298,8 @@ def test_xroma_yliko_kai_diafaneia(tmp_path: Path) -> None:
     y = d.entitydb[t.dxf.material_handle]
     assert y.dxf.name == "Τούβλο- 9-19" and stoixeia(t)["Material"] == "Τούβλο: 9/19"
     assert y.dxf.diffuse_color_value & 0xFFFFFF == 0xFF0000 and y.dxf.specular_color_factor == 0
-    assert d.entitydb[j.dxf.material_handle].dxf.opacity == pytest.approx(0.4)
+    koino = d.entitydb[j.dxf.material_handle]  # διάφανο: χωρίς δικό του υλικό, ισχύει η διαφάνεια της οντότητας
+    assert koino.dxf.name == "Global" and koino.dxf.diffuse_color_method == 0 and koino.dxf.specular_color_factor == 0
     assert j.transparency == pytest.approx(0.6, abs=0.01) and not t.dxf.hasattr("transparency")
     assert d.layers.get("ΚΟΙΝΟ").dxf.true_color == 0xFF0000
     assert not d.audit().errors
@@ -372,5 +373,5 @@ def test_styl_xoris_akmes(tmp_path: Path) -> None:
         assert styl[n][8] == 0, n  # χωρίς ακμές
         assert styl[n][2] == em.ANA_OPSI, n  # επίπεδη σκίαση
     assert styl[em.STYL][9] == 0  # ούτε κρυφές
-    assert styl[em.STYL][26] == 1  # χωρίς υλικά στο άνοιγμα, το τζάμι μένει διάφανο
+    assert styl[em.STYL] == styl["Shaded"] | {9: 0} and styl[em.STYL][26] & 4  # με υλικά, για σωστά χρώματα
     assert styl["Realistic"][26] & 4  # το Realistic δείχνει υλικά

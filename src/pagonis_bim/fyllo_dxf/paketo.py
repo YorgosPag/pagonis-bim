@@ -118,6 +118,17 @@ def _vgale_palio(fakelos: Path, lista: dict[str, Any], kleidi: str, pes: Callabl
     grapse_lista(fakelos, lista)
 
 
+def _efygan(lista: dict[str, Any], eggrafes: list[dict[str, Any]], eidi: set[str]) -> list[str]:
+    """Τα φύλλα της λίστας που αποσύρθηκαν: έφυγαν από το ευρετήριο, έμειναν χωρίς αρχείο, ή πήραν είδος που δεν
+    παραδίδεται. Είδος έξω από τα `EIDI` παραδίδεται όταν ζητείται τώρα, ή όταν με αυτό βγήκε το φύλλο."""
+    menoun = {
+        s["id"]
+        for s in eggrafes
+        if s.get("arxeio") and s["eidos"] in {*EIDI, *eidi, lista["fylla"].get(s["id"], {}).get("eidos")}
+    }
+    return sorted(lista["fylla"].keys() - menoun)
+
+
 def apotypoma(j: dict[str, Any], s: dict[str, Any], svg: bytes, symvola: dict[str, Any]) -> str:
     """sha256 όσων κάνουν το σχέδιο: ημερολόγιο, στοιχεία πινακίδας, σύμβολα, και ό,τι ζωγραφίζει το SVG. Μένουν έξω
     μόνο το όνομα του αρχείου SVG και το sha256 του. Χωρίς στρογγύλεμα: στην αμφιβολία το σχέδιο είναι άλλο."""
@@ -183,6 +194,7 @@ def _ftiaxe_ena(
         "kodikos": s["kodikos"],
         "anatheorisi": s["anatheorisi"],
         "onoma": s["onoma"],
+        "eidos": s["eidos"],
         "svg_sha256": s["sha256"],
         "svg_sha256_dxf": s["sha256"],
         "apotypoma": apo,
@@ -206,6 +218,7 @@ def vgale(
 ) -> tuple[list[str], dict[str, str]]:
     """(τα DXF που βγήκαν τώρα, φύλλο → γιατί έμεινε έξω). Πρώτα βγαίνουν και ελέγχονται όλα τα νέα, μετά σβήνονται τα
     παλιά, και τελευταία μπαίνουν τα νέα: ό,τι ισχύει δεν χάνεται επειδή κάτι άλλο δεν βγήκε."""
+    eidi = None if eidi is None else set(eidi)
     F = fylla(paketo, eidi)
     lista = diavase_lista(fakelos)
     proxeira = fakelos / "_PROXEIRA"
@@ -216,7 +229,7 @@ def vgale(
     exo: dict[str, str] = {}
     palia: list[str] = []
     if mono is None:
-        palia = sorted(lista["fylla"].keys() - {s["id"] for s in euretirio(paketo)})
+        palia = _efygan(lista, euretirio(paketo), set(eidi or ()))
     for s in F:
         if mono and s["id"] not in mono:
             continue
@@ -224,6 +237,8 @@ def vgale(
         onomata = (Path(s["arxeio"]).stem, s["id"], f"l-{s['kodikos']}")
         j, aitia = imerologio(svg.decode("utf-8"), imerologia, onomata)
         isxyei = _isxyei(e, s, svg, j, fakelos, symvola)
+        if e is not None and isxyei and not {e.get("eidos", s["eidos"]), s["eidos"]} <= set(EIDI):
+            e["eidos"] = s["eidos"]
         if isxyei and not ola:
             assert e is not None
             if e["svg_sha256"] != s["sha256"]:

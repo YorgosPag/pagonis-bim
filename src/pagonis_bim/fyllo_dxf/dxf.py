@@ -69,9 +69,8 @@ _THESI = {
 
 @dataclass
 class Anafora:
-    """Τι έγινε κάθε στοιχείο του ημερολογίου. Στοιχείο χωρίς λογαριασμό = σφάλμα."""
+    """Όσα δεν έγιναν όπως στο φύλλο. Αν λείπει στοιχείο από το DXF, το βρίσκει η `sygkrisi`."""
 
-    egine: Counter[str] = field(default_factory=Counter)
     diastaseis_xoris_metrisi: list[str] = field(default_factory=list)
     diastaseis_ston_aera: list[str] = field(default_factory=list)  # σημείο που δεν είναι πάνω σε γραμμή του σχεδίου
     eikones_pou_leipoun: list[str] = field(default_factory=list)
@@ -329,7 +328,6 @@ class _Ktistis:
         menei = g.difference(u)
         meros = (menei.area or menei.length) / ola
         if meros < 0.01:
-            self.anafora.egine["krymmeno"] += 1
             return False
         if meros < 0.95:
             self.anafora.misokrymmena.append(onoma)
@@ -413,7 +411,6 @@ class _Ktistis:
         else:
             for q, H in D:
                 self._dese(H, self._orio(xo, q, m["l"], fill or m["diagrammiseis"][0]["col"]))
-        self.anafora.egine["yliko"] += 1
 
     def _diagrammisi(self, xo: _Xoros, g: Polygon, stroma: str, f: dict[str, Any]) -> Iterator[Any]:
         """Οικογένεια παράλληλων γραμμών με ορισμό μέσα στο αρχείο: δεν χρειάζεται .pat στον άλλο υπολογιστή."""
@@ -529,7 +526,6 @@ class _Ktistis:
             mt.dxf.insert, mt.dxf.rotation = xo(_kentro_arithmou(q)), -float(q["rot"]) % 360
             t += ("\\P" if n else "\\X") + kato
         dim.dimension.dxf.text = "" if t == "<>" else t  # κενό: ο αριθμός είναι η μέτρηση
-        self.anafora.egine["diastasi"] += 1
 
     def _zeygi(
         self, xo: _Xoros, A: Simeio, B: Simeio, u: Simeio, noumero: Noumero | None, anoxi: float
@@ -664,7 +660,6 @@ class _Ktistis:
         mt.width = 0.0
         x, y = xo((m["x"], m["y"]))
         b.build(Vec2(x, y + h))
-        self.anafora.egine["etiketa"] += 1
 
     # ---- κείμενα και πεδία ------------------------------------------------------------------------------------------
     def _text(self, grammes: list[dict[str, Any]]) -> None:
@@ -683,7 +678,6 @@ class _Ktistis:
             mt.dxf.line_spacing_factor = round((grammes[1]["y"] - q["y"]) / q["h"] / DIASTIXO_MTEXT, 4)
         if q["maska"]:
             mt.set_bg_color("canvas", scale=1.2)
-        self.anafora.egine["text"] += len(grammes)
 
     def _pedio(self, q: dict[str, Any], onoma: str, timi: str) -> None:
         """Πεδίο της πινακίδας (attribute): αλλάζει με διπλό κλικ, χωρίς να ανοίξει το block."""
@@ -719,7 +713,6 @@ class _Ktistis:
         for g, H in D:
             orio = grammes if grammes and len(D) == 1 and _idies_koryfes(g, grammes) else None
             self._dese(H, orio or self._orio(xo, g, q["l"], q["fill"]))
-        self.anafora.egine["poly"] += 1
 
     def _pinakes(self) -> dict[int, list[int]]:
         """Κελιά πίνακα (ορθογώνια που ακουμπούν) → πρώτο κελί και όλα τα κελιά: γίνονται ενιαίες γραμμές."""
@@ -748,7 +741,6 @@ class _Ktistis:
             for x0, x1 in _enose(D):
                 A, B = ((x0, v), (x1, v)) if s == 0 else ((v, x0), (v, x1))
                 xo.layout.add_line(xo(A), xo(B), dxfattribs=a)
-        self.anafora.egine["poly"] += len(kelia)
 
     def _kyklos(self, i: int, q: dict[str, Any]) -> None:
         xo = self._xoros(q)
@@ -769,14 +761,12 @@ class _Ktistis:
                 self._dese([h], [e])
         if "-ANNO-" not in q["l"]:
             xo.grammes += [LinearRing(_kyklos(x, y, r)), Point(x, y)]
-        self.anafora.egine["kyklos"] += 1
 
     def _eikona(self, q: dict[str, Any]) -> None:
         """Το DWG δεν ενσωματώνει εικόνες: μπαίνει ως διανυσματικό block, στο ίδιο κουτί και με την αναλογία της."""
         s = self.symvola.get(q["arxeio"])
         if s is None:
             self.anafora.eikones_pou_leipoun.append(q["arxeio"])
-            self.anafora.egine["eikona_leipei"] += 1
             return
         onoma = "SYMVOLO_" + re.sub(r"[^A-Za-z0-9_]", "_", Path(q["arxeio"]).stem).upper()
         xo = self._xoros(q)
@@ -791,7 +781,6 @@ class _Ktistis:
         # δεξιά και στη μέση του κουτιού, όπως στο φύλλο
         p = xo((q["x"] + q["w"] - s["w"] * k, q["y"] + (q["h"] - s["h"] * k) / 2))
         xo.layout.add_blockref(onoma, p, dxfattribs={"layer": q["l"], "xscale": k * xo.k, "yscale": k * xo.k})
-        self.anafora.egine["eikona"] += 1
 
     # ---- όλα μαζί ---------------------------------------------------------------------------------------------------
     def _keimena(self) -> tuple[dict[int, list[int]], dict[int, tuple[str, str]]]:
@@ -844,10 +833,8 @@ class _Ktistis:
                     self._etiketa(m)
                 else:
                     diastaseis.append(q["s"])  # τελευταίες, πάνω από όλα, όπως στο φύλλο
-            elif i in maskes:
-                self.anafora.egine["fonto_keimenou"] += 1
-            elif einai_svistra(q):
-                self.anafora.egine["svistra"] += 1
+            elif i in maskes or einai_svistra(q):
+                continue  # φόντο κειμένου και σβήστρα: δεν γίνονται οντότητες
             elif i in kelia:
                 if i in pinakes:
                     self._pinakas(pinakes[i])
@@ -869,7 +856,6 @@ class _Ktistis:
         onoma, timi = pedio.get(i, ("", ""))
         if onoma and timi:
             self._pedio(q, onoma, timi)
-            self.anafora.egine["pedio"] += 1
             return
         if onoma:  # τίτλος χωρίς τιμή: άδειο πεδίο από κάτω του, για να συμπληρωθεί
             self._pedio({**q, "y": q["y"] + 5, "h": 2.0, "col": "#000", "bold": False}, onoma, "")

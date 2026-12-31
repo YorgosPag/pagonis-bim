@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from math import hypot
 from pathlib import Path
 from typing import Any
 
@@ -10,6 +11,8 @@ import ezdxf
 import ifcopenshell.api.aggregate
 import ifcopenshell.api.geometry
 import ifcopenshell.api.root
+import ifcopenshell.api.spatial
+import ifcopenshell.guid
 import numpy as np
 import pytest
 
@@ -159,7 +162,16 @@ def test_stroseis_kai_ontotites(exodos: tuple[Path, Path, Any]) -> None:
     keimena = [e.dxf.text for e in msp.query("TEXT")]
     assert "Σαλόνι 00" in keimena and any(k.startswith("Ε = ") and "τ.μ." in k for k in keimena)
     pattern = [h.dxf.pattern_name for h in msp.query("HATCH") if h.dxf.layer.endswith("-50")]
-    assert set(pattern) == {"ANSI31"}
+    assert set(pattern) == {"PGH-TOUVLO", "PGH-SKYRODEMA"}
+    # σκυρόδεμα και τούβλο γέρνουν αντίθετα, όπως σε κάθε άλλο σχέδιο· οι τιμές είναι του κοινού πίνακα
+    grammes = {
+        h.dxf.pattern_name: [
+            (round(g.angle), round(hypot(*g.offset), 4), len(g.dash_length_items)) for g in h.pattern.lines
+        ]
+        for h in msp.query("HATCH")
+        if h.pattern is not None
+    }
+    assert grammes == {"PGH-SKYRODEMA": [(45, 0.16, 0), (45, 0.16, 2)], "PGH-TOUVLO": [(135, 0.1, 0)]}
     assert all(h.dxf.solid_fill for h in msp.query("HATCH") if not h.dxf.layer.endswith("-50"))
     # η κολόνα και το τοιχίο στο S-COLS-PATT (όπως τα διαβάζει η συμφιλίωση)
     k = dxf_anagnosi.diavase(ex / "A-FP00_m.dxf")
@@ -281,6 +293,28 @@ def test_domatia_den_mpainoun_stin_katopsi(tmp_path: Path) -> None:
     next(s for s in m.f.by_type("IfcSpace") if s.Name == "Α1-01").ObjectType = "ΔΩΜΑΤΙΟ"
     ifc = m.grapse(tmp_path / "d.ifc")
     assert [x.onoma for x in diavase(ifc, nimata=1).xoroi] == ["Σαλόνι"]
+
+
+def test_toixos_me_meri_den_gemizei_stis_portes(tmp_path: Path) -> None:
+    """Τοίχος χωρίς δικό του σώμα, με μέρος που έχει `IfcOpeningElement`: η τομή μένει κενή στο άνοιγμα."""
+    m = Mont(OROFOI)
+    meros = m.stoixeio("IfcWall", "W.01", "00", [(0, 0, 0, 10, 0.2, 2.8)])
+    porta = m.stoixeio("IfcDoor", "D", "00", [(3, 0.05, 0, 4, 0.1, 2.2)])
+    opi = m.stoixeio("IfcBuildingElementProxy", "OPI", "00", [(3, -0.01, 0, 4, 0.21, 2.2)])
+    f = m.f
+    anoigma = ifcopenshell.api.root.create_entity(f, ifc_class="IfcOpeningElement", name="OPI")
+    anoigma.ObjectPlacement, anoigma.Representation = opi.ObjectPlacement, opi.Representation
+    opi.Representation = None
+    f.create_entity("IfcRelVoidsElement", ifcopenshell.guid.new(), None, None, None, meros, anoigma)
+    f.create_entity("IfcRelFillsElement", ifcopenshell.guid.new(), None, None, None, anoigma, porta)
+    gonios = ifcopenshell.api.root.create_entity(f, ifc_class="IfcWall", name="W")
+    ifcopenshell.api.spatial.assign_container(f, products=[gonios], relating_structure=m.orofoi["00"])
+    ifcopenshell.api.aggregate.assign_object(f, products=[meros], relating_object=gonios)
+    mt = diavase(m.grapse(tmp_path / "t.ifc"), nimata=1)
+    w = next(s for s in mt.stoixeia if s.onoma == "W")
+    assert [k for k, _ in w.plegmata] == ["IfcWall"]
+    k = sx.katopsi(mt, 0)
+    assert sum(g.g.area for g in k.gemismata) == pytest.approx(9 * 0.2, abs=1e-3)
 
 
 def test_meri_skalas_xoris_gonea(tmp_path: Path) -> None:

@@ -1,0 +1,30 @@
+{
+ "pigi": "ονομασίες των κουφωμάτων του γραφείου· άλλο έργο δίνει δικό του αρχείο",
+ "koufoma": "ΚΟΥΦΩΜΑ",
+ "ektos_typou": "κρυφό φύλλο",
+ "mere": [
+  ["kasa", "^ΤΕΛΑΡΟ"],
+  ["fyllo", "^ΑΝΟΙΓΟΜΕΝΟ_ΦΥΛΛΟ"],
+  ["pichaki", "^ΠΗΧΑΚΙ"],
+  ["yalopinakas", "^ΣΥΣΤΗΜΑ_ΤΖΑΜΙΩΝ"],
+  ["menteses_pano", "^ΜΕΝΤΕΣΕΣ_ΕΠΑΝΩ"],
+  ["menteses_kato", "^ΜΕΝΤΕΣΕΣ_ΚΑΤΩ"],
+  ["xerouli", "^ΧΕΡΟΥΛΙ"],
+  ["kouti", "^ΚΟΥΤΙ_ΡΟΛΟΥ"],
+  ["axonas", "^ΑΞΟΝΑΣ"],
+  ["tyligmeno", "^ΡΟΛΟ$"],
+  ["odigos", "^ΟΔΗΓΟΣ"],
+  ["typiko", "· τυπικό \\d+$"],
+  ["proto", "· πρώτο$"],
+  ["termatiko", "· τερματικό$"]
+ ],
+ "yliko_tzamiou": "ΚΟΥΦ_ΤΖΑΜΙ",
+ "yliko_apostati": "ΚΟΥΦ_ΑΠΟΣΤΑΤΗΣ",
+ "chroma_apostati": [0.72, 0.73, 0.74],
+ "eniaio_tzami": "laminated|τζάμι ασφαλείας",
+ "yliko_thampo": "ΚΟΥΦ_ΤΖΑΜΙ_ΘΑΜΠΟ",
+ "thampo": "ΛΟΥΤΡΟΥ",
+ "chroma_tzamiou": [0.7608, 0.9569, 0.9176],
+ "diafaneia_tzamiou": 0.7,
+ "diafaneia_thampou": 0.35
+}

@@ -97,6 +97,54 @@ def test_kouzina_pagkos_kai_pano() -> None:
     assert "ΤΡΑΠΕΖΑΚΙ" in ana and "ΕΠΙΠΛΟ_TV" in ana
 
 
+def _kathistiko(anoigmata: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    """Μόνο το καθιστικό, σε χώρο 500 × 350, χωρίς πάγκο και τραπεζαρία."""
+    kan = kn.diavase()
+    kt = kan["typoi"]["ΚΟΥΖΙΝΑ"]
+    kt["stasi"] = []
+    kt["epipla"] = [e for e in kt["epipla"] if not e["n"].startswith("ΤΡΑΠΕΖΙ")]
+    d = {"rooms": [_r("Κ", "ΚΟΥΖΙΝΑ", 0, 0, 500, 350)], "anoigmata": anoigmata}
+    return {e["n"]: e for e in topothetise(d, kan).epipla}
+
+
+def _toixos(e: dict[str, Any]) -> str:
+    """Σε ποια πλευρά του χώρου 500 × 350 ακουμπά η πλάτη του επίπλου (η μεγάλη πλευρά του)."""
+    x0, y0, x1, y1 = Polygon(e["p"]).bounds
+    if x1 - x0 > y1 - y0:
+        return "κάτω" if y0 == 0 else "πάνω" if y1 == 350 else ""
+    return "αριστερά" if x0 == 0 else "δεξιά" if x1 == 500 else ""
+
+
+APENANTI = {"κάτω": "πάνω", "πάνω": "κάτω", "αριστερά": "δεξιά", "δεξιά": "αριστερά"}
+
+
+def test_kanapes_allazei_toixo_otan_apenanti_exei_parathyro() -> None:
+    """ADR-0020: χωρίς παράθυρα ο καναπές παίρνει τον πρώτο τοίχο· με παράθυρο απέναντί του, άλλον."""
+    prin = _kathistiko([])
+    prwtos = _toixos(prin["ΚΑΝΑΠΕΣ_3"])
+    assert prwtos in ("πάνω", "κάτω") and _toixos(prin["ΕΠΙΠΛΟ_TV"]) == APENANTI[prwtos]
+    y = 0 if prwtos == "πάνω" else 350
+    meta = _kathistiko([{"typos": "ΠΑΡΑΘΥΡΟ", "line": [20, y, 480, y]}])
+    assert {"ΚΑΝΑΠΕΣ_3", "ΤΡΑΠΕΖΑΚΙ", "ΕΠΙΠΛΟ_TV"} <= set(meta)
+    assert _toixos(meta["ΚΑΝΑΠΕΣ_3"]) != prwtos
+    assert _toixos(meta["ΕΠΙΠΛΟ_TV"]) == APENANTI[_toixos(meta["ΚΑΝΑΠΕΣ_3"])] != APENANTI[prwtos]
+
+
+def test_xwris_toixo_gia_tv_menei_kanapes_kai_prosoxh() -> None:
+    """Παράθυρα σε όλες τις πλευρές: ο καναπές μπαίνει, η TV γράφεται ΠΡΟΣΟΧΗ μία φορά, οι κωδικοί δεν έχουν κενά."""
+    par = [[0, 10, 0, 340], [500, 10, 500, 340], [10, 350, 490, 350], [10, 0, 490, 0]]
+    d = {
+        "rooms": [_r("Κ", "ΚΟΥΖΙΝΑ", 0, 0, 500, 350)],
+        "anoigmata": [{"typos": "ΠΑΡΑΘΥΡΟ", "line": li} for li in par],
+    }
+    ap = topothetise(d)
+    onomata = [e["n"] for e in ap.epipla]
+    assert any(n.startswith("ΚΑΝΑΠΕΣ") for n in onomata) and "ΕΠΙΠΛΟ_TV" not in onomata
+    assert sum("ΕΠΙΠΛΟ_TV δεν χωρά" in r[1] for r in ap.res) == 1
+    kwd = [e["kwd"] for e in ap.epipla]
+    assert len(kwd) == len(set(kwd))
+
+
 def test_stenh_kouzina_zwnh_90_kai_enallaktika() -> None:
     """Βάθος 60 + 120 δεν χωρά, 60 + 90 χωρά → ΠΡΟΣΟΧΗ για τη ζώνη· στενό καθιστικό → εναλλακτικά."""
     ap = topothetise({"rooms": [_r("Κ", "ΚΟΥΖΙΝΑ", 0, 0, 300, 160)], "anoigmata": []})

@@ -26,7 +26,8 @@ IfcShadingDevice ή έχει το σύνολο `PAGONIS_Arthrosi`:
   ζεύγη [βάθος, ύψος] σε μέτρα, `DepthDirection` από το τοπικό σύστημα του ρολού σε κόσμο του 3D (Y πάνω). Γράφεται
   στο ρολό και σε κάθε IfcShadingDevice κάτω από αυτό (κόμβος κουρτίνας, φυλλαράκια), ως το κούφωμα. Τα
   FirstSlat* / BottomBar* περνούν και τα τέσσερα ή κανένα· ελλιπές σύνολο ⇒ `provlimata`.
-Αλλάζει μόνο το JSON chunk· τα υπόλοιπα chunks μένουν ίδια. Η είσοδος δεν αλλάζει ποτέ.
+Αλλάζει μόνο το JSON chunk. Εξαίρεση: όροφος με παραμετρικά ρολά, όπου κάθε κουρτίνα μένει με ένα φυλλαράκι
+(`fyllarakia.py`, ADR-0037). Η είσοδος δεν αλλάζει ποτέ.
 Βάση: ISO 16739-1:2024 (IFC 4.3) · pagonis-elegxoi `docs/adr/0014-arthroseis-kiniton.md`.
 """
 
@@ -48,11 +49,12 @@ import numpy as np
 
 from ..glb_klasi import emploutismos as _k
 from ..glb_klasi.proelefsi import ypologise as _ypologise
+from . import fyllarakia as _f
 
 ANAFORA = "glb_arthroseis.json"
 PSET = "PAGONIS_Arthrosi"
 STOPS = "Stops"  # στάσεις ανελκυστήρα (ΚΙΝ-06, #435)
-PEDIA = ["operationType", "plaisio", "arth", "fora", "rolo"]
+PEDIA = ["operationType", "plaisio", "arth", "fora", "rolo"]  # από το IFC· το `fyllarakia` το προσθέτει η ένωση
 # Παραμετρικό ρολό (ΡΟΛΟ-ΠΑΡ-04, #505): Pset του IfcShadingDeviceType, όπως το γράφει η `rola-parametriko`.
 PSET_ROLO = "PAGONIS_Rolo"
 ROLO_MIKI = ("SlatHeight", "SlatThickness", "SlatPitch", "GuideWidth")
@@ -408,9 +410,10 @@ def efarmose(
     fyllo: str = FYLLO,
     klironomia: tuple[str, ...] = KLIRONOMIA,
     rolos_komvou: tuple[str, ...] = ROLOS_KOMVOU,
+    ola_ta_fyllarakia: bool = False,
 ) -> Apotelesma:
     """Γράφει στα `montelo_3d_*.glb` του `eisodos` τα operationType / plaisio / arth / fora / rolo και τα αποθηκεύει στο
-    `exodos`."""
+    `exodos`. Κάθε παραμετρική κουρτίνα μένει με ένα φυλλαράκι (`fyllarakia.py`), εκτός με `ola_ta_fyllarakia`."""
     eisodos, exodos = Path(eisodos).resolve(), Path(exodos).resolve()
     if not eisodos.is_dir():
         raise ValueError(f"δεν υπάρχει ο φάκελος GLB: {eisodos}")
@@ -428,6 +431,9 @@ def efarmose(
     model = ifcopenshell.open(str(ifc))
     gids: set[str] = set()
     apo = arthroseis_ifc(model, provlimata, fyllo, klironomia, rolos_komvou)
+    kourtines = {} if ola_ta_fyllarakia else _f.kourtines(model)
+    enoseis: list[_f.Apotelesma] = []
+    metra: dict[str, dict[str, int]] = {}
     exodos.mkdir(parents=True, exist_ok=True)
     grammena: list[Path] = []
     nea: dict[str, tuple[int, str]] = {}
@@ -443,6 +449,10 @@ def efarmose(
             for kleidi, timi in (apo.get(gid, {}) if isinstance(gid, str) else {}).items():
                 ft[kleidi] = timi
                 n[kleidi] += 1
+        js, chunks, enosi = _f.symptyxe(js, chunks, kourtines)
+        enoseis.append(enosi)
+        if enosi.omades:
+            metra[p.name] = _f.metra(js)
         neo = _k.grapse_glb(js, chunks)
         sha = _k._sha(neo)
         (exodos / p.name).write_bytes(neo)
@@ -459,7 +469,8 @@ def efarmose(
         proelefsi,
         list(idx.get("goneis") or []),
         list(idx.get("koufomata") or []),
-        pedia=PEDIA,
+        pedia=[*PEDIA, _f.PLITHOS],
+        metra=metra,
     )
     skip = {p.name for p in glb} | {f"montelo_3d_{_k._GLB.match(p.name)['fk']}.js" for p in glb}  # type: ignore[index]
     skip |= {_k.INDEX_JSON, _k.INDEX_JS, ANAFORA}
@@ -476,6 +487,7 @@ def efarmose(
         "glb": ana,
         "stoixeia_ifc": len(apo),
         "provlimata": provlimata,
+        "rola": _f.sygkentrotika(enoseis),
     }
     pa = exodos / ANAFORA
     pa.write_text(json.dumps(anafora, ensure_ascii=False, indent=1) + "\n", encoding="utf-8", newline="\n")

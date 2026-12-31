@@ -290,9 +290,11 @@ def test_kouzina_mono_me_neroxyti_sto_ifc_pairnei_ton_ypoloipo_pagko() -> None:
     onomata = [str(e["n"]) for e in ap.epipla]
     for n in ("ΚΟΥΖ_ΕΣΤΙΕΣ", "ΚΟΥΖ_ΠΑΓΚΟΣ", "ΚΟΥΖ_ΠΛΥΝΤΗΡΙΟ", "ΨΥΓΕΙΟ", "ΠΑΝΩ_ΝΤΟΥΛΑΠΙΑ"):
         assert [o for o in onomata if o.startswith(n)], n
-    assert not [o for o in onomata if "ΝΕΡΟΧΥΤΗΣ" in o]
+    # το ντουλάπι του νεροχύτη μπαίνει εκεί που είναι ο νεροχύτης, και η ζώνη είναι του πάγκου (ADR-0016)
+    (ntoulapi,) = [e for e in ap.epipla if "ΝΕΡΟΧΥΤΗΣ" in str(e["n"])]
+    assert Polygon(ntoulapi["p"]).buffer(0.1).contains(Polygon(neroxytis["p"]))
     assert not [r for r in ap.res if "νεροχύτ" in r[1].lower() or "κουζίνα του μοντέλου" in r[1]]
-    assert len(zw) == 1  # ο σκέτος νεροχύτης κρατά ελεύθερο τον χώρο μπροστά του
+    assert zw == [] and [z for z in ap.zwnes if z["n"].startswith("ΖΩΝΗ_ΠΑΓΚΟΥ")]
     d = _kena() | {"rooms": rooms, "epipla": [neroxytis, *ap.epipla], "zwnes": [*zw, *ap.zwnes]}
     assert _sygk(d, "2") == _sygk(d, "3") == []
 

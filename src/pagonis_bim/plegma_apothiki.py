@@ -38,6 +38,7 @@ from numpy.typing import NDArray
 from . import plegma
 
 MORFI = 1  # αλλάζει μόνο αν αλλάξει η μορφή αποθήκευσης ή ο τρόπος που βγαίνει το κλειδί
+PINAKAS_APOTELESMATON = "apotelesmata_elegxon"  # του `apotelesmata`: κι αυτή μπορεί να ζει στο ίδιο αρχείο
 PINAKAS = "plegmata_ifc"  # άλλο όνομα από του glb-orofon: οι δύο αποθήκες μπορούν να ζουν στο ίδιο αρχείο
 # θέση που εξαρτάται και από αντίστροφες σχέσεις (κάναβος) ή από χάραξη: χωρίς κλειδί
 XORIS_KLEIDI = ("IfcGridPlacement", "IfcLinearPlacement")
@@ -205,6 +206,7 @@ def _athroisma(kleidi: str, v: bytes, t: bytes) -> str:
 _GNOSTOI_PINAKES = {
     PINAKAS: ("kleidi", "korifes", "trigona", "athroisma"),
     "plegmata": ("kleidi", "typos", "trigona", "metrites"),
+    PINAKAS_APOTELESMATON: ("kleidi", "elegxos", "ekdosi", "timi", "athroisma"),
 }
 
 
@@ -225,7 +227,7 @@ def _einai_apothiki(arxeio: Path, tropos: str) -> bool | None:
     return bool(stiles) and all(_GNOSTOI_PINAKES[p] == v for p, v in stiles.items())
 
 
-def _elegxos_arxeiou(arxeio: Path) -> None:
+def elegxos_arxeiou(arxeio: Path) -> None:
     """Σφάλμα αν το αρχείο υπάρχει και δεν είναι αποθήκη. Ξένη βάση δεν αλλάζει και δεν μένει τίποτα δίπλα της.
 
     Σε λειτουργία WAL και η απλή ανάγνωση αφήνει -wal / -shm· με `immutable` η SQLite δεν τα αγγίζει, αλλά ούτε διαβάζει
@@ -241,7 +243,7 @@ def _elegxos_arxeiou(arxeio: Path) -> None:
             shutil.copyfile(wal, antigrafo.with_name("a.sqlite-wal"))
             dika_mas = _einai_apothiki(antigrafo, "mode=rw")
     if dika_mas is False:
-        raise ValueError(f"το αρχείο δεν είναι αποθήκη πλεγμάτων, δεν αλλάζει: {arxeio.name}")
+        raise ValueError(f"το αρχείο δεν είναι αποθήκη πλεγμάτων ή αποτελεσμάτων, δεν αλλάζει: {arxeio.name}")
 
 
 class _Apothiki:
@@ -251,7 +253,7 @@ class _Apothiki:
         self.m = m
         self.db: sqlite3.Connection | None = None
         try:
-            _elegxos_arxeiou(arxeio)
+            elegxos_arxeiou(arxeio)
             arxeio.parent.mkdir(parents=True, exist_ok=True)
             self.db = sqlite3.connect(arxeio, timeout=60, isolation_level=None)  # ό,τι γράφτηκε μένει σε διακοπή
             self.db.execute("PRAGMA journal_mode = WAL")

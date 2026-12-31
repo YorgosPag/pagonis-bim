@@ -1,0 +1,682 @@
+"""Αυστηρή πύλη επικαλύψεων (ADR-0029): μόνο συνθετικά δεδομένα."""
+
+from __future__ import annotations
+
+import json
+import math
+from pathlib import Path
+from typing import Any
+
+import ifcopenshell
+import ifcopenshell.api.aggregate
+import numpy as np
+import pytest
+
+from pagonis_bim.cli import main
+from pagonis_bim.epikalypseis import pyli as pyli_mod
+from pagonis_bim.epikalypseis.elegxos import ypopsifia
+from pagonis_bim.epikalypseis.metrisi import metrise
+from pagonis_bim.epikalypseis.pyli import (
+    ARXEIO_PYLIS,
+    ARXEIO_PYLIS_BCF,
+    ARXEIO_PYLIS_MD,
+    _md,
+    diavase_kanones,
+    grapse_pyli,
+    pyli,
+)
+from pagonis_bim.epikalypseis.somata import anoixto_mikos, tomi
+from test_symfiliosi import Mont, _plegma
+
+Kouti = tuple[float, float, float, float, float, float]
+
+
+def _tr(koutia: list[Kouti], moires: float = 0.0) -> Any:
+    v, t = _plegma(koutia)
+    g = math.radians(moires)
+    m = np.array([[math.cos(g), -math.sin(g), 0], [math.sin(g), math.cos(g), 0], [0, 0, 1]])
+    return (np.asarray(v, dtype=float) @ m.T)[np.asarray(t, dtype=np.int64)]
+
+
+def _metra(a: Any, b: Any) -> Any:
+    k = np.concatenate(
+        [np.maximum(a.min(axis=(0, 1)), b.min(axis=(0, 1))), np.minimum(a.max(axis=(0, 1)), b.max(axis=(0, 1)))]
+    )
+    return metrise(a, b, k)
+
+
+# ---------------------------------------------------------------- μέτρηση
+
+
+@pytest.mark.parametrize("moires", [0.0, 17.3, 90.0])
+def test_lepti_epikalypsi_vgainei_akrivis(moires: float) -> None:
+    # 2 χιλιοστά μέσα σε τοίχο 4 μ.: ο κάναβος των 5 εκ. μόνος του δεν τη βλέπει
+    a = _tr([(0, 0, 0, 4, 0.2, 3)], moires)
+    b = _tr([(1, 0.198, 0, 2, 0.5, 3)], moires)
+    k = _metra(a, b)
+    assert k.ogkos == pytest.approx(1 * 0.002 * 3, rel=1e-3)
+    assert k.vathos == pytest.approx(0.002, abs=2e-5)
+    assert k.akyro == 0
+    g = math.radians(moires)
+    x, y = 1.5, 0.199
+    perimeno = (x * math.cos(g) - y * math.sin(g), x * math.sin(g) + y * math.cos(g), 1.5)
+    assert k.kentro == pytest.approx(perimeno, abs=1e-3)
+
+
+def test_agisi_den_einai_epikalypsi() -> None:
+    assert _metra(_tr([(0, 0, 0, 1, 1, 1)]), _tr([(0.5, 0.5, 1, 2, 2, 2)])).ogkos == 0
+
+
+@pytest.mark.parametrize("moires", [0.0, 17.3])
+def test_agisi_me_thoryvo_den_einai_epikalypsi(moires: float) -> None:
+    """Στερεά που ταιριάζουν ακριβώς, με θόρυβο στρογγύλευσης ως 1e-7 σε κάθε κορυφή: κανένας κοινός όγκος.
+
+    Σωλήνας με 24 πλευρές μέσα στην τρύπα μιας πλάκας: το κοινό κουτί είναι όλος ο σωλήνας, και κάθε ακμή του πέφτει
+    πάνω σε όψη του άλλου. Το ίδιο με κουτί σε τετράγωνη τρύπα, και με δύο κουτιά που αγγίζουν σε όψη."""
+    zari = np.random.default_rng(7)
+
+    def thoryvos(t: Any) -> Any:
+        """Ίδια μετατόπιση σε κάθε τρίγωνο της ίδιας κορυφής, αλλιώς το σώμα ανοίγει."""
+        k, pou = np.unique(t.reshape(-1, 3).round(9), axis=0, return_inverse=True)
+        return (k + zari.uniform(-1e-7, 1e-7, k.shape))[pou.reshape(-1)].reshape(-1, 3, 3)
+
+    def prisma(eksw: Any, mesa: Any, z0: float, z1: float) -> Any:
+        """Δαχτυλίδι ανάμεσα σε δύο περιγράμματα με ίδιο πλήθος κορυφών, ή γεμάτο πρίσμα όταν `mesa` είναι σημείο."""
+        r = []
+        for i in range(len(eksw)):
+            a, b, c, d = eksw[i - 1], eksw[i], mesa[i - 1], mesa[i]
+            for p, q, s in ((a, b, d), (a, d, c)):
+                if len({tuple(x) for x in (p, q, s)}) == 3:
+                    r += [[(*p, z1), (*q, z1), (*s, z1)], [(*q, z0), (*p, z0), (*s, z0)]]
+            for (p, q), fora in (((a, b), 1), ((c, d), -1)):
+                if tuple(p) != tuple(q):
+                    t = [[(*p, z0), (*q, z0), (*q, z1)], [(*p, z0), (*q, z1), (*p, z1)]]
+                    r += t if fora == 1 else [x[::-1] for x in t]
+        return np.array(r)
+
+    g = math.radians(moires)
+    strofi = np.array([[math.cos(g), -math.sin(g), 0], [math.sin(g), math.cos(g), 0], [0, 0, 1]])
+    for plevres in (4, 24):
+        f = 2 * np.pi * (np.arange(plevres) + 0.5) / plevres
+        kyklos = np.stack([np.cos(f), np.sin(f)], axis=1)
+        plaka = prisma(kyklos * 0.6, kyklos * 0.05, 0, 0.07) @ strofi.T + [12.3, -45.6, 3.0]
+        solinas = prisma(kyklos * 0.05, kyklos * 0, -1, 1) @ strofi.T + [12.3, -45.6, 3.0]
+        for _ in range(5):
+            k = _metra(thoryvos(plaka), thoryvos(solinas))
+            assert (k.akyro, k.vathos < 1e-6, k.ogkos < 1e-9) == (0, True, True)
+        # και το αντίστροφο: σωλήνας 2 χιλ. πιο χοντρός από την τρύπα φαίνεται
+        xontros = prisma(kyklos * 0.052, kyklos * 0, -1, 1) @ strofi.T + [12.3, -45.6, 3.0]
+        assert _metra(thoryvos(plaka), thoryvos(xontros)).ogkos == pytest.approx(
+            plevres / 2 * math.sin(2 * math.pi / plevres) * (0.052**2 - 0.05**2) * 0.07, rel=0.25
+        )
+    a, b = _tr([(0, 0, 0, 1, 1, 1)], moires), _tr([(1, 0.2, 0.2, 2, 0.8, 0.8)], moires)
+    assert _metra(thoryvos(a), thoryvos(b)).ogkos < 1e-6
+
+
+def test_loxo_sxima() -> None:
+    # κουτί στραμμένο 30° μέσα σε μεγαλύτερο: κοινός όγκος ο δικός του
+    b = _tr([(0, 0, 0.2, 0.5, 0.3, 0.8)], 30) + np.array([1.0, 1.0, 0.0])
+    k = _metra(_tr([(0, 0, 0, 3, 3, 1)]), b)
+    assert k.ogkos == pytest.approx(0.5 * 0.3 * 0.6, rel=0.02)
+
+
+def test_vathos_se_lepti_gonia() -> None:
+    # σώμα που τυλίγει γωνία και μπαίνει 3 χιλ. και στις δύο όψεις: βάθος 3 χιλ., όχι όσο το σκέλος
+    gonia = _tr([(0.997, -1, 0, 1.5, 1.5, 1), (-1, 0.997, 0, 0.997, 1.5, 1)])
+    k = _metra(_tr([(0, 0, 0, 1, 1, 1)]), gonia)
+    assert k.vathos == pytest.approx(0.003, abs=2e-5)
+    assert k.ogkos == pytest.approx(0.003 + 0.997 * 0.003, rel=1e-3)
+
+
+def test_polles_korifes_den_xanoun_tin_epikalypsi() -> None:
+    # 300 κομμάτια των 3 εκ. με κενά 7 χιλ.: περισσότερες κορυφές από τα κελιά, ένα μόνο μπαίνει 2 χιλ. στον τοίχο
+    komm: list[Kouti] = [(i * 0.037, 0.198 if i == 217 else 0.2, 0, i * 0.037 + 0.03, 0.3, 1) for i in range(300)]
+    k = _metra(_tr([(0, 0, 0, 12, 0.2, 1)]), _tr(komm))
+    assert k.ogkos == pytest.approx(0.03 * 0.002, rel=1e-3)
+    assert k.vathos == pytest.approx(0.002, abs=2e-5)
+    assert k.kentro[0] == pytest.approx(217 * 0.037 + 0.015, abs=1e-3)
+
+
+def test_epikalyptomena_somata_kai_anoixto_stereo() -> None:
+    # δύο σώματα του ίδιου στοιχείου πατούν το ένα στο άλλο: ο κοινός όγκος δεν μετρά δύο φορές
+    a = _tr([(0, 0, 0, 2, 1, 1), (1, 0, 0, 3, 1, 1)])
+    b = _tr([(0.5, 0.2, 0.2, 2.5, 0.4, 0.4)])
+    assert _metra(a, b).ogkos == pytest.approx(2 * 0.2 * 0.2, rel=1e-3)
+    n = np.cross(a[:, 1] - a[:, 0], a[:, 2] - a[:, 0])
+    xoris_kapaki = a[~((n[:, 2] > 0) & (a[:, :, 2].min(axis=1) > 0.9))]
+    assert _metra(xoris_kapaki, b).akyro > 0.5
+
+
+# ---------------------------------------------------------------- μοντέλο
+
+
+def _montelo(p: Path, metatopisi: float = 0.0, epipleon: bool = False, dilosi: str | None = None) -> Path:
+    m = Mont([("01", 0.0)])
+    # τοίχος μέσα σε πλάκα 20 εκ.: η παλιά «νόμιμη σύνδεση» δεν ισχύει στην πύλη
+    m.stoixeio("IfcWall", "TOIXOS_1", "01", [(0, 0, 0, 4, 0.2, 3)])
+    m.stoixeio("IfcSlab", "PLAKA_1", "01", [(0, 0, 2.8, 4, 4, 3.0)])
+    # σωλήνας 6 χιλ. μέσα σε στήριγμα
+    sol = m.stoixeio("IfcPipeSegment", "SOLINAS_1", "01", [(10 + metatopisi, 0, 0, 10.1 + metatopisi, 0.1, 2)])
+    st = m.stoixeio("IfcPipeFitting", "STIRIGMA_1", "01", [(9.9, 0, 1, 10.006, 0.1, 1.05)])
+    # γονέας και μέρος του
+    gon = m.stoixeio("IfcRailing", "KAGKELO", "01", [(20, 0, 0, 22, 0.1, 1)])
+    mer = m.stoixeio("IfcMember", "KAGKELO_meros", "01", [(20, 0, 0, 21, 0.1, 1)])
+    ifcopenshell.api.aggregate.assign_object(m.f, products=[mer], relating_object=gon)
+    if epipleon:
+        m.stoixeio("IfcFurniture", "NTOULAPI", "01", [(1, 0.1, 0, 2, 0.7, 2)])
+    if dilosi is not None:
+        m.f.create_entity(
+            "IfcRelInterferesElements",
+            GlobalId=ifcopenshell.guid.new(),
+            RelatingElement=sol,
+            RelatedElement=st,
+            InterferenceType=dilosi or None,
+            ImpliedOrder=False,
+        )
+    return m.grapse(p)
+
+
+def _kanones(p: Path, vathos: float = 0.01, **alla: Any) -> Path:
+    k = {
+        "kodikos": "EX-1",
+        "a": {"klasi": "IfcPipeFitting"},
+        "b": {"onoma": "^SOLINAS"},
+        "megisto_vathos_m": vathos,
+        "logos": "το στήριγμα αγκαλιάζει τον σωλήνα",
+        "pigi": "φανταστικό φύλλο προϊόντος",
+    }
+    p.write_text(json.dumps({"eksaireseis": [k | alla]}), encoding="utf-8")
+    return p
+
+
+def _onomata(d: dict[str, Any], kathestos: str = "lathos") -> dict[frozenset[str], str]:
+    return {
+        frozenset(x["onoma"] for x in (e["a"], e["b"]) if x): e["eidos"]
+        for e in d["evrimata"]
+        if e["kathestos"] == kathestos
+    }
+
+
+SOL = frozenset({"SOLINAS_1", "STIRIGMA_1"})
+TP = frozenset({"TOIXOS_1", "PLAKA_1"})
+KAG = frozenset({"KAGKELO", "KAGKELO_meros"})
+
+
+def test_episimi_o_ti_den_dilothike_einai_lathos(tmp_path: Path) -> None:
+    r = pyli(_montelo(tmp_path / "a.ifc"), "episimi", nimata=1)
+    assert not r.perna
+    assert _onomata(r.dedomena) == {SOL: "epikalypsi", TP: "epikalypsi"}
+    assert _onomata(r.dedomena, "themiti") == {KAG: "ifc"}
+    e = next(x for x in r.dedomena["evrimata"] if x["zevgos"] == "IfcSlab – IfcWall")
+    assert (e["vathos_m"], e["ogkos_m3"]) == (0.2, pytest.approx(4 * 0.2 * 0.2))
+
+
+def test_dilosi_ifc_kai_clash(tmp_path: Path) -> None:
+    r = pyli(_montelo(tmp_path / "a.ifc", dilosi=""), "episimi", nimata=1)
+    assert _onomata(r.dedomena, "themiti") == {KAG: "ifc", SOL: "ifc"}
+    # το «Clash» του προτύπου είναι εύρημα ελέγχου, όχι άδεια
+    r = pyli(_montelo(tmp_path / "b.ifc", dilosi="Clash"), "episimi", nimata=1)
+    assert SOL in _onomata(r.dedomena)
+
+
+def test_dilomeni_alla_vathia_vgainei_xorista(tmp_path: Path) -> None:
+    ifc = _montelo(tmp_path / "a.ifc", dilosi="", metatopisi=-0.06)  # ο σωλήνας μπαίνει 66 χιλ., το στήριγμα έχει 50
+    r = pyli(ifc, "episimi", nimata=1)
+    assert _onomata(r.dedomena, "themiti") == {KAG: "ifc", SOL: "ifc"}  # 50 χιλ. ακριβώς: στο όριο
+    k = tmp_path / "o.json"
+    k.write_text(json.dumps({"oria": {"dilomeni_vathos_m": 0.03}}), encoding="utf-8")
+    r = pyli(ifc, "episimi", kanones=k, nimata=1)
+    assert _onomata(r.dedomena, "dilomeni_vathia") == {SOL: "ifc"}
+    # ο γονέας με το μέρος του μένει θεμιτός όσο βαθιά κι αν είναι, και η λίστα δεν προσθέτει λάθος
+    assert _onomata(r.dedomena, "themiti") == {KAG: "ifc"}
+    assert (r.dedomena["synolo"]["dilomenes_vathies"], r.dedomena["synolo"]["stamatoun"]) == (1, 1)
+    grapse_pyli(r, tmp_path / "ex")
+    assert "IfcRelInterferesElements" in (tmp_path / "ex" / ARXEIO_PYLIS_MD).read_text(encoding="utf-8")
+    # κανόνας του έργου για αυτό το βάθος τη δέχεται
+    kan = json.loads(_kanones(k, 0.06).read_text(encoding="utf-8")) | {"oria": {"dilomeni_vathos_m": 0.03}}
+    k.write_text(json.dumps(kan), encoding="utf-8")
+    assert _onomata(pyli(ifc, "episimi", kanones=k, nimata=1).dedomena, "themiti")[SOL] == "kanonas"
+
+
+def test_kanonas_isxyei_os_to_vathos_tou(tmp_path: Path) -> None:
+    ifc = _montelo(tmp_path / "a.ifc")
+    r = pyli(ifc, "episimi", kanones=_kanones(tmp_path / "k.json"), nimata=1)
+    assert _onomata(r.dedomena, "themiti")[SOL] == "kanonas"
+    assert r.dedomena["eksaireseis"][0]["evrimata"] == 1
+    r = pyli(ifc, "episimi", kanones=_kanones(tmp_path / "k.json", 0.004), nimata=1)
+    assert _onomata(r.dedomena)[SOL] == "vathytera"
+
+
+def test_diplo_den_eksaireitai_me_kanona(tmp_path: Path) -> None:
+    m = Mont([("01", 0.0)])
+    m.stoixeio("IfcPipeFitting", "A", "01", [(0, 0, 0, 1, 1, 0.005)])
+    m.stoixeio("IfcPipeSegment", "SOLINAS", "01", [(0, 0, 0, 1, 1, 0.005)])
+    r = pyli(m.grapse(tmp_path / "a.ifc"), "episimi", kanones=_kanones(tmp_path / "k.json"), nimata=1)
+    assert list(_onomata(r.dedomena).values()) == ["diplo"]
+
+
+@pytest.mark.parametrize(
+    "alla",
+    [
+        {"logos": " "},
+        {"pigi": ""},
+        {"megisto_vathos_m": 0},
+        {"megisto_vathos_m": None},
+        {"a": {}},
+        {"a": {"onoma": ""}},
+        {"a": "ola", "b": "ola"},
+        {"a": {"agnosto": "x"}},
+        {"a": {"onoma": "("}},
+        {"sxolio": "x"},
+    ],
+)
+def test_xalaros_kanonas_einai_sfalma(tmp_path: Path, alla: dict[str, Any]) -> None:
+    with pytest.raises(ValueError, match="EX-1"):
+        diavase_kanones(_kanones(tmp_path / "k.json", **alla))
+
+
+def test_nea_eksairesi_thelei_egkrisi(tmp_path: Path) -> None:
+    m = Mont([("01", 0.0)])
+    m.stoixeio("IfcWall", "T", "01", [(0, 0, 0, 1, 1, 1)])
+    ifc = m.grapse(tmp_path / "a.ifc")
+    prin, neo = _kanones(tmp_path / "p.json", 0.01), _kanones(tmp_path / "n.json", 0.02)
+    assert pyli(ifc, "episimi", kanones=prin, kanones_prin=prin, nimata=1).perna
+    r = pyli(ifc, "episimi", kanones=neo, kanones_prin=prin, nimata=1)
+    assert (r.perna, r.dedomena["nees_eksaireseis"]) == (False, ["EX-1"])
+    neo.write_text(json.dumps({"oria": {"ogkos_m3": 0.001}}), encoding="utf-8")
+    assert pyli(ifc, "episimi", kanones=neo, kanones_prin=prin, nimata=1).dedomena["nees_eksaireseis"] == [
+        "oria.ogkos_m3"
+    ]
+
+
+# ---------------------------------------------------------------- πρόχειρη βαθμίδα
+
+
+def test_procheiri_mono_nea_lathi(tmp_path: Path) -> None:
+    vasi = _montelo(tmp_path / "v.ifc")
+    apo = tmp_path / "plegmata.sqlite"
+
+    def trexe(ifc: Path) -> Any:
+        return pyli(ifc, "procheiri", vasi=vasi, apothiki=apo, nimata=1)
+
+    r = trexe(_montelo(tmp_path / "idio.ifc"))
+    assert r.perna
+    assert (r.dedomena["synolo"]["elegxomena"], r.dedomena["synolo"]["metrithikan"]) == (0, 0)
+
+    r = trexe(_montelo(tmp_path / "neo.ifc", epipleon=True))
+    assert not r.perna
+    assert _onomata(r.dedomena) == {frozenset({"TOIXOS_1", "NTOULAPI"}): "epikalypsi"}
+
+    # ο σωλήνας μπήκε βαθύτερα στο στήριγμα: μετρά· βγήκε πιο έξω: δεν μετρά
+    r = trexe(_montelo(tmp_path / "m.ifc", metatopisi=-0.01))
+    assert [e["neo"] for e in r.dedomena["evrimata"]] == ["μεγάλωσε"]
+    r = trexe(_montelo(tmp_path / "l.ifc", metatopisi=0.003))
+    assert r.perna
+    assert (r.dedomena["synolo"]["lathi"], r.dedomena["synolo"]["stamatoun"]) == (1, 0)
+
+
+def test_procheiri_dilosi_pou_xathike(tmp_path: Path) -> None:
+    r = pyli(_montelo(tmp_path / "n.ifc"), "procheiri", vasi=_montelo(tmp_path / "v.ifc", dilosi=""), nimata=1)
+    assert _onomata(r.dedomena) == {SOL: "epikalypsi"}
+    assert not r.perna
+
+
+def test_anelegkto_kai_xoris_plegma_stamatoun(tmp_path: Path) -> None:
+    m = Mont([("01", 0.0)])
+    a = m.stoixeio("IfcWall", "ANOIXTO", "01", [(0, 0, 0, 1, 1, 1)])
+    fs = a.Representation.Representations[0].Items[0]
+    k = np.array(fs.Coordinates.CoordList)
+    fs.CoordIndex = [t for t in fs.CoordIndex if k[np.array(t) - 1][:, 2].min() < 0.5]
+    fs.Closed = False
+    m.stoixeio("IfcFurniture", "B", "01", [(0.2, 0.2, 0.2, 0.5, 0.5, 0.5)])
+    kenos = m.stoixeio("IfcFurniture", "KENO", "01", [(5, 5, 5, 6, 6, 6)])
+    kenos.Representation.Representations[0].Items[0].CoordIndex = [(1, 1, 1)]
+    r = pyli(m.grapse(tmp_path / "a.ifc"), "episimi", nimata=1)
+    assert _onomata(r.dedomena) == {
+        frozenset({"ANOIXTO", "B"}): "anelegkto",
+        frozenset({"ANOIXTO"}): "anoixto",
+        frozenset({"KENO"}): "xoris_plegma",
+    }
+
+
+def _ktirio(p: Path, *epipleon: tuple[str, str, Kouti], anoigma: Kouti | None = None, plithos: int = 120) -> Path:
+    """Συνθετικό κτίριο 12 × 10 × 3 m με μικρούς κύβους που δεν ακουμπούν, και όσα του προσθέσεις."""
+    m = Mont([("01", 0.0)])
+    for i in range(plithos):
+        x, y = i % 12, i // 12
+        z = 0 if (x + y) % 2 else 2.5
+        st = m.stoixeio("IfcFurniture", f"K{i}", "01", [(x, y, z, x + 0.5, y + 0.5, z + 0.5)])
+    for klasi, onoma, k in epipleon:
+        m.stoixeio(klasi, onoma, "01", [k])
+    if anoigma is not None:
+        a = m.stoixeio("IfcOpeningElement", "ANOIGMA", "01", [anoigma])
+        m.f.create_entity(
+            "IfcRelVoidsElement",
+            GlobalId=ifcopenshell.guid.new(),
+            RelatingBuildingElement=st,
+            RelatedOpeningElement=a,
+        )
+    return m.grapse(p)
+
+
+DOKARI: Kouti = (3, 2.6, 1.5, 4.2, 2.7, 1.7)
+XILIA: Kouti = tuple(1000 * x for x in DOKARI)  # type: ignore[assignment]
+
+
+@pytest.mark.parametrize(
+    ("dokari", "eidos"),
+    [
+        (DOKARI, None),
+        (XILIA, "ektos_ktiriou"),
+        ((-8, 2.6, 1.5, 22, 2.7, 1.7), "pio_megalo_apo_ktirio"),
+        ((2.6, 2.6, 61, 2.8, 2.8, 61.2), None),
+        ((2.6, 2.6, 63, 2.8, 2.8, 63.2), "ektos_ktiriou"),
+    ],
+)
+def test_stoixeio_ekso_apo_to_ktirio(tmp_path: Path, dokari: Kouti, eidos: str | None) -> None:
+    """Δοκάρι επί 1000 φεύγει χιλιόμετρα μακριά και δεν ακουμπά τίποτα: οι επικαλύψεις μόνες τους θα περνούσαν."""
+    ifc = _ktirio(tmp_path / "a.ifc", ("IfcBeam", "DOKARI", dokari))
+    r = pyli(ifc, "episimi", nimata=1)
+    assert _onomata(r.dedomena) == ({} if eidos is None else {frozenset({"DOKARI"}): eidos})
+    assert r.perna is (eidos is None)
+    assert ("Έξω από το κτίριο ή μεγαλύτερα" in _md(r.dedomena)) is (eidos is not None)
+
+
+def test_ena_lathos_den_metakinei_to_ktirio(tmp_path: Path) -> None:
+    """Σε μικρό μοντέλο ένα στοιχείο χιλιόμετρα μακριά δεν βγάζει έξω τα σωστά."""
+    r = pyli(_ktirio(tmp_path / "a.ifc", ("IfcBeam", "DOKARI", XILIA), plithos=12), "episimi", nimata=1)
+    assert _onomata(r.dedomena) == {frozenset({"DOKARI"}): "ektos_ktiriou"}
+
+
+def test_to_perithorio_einai_parametros(tmp_path: Path) -> None:
+    ifc = _ktirio(tmp_path / "a.ifc", ("IfcBeam", "DOKARI", (2.6, 2.6, 63, 2.8, 2.8, 63.2)))
+    kan = tmp_path / "k.json"
+    kan.write_text(json.dumps({"oria": {"ktirio_perithorio_m": 80}}), encoding="utf-8")
+    assert pyli(ifc, "episimi", kan, nimata=1).perna
+
+
+def test_anoigma_ekso_apo_to_ktirio_kai_sto_proxeiro(tmp_path: Path) -> None:
+    """Το άνοιγμα έφυγε, το σώμα του τοίχου έμεινε ίδιο: το πρόχειρο το βλέπει. Ό,τι υπήρχε ήδη δεν το σταματά."""
+    kalo = _ktirio(tmp_path / "a.ifc", plithos=12)
+    kako = _ktirio(tmp_path / "b.ifc", plithos=12, anoigma=XILIA)
+    r = pyli(kako, "procheiri", vasi=kalo, nimata=1)
+    assert not r.perna
+    assert _onomata(r.dedomena) == {frozenset({"ANOIGMA"}): "ektos_ktiriou"}
+    r = pyli(kako, "procheiri", vasi=kako, nimata=1)
+    assert r.perna and r.dedomena["synolo"]["lathi"] == 1
+
+
+@pytest.mark.parametrize(("orio", "plithos"), [(None, 1), (0.0011, 1), (0.0013, 2), (0.0001, 0)])
+def test_poly_mikro_stoixeio_einai_proeidopoiisi(tmp_path: Path, orio: float | None, plithos: int) -> None:
+    """Δοκάρι χίλιες φορές μικρότερο μένει κοντά στο κτίριο: γράφεται με το όνομά του και δεν σταματά."""
+    mikro: Kouti = (0.7, 0.7, 0.7, 0.7009, 0.7001, 0.7001)
+    ligo_pano: Kouti = (0.7, 0.8, 0.7, 0.7012, 0.8001, 0.7001)
+    ifc = _ktirio(tmp_path / "a.ifc", ("IfcBeam", "MIKRO", mikro), ("IfcBeam", "ORIAKO", ligo_pano), plithos=12)
+    kan = tmp_path / "k.json"
+    kan.write_text(json.dumps({"oria": {} if orio is None else {"mikro_m": orio}}), encoding="utf-8")
+    r = pyli(ifc, "episimi", kan, nimata=1)
+    assert r.perna and [x["onoma"] for x in r.dedomena["poly_mikra"]] == ["MIKRO", "ORIAKO"][:plithos]
+    assert ("«MIKRO» `" in _md(r.dedomena)) is (plithos > 0)
+
+
+def test_mi_peperasmenes_syntetagmenes(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    alithina = pyli_mod.plegmata
+
+    def me_apeiro(f: Any, lista: list[Any], **kw: Any) -> Any:
+        pl = alithina(f, lista, **kw)
+        for e in lista:
+            if e.Name in ("K3", "ANOIGMA"):
+                pl[e.id()][0][0, 0] = np.inf
+        return pl
+
+    monkeypatch.setattr(pyli_mod, "plegmata", me_apeiro)
+    r = pyli(_ktirio(tmp_path / "a.ifc", plithos=12, anoigma=(11, 0, 0, 11.2, 0.2, 0.2)), "episimi", nimata=1)
+    assert _onomata(r.dedomena) == {frozenset({"K3"}): "xoris_plegma", frozenset({"ANOIGMA"}): "xoris_plegma"}
+    assert not r.perna
+
+
+def test_stoixeio_xoris_soma_grafetai(tmp_path: Path) -> None:
+    """Στοιχείο χωρίς σώμα και χωρίς μέρη δεν σταματά, αλλά γράφεται ότι δεν ελέγχθηκε. Το σύνολο με μέρη όχι."""
+    m = Mont([("01", 0.0)])
+    meros = m.stoixeio("IfcFurniture", "MEROS", "01", [(0, 0, 0, 1, 1, 1)])
+    kena = {n: m.stoixeio("IfcFurniture", n, "01", [(5, 5, 5, 6, 6, 6)]) for n in ("SYNOLO", "KENO")}
+    for e in kena.values():
+        e.Representation = None
+    ifcopenshell.api.aggregate.assign_object(m.f, products=[meros], relating_object=kena["SYNOLO"])
+    r = pyli(m.grapse(tmp_path / "a.ifc"), "episimi", nimata=1)
+    assert [x["onoma"] for x in r.dedomena["xoris_soma"]] == ["KENO"] and r.perna
+    assert "Δεν ελέγχθηκαν 1 στοιχεία που δεν έχουν ούτε σώμα ούτε μέρη** (IfcFurniture 1)" in _md(r.dedomena)
+
+
+GEMATI: list[Kouti] = [(0, 0, 0, 3, 3, 0.1)]
+ME_TRYPA: list[Kouti] = [(0, 0, 0, 1, 3, 0.1), (2, 0, 0, 3, 3, 0.1), (1, 0, 0, 2, 1, 0.1), (1, 2, 0, 2, 3, 0.1)]
+OPI: Kouti = (1, 1, -0.1, 2, 2, 0.2)
+
+
+def _plaka_me_opi(p: Path, plaka: list[Kouti], opi: Kouti) -> Path:
+    m = Mont([("01", 0.0)])
+    a = m.stoixeio("IfcSlab", "PLAKA", "01", plaka)
+    b = m.stoixeio("IfcOpeningElement", "OPI", "01", [opi])
+    m.stoixeio("IfcFurniture", "B", "01", [(0.2, 0.2, 0.05, 0.4, 0.4, 0.5)])
+    m.f.create_entity(
+        "IfcRelVoidsElement",
+        GlobalId=ifcopenshell.guid.new(),
+        RelatingBuildingElement=a,
+        RelatedOpeningElement=b,
+    )
+    return m.grapse(p)
+
+
+@pytest.mark.parametrize(
+    ("plaka", "opi", "logos"),
+    [
+        (GEMATI, OPI, None),
+        (ME_TRYPA, OPI, "το σώμα έχει ήδη τρύπα εκεί"),
+        (GEMATI, (1, 1, 0.5, 2, 2, 0.8), "έξω από το σώμα"),
+    ],
+)
+def test_anoigma_pou_den_kovei(tmp_path: Path, plaka: list[Kouti], opi: Kouti, logos: str | None) -> None:
+    """Προειδοποίηση με όνομα, GlobalId και πλήθος. Δεν είναι λάθος όσο ο όγκος βγαίνει σωστός."""
+    d = pyli(_plaka_me_opi(tmp_path / "a.ifc", plaka, opi), "episimi", nimata=1).dedomena
+    assert not any(e["eidos"] == "opi_dyo_fores" for e in d["evrimata"])
+    assert ("δεν κόβουν υλικό" in _md(d)) is (logos is not None)
+    if logos is None:
+        assert d["diples_opes"] == []
+        return
+    (x,) = d["diples_opes"]
+    assert (x["stoixeio"]["onoma"], x["plithos"]) == ("PLAKA", 1)
+    assert [(a["onoma"], len(a["global_id"]), a["logos"]) for a in x["anoigmata"]] == [("OPI", 22, logos)]
+    assert x["ogkos_me_m3"] == pytest.approx(x["ogkos_xoris_m3"])
+
+
+@pytest.mark.parametrize(("epipleon", "lathos"), [(0.0, False), (0.0004, False), (16.0, True), (-1.6, True)])
+def test_lathos_ogkos_meta_to_kopsimo(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, epipleon: float, lathos: bool
+) -> None:
+    """Ο τριγωνιστής έβγαλε λάθος σώμα: σταματά με την αιτία, και η επικάλυψη με τον γείτονα μένει και τη γράφει."""
+    fortose = pyli_mod.Montelo.fortose
+
+    def me_lathos(self: Any, gids: Any) -> None:  # ένα κουτί παραπάνω πιο πέρα, ανάποδο όταν ο όγκος αφαιρεί
+        prin = set(self.st)
+        fortose(self, gids)
+        for x in (x for g, x in self.st.items() if g not in prin and x.e.Name == "PLAKA" and epipleon):
+            a = abs(epipleon) ** (1 / 3)
+            v, t = _plegma([(5, 5, 0, 5 + a, 5 + a, a)])
+            x.t = np.concatenate([x.t, (t if epipleon > 0 else t[:, ::-1]) + len(x.v)])
+            x.v = np.concatenate([x.v, v])
+
+    monkeypatch.setattr(pyli_mod.Montelo, "fortose", me_lathos)
+    ifc = _plaka_me_opi(tmp_path / "a.ifc", ME_TRYPA, OPI)
+    d = pyli(ifc, "episimi", nimata=1).dedomena
+    ev = {frozenset(_zevgos(e)): e for e in d["evrimata"]}
+    zevgos = ev[frozenset({"PLAKA", "B"})]
+    assert zevgos["kathestos"] == "lathos" and ("αιτία: ο όγκος του «PLAKA»" in zevgos["logos"]) is lathos
+    assert (frozenset({"PLAKA"}) in ev) is lathos
+    if lathos:
+        x = ev[frozenset({"PLAKA"})]
+        assert x["eidos"] == "opi_dyo_fores" and "0.8000 m³ χωρίς τα ανοίγματα" in x["logos"]
+
+
+def _zevgos(e: dict[str, Any]) -> list[str]:
+    return [x["onoma"] for x in (e["a"], e["b"]) if x]
+
+
+def test_entoli(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    ifc = str(_montelo(tmp_path / "a.ifc"))
+    ex = tmp_path / "ex"
+    ent = ["elegxos-epikalypseon", ifc, str(ex), "--nimata", "1"]
+    assert main([*ent, "--pyli", "episimi", "--diergasies", "2"]) == 1
+    assert "ΣΤΑΜΑΤΑ" in capsys.readouterr().out
+    assert json.loads((ex / ARXEIO_PYLIS).read_text(encoding="utf-8"))["perna"] is False
+    assert "ΣΤΑΜΑΤΑ" in (ex / ARXEIO_PYLIS_MD).read_text(encoding="utf-8")
+    assert (ex / ARXEIO_PYLIS_BCF).is_file()
+    assert main([*ent, "--pyli", "episimi"]) == 2
+    assert main([*ent, "--pyli", "procheiri", "--vasi", ifc, "--force"]) == 0
+    assert main([*ent, "--pyli", "procheiri", "--force"]) == 2
+    assert main([*ent, "--pyli", "episimi", "--vasi", ifc, "--force"]) == 2
+    assert main([*ent, "--vasi", ifc]) == 2
+    par = tmp_path / "par.json"
+    par.write_text(json.dumps({"exairoumenes_klaseis": ["IfcElement"]}), encoding="utf-8")
+    assert main([*ent, "--pyli", "episimi", "--parametroi", str(par), "--force"]) == 2  # όχι χαλάρωση από το πλάι
+
+
+def test_ypopsifia_vriskei_kai_to_periexomeno() -> None:
+    class K:
+        def __init__(self, *k: float) -> None:
+            self.kouti = np.array(k)
+
+    assert ypopsifia([K(0, 0, 0, 9, 9, 9), K(1, 1, 1, 2, 2, 2)], 0.0) == [(0, 1)]  # type: ignore[list-item]
+
+
+# ---------------------------------------------------------------- σώμα ενός στοιχείου
+
+
+def _ena(p: Path, klasi: str, dx: float = 0.0, platos: float = 0.1, ypsos: float = 3, anapoda: bool = False) -> Path:
+    """Κουτί 10 × 10 εκ.· οι πάνω κορυφές μετακινούνται κατά dx και παίρνουν άλλο πλάτος."""
+    m = Mont([("01", 0.0)])
+    e = m.stoixeio(klasi, "SOLINAS", "01", [(0, 0, 0, 0.1, 0.1, ypsos)])
+    fs = e.Representation.Representations[0].Items[0]
+    fs.Coordinates.CoordList = [(x * platos / 0.1 + dx if z > 0 else x, y, z) for x, y, z in fs.Coordinates.CoordList]
+    if anapoda:
+        fs.CoordIndex = [t[::-1] for t in fs.CoordIndex]
+    return m.grapse(p)
+
+
+@pytest.mark.parametrize(
+    ("klasi", "alla", "eidi"),
+    [
+        ("IfcPipeSegment", {}, []),
+        ("IfcPipeSegment", {"dx": 0.1}, ["loxos"]),
+        ("IfcPipeSegment", {"platos": 0.08}, ["loxos"]),
+        ("IfcPipeSegment", {"dx": 0.1, "ypsos": 0.15}, []),  # κοντός: δεν είναι κατακόρυφος σωλήνας
+        ("IfcMember", {"dx": 0.1}, []),
+        ("IfcMember", {"anapoda": True}, ["anapodo"]),
+    ],
+)
+def test_soma(tmp_path: Path, klasi: str, alla: dict[str, Any], eidi: list[str]) -> None:
+    r = pyli(_ena(tmp_path / "a.ifc", klasi, **alla), "episimi", nimata=1)
+    assert [e["eidos"] for e in r.dedomena["evrimata"]] == eidi
+    assert r.perna is not bool(eidi)
+
+
+def test_loxos_me_kanona_kai_afxisi(tmp_path: Path) -> None:
+    k = tmp_path / "k.json"
+    kan = {"kodikos": "S", "a": {"onoma": "SOL"}, "eidos": "loxos", "megisto_m": 0.02, "logos": "x", "pigi": "y"}
+    k.write_text(json.dumps({"eksaireseis": [kan]}), encoding="utf-8")
+    mikro, megalo = (_ena(tmp_path / f"{x}.ifc", "IfcPipeSegment", dx=x) for x in (0.015, 0.03))
+    assert pyli(mikro, "episimi", kanones=k, nimata=1).perna
+    assert not pyli(megalo, "episimi", kanones=k, nimata=1).perna
+    # πρόχειρο χωρίς κανόνα: το παλιό εύρημα περνά όσο δεν μεγαλώνει
+    assert pyli(mikro, "procheiri", vasi=megalo, nimata=1).perna
+    r = pyli(megalo, "procheiri", vasi=mikro, nimata=1)
+    assert [e["neo"] for e in r.dedomena["evrimata"]] == ["μεγάλωσε"]
+    for lathos in ({"eidos": "anapodo"}, {"megisto_m": 0}, {"b": "ola"}, {"a": "ola"}):
+        k.write_text(json.dumps({"eksaireseis": [kan | lathos]}), encoding="utf-8")
+        with pytest.raises(ValueError, match="S"):
+            diavase_kanones(k)
+
+
+def test_mono_aksonas_kai_syndesi_se_thyres(tmp_path: Path) -> None:
+    m = Mont([("01", 0.0)])
+    e = m.stoixeio("IfcCovering", "AKSONAS", "01", [(5, 5, 0, 6, 6, 1)])
+    e.Representation.Representations[0].Items = []
+    e.Representation.Representations[0].RepresentationIdentifier = "Axis"
+    thyres = []
+    for i in range(2):
+        s = m.stoixeio("IfcPipeSegment", f"S{i}", "01", [(0, 0, i * 0.98, 0.1, 0.1, i * 0.98 + 1)])
+        thyres.append(m.f.create_entity("IfcDistributionPort", GlobalId=ifcopenshell.guid.new()))
+        m.f.create_entity("IfcRelNests", GlobalId=ifcopenshell.guid.new(), RelatingObject=s, RelatedObjects=[thyres[i]])
+    m.f.create_entity(
+        "IfcRelConnectsPorts", GlobalId=ifcopenshell.guid.new(), RelatingPort=thyres[0], RelatedPort=thyres[1]
+    )
+    r = pyli(m.grapse(tmp_path / "a.ifc"), "episimi", nimata=1)
+    assert _onomata(r.dedomena) == {frozenset({"AKSONAS"}): "xoris_plegma"}
+    assert [e["logos"] for e in r.dedomena["evrimata"] if e["kathestos"] == "themiti"] == ["IfcRelConnectsPorts"]
+
+
+def test_tomi_me_dyo_idia_somata_kai_kouti() -> None:
+    from shapely.geometry import box
+
+    v, t = _plegma([(0, 0, 0, 1, 1, 1), (0, 0, 0, 1, 1, 1)])
+    p = np.asarray(v, dtype=float), np.asarray(t, dtype=np.int64)
+    assert tomi(p, 0.5).area == pytest.approx(1.0)
+    assert tomi(p, 0.5, box(0.25, 0.25, 0.5, 0.75)).area == pytest.approx(0.125)
+    assert tomi(p, 5.0).is_empty
+
+
+def _xoris_opsi(e: Any, z: float) -> None:
+    """Βγάζει από το πλέγμα την οριζόντια όψη που είναι σε αυτό το ύψος."""
+    fs = e.Representation.Representations[0].Items[0]
+    k = np.array(fs.Coordinates.CoordList)
+    fs.CoordIndex = [t for t in fs.CoordIndex if np.abs(k[np.array(t) - 1][:, 2] - z).max() > 1e-6]
+    fs.Closed = False
+
+
+def test_anoixto_plegma_den_dinei_arithmo(tmp_path: Path) -> None:
+    m = Mont([("01", 0.0)])
+    # δύο κουτιά χωρίς τις όψεις που κοιτάζονται: η κατακόρυφη ακτίνα τα βλέπει σαν ένα γεμάτο
+    a = m.stoixeio("IfcWindow", "FYLLO", "01", [(0, 0, 0, 1, 1, 1), (0, 0, 2, 1, 1, 3), (5, 0, 0, 6, 1, 1)])
+    _xoris_opsi(a, 2.0)
+    fs = a.Representation.Representations[0].Items[0]
+    k = np.array(fs.Coordinates.CoordList)
+    fs.CoordIndex = [
+        t for t in fs.CoordIndex if np.abs(k[np.array(t) - 1][:, 2] - 1).max() > 1e-6 or k[t[0] - 1][0] >= 5
+    ]
+    m.stoixeio("IfcPlate", "TZAMI", "01", [(0.2, 0.2, 1.2, 0.8, 0.8, 1.8)])  # στο κενό ανάμεσα
+    m.stoixeio("IfcPlate", "ALLOU", "01", [(5.5, 0.2, 0.2, 7, 0.8, 0.8)])  # πάνω στο κουτί που κλείνει
+    ifc = m.grapse(tmp_path / "a.ifc")
+    kanones = _kanones(tmp_path / "k.json", 5.0, a={"klasi": "IfcWindow"}, b={"onoma": "TZAMI"})
+    for k_ in (None, kanones):  # ούτε κανόνας του έργου το δέχεται
+        r = pyli(ifc, "episimi", k_, nimata=1).dedomena
+        ana = {x["b"]["onoma"] if x["a"]["onoma"] == "FYLLO" else x["a"]["onoma"]: x for x in r["evrimata"] if x["b"]}
+        assert (ana["TZAMI"]["kathestos"], ana["TZAMI"]["eidos"]) == ("lathos", "anelegkto")
+        assert ana["TZAMI"]["logos"] == "δεν μετρήθηκε, ανοιχτό πλέγμα: FYLLO"
+        assert (ana["TZAMI"]["ogkos_m3"], ana["TZAMI"]["vathos_m"]) == (0, 0)
+        assert ana["ALLOU"]["eidos"] == "epikalypsi"
+        assert ana["ALLOU"]["ogkos_m3"] == pytest.approx(0.5 * 0.6 * 0.6)
+
+
+def test_anoixto_diplo_vriskete_akomi(tmp_path: Path) -> None:
+    m = Mont([("01", 0.0)])
+    for onoma in ("A1", "A2"):
+        e = m.stoixeio("IfcPlate", onoma, "01", [(0, 0, 0, 1, 1, 1), (0, 0, 2, 1, 1, 3)])
+        fs = e.Representation.Representations[0].Items[0]
+        k = np.array(fs.Coordinates.CoordList)
+        y = k[np.array(fs.CoordIndex) - 1][:, :, 1]
+        fs.CoordIndex = [t for t, ok in zip(fs.CoordIndex, np.ptp(y, axis=1) > 0, strict=True) if ok]
+        fs.Closed = False
+    r = pyli(m.grapse(tmp_path / "a.ifc"), "episimi", nimata=1).dedomena
+    assert _onomata(r)[frozenset({"A1", "A2"})] == "diplo"
+
+
+def test_anoixto_mikos() -> None:
+    v = np.array([(x, y, z) for z in (0, 1) for y in (0, 1) for x in (0, 1)], float)
+    k = [(0, 2, 1), (1, 2, 3), (4, 5, 6), (5, 7, 6), (0, 1, 4), (1, 5, 4), (2, 6, 3), (3, 6, 7), (0, 4, 2), (2, 4, 6)]
+    t = np.array([*k, (1, 3, 5), (3, 7, 5)])
+    assert anoixto_mikos((v, t), 1e-4)[0] == 0
+    mikos, kouti = anoixto_mikos((v, t[:-2]), 1e-4)
+    assert mikos == pytest.approx(4) and kouti == [1, 0, 0, 1, 1, 1]
+    # ακμή που από τη μία πλευρά χωρίζεται στα δύο: κλειστό στερεό
+    v = np.vstack([v, (1, 0.5, 0)])
+    t = np.array([*k, (3, 7, 5), (1, 8, 5), (8, 3, 5)])
+    assert anoixto_mikos((v, t), 1e-4)[0] == 0

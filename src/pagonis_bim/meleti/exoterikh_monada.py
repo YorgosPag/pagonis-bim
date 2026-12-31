@@ -245,6 +245,7 @@ def vres_thesi(
         for a in anoigmata
         if a.distance(eleythera) <= di.paxos_toixou
     ]
+    anoxi = eleythera.buffer(0.5 * di.ek, join_style=2)  # ως 5 χιλ. ακμή στηθαίου δεν κόβει τον αέρα γύρω
     kentra = [((e[0] + e[2]) / 2, (e[1] + e[3]) / 2) for e in eswterikes]
     kalyteri: tuple[tuple[float, float, float], Thesi] | None = None
     vathmos = 0  # πόσους ελέγχους πέρασε η καλύτερη απορριφθείσα θέση
@@ -271,7 +272,7 @@ def vres_thesi(
             perase = 1
             for ok in (
                 g.difference(eleythera).area <= di.tol,
-                gyro.difference(eleythera).area <= di.tol,
+                gyro.difference(anoxi).area <= di.tol,
                 all(g.intersection(m).area <= di.tol for m in mprosta),
             ):
                 if not ok:

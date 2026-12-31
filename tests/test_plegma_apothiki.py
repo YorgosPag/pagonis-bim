@@ -90,7 +90,7 @@ def _senario(p: Path) -> Path:
     return m.grapse(p)
 
 
-SYNOLO = 14  # ανά όροφο: W, C, S, δύο F και τα δύο ανοίγματα (ο γονέας G δεν έχει δική του γεωμετρία)
+SYNOLO = 10  # ανά όροφο: W, C, S και δύο F (ο γονέας G δεν έχει δική του γεωμετρία, τα ανοίγματα δεν διαβάζονται)
 
 
 @pytest.fixture(scope="module")
@@ -202,9 +202,9 @@ def test_anoigma_pou_allakse(vasi: tuple[Path, Path], db: Path, tmp_path: Path, 
         else:
             ifcopenshell.api.feature.remove_feature(f, feature=o)
 
-    # το σώμα που κόβεται και, αν υπάρχει ακόμη, το ίδιο το άνοιγμα (διαβάζεται ως μέρος του τοίχου)
+    # μόνο το σώμα που κόβεται: το ίδιο το άνοιγμα δεν διαβάζεται ως μέρος του τοίχου
     m = _meta(vasi, db, tmp_path, allagi)
-    assert (m.nea, m.etoima) == ((1, SYNOLO - 2) if ti == "diagrafi" else (2, SYNOLO - 2))
+    assert (m.nea, m.etoima) == (1, SYNOLO - 1)
 
 
 def test_orofos_pou_metakinithike(vasi: tuple[Path, Path], db: Path, tmp_path: Path) -> None:

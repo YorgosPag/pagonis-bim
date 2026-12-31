@@ -41,6 +41,8 @@ class Imiypaithrios:
     q: Any
     perimetros: float
     anoixto: float
+    kafasoto: float = 0.0  # μ. του ανοιχτού που έχουν αφαιρούμενο καφασωτό (μετρούν ανοιχτά)
+    eniaios: bool = False  # ενωμένος πάνω από χαμηλό τοιχάκι
 
     @property
     def pososto(self) -> float:

@@ -90,7 +90,10 @@ class Mont:
         f = self.f
         e = ifcopenshell.api.root.create_entity(f, ifc_class=klasi, name=onoma, **kw)
         e.GlobalId = ifcopenshell.guid.compress(hashlib.md5(onoma.encode()).hexdigest())
-        ifcopenshell.api.spatial.assign_container(f, products=[e], relating_structure=self.orofoi[orofos])
+        if klasi == "IfcSpace":  # ο χώρος είναι μέρος του ορόφου, δεν περιέχεται σε αυτόν
+            ifcopenshell.api.aggregate.assign_object(f, products=[e], relating_object=self.orofoi[orofos])
+        else:
+            ifcopenshell.api.spatial.assign_container(f, products=[e], relating_structure=self.orofoi[orofos])
         ifcopenshell.api.geometry.edit_object_placement(f, product=e, matrix=np.eye(4), is_si=False)
         v: list[tuple[float, float, float]] = []
         tri: list[tuple[int, int, int]] = []

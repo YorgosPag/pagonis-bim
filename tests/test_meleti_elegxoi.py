@@ -913,3 +913,26 @@ def test_syromenh_porta_xwris_fyllo() -> None:
         porta = {"n": "ΜΠΑΛΚΟΝΟΠΟΡΤΑ", "typos": typos, "line": [60, 300, 240, 300]}
         ap = elegxoi.elegxe(_d(rooms, epipla, [], anoigmata=[porta]))
         assert bool(_ev(ap, "4")) is vrethike
+
+
+@pytest.mark.parametrize("anapoda", [False, True])
+def test_i_porta_syskeyis_anoigei_pros_ti_diki_tis_zoni(anapoda: bool) -> None:
+    """Η ζώνη του διπλανού πάγκου ακουμπά το ψυγείο στη γωνία: η σειρά στα δεδομένα δεν γυρίζει την πόρτα στο πλάι."""
+
+    def p(x0: float, y0: float, x1: float, y1: float) -> list[list[float]]:
+        return [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]
+
+    room = {"id": "X-01", "name": "ΚΟΥΖΙΝΑ", "katigoria": "ΚΟΥΖΙΝΑ", "p": p(0, 0, 400, 300)}
+    e = {"kwd": "", "xwros": "ΚΟΥΖΙΝΑ", "y0": 0, "protasi": ""}
+    epipla = [
+        {**e, "n": "ΨΥΓΕΙΟ_60", "p": p(0, 0, 60, 65), "y1": 200},
+        {**e, "n": "ΚΟΥΖ_ΠΑΓΚΟΣ_90", "p": p(60, 0, 150, 60), "y1": 90},
+    ]
+    zwnes = [
+        {"n": "ΖΩΝΗ_ΨΥΓΕΙΟ 90", "xwros": "ΚΟΥΖΙΝΑ", "p": p(0, 65, 60, 155), "protasi": ""},
+        {"n": "ΖΩΝΗ_ΚΟΥΖ_ΠΑΓΚΟΣ_90 90", "xwros": "ΚΟΥΖΙΝΑ", "p": p(60, 60, 150, 150), "protasi": ""},
+    ]
+    d = _d([room], epipla, zwnes[::-1] if anapoda else zwnes)
+    ap = elegxoi.efarmose(d)
+    assert [x.t for x in _ev(ap, "5c")] == []
+    assert min(y for q in ap.portes_syskeywn for _, y in q["p"]) == 65

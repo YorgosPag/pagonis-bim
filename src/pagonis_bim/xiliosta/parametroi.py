@@ -22,6 +22,7 @@ XORIS_PIGI = "χωρίς πηγή"
 
 KATO_APO_ISOGEIO = "-1"  # κλειδί για κάθε υπόγειο
 OROFOI = (KATO_APO_ISOGEIO, "0", "1", "2", "3", "4", "5", "6")  # το τελευταίο κλειδί ισχύει και για κάθε ψηλότερο
+DEKADIKA = (0, 1, 2)
 PROSOPSEIS = ("enas_dromos", "dyo_dromoi_i_plateia", "dromos_eos_6m", "mono_akalyptos")
 
 
@@ -55,6 +56,10 @@ def _akeraios(x: Any) -> str | None:
     return None if isinstance(x, int) and not isinstance(x, bool) and x >= 1 else "θέλει ακέραιο ≥ 1"
 
 
+def _dekadika(x: Any) -> str | None:
+    return None if isinstance(x, int) and not isinstance(x, bool) and x in DEKADIKA else "επιτρέπεται μόνο: 0, 1, 2"
+
+
 def _pinakas(kleidia: tuple[str, ...]) -> Callable[[Any], str | None]:
     def elegxos(x: Any) -> str | None:
         if not isinstance(x, dict) or set(x) != set(kleidia) or any(_thetikos(v) for v in x.values()):
@@ -85,7 +90,13 @@ def _orofoi(*times: str) -> dict[str, Decimal]:
 
 
 PROEPILOGES: dict[str, Parametros] = {
-    "n": Parametros(1000, "πρακτική", "σύνολο μεριδίων κάθε πίνακα", _akeraios),
+    "n": Parametros(1000, "πρακτική· απόφαση γραφείου 28/12/2026", "σύνολο μεριδίων κάθε πίνακα", _akeraios),
+    "dekadika": Parametros(
+        2,
+        "πρόταση, προς έλεγχο από συμβολαιογράφο",
+        "δεκαδικά ψηφία κάθε μεριδίου: 0, 1 ή 2· το άθροισμα μένει ακριβώς n",
+        _dekadika,
+    ),
     "k_orofou": Parametros(
         {
             "0": _orofoi("0.60", "0.90", "1.00", "1.05", "1.10", "1.15", "1.20", "1.25"),

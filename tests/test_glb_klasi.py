@@ -132,6 +132,22 @@ def test_klasi_typos_goneas(periptosi: tuple[Path, Path, dict[str, str]], tmp_pa
     assert a.anafora["synolo"]["agnosta_gid"] == 2
 
 
+def test_orofos_me_arnitiko_arithmo(periptosi: tuple[Path, Path, dict[str, str]], tmp_path: Path) -> None:
+    """Το υπόγειο (montelo_3d_-1.glb) εμπλουτίζεται όπως κάθε όροφος, δεν περνά σιωπηλά όπως ήρθε."""
+    eis, ifc, g = periptosi
+    (eis / "montelo_3d_-1.glb").write_bytes(_glb([{"n": "Τ1", "gid": g["toixos"]}]))
+    a = emploutise(eis, ifc, tmp_path / "exo")
+    f = _features(tmp_path / "exo" / "montelo_3d_-1.glb")
+    assert (f[0]["ifc"], f[0]["typos"], f[0]["goneas"]) == ("IfcWall", "ΤΟΙΧΟΣ 25", None)
+    assert (
+        (tmp_path / "exo" / "montelo_3d_-1.js")
+        .read_text(encoding="ascii")
+        .splitlines()[1]
+        .startswith('ELEGXOI3D.orofos("-1",')
+    )
+    assert len(a.anafora["glb"]) == 3
+
+
 def test_mono_to_json_allazei(periptosi: tuple[Path, Path, dict[str, str]], tmp_path: Path) -> None:
     eis, ifc, _ = periptosi
     a = emploutise(eis, ifc, tmp_path / "exo")

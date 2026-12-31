@@ -340,9 +340,11 @@ def _imiyp_keimeno(s: nok.Imiypaithrios | None) -> str:
     if s is None:
         return "δεν υπάρχει"
     apot = "περνά" if s.pernaei else "δεν περνά"
+    extra = [f"με καφασωτό {_mt(s.kafasoto)} μ. του ανοιχτού"] if s.kafasoto > 0.05 else []
+    extra += ["ενιαίος πάνω από χαμηλό τοιχάκι"] if s.eniaios else []
     return (
         f"{_mt(s.q.area)} τ.μ., περίγραμμα {_mt(s.perimetros)} μ., ανοιχτό {_mt(s.anoixto)} μ. = "
-        f"{100 * s.pososto:.1f}% ({apot})"
+        f"{100 * s.pososto:.1f}% ({apot})" + (f" · {', '.join(extra)} [ερμηνεία μηχανικού]" if extra else "")
     )
 
 

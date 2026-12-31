@@ -12,7 +12,15 @@ import ifcopenshell
 
 from ..epikalypseis import ARXEIO, Parametroi, elegxos, grapse
 from ..epikalypseis.elegxos import ARXEIO_BCF, ARXEIO_MD
-from ..epikalypseis.pyli import ARXEIO_PYLIS, ARXEIO_PYLIS_BCF, ARXEIO_PYLIS_MD, VATHMIDES, grapse_pyli, pyli
+from ..epikalypseis.pyli import (
+    ARXEIO_PYLIS,
+    ARXEIO_PYLIS_BCF,
+    ARXEIO_PYLIS_MD,
+    VATHMIDES,
+    Kommatiasma,
+    grapse_pyli,
+    pyli,
+)
 
 ONOMA = "elegxos-epikalypseon"
 PERIGRAFI = "έλεγχος επικαλύψεων (διπλά, z-fighting, συγκρούσεις, κουφώματα): αναφορά + JSON + BCF, μόνο ανάγνωση"
@@ -44,6 +52,15 @@ def parser(sub: Any) -> argparse.ArgumentParser:
         help="αποθήκη αποτελεσμάτων (.sqlite): ξαναμετρά μόνο ό,τι άλλαξε. Η έγκριση έκδοσης θέλει έλεγχο χωρίς αυτήν",
     )
     g.add_argument("--diergasies", type=int, default=1, help="διεργασίες για τη μέτρηση των ζευγών (προεπιλογή 1)")
+    km = Kommatiasma()
+    xoris = "δεν αλλάζει αποτέλεσμα, προεπιλογή"
+    g.add_argument(
+        "--kommati-m", type=float, default=km.kommati_m, help=f"πλευρά κομματιού, m ({xoris} {km.kommati_m})"
+    )
+    g.add_argument("--zevgi-partidas", type=int, default=km.zevgi, help=f"ζεύγη ανά παρτίδα ({xoris} {km.zevgi})")
+    g.add_argument(
+        "--trigona-partidas", type=int, default=km.trigona, help=f"τρίγωνα ανά παρτίδα ({xoris} {km.trigona})"
+    )
     p.add_argument("--force", action="store_true", help="αντικατάσταση υπάρχουσας αναφοράς")
     return p
 
@@ -62,6 +79,7 @@ def _trexe_pyli(a: argparse.Namespace, ifc: Path, fakelos: Path) -> int:
         nimata=a.nimata,
         diergasies=a.diergasies,
         apotelesmata=d(a.apotelesmata),
+        kommatiasma=Kommatiasma(a.kommati_m, a.zevgi_partidas, a.trigona_partidas),
     )
     grammena = grapse_pyli(r, fakelos)
     s = r.dedomena["synolo"]

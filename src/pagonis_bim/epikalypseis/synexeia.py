@@ -980,11 +980,11 @@ def _epipedo(
     return r
 
 
-def vlepei_mesa(gid: str, st: Mapping[str, _Soma], agnooun: Set[str], xoroi: Sequence[Xoros]) -> tuple[float, float]:
+def vlepei_mesa(s: Xoros, somata: Somata, xoroi: Somata) -> tuple[float, float]:
     """(m² που βλέπουν σε εσωτερικό χώρο, m² που βλέπουν έξω) από τις κύριες όψεις ενός κομματιού μόνωσης.
 
+    `somata`: όσα κρύβουν τη θέα, μία φορά για όλο το μοντέλο. Αν έχουν μέσα και το ίδιο το κομμάτι, δεν μετρά.
     Κύρια είναι η όψη με τουλάχιστον το μισό εμβαδόν της μεγαλύτερης. Όπου ακουμπά άλλο στοιχείο δεν βλέπει πουθενά."""
-    s = st[gid]
     tr = s.v[s.t]
     n = np.cross(tr[:, 1] - tr[:, 0], tr[:, 2] - tr[:, 0])
     e = np.linalg.norm(n, axis=1) / 2
@@ -994,12 +994,9 @@ def vlepei_mesa(gid: str, st: Mapping[str, _Soma], agnooun: Set[str], xoroi: Seq
     pou = [tuple(float(x) + 0.0 for x in k) for k in n.round(1)]
     for k, m in zip(pou, e, strict=True):
         ana[k] = ana.get(k, 0.0) + float(m)
-    kato, ano = s.v.min(axis=0) - VATHOS_XOROY_M, s.v.max(axis=0) + VATHOS_XOROY_M
-    konta = [
-        Xoros(False, x.v, x.t)
-        for g, x in st.items()
-        if g != gid and g not in agnooun and (x.v.min(axis=0) < ano).all() and (x.v.max(axis=0) > kato).all()
-    ]
+    zoni = np.stack([s.kouti[0] - VATHOS_XOROY_M, s.kouti[1] + VATHOS_XOROY_M])
+    konta = [x for x in somata.konta(zoni) if x is not s]
+    xoroi_konta = xoroi.konta(zoni)
     bary = [(a / 5, b / 5) for a in range(1, 5) for b in range(1, 5 - a)]
     mesa = ekso = 0.0
     for t, d, m, k in zip(tr, n, e, pou, strict=True):
@@ -1007,7 +1004,7 @@ def vlepei_mesa(gid: str, st: Mapping[str, _Soma], agnooun: Set[str], xoroi: Seq
             continue
         for a, b in bary:
             q = t[0] * (1 - a - b) + t[1] * a + t[2] * b + VATHOS_XOROY_M * d
-            v = {x.ekso for x in xoroi if x.periexei(q)}
+            v = {x.ekso for x in xoroi_konta if x.periexei(q)}
             if not v or any(x.periexei(q) for x in konta):
                 continue
             if True in v:

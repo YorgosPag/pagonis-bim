@@ -18,7 +18,7 @@ from . import sxima
 from .emfanisi import KRYFA, OUDETERO, Emfanisi, Ylika, diavase_xromata, elegxos_oraton, ftiaxe_layers, ftiaxe_opsi
 from .montelo import PSETS, Montelo, Stoixeio, diavase
 from .taftotita import megethos
-from .theasi import DIAFANEIA_TZAMION, KATALIXI, ftiaxe_theasi
+from .theasi import DIAFANEIA_TZAMION, KATALIXI, TRIGONA_EXARTIMATON, ftiaxe_theasi
 from .xdata import APPID, APPID_PSET, grapse_xdata
 from .xdata import stoixeia as stoixeia_xdata
 
@@ -126,6 +126,7 @@ def exagage(
     psets: Sequence[str] = PSETS,
     xromata: Path | None = None,
     diafaneia_tzamion: float = DIAFANEIA_TZAMION,
+    trigona_exartimaton: int = TRIGONA_EXARTIMATON,
     force: bool = False,
 ) -> dict[str, Any]:
     """Γράφει `<ifc>_3D.dxf` για επεξεργασία, το αρχείο θέασης και `<ifc>_3D.json`. Επιστρέφει την αναφορά."""
@@ -138,7 +139,7 @@ def exagage(
     _elegxos_layers(mo)
     ev = mo.evrimata
     d = ftiaxe(mo, sha, mo.stoixeia, ev)
-    th, ev_theasis = ftiaxe_theasi(mo, sha, egk, nimata, diafaneia_tzamion)
+    th, ev_theasis = ftiaxe_theasi(mo, sha, egk, nimata, diafaneia_tzamion, trigona_exartimaton)
     ev |= ev_theasis
     morfes = Counter(
         ("πλέγμα", "περίγραμμα με ύψος", "block")[min(2, sum(len(sxima.kykloi(p)) for p in s.prismata))]

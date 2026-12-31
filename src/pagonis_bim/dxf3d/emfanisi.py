@@ -41,8 +41,8 @@ TIMES_AUTOCAD: dict[str, dict[int, int]] = {
     "Realistic": {_AKMES: 0, _STYL_AKMON: 0, _XROMA_AKMIS: 257, _EMFANISI: 13},
     "Conceptual": {1: 3, _TROPOPOIITES: 0, _AKMES: 2, _STYL_AKMON: 2},
 }
-# Χωρίς ακμές, ούτε κρυφές, και χωρίς υλικά: με υλικά το διαφανές τζάμι βγήκε αδιαφανές (δοκιμή AutoCAD 29/12/2026)
-DIKES_MAS = {_XROMA_OPSIS: 0, _STYL_AKMON: 0, _EMFANISI: 1}
+# Το `Shaded` χωρίς τη σημαία των κρυφών ακμών. Με υλικά: χωρίς αυτά τα χρώματα ξεθώριασαν (δοκιμή AutoCAD 29/12/2026)
+DIKES_MAS = {_STYL_AKMON: 0}
 STYL_PROSARMOSMENO = 10  # AcGiVisualStyle::kCustom
 MEGISTI_DIAFANEIA = 0.9  # τόσο δέχεται η ιδιότητα Transparency του AutoCAD (CETRANSPARENCY 0 ως 90)
 OUDETERO = 0xB4B4B4  # στοιχείο χωρίς χρώμα πουθενά· επιλογή μας, γράφεται στα ευρήματα
@@ -93,7 +93,10 @@ class Ylika:
         self.ola: dict[tuple[str, Emfanisi], str] = {}
         self.onomata: set[str] = set()
         for n in ("ByBlock", "ByLayer", "Global"):
-            d.materials.get(n).dxf.diffuse_color_method = 0
+            y = d.materials.get(n)
+            y.dxf.diffuse_color_method = 0  # το χρώμα του αντικειμένου
+            y.dxf.specular_color_factor = y.dxf.specular_gloss_factor = 0.0  # ματ, όπως και τα δικά μας
+        self.koino = str(d.materials.get("Global").dxf.handle)
 
     def handle(self, yliko: str | None, e: Emfanisi) -> str:
         # όνομα πίνακα του CAD: ό,τι δεν δέχεται γίνεται παύλα, το πλήρες όνομα είναι στα XDATA
@@ -113,7 +116,7 @@ class Ylika:
                 "specular_color_factor": 0.0,
                 "specular_color_value": _acm(0),
                 "specular_gloss_factor": 0.0,
-                "opacity": 1.0 - min(e.diafaneia, MEGISTI_DIAFANEIA),
+                "opacity": 1.0,
                 "reflectivity": 0.0,
             }.items():
                 m.dxf.set(a, v)
@@ -124,8 +127,8 @@ class Ylika:
         """Οι ιδιότητες μιας οντότητας. Χωρίς εμφάνιση (χώρος, άνοιγμα) μόνο το layer."""
         g: dict[str, Any] = {"layer": layer}
         if e is not None:
-            g |= {"true_color": e.rgb, "material_handle": self.handle(yliko, e)}
-            if e.diafaneia:
+            g |= {"true_color": e.rgb, "material_handle": self.koino if e.diafaneia else self.handle(yliko, e)}
+            if e.diafaneia:  # με δικό του υλικό βγήκε αδιαφανές στο AutoCAD 2021: μένει η διαφάνεια της οντότητας
                 g["transparency"] = 0x02000000 | round(255 * (1 - min(e.diafaneia, MEGISTI_DIAFANEIA)))
         return g
 
@@ -203,7 +206,13 @@ def poiotita_fotismou(d: Any) -> int | None:
 
 
 def ftiaxe_opsi(d: Any, a: Any, b: Any) -> None:
-    """Το σχέδιο ανοίγει τρισδιάστατο και σκιασμένο, με όλο το κτίριο (από `a` ως `b`) μέσα."""
+    """Το σχέδιο ανοίγει τρισδιάστατο και σκιασμένο, με όλο το κτίριο (από `a` ως `b`) μέσα.
+
+    Τα όρια γράφονται και στο σχέδιο: χωρίς αυτά οι έτοιμες όψεις (Front, Top) άνοιγαν άδειες στο AutoCAD 2021."""
+    oria = tuple(map(float, a)), tuple(map(float, b))
+    d.modelspace().reset_extents(*oria)
+    # το ezdxf 1.4.5 δεν περνά στην κεφαλίδα όριο που είναι ακριβώς (0, 0, 0)
+    d.header["$EXTMIN"], d.header["$EXTMAX"] = oria
     kef = np.array(KATEFTHINSI) / np.linalg.norm(KATEFTHINSI)
     x = np.array([-kef[1], kef[0], 0.0]) / math.hypot(kef[0], kef[1])
     y = np.cross(kef, x)

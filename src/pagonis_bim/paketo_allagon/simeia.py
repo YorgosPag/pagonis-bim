@@ -8,8 +8,8 @@ from __future__ import annotations
 import contextlib
 import json
 from collections import Counter
-from collections.abc import Iterator, Mapping
-from concurrent.futures import Future, ProcessPoolExecutor
+from collections.abc import Callable, Iterator, Mapping
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 from typing import Any
 
@@ -19,7 +19,8 @@ import shapely
 from numpy.typing import NDArray
 
 from ..plegma import etoima_trigona, roi_plegmaton
-from .apothiki import fylaxe_plegma, pare_plegma
+from .apothiki import fylaxe_plegma, fylaxe_simeio, kleidi, pare_plegma, pare_simeio
+from .apotypoma import KENO_SXIMA, MORFI
 from .kopi import plegmata_me_opes
 
 Trigona = NDArray[np.float64]  # (πλήθος, 3 κορυφές, 3 συντεταγμένες)
@@ -70,7 +71,8 @@ def plegmata_selidas(f: Any, gids: Mapping[str, str], apothiki: Path | None = No
 
 
 def kleidi_plegmatos(geometria: str) -> str:
-    return f"{geometria}_{ifcopenshell.version}"
+    """Το `MORFI` μέσα: το ίδιο αποτύπωμα από άλλη μορφή μπορεί να σημαίνει άλλο σχήμα."""
+    return f"{geometria}_{MORFI}_{ifcopenshell.version}"
 
 
 def palia_plegmata(arxeio: Path, gids: Mapping[str, str], apothiki: Path | None = None) -> dict[str, Trigona]:
@@ -283,32 +285,49 @@ def _ena(o: tuple[Trigona, Trigona | None, float, float]) -> tuple[Simeio, str |
         return OLO, str(e)
 
 
-class Sygkrisi:
-    """Τα πλέγματα του παλιού IFC διαβάζονται σε άλλη διεργασία, όσο η κύρια διαβάζει τα πλέγματα του νέου."""
+XORIS_TRIGONA = "δεν βγήκαν τρίγωνα από το νέο IFC"
 
-    def __init__(
-        self, ergates: ProcessPoolExecutor, arxeio: Path, gids: Mapping[str, str], apothiki: Path | None
-    ) -> None:
-        self.gids = frozenset(gids)
-        self._ergates = ergates
-        self._palia: Future[dict[str, Trigona]] | None = (
-            ergates.submit(palia_plegmata, arxeio, dict(gids), apothiki) if gids else None
-        )
 
-    def simeia(
-        self, nea: Mapping[str, Trigona], *, anoxi: float, meridio_olou: float
-    ) -> tuple[dict[str, Simeio], set[str], dict[str, str]]:
-        """Το σημείο αλλαγής ανά GlobalId, όσα έχουν στην πραγματικότητα το ίδιο σχήμα, κομμένο σε άλλα τρίγωνα, και
-        όσα δεν μετρήθηκαν με τον λόγο."""
-        if self._palia is None or not nea:
-            return {}, set(), {}
-        palia = self._palia.result()
+def sygkrisi(
+    ergates: ProcessPoolExecutor,
+    palio: Path,
+    f: Any,
+    zevgi: Mapping[str, tuple[str, str]],
+    apothiki: Path | None,
+    *,
+    anoxi: float,
+    meridio_olou: float,
+    simeiose: Callable[[str], None] = lambda vima: None,
+) -> tuple[dict[str, Simeio], set[str], dict[str, str]]:
+    """Το σημείο αλλαγής ανά GlobalId, όσα έχουν στην πραγματικότητα το ίδιο σχήμα, κομμένο σε άλλα τρίγωνα, και
+    όσα δεν μετρήθηκαν με τον λόγο. `zevgi`: GlobalId → αποτύπωμα της γεωμετρίας στο παλιό και στο νέο IFC (`f`).
+
+    Η σύγκριση ενός στοιχείου εξαρτάται μόνο από τα δύο αποτυπώματα και τις παραμέτρους. Μένει στην αποθήκη μόλις βγει:
+    τα IFC ανοίγουν για πλέγματα μόνο για όσα στοιχεία λείπουν από εκεί. Τα πλέγματα του παλιού διαβάζονται σε άλλη
+    διεργασία, όσο η κύρια διαβάζει του νέου."""
+    kleidia = {g: kleidi(*z, anoxi, meridio_olou) for g, z in zevgi.items()}
+    etoima = {g: e for g in zevgi if (e := pare_simeio(apothiki, kleidia[g])) is not None}
+    menoun = sorted(set(zevgi) - set(etoima))
+
+    def krata(g: str, simeio: Simeio | None, idio: bool, logos: str | None) -> None:
+        etoima[g] = (simeio, idio, logos)
+        fylaxe_simeio(apothiki, kleidia[g], simeio, idio, logos)
+
+    if menoun:
+        mellon = ergates.submit(palia_plegmata, palio, {g: zevgi[g][0] for g in menoun}, apothiki)
+        nea = plegmata_selidas(f, {g: zevgi[g][1] for g in menoun}, apothiki)
+        simeiose("πλέγματα του νέου")
+        palia = mellon.result()
+        for g in menoun:
+            if g not in nea:  # στοιχείο χωρίς σχήμα δεν έχει σημείο· με σχήμα και χωρίς τρίγωνα, δεν μετρήθηκε
+                krata(g, *((None, False, None) if zevgi[g][1] == KENO_SXIMA else (OLO, False, XORIS_TRIGONA)))
         gids = sorted(nea, key=lambda g: (-len(nea[g]), g))  # πρώτα τα βαριά, για να μοιραστούν στις διεργασίες
         eisodoi = [(nea[g], palia.get(g), anoxi, meridio_olou) for g in gids]
-        ola = dict(zip(gids, self._ergates.map(_ena, eisodoi, chunksize=2), strict=True))
-        pou = {g: s for g, (s, _) in ola.items()}
-        idia = {g for g, s in pou.items() if not s and _idios_ogkos(nea[g], palia[g], anoxi)}
-        return pou, idia, {g: logos for g, (_, logos) in ola.items() if logos is not None}
+        for g, (s, logos) in zip(gids, ergates.map(_ena, eisodoi, chunksize=2), strict=True):
+            krata(g, s, bool(not s and _idios_ogkos(nea[g], palia[g], anoxi)), logos)
+    pou = {g: s for g, (s, _, _) in etoima.items() if s is not None}
+    idia = {g for g, (_, idio, _) in etoima.items() if idio}
+    return pou, idia, {g: logos for g, (_, _, logos) in etoima.items() if logos is not None}
 
 
 @contextlib.contextmanager

@@ -27,7 +27,7 @@ from ..glb_arthroseis import arthroseis_ifc
 from ..glb_arthroseis.arthroseis import PSET as PSET_ARTHROSIS
 from .theseis import Theseis
 
-MORFI = 2  # αλλάζει όταν αλλάζει ο τρόπος που βγαίνει το αποτύπωμα: τα παλιά αρχεία της αποθήκης δεν ισχύουν πια
+MORFI = 3  # αλλάζει όταν αλλάζει ο τρόπος που βγαίνει το αποτύπωμα: τα παλιά αρχεία της αποθήκης δεν ισχύουν πια
 EIDI = ("geometria", "idiotites", "yliko")
 # Αύξων αριθμός που γράφει κάθε εξαγωγή: αλλάζει χωρίς να έχει αλλάξει το στοιχείο.
 AGNOOUNTAI: tuple[str, ...] = ("Αύξων_εξαγωγής",)
@@ -179,14 +179,20 @@ class _Anagnosi:
         return repr(round(v, 6) + 0.0) if isinstance(v, float) else repr(v)
 
     def geometria(self, e: Any) -> str:
+        """Το σχήμα, η θέση και οι οπές. Στοιχείο με δικό του σχήμα παίρνει και τις οπές κάθε συνόλου όπου ανήκει ως
+        μέρος: ο τριγωνιστής αφαιρεί και εκείνες."""
         m = self.thesi(getattr(e, "ObjectPlacement", None))
         ana = getattr(e, "Representation", None)
         meri: list[bytes] = []
         for r in ana.Representations if ana else ():
             for it in r.Items:
                 meri.append(self._sxima(it, m))
-        for rel in getattr(e, "HasOpenings", None) or ():
-            meri.append(self.geometria(rel.RelatedOpeningElement).encode())
+        foreis = [e]
+        while meri and (goneas := uel.get_aggregate(foreis[-1])) is not None:
+            foreis.append(goneas)
+        for x in foreis:
+            for rel in getattr(x, "HasOpenings", None) or ():
+                meri.append(self.geometria(rel.RelatedOpeningElement).encode())
         return _h(*sorted(meri))
 
     def _sxima(self, it: Any, m: NDArray[np.float64]) -> bytes:

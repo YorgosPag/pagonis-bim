@@ -73,7 +73,8 @@ sha256 πηγών, σύνολα)· τα θέματα που βρέθηκαν π�
 Με IFC συγκρίνεται μόνο το κτίριο του μοντέλου.
 
 Το καφασωτό δεν μετρά ως τοίχος και το χαμηλό τοιχάκι δεν χωρίζει ημιυπαίθριους (ADR-0018, ερμηνεία μηχανικού). Παράμετροι:
-`YPSOS_STITHAIOU_M`, `YPSOS_XORISMATOS_M`, `PAXOS_XORISMATOS_M`, `STROSEIS_DAPEDOU_M`, `ANOXI_YPSOUS_M`.
+`YPSOS_STITHAIOU_M`, `YPSOS_XORISMATOS_M`, `PAXOS_XORISMATOS_M`, `STROSEIS_DAPEDOU_M`, `ANOXI_YPSOUS_M`,
+`EPAFI_DAPEDOU_M`.
 
 Σε IFC χωρίς `PGH_C4D` ο όροφος βγαίνει από το υψόμετρο του `IfcBuildingStorey`, το layer από το
 `IfcPresentationLayerAssignment` ή την κλάση, και η ομάδα από την κλάση. Αν όροφος με στοιχεία, ή όλο το μοντέλο, δώσει

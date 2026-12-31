@@ -57,6 +57,7 @@ PROEPILOGES: dict[str, Any] = {
     "PAXOS_XORISMATOS_M": 0.26,  # χωρίς πηγή
     "STROSEIS_DAPEDOU_M": 0.10,  # τελικό δάπεδο πάνω από τη στάθμη ορόφου· χωρίς πηγή
     "ANOXI_YPSOUS_M": 0.02,  # χωρίς πηγή
+    "EPAFI_DAPEDOU_M": 0.05,  # ποδιά ως τόσο μακριά από εσωτερικό δάπεδο το ακουμπά (επίχρισμα, αρμός)· χωρίς πηγή
     "AHX_STHQ_REACH": 0.30,
     "MODEL_LOW_H": 50,
     "MODEL_BEAM_STUB": 0.20,
@@ -622,6 +623,8 @@ def model_plan(path: Any) -> Any:
             stithaio_psilo = o["y0"] <= L + S["MODEL_LOW_H"] and o["y1"] > dap + 100.0 * S["YPSOS_STITHAIOU_M"]
             if stithaio_psilo or o["y1"] >= L + S["MODEL_WALL_MIN_H"]:
                 acc[o["f"]]["HIGHW"].append(ft)  # yliko pano (toixos, ANW pano apo parathyro, kolona)
+            else:
+                acc[o["f"]]["XAMILA"].append(ft)  # τοιχάκι, στηθαίο, ποδιά
             if kd == "COL" and o["y0"] <= L + S["MODEL_LOW_H"] and o["y1"] >= L + S["MODEL_WALL_MIN_H"]:
                 acc[o["f"]]["COLF"].append(ft)
 
@@ -686,7 +689,7 @@ def model_plan(path: Any) -> Any:
                 lstub.append(p_)
         ANYe = ANY.difference(unary_union(lstub).buffer(0.002, join_style=2)) if lstub else ANY
         # την πλευρά την κρίνει μόνο το ύψος (ADR-0018), όχι το τι ακουμπά στα άκρα
-        XA = petasma.xamila_anoixta(ANY, U.get("HIGHW", Polygon()), II)
+        XA = petasma.xamila_anoixta(U.get("XAMILA", Polygon()), U.get("HIGHW", Polygon()), II, S["EPAFI_DAPEDOU_M"])
         ANYe, BMe = ANYe.difference(XA), BMe.difference(XA)
         C = unary_union([II, unary_union([ANYe, BMe]).intersection(near)])
         C = fill(C.buffer(0.005, join_style=2).buffer(-0.005, join_style=2))

@@ -9,6 +9,7 @@ from typing import Any
 import ifcopenshell.api.pset
 import pytest
 from ezdxf.filemanagement import new as neo_dxf
+from shapely.affinity import rotate
 from shapely.geometry import LineString, Polygon, box
 from shapely.ops import unary_union
 
@@ -139,6 +140,57 @@ def test_anafora_leei_ermineia_mixanikou() -> None:
 def test_xamilo_anamesa_se_kleista_menei_anoixto() -> None:
     """Τοιχάκι ανάμεσα σε κολόνα και τοίχο: ανοιχτό. Ποδιά με εσωτερικό δάπεδο από μέσα: κλειστή."""
     toixaki, psila = box(1, 0, 2, 0.25), unary_union([box(0, 0, 1, 0.25), box(2, 0, 3, 0.25)])
-    ola = unary_union([toixaki, psila])
-    assert petasma.xamila_anoixta(ola, psila, box(2, 0.25, 3, 2)).area == pytest.approx(0.25, abs=0.02)
-    assert petasma.xamila_anoixta(ola, psila, box(0, 0.25, 3, 2)).is_empty
+    assert petasma.xamila_anoixta(toixaki, psila, box(2, 0.25, 3, 2), 0.05).area == pytest.approx(0.25, abs=0.02)
+    assert petasma.xamila_anoixta(toixaki, psila, box(0, 0.25, 3, 2), 0.05).is_empty
+
+
+def test_koufoma_kleinei_mono_to_mikos_toy() -> None:
+    """Λεπτό κούφωμα πάνω στο μισό τοιχάκι: κλειστό εκείνο το μισό σε όλο το πάχος, ανοιχτό το άλλο. Και λοξά."""
+    toixaki, koufoma = box(0, 0, 4, 0.25), box(0, 0.09, 2, 0.16)
+    for gonia in (0, 30):
+        t, k = (rotate(x, gonia, origin=(0, 0)) for x in (toixaki, koufoma))
+        a = petasma.xamila_anoixta(t, k, Polygon(), 0.05)
+        assert a.area == pytest.approx(2.0 * 0.25, abs=0.03) and a.intersection(k).area < 1e-3
+
+
+def _spiti(p: Path, eidos: str, apostasi: float) -> Path:
+    """Σπίτι 8 × 6, τοίχος 0,25, νότιο παράθυρο 2 μ. με ποδιά 0,90 και δοκάρι στα 2,30 από πάνω."""
+    t = 0.25
+    a = t + apostasi
+    stoixeia: list[tuple[str, float, float, str, Any]] = [
+        ("ΔΑΠΕΔΑ", 0, 10, "ΔΑΠΕΔΑ/ΔΑΠΕΔΟ", box(a, a, 8 - a, 6 - a)),
+        ("ΦΕΡΩΝ", -18, 0, "ΠΛΑΚΕΣ/ΠΛΑΚΑ", box(0, 0, 8, 6)),
+        ("ΤΟΙΧΟΠΟΙΙΕΣ", 0, 280, "ΤΟΙΧΟΠΟΙΙΕΣ/Ν1", box(0, 0, 3, t)),
+        ("ΤΟΙΧΟΠΟΙΙΕΣ", 0, 280, "ΤΟΙΧΟΠΟΙΙΕΣ/Ν2", box(5, 0, 8, t)),
+        ("ΤΟΙΧΟΠΟΙΙΕΣ", 0, 280, "ΤΟΙΧΟΠΟΙΙΕΣ/Β", box(0, 6 - t, 8, 6)),
+        ("ΤΟΙΧΟΠΟΙΙΕΣ", 0, 280, "ΤΟΙΧΟΠΟΙΙΕΣ/Δ", box(0, 0, t, 6)),
+        ("ΤΟΙΧΟΠΟΙΙΕΣ", 0, 280, "ΤΟΙΧΟΠΟΙΙΕΣ/Α", box(8 - t, 0, 8, 6)),
+        ("ΤΟΙΧΟΠΟΙΙΕΣ", 0, 90, "ΤΟΙΧΟΠΟΙΙΕΣ/ΠΟΔΙΑ", box(3, 0, 5, t)),
+        ("ΦΕΡΩΝ", 230, 280, "ΔΟΚΑΡΙΑ/ΔΟΚΑΡΙ", box(3, 0, 5, t)),
+    ]
+    if eidos == "κούφωμα":
+        stoixeia.append(("ΚΟΥΦΩΜΑΤΑ", 90, 230, "ΚΟΥΦΩΜΑΤΑ/Κ", box(3, 0.09, 5, 0.16)))
+    if eidos == "πρέκι":
+        stoixeia.append(("ΤΟΙΧΟΠΟΙΙΕΣ", 210, 230, "ΣΕΝΑΖ_ΠΡΕΚΙΑ/Π", box(3, 0, 5, t)))
+    L = ["F 1 0.0"]
+    for k, (ly, y0, y1, pth, q) in enumerate(stoixeia):
+        L.append(f"O {k} 1 {ly} {y0} {y1} ΟΡΟΦΟΣ_1/{pth}")
+        L.append(f"P {k} " + " ".join(f"{100 * x},{100 * y}" for x, y in list(q.exterior.coords)[:-1]))
+    p.write_text("\n".join(L) + "\n", encoding="utf-8")
+    return p
+
+
+@pytest.mark.parametrize(
+    ("eidos", "apostasi"),
+    [("κούφωμα", 0.0), ("κούφωμα", 0.03), ("χωρίς κούφωμα", 0.02), ("χωρίς κούφωμα", 0.03), ("πρέκι", 0.0)],
+)
+def test_podia_kato_apo_dokari_menei_kleisti(tmp_path: Path, eidos: str, apostasi: float) -> None:
+    with nok_grafeiou.parametroi({}):
+        mp = nok_grafeiou.model_plan(_spiti(tmp_path / "s.txt", eidos, apostasi))
+    assert unary_union(mp[1]["G"]).area == pytest.approx(48.0, abs=0.005)
+
+
+def test_epafi_dapedoy_einai_parametros(tmp_path: Path) -> None:
+    with nok_grafeiou.parametroi({"EPAFI_DAPEDOU_M": 0.01}):
+        mp = nok_grafeiou.model_plan(_spiti(tmp_path / "s.txt", "χωρίς κούφωμα", 0.03))
+    assert unary_union(mp[1]["G"]).area < 47.5

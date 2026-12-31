@@ -15,6 +15,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from itertools import pairwise
+from math import sqrt
 from typing import Any
 
 import ifcopenshell.util.element as uel
@@ -71,16 +72,30 @@ def _polygona(g: Any) -> list[Any]:
     return [p for p in getattr(g, "geoms", [g]) if p.geom_type == "Polygon" and not p.is_empty]
 
 
-def xamila_anoixta(any_: Any, highw: Any, eso: Any) -> Any:
-    """Χαμηλά τοιχάκια (υλικό μόνο κάτω, ως το όριο ύψους) που δεν ακουμπούν σε εσωτερικό δάπεδο: ανοιχτή πλευρά, όποια
-    στοιχεία κι αν έχουν στα άκρα τους και όποιο δοκάρι κι αν περνά από πάνω. Η ποδιά παραθύρου
-    ακουμπά σε εσωτερικό δάπεδο και μένει κλειστή."""
+def _platos(p: Any) -> float:
+    """Πάχος λωρίδας από εμβαδόν και περίμετρο (ακριβές σε ορθογώνιο, με όποια στροφή)."""
+    miso = float(p.length) / 2
+    return (miso - sqrt(max(miso**2 - 4 * float(p.area), 0.0))) / 2
+
+
+def xamila_anoixta(xamila: Any, highw: Any, eso: Any, epafi: float) -> Any:
+    """Χαμηλά τοιχάκια που είναι ανοιχτή πλευρά, όποια στοιχεία κι αν έχουν στα άκρα τους και όποιο δοκάρι κι αν περνά
+    από πάνω. `xamila`: τα στοιχεία που δεν φτάνουν ψηλά, ολόκληρα. `highw`: ό,τι φτάνει ψηλά (τοίχος, κούφωμα, πρέκι).
+
+    Κλειστό μένει, σε όλο το πάχος του, το μήκος που έχει κάτι από πάνω του, κι ας είναι το κούφωμα πιο λεπτό από την
+    ποδιά. Κλειστή μένει και η ποδιά δίπλα σε εσωτερικό δάπεδο: ως `epafi` (μ.) μακριά, στο 1/4 του μήκους της."""
     r = []
-    for p_ in _polygona(any_.difference(highw.buffer(0.002, join_style=2))):
-        x0, y0, x1, y1 = p_.bounds
-        mikos = max(x1 - x0, y1 - y0)
-        if p_.area >= 0.01 and p_.buffer(0.02, join_style=2).intersection(eso).area < 0.25 * 0.02 * mikos:
-            r.append(p_)
+    for olo in _polygona(xamila):
+        w = _platos(olo)
+        pano = olo.intersection(highw).buffer(-0.005, join_style=2).buffer(0.005, join_style=2)
+        # το φάρδεμα κατά w πιάνει όλο το πάχος, αλλά και w κατά μήκος: αυτό το δίνει πίσω το δεύτερο φάρδεμα
+        elefthero = olo.difference(pano.buffer(w, join_style=2)).buffer(w, join_style=2)
+        for p_ in _polygona(olo.difference(highw.buffer(0.002, join_style=2)).intersection(elefthero)):
+            x0, y0, x1, y1 = p_.bounds
+            orio = 0.25 * max(x1 - x0, y1 - y0)
+            dipla = eso.boundary.intersection(p_.buffer(epafi, join_style=2)).length - 2 * epafi
+            if p_.area >= 0.01 and dipla < orio and p_.intersection(eso).area < 0.25 * p_.area:
+                r.append(p_)
     return unary_union(r).buffer(0.002, join_style=2)
 
 

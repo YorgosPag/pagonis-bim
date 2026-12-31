@@ -21,6 +21,7 @@ from .geometria import kommatia
 
 PIGI = "FEK-A-88-2026"
 ANOXI = 0.001  # μ., αριθμητική ανοχή
+ANOXI_KENOU = 5 * ANOXI  # μ., μήκος πλευράς που δεν μετρά ως κενό ή ως κομμάτι απέναντι
 ANOXI_PROSOPOU = 0.01  # μ., απόκλιση της γραμμής προσώπου από την πλευρά του οικοπέδου
 ANAGNOSI = "ανάγνωση του γραφείου"
 
@@ -114,30 +115,38 @@ def _kena(a: float, b: float, epafes: Sequence[tuple[float, float]]) -> list[tup
     return out
 
 
-def _apostasi_apenanti(plevra: Any, a: float, b: float, toixos: Any) -> float:
-    """Πόσο απέχει από την πλευρά ο τοίχος που είναι κάθετα απέναντι στο κομμάτι [a, b]."""
+def _apenanti(plevra: Any, a: float, b: float, toixos: Any) -> Any:
+    """Ο τοίχος που είναι κάθετα απέναντι στο κομμάτι [a, b] της πλευράς."""
     peri = min(2 * ANOXI, (b - a) / 4)  # ο τοίχος του διπλανού κομματιού ακουμπά στα άκρα και δεν μετρά
     lorida = substring(plevra, a + peri, b - peri).buffer(plevra.hausdorff_distance(toixos), cap_style="flat")
-    apenanti = toixos.intersection(lorida)
+    return toixos.intersection(lorida)
+
+
+def _apostasi_apenanti(plevra: Any, a: float, b: float, toixos: Any) -> float:
+    """Πόσο απέχει από την πλευρά ο τοίχος απέναντι στο κομμάτι [a, b]."""
+    apenanti = _apenanti(plevra, a, b, toixos)
     return float(plevra.distance(toixos if apenanti.is_empty else apenanti))
 
 
-def _krisi_plevras(stoixeio: Any, toixos: Any, plevra: Any, p: Mapping[str, float]) -> tuple[bool, float]:
-    """Αν ο τοίχος εφάπτεται στο κομμάτι της πλευράς απέναντι από το στοιχείο, και πόσα μ. απέχει εκεί."""
+def _krisi_plevras(stoixeio: Any, toixos: Any, plevra: Any, p: Mapping[str, float]) -> tuple[bool, float, bool]:
+    """Αν ο τοίχος εφάπτεται στο κομμάτι της πλευράς απέναντι από το στοιχείο, πόσα μ. απέχει εκεί, και αν η κρίση
+    είναι ανάγνωση του γραφείου (τοίχος σε εσοχή πίσω από το στοιχείο, ή στοιχείο απέναντι από κορυφή)."""
     anoxi = p["ORIO_EFAPTETAI_MAX_M"] + 2 * ANOXI  # το `toixos` είναι ήδη κομμένο κατά ANOXI γύρω από το στοιχείο
     zoni = plevra.buffer(anoxi, cap_style="flat")
     epafes = _enose([_diastima(plevra, g) for g in kommatia(toixos.intersection(zoni))])
     a, b = _diastima(plevra, stoixeio)
-    if _provallei_pros(stoixeio, toixos, plevra, anoxi):
+    kena = _kena(a, b, epafes)
+    korifi = b - a <= ANOXI_KENOU  # όλο το στοιχείο πέφτει έξω από το άκρο: η πλευρά δεν έχει κομμάτι απέναντί του
+    if not korifi and _provallei_pros(stoixeio, toixos, plevra, anoxi):
         # ο τοίχος πίσω από το στοιχείο εφάπτεται σε όλο το πλάτος του· αλλιώς είναι σε εσοχή
-        kena = _kena(a, b, epafes)
-        if sum(d - c for c, d in kena) <= ANOXI * 5:
-            return True, _apostasi_apenanti(plevra, a, b, toixos)
-        return False, min(_apostasi_apenanti(plevra, c, d, toixos) for c, d in kena)
-    # το στοιχείο είναι δίπλα στον τοίχο: μετρά ο τοίχος που φτάνει ως εκεί
+        if sum(d - c for c, d in kena) <= ANOXI_KENOU:
+            return True, _apostasi_apenanti(plevra, a, b, toixos), False
+        return False, min(_apostasi_apenanti(plevra, c, d, toixos) for c, d in kena), False
+    # το στοιχείο είναι δίπλα στον τοίχο ή απέναντι από κορυφή: μετρά ο τοίχος που φτάνει ως εκεί
+    esoxi = any(_apenanti(plevra, c, d, toixos).area > ANOXI for c, d in kena)
     mikos = sum(d - c for c, d in epafes if c <= b + anoxi and d >= a - anoxi)
     komati = substring(plevra, max(a - anoxi, 0), min(b + anoxi, plevra.length))
-    return mikos >= p["ORIO_EPAFI_MIN_M"] - ANOXI, float(komati.distance(toixos))
+    return mikos >= p["ORIO_EPAFI_MIN_M"] - ANOXI, float(komati.distance(toixos)), korifi or esoxi
 
 
 def elegxos(
@@ -169,15 +178,18 @@ def elegxos(
         simeiosi = "δεν βρέθηκε τοίχος του ορόφου"
         return Apostasi("fail", konta[0][0], f"211 παρ. {par}", simeiosi=simeiosi, dromos=dromos)
     apo_toixo = []
+    anagnosi = False
     for d, pl in konta:
-        efaptetai, t = _krisi_plevras(stoixeio, toixos, pl, p)
+        efaptetai, t, a = _krisi_plevras(stoixeio, toixos, pl, p)
         if not efaptetai:
             return Apostasi("fail", d, f"211 παρ. {par}", t, dromos=dromos)
         apo_toixo.append(t)
+        anagnosi = anagnosi or a
     if dromos is not None:
         return Apostasi("den_elegxthike", dromos, f"211 παρ. {par}", simeiosi=DROMOS, dromos=dromos)
     if konta:
-        return Apostasi("ok", konta[0][0], "211 παρ. 11", apo_toixo[0], "" if apo_toixo[0] <= ANOXI else ANAGNOSI)
+        simeiosi = ANAGNOSI if anagnosi or apo_toixo[0] > ANOXI else ""
+        return Apostasi("ok", konta[0][0], "211 παρ. 11", apo_toixo[0], simeiosi)
     return Apostasi("ok", kontines[0][0] if kontines else math.inf, f"211 παρ. {par}")
 
 

@@ -62,6 +62,7 @@ from .synexeia import (
     Kommati,
     OriaSynexeias,
     Rythmisi,
+    Somata,
     Toixoi,
     Xoros,
     diavase_rythmisi,
@@ -804,13 +805,15 @@ def krine_monosi_mesa(
     ]
     if not lista:
         return [], {"kommatia": 0, "xoris_xoro": 0}
-    xoroi = m.xoroi(r)
+    xoroi = Somata(m.xoroi(r))
     x = r.agnooun
     agnooun = {g for g in m.st if x is not None and x.pianei(m.stoixeia[g], m.layers(g) if x.layer else [])}
+    soma = {g: Xoros(False, s.v, s.t) for g, s in m.st.items()}
+    somata = Somata([s for g, s in soma.items() if g not in agnooun])
     ev = []
     xoris = 0
     for g in lista:
-        mesa, ekso = vlepei_mesa(g, m.st, agnooun, xoroi)
+        mesa, ekso = vlepei_mesa(soma[g], somata, xoroi)
         xoris += mesa == ekso == 0
         if mesa >= r.oria.min_emvado_m2 and mesa >= ekso:
             ev.append(_somatos(m, g, "monosi_mesa", logos=f"{mesa:.2f} m² μέσα, {ekso:.2f} m² έξω"))

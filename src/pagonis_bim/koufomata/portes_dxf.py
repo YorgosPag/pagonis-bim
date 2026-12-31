@@ -416,6 +416,25 @@ def sygkrine_orofo(
 # ---------------------------------------------------------------------------------------------------------------
 
 
+def _arithmos_orofou(onoma: str) -> int | None:
+    """Ο αριθμός ορόφου που γίνεται αντιστοιχία με όνομα DXF, ή None (π.χ. «ΔΩΜΑ»)."""
+    return int(onoma) if re.fullmatch(r"-?\d+", onoma.strip()) else None
+
+
+def _logos_xoris_arithmo(onoma: str) -> str:
+    if not onoma.strip():
+        return "κουφώματα χωρίς όροφο IFC ή σε όροφο χωρίς όνομα: δεν αντιστοιχίζονται σε DXF"
+    return f"το όνομα ορόφου IFC «{onoma}» δεν είναι αριθμός: δεν αντιστοιχίζεται σε DXF"
+
+
+def _logos_dxf(arxeio: str, n: int, orofoi_ifc: list[str]) -> str:
+    """Γιατί δεν συγκρίθηκε ένα DXF: λείπει ο όροφος από το IFC, ή υπάρχει χωρίς κουφώματα."""
+    onoma = next((o for o in orofoi_ifc if _arithmos_orofou(o) == n), None)
+    if onoma is None:
+        return f"DXF «{arxeio}» χωρίς όροφο IFC {n}"
+    return f"DXF «{arxeio}»: ο όροφος IFC «{onoma}» δεν έχει κουφώματα"
+
+
 def sygkrine(
     ifc: Path,
     dxf_fakelos: Path,
@@ -437,9 +456,11 @@ def sygkrine(
     sy = Sygkrisi(str(Path(ifc).name), a.ifc_sha256, [], ax, stroseis=tuple(stroseis), perioxi=perioxi)
     antistoixismenoi: set[int] = set()
     for onoma in sorted(a.orofoi):
-        if not re.fullmatch(r"-?\d+", onoma.strip()):
+        n = _arithmos_orofou(onoma)
+        if n is None:
+            logos = _logos_xoris_arithmo(onoma)
+            sy.eyrimata.append(Eyrima(onoma or "—", E_DEN_SYGKRITHIKE, 0.0, 0.0, leptomeries=logos))
             continue
-        n = int(onoma)
         if n not in arxeia:
             sy.eyrimata.append(
                 Eyrima(
@@ -468,7 +489,7 @@ def sygkrine(
                     0.0,
                     0.0,
                     tag=p.name,
-                    leptomeries=f"DXF «{p.name}» χωρίς όροφο IFC {n}",
+                    leptomeries=_logos_dxf(p.name, n, a.orofoi_ifc),
                 )
             )
     if not sy.pigies:

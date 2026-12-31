@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import math
 from concurrent.futures import ThreadPoolExecutor
@@ -750,3 +751,27 @@ def test_oi_partides_etoimazontai_ligo_ligo() -> None:
             plirothikan += 1
     assert (etoimes, plirothikan) == (12, 12)
     assert megisto <= 3
+
+
+@pytest.mark.parametrize("diergasies", [1, 2])
+def test_etoimes_metriseis_zevgon_dinoun_idio_apotelesma(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, diergasies: int
+) -> None:
+    """ADR-0036: ζεύγος που δεν άλλαξε δεν ξαναμετριέται· αλλαγή στα τρίγωνα ή στα όρια αλλάζει το κλειδί."""
+    st, zevgi, o = _seira_kouton(20), _zevgi_seiras(20), pyli_mod.Oria()
+    olo = pyli_mod.metrise_zevgi(st, zevgi, o)
+    monkeypatch.setattr(pyli_mod, "PARTIDA", 3)
+    db = tmp_path / "a.sqlite"
+
+    def trexe(z: list[tuple[str, str]], oria: pyli_mod.Oria) -> tuple[dict[tuple[str, str], Any], int, int]:
+        with pyli_mod.apotelesmata_zevgon(db) as apo:
+            return pyli_mod.metrise_zevgi(st, z, oria, diergasies, apo), apo.m.etoima, apo.m.nea
+
+    assert trexe(zevgi[:7], o)[1:] == (0, 7)
+    r, etoima, nea = trexe(zevgi, o)
+    assert list(r.items()) == list(olo.items()) and (etoima, nea) == (7, len(olo) - 7)
+    r, etoima, nea = trexe(zevgi, o)
+    assert list(r.items()) == list(olo.items()) and (etoima, nea) == (len(olo), 0)
+    assert trexe(zevgi, dataclasses.replace(o, vima_m=o.vima_m * 2))[1:] == (0, len(olo))
+    st["g0"].v[:, 1] *= 2
+    assert trexe(zevgi, o)[1:] == (len(olo) - 1, 1)

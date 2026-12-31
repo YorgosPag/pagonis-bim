@@ -32,11 +32,12 @@ import ifcopenshell.util.unit as uun
 import numpy as np
 from shapely.errors import ShapelyError
 
-from ..apotelesmata import Apotelesmata
+from ..apotelesmata import Apotelesmata, apotypoma, ekdosi_kodika
 from ..entoles_koina import bcf
 from ..meleti.elegxoi import grapse_bcf
 from ..plegma import etoima_trigona, plegmata
 from ..plegma_apothiki import kleidia, plegmata_me_apothiki
+from . import metrisi
 from .elegxos import (
     SXESI_CLASH,
     Fl,
@@ -373,8 +374,19 @@ def _me_seira(ex: Executor, partides: Iterable[Partida], anoixtes: int) -> Itera
         yield oura.popleft().result()
 
 
+ELEGXOS_ZEVGON = "koinos-ogkos-zevgon"  # στην κοινή αποθήκη αποτελεσμάτων
+
+
+def apotelesmata_zevgon(arxeio: Path | None) -> Apotelesmata:
+    return Apotelesmata(arxeio, ELEGXOS_ZEVGON, ekdosi_kodika(metrisi))
+
+
 def metrise_zevgi(
-    st: dict[str, Stoixeio], zevgi: list[tuple[str, str]], o: Oria, diergasies: int = 1
+    st: dict[str, Stoixeio],
+    zevgi: list[tuple[str, str]],
+    o: Oria,
+    diergasies: int = 1,
+    apo: Apotelesmata | None = None,
 ) -> dict[tuple[str, str], Koino]:
     """Κοινός όγκος κάθε ζεύγους που το κοινό του κουτί ξεπερνά τα όρια. Τα υπόλοιπα δεν μπορούν να τα ξεπεράσουν.
 
@@ -385,22 +397,39 @@ def metrise_zevgi(
         d = k[3:] - k[:3]
         if float(d.min()) > o.vathos_m and float(np.prod(d)) > o.ogkos_m3:
             lista.append((ga, gb, k))
-    kommatia = list(_kommatia(st, lista))
+    r: list[Koino] = [Koino()] * len(lista)
+    kleidia_z: list[tuple[Any, ...]] = []
+    menoun = list(range(len(lista)))
+    if apo is not None:
+        # το κλειδί έχει ό,τι διαβάζει η `metrise`: τρίγωνα των δύο, κοινό κουτί, βήμα και όριο κελιών (ADR-0036)
+        trigona = {g: apotypoma(st[g].v[st[g].t]) for g in {g for z in lista for g in z[:2]}}
+        kleidia_z = [(trigona[a], trigona[b], k, float(o.vima_m), int(o.max_kelia)) for a, b, k in lista]
+        menoun = []
+        for i, kleidi in enumerate(kleidia_z):
+            if (x := apo.etoimo(kleidi)) is None:
+                menoun.append(i)
+            else:
+                r[i] = Koino(x[0], x[1], tuple(x[2]), x[3])
+    kommatia = [[menoun[j] for j in x] for x in _kommatia(st, [lista[i] for i in menoun])]
 
     def partides() -> Iterator[Partida]:
         for x in kommatia:
             p = [lista[i] for i in x]
             yield {g: st[g].v[st[g].t] for g in {g for z in p for g in z[:2]}}, p, o.vima_m, o.max_kelia
 
-    r: list[Koino] = [Koino()] * len(lista)
-    if diergasies > 1 and len(kommatia) > 1:
-        with ProcessPoolExecutor(diergasies) as ex:
-            apo = list(_me_seira(ex, partides(), 2 * diergasies))
-    else:
-        apo = [_partida(p) for p in partides()]
-    for x, koina in zip(kommatia, apo, strict=True):
+    def krata(x: list[int], koina: list[Koino]) -> None:  # μόλις τελειώσει η παρτίδα: ό,τι γράφτηκε μένει σε διακοπή
         for i, koino in zip(x, koina, strict=True):
             r[i] = koino
+            if apo is not None:
+                apo.grapse(kleidia_z[i], [koino.ogkos, koino.vathos, koino.kentro, koino.akyro])
+
+    if diergasies > 1 and len(kommatia) > 1:
+        with ProcessPoolExecutor(diergasies) as ex:
+            for x, koina in zip(kommatia, _me_seira(ex, partides(), 2 * diergasies), strict=True):
+                krata(x, koina)
+    else:
+        for x, p in zip(kommatia, partides(), strict=True):
+            krata(x, _partida(p))
     return {(a, b): koino for (a, b, _), koino in zip(lista, r, strict=True)}
 
 
@@ -940,9 +969,9 @@ class Apofasi:
 
 
 def _krine_zevgi(
-    m: Montelo, zevgi: list[tuple[str, str]], kan: Kanones, diergasies: int
+    m: Montelo, zevgi: list[tuple[str, str]], kan: Kanones, diergasies: int, apo: Apotelesmata
 ) -> tuple[list[dict[str, Any]], int]:
-    metra = metrise_zevgi(m.st, zevgi, kan.oria, diergasies)
+    metra = metrise_zevgi(m.st, zevgi, kan.oria, diergasies, apo)
     return [e for (a, b), k in metra.items() if (e := krine(m, a, b, k, kan)) is not None], len(metra)
 
 
@@ -983,7 +1012,8 @@ def pyli(
         for i, j in ypopsifia([m.st[g] for g in gids], 0.0)
         if gids[i] in elegxomena or gids[j] in elegxomena or frozenset((gids[i], gids[j])) in xameni
     ]
-    ev, metrithikan = _krine_zevgi(m, zevgi, kan, diergasies)
+    apo_z = apotelesmata_zevgon(apotelesmata)
+    ev, metrithikan = _krine_zevgi(m, zevgi, kan, diergasies, apo_z)
     ev += krine_theseis(m, kan) + krine_somata(m, elegxomena, kan) + krine_logous(m, elegxomena, kan)
     lathos_opes, diples_opes = krine_opes(m, elegxomena, kan)
     _grapse_aitia(ev, lathos_opes)
@@ -999,7 +1029,7 @@ def pyli(
         mv.fortose(x for e in lathi for x in _kleidi(e) if x)
         zv = [z for e in lathi if (z := _kleidi(e))[1] and z[0] in mv.st and z[1] in mv.st]
         monoi = {z[0] for e in lathi if not (z := _kleidi(e))[1] and z[0] in mv.stoixeia}
-        palia = _krine_zevgi(mv, zv, kan, 1)[0] + krine_somata(mv, monoi, kan) + krine_logous(mv, monoi, kan)
+        palia = _krine_zevgi(mv, zv, kan, 1, apo_z)[0] + krine_somata(mv, monoi, kan) + krine_logous(mv, monoi, kan)
         palia += krine_opes(mv, monoi, kan)[0]
         if any(e["eidos"] in EIDI_THESIS or _kleidi(e)[0] in m.anoigmata for e in lathi):
             mv.fortose(mv.stoixeia)
@@ -1011,6 +1041,7 @@ def pyli(
         for e in lathi:
             e["neo"] = _neo_lathos(e, prin.get(_tautotita(e)), kan.oria)
     apo.kleise()
+    apo_z.kleise()
     ev.sort(key=lambda e: (e["kathestos"], not e.get("neo", True), -e["ogkos_m3"], _tautotita(e)))
     for n, e in enumerate(ev, 1):
         e["id"] = f"PE-{n:05d}"
@@ -1029,7 +1060,10 @@ def pyli(
         "sha256_ifc": _sha256(ifc),
         "vasi": {"ifc": vasi.name, "sha256_ifc": _sha256(vasi)} if vasi is not None else None,
         "kanones": {"arxeio": kan.arxeio, "sha256": kan.sha256} if kan.arxeio else None,
-        "apotelesmata": dataclasses.asdict(apo.m) if apotelesmata is not None else None,
+        "apotelesmata": dataclasses.asdict(apo.m)
+        | {"zevgi_etoima": apo_z.m.etoima, "zevgi_nea": apo_z.m.nea, "sfalma": apo.m.sfalma or apo_z.m.sfalma}
+        if apotelesmata is not None
+        else None,
         "oria": {
             f.name: {"timi": getattr(kan.oria, f.name), "pigi": f.metadata["pigi"]}
             if getattr(kan.oria, f.name) == f.default
@@ -1152,7 +1186,8 @@ def _md(d: dict[str, Any], deigma: int = 60) -> str:
     if d["apotelesmata"] is not None:
         x = d["apotelesmata"]
         g += [
-            f"- **Γρήγορος έλεγχος:** {x['etoima']} αποτελέσματα έτοιμα, {x['nea']} μετρήθηκαν τώρα. "
+            f"- **Γρήγορος έλεγχος:** {x['etoima']} αποτελέσματα έτοιμα, {x['nea']} μετρήθηκαν τώρα· "
+            f"ζεύγη: {x['zevgi_etoima']} έτοιμα, {x['zevgi_nea']} τώρα. "
             "Η έγκριση έκδοσης θέλει πλήρη έλεγχο, χωρίς `--apotelesmata`"
             + (f" · η αποθήκη δεν χρησιμοποιήθηκε: {x['sfalma']}" if x["sfalma"] else "")
         ]

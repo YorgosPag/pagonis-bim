@@ -14,6 +14,7 @@ import ifcopenshell.api.aggregate
 import numpy as np
 import pytest
 
+from pagonis_bim import plegma_apothiki
 from pagonis_bim.cli import main
 from pagonis_bim.epikalypseis import pyli as pyli_mod
 from pagonis_bim.epikalypseis.elegxos import ypopsifia
@@ -28,6 +29,7 @@ from pagonis_bim.epikalypseis.pyli import (
     pyli,
 )
 from pagonis_bim.epikalypseis.somata import anoixto_mikos, tomi
+from pagonis_bim.plegma_apothiki import kleidia
 from test_symfiliosi import Mont, _plegma
 
 Kouti = tuple[float, float, float, float, float, float]
@@ -775,3 +777,18 @@ def test_etoimes_metriseis_zevgon_dinoun_idio_apotelesma(
     assert trexe(zevgi, dataclasses.replace(o, vima_m=o.vima_m * 2))[1:] == (0, len(olo))
     st["g0"].v[:, 1] *= 2
     assert trexe(zevgi, o)[1:] == (len(olo) - 1, 1)
+
+
+def test_kleidia_mia_fora_ana_montelo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Η σύγκριση με τη βάση και η φόρτωση των πλεγμάτων μοιράζονται τα ίδια κλειδιά· το αποτέλεσμα δεν αλλάζει."""
+    neo, vasi = _montelo(tmp_path / "n.ifc", epipleon=True), _montelo(tmp_path / "v.ifc")
+    kliseis: list[int] = []
+    for mod in (pyli_mod, plegma_apothiki):
+        monkeypatch.setattr(mod, "kleidia", lambda f, x: kliseis.append(len(x)) or kleidia(f, x))
+    xoris = pyli(neo, "procheiri", vasi=vasi, nimata=1)
+    assert len(kliseis) == 2
+    kliseis.clear()
+    for _ in range(2):  # άδεια και γεμάτη αποθήκη
+        r = pyli(neo, "procheiri", vasi=vasi, apothiki=tmp_path / "a.sqlite", nimata=1)
+        assert r.dedomena["evrimata"] == xoris.dedomena["evrimata"]
+    assert len(kliseis) == 4

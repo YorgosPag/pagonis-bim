@@ -264,12 +264,22 @@ class Montelo:
         self.st: dict[str, Stoixeio] = {}
         self._layers: dict[str, list[str]] = {}
         self._kelyfi: dict[str, list[Fl]] = {}
+        self._kleidia: dict[int, str | None] | None = None
+        self._xoroi: tuple[Rythmisi, list[Xoros]] | None = None
+
+    def kleidia(self) -> dict[int, str | None]:
+        """Το κλειδί περιεχομένου κάθε στοιχείου ανά step id, μία φορά: το αρχείο δεν αλλάζει όσο είναι ανοιχτό."""
+        if self._kleidia is None:
+            self._kleidia = kleidia(self.f, list(self.stoixeia.values()))
+        return self._kleidia
 
     def fortose(self, gids: Iterable[str]) -> None:
         """Πλέγματα για τα στοιχεία που δεν έχουν ακόμη. Χωρίς πλέγμα δεν μπαίνουν στο `st`."""
         lista = [self.stoixeia[g] for g in sorted(set(gids) - set(self.st)) if g in self.stoixeia]
         if self.apothiki is not None:
-            pl = plegmata_me_apothiki(self.f, lista, self.apothiki, nimata=self.nimata)[0]
+            # για λίγα στοιχεία βγαίνουν μόνο τα δικά τους κλειδιά, εκτός αν υπάρχουν ήδη όλα
+            kl = self.kleidia() if self._kleidia is not None or 2 * len(lista) > len(self.stoixeia) else None
+            pl = plegmata_me_apothiki(self.f, lista, self.apothiki, nimata=self.nimata, etoima=kl)[0]
         else:
             pl = plegmata(self.f, lista, nimata=self.nimata)
         for e in lista:
@@ -308,7 +318,12 @@ class Montelo:
         return {g: self._kelyfi[g] for g in gids}
 
     def xoroi(self, r: Rythmisi) -> list[Xoros]:
-        """Οι IfcSpace που λένε αν είναι μέσα ή έξω, με το σώμα τους."""
+        """Οι IfcSpace που λένε αν είναι μέσα ή έξω, με το σώμα τους. Μία φορά για την ίδια ρύθμιση."""
+        if self._xoroi is None or self._xoroi[0] is not r:
+            self._xoroi = r, self._diavase_xorous(r)
+        return list(self._xoroi[1])
+
+    def _diavase_xorous(self, r: Rythmisi) -> list[Xoros]:
         eidos = {e.id(): x for e in self.f.by_type("IfcSpace") if (x := ekso_xoros(e, r)) is not None}
         pl = plegmata(self.f, [self.f.by_id(i) for i in eidos], nimata=self.nimata) if eidos else {}
         onoma = {e.id(): str(e.Name or "") for e in self.f.by_type("IfcSpace")}
@@ -915,8 +930,7 @@ def allagmena(neo: Montelo, vasi: Montelo, kan: Kanones) -> tuple[set[str], set[
     """GlobalId με άλλο σώμα, θέση ή όνομα από τη βάση, και ζεύγη που έχασαν τη δήλωσή τους στο IFC.
 
     Στοιχείο που δεν μπορεί να συγκριθεί λογαριάζεται αλλαγμένο."""
-    kn = {g: k for g, k in zip(neo.stoixeia, kleidia(neo.f, list(neo.stoixeia.values())).values(), strict=True)}
-    kv = {g: k for g, k in zip(vasi.stoixeia, kleidia(vasi.f, list(vasi.stoixeia.values())).values(), strict=True)}
+    kn, kv = ({g: m.kleidia()[e.id()] for g, e in m.stoixeia.items()} for m in (neo, vasi))
     epiloges = [y for x in kan.lista for y in (x.a, x.b) if y is not None]
     me_ylika = any(x.yliko for x in epiloges)
     me_layers = any(x.layer for x in epiloges)

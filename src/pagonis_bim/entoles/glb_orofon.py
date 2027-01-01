@@ -29,6 +29,12 @@ def parser(sub: Any) -> argparse.ArgumentParser:
         "--apothiki",
         help="αρχείο με έτοιμα πλέγματα από προηγούμενη εκτέλεση: ξαναϋπολογίζεται μόνο ό,τι άλλαξε (GLB-ΑΠΟΘ-01)",
     )
+    g.add_argument(
+        "--diergasies",
+        type=int,
+        default=1,
+        help="πόσα στοιχεία που άλλαξαν υπολογίζονται μαζί (προεπιλογή 1· πάνω από 1 θέλει --apothiki)",
+    )
     return g
 
 
@@ -40,6 +46,7 @@ def trexe(a: argparse.Namespace) -> int:
             a.kratise,
             a.gltf_transform,
             apothiki=Path(a.apothiki) if a.apothiki else None,
+            diergasies=a.diergasies,
         )
     except (OSError, ValueError, RuntimeError, sqlite3.Error) as e:
         print(f"✗ glb-orofon: {e}", file=sys.stderr)

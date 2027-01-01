@@ -103,3 +103,48 @@ def test_apagorevmenes_theseis(mod: Any, tmp_path: Path, pou: str) -> None:
         (ei / onoma).write_bytes(b"{}")
     with pytest.raises(ValueError):
         pg.paragogi(ei, tmp_path / "out", paragogos=mod, apothiki=tmp_path / pou)
+
+
+_PSEFTIKOS = """
+SETTINGS = {"SIMPL_MIN_TRIS": 200, "SLOPPY_MIN_TRIS": 300, "DROP": []}
+
+def aplopoiisi(P, I, S, cnt, orio, kouf=False, sl=False):
+    cnt["simpl"] = cnt.get("simpl", 0) + 1
+    cnt["haus_max_kouf"] = max(cnt.get("haus_max_kouf", 0.0), orio / 2)
+    return I[::2]
+"""
+
+
+def test_paralila_idio_me_seiriaka(tmp_path: Path) -> None:
+    p = tmp_path / "paragogos_dokimis.py"
+    p.write_text(_PSEFTIKOS, encoding="utf-8")
+    mod: Any = pg.fortose_paragogo(p)
+    prototypi = mod.aplopoiisi
+    plegmata = [_plegma(), _plegma(500, 1.0), _plegma(), _plegma(100)]  # ένα διπλό, ένα πολύ μικρό
+
+    def main() -> tuple[list[Any], dict[str, Any]]:
+        cnt: dict[str, Any] = {}
+        return [mod.aplopoiisi(P, I, mod.SETTINGS, cnt, 0.1, True) for P, I in plegmata], cnt  # noqa: E741
+
+    def me(db: Path) -> tuple[tuple[list[Any], dict[str, Any]], ap.Metrisi]:
+        with ap.me_apothiki(mod, db) as m:
+            return main(), m
+
+    db = tmp_path / "p.sqlite"
+    assert ap.gemise(mod, db, 2, lambda: main() and None) == 2
+    assert mod.aplopoiisi is prototypi
+    (seir, cnt_s), m_s = me(tmp_path / "s.sqlite")
+    (par, cnt_p), m_p = me(db)
+    assert all(np.array_equal(a, b) and a.dtype == b.dtype for a, b in zip(seir, par, strict=True))
+    assert cnt_s == cnt_p and (m_s.nea, m_p.nea) == (2, 0)
+    assert ap.gemise(mod, db, 2, lambda: main() and None) == 0
+
+
+def test_diergasies_theloun_apothiki(mod: Any, tmp_path: Path) -> None:
+    eisodos = tmp_path / "in"
+    eisodos.mkdir()
+    for onoma in pg.EISODOI:
+        (eisodos / onoma).write_bytes(b"{}")
+    for d in (0, 2):
+        with pytest.raises(ValueError, match="διεργασίες"):
+            pg.paragogi(eisodos, tmp_path / "out", paragogos=mod, diergasies=d)

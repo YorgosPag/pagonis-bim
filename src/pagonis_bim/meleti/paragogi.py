@@ -27,7 +27,7 @@ import json
 import math
 import re
 import zipfile
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Set
 from dataclasses import dataclass, field
 from importlib import resources
 from pathlib import Path
@@ -1046,6 +1046,25 @@ def _zeygi(palia: list[tuple[str, Any]], nea: list[di.Eidos]) -> dict[int, int]:
     return zeygi
 
 
+def _monadikoi_kodikoi(eidi: list[dict[str, Any]], piasmenoi: Set[str]) -> None:
+    """Δικός του κωδικός σε κάθε είδος των Η/Μ, με τη σειρά που δόθηκαν (ADR-0016, #606).
+
+    Ο πρώτος κρατά το `Tag`, οι επόμενοι παίρνουν `.2`, `.3`, …· όσοι δεν έχουν `Tag` παίρνουν `ΗΜ01`, `ΗΜ02`, …
+    Οι `piasmenoi` (αρχιτεκτονικό) μένουν εκεί. Κωδικός που είναι `Tag` άλλου είδους δεν δίνεται ως κατάληξη.
+    """
+    tags = {str(x["kwd"]) for x in eidi if x["kwd"]} | piasmenoi
+    dothikan = set(piasmenoi)
+    for x in eidi:
+        if not (tag := str(x["kwd"])):
+            continue
+        if tag in dothikan:
+            x["kwd"] = next(k for i in itertools.count(2) if (k := f"{tag}.{i}") not in dothikan | tags)
+        dothikan.add(x["kwd"])
+    kodikoi = (k for i in itertools.count(1) if (k := f"ΗΜ{i:02d}") not in dothikan)
+    for x in eidi:
+        x["kwd"] = x["kwd"] or next(kodikoi)
+
+
 def _eidi_diktyon(
     m: Montelo,
     rooms: list[dict[str, Any]],
@@ -1145,11 +1164,9 @@ def _eidi_diktyon(
             theseis.append(pl.simeio(p.x, p.y))
             if len(theseis) == 2:
                 elleipsi.append(f"{p.n} ({r['id']}): δύο ή περισσότερες παροχές, μετρά η πιο κοντινή στη συσκευή")
-    eidi = [x for _, x in sorted(ap, key=lambda t: t[0])]
-    dothikan = {x["kwd"] for x in [*epipla, *eidi] if x["kwd"]}
-    kodikoi = (k for i in itertools.count(1) if (k := f"ΗΜ{i:02d}") not in dothikan)
-    for x in eidi:
-        x["kwd"] = x["kwd"] or next(kodikoi)
+    # σειρά που δεν εξαρτάται από τα δωμάτια ή τη σειρά ανάγνωσης: GlobalId, μετά θέση (κομμάτια του ίδιου στοιχείου)
+    eidi = [x for _, x in sorted(ap, key=lambda t: (t[0], sorted(map(tuple, t[1]["p"])), t[1]["y0"]))]
+    _monadikoi_kodikoi(eidi, {str(x["kwd"]) for x in epipla if x["kwd"]})
     return eidi, paroxes, elleipsi
 
 

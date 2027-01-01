@@ -1899,13 +1899,14 @@ def meleti_akinitou(
     ]
     apo_xorous = [q for x in xoroi_exosti for q in kommatia(x.kato)]
     ypopsifies = apo_xorous
+    logo_portas: list[Any] = []  # πλάκες κυρίως αλλού, όπου όμως βγάζει δική του πόρτα
     if not ypopsifies:
         ektos = plakes_ektos(
             [apotyposa(t.plegma) for t in m.plakes if z - 0.6 <= t.zmax <= z + 0.3],
             kleisto,
             par["elaxisto_kommati_exosti_m2"],
         )
-        dikes_plakes = plakes_akinitou(
+        ypopsifies = plakes_akinitou(
             ektos,
             kato,
             alla,
@@ -1913,16 +1914,31 @@ def meleti_akinitou(
             par["elaxisto_meridio_exosti"],
             par["elaxisti_prosopsi_exosti_m"],
         )
-        # όπου βγάζει δική του πόρτα είναι και δικός του εξώστης, όσο κι αν η πλάκα συνεχίζει στον γείτονα (#545)
-        ypopsifies = [
-            q for q in ektos if any(q is p for p in dikes_plakes) or any(q.intersects(g) for _, g in portes_exo)
+        # όπου βγάζει δική του πόρτα είναι και δικός του εξώστης, όσο κι αν η πλάκα συνεχίζει στον γείτονα (#545)·
+        # κύριος γίνεται μόνο όταν δεν υπάρχει καμία πλάκα του ίδιου του ακινήτου
+        logo_portas = [
+            q for q in ektos if not any(q is p for p in ypopsifies) and any(q.intersects(g) for _, g in portes_exo)
         ]
+        if not ypopsifies:
+            ypopsifies, logo_portas = logo_portas, []
     if ypopsifies:
         # balc: το κουτί της μεγαλύτερης πλάκας, για τη σελίδα που δέχεται μόνο ορθογώνιο· balc_p: όλος ο εξώστης
         grammes = unary_union([g for _, g in exodoi]) if exodoi else None
         balc_g, xorista = enosi_plakon(
             ypopsifies, par["anoxi_epafis_exosti_m"], par["elaxisti_epafi_exosti_m"], grammes
         )
+        # ό,τι πέφτει πάνω στον κύριο εξώστη μετρά μία φορά, σε εκείνον
+        prosthetes = [
+            k
+            for q in logo_portas
+            for k in kommatia(q.difference(balc_g))
+            if k.area >= par["elaxisto_kommati_exosti_m2"]
+        ]
+        if prosthetes:
+            kommati, ypoloipa = enosi_plakon(
+                [*xorista, *prosthetes], par["anoxi_epafis_exosti_m"], par["elaxisti_epafi_exosti_m"]
+            )
+            xorista = [kommati, *ypoloipa]
         alloi = [
             (q, _portes_exosti(q, xoroi_exosti, portes_exo, dikes_portes))
             for q in sorted(xorista, key=lambda q: -q.area)
@@ -1948,6 +1964,10 @@ def meleti_akinitou(
                 else "εξώστης: πλάκες που δεν ακουμπούν στον κύριο εξώστη και δεν έχουν πόρτα του ακινήτου "
                 f"δεν μετρούν ({emvada} τ.μ.)"
             )
+        zona_allon = alla.buffer(par["perithorio_akinitou_m"], join_style=2)
+        if koinoi := [q for q, _ in menoun if q.intersects(zona_allon) and any(q.intersects(k) for k in prosthetes)]:
+            emvada = ", ".join(_dekadiko(round(q.area, 2)) for q in koinoi)
+            elleipsi.append(f"εξώστης: κοινός με άλλο ακίνητο, μετρά εδώ ολόκληρος λόγω πόρτας ({emvada} τ.μ.)")
         if any(Polygon(i).area >= par["elaxisti_trypa_exosti_m2"] for i in balc_g.interiors):
             elleipsi.append("εξώστης: το περίγραμμα έχει τρύπα, στη σελίδα γράφεται μόνο το εξωτερικό όριο")
     else:

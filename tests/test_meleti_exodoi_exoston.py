@@ -100,9 +100,26 @@ def test_koinos_me_geitona(tmp_path: Path) -> None:
     assert "exostes" not in _meleti(tmp_path, m)
     diki = _koufoma(m, 7.5, 7.95)
     d = _meleti(tmp_path, m)
-    assert [(e["area"], e["portes"]) for e in d["exostes"]] == [(8.12, [diki]), (5.0, [_mpalkonoporta(m)])]
+    assert [(e["area"], e["portes"]) for e in d["exostes"]] == [(5.0, [_mpalkonoporta(m)]), (8.12, [diki])]
+    # ο κύριος εξώστης μένει ο δικός μας, αν και ο κοινός είναι μεγαλύτερος
+    assert Polygon(d["balc_p"]).equals(box(0, -150, 400, -25)) and d["balc"] == [0.0, -150.0, 400.0, -25.0]
+    (el,) = _elleipseis(d)
+    assert "κοινός με άλλο ακίνητο" in el and "8,12 τ.μ." in el
     g = _meleti(tmp_path, m, GEITONAS)
     assert Polygon(g["balc_p"]).equals(box(750, -150, 1400, -25)) and "exostes" not in g
+
+
+def test_koinos_pou_akoumpa_ton_diko_mas(tmp_path: Path) -> None:
+    """Η πλάκα μπροστά στον γείτονα συνεχίζει τη δική μας: ο κύριος μένει ίδιος και τίποτα δεν μετρά δύο φορές."""
+    m = _montelo()
+    _plaka(m, (4, -1.5, 7.6, -0.25))  # συνεχίζει τη δική μας και πατά 0,10 μ. πάνω στην πλάκα του γείτονα
+    _plaka(m, TOY_GEITONA)
+    prin = _meleti(tmp_path, m)
+    assert "exostes" not in prin and Polygon(prin["balc_p"]).equals(box(0, -150, 760, -25))
+    diki = _koufoma(m, 7.65, 7.95)
+    d = _meleti(tmp_path, m)
+    assert d["balc"] == prin["balc"] and d["balc_p"] == prin["balc_p"]
+    assert [(e["area"], e["portes"]) for e in d["exostes"]] == [(9.5, [_mpalkonoporta(m)]), (8.0, [diki])]
 
 
 def test_orio_xorou_proigeitai(tmp_path: Path) -> None:

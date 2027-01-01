@@ -1,0 +1,51 @@
+{
+  "kwdikos": "FEK-B-1296-1977",
+  "titlos": "Απόφαση 29089/1977 Δ.Σ. ΟΕΚ, δαπάνες ανελκυστήρα στον κανονισμό οικισμών ΟΕΚ",
+  "foreas": "Εθνικό Τυπογραφείο",
+  "ekdosi": "1977",
+  "egkrisi_lipsis": {
+    "apo": "Γιώργος",
+    "anafora": "ΦΕΚ μόνο από Εθνικό Τυπογραφείο (μόνιμος κανόνας 21/12/2026, επιβεβαίωση 22/12/2026)· #575"
+  },
+  "keimeno": {
+    "url": "https://ia37rg02wpsa01.blob.core.windows.net/fek/02/1977/19770201296.pdf",
+    "lifthike_utc": "2026-12-31T23:44:40Z",
+    "megethos": 731828,
+    "sha256": "49392adff045c9886a658d8377ae6742c560b00a545949b5d2fc46c724c030e2",
+    "antigrafo": "piges/FEK-B-1296-1977/keimeno.pdf",
+    "wayback": {
+      "sfalma": "Save Page Now: HTTP 404"
+    }
+  },
+  "praxi_isxyos": {
+    "fek": {
+      "arithmos": "1296",
+      "teuxos": "B",
+      "imerominia": "1977-12-16"
+    },
+    "arxeio": {
+      "url": "https://ia37rg02wpsa01.blob.core.windows.net/fek/02/1977/19770201296.pdf",
+      "lifthike_utc": "2026-12-31T23:44:49Z",
+      "megethos": 731828,
+      "sha256": "49392adff045c9886a658d8377ae6742c560b00a545949b5d2fc46c724c030e2",
+      "antigrafo": "piges/FEK-B-1296-1977/fek.pdf",
+      "wayback": {
+        "sfalma": "Save Page Now: HTTP 404"
+      }
+    }
+  },
+  "elegxoi": [
+    {
+      "pote_utc": "2026-12-31T23:46:57Z",
+      "url": "https://ia37rg02wpsa01.blob.core.windows.net/fek/02/1977/19770201296.pdf",
+      "apotelesma": "idio",
+      "sha256": "49392adff045c9886a658d8377ae6742c560b00a545949b5d2fc46c724c030e2"
+    },
+    {
+      "pote_utc": "2026-12-31T23:46:57Z",
+      "url": "https://ia37rg02wpsa01.blob.core.windows.net/fek/02/1977/19770201296.pdf",
+      "apotelesma": "idio",
+      "sha256": "49392adff045c9886a658d8377ae6742c560b00a545949b5d2fc46c724c030e2"
+    }
+  ]
+}

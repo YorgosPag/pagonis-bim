@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 
 import pytest
+from shapely.affinity import rotate
 from shapely.geometry import LineString, Polygon, box
 
 from pagonis_bim.symfiliosi import apostasi_oriou as ao
@@ -96,6 +97,34 @@ def test_apenanti_sto_kommati_pou_efaptetai_einai_ok() -> None:
     # μισό απέναντι στην επαφή, μισό στην εσοχή
     miso = Polygon([(19.9, 14), (19.95, 14), (19.95, 18), (19.1, 18), (19.1, 16), (19.9, 16)])
     assert ao.elegxos(miso, "erker", ktirio, OIKOPEDO).katastasi == "fail"
+
+
+@pytest.mark.parametrize("gonia", [0, 17, 45])
+def test_esoteriki_gonia_oikopedou_thelei_toixo_os_tin_korifi(gonia: float) -> None:
+    def g(s: Polygon) -> Polygon:
+        return rotate(s, gonia, origin=(0, 0))
+
+    oikopedo = OIKOPEDO.difference(box(15, 20, 20, 30))
+    erker = box(14.25, 19.25, 14.75, 19.75)
+    # και οι δύο τοίχοι απέχουν 0,75
+    ktirio = box(5, 5, 14.25, 22.75).union(box(5, 5, 16.75, 19.25))
+    a = ao.elegxos(g(erker), "erker", g(ktirio), g(oikopedo))
+    assert (a.katastasi, a.kanonas, a.toixos) == ("fail", "211 παρ. 5δ", pytest.approx(0.75, abs=0.002))
+    # εφάπτεται μόνο στη μία πλευρά: κόκκινο από την άλλη
+    miso = ktirio.union(box(14.75, 5, 16.75, 20))
+    assert ao.elegxos(g(erker), "erker", g(miso), g(oikopedo)).katastasi == "fail"
+    # εφάπτεται και στις δύο ως την κορυφή, το στοιχείο γεμίζει την κόγχη
+    gemato = box(5, 5, 15, 22.75).union(box(5, 5, 16.75, 20)).difference(erker)
+    a = ao.elegxos(g(erker), "erker", g(gemato), g(oikopedo))
+    assert (a.katastasi, a.kanonas, a.simeiosi) == ("ok", "211 παρ. 11", ao.ANAGNOSI)
+
+
+@pytest.mark.parametrize("gonia", [0, 17, 45])
+def test_steno_stoixeio_se_esoxi_grafei_tin_anagnosi(gonia: float) -> None:
+    s, k, o = (rotate(x, gonia, origin=(0, 0)) for x in (box(19.1, 12, 19.9, 12.5), ME_ESOXI, OIKOPEDO))
+    a = ao.elegxos(s, "erker", k, o)
+    assert (a.katastasi, a.kanonas, a.simeiosi) == ("ok", "211 παρ. 11", ao.ANAGNOSI)
+    assert ao.ANAGNOSI in ao.keimeno(a)
 
 
 def test_exostis_prosopsis_dipla_se_ptyxi_tou_ktiriou() -> None:

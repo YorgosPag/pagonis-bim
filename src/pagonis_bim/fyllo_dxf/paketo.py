@@ -107,25 +107,47 @@ def grapse_lista(fakelos: Path, lista: dict[str, Any]) -> None:
 
 
 def _vgale_palio(fakelos: Path, lista: dict[str, Any], kleidi: str, pes: Callable[[str], None]) -> None:
-    """Σβήνει από τη λίστα και από τον φάκελο το φύλλο που δεν ισχύει πια, μόνο τα δικά του αρχεία, και το λέει."""
+    """Σβήνει από τη λίστα και από τον φάκελο το φύλλο που δεν ισχύει πια, μόνο τα δικά του αρχεία, και το λέει.
+    Αν άλλο φύλλο της λίστας έχει το ίδιο όνομα, τα αρχεία είναι πια εκείνου και μένουν, εκτός από DWG που δεν έχει."""
     e = lista["fylla"].pop(kleidi, None)
     if e is None:
         return
-    pes(f"− {Path(e['dxf']).stem}: δεν ισχύει πια, σβήστηκε" + (" μαζί με το ελεγμένο DWG" if e["dwg"] else ""))
     n = Path(e["dxf"]).stem
-    for p in (Path("DXF") / f"{n}.dxf", Path("IMEROLOGIA") / f"{n}.json", Path("DWG") / f"{n}.dwg"):
-        (fakelos / p).unlink(missing_ok=True)
+    idio_onoma = [q for q in lista["fylla"].values() if q["dxf"].casefold() == e["dxf"].casefold()]
+    menei_dwg = any(q["dwg"] for q in idio_onoma)
+    if idio_onoma:
+        ti = "έφυγε από τη λίστα, τα αρχεία μένουν: τα έχει άλλο φύλλο με το ίδιο όνομα"
+        ti += "· σβήστηκε μόνο το παλιό ελεγμένο DWG" if e["dwg"] and not menei_dwg else ""
+    else:
+        ti = "σβήστηκε" + (" μαζί με το ελεγμένο DWG" if e["dwg"] else "")
+    pes(f"− {n}: δεν ισχύει πια, {ti}")
+    if not idio_onoma:
+        (fakelos / "DXF" / f"{n}.dxf").unlink(missing_ok=True)
+        (fakelos / "IMEROLOGIA" / f"{n}.json").unlink(missing_ok=True)
+    if not menei_dwg:
+        (fakelos / "DWG" / f"{n}.dwg").unlink(missing_ok=True)
     grapse_lista(fakelos, lista)
 
 
-def _efygan(lista: dict[str, Any], eggrafes: list[dict[str, Any]], eidi: set[str]) -> list[str]:
+def _efygan(
+    lista: dict[str, Any], eggrafes: list[dict[str, Any]], eidi: set[str], pes: Callable[[str], None]
+) -> list[str]:
     """Τα φύλλα της λίστας που αποσύρθηκαν: έφυγαν από το ευρετήριο, έμειναν χωρίς αρχείο, ή πήραν είδος που δεν
-    παραδίδεται. Είδος έξω από τα `EIDI` παραδίδεται όταν ζητείται τώρα, ή όταν με αυτό βγήκε το φύλλο."""
-    menoun = {
-        s["id"]
-        for s in eggrafes
-        if s.get("arxeio") and s["eidos"] in {*EIDI, *eidi, lista["fylla"].get(s["id"], {}).get("eidos")}
-    }
+    παραδίδεται. Είδος έξω από τα `EIDI` παραδίδεται όταν ζητείται τώρα, ή όταν με αυτό βγήκε το φύλλο.
+    Παλιά λίστα δεν γράφει με ποιο είδος βγήκε: τότε το φύλλο μένει, και το λέει."""
+    menoun = set()
+    for s in eggrafes:
+        e = lista["fylla"].get(s["id"])
+        if e is None or not s.get("arxeio"):
+            continue
+        if s["eidos"] in {*EIDI, *eidi, e.get("eidos")}:
+            menoun.add(s["id"])
+        elif "eidos" not in e:
+            menoun.add(s["id"])
+            pes(
+                f"· {Path(e['dxf']).stem}: η λίστα δεν γράφει με ποιο είδος βγήκε, μένει όπως είναι. "
+                f"Αν παραδίδεται ακόμη, ζήτησέ το με --eidi {s['eidos']}"
+            )
     return sorted(lista["fylla"].keys() - menoun)
 
 
@@ -229,7 +251,7 @@ def vgale(
     exo: dict[str, str] = {}
     palia: list[str] = []
     if mono is None:
-        palia = _efygan(lista, euretirio(paketo), set(eidi or ()))
+        palia = _efygan(lista, euretirio(paketo), set(eidi or ()), pes)
     for s in F:
         if mono and s["id"] not in mono:
             continue
@@ -237,7 +259,7 @@ def vgale(
         onomata = (Path(s["arxeio"]).stem, s["id"], f"l-{s['kodikos']}")
         j, aitia = imerologio(svg.decode("utf-8"), imerologia, onomata)
         isxyei = _isxyei(e, s, svg, j, fakelos, symvola)
-        if e is not None and isxyei and not {e.get("eidos", s["eidos"]), s["eidos"]} <= set(EIDI):
+        if e is not None and isxyei and ("eidos" not in e or not {e["eidos"], s["eidos"]} <= set(EIDI)):
             e["eidos"] = s["eidos"]
         if isxyei and not ola:
             assert e is not None

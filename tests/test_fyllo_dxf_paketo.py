@@ -400,6 +400,60 @@ def test_eidos_pou_zitithike_menei_kai_xoris_na_ksanazitithei(p: _Paketo, prin: 
     assert set(p.lista()) == {"b"}
 
 
+def _xoris_eidos(p: _Paketo) -> None:
+    """Η λίστα όπως γραφόταν πριν μπει το είδος σε αυτήν."""
+    f = p.exodos / "lista.json"
+    lista = json.loads(f.read_text(encoding="utf-8"))
+    for e in lista["fylla"].values():
+        del e["eidos"]
+    f.write_text(json.dumps(lista), encoding="utf-8")
+
+
+def test_palia_lista_xoris_eidos_den_xanei_to_fyllo(p: _Paketo, capsys: pytest.CaptureFixture[str]) -> None:
+    p.fylla["a"]["eidos"] = "topografiko"
+    p.grapse()
+    p.vgale("--eidi", "topografiko,leptomereia")
+    p.metetrepse()
+    _xoris_eidos(p)
+    prin = _ola(p)
+    capsys.readouterr()
+    assert p.vgale() == 0
+    assert "T-a_P01: η λίστα δεν γράφει με ποιο είδος βγήκε" in capsys.readouterr().out
+    dxf, dwg, lista = _ola(p)
+    assert (dxf, dwg, lista["a"]) == (prin[0], prin[1], prin[2]["a"])
+    assert lista["b"]["eidos"] == "leptomereia"  # αυτό είναι γνωστό: από εδώ και πέρα αποσύρεται κανονικά
+    # όταν ζητηθεί, το είδος γράφεται και το μήνυμα δεν ξαναβγαίνει
+    assert p.vgale("--eidi", "topografiko") == 0
+    capsys.readouterr()
+    assert p.vgale() == 0
+    assert "η λίστα δεν γράφει" not in capsys.readouterr().out
+    assert p.lista()["a"] == {**prin[2]["a"], "eidos": "topografiko"}
+
+
+@pytest.mark.parametrize("me_dwg", [False, True], ids=["xoris_dwg", "me_dwg"])
+def test_fyllo_pou_pire_to_onoma_aposyrmenou_menei(
+    p: _Paketo, capsys: pytest.CaptureFixture[str], me_dwg: bool
+) -> None:
+    p.vgale()
+    p.metetrepse()
+    p.fylla["a"]["arxeio"] = None
+    p.vale("b", "P01", titlos="Νέο β", kodikos="T-a")
+    assert p.vgale("--mono", "b") == 0
+    assert {k: e["dxf"] for k, e in p.lista().items()} == {"a": "T-a_P01.dxf", "b": "T-a_P01.dxf"}
+    if me_dwg:
+        assert p.metetrepse() == 0
+    b = p.lista()["b"]
+    capsys.readouterr()
+    assert p.vgale() == 0
+    assert "τα έχει άλλο φύλλο με το ίδιο όνομα" in capsys.readouterr().out
+    assert p.lista() == {"b": b}
+    assert (p.arxeia("DXF"), p.arxeia("IMEROLOGIA")) == (["T-a_P01.dxf"], ["T-a_P01.json"])
+    assert hashlib.sha256((p.exodos / "DXF" / "T-a_P01.dxf").read_bytes()).hexdigest() == b["dxf_sha256"]
+    # το παλιό DWG του αποσυρμένου δεν περνά για DWG του νέου
+    assert p.arxeia("DWG") == (["T-a_P01.dwg"] if me_dwg else [])
+    assert bool(b["dwg"]) is me_dwg
+
+
 def test_xoris_to_diko_tou_imerologio_menei_exo(p: _Paketo, capsys: pytest.CaptureFixture[str]) -> None:
     p.vgale()
     p.vale("a", "P02", titlos="Νέος τίτλος", imerologio=False)

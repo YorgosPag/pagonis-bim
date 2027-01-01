@@ -361,6 +361,45 @@ def test_fyllo_pou_efyge_apo_to_paketo(p: _Paketo) -> None:
     assert (set(p.lista()), p.arxeia("DWG"), p.arxeia("IMEROLOGIA")) == ({"b"}, ["T-b_P01.dwg"], ["T-b_P01.json"])
 
 
+@pytest.mark.parametrize("allagi", [{"arxeio": None}, {"eidos": "katopsi"}], ids=["xoris_arxeio", "allo_eidos"])
+def test_fyllo_pou_aposyrthike_fevgei(
+    p: _Paketo, capsys: pytest.CaptureFixture[str], allagi: dict[str, str | None]
+) -> None:
+    """Μένει στο ευρετήριο, αλλά δεν παραδίδεται πια."""
+    p.vgale()
+    p.metetrepse()
+    b = p.lista()["b"]
+    p.fylla["a"].update(allagi)
+    p.grapse()
+    assert p.vgale("--mono", "b") == 0
+    assert set(p.lista()) == {"a", "b"}
+    capsys.readouterr()
+    assert p.vgale() == 0
+    assert "− T-a_P01: δεν ισχύει πια, σβήστηκε μαζί με το ελεγμένο DWG" in capsys.readouterr().out
+    assert p.lista() == {"b": b}
+    assert (p.arxeia("DXF"), p.arxeia("DWG")) == (["T-b_P01.dxf"], ["T-b_P01.dwg"])
+    assert p.arxeia("IMEROLOGIA") == ["T-b_P01.json"]
+
+
+@pytest.mark.parametrize("prin", ["topografiko", "leptomereia"], ids=["neo", "allaxe_eidos"])
+def test_eidos_pou_zitithike_menei_kai_xoris_na_ksanazitithei(p: _Paketo, prin: str) -> None:
+    p.fylla["a"]["eidos"] = prin
+    p.grapse()
+    p.vgale("--eidi", f"{prin},leptomereia" if prin == "topografiko" else prin)
+    p.metetrepse()
+    p.fylla["a"]["eidos"] = "topografiko"
+    p.grapse()
+    assert p.vgale("--eidi", "topografiko") == 0
+    lista = _ola(p)
+    assert lista[2]["a"]["eidos"] == "topografiko"
+    assert p.vgale() == 0
+    assert _ola(p) == lista
+    p.fylla["a"]["eidos"] = "katopsi"
+    p.grapse()
+    assert p.vgale() == 0
+    assert set(p.lista()) == {"b"}
+
+
 def test_xoris_to_diko_tou_imerologio_menei_exo(p: _Paketo, capsys: pytest.CaptureFixture[str]) -> None:
     p.vgale()
     p.vale("a", "P02", titlos="Νέος τίτλος", imerologio=False)

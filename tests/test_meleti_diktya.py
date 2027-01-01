@@ -19,7 +19,7 @@ from pagonis_bim.meleti import kanones as kn
 from pagonis_bim.meleti import kouzina as kz
 from pagonis_bim.meleti import symvola as sm
 from pagonis_bim.meleti.diktya import diavase_diktya, paroxi_apo_onoma
-from pagonis_bim.meleti.paragogi import diavase, ektelese, meleti_akinitou, parametroi
+from pagonis_bim.meleti.paragogi import _monadikoi_kodikoi, diavase, ektelese, meleti_akinitou, parametroi
 from pagonis_bim.meleti.topothetisi import xoris_koutia
 from test_meleti_akiniton import AK, ALLAGES, OROFOI, Z, _montelo, _pset
 from test_symfiliosi import Mont
@@ -284,6 +284,52 @@ def test_deyteri_paroxi_kai_kodikoi_ton_eidon(tmp_path: Path) -> None:
     assert all(kwd) and len(set(kwd)) == len(kwd)
     kouti = next(e for e in d["epipla"] if e["n"] == "ΚΟΥΤΙ_ΣΤΗΛΗΣ")
     assert kouti["perigrafh"] == "Κουτι στηλης 20×20" or "20×20" in kouti["perigrafh"]
+
+
+def _kodikoi_koution(d: dict[str, Any]) -> dict[str, tuple[int, int]]:
+    """Κωδικός → κάτω αριστερή γωνία (εκ.) κάθε κουτιού και προτοιχίου."""
+    k = [(e["kwd"], Polygon(e["p"]).bounds) for e in d["epipla"] if e["n"] in ("ΚΟΥΤΙ_ΣΤΗΛΗΣ", "ΠΡΟΤΟΙΧΙΟ")]
+    assert len({x for x, _ in k}) == len(k), k
+    return {x: (round(b[0]), round(b[1])) for x, b in k}
+
+
+@pytest.mark.parametrize("anapoda", [False, True])
+def test_kalymma_dyo_somaton_me_tag_dinei_dyo_kodikous(tmp_path: Path, anapoda: bool) -> None:
+    hm = _diktya()
+    koutia = [(1.0, 0, Z, 1.2, 0.2, Z + 2.8), (3.0, 0, Z, 3.5, 0.1, Z + 1.1)]
+    e = hm.stoixeio("IfcCovering", "Κ", "02", koutia[::-1] if anapoda else koutia, predefined_type="CLADDING")
+    e.Tag = "ΣΤ-1"
+    d, _ = _selida(tmp_path, _montelo(), hm, kanones=False)
+    k = _kodikoi_koution(d)
+    # η σειρά των σωμάτων στο αρχείο δεν αλλάζει ποιο κρατά το Tag
+    assert (k["ΣΤ-1"], k["ΣΤ-1.2"]) == ((100, 0), (300, 0))
+
+
+def test_kouti_anamesa_se_dyo_domatia_dinei_dyo_kodikous(tmp_path: Path) -> None:
+    hm = _diktya()
+    _eidos(hm, "IfcCovering", "CLADDING", "ΚΟΙΝΟ", (4.8, 4.6, 5.4, 5.0), 0.0, 2.8).Tag = "ΣΤ-1"
+    d, _ = _selida(tmp_path, _montelo(), hm, kanones=False)
+    k = _kodikoi_koution(d)
+    assert k["ΣΤ-1"][0] == 480 and k["ΣΤ-1.2"][0] == 510
+
+
+def test_idio_tag_se_arxitektoniko_kai_dyo_montela(tmp_path: Path) -> None:
+    m, a, b = _montelo(), _diktya(), Mont(OROFOI)
+    _eidos(m, "IfcSanitaryTerminal", "BIDET", "ΜΠΙΝΤΕ", (5.2, 5.45, 5.56, 6.0)).Tag = "ΣΤ-1"
+    _eidos(a, "IfcCovering", "CLADDING", "Κ1", (1.0, 0, 1.2, 0.2), 0.0, 2.8).Tag = "ΣΤ-1"
+    _eidos(b, "IfcCovering", "CLADDING", "Κ2", (3.0, 0, 3.2, 0.2), 0.0, 2.8).Tag = "ΣΤ-1"
+    d, _ = _selida(tmp_path, m, [a, b], kanones=False)
+    assert [e["n"] for e in d["epipla"] if e["kwd"] == "ΣΤ-1"] == ["ΜΠΙΝΤΕ"]  # μένει στο αρχιτεκτονικό
+    assert {"ΣΤ-1.2", "ΣΤ-1.3"} <= set(_kodikoi_koution(d))
+    (tmp_path / "xana").mkdir()
+    d2, _ = _selida(tmp_path / "xana", m, [a, b], kanones=False)
+    assert d2["epipla"] == d["epipla"]
+
+
+def test_kataliksi_den_pairnei_tag_allou_eidous() -> None:
+    eidi: list[dict[str, Any]] = [{"kwd": k} for k in ("ΣΤ-1", "ΣΤ-1", "", "ΣΤ-1.2", "ΗΜ01", "ΗΜ01")]
+    _monadikoi_kodikoi(eidi, {"Ε01"})
+    assert [e["kwd"] for e in eidi] == ["ΣΤ-1", "ΣΤ-1.3", "ΗΜ02", "ΣΤ-1.2", "ΗΜ01", "ΗΜ01.2"]
 
 
 def test_paroxi_me_onoma_sti_genikh_i_stin_onomastiki() -> None:

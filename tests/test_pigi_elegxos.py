@@ -124,3 +124,11 @@ def test_entoli_pigi_elegxos(
     assert main(["pigi-elegxos", "--fakelos", str(tmp_path / "den_yparxei")]) == 2
     (f / "kako.json").write_text("{}", encoding="utf-8")
     assert main(["pigi-elegxos", "--fakelos", str(f)]) == 2
+
+
+def test_oi_eggrafes_deixnoun_to_idio_to_arxeio_oxi_selida() -> None:
+    """Σελίδα (π.χ. search.et.gr/fek/?fekId=…) αλλάζει σε κάθε φόρτωση και δίνει ψεύτικο «allaxe» (#771)."""
+    fakelos = Path(__file__).resolve().parents[1] / "mitroo" / "piges"
+    eggrafes = [json.loads(p.read_text(encoding="utf-8")) for p in sorted(fakelos.glob("*.json"))]
+    assert eggrafes
+    assert [u for e in eggrafes for u in elegxos.arxeia_url(e) if not u.lower().endswith(".pdf")] == []

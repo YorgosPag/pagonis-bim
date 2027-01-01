@@ -3,8 +3,10 @@
 Κατεβάζει ένα επίσημο έγγραφο **μαζί με την πράξη ισχύος του** και φτιάχνει την εγγραφή τεκμηρίου `mitroo/piges/<kwdikos>.json`.
 
 ```bash
-python -m pagonis_bim pigi https://web.tee.gr/<αρχείο>.pdf --kwdikos TOTEE-2412-86 --titlos "ΤΟΤΕΕ 2412/86" --foreas "ΤΕΕ" --ekdosi 1986 --egkrisi-apo "Γιώργος" --egkrisi-anafora "#87, 19/12/2026 02:37" --antigrafa <φάκελος-δεδομένων-εκτός-git> --fek-url https://search.et.gr/<ΦΕΚ>.pdf --fek-arithmos <αριθμός> --fek-teuxos <τεύχος> --fek-imerominia <ΕΕΕΕ-ΜΜ-ΗΗ>
+python -m pagonis_bim pigi https://web.tee.gr/<αρχείο>.pdf --kwdikos TOTEE-2412-86 --titlos "ΤΟΤΕΕ 2412/86" --foreas "ΤΕΕ" --ekdosi 1986 --egkrisi-apo "Γιώργος" --egkrisi-anafora "#87, 19/12/2026 02:37" --antigrafa <φάκελος-δεδομένων-εκτός-git> --fek-url https://ia37rg02wpsa01.blob.core.windows.net/fek/<τεύχος>/<έτος>/<ΦΕΚ>.pdf --fek-arithmos <αριθμός> --fek-teuxos <τεύχος> --fek-imerominia <ΕΕΕΕ-ΜΜ-ΗΗ>
 ```
+
+Το `--fek-url` δείχνει **το ίδιο το PDF** του ΦΕΚ, όχι τη σελίδα `search.et.gr/fek/?fekId=…`: η σελίδα αλλάζει σε κάθε φόρτωση (κωδικοί nonce) και το `pigi-elegxos` θα έβγαζε «allaxe» χωρίς να έχει αλλάξει το ΦΕΚ (#771). Παράδειγμα: ΦΕΚ 177/Β/1988 = `fek/02/1988/19880200177.pdf`.
 
 Αν το έγγραφο δεν έχει ΦΕΚ: αντί για τα τέσσερα `--fek-*` δίνεται μόνο `--den-fek-pou "<πού βρέθηκε>"`.
 

@@ -14,7 +14,7 @@
     "sha256": "69572b58274e7ca591e63485f61d533cd6ced9b95226e500038f52d7fca27ab7",
     "antigrafo": "piges/FEK-B-549-1994/keimeno.pdf",
     "wayback": {
-      "sfalma": "Save Page Now: HTTP 404"
+      "sfalma": "Save Page Now: HTTP 404 (31/12/2026 και ξανά 1/1/2027)"
     }
   },
   "praxi_isxyos": {
@@ -30,7 +30,7 @@
       "sha256": "69572b58274e7ca591e63485f61d533cd6ced9b95226e500038f52d7fca27ab7",
       "antigrafo": "piges/FEK-B-549-1994/fek.pdf",
       "wayback": {
-        "sfalma": "Save Page Now: HTTP 404"
+        "sfalma": "Save Page Now: HTTP 404 (31/12/2026 και ξανά 1/1/2027)"
       }
     }
   },
@@ -43,6 +43,18 @@
     },
     {
       "pote_utc": "2026-12-31T23:47:01Z",
+      "url": "https://ia37rg02wpsa01.blob.core.windows.net/fek/02/1994/19940200549.pdf",
+      "apotelesma": "idio",
+      "sha256": "69572b58274e7ca591e63485f61d533cd6ced9b95226e500038f52d7fca27ab7"
+    },
+    {
+      "pote_utc": "2027-01-01T01:18:51Z",
+      "url": "https://ia37rg02wpsa01.blob.core.windows.net/fek/02/1994/19940200549.pdf",
+      "apotelesma": "idio",
+      "sha256": "69572b58274e7ca591e63485f61d533cd6ced9b95226e500038f52d7fca27ab7"
+    },
+    {
+      "pote_utc": "2027-01-01T01:18:51Z",
       "url": "https://ia37rg02wpsa01.blob.core.windows.net/fek/02/1994/19940200549.pdf",
       "apotelesma": "idio",
       "sha256": "69572b58274e7ca591e63485f61d533cd6ced9b95226e500038f52d7fca27ab7"

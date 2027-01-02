@@ -26,6 +26,7 @@ LAYER = "ΠΕΤΑΣΜΑ"
 PSETS = frozenset({"Pagonis_Kafasoto"})
 TYPOI = frozenset({"ΚΑΦΑΣΩΤΟ", "LATTICE", "TRELLIS"})
 LAYERS = frozenset({"ΠΕΤΑΣΜΑ", "ΠΕΤΑΣΜΑΤΑ", "ΚΑΦΑΣΩΤΑ"})
+# Προεπιλογές των παραμέτρων `AKRI_XORISMATOS_M`, `ELAX_EPAFI_M`, `ZONI_KAFASOTOU_M` (`nok_grafeiou.PROEPILOGES`)
 AKRI = 0.03  # μ., πόσο κοντά στον ημιυπαίθριο θεωρείται ότι το χώρισμα τον αγγίζει (χωρίς πηγή)
 ELAX_EPAFI = 0.5  # μ., ελάχιστο κοινό μήκος χαμηλού χωρίσματος για να ενωθούν (χωρίς πηγή)
 ZONI = 0.30  # μ., πλάτος ζώνης δίπλα στην ανοιχτή γραμμή όπου μετριέται το καφασωτό (χωρίς πηγή)
@@ -99,10 +100,24 @@ def xamila_anoixta(xamila: Any, highw: Any, eso: Any, epafi: float) -> Any:
     return unary_union(r).buffer(0.002, join_style=2)
 
 
-def enosi_imiypaithrion(xoroi: list[Any], psila: Any, paxos: float) -> list[tuple[Any, bool]]:
+def _mikos_epafis(xoros: Any, xorisma: Any, psila: Any, akri: float) -> float:
+    """Μέτρα που το χαμηλό χώρισμα αγγίζει τον χώρο, χωρίς όσα έχουν ψηλό εμπόδιο ως `akri` (μ.) από τη λωρίδα επαφής.
+
+    Έτσι και ψηλό χώρισμα ενός εκατοστού στην άκρη κόβει την επαφή. Το φάρδεμα στο τέλος δίνει πίσω όσο μήκος χάθηκε
+    δίπλα σε κολόνα ή τοίχο· άνοιγμα ανάμεσα σε ψηλά στοιχεία πιο στενό από `2 * akri` δεν μετρά."""
+    lorida = xoros.buffer(akri, join_style="mitre").intersection(xorisma)
+    elefthero = lorida.difference(psila.buffer(akri, join_style="mitre")).buffer(akri, join_style="mitre")
+    return float(elefthero.intersection(lorida).area) / akri
+
+
+def enosi_imiypaithrion(
+    xoroi: list[Any], psila: Any, paxos: float, akri: float = AKRI, elax_epafi: float = ELAX_EPAFI
+) -> list[tuple[Any, bool]]:
     """[(περίγραμμα, είναι ενωμένο)]: ενώνει όσους χωρίζει μόνο χαμηλό τοιχάκι πάχους ως `paxos` (μ.).
 
-    `psila`: ό,τι ανεβαίνει πάνω από το επιτρεπτό ύψος χωρίσματος (τοίχοι, κολόνες), χωρίς τα καφασωτά."""
+    `psila`: ό,τι ανεβαίνει πάνω από το επιτρεπτό ύψος χωρίσματος (τοίχοι, κολόνες), χωρίς τα καφασωτά.
+    Αν δεν βγει ένα κομμάτι που περιέχει και τους δύο, μένουν χωριστοί: κανένας χώρος δεν χάνεται."""
+    psila = psila.buffer(0.005, join_style="mitre")
     L = [(q, False) for q in xoroi]
     i = 0
     while i < len(L):
@@ -114,13 +129,15 @@ def enosi_imiypaithrion(xoroi: list[Any], psila: Any, paxos: float) -> list[tupl
             d = (paxos + 0.02) / 2 + 0.005
             ab = unary_union([a, b])
             kena = ab.buffer(d, join_style="mitre").buffer(-d, join_style="mitre").difference(ab)
-            kena = kena.difference(psila.buffer(0.005, join_style="mitre"))
-            z = [q for q in _polygona(kena) if q.distance(a) < AKRI and q.distance(b) < AKRI]
-            epafi = sum(min(x.buffer(AKRI, join_style="mitre").intersection(q).area for x in (a, b)) / AKRI for q in z)
-            if epafi < ELAX_EPAFI:
+            kena = kena.difference(psila)
+            z = [q for q in _polygona(kena) if q.distance(a) < akri and q.distance(b) < akri]
+            if sum(min(_mikos_epafis(x, q, psila, akri) for x in (a, b)) for q in z) < elax_epafi:
                 continue
             w = unary_union([ab, *z]).buffer(0.01, join_style="mitre").buffer(-0.01, join_style="mitre")
-            L[i] = (max(_polygona(w), key=lambda t: float(t.area)), True)
+            eniaio = next((p for p in _polygona(w) if ab.difference(p).area < 1e-3), None)
+            if eniaio is None:
+                continue
+            L[i] = (eniaio, True)
             del L[j]
             i = -1
             break
@@ -128,8 +145,8 @@ def enosi_imiypaithrion(xoroi: list[Any], psila: Any, paxos: float) -> list[tupl
     return L
 
 
-def mikos_petasmatos(anoixto: Any, petasma: Any) -> float:
-    """Μέτρα της ανοιχτής γραμμής που έχουν δίπλα παράλληλο καφασωτό. Μόνο για την αναφορά: μετρούν ανοιχτά."""
+def mikos_petasmatos(anoixto: Any, petasma: Any, zoni: float = ZONI) -> float:
+    """Μέτρα της ανοιχτής γραμμής που έχουν παράλληλο καφασωτό ως `zoni` (μ.) δίπλα. Μόνο αναφορά: μετρούν ανοιχτά."""
     mikos = 0.0
     grammes = [g for g in getattr(anoixto, "geoms", [anoixto]) if isinstance(g, LineString) and not g.is_empty]
     for g in grammes:
@@ -140,7 +157,7 @@ def mikos_petasmatos(anoixto: Any, petasma: Any) -> float:
                 continue
             ux, uy = (b[0] - a[0]) / e.length, (b[1] - a[1]) / e.length
             for p in _polygona(petasma):
-                k = _polygona(e.buffer(ZONI, cap_style="flat").intersection(p))
+                k = _polygona(e.buffer(zoni, cap_style="flat").intersection(p))
                 t = [x * ux + y * uy for q in k for x, y in q.exterior.coords]
                 n = [y * ux - x * uy for q in k for x, y in q.exterior.coords]
                 if t and max(t) - min(t) > max(n) - min(n):

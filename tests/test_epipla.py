@@ -30,6 +30,7 @@ IDS = Path(__file__).resolve().parents[1] / "src" / "pagonis_bim" / "epipla" / "
 # δείγματα ονομάτων block ανά γραμμή του πίνακα (ελληνικά με τόνους, λατινικά, αγγλικά)
 DEIGMATA = {
     "neroxytis": ["Νεροχύτης διπλός", "NEROXYTIS_80"],
+    "epiplo_niptira": ["ΕΠΙΠΛΟ_ΝΙΠΤΗΡΑ", "Έπιπλο νιπτήρα 80", "VANITY_80"],
     "niptiras": ["ΝΙΠΤΗΡΑΣ_60", "lavabo-1"],
     "lekani": ["Λεκάνη WC", "TOILET_SUSPENDED"],
     "mpinte": ["Μπιντέ", "BIDET"],
@@ -60,6 +61,12 @@ def test_grammi_pinaka(grammi: Any) -> None:
     schema = ifcopenshell.schema_by_name("IFC4X3_ADD2")
     typoi = schema.declaration_by_name(grammi.klasi).attribute_by_index(8).type_of_attribute().declared_type()
     assert grammi.typos in typoi.enumeration_items()
+
+
+def test_epiplo_niptira_einai_epiplo() -> None:
+    """Το έπιπλο που φέρει τον νιπτήρα δεν γράφεται ως είδος υγιεινής."""
+    onomata = ("ΕΠΙΠΛΟ_ΝΙΠΤΗΡΑ", "ΝΙΠΤΗΡΑΣ_50")
+    assert [g.klasi for n in onomata if (g := vres(n))] == ["IfcFurniture", "IfcSanitaryTerminal"]
 
 
 def test_agnosto_kai_freatio() -> None:

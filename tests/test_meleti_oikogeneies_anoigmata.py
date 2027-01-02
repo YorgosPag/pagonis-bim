@@ -257,7 +257,8 @@ def test_zwnh_epiplou_me_xwnemeno_niptira_einai_mprosta_tou(nipthres: tuple[floa
 
 def test_zwnh_pagkou_me_xwnemeno_neroxyti_dipla_se_psygeio() -> None:
     ep = [
-        _nip("ΝΕΡΟΧΥΤΗΣ_1", 135, "SINK", (75, 90)),
+        # πλατύτερος από τον μισό πάγκο: αν μετρήσει ως διπλανός, ο πάγκος βγαίνει γωνιακός χωρίς ζώνη
+        _ep("ΝΕΡΟΧΥΤΗΣ_1", "Λ", (120, 0, 200, 40), (75, 90)) | {"typos_ifc": "SINK"},
         _ep("ΚΟΥΖ_ΠΑΓΚΟΣ_120", "Λ", (100, 0, 220, 60), (0, 90)),
         _ep("ΨΥΓΕΙΟ", "Λ", (220, 0, 280, 65), (0, 200)),
     ]
@@ -281,6 +282,85 @@ def test_epiplo_xwris_diki_tou_zwnh_ti_dinei_kathe_xwnemeno() -> None:
     pagkos["n"] = "ΒΑΣΗ_ΧΤΙΣΤΗ"  # βάθος χωρίς πλάτος στον κανόνα: το πλάτος είναι του νεροχύτη, όχι του πάγκου
     zwnes, _ = _zwnes("ΚΟΥΖΙΝΑ", [pagkos, _nip("ΝΕΡΟΧΥΤΗΣ_1", 20, "SINK")])
     assert zwnes == {"ΖΩΝΗ_ΝΕΡΟΧΥΤΗΣ_1": pytest.approx((20.0, 45.0, 70.0, 135.0))}
+
+
+@pytest.mark.parametrize(
+    ("nip", "typos", "y"),
+    [
+        ((10, 0, 60, 40), "", (70, 85)),  # χωρίς PredefinedType: το λέει το όνομα
+        ((10, 0, 60, 40), "NOTDEFINED", (70, 85)),
+        ((10, 0, 60, 40), "WASHHANDBASIN", (65, 81)),  # υποκαθήμενος, κάτω από την πλάκα του πάγκου
+        ((10, 0, 60, 40), "WASHHANDBASIN", (84, 98)),  # πάνω στον πάγκο, με μικρό κενό
+        ((10, 0, 60, 48), "WASHHANDBASIN", (70, 85)),  # προεξέχει 3 εκ. από το έπιπλο
+    ],
+)
+def test_xwnemenos_niptiras_anagnorizetai(nip: Any, typos: str, y: tuple[float, float]) -> None:
+    ep = [
+        _ep("ΝΙΠΤΗΡΑΣ_50", "Λ", nip, y) | {"typos_ifc": typos},
+        _ep("ΕΠΙΠΛΟ_ΝΙΠΤΗΡΑ", "Λ", (0, 0, 80, 45), (0, 82)),
+    ]
+    zwnes, sygk = _zwnes("ΛΟΥΤΡΟ/WC", ep)
+    assert set(zwnes) == {"ΖΩΝΗ_ΕΠΙΠΛΟ_ΝΙΠΤΗΡΑ"} and sygk == []
+    assert _sygk(_kena() | {"rooms": [_r("Λ", "ΛΟΥΤΡΟ/WC", 0, 0, 500, 400)], "epipla": ep}, "2") == []
+
+
+@pytest.mark.parametrize(
+    ("nip", "y"),
+    [
+        ((10, 0, 60, 55), (70, 85)),  # προεξέχει 10 εκ.
+        ((10, 0, 60, 40), (20, 60)),  # μέσα στο ντουλάπι, μακριά από τον πάγκο
+    ],
+)
+def test_niptiras_ektos_perithorion_einai_sygkroysi(nip: Any, y: tuple[float, float]) -> None:
+    ep = [
+        _ep("ΝΙΠΤΗΡΑΣ_50", "Λ", nip, y) | {"typos_ifc": "WASHHANDBASIN"},
+        _ep("ΕΠΙΠΛΟ_ΝΙΠΤΗΡΑ", "Λ", (0, 0, 80, 45), (0, 82)),
+    ]
+    assert len(_sygk(_kena() | {"rooms": [_r("Λ", "ΛΟΥΤΡΟ/WC", 0, 0, 500, 400)], "epipla": ep}, "2")) == 1
+
+
+def test_xali_kato_apo_kremasto_niptira_den_ton_ferei() -> None:
+    """Ο νιπτήρας κρατά τη δική του ζώνη, από τη δική του πρόσοψη και όχι από το χαλί."""
+    zwnes, _ = _zwnes("ΛΟΥΤΡΟ/WC", [_nip("ΝΙΠΤΗΡΑΣ_1", 120), _ep("ΧΑΛΙ", "Λ", (100, 0, 200, 100), (0, 2))])
+    assert zwnes == {"ΖΩΝΗ_ΝΙΠΤΗΡΑΣ_1": pytest.approx((107.5, 40.0, 182.5, 115.0))}
+
+
+def test_zwnh_neroxyti_se_pagko_g_ksekina_apo_to_skelos_tou() -> None:
+    """Πάγκος Γ ως ένα πολύγωνο: όχι από το περιγεγραμμένο ορθογώνιο (y = 200)."""
+    pagkos = _ep("ΒΑΣΗ_ΧΤΙΣΤΗ", "Λ", (0, 0, 300, 200), (0, 90))
+    pagkos["p"] = [[0, 0], [300, 0], [300, 60], [60, 60], [60, 200], [0, 200]]
+    zwnes, _ = _zwnes("ΚΟΥΖΙΝΑ", [pagkos, _nip("ΝΕΡΟΧΥΤΗΣ_1", 150, "SINK", (75, 90))])
+    assert zwnes == {"ΖΩΝΗ_ΝΕΡΟΧΥΤΗΣ_1": pytest.approx((150.0, 60.0, 200.0, 150.0))}
+
+
+def test_kazanaki_einai_gnosti_oikogeneia() -> None:
+    ep = [
+        _ep("Καζανάκι", "Λ", (0, 158, 20, 197), (0, 80)),
+        _ep("M-01", "Λ", (0, 20, 20, 60), (0, 80)) | {"typos_ifc": "CISTERN"},
+    ]
+    ap, _ = _me_yparxonta([_r("Λ", "ΛΟΥΤΡΟ/WC", 0, 0, 300, 300)], ep)
+    assert not [r for r in ap.res if "οικογένεια" in r[1]]
+
+
+@pytest.mark.parametrize("typos", ["SINK", ""])
+def test_ntoulapia_me_xwnemeno_neroxyti_einai_pagkos(typos: str) -> None:
+    """Ντουλάπι του IFC που δεν λέγεται ``ΚΟΥΖ`` αλλά φέρει νεροχύτη: δεν μπαίνει δεύτερος πάγκος."""
+    ep = [
+        _ep("Ντουλάπια βάσης", "Κ", (0, 640, 240, 700), (0, 90)),
+        _ep("ΝΕΡΟΧΥΤΗΣ_50", "Κ", (60, 650, 110, 695), (75, 90)) | {"typos_ifc": typos},
+    ]
+    ap, _ = _me_yparxonta([_r("Κ", "ΚΟΥΖΙΝΑ", 0, 0, 900, 700)], ep)
+    assert not [e["n"] for e in ap.epipla if str(e["n"]).startswith("ΚΟΥΖ")]
+
+
+def test_sketos_neroxytis_exei_mia_paroxi_nerou() -> None:
+    """Σκέτος νεροχύτης του IFC: την παροχή (κρύο, ζεστό, αποχέτευση) τη δίνει το ντουλάπι του στην πρόταση."""
+    rooms = [_r("Κ", "ΚΟΥΖΙΝΑ", 0, 0, 900, 700)]
+    neroxytis = _ep("ΝΕΡΟΧΥΤΗΣ_1", "Κ", (0, 640, 60, 700), (75, 90)) | {"typos_ifc": "SINK"}
+    ap, _ = _me_yparxonta(rooms, [neroxytis])
+    d = _kena() | {"rooms": rooms, "epipla": [neroxytis, *ap.epipla]}
+    sy.efarmose(d, kn.diavase())
+    assert len([s for s in d["symvola"] if s["t"] == "water" and s["k"] == "ΚΖΑ"]) == 1
 
 
 def test_kouzina_mono_me_neroxyti_sto_ifc_pairnei_ton_ypoloipo_pagko() -> None:
@@ -352,6 +432,7 @@ def test_zwnh_pou_kovetai_en_merei_grafetai(xwros: Any, lekani: Any, keimeno: st
     zwnes_epiplon_ifc(d, kn.diavase(), 100.0)
     (r,) = [r[1] for r in d["res"] if r[0] == "ΠΡΟΣΟΧΗ"]
     assert keimeno in r and "75" in r
+    assert "του χώρου" in r and "τοίχ" not in r  # το όριο μπορεί να μην έχει τοίχο
 
 
 def test_zwnh_pou_kovetai_mprosta_kai_apo_to_plai() -> None:

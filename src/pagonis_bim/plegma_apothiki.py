@@ -138,6 +138,11 @@ def _rythmiseis() -> list[tuple[str, str]]:
     return ap
 
 
+def perivallon() -> str:
+    """Ό,τι μπαίνει στα κλειδιά και δεν είναι μέσα στο IFC, εκτός από τον κώδικα και το σύστημα."""
+    return repr((MORFI, _ekdosi_ifcopenshell(), _rythmiseis()))
+
+
 def _vasi(f: Any, a: _Apotypoma) -> bytes:
     """Ό,τι είναι κοινό για όλα τα στοιχεία του αρχείου."""
     h = hashlib.sha256(Path(plegma.__file__).read_bytes())
@@ -305,12 +310,14 @@ class _Apothiki:
 
 
 def plegmata_me_apothiki(
-    f: Any, stoixeia: list[Any], arxeio: Path, *, nimata: int | None = None
+    f: Any, stoixeia: list[Any], arxeio: Path, *, nimata: int | None = None, etoima: dict[int, str | None] | None = None
 ) -> tuple[dict[int, Plegma], Metrisi]:
-    """Ό,τι δίνει το `plegma.plegmata(f, stoixeia)`, με όσα δεν άλλαξαν έτοιμα από το `arxeio`."""
+    """Ό,τι δίνει το `plegma.plegmata(f, stoixeia)`, με όσα δεν άλλαξαν έτοιμα από το `arxeio`.
+
+    `etoima`: ό,τι έδωσε το `kleidia` για τα ίδια στοιχεία, αν το αρχείο δεν άλλαξε από τότε."""
     m = Metrisi()
     lista = {e.id(): e for e in stoixeia if getattr(e, "Representation", None) is not None}
-    kl = kleidia(f, list(lista.values()))
+    kl = kleidia(f, list(lista.values())) if etoima is None else {i: etoima[i] for i in lista}
     db = _Apothiki(Path(arxeio), m)
     ap: dict[int, Plegma] = {}
     try:

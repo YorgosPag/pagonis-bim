@@ -206,7 +206,13 @@ def poiotita_fotismou(d: Any) -> int | None:
 
 
 def ftiaxe_opsi(d: Any, a: Any, b: Any) -> None:
-    """Το σχέδιο ανοίγει τρισδιάστατο και σκιασμένο, με όλο το κτίριο (από `a` ως `b`) μέσα."""
+    """Το σχέδιο ανοίγει τρισδιάστατο και σκιασμένο, με όλο το κτίριο (από `a` ως `b`) μέσα.
+
+    Τα όρια γράφονται και στο σχέδιο: χωρίς αυτά οι έτοιμες όψεις (Front, Top) άνοιγαν άδειες στο AutoCAD 2021."""
+    oria = tuple(map(float, a)), tuple(map(float, b))
+    d.modelspace().reset_extents(*oria)
+    # το ezdxf 1.4.5 δεν περνά στην κεφαλίδα όριο που είναι ακριβώς (0, 0, 0)
+    d.header["$EXTMIN"], d.header["$EXTMAX"] = oria
     kef = np.array(KATEFTHINSI) / np.linalg.norm(KATEFTHINSI)
     x = np.array([-kef[1], kef[0], 0.0]) / math.hypot(kef[0], kef[1])
     y = np.cross(kef, x)

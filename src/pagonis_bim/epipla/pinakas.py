@@ -23,6 +23,15 @@ class Grammi:
 
 
 PINAKAS: tuple[Grammi, ...] = (
+    # το έπιπλο που φέρει τον νιπτήρα είναι έπιπλο, όχι είδος υγιεινής: πριν από τη γραμμή του νιπτήρα
+    Grammi(
+        "epiplo_niptira",
+        ("ΕΠΙΠΛΟΝΙΠΤΗΡ", "EPIPLONIPTIR", "VANITY"),
+        "IfcFurniture",
+        "USERDEFINED",
+        "Έπιπλο νιπτήρα",
+        0.82,
+    ),
     Grammi("neroxytis", ("ΝΕΡΟΧΥΤ", "NEROXYT", "SINK"), "IfcSanitaryTerminal", "SINK", None, 0.90),
     Grammi("niptiras", ("ΝΙΠΤΗΡ", "NIPTIR", "WASHBASIN", "LAVABO"), "IfcSanitaryTerminal", "WASHHANDBASIN", None, 0.85),
     Grammi("lekani", ("ΛΕΚΑΝ", "LEKAN", "TOILET", "WC"), "IfcSanitaryTerminal", "TOILETPAN", None, 0.40),
@@ -52,7 +61,7 @@ def kanoniko(onoma: str) -> str:
 # τα ελληνικά / λατινογραφημένα θέματα (ΝΕΡΟΧΥΤ, KREVAT…) ταιριάζουν ως υποσυμβολοσειρά
 ANGLIKES_LEXEIS: frozenset[str] = frozenset(
     {
-        "SINK", "WASHBASIN", "LAVABO", "TOILET", "WC", "BIDET", "SHOWER", "BATHTUB", "KITCHEN",
+        "SINK", "WASHBASIN", "LAVABO", "TOILET", "WC", "BIDET", "SHOWER", "BATHTUB", "KITCHEN", "VANITY",
         "BED", "WARDROBE", "SOFA", "TABLE", "CHAIR", "DESK", "SHAFT",
     }
 )  # fmt: skip

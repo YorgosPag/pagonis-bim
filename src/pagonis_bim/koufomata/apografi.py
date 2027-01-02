@@ -24,6 +24,7 @@ import json
 import math
 import re
 from collections import Counter
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -743,7 +744,6 @@ class Apotelesma:
     grammes: list[dict[str, Any]]
     orofoi: dict[str, Orofos]  # μόνο όσοι έχουν κουφώματα
     dxf: dict[str, tuple[Path, str]]
-    orofoi_ifc: list[str] = field(default_factory=list)  # τα ονόματα όλων των ορόφων του IFC
 
 
 def _onoma_xorou(x: Any) -> str:
@@ -775,6 +775,68 @@ def _sygkrouseis(k: Koufoma, o: Orofos) -> str:
     return f"{', '.join(dict.fromkeys(sym))} (φορά από {pigi})"
 
 
+def _anoigmata(f: Any) -> list[Any]:
+    return [e for e in [*f.by_type("IfcDoor"), *f.by_type("IfcWindow")] if not _einai_omada(e)]
+
+
+def _seira(k: Koufoma) -> tuple[str, str, str, str]:
+    return (k.klasi, k.tag, k.onoma, k.gid)
+
+
+def _vres_xorous(k: Koufoma, xoroi: list[tuple[str, Any]]) -> None:
+    """Ο χώρος σε κάθε πλευρά του κουφώματος, από τα αποτυπώματα των χώρων του ορόφου."""
+    for pl_ in (1, -1):
+        p = Point(k.kosmos(0.0, pl_ * (k.vathos / 2 + 0.35)))
+        for onoma, g in xoroi:
+            if g.contains(p):
+                k.xoroi[pl_] = onoma
+                break
+
+
+@dataclass
+class KoufomataOrofon:
+    ifc_sha256: str
+    orofoi: dict[str, list[Koufoma]]  # κάθε όροφος με κουφώματα· κενή λίστα = δεν ζητήθηκε, χωρίς γεωμετρία
+    orofoi_ifc: list[str]  # τα ονόματα όλων των ορόφων του IFC
+
+
+def koufomata_orofon(ifc: Path, zitoumenos: Callable[[str], bool], *, nimata: int | None = None) -> KoufomataOrofon:
+    """Τα κουφώματα μόνο των ορόφων που ζητούνται, με τους χώρους στις δύο πλευρές τους. Μόνο ανάγνωση.
+
+    Ίδια κουφώματα με την `apografi`, χωρίς τοίχο και σκάλες. Η γεωμετρία είναι όλος ο χρόνος σε μεγάλο μοντέλο:
+    υπολογίζεται σε ένα πέρασμα, μόνο για κουφώματα (με τα μέρη τους) και χώρους των ζητούμενων ορόφων. Όροφος που δεν
+    ζητείται γράφεται αν έχει κούφωμα με αναπαράσταση στο IFC."""
+    ifc = Path(ifc)
+    sha = _sha256(ifc)
+    f = ifcopenshell.open(str(ifc))
+    orofoi: dict[str, list[Koufoma]] = {}
+    anoigmata = []
+    meri: dict[int, Any] = {}
+    for e in _anoigmata(f):
+        onoma = _onoma_orofou(e)
+        if zitoumenos(onoma):
+            anoigmata.append(e)
+            meri |= {p.id(): p for p in _meri(e)}
+        elif any(getattr(p, "Representation", None) is not None for p in _meri(e)):
+            orofoi.setdefault(onoma, [])
+    xoroi = [(o, x) for x in f.by_type("IfcSpace") if zitoumenos(o := _onoma_orofou(x))]
+    pl = plegmata(f, [*meri.values(), *(x for _, x in xoroi)], nimata=nimata)
+    for e in anoigmata:
+        k = analyse(e, pl)
+        if k is not None:
+            orofoi.setdefault(k.orofos, []).append(k)
+    for onoma, koufomata in orofoi.items():
+        if not koufomata:
+            continue
+        koufomata.sort(key=_seira)
+        apot = [(_onoma_xorou(x), apotyposa(pl[x.id()])) for o, x in xoroi if o == onoma and x.id() in pl]
+        for k in koufomata:
+            _vres_xorous(k, apot)
+    if _sha256(ifc) != sha:
+        raise RuntimeError("το IFC άλλαξε κατά την ανάγνωση")
+    return KoufomataOrofon(sha, orofoi, sorted({_onoma_orofou(s) for s in f.by_type("IfcBuildingStorey")}))
+
+
 def apografi(
     ifc: Path, dxf_fakelos: Path | None = None, *, protypo: str = r"^A-FP(\d\d)", nimata: int | None = None
 ) -> Apotelesma:
@@ -782,7 +844,7 @@ def apografi(
     ifc = Path(ifc)
     sha = _sha256(ifc)
     f = ifcopenshell.open(str(ifc))
-    anoigmata = [e for e in [*f.by_type("IfcDoor"), *f.by_type("IfcWindow")] if not _einai_omada(e)]
+    anoigmata = _anoigmata(f)
     meri = {p.id(): p for e in anoigmata for p in _meri(e)}
     toixoi = [*f.by_type("IfcWall"), *f.by_type("IfcColumn")]
     skales = [x for c in ("IfcStair", "IfcStairFlight", "IfcRamp", "IfcRampFlight") for x in f.by_type(c)]
@@ -810,7 +872,7 @@ def apografi(
         return apotyp[x.id()]
 
     for o in orofoi.values():
-        o.koufomata.sort(key=lambda k: (k.klasi, k.tag, k.onoma, k.gid))
+        o.koufomata.sort(key=_seira)
         z_portes = [k.z0 for k in o.koufomata if k.klasi == "IfcDoor"] or [k.z0 for k in o.koufomata]
         z = float(np.median(z_portes)) + YPSOS_TOMIS
         # τοίχοι κατά ύψος (όχι κατά όροφο): κόβονται στο z, ανεξάρτητα από το πού είναι καταχωρισμένοι
@@ -830,12 +892,7 @@ def apografi(
                 w, g = min(o.toixoi, key=lambda t: t[1].distance(orth) if not t[1].is_empty else math.inf)
                 if not g.is_empty and g.distance(orth) <= ANOXI_TOIXOU:
                     k.toixos, k.toixos_gid = _onoma(w), w.GlobalId
-            for pl_ in (1, -1):
-                p = Point(k.kosmos(0.0, pl_ * (k.vathos / 2 + 0.35)))
-                for onoma, g in o.xoroi:
-                    if g.contains(p):
-                        k.xoroi[pl_] = onoma
-                        break
+            _vres_xorous(k, o.xoroi)
 
     dxf_info: dict[str, tuple[Path, str]] = {}
     if dxf_fakelos is not None:
@@ -893,8 +950,7 @@ def apografi(
             )
     if _sha256(ifc) != sha:
         raise RuntimeError("το IFC άλλαξε κατά την ανάγνωση")
-    orofoi_ifc = sorted({_onoma_orofou(s) for s in f.by_type("IfcBuildingStorey")})
-    return Apotelesma(ifc, sha, grammes, orofoi, dxf_info, orofoi_ifc)
+    return Apotelesma(ifc, sha, grammes, orofoi, dxf_info)
 
 
 # ---------------------------------------------------------------------------------------------------------------

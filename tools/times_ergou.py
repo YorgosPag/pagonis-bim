@@ -37,7 +37,7 @@ class Evrima(NamedTuple):
 
 # ---- διαδρομή: δίσκος Windows, κοινόχρηστος φάκελος, φάκελος χρήστη ----
 _DIADROMI = re.compile(
-    r"(?<![A-Za-z0-9\\])[A-Za-z]:(?:\\|/(?!/))[\w.$]"
+    r"(?<![A-Za-z0-9\\])[A-Za-z]:(?:\\{1,2}|/(?!/))[\w.$]"
     r"|(?:^|(?<=[\s\"'(=]))\\\\(?:\\\\)?[\w.-]{2,}\\{1,2}\w"
     r"|(?<![\w.])/(?:home|Users)/\w",
     re.MULTILINE,
@@ -50,7 +50,7 @@ _AKINITO = re.compile(r"(?<![\w-])[A-ZΑ-Ω]{1,2}-[A-ZΑ-Ω]{2,4}-\d{1,2}\.\d{2}
 _GLOBALID = re.compile(r"(?<![\w$+/.-])[0-3](?=[\w$]*[a-z])(?=[\w$]*[A-Z])(?=[\w$]*\d)[0-9A-Za-z_$]{21}(?![\w$+=/])")
 
 # ---- όνομα έργου: η τιμή που παίρνει όρισμα ή κλειδί «ergo» (το έργο Firebase είναι υπηρεσία, όχι κτίριο) ----
-_KLEIDI_ERGOU = r"(?<!firebase_)(?<![A-Za-z])(?:ergo|ergou|project)"
+_KLEIDI_ERGOU = r"(?<!firebase_)(?<![A-Za-z])(?:ergo|ergou|project)(?:_(?:name|id|onoma|kodikos))?"
 _TIMI_ERGOU = r"(?P<onoma>[^\W\d][\w-]{2,})"
 _ERGO = (
     re.compile(rf"--ergo[\s=]+{_TIMI_ERGOU}"),
@@ -79,11 +79,24 @@ _GEOGRAFIKI = re.compile(
 
 # ---- θέση στον χάρτη: τεταγμένη ΕΓΣΑ 87 με δεκαδικά (4500000.0 = παράδειγμα), ή ζεύγος μοιρών μέσα στην Ελλάδα ----
 _VOREIA = re.compile(r"(?<![\d.,])((?:3[89]|4[0-6])\d{5})[.,]\d+|(?<![\d.,])((?:3\.[89]|4\.[0-6])\d{2}\.\d{3}),\d+")
+# Χωρίς δεκαδικά ένας επταψήφιος μόνος του μπορεί να είναι οτιδήποτε: μετρά με τετμημένη δίπλα ή με το όνομα του άξονα
+_X, _Y = r"[1-9]\d{2}\.?\d{3}(?:[.,]\d+)?", r"(?:(?:3[89]|4[0-6])\d{5}|(?:3\.[89]|4\.[0-6])\d{2}\.\d{3})"
+_KENO = r"(?:[^\w.]|[.,] ){1,6}(?:[A-Za-zΑ-Ω]{1,8}[^\w.]{1,4})?"  # «, », « / », « Y=», « northing: »
+_AKERAIA = re.compile(
+    rf"(?<![\w.,]){_X}{_KENO}(?P<a>{_Y})(?![\d]|[.,]\d)|(?<![\w.,])(?P<b>{_Y}){_KENO}{_X}(?![\d]|[.,]\d)"
+    rf"|(?<![^\W_])(?:[NYΥ]|northings?)[\"']?\s{{0,2}}[:=]?\s{{0,2}}(?P<c>{_Y})(?![\d]|[.,]\d)",
+    re.IGNORECASE,
+)
 _PLATOS, _MIKOS = r"(?:3[4-9]|4[01])[.,]\d{4,}", r"(?:19|2\d)[.,]\d{4,}"
 _MOIRES = re.compile(rf"(?<![\d.,])(?:{_PLATOS}\D{{1,12}}?{_MIKOS}|{_MIKOS}\D{{1,12}}?{_PLATOS})")
 
+# ---- σύνδεσμος αρχείου ή φακέλου Google: δείχνει τον φάκελο ενός έργου ----
+_SYNDESMOS = re.compile(
+    r"(?:drive|docs)\.google\.com/(?:[\w-]+/)*(?:folders/|d/|\w+\?(?:[\w%=-]+&)*id=)[\w-]{10,}", re.IGNORECASE
+)
+
 # ---- στοιχεία κτηματολογίου και προσωπικός λογαριασμός email ----
-_KTIMATOLOGIO = re.compile(r"(?:ΚΑΕΚ|KAEK|ΚΗΔ)\W{0,3}\d{5,}")
+_KTIMATOLOGIO = re.compile(r"(?:ΚΑΕΚ|KAEK|ΚΗΔ)\W{0,3}\d(?:[^\S\n]?[./-]?[^\S\n]?\d){4,}")
 _EMAIL = re.compile(r"@(?:gmail|yahoo|hotmail|outlook|icloud|live)\.\w", re.IGNORECASE)
 
 _DIPLA = {"ου": "ou", "αυ": "av", "ευ": "ev"}
@@ -140,6 +153,10 @@ def _theseis(keimeno: str, onomata: frozenset[str]) -> Iterator[tuple[int, str]]
     for m in _VOREIA.finditer(keimeno):
         if int((m[1] or m[2]).replace(".", "")) % 1000:
             yield m.start(), "chartis"
+    for m in _AKERAIA.finditer(keimeno):
+        if int((m["a"] or m["b"] or m["c"]).replace(".", "")) % 1000:
+            yield m.start(), "chartis"
+    yield from ((m.start(), "syndesmos") for m in _SYNDESMOS.finditer(keimeno))
     yield from ((m.start(), "chartis") for m in _MOIRES.finditer(keimeno))
     yield from ((m.start(), "ktimatologio") for m in _KTIMATOLOGIO.finditer(keimeno))
     yield from ((m.start(), "email") for m in _EMAIL.finditer(keimeno))

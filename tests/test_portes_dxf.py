@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 from pathlib import Path
+from typing import Any
 
 import ifcopenshell.api.aggregate
 import ifcopenshell.api.geometry
@@ -174,6 +175,66 @@ def test_perigramma_arnitiko_apo_entoli(tmp_path: Path) -> None:
     ifc, dx, isxyon = _ergo(tmp_path)
     args = ["portes-dxf", str(ifc), str(dx), str(tmp_path / "o"), "--isxyon", str(isxyon), "--dxf-protypo", PROTYPO]
     assert main([*args, "--perigramma", "-1", "--force"]) == 2
+
+
+def _orofos(m: Mont, onoma: str) -> Any:
+    """Δεύτερος, κενός όροφος στο συνθετικό IFC."""
+    o = ifcopenshell.api.root.create_entity(m.f, ifc_class="IfcBuildingStorey", name=onoma)
+    kt = m.f.by_type("IfcBuilding")[0]
+    ifcopenshell.api.aggregate.assign_object(m.f, products=[o], relating_object=kt)
+    ifcopenshell.api.geometry.edit_object_placement(m.f, product=o, matrix=np.eye(4), is_si=True)
+    return o
+
+
+def _dxf(dx: Path, onomata: list[str]) -> Path:
+    """Ίδιο DXF με ένα τόξο για κάθε όνομα, και το αρχείο ισχύουσας πηγής τους."""
+    dx.mkdir()
+    grammes = []
+    for onoma in onomata:
+        d = neo_dxf()
+        d.modelspace().add_arc((1.0, 0.2), 0.9, 0, 90, dxfattribs={"layer": "A-DOOR"})
+        d.saveas(dx / onoma)
+        grammes.append(f"{hashlib.sha256((dx / onoma).read_bytes()).hexdigest()}  {onoma}\n")
+    isxyon = dx.parent / "ISXYON.sha256"
+    isxyon.write_text("".join(grammes), encoding="utf-8")
+    return isxyon
+
+
+def test_orofos_me_onoma_pou_den_einai_arithmos(tmp_path: Path) -> None:
+    """Όροφος «ΔΩΜΑ» με πόρτα: γράφεται «δεν συγκρίθηκε» με τον λόγο."""
+    m = Mont()
+    m.stoixeio("IfcWall", "ΤΟΙΧΟΣ", [(0, 0, 0, 10, 0.2, 3)])
+    m.stoixeio("IfcSpace", "ΣΑΛΟΝΙ", [(0, 0.2, 0, 10, 5, 0.01)])
+    _porta(m, "ΠΟΡΤΑ_01", 1.0, 0.9, "Π1")
+    m.orofos = _orofos(m, "ΔΩΜΑ")
+    _porta(m, "ΠΟΡΤΑ_ΔΩΜΑ", 1.0, 0.9, "Π9")
+    ifc = m.grapse(tmp_path / "m.ifc")
+    sy = pd.sygkrine(ifc, tmp_path / "dxf", _dxf(tmp_path / "dxf", ["F1.dxf"]), protypo=PROTYPO)
+    [e] = _ana_eidos(sy)[pd.E_DEN_SYGKRITHIKE]
+    assert e.orofos == "ΔΩΜΑ" and "δεν είναι αριθμός" in e.leptomeries
+    assert e.leptomeries in pd.md_bytes(sy).decode("utf-8")
+
+
+def test_dxf_gia_orofo_xoris_koufomata(tmp_path: Path) -> None:
+    """Ο όροφος 09 υπάρχει στο IFC χωρίς κουφώματα, ο 08 δεν υπάρχει: άλλο μήνυμα για τον καθένα."""
+    m = Mont()
+    m.stoixeio("IfcWall", "ΤΟΙΧΟΣ", [(0, 0, 0, 10, 0.2, 3)])
+    m.stoixeio("IfcSpace", "ΣΑΛΟΝΙ", [(0, 0.2, 0, 10, 5, 0.01)])
+    _porta(m, "ΠΟΡΤΑ_01", 1.0, 0.9, "Π1")
+    _orofos(m, "09")
+    ifc = m.grapse(tmp_path / "m.ifc")
+    isxyon = _dxf(tmp_path / "dxf", ["F1.dxf", "F8.dxf", "F9.dxf"])
+    sy = pd.sygkrine(ifc, tmp_path / "dxf", isxyon, protypo=PROTYPO)
+    minimata = {e.tag: e.leptomeries for e in _ana_eidos(sy)[pd.E_DEN_SYGKRITHIKE]}
+    assert minimata == {
+        "F8.dxf": "DXF «F8.dxf» χωρίς όροφο IFC 8",
+        "F9.dxf": "DXF «F9.dxf»: ο όροφος IFC «09» δεν έχει κουφώματα",
+    }
+
+
+def test_koufoma_xoris_onoma_orofou_exei_logo() -> None:
+    assert "χωρίς όνομα" in pd._logos_xoris_arithmo(" ")
+    assert pd._arithmos_orofou("-01") == -1 and pd._arithmos_orofou("ΔΩΜΑ") is None
 
 
 def test_orofos_ifc_xoris_dxf(tmp_path: Path) -> None:

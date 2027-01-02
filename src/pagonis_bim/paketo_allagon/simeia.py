@@ -19,8 +19,8 @@ import shapely
 from numpy.typing import NDArray
 
 from ..plegma import etoima_trigona, roi_plegmaton
-from .apothiki import fylaxe_plegma, fylaxe_simeio, kleidi, pare_plegma, pare_simeio
-from .apotypoma import KENO_SXIMA, MORFI
+from .apothiki import fylaxe_plegma, fylaxe_simeio, katalixi_plegmatos, kleidi, pare_plegma, pare_simeio
+from .apotypoma import KENO_SXIMA
 from .kopi import plegmata_me_opes
 
 Trigona = NDArray[np.float64]  # (πλήθος, 3 κορυφές, 3 συντεταγμένες)
@@ -71,8 +71,7 @@ def plegmata_selidas(f: Any, gids: Mapping[str, str], apothiki: Path | None = No
 
 
 def kleidi_plegmatos(geometria: str) -> str:
-    """Το `MORFI` μέσα: το ίδιο αποτύπωμα από άλλη μορφή μπορεί να σημαίνει άλλο σχήμα."""
-    return f"{geometria}_{MORFI}_{ifcopenshell.version}"
+    return geometria + katalixi_plegmatos()
 
 
 def palia_plegmata(arxeio: Path, gids: Mapping[str, str], apothiki: Path | None = None) -> dict[str, Trigona]:

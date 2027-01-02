@@ -408,11 +408,20 @@ def test_allagmena_me_xalasmena_trigona(tmp_path: Path, monkeypatch: pytest.Monk
         d = pyli(neo, "procheiri", vasi=vasi, nimata=1).dedomena
         return d["synolo"], [(e["eidos"], e["a"]["onoma"]) for e in d["evrimata"]]
 
+    zitithikan: list[str] = []
+    fortose = pyli_mod.Montelo.fortose
+
+    def kataskopos(m: Any, gids: Any) -> None:
+        lista = list(gids)
+        zitithikan.extend(m.stoixeia[g].Name for g in lista if g in m.stoixeia)
+        fortose(m, lista)
+
+    monkeypatch.setattr(pyli_mod.Montelo, "fortose", kataskopos)
     synolo, evrimata = trexe()
+    # το κρίνει ο τριγωνιστής· τι σώμα βγάζει από μηδενικά τρίγωνα διαφέρει από σύστημα σε σύστημα
+    assert "TOIXOS" in zitithikan
     monkeypatch.setattr(pyli_mod, "etoima_trigona", lambda *a, **k: {})
     assert (synolo, evrimata) == trexe()
-    if eidos == "midenika":
-        assert ("xoris_plegma", "TOIXOS") in evrimata
 
 
 def test_procheiri_dilosi_pou_xathike(tmp_path: Path) -> None:

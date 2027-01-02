@@ -126,8 +126,23 @@ def _tmima(
     return t
 
 
-def _amesa_ylika(e: Any) -> list[Any]:
-    return [r.RelatingMaterial for r in getattr(e, "HasAssociations", None) or [] if r.is_a("IfcRelAssociatesMaterial")]
+def _yliko_tou(e: Any) -> Any | None:
+    """Το υλικό του στοιχείου: δικό του ή του τύπου του (``IfcMaterial``, σύνολο προφίλ κ.λπ.), ή ``None``."""
+    return ifcopenshell.util.element.get_material(e, should_skip_usage=True)
+
+
+def _onoma_ylikou(y: Any) -> str:
+    """Το όνομα για το ``Yliko`` του Pset· σε σύνολο (προφίλ, στρώσεις, συστατικά) τα ονόματα των υλικών του."""
+    if y.is_a("IfcMaterial"):
+        return str(y.Name)
+    meri = (
+        getattr(y, "MaterialProfiles", None)
+        or getattr(y, "MaterialConstituents", None)
+        or getattr(y, "MaterialLayers", None)
+    )
+    ylika = [m.Material for m in meri] if meri else list(getattr(y, "Materials", None) or [])
+    onomata = dict.fromkeys(str(m.Name) for m in ylika if m is not None)
+    return ", ".join(onomata) or str(getattr(y, "Name", None) or PROS_EPIVEVAIOSI)
 
 
 def _vale_profil(f: Any, p: dict[str, Any], stoixeia: list[Any], ylika: dict[int, Any]) -> None:
@@ -139,7 +154,7 @@ def _vale_profil(f: Any, p: dict[str, Any], stoixeia: list[Any], ylika: dict[int
     omades: dict[int, tuple[Any, list[Any]]] = {}
     koino: Any = None
     for e in stoixeia:
-        if _amesa_ylika(e):  # δεν αλλάζει υλικό που δηλώνει ήδη το IFC
+        if _yliko_tou(e) is not None:  # δεν αλλάζει υλικό που δηλώνει ήδη το IFC (και από τον τύπο)
             continue
         y = ylika.get(e.id())
         if y is None:
@@ -155,10 +170,13 @@ def _vale_profil(f: Any, p: dict[str, Any], stoixeia: list[Any], ylika: dict[int
             RelatedObjects=mel,
             RelatingMaterial=y,
         )
-    psets = [(PSET, idiotites(p))]
-    if p["kataskevastis"]["timi"] is not None:
-        psets.append((PSET_KATASKEVASTI, {"Manufacturer": p["kataskevastis"]["timi"]}))
+    koines = idiotites(p)
     for e in stoixeia:
+        y = _yliko_tou(e)
+        # το ``Yliko`` λέει το υλικό που έχει τελικά το στοιχείο, όχι του προφίλ
+        psets = [(PSET, koines if y is None else koines | {"Yliko": _onoma_ylikou(y)})]
+        if p["kataskevastis"]["timi"] is not None:
+            psets.append((PSET_KATASKEVASTI, {"Manufacturer": p["kataskevastis"]["timi"]}))
         yparxoun = ifcopenshell.util.element.get_psets(e, psets_only=True, should_inherit=False)
         for n, timi in psets:
             if n in yparxoun:
@@ -228,7 +246,7 @@ def spasimo(ifc_eisodos: Path, ifc_exodos: Path, profil: str = PROEPILOGI) -> di
             if n != PSET and not (n == PSET_KATASKEVASTI and pr["kataskevastis"]["timi"] is not None)
         }
         # χωρίς υλικό στο προφίλ, τα τεμάχια κρατούν το υλικό που είχε ο σωλήνας
-        palia_ylika = [y for y in _amesa_ylika(e) if y.is_a("IfcMaterial") and pr["yliko"]["timi"] is None]
+        palio_yliko = _yliko_tou(e) if pr["yliko"]["timi"] is None else None
         keimena = (e.Name or "Υδρορροή", e.ObjectType, e.Description, e.Tag, e.PredefinedType or "RIGIDSEGMENT")
         # ό,τι ήταν συνδεδεμένο στα άκρα του αρχικού σωλήνα περνά στο πρώτο / τελευταίο τεμάχιο
         geitones = {}
@@ -258,7 +276,8 @@ def spasimo(ifc_eisodos: Path, ifc_exodos: Path, profil: str = PROEPILOGI) -> di
             ]
             arithmos += len(tm)
             nea.extend(tm)
-            ylika.update({t.id(): palia_ylika[0] for t in tm if palia_ylika})
+            if palio_yliko is not None:
+                ylika.update({t.id(): palio_yliko for t in tm})
             thyres: list[tuple[Any, Any]] = []
             for i, (x0, x1) in enumerate(zeugi):
                 ta = k.thyra(tm[i], x.a + x.u * x0, "SINK", "SINK", _gid("thyra", gid(tm[i]), "a"))
@@ -333,7 +352,7 @@ def spasimo(ifc_eisodos: Path, ifc_exodos: Path, profil: str = PROEPILOGI) -> di
     if nea:
         k.vale_se_systima([x for x in nea if _systima(x) is None], "Όμβρια")
     for e in aspastoi:
-        if _amesa_ylika(e):
+        if _yliko_tou(e) is not None:
             parakampsi.append({"global_id": gid(e), "onoma": e.Name, "aitia": "EXEI-HDH-YLIKO"})
         nea.append(e)
     if nea:

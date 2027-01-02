@@ -6,6 +6,8 @@
      μητρώου (ή του δέντρου εργασίας)· αλλιώς κάποιος το άλλαξε με το χέρι → ΣΤΟΠ με αναφορά, τίποτα δεν γράφεται·
   3. πριν από κάθε εγγραφή: αντίγραφο `scripts\\_backup\\<όνομα>_ΗΗΗΗ-ΜΜ-ΗΗ_ΩΩΛΛ.<ext>` και νέα μέτρηση md5 — αν το
      αρχείο άλλαξε από τη στιγμή που διαβάστηκε (γράφει κάποιος άλλος), ΣΤΟΠ· εγγραφή μέσω προσωρινού + os.replace.
+Τα σύμβολα του μητρώου (`<ΕΡΓΟ>`, `<ΠΡΟΣΩΠΟ_n>`, `TX`…) γράφονται με τις τοπικές τιμές του γραφείου (`topika.py`)·
+με την ίδια αντικατάσταση γίνεται και ο έλεγχος 2.
 Τα μη παραγόμενα μέρη (αριθμημένα σημεία του ΣΥΝΕΧΕΙΑ, ο κώδικας του neo_ktirio.py) μένουν ως έχουν.
 """
 
@@ -18,12 +20,12 @@ import shutil
 import subprocess
 import tarfile
 import tempfile
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
-from . import apothiki, kataxorisi
+from . import apothiki, kataxorisi, topika
 from . import paragogi as pg
 from .apothiki import RIZA_REPO, Mitroo
 
@@ -97,13 +99,22 @@ def ekdoseis(fakelos: Path, repo: Path = RIZA_REPO, orio: int = 30) -> Iterator[
             yield rev[:7], apothiki.diavase(Path(tmp) / sxetiko)
 
 
-def elegxos_xeirokiniton(keimena: dict[str, str], pigi: Iterator[tuple[str, Mitroo]]) -> dict[str, str | None]:
-    """Για κάθε αρχείο: ποια έκδοση του μητρώου δίνει το σημερινό παραγόμενο μέρος (None = χειροκίνητη αλλαγή)."""
+def elegxos_xeirokiniton(
+    keimena: dict[str, str], pigi: Iterator[tuple[str, Mitroo]], times: Mapping[str, str] | None = None
+) -> dict[str, str | None]:
+    """Για κάθε αρχείο: ποια έκδοση του μητρώου δίνει το σημερινό παραγόμενο μέρος (None = χειροκίνητη αλλαγή).
+
+    ``times``: οι τοπικές τιμές. Σύμβολο που υπάρχει ακόμη στο σημερινό αρχείο δεν είχε τιμή όταν γράφτηκε, άρα
+    συγκρίνεται ως σύμβολο: μια τιμή που προστέθηκε αργότερα δεν μοιάζει με χειροκίνητη αλλαγή.
+    """
     zitoumena = {onoma: tmima(onoma, k) for onoma, k in keimena.items()}
+    gnostes = {
+        onoma: {s: v for s, v in (times or {}).items() if s not in topika.symvola(t)} for onoma, t in zitoumena.items()
+    }
     vrethike: dict[str, str | None] = dict.fromkeys(keimena)
     for etiketa, m in pigi:
         for onoma, t in zitoumena.items():
-            if vrethike[onoma] is None and tmima_mitroou(onoma, m) == t:
+            if vrethike[onoma] is None and tmima_mitroou(onoma, topika.gemise(m, gnostes[onoma])) == t:
                 vrethike[onoma] = etiketa
         if all(vrethike.values()):
             break
@@ -147,7 +158,7 @@ def _prosartisi(keimeno: str, eggrafes: list[str]) -> str:
     return keimeno + keno + "\n".join(eggrafes)
 
 
-def istoriko(keimeno: str, m: Mitroo, commits: list[CommitKanona]) -> str:
+def istoriko(keimeno: str, m: Mitroo, commits: list[CommitKanona], times: Mapping[str, str] | None = None) -> str:
     """Προσθέτει στο ΙΣΤΟΡΙΚΟ μία γραμμή ανά commit κανόνα που δεν υπάρχει ήδη (κλειδί: το σύντομο SHA)."""
     nees = []
     for c in commits:
@@ -156,18 +167,22 @@ def istoriko(keimeno: str, m: Mitroo, commits: list[CommitKanona]) -> str:
         if c.neos:
             nees.append(kataxorisi.istoriko_grammi(m.kanones[c.kwdikos], f"commit {c.sha[:7]}"))
         else:
-            nees.append(f"**{c.pote} — {c.kwdikos} (αλλαγή μέσω μητρώου):** {c.thema} · commit {c.sha[:7]}.\n")
+            thema = topika.gemise_keimeno(c.thema, times or {})
+            nees.append(f"**{c.pote} — {c.kwdikos} (αλλαγή μέσω μητρώου):** {thema} · commit {c.sha[:7]}.\n")
     return _prosartisi(keimeno, nees)
 
 
-def hmerologio(keimeno: str, m: Mitroo, commits: list[CommitKanona], mina: str) -> str:
-    """Εγγραφή ημερολογίου για κάθε ΝΕΟ κανόνα του μήνα (ΗΗΗΗ-ΜΜ) που δεν υπάρχει ήδη."""
+def hmerologio(
+    keimeno: str, m: Mitroo, commits: list[CommitKanona], mina: str, times: Mapping[str, str] | None = None
+) -> str:
+    """Εγγραφή ημερολογίου για κάθε ΝΕΟ κανόνα του μήνα (ΗΗΗΗ-ΜΜ) που δεν υπάρχει ήδη, με τιμές ή με σύμβολα."""
+    gemato = topika.gemise(m, times or {})
     for c in commits:
         if not c.neos or not c.imera.startswith(mina) or c.kwdikos not in m.kanones:
             continue
-        k = m.kanones[c.kwdikos]
-        if f"Νέος κανόνας: {k.dedomena['titlos']}\n" not in keimeno:
-            keimeno += kataxorisi.hmerologio_eggrafi(k, keimeno, c.imera)
+        ekdoxes = (m.kanones[c.kwdikos], gemato.kanones[c.kwdikos])
+        if not any(f"Νέος κανόνας: {k.dedomena['titlos']}\n" in keimeno for k in ekdoxes):
+            keimeno += kataxorisi.hmerologio_eggrafi(ekdoxes[1], keimeno, c.imera)
     return keimeno
 
 
@@ -211,10 +226,21 @@ class Apotelesma:
     ekdosi: str  # το commit της πηγής
     eggrafes: list[Eggrafi]
     proeleysi: dict[str, str | None]
+    leipoun: list[str] = field(default_factory=list)  # σύμβολα του μητρώου χωρίς τοπική τιμή
 
 
-def proetoimasia(claude: Path, fakelos: Path, apo_klado: bool = False, repo: Path | None = None) -> Apotelesma:
-    """Διαβάζει, ελέγχει και υπολογίζει — δεν γράφει τίποτα. Repository = αυτό που περιέχει το μητρώο."""
+def proetoimasia(
+    claude: Path,
+    fakelos: Path,
+    apo_klado: bool = False,
+    repo: Path | None = None,
+    times: Mapping[str, str] | None = None,
+) -> Apotelesma:
+    """Διαβάζει, ελέγχει και υπολογίζει — δεν γράφει τίποτα. Repository = αυτό που περιέχει το μητρώο.
+
+    ``times``: οι τοπικές τιμές των συμβόλων (``topika.diavase_times``).
+    """
+    times = times or {}
     repo = repo or Path(git("rev-parse", "--show-toplevel", repo=Path(fakelos)).strip())
     sxetiko = fakelos.resolve().relative_to(repo.resolve()).as_posix()
     if git("status", "--porcelain", "--", sxetiko, repo=repo).strip():
@@ -223,12 +249,12 @@ def proetoimasia(claude: Path, fakelos: Path, apo_klado: bool = False, repo: Pat
     if klados != "main" and not apo_klado:
         raise SfalmaSyngxronismou(f"ο συγχρονισμός γίνεται από το main (τρέχων κλάδος: {klados or 'κανένας'})")
     keimena = {onoma: diavase_keimeno(claude / onoma) for onoma in (EGX, SYN, MIT, NK)}
-    proeleysi = elegxos_xeirokiniton(keimena, ekdoseis(fakelos, repo))
+    proeleysi = elegxos_xeirokiniton(keimena, ekdoseis(fakelos, repo), times)
     xeirokinita = [onoma for onoma, rev in proeleysi.items() if rev is None]
     if xeirokinita:
         raise SfalmaSyngxronismou(
-            "ΣΤΟΠ — το παραγόμενο μέρος δεν βγαίνει από καμία έκδοση του μητρώου (χειροκίνητη αλλαγή;): "
-            + ", ".join(xeirokinita)
+            "ΣΤΟΠ — το παραγόμενο μέρος δεν βγαίνει από καμία έκδοση του μητρώου (χειροκίνητη αλλαγή, ή τοπική τιμή "
+            f"του «{topika.KLEIDI}» που άλλαξε ή σβήστηκε;): " + ", ".join(xeirokinita)
         )
     ektos_head = sorted({rev for rev in proeleysi.values() if rev and rev != DENTRO and not periexetai(rev, repo)})
     if ektos_head:
@@ -237,15 +263,18 @@ def proetoimasia(claude: Path, fakelos: Path, apo_klado: bool = False, repo: Pat
             "(π.χ. συγχρονισμός από κλάδο που δεν έγινε merge): ο συγχρονισμός θα έσβηνε αλλαγές"
         )
     m = apothiki.diavase(fakelos)
-    eggrafes = [Eggrafi(claude / o, keimena[o], k) for o, k in paragoga(m, keimena).items()]
+    gemato = topika.gemise(m, times)
+    nea = paragoga(gemato, keimena)
+    leipoun = sorted(set().union(*(topika.symvola(tmima(o, k)) for o, k in nea.items())))
+    eggrafes = [Eggrafi(claude / o, keimena[o], k) for o, k in nea.items()]
     commits = commits_kanonon(fakelos, repo=repo)
     ist = claude / ISTORIKO
-    eggrafes.append(Eggrafi(ist, diavase_keimeno(ist), istoriko(diavase_keimeno(ist), m, commits)))
+    eggrafes.append(Eggrafi(ist, diavase_keimeno(ist), istoriko(diavase_keimeno(ist), gemato, commits, times)))
     for mina in sorted({c.imera[:7] for c in commits if c.neos}):
         hm = claude.parents[3] / "_ΗΜΕΡΟΛΟΓΙΟ" / f"{mina}.md"
-        eggrafes.append(Eggrafi(hm, diavase_keimeno(hm), hmerologio(diavase_keimeno(hm), m, commits, mina)))
+        eggrafes.append(Eggrafi(hm, diavase_keimeno(hm), hmerologio(diavase_keimeno(hm), m, commits, mina, times)))
     ekdosi = git("rev-parse", "--short", "HEAD", repo=repo).strip()
-    return Apotelesma(ekdosi, [e for e in eggrafes if e.prin != e.meta], proeleysi)
+    return Apotelesma(ekdosi, [e for e in eggrafes if e.prin != e.meta], proeleysi, leipoun)
 
 
 def efarmogi(ap: Apotelesma, claude: Path, sfragida: str | None = None) -> list[Path]:

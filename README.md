@@ -33,7 +33,8 @@ mitroo/                  ΣΥΜΠ-03: ένα αρχείο ανά κανόνα (K
 vendor/c4d_snapshot/     αντίγραφο από το _CLAUDE\scripts (ΠΟΤΕ αλλαγή εδώ· md5 στο MD5SUMS)
 tests/                   pytest · tests/powershell/ = Pester
 tools/
-  antigrafo_bim.ps1      αντίγραφο ασφαλείας C:\PAGONIS_BIM\KOLEVO → F:\…\_BIM_ANTIGRAFA\<ημερομηνία>\ + manifest sha256
+  antigrafo_bim.ps1      αντίγραφο ασφαλείας C:\PAGONIS_BIM\<ΕΡΓΟ> → <δίσκος αντιγράφων>\<ημερομηνία>\ + manifest sha256
+  ergo_topika.ps1        τοπικές ρυθμίσεις του έργου εκτός git (%LOCALAPPDATA%\Pagonis\ergo.json, ADR-0015)
   aitimata_dwg.ps1       αιτήματα DXF → DWG του Claude (accoreconsole) · .vbs = ελαφρύς έλεγχος κάθε 1′ · _egkatastasi = Task Scheduler
   elegxos_montelon.py    έλεγχος CI: κανένα αρχείο μοντέλου στο git
   egkatastasi_venv.ps1   .venv με Python 3.13.17, πακέτα από το lock (με hashes) και pip install -e .
@@ -62,7 +63,7 @@ uv pip compile pyproject.toml --extra dev --universal --python-version 3.13 --ge
 
 ## Χρήση
 ```
-.venv\Scripts\python -m pagonis_bim roi --ergo KOLEVO --dokimi           # αναφορά στο C:\PAGONIS_BIM\KOLEVO\LOGS\
+.venv\Scripts\python -m pagonis_bim roi --ergo <ΕΡΓΟ> --dokimi           # αναφορά στο C:\PAGONIS_BIM\<ΕΡΓΟ>\LOGS\
 .venv\Scripts\python -m pagonis_bim kanones --md anafora.md              # διασταύρωση κανόνων (BLD-04) + JSON Schema (BLD-07)
 .venv\Scripts\python -m pagonis_bim mitroo paragogi --claude <_CLAUDE> --exodos <φάκελος>   # ΣΥΜΠ-03: παραγόμενα σε ΑΛΛΟ φάκελο
 .venv\Scripts\python -m pagonis_bim kanonas neos --prosxedio <πρόχειρο.json>                   # ΣΥΜΠ-03: νέος κανόνας → PR
@@ -168,10 +169,10 @@ Draft 2020-12 (`sxhmata/`), έκδοση **`ekdosi_ylikon`** κατά Semantic V
 στην ιστοσελίδα ή δίνεται σε τρίτους· στη σελίδα πηγαίνει μόνο το JSON του αποτελέσματος (δεδομένα).
 
 ## IDS του έργου (ΔΕΔ-01)
-Το `ids/KOLEVO.ids` (buildingSMART IDS 1.0, IFC4X3_ADD2) λέει **τι πληροφορία πρέπει να έχει το IFC** για να βγουν 3D,
+Το `ids/PLIROTITA.ids` (buildingSMART IDS 1.0, IFC4X3_ADD2) λέει **τι πληροφορία πρέπει να έχει το IFC** για να βγουν 3D,
 τομές, αναπτύγματα, πίνακες και ποσότητες· επίπεδο πληροφορίας κατά EN ISO 7817-1:2024 (ό,τι χρειάζεται, όχι περισσότερο).
 Δώδεκα προδιαγραφές: D01 τοίχοι, D02 πλάκες, D03 πόρτες, D04 παράθυρα, D05 χώροι, D06 όροφοι, D07 κάγκελα (`Pset_RailingCommon.Height`, ΚΑΓ-01), D08 φωτιστικά (`Pset_LightFixtureTypeCommon.TotalWattage`, `Pset_ElectricalDeviceCommon.IP_Code`, ΦΩΤ-02· στο στοιχείο ή στον τύπο του), D09 έπιπλα, D10 είδη υγιεινής και D11 φρεάτια (`IfcSpace` με ObjectType «Φρεάτιο»): μέσα σε `IfcSpace` (τα D09–D10) και με `PGN_Meleti.Katastasi` = `PROTASI` / `EGKEKRIMENO` (ΕΠΙΠ-01, #75· δεν εφαρμόζονται σε μοντέλο χωρίς τέτοια στοιχεία)· D12 σιφώνια / στόμια ομβρίων (`IfcWasteTerminal` μέσα σε `IfcDistributionSystem`, ΔΙΚ-01 #85): ό,τι μένει ασύνδετο βγαίνει ανά GlobalId. Κάθε απαίτηση έχει στο
-`instructions` το **γιατί** (ποια έξοδος τη χρειάζεται). Τρέξιμο: `pagonis-bim ids <μοντέλο.ifc> ids/KOLEVO.ids <φάκελος εξόδου>`.
+`instructions` το **γιατί** (ποια έξοδος τη χρειάζεται). Τρέξιμο: `pagonis-bim ids <μοντέλο.ifc> ids/PLIROTITA.ids <φάκελος εξόδου>`.
 Δεν μπαίνουν στο IDS (το IDS 1.0 δεν τα εκφράζει): κλάση της συσχέτισης υλικού (στρώσεις ή σκέτο υλικό) και
 `IfcDoor/WindowLiningProperties`· τα καλύπτει η αναφορά του ΔΕΔ-02 (`ylika`).
 **Αλλαγή μόνο με PR** (το `.ids` δεν αλλάζει με το χέρι εκτός PR)· τεστ: `tests/test_ids_ergou.py`.
@@ -197,6 +198,8 @@ Draft 2020-12 (`sxhmata/`), έκδοση **`ekdosi_ylikon`** κατά Semantic V
 ## Φορά τριγώνων και κάθετες προς τα έξω (ΦΟΡΑ-01)
 
 `python -m pagonis_bim fora <μοντέλο.ifc|.glb>` → έλεγχος (κωδικός 1 αν βρεθεί πρόβλημα)· `python -m pagonis_bim fora <μοντέλο.ifc> --diorthosi <νέο.ifc>` → νέο IFC + `<νέο.ifc>.fora.json` (η είσοδος μόνο διαβάζεται· `--anafora` για άλλη θέση της αναφοράς). Για κάθε `IfcTriangulatedFaceSet` του Body (και μέσα από `IfcMappedItem`), όπως το «Recalculate Outside» του Blender: οι κορυφές κολλούν στη θέση τους (1e-5 m), η φορά διαδίδεται από τρίγωνο σε γειτονικό ώστε κάθε κοινή ακμή να έχει αντίθετη φορά στα δύο τρίγωνα, και κάθε κλειστό κομμάτι με αρνητικό προσημασμένο όγκο αντιστρέφεται ολόκληρο (κάθετες προς τα έξω). Ανοιχτό κομμάτι κρατά τη φορά της πλειονότητας (κατά εμβαδό). Αλλάζει μόνο η σειρά των κορυφών στο `CoordIndex`· σημεία, GlobalId, ιδιότητες, στυλ μένουν ίδια. Στερεό με δικές του κάθετες (`Normals`) δεν αγγίζεται (`me_kathetes`). Μετρώνται και ακμές με > 2 τρίγωνα (`pollaples_akmes`) και ασυνέπειες που δεν λύνονται (`sygkrouseis`, μη προσανατολίσιμο κομμάτι). Το GLB της σελίδας μόνο ελέγχεται, ανά στοιχείο (`_FEATURE_ID_0` → όνομα, GlobalId): η διόρθωση γίνεται στο IFC και το GLB ξαναβγαίνει.
+
+`python -m pagonis_bim fora <μοντέλο.ifc> --sterea [--eksaireseis <λίστα.json> [--eksaireseis-prin <προηγούμενη.json>]] [--anafora <αναφορά.json>]` → πύλη έκδοσης (ADR-0024): κωδικός 1 αν κάποιο στερεό εκτός λίστας είναι ανοιχτό, αναποδογυρισμένο ή περνά πάνω από κούφωμα, ή αν η λίστα μεγάλωσε. Γράφει και πόσα δεν ελέγχθηκαν.
 
 ## Υδρορροές κάτω από εξώστες: διόρθωση στο IFC (ΔΙΚ-01)
 
@@ -270,11 +273,11 @@ PDF (κριτήριο του #109 «CSV + PDF ανά όροφο»), χωρίς �
 
 ### Σύγκριση εκδόσεων IFC (ΕΚΔ-01)
 
-`python -m pagonis_bim sygkrisi <παλιό.ifc> <νέο.ifc> <φάκελος>` → `sygkrisi.json` (σχήμα, sha256). Ανά `IfcElement` κατά GlobalId: `neo` / `diagrafike` / `allaxe`, με είδος αλλαγής `geometria` (τοπικά τρίγωνα, χιλιοστά), `topothetisi` (πίνακας θέσης), `idiotites` (Pset/Qto + βασικά γνωρίσματα), `ylika` (υλικό / στρώσεις) και sha256 πριν / μετά. Σύνοψη ανά όροφο και κλάση. Ίδιο IFC ⇒ μηδέν αλλαγές· ίδια είσοδος ⇒ ίδια bytes. Συγκρίνονται τα `IfcElement` (όχι τα ανοίγματα `IfcFeatureElement`: η αλλαγή τους φαίνεται στον τοίχο-φορέα) και οι `IfcSpace`. Γνωστός περιορισμός: η γεωμετρία συγκρίνει τριγωνισμό· επανεξαγωγή που τριγωνίζει αλλιώς το ίδιο σχήμα δείχνει «geometria» χωρίς πραγματική αλλαγή. Τα IFC μένουν μόνο για ανάγνωση· η έξοδος δεν γράφεται κάτω από `public`.
+`python -m pagonis_bim sygkrisi <παλιό.ifc> <νέο.ifc> <φάκελος>` → `sygkrisi.json` (σχήμα, sha256). Ανά `IfcElement` κατά GlobalId: `neo` / `diagrafike` / `allaxe`, με είδος αλλαγής `geometria` (τοπικά τρίγωνα, χιλιοστά), `topothetisi` (πίνακας θέσης), `idiotites` (Pset/Qto + βασικά γνωρίσματα), `ylika` (υλικό / στρώσεις) και sha256 πριν / μετά. Σύνοψη ανά όροφο και κλάση. Ίδιο IFC ⇒ μηδέν αλλαγές· ίδια είσοδος ⇒ ίδια bytes. Συγκρίνονται τα `IfcElement` (όχι τα ανοίγματα `IfcFeatureElement`: η αλλαγή τους φαίνεται στον τοίχο-φορέα) και οι `IfcSpace`. Επανεξαγωγή που τριγωνίζει αλλιώς το ίδιο σχήμα δείχνει «geometria» με `idio_perigramma` αληθές. Γράφει και `ti_allaxe.txt`, απλό κείμενο ανά όροφο: τι ακριβώς άλλαξε, πριν και μετά (ΕΚΔ-02, `docs/entoles/sygkrisi.md`). Τα IFC μένουν μόνο για ανάγνωση· η έξοδος δεν γράφεται κάτω από `public`.
 
 ### Κλίσεις και λιμνάσματα (ΛΙΜ-01)
 
-`python -m pagonis_bim limnasmata <μοντέλο.ifc> <φάκελος> [--elaxisti-klisi 2] [--anatheorisi P03] [--ektethimena auto|isexternal|ouranos] [--xoris-plagia] [--plagia-ypsos 1.2] [--plagia-apostasi 20] [--plagia-kateythynseis 8] [--plagia-vima 0.5] [--pergola ΛΕΞΗ]` → `limnasmata.json` (σχήμα έκδ. 4, sha256). Σκεπαστοί εξώστες από τη γεωμετρία (πλάγια βροχή) και πέργκολα που δεν σκεπάζει: απόφαση 21/12/2026 (#88), `docs/limnasmata_apoxeteusi.md` §2α. Ελέγχονται τα στοιχεία με `IsExternal = TRUE`· όταν το μοντέλο δεν έχει καθόλου `IsExternal` (όπως το ΚΟΛΟΚΥΘΑ P04) ή με `--ektethimena ouranos`, ελέγχεται η πάνω επιφάνεια που **βλέπει τον ουρανό** (δείγματα ≤ 0,25 μ. χωρίς κανένα στοιχείο, ούτε το ίδιο, από πάνω· έπιπλα και γεωγραφικά δεν σκεπάζουν· `parametroi.ektethimena`, σκίαση ανά στοιχείο στο `skiasi`, αναφορά `LIM-OURANOS`): τρίγωνα πάνω επιφάνειας (κλίση < 45°) με κλίση κάτω από το ελάχιστο ⇒ εύρημα `klisi` (εμβαδό, μέση κλίση)· περιοχή απ' όπου το νερό δεν βρίσκει έξοδο (χαμηλότερο γειτονικό τρίγωνο, ελεύθερη ακμή ή `IfcWasteTerminal` στο ίδιο ύψος και πάνω στην περιοχή) ⇒ `limnasma` (εμβαδό, βάθος = άνω όριο ως την κορυφή του στηθαίου, θέση· `klisi_pct` null). Στοιχεία χωρίς `IsExternal` δεν ελέγχονται και γράφονται στις `anafores`. Όριο: στηθαίο που είναι ξεχωριστό στοιχείο δεν φαίνεται από την πλάκα. Ελάχιστη κλίση 2 % από τον κανόνα Κ-105 (DIN 18531, Flachdachrichtlinie §2.2: ρύσεις ≥ 2 % στη μελέτη, ώστε στο έργο να μη μένει κλίση κάτω από 1:80 = 1,25 % κατά BS 6229). Ύψος σχάρας = το πάνω όριο της γεωμετρίας της· χωρίς γεωμετρία, η αρχή του `ObjectPlacement`. Καμία υπόθεση ορθογώνιου ή επίπεδου σχήματος: κάθε τρίγωνο κρίνεται με τη δική του κάθετη, άρα ο έλεγχος ισχύει και σε καμπύλες, κυκλικές και στρεβλές επιφάνειες (`tests/test_limnasmata_kampyles.py`: τεταρτοκύκλιο από οριζόντιο σε κατακόρυφο, γούβα δαπέδου με κοίλο διακοσμητικό, κυκλική πλάκα κυρτή και λεκάνη, υπερβολικό παραβολοειδές, σέλα). Η κλίση βγαίνει από τα τρίγωνα του IFC, άρα εξαρτάται από την πυκνότητα του πλέγματος: σε αραιή καμπύλη η σχεδόν οριζόντια κορυφή μπορεί να μη φανεί. Αποχέτευση (ΛΙΜ-01β, σχήμα έκδ. 2, προδιαγραφή στο `docs/limnasmata_apoxeteusi.md`): κλειστή επιφάνεια με λιγότερα από δύο σημεία απορροής ή ένα + υπερχειλιστή ⇒ `apoxeteusi`· επιφάνεια μπροστά από `IfcDoor` (ως 0,30 m) που δεν κατηφορίζει μακριά της ⇒ `pros_porta`· υπερχειλιστής (`IfcWasteTerminal` `USERDEFINED`, `ObjectType` `OVERFLOW` / `EMERGENCYOVERFLOW` / `SCUPPER`) όχι κάτω από το κατώφλι ⇒ `yperxeilistis_psila`. Ύψος σχάρας = το πάνω όριο της γεωμετρίας της· χωρίς γεωμετρία, η αρχή του `ObjectPlacement`. Τιμές `ObjectType` υπερχειλιστή (με `PredefinedType = USERDEFINED`, χωρίς διάκριση πεζών και τόνων): `OVERFLOW`, `EMERGENCYOVERFLOW`, `SCUPPER`, `ΥΠΕΡΧΕΙΛΙΣΤΗΣ`.
+`python -m pagonis_bim limnasmata <μοντέλο.ifc> <φάκελος> [--elaxisti-klisi 2] [--anatheorisi P03] [--ektethimena auto|isexternal|ouranos] [--xoris-plagia] [--plagia-ypsos 1.2] [--plagia-apostasi 20] [--plagia-kateythynseis 8] [--plagia-vima 0.5] [--pergola ΛΕΞΗ]` → `limnasmata.json` (σχήμα έκδ. 4, sha256). Σκεπαστοί εξώστες από τη γεωμετρία (πλάγια βροχή) και πέργκολα που δεν σκεπάζει: απόφαση 21/12/2026 (#88), `docs/limnasmata_apoxeteusi.md` §2α. Ελέγχονται τα στοιχεία με `IsExternal = TRUE`· όταν το μοντέλο δεν έχει καθόλου `IsExternal` ή με `--ektethimena ouranos`, ελέγχεται η πάνω επιφάνεια που **βλέπει τον ουρανό** (δείγματα ≤ 0,25 μ. χωρίς κανένα στοιχείο, ούτε το ίδιο, από πάνω· έπιπλα και γεωγραφικά δεν σκεπάζουν· `parametroi.ektethimena`, σκίαση ανά στοιχείο στο `skiasi`, αναφορά `LIM-OURANOS`): τρίγωνα πάνω επιφάνειας (κλίση < 45°) με κλίση κάτω από το ελάχιστο ⇒ εύρημα `klisi` (εμβαδό, μέση κλίση)· περιοχή απ' όπου το νερό δεν βρίσκει έξοδο (χαμηλότερο γειτονικό τρίγωνο, ελεύθερη ακμή ή `IfcWasteTerminal` στο ίδιο ύψος και πάνω στην περιοχή) ⇒ `limnasma` (εμβαδό, βάθος = άνω όριο ως την κορυφή του στηθαίου, θέση· `klisi_pct` null). Στοιχεία χωρίς `IsExternal` δεν ελέγχονται και γράφονται στις `anafores`. Όριο: στηθαίο που είναι ξεχωριστό στοιχείο δεν φαίνεται από την πλάκα. Ελάχιστη κλίση 2 % από τον κανόνα Κ-105 (DIN 18531, Flachdachrichtlinie §2.2: ρύσεις ≥ 2 % στη μελέτη, ώστε στο έργο να μη μένει κλίση κάτω από 1:80 = 1,25 % κατά BS 6229). Ύψος σχάρας = το πάνω όριο της γεωμετρίας της· χωρίς γεωμετρία, η αρχή του `ObjectPlacement`. Καμία υπόθεση ορθογώνιου ή επίπεδου σχήματος: κάθε τρίγωνο κρίνεται με τη δική του κάθετη, άρα ο έλεγχος ισχύει και σε καμπύλες, κυκλικές και στρεβλές επιφάνειες (`tests/test_limnasmata_kampyles.py`: τεταρτοκύκλιο από οριζόντιο σε κατακόρυφο, γούβα δαπέδου με κοίλο διακοσμητικό, κυκλική πλάκα κυρτή και λεκάνη, υπερβολικό παραβολοειδές, σέλα). Η κλίση βγαίνει από τα τρίγωνα του IFC, άρα εξαρτάται από την πυκνότητα του πλέγματος: σε αραιή καμπύλη η σχεδόν οριζόντια κορυφή μπορεί να μη φανεί. Αποχέτευση (ΛΙΜ-01β, σχήμα έκδ. 2, προδιαγραφή στο `docs/limnasmata_apoxeteusi.md`): κλειστή επιφάνεια με λιγότερα από δύο σημεία απορροής ή ένα + υπερχειλιστή ⇒ `apoxeteusi`· επιφάνεια μπροστά από `IfcDoor` (ως 0,30 m) που δεν κατηφορίζει μακριά της ⇒ `pros_porta`· υπερχειλιστής (`IfcWasteTerminal` `USERDEFINED`, `ObjectType` `OVERFLOW` / `EMERGENCYOVERFLOW` / `SCUPPER`) όχι κάτω από το κατώφλι ⇒ `yperxeilistis_psila`. Ύψος σχάρας = το πάνω όριο της γεωμετρίας της· χωρίς γεωμετρία, η αρχή του `ObjectPlacement`. Τιμές `ObjectType` υπερχειλιστή (με `PredefinedType = USERDEFINED`, χωρίς διάκριση πεζών και τόνων): `OVERFLOW`, `EMERGENCYOVERFLOW`, `SCUPPER`, `ΥΠΕΡΧΕΙΛΙΣΤΗΣ`.
 
 ### Συνέχεια θερμομόνωσης στο κέλυφος (ΘΚΕ-01, φάση 1)
 
@@ -429,7 +432,7 @@ UTC, μέγεθος, sha256, αντίγραφο **εκτός git** και στι
 εφαρμογή ΤΟΤΕΕ 2412/86 (ΔΙΚ-01).
 
 ## Έλεγχοι σε κάθε PR (`.github/workflows/elegxoi-pr.yml`)
-`gitleaks` · `montela` · `ruff` (+ αναπαραγωγή του lock) · `pytest` (με κάλυψη) · `typoi` (mypy strict) · `pester`
+`gitleaks` · `montela` · `ruff` (+ αναπαραγωγή του lock) · `pytest` (με κάλυψη, σε 3 υπολογιστές: ADR-0039) · `typoi` (mypy strict) · `pester`
 (Windows) · `syntaxi`. Κάθε action **καρφωμένο σε SHA 40 ψηφίων** με σχόλιο έκδοσης· τιμές του GitHub μόνο μέσω `env`.
 - **Όριο κάλυψης 85%** (`pyproject.toml`): μετρημένο **90,4%** στο CI χωρίς Blender (16/12/2026). Τα ~5 μονάδες περιθώριο
   καλύπτουν τον κώδικα που τρέχει μόνο μέσα στο `blender -b` και τις διαφορές Windows/Linux· ένα νέο αδοκίμαστο module
@@ -451,8 +454,9 @@ UTC, μέγεθος, sha256, αντίγραφο **εκτός git** και στι
 
 ## Αντίγραφα ασφαλείας (3-2-1)
 ```
-powershell -NoProfile -ExecutionPolicy Bypass -File tools\antigrafo_bim.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\antigrafo_bim.ps1 [-Pigi <φάκελος έργου>] [-Proorismos <φάκελος αντιγράφων>]
 ```
+- Χωρίς ορίσματα οι δύο φάκελοι έρχονται από την τοπική ρύθμιση (παρακάτω)· αν λείπει, κωδικός 1.
 - Χωρίς διαγραφές στον προορισμό. Ο F: είναι **FAT32**: αρχεία > 4 GB παραλείπονται ρητά και αναφέρονται (κωδικός 2).
 - **Μετά την αντιγραφή:** `_antigrafo_manifest_<ημερομηνία_ώρα>.sha256` στον φάκελο της ημέρας (μορφή `sha256sum`) και
   **επανέλεγχος** κάθε αρχείου του προορισμού· διαφορά ή απουσία = κωδικός 1. Έλεγχος με το χέρι, π.χ. σε Linux:
@@ -477,6 +481,19 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\antigrafo_bim.ps1
 `schtasks /Create /TN "Pagonis\Antigrafo BIM" /SC DAILY /ST 21:00 /TR "powershell -NoProfile -ExecutionPolicy Bypass -File C:\pagonis-bim\tools\antigrafo_bim.ps1"`
 — μόνο μετά από έγκριση του Γιώργου.
 
+## Τοπικές ρυθμίσεις του έργου (ADR-0015)
+Το repository είναι δημόσιο, άρα οι φάκελοι του έργου δεν γράφονται εδώ. Τα `tools\*.ps1` τους παίρνουν από όρισμα ή από το
+`%LOCALAPPDATA%\Pagonis\ergo.json` (UTF-8, εκτός git):
+```json
+{
+  "antigrafo_pigi": "C:\\PAGONIS_BIM\\<ΕΡΓΟ>",
+  "antigrafo_proorismos": "<φάκελος αντιγράφων>",
+  "aitimata_dwg": "<_CLAUDE>\\AUTOCAD\\_ΑΙΤΗΜΑΤΑ_DWG",
+  "aitimata_dwg_rizes": ["<_CLAUDE>\\BIM", "<_CLAUDE>\\AUTOCAD"],
+  "aitimata_dwg_alati": "<τυχαίο κείμενο>"
+}
+```
+
 ## Αιτήματα DWG (ΣΥΜΠ-07 σημ. 2 · Κ-097)
 Σειρά DXF → DWG **χωρίς παράδοση από τη συνομιλία**:
 1. Ο Claude γράφει αίτημα `_CLAUDE\AUTOCAD\_ΑΙΤΗΜΑΤΑ_DWG\<ΗΗΗΗ-ΜΜ-ΗΗ_ΩΩΛΛ>.json`:
@@ -486,8 +503,13 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\antigrafo_bim.ps1
    `tools\aitimata_dwg.ps1`: κλείδωμα · έλεγχος τύπων του JSON, σεναρίου, md5 και `.dwl` **πριν** από κάθε εκτέλεση · accoreconsole ανά
    όροφο · `DWG\`, `RT\`, `LOG\` στον φάκελο εξόδου (όνομα = όνομα του DXF) · απάντηση `<ίδιο όνομα>_ΑΠΑΝΤΗΣΗ.json`.
    - **Λευκή λίστα** `tools\aitimata_dwg_senaria.json` (αλλαγή **μόνο με PR**: έλεγχος Claude + «Εγκρίνω» Γιώργου):
-     σενάρια κατά md5 και ρίζες διαδρομών (`_CLAUDE\BIM\`, `_CLAUDE\AUTOCAD\`). Σενάριο εκτός λίστας, DXF / έξοδος
-     εκτός ρίζας ή `..` στη διαδρομή ⇒ ΣΤΟΠ — όποιο md5 κι αν γράφει το αίτημα.
+     σενάρια κατά md5 και ρίζες διαδρομών (`_CLAUDE\BIM\`, `_CLAUDE\AUTOCAD\`) κατά αποτύπωμα. Σενάριο εκτός λίστας,
+     DXF / έξοδος εκτός ρίζας ή `..` στη διαδρομή ⇒ ΣΤΟΠ — όποιο md5 κι αν γράφει το αίτημα.
+   - **Σενάρια:** `dwg_apo_dxf_v2.scr` (μετατροπή) και `dwg_dokimi_epeksergasias_v1.scr` (δοκιμή ότι το DWG επεξεργάζεται, μόνο σε
+     αντίγραφο και σε νέο φάκελο εξόδου· τα αποτελέσματα τα διαβάζει το `dwg-dokimi`, `docs/entoles/dwg-dokimi.md`) και
+     `dwg_dokimi_xdata_v2.scr` (`tools/senaria_dwg/`: αν μένουν τα κρυφά στοιχεία, `docs/entoles/dwg-dokimi-xdata.md`).
+   - **Νέα ρίζα:** η διαδρομή μπαίνει στο τοπικό `aitimata_dwg_rizes` και το αποτύπωμά της στο `rizes_apotypoma` της λίστας,
+     με PR: `. tools\ergo_topika.ps1; Apotypoma <ρίζα> <aitimata_dwg_alati>`. Ρίζα χωρίς εγκεκριμένο αποτύπωμα ⇒ ΣΤΟΠ.
    - **md5 των αντιγράφων** (`in.dxf`, `senario.scr`) αμέσως πριν από το accoreconsole· ό,τι άλλαξε μετά τον έλεγχο ⇒ ΣΤΟΠ.
      Το `md5_eisodou` της απάντησης είναι του `in.dxf` που μετατράπηκε.
    - **Φύλακας προφίλ AutoCAD**: `FileDialog` / `CommandDialogs` του προφίλ (FILEDIA / CMDDIA στο AutoCAD 2021) διαβάζονται πριν· μετά, σε `finally` (και μετά από
@@ -515,8 +537,36 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\antigrafo_bim.ps1
 
 `python -m pagonis_bim symfiliosi <φάκελος DXF> <μοντέλο.ifc> <μητρώο.json> <έξοδος>` → συμφιλίωση κατόψεων DWG (DXF) με το IFC: νέο μητρώο διαφορών με καταστάσεις, αναφορά πριν / μετά (md + json) και PNG επικάλυψης ανά όροφο· οι είσοδοι δεν αλλάζουν. Περιγραφή: `docs/entoles/symfiliosi.md`.
 
-`python -m pagonis_bim katopseis-dxf <μοντέλο.ifc> <φάκελος εξόδου> [--png]` → μία κάτοψη DXF ανά όροφο από το IFC (τομή στο ύψος κάτοψης, πόρτες / παράθυρα με σύμβολα, στρώσεις των προκαταρκτικών κατόψεων, ώστε να τις διαβάζουν ο ΝΟΚ και η `symfiliosi`) + `katopseis.json`· το IFC δεν αλλάζει. Περιγραφή: `docs/entoles/katopseis-dxf.md`.
+`python -m pagonis_bim katopseis-dxf <μοντέλο.ifc> <φάκελος εξόδου> [--png] [--apothiki <αρχείο.sqlite>] [--orofos 05 …]` → μία κάτοψη DXF ανά όροφο από το IFC (τομή στο ύψος κάτοψης, πόρτες / παράθυρα με σύμβολα, στρώσεις των προκαταρκτικών κατόψεων, ώστε να τις διαβάζουν ο ΝΟΚ και η `symfiliosi`) + `katopseis.json`· το IFC δεν αλλάζει. Περιγραφή: `docs/entoles/katopseis-dxf.md`.
+
+`python -m pagonis_bim dxf-3d <μοντέλο.ifc> <φάκελος εξόδου> [--psets ΜΟΤΙΒΟ …]` → τρισδιάστατο DXF για δουλειά σε CAD: κάθε στοιχείο μία οντότητα με ύψος, στο layer του, με GlobalId, υλικό, πάχος, ύψος, ποδιά και όροφο σε XDATA· το IFC δεν αλλάζει. Μαζί βγαίνει αρχείο μόνο για θέαση, με κλειστούς όγκους. Περιγραφή: `docs/entoles/dxf-3d.md`, ADR-0025.
+
+`python -m pagonis_bim dxf-elegxos <σχέδιο.dxf> [...] --exodos <φάκελος>` → τι λείπει από τα σχέδια και τι θέλει επιβεβαίωση πριν στηθεί το 3D, ανά αρχείο και όροφο, σε απλό κείμενο και JSON· μόνο διαβάζει. Περιγραφή: `docs/entoles/dxf-elegxos.md`.
+
+`python -m pagonis_bim apodeixi-eisagogis <μοντέλο.ifc> <σχέδιο.dxf> [...] --exodos <φάκελος>` → η κάτοψη του μοντέλου πάνω στο σχέδιο, ανά όροφο, με κάθε απόκλιση σημειωμένη, σε εικόνα, κείμενο και JSON· μόνο διαβάζει. `docs/entoles/apodeixi-eisagogis.md`.
+
+`python -m pagonis_bim ifc-apo-dxf <μοντέλο>_3D.dxf <μοντέλο.ifc> <νέο.ifc>` → νέο IFC με ό,τι άλλαξε στο CAD· το αρχικό δεν αγγίζεται, και ό,τι δεν πέρασε ή θέλει απάντηση γράφεται σε κείμενο και JSON. `docs/entoles/ifc-apo-dxf.md`.
+
+`python -m pagonis_bim ifc-neo-apo-dxf <σχέδιο>.dxf <νέο.ifc>` → IFC από το μηδέν, χωρίς αρχικό· ό,τι δεν γράφει το σχέδιο παίρνει προεπιλογή και γράφεται για επιβεβαίωση. `docs/entoles/ifc-neo-apo-dxf.md`.
+
+`python -m pagonis_bim elegxos-epikalypseon <μοντέλο.ifc> <φάκελος> --pyli episimi|procheiri [--vasi <βάση.ifc>] [--eksaireseis <έργο.json>]` → αυστηρή πύλη επικαλύψεων: κωδικός 1 όταν κοινός όγκος δύο στοιχείων δεν δηλώνεται στο IFC ούτε σε κανόνα του έργου. Το πρόχειρο σταματά μόνο σε νέο λάθος. `docs/entoles/elegxos-epikalypseon.md`, ADR-0029. Με `synexeia_opsis` στο αρχείο του έργου βρίσκει και όψεις όπου η μόνωση σταματά πριν από το τέλος τους, ADR-0030. Με `--apotelesmata <αρχείο.sqlite>` ξαναμετρά μόνο ό,τι άλλαξε, ADR-0036.
+
+`python -m pagonis_bim apofaseis <αποφάσεις.json> <φάκελος> --ifc ΚΤΙΡΙΟ=<μοντέλο.ifc>` → οι αποφάσεις του έργου απέναντι στο νέο IFC: τηρείται, παραβιάζεται, δεν ελέγχεται αυτόματα. Το αρχείο αποφάσεων μένει έξω από το repo. `docs/entoles/apofaseis.md`, ADR-0027.
+
+`python -m pagonis_bim treis-listes <αποφάσεις.json> <apofaseis_apotelesma.json> <φάκελος> --sygkrisi ΚΤΙΡΙΟ=<sygkrisi.json>` → μετά από νέο μοντέλο: τι ισχύει ακόμη, τι παραβιάζεται, τι άλλαξε, με έγκριση ανά γραμμή. `docs/entoles/treis-listes.md`, ADR-0031.
+
+`python -m pagonis_bim katastasi-ekdosis <μητρώο.json> <φάκελος> [--eisagogi] [--katastasi <κατάσταση> --montelo <κωδικός> --ifc <μοντέλο.ifc> …]` → σε εργασία, κοινή, εγκεκριμένη ή αρχείο, ανά sha256, μόνο με προσθήκη γραμμών. `docs/entoles/katastasi-ekdosis.md`, ADR-0033.
+
+`python -m pagonis_bim sovara-lathi <μοντέλο.ifc> <φάκελος> [--nok <nok.json>] [--pyli <pyli_epikalypseon.json> --ergo <φέρων.json>]` → όσα λάθη σταματούν την έγκριση μιας έκδοσης, δεμένα με το sha256 της· ό,τι δεν ελέγχθηκε δεν γράφεται 0. `docs/entoles/sovara-lathi.md`, ADR-0033.
+
+`python -m pagonis_bim ierarchia-feronta <μοντέλο.ifc> <φάκελος> --pyli <pyli_epikalypseon.json> --ergo <φέρων.json> [--parametroi <όρια.json>]` → επικαλύψεις μπετόν με μπετόν: ποιο κόβει ποιο, και ποιες είναι ερώτηση για τον στατικό (BCF)· το IFC δεν αλλάζει. `docs/entoles/ierarchia-feronta.md`, ADR-0038.
+
+`python -m pagonis_bim ierarchia-dilosi <μοντέλο.ifc> <νέο.ifc> --kopes <ierarchia_feronta.json>` → γράφει τις κοπές ως `IfcRelInterferesElements` σε αντίγραφο του IFC, χωρίς να κόβει στερεά, με παλιό και νέο sha256. `docs/entoles/ierarchia-dilosi.md`, ADR-0038.
+
+`python -m pagonis_bim prekia <μοντέλο.ifc> <φάκελος> [--ergo <έργο.json>]` → τοιχοποιία πάνω από κενό χωρίς πρέκι, δοκάρι ή πλάκα, και πρέκι με μικρή έδραση, από τα σώματα. `docs/entoles/prekia.md`, ADR-0034.
 
 `python -m pagonis_bim fyllo-katopsis <μοντέλο.ifc> <φάκελος εξόδου> --orofos <όνομα> [--klimaka 100] [--xarti auto] [--prosanatolismos auto]` → φύλλο σχεδίου κάτοψης SVG σε κλίμακα κατά ISO 128 / 216 / 5457 / 7200 (πάχη γραμμών, πλαίσιο, πινακίδα, γραφική κλίμακα) + `fyllo.json`· το IFC δεν αλλάζει. Περιγραφή: `docs/entoles/fyllo-katopsis.md`.
+
+`python -m pagonis_bim fyllo-dxf-paketo <φάκελος> --paketo <πακέτο> --imerologia <φάκελος>` → τα φύλλα λεπτομερειών σε DXF R2018 που αλλάζει (διαστάσεις, οδηγοί, διαγραμμίσεις, πεδία πινακίδας), μόνο όσα άλλαξαν, με `lista.json`· με `--dwg <έξοδος>` ελέγχει τα DWG που βγήκαν από αυτά. Περιγραφή: `docs/entoles/fyllo-dxf-paketo.md`, ADR-0017.
 
 `python -m pagonis_bim domatia <μοντέλο.ifc> <φάκελος DXF> <φάκελος εξόδου>` → δωμάτια (σαλόνι, υπνοδωμάτιο, μπάνιο…) ως IfcSpace «ΔΩΜΑΤΙΟ» από τους τοίχους του IFC και τα ονόματα χώρων των κατόψεων, σε **υποψήφιο** IFC με πίνακα (csv / md), PNG ανά όροφο και αναφορά· το αρχικό IFC και ο ΝΟΚ δεν αλλάζουν (αποτύπωμα πριν / μετά). Περιγραφή: `docs/entoles/domatia.md`.

@@ -13,8 +13,8 @@ from pagonis_bim.entoles_afto import ergatis, trofodotis
 from pagonis_bim.entoles_afto.trofodotis import aitimata_metakinisis, taxinomisi, trofodosia
 from pagonis_bim.entoles_koina import bcf
 
-G1, G2, G3 = "1U0zTjOL9G6fkOscQa87ui", "2O2Fr$t4X7Zf8NOew3FLOH", "0Ab_cdEfGhIjKlMnOpQrSt"
-ERGO = "/themata/kolokytha"
+G1, G2, G3 = "1aBcDeFgH1234567890123", "2aBcDeF$H1234567890123", "0Ab_cdEfGhIjKlMnOpQrSt"
+ERGO = f"/themata/{ergatis.parametroi()['trofodotis_ergo']}"  # το έργο της σελίδας, από τις παραμέτρους
 
 
 def _thema3d(guid: str, entoli: dict[str, Any] | None, typos: str = "Διαγραφή", katastasi: str = "Ανοιχτό") -> str:

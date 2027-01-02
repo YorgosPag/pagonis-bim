@@ -30,6 +30,7 @@ IDS = Path(__file__).resolve().parents[1] / "src" / "pagonis_bim" / "epipla" / "
 # δείγματα ονομάτων block ανά γραμμή του πίνακα (ελληνικά με τόνους, λατινικά, αγγλικά)
 DEIGMATA = {
     "neroxytis": ["Νεροχύτης διπλός", "NEROXYTIS_80"],
+    "epiplo_niptira": ["ΕΠΙΠΛΟ_ΝΙΠΤΗΡΑ", "Έπιπλο νιπτήρα 80", "VANITY_80"],
     "niptiras": ["ΝΙΠΤΗΡΑΣ_60", "lavabo-1"],
     "lekani": ["Λεκάνη WC", "TOILET_SUSPENDED"],
     "mpinte": ["Μπιντέ", "BIDET"],
@@ -60,6 +61,12 @@ def test_grammi_pinaka(grammi: Any) -> None:
     schema = ifcopenshell.schema_by_name("IFC4X3_ADD2")
     typoi = schema.declaration_by_name(grammi.klasi).attribute_by_index(8).type_of_attribute().declared_type()
     assert grammi.typos in typoi.enumeration_items()
+
+
+def test_epiplo_niptira_einai_epiplo() -> None:
+    """Το έπιπλο που φέρει τον νιπτήρα δεν γράφεται ως είδος υγιεινής."""
+    onomata = ("ΕΠΙΠΛΟ_ΝΙΠΤΗΡΑ", "ΝΙΠΤΗΡΑΣ_50")
+    assert [g.klasi for n in onomata if (g := vres(n))] == ["IfcFurniture", "IfcSanitaryTerminal"]
 
 
 def test_agnosto_kai_freatio() -> None:
@@ -263,10 +270,10 @@ def test_vres_oloklires_lexeis() -> None:
 
 
 def test_ids_ergou_d09_d11_stin_exodo(eisodoi: tuple[Path, Path], tmp_path: Path) -> None:
-    """Το IDS του έργου (ids/KOLEVO.ids, D09–D11) πάνω στην έξοδο: κόβεται μόνο το έπιπλο χωρίς χώρο."""
+    """Το IDS του έργου (ids/PLIROTITA.ids, D09–D11) πάνω στην έξοδο: κόβεται μόνο το έπιπλο χωρίς χώρο."""
     dxf, ifc = eisodoi
     a = epipla(dxf, ifc, tmp_path / "a", orofos="01")
-    ergou = Path(__file__).resolve().parents[1] / "ids" / "KOLEVO.ids"
+    ergou = Path(__file__).resolve().parents[1] / "ids" / "PLIROTITA.ids"
     d = ids_elegxos(a.arxeio, ergou).dedomena
     ana = {p["onoma"][:3]: p for p in d["prodiagrafes"]}
     assert ana["D09"]["apotyxies"] == 1 and ana["D10"]["apotyxies"] == 0 and ana["D11"]["apotyxies"] == 0

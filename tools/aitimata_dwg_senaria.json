@@ -1,14 +1,24 @@
 {
-  "_perigrafi": "Λευκή λίστα του tools\\aitimata_dwg.ps1 (ΣΥΜΠ-07 σημ. 2, Κ-097). Αλλαγή ΜΟΝΟ με PR: έλεγχος Claude + «Εγκρίνω» Γιώργου. Σενάριο που δεν είναι εδώ (κατά md5) ⇒ ΣΤΟΠ, όποιο md5 κι αν γράφει το αίτημα. DXF εισόδου και fakelos_exodou ΜΟΝΟ κάτω από τις rizes (μετά από GetFullPath, χωρίς '..').",
+  "_perigrafi": "Λευκή λίστα του tools\\aitimata_dwg.ps1 (ΣΥΜΠ-07 σημ. 2, Κ-097). Αλλαγή ΜΟΝΟ με PR: έλεγχος Claude + «Εγκρίνω» Γιώργου. Σενάριο που δεν είναι εδώ (κατά md5) ⇒ ΣΤΟΠ, όποιο md5 κι αν γράφει το αίτημα. DXF εισόδου και fakelos_exodou ΜΟΝΟ κάτω από τις εγκεκριμένες ρίζες (μετά από GetFullPath, χωρίς '..'). rizes_apotypoma = sha256 του «αλάτι|διαδρομή με πεζά»: οι ίδιες οι ρίζες και το αλάτι είναι στην τοπική ρύθμιση του γραφείου (tools\\ergo_topika.ps1, ADR-0015), και ρίζα με άλλο αποτύπωμα ⇒ ΣΤΟΠ.",
   "senaria": [
     {
       "onoma": "dwg_apo_dxf_v2.scr",
       "md5": "db87be553065acc3192243c674f0dc85",
       "perigrafi": "DXF → DWG 2018 (_.SAVEAS → C:\\tmp\\pgh_dwg\\out.dwg) + DXF ελέγχου (_.DXFOUT, 16 δεκαδικά → C:\\tmp\\pgh_dwg\\out_rt.dxf) + _.QUIT· δεν αγγίζει FILEDIA / CMDDIA. Του Claude (_CLAUDE\\AUTOCAD\\_SENARIA\\dwg_apo_dxf_v2.scr)."
+    },
+    {
+      "onoma": "dwg_dokimi_epeksergasias_v1.scr",
+      "md5": "406815d7ba24a027ded85d1f8b05c826",
+      "perigrafi": "Δοκιμή ότι το DWG επεξεργάζεται (ΣΧΕΔ-03, #601): στο αντίγραφο C:\\tmp\\pgh_dwg\\in.dxf μετακινεί μία γραμμή και το περίγραμμα μίας διαγράμμισης, αλλάζει ένα κείμενο, τραβά το άκρο μίας διάστασης, και γράφει μόνο out.dwg και out_rt.dxf (ίδιο τέλος με το dwg_apo_dxf_v2.scr). Κανένα setvar. Του Claude (_CLAUDE\\AUTOCAD\\_SENARIA\\dwg_dokimi_epeksergasias_v1.scr)."
+    },
+    {
+      "onoma": "dwg_dokimi_xdata_v2.scr",
+      "md5": "eafcc7f00421a98a9aeeb0e7e51d49e6",
+      "perigrafi": "Δοκιμή αν τα κρυφά στοιχεία (XDATA) αντέχουν (ΡΟΗ-3D-02): στο αντίγραφο C:\\tmp\\pgh_dwg\\in.dxf αντιγράφει ένα περίγραμμα, ένα block και ένα πλέγμα, και στα αντίγραφα κάνει MOVE, EXPLODE, WBLOCK και INSERT. Γράφει out.dwg, out_rt.dxf και το προσωρινό C:\\tmp\\pgh_dwg\\out_wblock.dwg, που το σβήνει. Κάθε επανάληψη έχει σταθερό όριο και σε αποτυχία κλείνει χωρίς να σώσει. Κανένα setvar. Του Claude (tools\\senaria_dwg\\dwg_dokimi_xdata_v2.scr)."
     }
   ],
-  "rizes": [
-    "F:\\Shared\\Pagonis - Ecobuild\\ΕΡΓΑ\\ΖΕΡΒΑ_ΚΟΛΟΚΥΘΑ_ΣΜΥΡΝΗΣ_ΕΥΟΣΜΟΣ\\015_ΠΡΟΜΕΛΕΤΕΣ\\ΣΧΕΔΙΟ_ΓΡΗΓΟΡΗ\\ΦΩΤΟΡΕΑΛΙΣΜΟΙ\\_CLAUDE\\BIM",
-    "F:\\Shared\\Pagonis - Ecobuild\\ΕΡΓΑ\\ΖΕΡΒΑ_ΚΟΛΟΚΥΘΑ_ΣΜΥΡΝΗΣ_ΕΥΟΣΜΟΣ\\015_ΠΡΟΜΕΛΕΤΕΣ\\ΣΧΕΔΙΟ_ΓΡΗΓΟΡΗ\\ΦΩΤΟΡΕΑΛΙΣΜΟΙ\\_CLAUDE\\AUTOCAD"
+  "rizes_apotypoma": [
+    "18d03d580b5e5302ae45732f3245535af168f833cffb05a1ca55262d8aece661",
+    "30d2d6f12ec591f8ab7dbcfe3e8124213bfc8fbaf22726a7d67f4348d6905875"
   ]
 }

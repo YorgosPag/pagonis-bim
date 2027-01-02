@@ -97,6 +97,54 @@ def test_kouzina_pagkos_kai_pano() -> None:
     assert "ΤΡΑΠΕΖΑΚΙ" in ana and "ΕΠΙΠΛΟ_TV" in ana
 
 
+def _kathistiko(anoigmata: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    """Μόνο το καθιστικό, σε χώρο 500 × 350, χωρίς πάγκο και τραπεζαρία."""
+    kan = kn.diavase()
+    kt = kan["typoi"]["ΚΟΥΖΙΝΑ"]
+    kt["stasi"] = []
+    kt["epipla"] = [e for e in kt["epipla"] if not e["n"].startswith("ΤΡΑΠΕΖΙ")]
+    d = {"rooms": [_r("Κ", "ΚΟΥΖΙΝΑ", 0, 0, 500, 350)], "anoigmata": anoigmata}
+    return {e["n"]: e for e in topothetise(d, kan).epipla}
+
+
+def _toixos(e: dict[str, Any]) -> str:
+    """Σε ποια πλευρά του χώρου 500 × 350 ακουμπά η πλάτη του επίπλου (η μεγάλη πλευρά του)."""
+    x0, y0, x1, y1 = Polygon(e["p"]).bounds
+    if x1 - x0 > y1 - y0:
+        return "κάτω" if y0 == 0 else "πάνω" if y1 == 350 else ""
+    return "αριστερά" if x0 == 0 else "δεξιά" if x1 == 500 else ""
+
+
+APENANTI = {"κάτω": "πάνω", "πάνω": "κάτω", "αριστερά": "δεξιά", "δεξιά": "αριστερά"}
+
+
+def test_kanapes_allazei_toixo_otan_apenanti_exei_parathyro() -> None:
+    """ADR-0020: χωρίς παράθυρα ο καναπές παίρνει τον πρώτο τοίχο· με παράθυρο απέναντί του, άλλον."""
+    prin = _kathistiko([])
+    prwtos = _toixos(prin["ΚΑΝΑΠΕΣ_3"])
+    assert prwtos in ("πάνω", "κάτω") and _toixos(prin["ΕΠΙΠΛΟ_TV"]) == APENANTI[prwtos]
+    y = 0 if prwtos == "πάνω" else 350
+    meta = _kathistiko([{"typos": "ΠΑΡΑΘΥΡΟ", "line": [20, y, 480, y]}])
+    assert {"ΚΑΝΑΠΕΣ_3", "ΤΡΑΠΕΖΑΚΙ", "ΕΠΙΠΛΟ_TV"} <= set(meta)
+    assert _toixos(meta["ΚΑΝΑΠΕΣ_3"]) != prwtos
+    assert _toixos(meta["ΕΠΙΠΛΟ_TV"]) == APENANTI[_toixos(meta["ΚΑΝΑΠΕΣ_3"])] != APENANTI[prwtos]
+
+
+def test_xwris_toixo_gia_tv_menei_kanapes_kai_prosoxh() -> None:
+    """Παράθυρα σε όλες τις πλευρές: ο καναπές μπαίνει, η TV γράφεται ΠΡΟΣΟΧΗ μία φορά, οι κωδικοί δεν έχουν κενά."""
+    par = [[0, 10, 0, 340], [500, 10, 500, 340], [10, 350, 490, 350], [10, 0, 490, 0]]
+    d = {
+        "rooms": [_r("Κ", "ΚΟΥΖΙΝΑ", 0, 0, 500, 350)],
+        "anoigmata": [{"typos": "ΠΑΡΑΘΥΡΟ", "line": li} for li in par],
+    }
+    ap = topothetise(d)
+    onomata = [e["n"] for e in ap.epipla]
+    assert any(n.startswith("ΚΑΝΑΠΕΣ") for n in onomata) and "ΕΠΙΠΛΟ_TV" not in onomata
+    assert sum("ΕΠΙΠΛΟ_TV δεν χωρά" in r[1] for r in ap.res) == 1
+    kwd = [e["kwd"] for e in ap.epipla]
+    assert len(kwd) == len(set(kwd))
+
+
 def test_stenh_kouzina_zwnh_90_kai_enallaktika() -> None:
     """Βάθος 60 + 120 δεν χωρά, 60 + 90 χωρά → ΠΡΟΣΟΧΗ για τη ζώνη· στενό καθιστικό → εναλλακτικά."""
     ap = topothetise({"rooms": [_r("Κ", "ΚΟΥΖΙΝΑ", 0, 0, 300, 160)], "anoigmata": []})
@@ -286,3 +334,137 @@ def test_paralipsi_ifc_yperisxyei_kai_metraei_ston_typo() -> None:
     assert _krevatia(ap, "Μ") == []
     assert _krevatia(ap, "Ν") == ["ΚΡΕΒΑΤΙ_150"]  # το Μ είναι το κύριο (από το IFC), το Ν άλλο διπλό
     assert all(e["protasi"] == ENDEIXI for e in ap.epipla)
+
+
+def _me_skali(skali: int) -> dict[str, Any]:
+    """Δωμάτιο 360×300 με σκαλί ``skali`` εκ. στη μέση περίπου του απέναντι από την πόρτα τοίχου (#549)."""
+    r = _r("Υ", "ΥΠΝΟΔΩΜΑΤΙΟ", 0, 0, 360, 300)
+    if skali:
+        r["p"] = [[0, 0], [360, 0], [360, 300 - skali], [170, 300 - skali], [170, 300], [0, 300]]
+    return {"rooms": [r], "anoigmata": [{"typos": "ΠΟΡΤΑ", "line": [200, 0, 290, 0]}]}
+
+
+def _toixoi_tou(skali: int, anoxi: float = 2.0) -> list[tuple[float, float]]:
+    """(μήκος, y της αρχής) των οριζόντιων τοίχων στην πλευρά του σκαλιού."""
+    kan = kn.diavase()
+    kan["topothetisi"]["anoxi_skaliou_toixou_cm"]["timi"] = anoxi
+    x = Topothetis(kan).xoros(_me_skali(skali)["rooms"][0], [])
+    return sorted((round(t.mhkos), round(t.a[1])) for t in x.toixoi if abs(t.u[1]) < 1e-9 and t.a[1] > 150)
+
+
+def test_skali_1_ek_enwnetai_sth_grammh_pou_proexexei() -> None:
+    assert _toixoi_tou(1) == [(360, 299)]
+
+
+def test_skali_5_ek_den_enwnetai_kai_h_anoxi_einai_parametros() -> None:
+    assert _toixoi_tou(5) == [(170, 300), (190, 295)]
+    assert _toixoi_tou(5, anoxi=5.0) == [(360, 295)]
+
+
+def test_skali_1_ek_den_allazei_to_krevati() -> None:
+    apotelesmata = {s: topothetise(_me_skali(s)) for s in (0, 1, 5)}
+    assert {s: _krevatia(a, "Υ") for s, a in apotelesmata.items()} == {
+        0: ["ΚΡΕΒΑΤΙ_160"],
+        1: ["ΚΡΕΒΑΤΙ_160"],
+        5: ["ΚΡΕΒΑΤΙ_150"],
+    }
+    # κανένα έπιπλο μέσα στον τοίχο που προεξέχει
+    x = Topothetis(kn.diavase()).xoros(_me_skali(1)["rooms"][0], [])
+    assert all(Polygon(e["p"]).difference(x.q).area < 1.0 for e in apotelesmata[1].epipla)
+
+
+def test_deyterh_thesh_krevatiou_swzei_th_ntoulapa() -> None:
+    d = {
+        "rooms": [_r("Υ", "ΥΠΝΟΔΩΜΑΤΙΟ", 0, 0, 300, 380)],
+        "anoigmata": [{"typos": "ΠΟΡΤΑ", "line": [10, 0, 100, 0]}],
+    }
+    mia_thesh = kn.diavase()
+    mia_thesh["topothetisi"]["megistes_theseis_krevatiou"]["timi"] = 1
+
+    def ntoulapes(ap: Any) -> list[str]:
+        return [e["n"] for e in ap.epipla if e["n"].startswith("ΝΤΟΥΛΑΠΑ")]
+
+    assert ntoulapes(topothetise(d, mia_thesh)) == []
+    ap = topothetise(d)
+    assert ntoulapes(ap) == ["ΝΤΟΥΛΑΠΑ_ΣΥΡΟΜΕΝΗ_60x180"]
+    assert _krevatia(ap, "Υ") == ["ΚΡΕΒΑΤΙ_160"]
+    assert topothetise(d).epipla == ap.epipla  # σταθερή σειρά δοκιμών
+
+
+def test_oi_theseis_ntoulapas_ypologizontai_mia_fora_ana_domatio(monkeypatch: pytest.MonkeyPatch) -> None:
+    """#551: η ``_krevati_rolou`` υπολογίζει τις θέσεις της ντουλάπας μία φορά, όχι σε κάθε δοκιμή κρεβατιού."""
+    klhseis = 0
+    original = Topothetis._ntoulapa_theseis
+
+    def metrimeno(self: Topothetis, x: Any, e: Any) -> Any:
+        nonlocal klhseis
+        klhseis += 1
+        return original(self, x, e)
+
+    monkeypatch.setattr(Topothetis, "_ntoulapa_theseis", metrimeno)
+    d = {
+        "rooms": [_r("Υ", "ΥΠΝΟΔΩΜΑΤΙΟ", 0, 0, 300, 380)],
+        "anoigmata": [{"typos": "ΠΟΡΤΑ", "line": [10, 0, 100, 0]}],
+    }
+    ap = topothetise(d)
+    assert _krevatia(ap, "Υ") == ["ΚΡΕΒΑΤΙ_160"]
+    assert klhseis == 1
+
+
+KREVATI_160 = {"n": "ΚΡΕΒΑΤΙ", "platos": 160, "vathos": 205, "y": [0, 50], "zwnes": {"plai": 50, "podia": 60}}
+
+
+def _me_proexoxh(proexoxh: float, skali: float = 2.0) -> dict[str, Any]:
+    """Βάθος 265 εκ. σε εσοχή 212 εκ.· στα επόμενα ``proexoxh`` εκ. προεξέχουν ``skali`` εκ. πάνω και κάτω (#551)."""
+    m, w, h = 212.0, 212.0 + proexoxh, 265.0
+    r = _r("Υ", "ΥΠΝΟΔΩΜΑΤΙΟ", 0, 0, w, h)
+    if skali:
+        r["p"] = [[0, 0], [m, 0], [m, skali], [w, skali], [w, h - skali], [m, h - skali], [m, h], [0, h]]
+    return r
+
+
+@pytest.mark.parametrize("proexoxh", [10, 20, 29, 31, 45])
+def test_krevati_xwra_mono_sto_esoxiko_tmhma(proexoxh: float) -> None:
+    """#551: 205 + 60 = 265 εκ. χωρούν μόνο στην εσοχή, με προεξοχή πάνω και κάτω από το ελάχιστο μήκος τοίχου."""
+    tp = Topothetis(kn.diavase())
+    r = _me_proexoxh(proexoxh)
+    x = tp.xoros(r, [])
+    assert tp.krevati(x, KREVATI_160, None, plevres=1, podia=True)
+    assert len(x.kouti) == 1
+    # κανένα έπιπλο έξω από τον χώρο: ούτε εδώ ούτε στην πλήρη τοποθέτηση του ίδιου δωματίου
+    assert x.kouti[0].difference(x.q).area < 1e-6
+    epipla = topothetise({"rooms": [r], "anoigmata": []}).epipla
+    assert epipla
+    assert all(Polygon(e["p"]).difference(x.q).area < 1e-6 for e in epipla)
+
+
+@pytest.mark.parametrize("skali", [0, 2])
+def test_mono_ta_adokimasta_tmimata_xanadokimazontai(monkeypatch: pytest.MonkeyPatch, skali: float) -> None:
+    """#551: κανένας τοίχος δεν δοκιμάζεται δύο φορές· χωρίς σκαλί δεν υπάρχει δεύτερη δοκιμή."""
+    dokimes: list[list[Any]] = []
+    original = Topothetis._theseis
+
+    def katagrafh(self: Topothetis, x: Any, platos: float, gwnia: bool = False, toixoi: Any = None) -> Any:
+        dokimes.append(list(toixoi))
+        return original(self, x, platos, gwnia, toixoi)
+
+    monkeypatch.setattr(Topothetis, "_theseis", katagrafh)
+    tp = Topothetis(kn.diavase())
+    x = tp.xoros(_me_proexoxh(20, skali), [])
+    # 210 εκ. βάθος + 60 ζώνη = 270: δεν χωρά πουθενά, άρα εξαντλούνται όλες οι δοκιμές
+    assert not tp.krevati(x, {**KREVATI_160, "vathos": 210}, None, plevres=1, podia=True)
+    assert dokimes[0] == x.toixoi
+    deyteres = [t for ts in dokimes[1:] for t in ts]
+    assert sorted((t.mhkos, t.a[1]) for t in deyteres) == ([(212.0, 0.0), (212.0, 265.0)] if skali else [])
+
+
+def test_syromenh_balkonoporta_den_desmeuei_tomea() -> None:
+    """#547: δωμάτιο 3 × 3 μ. με δίφυλλη συρόμενη 1,80 μ. ⇒ κανένας τομέας, το κρεβάτι μπαίνει κοντά της."""
+    porta = {"n": "ΜΠΑΛΚΟΝΟΠΟΡΤΑ", "typos": "ΣΥΡΟΜΕΝΗ", "line": [60, 300, 240, 300]}
+    d = {"rooms": [_r("Υ", "ΥΠΝΟΔΩΜΑΤΙΟ", 0, 0, 300, 300)], "anoigmata": [porta]}
+    assert _anoixta(d) == []
+    ap = topothetise(d)
+    (kr,) = _krevatia(ap, "Υ")
+    krevati = next(Polygon(e["p"]) for e in ap.epipla if e["n"] == kr)
+    assert krevati.distance(LineString([(60, 300), (240, 300)])) < 180  # μέσα στον παλιό τομέα των 1,80 μ.
+    assert _anoixta({**d, "anoigmata": [{**porta, "typos": "ΑΝΟΙΓΟΜΕΝΗ"}]})

@@ -391,8 +391,13 @@ def test_elegxos_exodou(tmp_path: Path) -> None:
 def test_exoterikoi_xoroi() -> None:
     from pagonis_bim.domatia.katigoria import einai_exoterikos
 
-    assert all(einai_exoterikos(x) for x in ("ΗΜΙΥΠΑΙΘΡΙΟΣ", "Εξώστης", "ΜΠΑΛΚΟΝΙ", "ΔΩΜΑ", "Δώμα ΣΤ"))
+    assert all(
+        einai_exoterikos(x)
+        for x in ("ΗΜΙΥΠΑΙΘΡΙΟΣ", "Εξώστης", "ΜΠΑΛΚΟΝΙ", "ΔΩΜΑ", "Δώμα ΣΤ", "ΒΕΡΑΝΤΑ", "ΤΑΡΑΤΣΑ", "Ταράτσα Β")
+    )
     assert not any(einai_exoterikos(x) for x in (None, "", "ΔΩΜΑΤΙΟ", "ΣΑΛΟΝΙ", "ΥΠΝΟΔΩΜΑΤΙΟ"))
+    # η ταράτσα μόνο ως πρώτη λέξη: αυτοί είναι κλειστοί χώροι
+    assert not any(einai_exoterikos(x) for x in ("ΑΠΟΘΗΚΗ ΤΑΡΑΤΣΑΣ", "Κλιμακοστάσιο ταράτσας"))
 
 
 def test_arithmisi_mezonetas_synexizei_apo_orofo_se_orofo() -> None:

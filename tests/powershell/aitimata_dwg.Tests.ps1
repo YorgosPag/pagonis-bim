@@ -34,7 +34,7 @@ Describe 'aitimata_dwg.ps1' {
         Lista = Join-Path $riza 'lista.json'; Kleidi = "$script:KleidiRiza\$onoma\General Configuration"; Orio = 900
       }
       New-Item -ItemType Directory -Force -Path $d.Pigi, $d.Aitimata | Out-Null
-      foreach ($n in 'A-FP01_ΚΟΛΟΚΥΘΑ_1ΟΣ', 'A-FP02_ΚΟΛΟΚΥΘΑ_2ΟΣ') {
+      foreach ($n in 'A-FP01_ΔΟΚΙΜΑΣΤΙΚΟ_1ΟΣ', 'A-FP02_ΔΟΚΙΜΑΣΤΙΚΟ_2ΟΣ') {
         [IO.File]::WriteAllText((Join-Path $d.Pigi "$n.dxf"), "0`nSECTION $n", $script:Utf8)
       }
       $d.Scr = Join-Path $riza 'dwg_apo_dxf.scr'
@@ -57,11 +57,11 @@ Describe 'aitimata_dwg.ps1' {
       [IO.File]::WriteAllText((Join-Path $d.Aitimata "$onoma.json"), ($a | ConvertTo-Json -Depth 5), $script:Utf8)
     }
 
-    function Trexe($d) {
+    function Trexe($d, [string[]]$epipleon = @()) {
       $ErrorActionPreference = 'Continue'
       & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $script:Script -Aitimata $d.Aitimata -Ergasia $d.Ergasia `
         -Accoreconsole $d.Accore -Lista $d.Lista -ProfilKleidi $d.Kleidi -OrioDeyteroleptwn $d.Orio `
-        -EidopoiisiDokimis $d.Eidopoiisi *> $null
+        -EidopoiisiDokimis $d.Eidopoiisi @epipleon *> $null
       return $LASTEXITCODE
     }
 
@@ -79,19 +79,19 @@ Describe 'aitimata_dwg.ps1' {
 
   It 'κανονικό αίτημα: DWG + RT + LOG με το όνομα της πηγής, md5 στην απάντηση, καμία ειδοποίηση, κωδικός 0' {
     $d = NeaDokimi 'kanoniko'
-    Aitima $d '2026-12-17_1500' @('A-FP01_ΚΟΛΟΚΥΘΑ_1ΟΣ', 'A-FP02_ΚΟΛΟΚΥΘΑ_2ΟΣ')
+    Aitima $d '2026-12-17_1500' @('A-FP01_ΔΟΚΙΜΑΣΤΙΚΟ_1ΟΣ', 'A-FP02_ΔΟΚΙΜΑΣΤΙΚΟ_2ΟΣ')
     $pigiPrin = @(Get-ChildItem -LiteralPath $d.Pigi).Count
     $k = Trexe $d
     Prepei ($k -eq 0) "κωδικός $k"
     $a = Apantisi $d '2026-12-17_1500'
     Prepei ($a.katastasi -eq 'ΟΚ') "κατάσταση $($a.katastasi): $($a.sfalmata -join ' | ')"
     Prepei (@($a.arxeia).Count -eq 2) "αρχεία $(@($a.arxeia).Count)"
-    $dwg = Join-Path $d.Exodos 'DWG\A-FP01_ΚΟΛΟΚΥΘΑ_1ΟΣ.dwg'
+    $dwg = Join-Path $d.Exodos 'DWG\A-FP01_ΔΟΚΙΜΑΣΤΙΚΟ_1ΟΣ.dwg'
     Prepei (Test-Path -LiteralPath $dwg) 'λείπει το DWG'
-    Prepei (Test-Path -LiteralPath (Join-Path $d.Exodos 'RT\A-FP02_ΚΟΛΟΚΥΘΑ_2ΟΣ.dxf')) 'λείπει το RT'
-    Prepei (Test-Path -LiteralPath (Join-Path $d.Exodos 'LOG\A-FP02_ΚΟΛΟΚΥΘΑ_2ΟΣ.txt')) 'λείπει το LOG'
+    Prepei (Test-Path -LiteralPath (Join-Path $d.Exodos 'RT\A-FP02_ΔΟΚΙΜΑΣΤΙΚΟ_2ΟΣ.dxf')) 'λείπει το RT'
+    Prepei (Test-Path -LiteralPath (Join-Path $d.Exodos 'LOG\A-FP02_ΔΟΚΙΜΑΣΤΙΚΟ_2ΟΣ.txt')) 'λείπει το LOG'
     Prepei ($a.arxeia[0].dwg_md5 -eq (Md5 $dwg)) 'md5 DWG στην απάντηση'
-    Prepei ($a.arxeia[0].md5_eisodou -eq (Md5 (Join-Path $d.Pigi 'A-FP01_ΚΟΛΟΚΥΘΑ_1ΟΣ.dxf'))) 'md5 εισόδου'
+    Prepei ($a.arxeia[0].md5_eisodou -eq (Md5 (Join-Path $d.Pigi 'A-FP01_ΔΟΚΙΜΑΣΤΙΚΟ_1ΟΣ.dxf'))) 'md5 εισόδου'
     Prepei ($a.arxeia[0].kodikos_exodou -eq 0) 'κωδικός εξόδου στην απάντηση'
     Prepei (-not (Eidopoiisi $d)) 'ειδοποίηση χωρίς σφάλμα'
     Prepei (@(Get-ChildItem -LiteralPath $d.Pigi).Count -eq $pigiPrin) 'γράφτηκε κάτι στον φάκελο πηγής'
@@ -100,8 +100,8 @@ Describe 'aitimata_dwg.ps1' {
 
   It 'λάθος md5 ⇒ ΣΤΟΠ ΠΡΙΝ από κάθε εκτέλεση, ειδοποίηση, κωδικός 1' {
     $d = NeaDokimi 'lathos_md5'
-    Aitima $d 'a' @('A-FP01_ΚΟΛΟΚΥΘΑ_1ΟΣ')
-    [IO.File]::AppendAllText((Join-Path $d.Pigi 'A-FP01_ΚΟΛΟΚΥΘΑ_1ΟΣ.dxf'), 'αλλαγή μετά το αίτημα')
+    Aitima $d 'a' @('A-FP01_ΔΟΚΙΜΑΣΤΙΚΟ_1ΟΣ')
+    [IO.File]::AppendAllText((Join-Path $d.Pigi 'A-FP01_ΔΟΚΙΜΑΣΤΙΚΟ_1ΟΣ.dxf'), 'αλλαγή μετά το αίτημα')
     $k = Trexe $d
     Prepei ($k -eq 1) "κωδικός $k"
     $a = Apantisi $d 'a'
@@ -114,8 +114,8 @@ Describe 'aitimata_dwg.ps1' {
 
   It 'ανοιχτό σχέδιο (.dwl δίπλα στην πηγή) ⇒ ΣΤΟΠ, καμία εκτέλεση' {
     $d = NeaDokimi 'anoixto'
-    Aitima $d 'a' @('A-FP01_ΚΟΛΟΚΥΘΑ_1ΟΣ')
-    [IO.File]::WriteAllText((Join-Path $d.Pigi 'A-FP01_ΚΟΛΟΚΥΘΑ_1ΟΣ.dwl'), 'κλείδωμα AutoCAD')
+    Aitima $d 'a' @('A-FP01_ΔΟΚΙΜΑΣΤΙΚΟ_1ΟΣ')
+    [IO.File]::WriteAllText((Join-Path $d.Pigi 'A-FP01_ΔΟΚΙΜΑΣΤΙΚΟ_1ΟΣ.dwl'), 'κλείδωμα AutoCAD')
     $k = Trexe $d
     Prepei ($k -eq 1) "κωδικός $k"
     $a = Apantisi $d 'a'
@@ -126,18 +126,18 @@ Describe 'aitimata_dwg.ps1' {
   It 'δύο αιτήματα ταυτόχρονα: εκτελούνται ένα-ένα, το καθένα με τη δική του απάντηση' {
     $d = NeaDokimi 'dyo'
     $d2 = $d.Exodos + '_2'
-    Aitima $d '2026-12-17_1500' @('A-FP01_ΚΟΛΟΚΥΘΑ_1ΟΣ')
-    Aitima $d '2026-12-17_1501' @('A-FP02_ΚΟΛΟΚΥΘΑ_2ΟΣ') @{ fakelos_exodou = $d2 }
+    Aitima $d '2026-12-17_1500' @('A-FP01_ΔΟΚΙΜΑΣΤΙΚΟ_1ΟΣ')
+    Aitima $d '2026-12-17_1501' @('A-FP02_ΔΟΚΙΜΑΣΤΙΚΟ_2ΟΣ') @{ fakelos_exodou = $d2 }
     Prepei ((Trexe $d) -eq 0) 'κωδικός'
     Prepei ((Apantisi $d '2026-12-17_1500').katastasi -eq 'ΟΚ') 'πρώτο'
     Prepei ((Apantisi $d '2026-12-17_1501').katastasi -eq 'ΟΚ') 'δεύτερο'
-    Prepei (Test-Path -LiteralPath (Join-Path $d2 'DWG\A-FP02_ΚΟΛΟΚΥΘΑ_2ΟΣ.dwg')) 'έξοδος του δεύτερου'
-    Prepei (-not (Test-Path -LiteralPath (Join-Path $d.Exodos 'DWG\A-FP02_ΚΟΛΟΚΥΘΑ_2ΟΣ.dwg'))) 'ανακατεύτηκαν οι έξοδοι'
+    Prepei (Test-Path -LiteralPath (Join-Path $d2 'DWG\A-FP02_ΔΟΚΙΜΑΣΤΙΚΟ_2ΟΣ.dwg')) 'έξοδος του δεύτερου'
+    Prepei (-not (Test-Path -LiteralPath (Join-Path $d.Exodos 'DWG\A-FP02_ΔΟΚΙΜΑΣΤΙΚΟ_2ΟΣ.dwg'))) 'ανακατεύτηκαν οι έξοδοι'
   }
 
   It 'δεύτερη εκτέλεση ενώ τρέχει η πρώτη (κλείδωμα): δεν αγγίζει τίποτα· μετά απαντά μία φορά' {
     $d = NeaDokimi 'kleidoma'
-    Aitima $d 'a' @('A-FP01_ΚΟΛΟΚΥΘΑ_1ΟΣ')
+    Aitima $d 'a' @('A-FP01_ΔΟΚΙΜΑΣΤΙΚΟ_1ΟΣ')
     New-Item -ItemType Directory -Force -Path $d.Ergasia | Out-Null
     $kl = [IO.File]::Open((Join-Path $d.Ergasia '.kleidoma'), 'OpenOrCreate', 'ReadWrite', 'None')
     try {
@@ -152,7 +152,7 @@ Describe 'aitimata_dwg.ps1' {
 
   It 'φάκελος εξόδου = φάκελος πηγής ⇒ ΣΤΟΠ (τα κύρια DWG ποτέ)' {
     $d = NeaDokimi 'kyria'
-    Aitima $d 'a' @('A-FP01_ΚΟΛΟΚΥΘΑ_1ΟΣ') @{ fakelos_exodou = $d.Pigi }
+    Aitima $d 'a' @('A-FP01_ΔΟΚΙΜΑΣΤΙΚΟ_1ΟΣ') @{ fakelos_exodou = $d.Pigi }
     Prepei ((Trexe $d) -eq 1) 'κωδικός'
     $a = Apantisi $d 'a'
     Prepei ($a.katastasi -eq 'ΣΤΟΠ' -and ($a.sfalmata -join ' ') -match 'κύρια DWG') "απάντηση: $($a.sfalmata -join ' | ')"
@@ -161,7 +161,7 @@ Describe 'aitimata_dwg.ps1' {
 
   It 'το accoreconsole αποτυγχάνει ⇒ ΣΤΟΠ με κωδικό και γραμμές σφάλματος, ειδοποίηση' {
     $d = NeaDokimi 'apotyxia' 3
-    Aitima $d 'a' @('A-FP01_ΚΟΛΟΚΥΘΑ_1ΟΣ', 'A-FP02_ΚΟΛΟΚΥΘΑ_2ΟΣ')
+    Aitima $d 'a' @('A-FP01_ΔΟΚΙΜΑΣΤΙΚΟ_1ΟΣ', 'A-FP02_ΔΟΚΙΜΑΣΤΙΚΟ_2ΟΣ')
     Prepei ((Trexe $d) -eq 1) 'κωδικός'
     $a = Apantisi $d 'a'
     Prepei ($a.katastasi -eq 'ΣΤΟΠ') 'κατάσταση'
@@ -173,7 +173,7 @@ Describe 'aitimata_dwg.ps1' {
 
   It 'η ειδοποίηση αποτυγχάνει (χωρίς ρύθμιση Telegram) ⇒ γράφεται στην απάντηση, κωδικός 1 — ποτέ σιωπηλά' {
     $d = NeaDokimi 'xoris_telegram'
-    Aitima $d 'a' @('A-FP01_ΚΟΛΟΚΥΘΑ_1ΟΣ') @{ senario_md5 = '0' }
+    Aitima $d 'a' @('A-FP01_ΔΟΚΙΜΑΣΤΙΚΟ_1ΟΣ') @{ senario_md5 = '0' }
     $palio = $env:LOCALAPPDATA
     $env:LOCALAPPDATA = Join-Path $TestDrive 'keno_localappdata'
     try {
@@ -201,7 +201,7 @@ Describe 'aitimata_dwg.ps1' {
     $d = NeaDokimi 'agnosto_senario'
     $allo = Join-Path $d.Riza 'allo.scr'
     [IO.File]::WriteAllText($allo, "(command `"_.SHELL`" `"calc`")`n_.QUIT`n", $script:Utf8)
-    Aitima $d 'a' @('A-FP01_ΚΟΛΟΚΥΘΑ_1ΟΣ') @{ senario = $allo; senario_md5 = (Md5 $allo) }
+    Aitima $d 'a' @('A-FP01_ΔΟΚΙΜΑΣΤΙΚΟ_1ΟΣ') @{ senario = $allo; senario_md5 = (Md5 $allo) }
     Prepei ((Trexe $d) -eq 1) 'κωδικός'
     $a = Apantisi $d 'a'
     Prepei ($a.katastasi -eq 'ΣΤΟΠ' -and ($a.sfalmata -join ' ') -match 'λευκής λίστας') "απάντηση: $($a.sfalmata -join ' | ')"
@@ -213,7 +213,7 @@ Describe 'aitimata_dwg.ps1' {
   It 'φάκελος εξόδου εκτός των ριζών ⇒ ΣΤΟΠ, τίποτα δεν γράφεται εκεί' {
     $d = NeaDokimi 'ektos_rizas'
     $ektos = Join-Path $TestDrive 'ektos_rizas_exodos'
-    Aitima $d 'a' @('A-FP01_ΚΟΛΟΚΥΘΑ_1ΟΣ') @{ fakelos_exodou = $ektos }
+    Aitima $d 'a' @('A-FP01_ΔΟΚΙΜΑΣΤΙΚΟ_1ΟΣ') @{ fakelos_exodou = $ektos }
     Prepei ((Trexe $d) -eq 1) 'κωδικός'
     $a = Apantisi $d 'a'
     Prepei ($a.katastasi -eq 'ΣΤΟΠ' -and ($a.sfalmata -join ' ') -match 'εκτός των ριζών') "απάντηση: $($a.sfalmata -join ' | ')"
@@ -223,23 +223,24 @@ Describe 'aitimata_dwg.ps1' {
   It "'..' στη διαδρομή ⇒ ΣΤΟΠ, ακόμη κι αν καταλήγει μέσα στη ρίζα" {
     $d = NeaDokimi 'teleies'
     $me = Join-Path $d.Exodos '..\ΕΞΟΔΟΣ_2'
-    Aitima $d 'a' @('A-FP01_ΚΟΛΟΚΥΘΑ_1ΟΣ') @{ fakelos_exodou = $me }
+    Aitima $d 'a' @('A-FP01_ΔΟΚΙΜΑΣΤΙΚΟ_1ΟΣ') @{ fakelos_exodou = $me }
     Prepei ((Trexe $d) -eq 1) 'κωδικός'
     $a = Apantisi $d 'a'
     Prepei ($a.katastasi -eq 'ΣΤΟΠ' -and ($a.sfalmata -join ' ') -match "'\.\.'") "απάντηση: $($a.sfalmata -join ' | ')"
     Prepei (-not (Test-Path -LiteralPath (Join-Path $d.Riza 'ΕΞΟΔΟΣ_2'))) "γράφτηκε με '..'"
   }
 
-  It 'χωρίς -Lista (όπως από το Task Scheduler) ⇒ διαβάζεται η λίστα του repository: το σενάριο της δοκιμής ΣΤΟΠ' {
+  It 'χωρίς -Lista (όπως από το Task Scheduler) ⇒ διαβάζεται η λίστα του repository, που θέλει τις τοπικές ρίζες: ΣΤΟΠ' {
     $d = NeaDokimi 'xoris_lista'
-    Aitima $d 'a' @('A-FP01_ΚΟΛΟΚΥΘΑ_1ΟΣ')
+    Aitima $d 'a' @('A-FP01_ΔΟΚΙΜΑΣΤΙΚΟ_1ΟΣ')
     $ErrorActionPreference = 'Continue'
     & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $script:Script -Aitimata $d.Aitimata -Ergasia $d.Ergasia `
-      -Accoreconsole $d.Accore -ProfilKleidi $d.Kleidi -EidopoiisiDokimis $d.Eidopoiisi *> $null
+      -Accoreconsole $d.Accore -ProfilKleidi $d.Kleidi -EidopoiisiDokimis $d.Eidopoiisi `
+      -Topika (Join-Path $d.Riza 'den_yparxei.json') *> $null
     Prepei ($LASTEXITCODE -eq 1) "κωδικός $LASTEXITCODE"
     $a = Apantisi $d 'a'
     Prepei ($null -ne $a) 'καμία απάντηση: το script δεν ξεκίνησε χωρίς -Lista'
-    Prepei ($a.katastasi -eq 'ΣΤΟΠ' -and ($a.sfalmata -join ' ') -match 'λευκής λίστας') "απάντηση: $($a.sfalmata -join ' | ')"
+    Prepei ($a.katastasi -eq 'ΣΤΟΠ' -and ($a.sfalmata -join ' ') -match 'aitimata_dwg_alati') "απάντηση: $($a.sfalmata -join ' | ')"
     Prepei (-not (Test-Path -LiteralPath $d.Exodos)) 'έτρεξε μετατροπή'
   }
 
@@ -247,7 +248,7 @@ Describe 'aitimata_dwg.ps1' {
 
   It 'λάθος τύποι στο αίτημα (arxeia αντικείμενο · md5 αριθμός) ⇒ ΣΤΟΠ πριν από κάθε άλλο έλεγχο, καμία εκτέλεση' {
     $d = NeaDokimi 'typoi'
-    $dxf = Join-Path $d.Pigi 'A-FP01_ΚΟΛΟΚΥΘΑ_1ΟΣ.dxf'
+    $dxf = Join-Path $d.Pigi 'A-FP01_ΔΟΚΙΜΑΣΤΙΚΟ_1ΟΣ.dxf'
     $vasi = [ordered]@{ senario = $d.Scr; senario_md5 = (Md5 $d.Scr); fakelos_exodou = $d.Exodos }
     $a1 = [ordered]@{} + $vasi; $a1.arxeia = [ordered]@{ dxf = $dxf; md5 = (Md5 $dxf) }
     $a2 = [ordered]@{} + $vasi; $a2.arxeia = @([ordered]@{ dxf = $dxf; md5 = 12345 })
@@ -267,32 +268,78 @@ Describe 'aitimata_dwg.ps1' {
 
   It 'το DXF αλλάζει μετά τον έλεγχο ⇒ ΣΤΟΠ πριν από την εκτέλεσή του· md5_eisodou = md5 του αντιγράφου' {
     $d = NeaDokimi 'toctou_dxf' 0 @('if defined PGH_TEST_ALLAGI echo ALLAGI>>"%PGH_TEST_ALLAGI%"')
-    Aitima $d 'a' @('A-FP01_ΚΟΛΟΚΥΘΑ_1ΟΣ', 'A-FP02_ΚΟΛΟΚΥΘΑ_2ΟΣ')
-    $env:PGH_TEST_ALLAGI = Join-Path $d.Pigi 'A-FP02_ΚΟΛΟΚΥΘΑ_2ΟΣ.dxf'
+    Aitima $d 'a' @('A-FP01_ΔΟΚΙΜΑΣΤΙΚΟ_1ΟΣ', 'A-FP02_ΔΟΚΙΜΑΣΤΙΚΟ_2ΟΣ')
+    $env:PGH_TEST_ALLAGI = Join-Path $d.Pigi 'A-FP02_ΔΟΚΙΜΑΣΤΙΚΟ_2ΟΣ.dxf'
     try { $k = Trexe $d } finally { Remove-Item Env:\PGH_TEST_ALLAGI -ErrorAction SilentlyContinue }
     Prepei ($k -eq 1) "κωδικός $k"
     $a = Apantisi $d 'a'
     Prepei ($a.katastasi -eq 'ΣΤΟΠ' -and ($a.sfalmata -join ' ') -match 'αντιγράφου in\.dxf') "απάντηση: $($a.sfalmata -join ' | ')"
     Prepei (@($a.arxeia).Count -eq 1) "αρχεία $(@($a.arxeia).Count): εκτελέστηκε το αλλαγμένο DXF"
-    Prepei (-not (Test-Path -LiteralPath (Join-Path $d.Exodos 'DWG\A-FP02_ΚΟΛΟΚΥΘΑ_2ΟΣ.dwg'))) 'DWG από αλλαγμένο DXF'
-    Prepei ($a.arxeia[0].md5_eisodou -eq (Md5 (Join-Path $d.Pigi 'A-FP01_ΚΟΛΟΚΥΘΑ_1ΟΣ.dxf'))) 'md5_eisodou'
+    Prepei (-not (Test-Path -LiteralPath (Join-Path $d.Exodos 'DWG\A-FP02_ΔΟΚΙΜΑΣΤΙΚΟ_2ΟΣ.dwg'))) 'DWG από αλλαγμένο DXF'
+    Prepei ($a.arxeia[0].md5_eisodou -eq (Md5 (Join-Path $d.Pigi 'A-FP01_ΔΟΚΙΜΑΣΤΙΚΟ_1ΟΣ.dxf'))) 'md5_eisodou'
     Prepei ((Eidopoiisi $d) -match 'ΣΤΟΠ') 'καμία ειδοποίηση'
   }
 
   It 'το αντίγραφο senario.scr αλλάζει μετά τον έλεγχο ⇒ ΣΤΟΠ πριν από την επόμενη εκτέλεση' {
     $d = NeaDokimi 'toctou_scr' 0 @('echo (alert "x")>>"%~4"')
-    Aitima $d 'a' @('A-FP01_ΚΟΛΟΚΥΘΑ_1ΟΣ', 'A-FP02_ΚΟΛΟΚΥΘΑ_2ΟΣ')
+    Aitima $d 'a' @('A-FP01_ΔΟΚΙΜΑΣΤΙΚΟ_1ΟΣ', 'A-FP02_ΔΟΚΙΜΑΣΤΙΚΟ_2ΟΣ')
     Prepei ((Trexe $d) -eq 1) 'κωδικός'
     $a = Apantisi $d 'a'
     Prepei ($a.katastasi -eq 'ΣΤΟΠ' -and ($a.sfalmata -join ' ') -match 'αντιγράφου senario\.scr') "απάντηση: $($a.sfalmata -join ' | ')"
     Prepei (@($a.arxeia).Count -eq 1) "αρχεία $(@($a.arxeia).Count)"
   }
 
+  # --- Ρίζες του έργου στην τοπική ρύθμιση, αποτύπωμα στη λευκή λίστα (ADR-0015) ---
+
+  It 'ρίζα της τοπικής ρύθμισης: δεκτή με εγκεκριμένο αποτύπωμα, ΣΤΟΠ με άλλη ρίζα, άλλο αλάτι ή χωρίς ρύθμιση' {
+    $d = NeaDokimi 'topiki_riza'
+    . (Join-Path (Split-Path -Parent $script:Script) 'ergo_topika.ps1')
+    $lista = [ordered]@{ senaria = @([ordered]@{ onoma = 'dwg_apo_dxf.scr'; md5 = (Md5 $d.Scr) })
+      rizes_apotypoma = @(Apotypoma ($d.Riza.ToUpperInvariant() + '\') 'ena-alati') }
+    [IO.File]::WriteAllText($d.Lista, ($lista | ConvertTo-Json -Depth 4), $script:Utf8)
+    $topika = Join-Path $d.Riza 'ergo.json'
+    function Grapse([string]$riza, [string]$alati) {
+      [IO.File]::WriteAllText($topika, ([ordered]@{ aitimata_dwg_rizes = @($riza); aitimata_dwg_alati = $alati } | ConvertTo-Json), $script:Utf8)
+    }
+    function TrexeMe([string]$onoma) {
+      Aitima $d $onoma @('A-FP01_ΔΟΚΙΜΑΣΤΙΚΟ_1ΟΣ') @{ fakelos_exodou = (Join-Path $d.Riza "ΕΞΟΔΟΣ_$onoma") }
+      $null = Trexe $d @('-Topika', $topika)
+      return Apantisi $d $onoma
+    }
+    $a = TrexeMe 'xoris'
+    Prepei ($a.katastasi -eq 'ΣΤΟΠ' -and ($a.sfalmata -join ' ') -match 'λείπει η τοπική ρύθμιση') "χωρίς ρύθμιση: $($a.sfalmata -join ' | ')"
+    Grapse (Split-Path -Parent $d.Riza) 'ena-alati'
+    $a = TrexeMe 'alli'
+    Prepei ($a.katastasi -eq 'ΣΤΟΠ' -and ($a.sfalmata -join ' ') -match 'εκτός λευκής λίστας') "άλλη ρίζα: $($a.sfalmata -join ' | ')"
+    Grapse $d.Riza 'allo-alati'
+    $a = TrexeMe 'alati'
+    Prepei ($a.katastasi -eq 'ΣΤΟΠ' -and ($a.sfalmata -join ' ') -match 'εκτός λευκής λίστας') "άλλο αλάτι: $($a.sfalmata -join ' | ')"
+    Grapse $d.Riza 'ena-alati'
+    $a = TrexeMe 'sosti'
+    Prepei ($a.katastasi -eq 'ΟΚ') "εγκεκριμένη ρίζα: $($a.sfalmata -join ' | ')"
+  }
+
+  It 'η λευκή λίστα του repository δεν γράφει καμία διαδρομή, μόνο αποτυπώματα' {
+    $l = [IO.File]::ReadAllText((Join-Path (Split-Path -Parent $script:Script) 'aitimata_dwg_senaria.json'), $script:Utf8) | ConvertFrom-Json
+    Prepei (-not $l.PSObject.Properties['rizes']) 'η λίστα έχει διαδρομές (rizes)'
+    Prepei (@($l.rizes_apotypoma).Count -ge 1 -and -not @(@($l.rizes_apotypoma) | Where-Object { $_ -notmatch '^[0-9a-f]{64}$' })) 'rizes_apotypoma'
+  }
+
+  It 'κάθε σενάριο της λευκής λίστας έχει δικό του όνομα με έκδοση, md5 και περιγραφή' {
+    $l = [IO.File]::ReadAllText((Join-Path (Split-Path -Parent $script:Script) 'aitimata_dwg_senaria.json'), $script:Utf8) | ConvertFrom-Json
+    foreach ($x in @($l.senaria)) {
+      Prepei ($x.onoma -cmatch '^[a-z0-9_]+_v\d+\.scr$' -and $x.md5 -cmatch '^[0-9a-f]{32}$' -and $x.perigrafi) "εγγραφή $($x.onoma)"
+    }
+    foreach ($k in 'onoma', 'md5') {
+      Prepei (@(@($l.senaria).$k | Select-Object -Unique).Count -eq @($l.senaria).Count) "δύο σενάρια με ίδιο $k"
+    }
+  }
+
   # --- Φύλακας προφίλ AutoCAD (εύρημα του (h)) — ΜΟΝΟ σε ψεύτικο κλειδί HKCU:\Software\PagonisTest\… ---
 
   It 'καθαρή έξοδος χωρίς αλλαγή προφίλ ⇒ κενό profil_allagi, καμία ειδοποίηση, τιμές ίδιες' {
     $d = NeaDokimi 'profil_kathari'
-    Aitima $d 'a' @('A-FP01_ΚΟΛΟΚΥΘΑ_1ΟΣ')
+    Aitima $d 'a' @('A-FP01_ΔΟΚΙΜΑΣΤΙΚΟ_1ΟΣ')
     Prepei ((Trexe $d) -eq 0) 'κωδικός'
     $a = Apantisi $d 'a'
     Prepei ($a.katastasi -eq 'ΟΚ') "κατάσταση $($a.katastasi): $($a.sfalmata -join ' | ')"
@@ -306,7 +353,7 @@ Describe 'aitimata_dwg.ps1' {
       'reg add "{KLEIDI}" /v FileDialog /t REG_DWORD /d 0 /f >nul',
       'set /p PGH_ANAMONI=')  # αναμονή χωρίς νέα διεργασία (όχι ping: 0xc0000142 υπό φόρτο στο γραφείο)
     $d.Orio = 5
-    Aitima $d 'a' @('A-FP01_ΚΟΛΟΚΥΘΑ_1ΟΣ')
+    Aitima $d 'a' @('A-FP01_ΔΟΚΙΜΑΣΤΙΚΟ_1ΟΣ')
     Prepei ((Trexe $d) -eq 1) 'κωδικός'
     $a = Apantisi $d 'a'
     Prepei ($a.katastasi -eq 'ΣΤΟΠ') "κατάσταση $($a.katastasi)"

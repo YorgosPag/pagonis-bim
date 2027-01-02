@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from math import hypot
 from pathlib import Path
 from typing import Any
 
@@ -10,6 +11,8 @@ import ezdxf
 import ifcopenshell.api.aggregate
 import ifcopenshell.api.geometry
 import ifcopenshell.api.root
+import ifcopenshell.api.spatial
+import ifcopenshell.guid
 import numpy as np
 import pytest
 
@@ -159,7 +162,16 @@ def test_stroseis_kai_ontotites(exodos: tuple[Path, Path, Any]) -> None:
     keimena = [e.dxf.text for e in msp.query("TEXT")]
     assert "Σαλόνι 00" in keimena and any(k.startswith("Ε = ") and "τ.μ." in k for k in keimena)
     pattern = [h.dxf.pattern_name for h in msp.query("HATCH") if h.dxf.layer.endswith("-50")]
-    assert set(pattern) == {"ANSI31"}
+    assert set(pattern) == {"PGH-TOUVLO", "PGH-SKYRODEMA"}
+    # σκυρόδεμα και τούβλο γέρνουν αντίθετα, όπως σε κάθε άλλο σχέδιο· οι τιμές είναι του κοινού πίνακα
+    grammes = {
+        h.dxf.pattern_name: [
+            (round(g.angle), round(hypot(*g.offset), 4), len(g.dash_length_items)) for g in h.pattern.lines
+        ]
+        for h in msp.query("HATCH")
+        if h.pattern is not None
+    }
+    assert grammes == {"PGH-SKYRODEMA": [(45, 0.16, 0), (45, 0.16, 2)], "PGH-TOUVLO": [(135, 0.1, 0)]}
     assert all(h.dxf.solid_fill for h in msp.query("HATCH") if not h.dxf.layer.endswith("-50"))
     # η κολόνα και το τοιχίο στο S-COLS-PATT (όπως τα διαβάζει η συμφιλίωση)
     k = dxf_anagnosi.diavase(ex / "A-FP00_m.dxf")
@@ -208,9 +220,53 @@ def _stoixeio(
     return Stoixeio("X", klasi, None, "x", op, np.eye(4), [(klasi, pl)], pl)
 
 
+@pytest.mark.parametrize("kata_y", [True, False])
+def test_tzami_me_anoixto_plegma_den_xanetai(kata_y: bool) -> None:
+    """#556: τζάμι με δύο φύλλα που ακουμπούν και μία όψη που λείπει."""
+    from pagonis_bim.katopseis.ifc import Stoixeio
+
+    def kouti(p0: float, p1: float) -> tuple[float, ...]:
+        return (p0, 0.0, 0.1, p1, 3.0, 1.3) if kata_y else (0.0, p0, 0.1, 3.0, p1, 1.3)
+
+    v, f = _plegma([kouti(0.0, 0.01), kouti(0.01, 0.02)])  # type: ignore[list-item]
+    axonas = 0 if kata_y else 1
+    exo = np.isclose(v[f][:, :, axonas], 0.02).all(1)
+    assert exo.sum() == 2
+    pl = (v, f[~exo])
+    k = sx.Katopsi(Orofos("1", 0.0), [1.2037, 1.7037])
+    sx._loipa(k, Stoixeio("G", "IfcRailing", None, "x", None, np.eye(4), [("IfcRailing", pl)], pl), 0.0, 3.0)
+    xy = np.array([p for g in k.grammes if g.stroma == "A-FLOR-HRAL" for p in g.simeia])
+    assert np.ptp(xy[:, 1 if kata_y else 0]) == pytest.approx(3.0, abs=0.002)
+    assert k.keni_tomi == (["G"] if kata_y else []) and k.plithos["loipa_tomi"] == 1
+
+
+def test_kleista_me_keno_kai_mikta_stin_tomi() -> None:
+    """#556: κλειστά κομμάτια κάτω και πάνω από την τομή μένουν έξω· σε μικτό στοιχείο μπαίνει και το ανοιχτό τζάμι."""
+    from pagonis_bim.katopseis.ifc import Stoixeio
+
+    def sxediase(pl: Any) -> Any:
+        k = sx.Katopsi(Orofos("1", 0.0), [1.2037, 1.7037])
+        sx._loipa(k, Stoixeio("G", "IfcRailing", None, "x", None, np.eye(4), [("IfcRailing", pl)], pl), 0.0, 3.0)
+        return k
+
+    keno = sxediase(_plegma([(0, 0, 0, 0.5, 0.5, 0.3), (0, 0, 2.0, 3, 3, 2.2)]))
+    assert not keno.grammes and not keno.keni_tomi
+    v, f = _plegma([(0, 0, 0.1, 0.01, 3, 1.3), (0.01, 0, 0.1, 0.02, 3, 1.3), (0, 5, 0, 0.1, 5.1, 1.3)])
+    orizontia = np.ptp(v[f][:, :, 2], axis=1) < 1e-9
+    exo = np.isclose(v[f][:, :, 0], 0.02).all(1)
+    for leipei in (exo, exo | (orizontia & (v[f][:, :, 1].max(1) < 4))):
+        mikto = sxediase((v, f[~leipei]))
+        y = np.array([p[1] for g in mikto.grammes for p in g.simeia])
+        assert (
+            mikto.keni_tomi == ["G"]
+            and y.min() == pytest.approx(0, abs=0.002)
+            and y.max() == pytest.approx(5.1, abs=0.002)
+        )
+
+
 def test_onomata_arxeion() -> None:
     assert onoma_arxeiou(Orofos("5", 12.0), Path("Μοντέλο.ifc")) == "A-FP05_Montelo.dxf"
-    assert onoma_arxeiou(Orofos("05", 12.0), Path("KOLEVO A.ifc")) == "A-FP05_KOLEVO_A.dxf"
+    assert onoma_arxeiou(Orofos("05", 12.0), Path("DOKIMASTIKO A.ifc")) == "A-FP05_DOKIMASTIKO_A.dxf"
     # ελληνικά ονόματα → λατινικά (#405): δύο ελληνικοί όροφοι δεν δίνουν πια το ίδιο αρχείο
     assert onoma_arxeiou(Orofos("Δώμα", 18.0), Path("m.ifc")) == "A-FP-Doma_m.dxf"
     assert onoma_arxeiou(Orofos("Υπόγειο", -3.0), Path("m.ifc")) == "A-FP-Ypogeio_m.dxf"
@@ -237,6 +293,28 @@ def test_domatia_den_mpainoun_stin_katopsi(tmp_path: Path) -> None:
     next(s for s in m.f.by_type("IfcSpace") if s.Name == "Α1-01").ObjectType = "ΔΩΜΑΤΙΟ"
     ifc = m.grapse(tmp_path / "d.ifc")
     assert [x.onoma for x in diavase(ifc, nimata=1).xoroi] == ["Σαλόνι"]
+
+
+def test_toixos_me_meri_den_gemizei_stis_portes(tmp_path: Path) -> None:
+    """Τοίχος χωρίς δικό του σώμα, με μέρος που έχει `IfcOpeningElement`: η τομή μένει κενή στο άνοιγμα."""
+    m = Mont(OROFOI)
+    meros = m.stoixeio("IfcWall", "W.01", "00", [(0, 0, 0, 10, 0.2, 2.8)])
+    porta = m.stoixeio("IfcDoor", "D", "00", [(3, 0.05, 0, 4, 0.1, 2.2)])
+    opi = m.stoixeio("IfcBuildingElementProxy", "OPI", "00", [(3, -0.01, 0, 4, 0.21, 2.2)])
+    f = m.f
+    anoigma = ifcopenshell.api.root.create_entity(f, ifc_class="IfcOpeningElement", name="OPI")
+    anoigma.ObjectPlacement, anoigma.Representation = opi.ObjectPlacement, opi.Representation
+    opi.Representation = None
+    f.create_entity("IfcRelVoidsElement", ifcopenshell.guid.new(), None, None, None, meros, anoigma)
+    f.create_entity("IfcRelFillsElement", ifcopenshell.guid.new(), None, None, None, anoigma, porta)
+    gonios = ifcopenshell.api.root.create_entity(f, ifc_class="IfcWall", name="W")
+    ifcopenshell.api.spatial.assign_container(f, products=[gonios], relating_structure=m.orofoi["00"])
+    ifcopenshell.api.aggregate.assign_object(f, products=[meros], relating_object=gonios)
+    mt = diavase(m.grapse(tmp_path / "t.ifc"), nimata=1)
+    w = next(s for s in mt.stoixeia if s.onoma == "W")
+    assert [k for k, _ in w.plegmata] == ["IfcWall"]
+    k = sx.katopsi(mt, 0)
+    assert sum(g.g.area for g in k.gemismata) == pytest.approx(9 * 0.2, abs=1e-3)
 
 
 def test_meri_skalas_xoris_gonea(tmp_path: Path) -> None:

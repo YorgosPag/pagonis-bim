@@ -52,6 +52,9 @@ class Domatio:
     aitiologia: str = ""
     onoma_apofasis: str = ""  # όνομα από απόφαση του μελετητή (ΔΩΜ-03), π.χ. «ΚΟΥΖΙΝΑ – ΣΑΛΟΝΙ»
     egkrisi: str = ""  # στήλη «Έγκριση» του πίνακα (ΔΩΜ-03): συμπληρώνεται μόνο από καταγεγραμμένη απόφαση
+    portes: int = 0  # πόσες IfcDoor έχει το δωμάτιο (ΠΡΟΣΒ-01)
+    anoigmata: int = 0  # πόσα ανοίγματα χωρίς κούφωμα και γραμμές διαχωρισμού έχει (ΠΡΟΣΒ-01)
+    syndeseis: int = 0  # σε πόσους άλλους χώρους (όχι έξω / εξώστες) οδηγούν όλα αυτά (ΠΡΟΣΒ-01)
 
     @property
     def onoma(self) -> str:
@@ -188,6 +191,7 @@ class Antistoixisi:
     syxonevmena: list[Domatio]  # δωμάτια με πάνω από μία ετικέτα (πιθανώς άνοιγμα χωρίς κούφωμα)
     ektos: int  # ετικέτες έξω από το κτίριο (π.χ. άλλο κτίριο του ίδιου σχεδίου)
     se_mikra: list[tuple[str, float, float]]  # ετικέτα μέσα σε περιοχή κάτω από το ελάχιστο εμβαδό
+    ektos_etiketes: list[tuple[str, float, float]] = field(default_factory=list)  # οι ίδιες οι `ektos`
 
 
 def antistoixise(p: Perigrammata, etiketes: list[tuple[str, float, float]], *, ktirio: Any = None) -> Antistoixisi:
@@ -197,7 +201,7 @@ def antistoixise(p: Perigrammata, etiketes: list[tuple[str, float, float]], *, k
     mesa = p.kelyfos if ktirio is None or ktirio.is_empty else p.kelyfos.union(ktirio)
     xk: list[tuple[str, float, float]] = []
     sm: list[tuple[str, float, float]] = []
-    ektos = 0
+    ektos: list[tuple[str, float, float]] = []
     for k, x, y in sorted(etiketes, key=lambda t: (-t[2], t[1], t[0])):
         s = Point(x, y)
         d = next((d for d in p.domatia if d.poly.covers(s)), None)
@@ -208,8 +212,8 @@ def antistoixise(p: Perigrammata, etiketes: list[tuple[str, float, float]], *, k
         elif mesa.covers(s):
             xk.append((k, x, y))
         else:
-            ektos += 1
-    return Antistoixisi(xk, [d for d in p.domatia if len(d.etiketes) > 1], ektos, sm)
+            ektos.append((k, x, y))
+    return Antistoixisi(xk, [d for d in p.domatia if len(d.etiketes) > 1], len(ektos), sm, ektos)
 
 
 def akinito(d: Domatio, akinita: list[tuple[str, Any]], elax: float = ELAX_KOINO_AKINITOU) -> str | None:

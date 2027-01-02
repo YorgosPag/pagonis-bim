@@ -9,6 +9,7 @@ from ezdxf.enums import TextEntityAlignment
 from ezdxf.filemanagement import new as neo_dxf
 
 from . import sxedio as sx
+from .diagrammiseis import orismos
 
 # όνομα: (χρώμα ACI, τύπος γραμμής, πάχος σε 1/100 χιλ.) — ίδια με τις προκαταρκτικές κατόψεις
 STROSEIS: dict[str, tuple[int, str, int]] = {
@@ -42,7 +43,12 @@ TYPOI_GRAMMON: dict[str, tuple[str, list[float]]] = {
     "ISO128-07.1": ("ISO 128-2 07 dotted narrow", [0.54, 0.0, -0.54]),
 }
 
-GEMISMATA_50: dict[str, tuple[str, float]] = {"A-WALL-PATT": ("ANSI31", 0.06), "S-COLS-PATT": ("ANSI31", 0.04)}
+# στρώση: (όνομα διαγράμμισης, υλικό του πίνακα)
+GEMISMATA_50: dict[str, tuple[str, str]] = {
+    "A-WALL-PATT": ("PGH-TOUVLO", "touvlo"),
+    "S-COLS-PATT": ("PGH-SKYRODEMA", "skyr"),
+}
+MONADES_ANA_MM_50 = 0.05  # μέτρα του σχεδίου για 1 mm χαρτιού σε 1:50
 STYL = "GR-ARIAL"
 
 
@@ -62,13 +68,15 @@ def grapse(k: sx.Katopsi, arxeio: Path, titlos: str) -> None:
 
     for gm in k.gemismata:
         motivo_50 = GEMISMATA_50.get(gm.stroma)
-        stromata: list[tuple[str, tuple[str, float] | None]] = [(gm.stroma, None)]
+        stromata: list[tuple[str, tuple[str, str] | None]] = [(gm.stroma, None)]
         if motivo_50 is not None:
             stromata.append((gm.stroma + "-50", motivo_50))
         for stroma, motivo in stromata:
             h = msp.add_hatch(color=256, dxfattribs={"layer": stroma})
             if motivo is not None:
-                h.set_pattern_fill(motivo[0], color=256, scale=motivo[1])
+                h.set_pattern_fill(
+                    motivo[0], color=256, pattern_type=2, definition=orismos(motivo[1], MONADES_ANA_MM_50)
+                )
             for j, r in enumerate((gm.g.exterior, *gm.g.interiors)):
                 c = [(float(x), float(y)) for x, y in r.coords][:-1]
                 simaia = const.BOUNDARY_PATH_EXTERNAL | const.BOUNDARY_PATH_OUTERMOST if j == 0 else 0

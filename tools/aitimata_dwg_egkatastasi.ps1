@@ -11,6 +11,10 @@
   (GIORGIO-PC\giorgio-pc) ο Task Scheduler το απορρίπτει (0x80070057, εγκατάσταση 17/12/2026). Ούτε `-UserId <SID>`: το
   New-ScheduledTaskPrincipal το μεταφράζει σε σκέτο `giorgio-pc` και η καταχώριση αποτυγχάνει ίδια (δοκιμαστική καταχώριση 17/12/2026).
   Τρέχει ΜΟΝΟ μετά το merge, από το `C:\pagonis-bim` (main).
+.PARAMETER Aitimata
+  Ο φάκελος των αιτημάτων που παίρνει το `.vbs`. Χωρίς όρισμα: `aitimata_dwg` της τοπικής ρύθμισης (tools\ergo_topika.ps1).
+.PARAMETER Topika
+  Άλλο αρχείο τοπικών ρυθμίσεων (προεπιλογή `%LOCALAPPDATA%\Pagonis\ergo.json`).
 .PARAMETER TaskPath
   Φάκελος της εργασίας (προεπιλογή `\Pagonis\`). Για δοκιμαστική καταχώριση: `\Pagonis\_DOKIMI\`.
 .PARAMETER Apenergopoiimeni
@@ -22,13 +26,17 @@
 #>
 [CmdletBinding()]
 param(
-  [string]$Aitimata = 'F:\Shared\Pagonis - Ecobuild\ΕΡΓΑ\ΖΕΡΒΑ_ΚΟΛΟΚΥΘΑ_ΣΜΥΡΝΗΣ_ΕΥΟΣΜΟΣ\015_ΠΡΟΜΕΛΕΤΕΣ\ΣΧΕΔΙΟ_ΓΡΗΓΟΡΗ\ΦΩΤΟΡΕΑΛΙΣΜΟΙ\_CLAUDE\AUTOCAD\_ΑΙΤΗΜΑΤΑ_DWG',
+  [string]$Aitimata = '',
   [string]$TaskPath = '\Pagonis\',
   [string]$TaskName = 'Aitimata DWG',
-  [switch]$Apenergopoiimeni
+  [switch]$Apenergopoiimeni,
+  [string]$Topika = ''
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
+. (Join-Path $PSScriptRoot 'ergo_topika.ps1')
+if (-not $Topika) { $Topika = TopikoArxeio }
+if (-not $Aitimata) { $Aitimata = TopikiRythmisi 'aitimata_dwg' $Topika }
 
 # Ο χρήστης της εργασίας: πλήρες όνομα ΥΠΟΛΟΓΙΣΤΗΣ\χρήστης (principal + trigger)· το SID για την επαλήθευση.
 $taftotita = [Security.Principal.WindowsIdentity]::GetCurrent()

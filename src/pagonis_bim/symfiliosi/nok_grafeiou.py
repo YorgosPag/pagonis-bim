@@ -6,7 +6,7 @@
 συναρτήσεις γραμμή προς γραμμή· άλλαξαν μόνο οι είσοδοι (DXF από διαδρομή, μοντέλο από κείμενο στη μνήμη) και
 οι τύποι (`Any`, για mypy). Οι αριθμοί και τα κατώφλια ΔΕΝ αλλάζουν εδώ: αλλάζουν μόνο στην πηγή του γραφείου και
 μεταφέρονται μετά. Μόνη απόκλιση (#366): όπου το `nok_fylla.py` γράφει το κτίριο «Α», εδώ ισχύει η παράμετρος
-`MODEL_BLD` (τα ονόματα των κτιρίων μόνο από το `KTIRIA`).
+`MODEL_BLD` (τα ονόματα των κτιρίων μόνο από το `KTIRIA`). Τα καφασωτά και τα χαμηλά τοιχάκια: `petasma.py`, ADR-0018.
 
 Δύο εκδοχές, όπως στο γραφείο:
 - **DWG**: όλα από τις κατόψεις DXF (`SRC = {'Α': 'dxf', 'Β': 'dxf'}`)·
@@ -36,6 +36,8 @@ from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import nearest_points, polygonize, unary_union
 from shapely.validation import make_valid
 
+from . import petasma
+
 # ουδέτερες προεπιλογές του nok_fylla.py (S): ένα κτίριο, χωρίς μοντέλο, χωρίς στηθαία
 PROEPILOGES: dict[str, Any] = {
     "ARMOS_X": 1e9,
@@ -48,6 +50,17 @@ PROEPILOGES: dict[str, Any] = {
     "STAIR_METRA": "TO2012",
     "STAIR_SHAFT_W": 0.26,
     "MODEL_WALL_MIN_H": 160,
+    # Ύψη πάνω από το ΤΕΛΙΚΟ δάπεδο (μ.), ερμηνεία μηχανικού (ADR-0018). Το 1,10 είναι παλιά τιμή γραφείου, όχι νόμος:
+    # Κτιριοδομικός Κανονισμός (ΦΕΚ Β' 3985/2023) άρθρο 13 παρ. 2-4: στηθαίο τουλάχιστον 1,00, συμπαγές ως 1,20.
+    "YPSOS_STITHAIOU_M": 1.10,
+    "YPSOS_XORISMATOS_M": 1.20,
+    "PAXOS_XORISMATOS_M": 0.26,  # χωρίς πηγή
+    "STROSEIS_DAPEDOU_M": 0.10,  # τελικό δάπεδο πάνω από τη στάθμη ορόφου· χωρίς πηγή
+    "ANOXI_YPSOUS_M": 0.02,  # χωρίς πηγή
+    "EPAFI_DAPEDOU_M": 0.05,  # ποδιά ως τόσο μακριά από εσωτερικό δάπεδο το ακουμπά (επίχρισμα, αρμός)· χωρίς πηγή
+    "AKRI_XORISMATOS_M": petasma.AKRI,  # ως τόσο κοντά το χαμηλό χώρισμα αγγίζει τον ημιυπαίθριο· χωρίς πηγή
+    "ELAX_EPAFI_M": petasma.ELAX_EPAFI,  # ελάχιστο κοινό μήκος χαμηλού χωρίσματος για να ενωθούν δύο· χωρίς πηγή
+    "ZONI_KAFASOTOU_M": petasma.ZONI,  # ζώνη δίπλα στην ανοιχτή γραμμή όπου μετριέται το καφασωτό· χωρίς πηγή
     "AHX_STHQ_REACH": 0.30,
     "MODEL_LOW_H": 50,
     "MODEL_BEAM_STUB": 0.20,
@@ -568,6 +581,8 @@ def model_plan(path: Any) -> Any:
             # hmiypaiqrio tou 6ou apo ti MARMAROPODIA tou F6-14)· to perigramma paei stin pareia tis toixopoiias (egx.
             # 91 sim. 7)
             return None
+        if o["ly"] == petasma.LAYER:
+            return "PETASMA"  # καφασωτό: δεν κλείνει πλευρά και δεν χωρίζει ημιυπαίθριους
         if o["ly"] in ("ΤΟΙΧΟΠΟΙΙΕΣ", "ΚΟΥΦΩΜΑΤΑ", "ΕΡΚΕΡ", "ΣΕΝΑΖ_ΠΡΕΚΙΑ"):
             return "WALL"
         if o["ly"] == "ΦΕΡΩΝ":
@@ -605,8 +620,14 @@ def model_plan(path: Any) -> Any:
             acc[o["f"]]["ANYW"].append(ft)
             if o["y0"] <= L + S["MODEL_LOW_H"] <= o["y1"]:
                 acc[o["f"]]["LOWW"].append(ft)  # yliko kato (toixos/podia/kolona)
-            if o["y1"] >= L + S["MODEL_WALL_MIN_H"]:
+            dap = L + 100.0 * (S["STROSEIS_DAPEDOU_M"] + S["ANOXI_YPSOUS_M"])  # τελικό δάπεδο + ανοχή
+            if o["y1"] > dap + 100.0 * S["YPSOS_XORISMATOS_M"] and o["y0"] < L + S["MODEL_WALL_MIN_H"]:
+                acc[o["f"]]["PSILA"].append(ft)  # ψηλότερο από χαμηλό χώρισμα
+            stithaio_psilo = o["y0"] <= L + S["MODEL_LOW_H"] and o["y1"] > dap + 100.0 * S["YPSOS_STITHAIOU_M"]
+            if stithaio_psilo or o["y1"] >= L + S["MODEL_WALL_MIN_H"]:
                 acc[o["f"]]["HIGHW"].append(ft)  # yliko pano (toixos, ANW pano apo parathyro, kolona)
+            else:
+                acc[o["f"]]["XAMILA"].append(ft)  # τοιχάκι, στηθαίο, ποδιά
             if kd == "COL" and o["y0"] <= L + S["MODEL_LOW_H"] and o["y1"] >= L + S["MODEL_WALL_MIN_H"]:
                 acc[o["f"]]["COLF"].append(ft)
 
@@ -670,6 +691,9 @@ def model_plan(path: Any) -> Any:
             if cl_.length - 0.02 < 0.5 * dmax:
                 lstub.append(p_)
         ANYe = ANY.difference(unary_union(lstub).buffer(0.002, join_style=2)) if lstub else ANY
+        # την πλευρά την κρίνει μόνο το ύψος (ADR-0018), όχι το τι ακουμπά στα άκρα
+        XA = petasma.xamila_anoixta(U.get("XAMILA", Polygon()), U.get("HIGHW", Polygon()), II, S["EPAFI_DAPEDOU_M"])
+        ANYe, BMe = ANYe.difference(XA), BMe.difference(XA)
         C = unary_union([II, unary_union([ANYe, BMe]).intersection(near)])
         C = fill(C.buffer(0.005, join_style=2).buffer(-0.005, join_style=2))
         touch = [w for w in polys(SW) if w.distance(C) < 0.02]
@@ -698,6 +722,8 @@ def model_plan(path: Any) -> Any:
             INT=II,
             EXT=X,
             SLAB=SL,
+            PSILA=U.get("PSILA", Polygon()),
+            PETASMA=U.get("PETASMA", Polygon()),
         )
     return res
 
@@ -1093,10 +1119,30 @@ def analyse(katopseis: dict[int, tuple[Any, Any]], src: dict[str, str], MP: Any,
             continue
         D = F[f]
         res = []
+        apo_montelo = bool(D.get("MODEL")) and f in MP
+        eniaioi: list[Any] = []
+        if apo_montelo:
+            mp = MP[f]
+            dikoi = [q for q in D.get("SEMI", []) if bld(q) == S["MODEL_BLD"]]
+            nea = petasma.enosi_imiypaithrion(
+                dikoi, mp["PSILA"], S["PAXOS_XORISMATOS_M"], S["AKRI_XORISMATOS_M"], S["ELAX_EPAFI_M"]
+            )
+            D["SEMI"] = [q for q in D.get("SEMI", []) if bld(q) != S["MODEL_BLD"]] + [q for q, _ in nea]
+            eniaioi = [q for q, enomenos in nea if enomenos]
+            if eniaioi:  # το χαμηλό τοιχάκι ανάμεσα είναι πια μέσα στον ημιυπαίθριο, όχι στα κλειστά
+                D["G"] = [p for g in D["G"] for p in polys(g.difference(unary_union(eniaioi))) if p.area > 0.02]
         for q in D.get("SEMI", []):
             line = MC[f]["facade"].boundary if D.get("MODEL") and bld(q) == S["MODEL_BLD"] else D["ENV"].boundary
             gu = D.get("GS", D["Gu"]) if bld(q) == mb else D["Gu"]
-            res.append(ahx(q, gu, line, S["AHX_STHQAIA"].get(f), D.get("COL")))
+            eniaios = any(q is e for e in eniaioi)
+            if eniaios:
+                gu = gu.difference(q)
+            h = ahx(q, gu, line, S["AHX_STHQAIA"].get(f), D.get("COL"))
+            dikos = apo_montelo and bld(q) == S["MODEL_BLD"]
+            zoni = S["ZONI_KAFASOTOU_M"]
+            h["kafasoto"] = petasma.mikos_petasmatos(h["open"], MP[f]["PETASMA"], zoni) if dikos else 0.0
+            h["eniaios"] = eniaios
+            res.append(h)
         D["AHX"] = res
     return F
 
@@ -1112,7 +1158,7 @@ def _vendor_nok() -> Any:
 
 def eisodoi_montelou(ifc: Path, fakelos: Path) -> tuple[Path, Path]:
     """katopsi_montelou.txt και stegasi_56.txt του IFC στον `fakelos`, με τον κώδικα του Claude (vendor/claude_bim)."""
-    _vendor_nok().paragogi(str(ifc), str(fakelos))
+    petasma.me_petasmata(_vendor_nok()).paragogi(str(ifc), str(fakelos))
     return fakelos / "katopsi_montelou.txt", fakelos / "stegasi_56.txt"
 
 
@@ -1163,7 +1209,9 @@ def _se_nok(D: dict[str, Any] | None, orio: Any, ktirio: str | None) -> Any:
         xoroi=[r for r in D.get("ROOMS", []) if mesa(r)],
         exostes=kopse(D.get("BALC", [])),
         imiypaithrioi=[
-            nok.Imiypaithrios(a["q"], float(a["per"]), float(a["olen"])) for a in D.get("AHX", []) if mesa(a["q"])
+            nok.Imiypaithrios(a["q"], float(a["per"]), float(a["olen"]), float(a["kafasoto"]), bool(a["eniaios"]))
+            for a in D.get("AHX", [])
+            if mesa(a["q"])
         ],
         erker=[e[0] for e in D.get("E", []) if mesa(e[0])],
         klimakostasio=kopse(D.get("STAIRS", [])),

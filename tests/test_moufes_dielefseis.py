@@ -15,7 +15,7 @@ from pagonis_bim.cli import main
 from pagonis_bim.moufes import dielefseis
 from test_moufes_elegxos import KATAKORYFOS, OPI, Kouti, Mont, _pleyra, _thyres
 
-# σωλήνας 12 × 6 εκ. μέσα σε οπή 14 × 8 εκ. (όπως οι υδρορροές του KOLEVO)
+# σωλήνας 12 × 6 εκ. μέσα σε οπή 14 × 8 εκ. (όπως μια υδρορροή)
 SOLINAS_12x6: Kouti = (-0.06, -0.03, -1.0, 0.06, 0.03, 1.0)
 OPI_14x8: Kouti = (-0.07, -0.04, -0.2, 0.07, 0.04, 0.0)
 

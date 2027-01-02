@@ -1,7 +1,7 @@
 # `glb-arthroseis` (ΚΙΝ-01-Α, #338)
 
 ```powershell
-python -m pagonis_bim glb-arthroseis <φάκελος GLB> <μοντέλο.ifc> <φάκελος εξόδου> [--fyllo <κανονική έκφραση>] [--klironomia IfcShadingDevice …] [--rolos-komvou ΚΟΥΡΤΙΝΑ …]
+python -m pagonis_bim glb-arthroseis <φάκελος GLB> <μοντέλο.ifc> <φάκελος εξόδου> [--fyllo <κανονική έκφραση>] [--klironomia IfcShadingDevice …] [--rolos-komvou ΚΟΥΡΤΙΝΑ …] [--ola-ta-fyllarakia]
 ```
 
 Μετά το `glb-klasi`: γράφει στα features με `gid` (string) που είναι πόρτα, παράθυρο, IfcShadingDevice ή έχουν
@@ -41,8 +41,14 @@ viewer να ξεχωρίζει νέο από παλιό GLB. Τη φορά στ�
 | `--klironomia` | `IfcShadingDevice` | κλάσεις προγόνου από τις οποίες κληρονομείται το `arth`· κενό = καμία κληρονομιά. «Χωρίς πηγή» |
 | `--rolos-komvou` | `ΚΟΥΡΤΙΝΑ` | ObjectType (USERDEFINED) του κόμβου από τον οποίο κληρονομείται το `arth`· ίδιο με το `ids/ROLA.ids` (R02 / R04) και το `rola-domi`. **Πρέπει να συμφωνεί** με το `--kourtina-objecttype` της `rola-domi` (κοινή προεπιλογή, #445)· κόμβος χωρίς γεωμετρία με `PAGONIS_Arthrosi`, μέρη και άλλο ObjectType γράφεται στα `provlimata`. «Χωρίς πηγή» |
 | `--fyllo` | `^ΑΝΟΙΓΟΜΕΝΟ_ΦΥΛΛΟ(_\|\.\|$)` | κανονική έκφραση στο Name των IfcMember που είναι ανοιγόμενα φύλλα· ίδια με το `einaiFyllo` του `fylla_ifc.js` του pagonis-elegxoi. «Χωρίς πηγή» (σύμβαση ονομάτων του έργου) |
+| `--ola-ta-fyllarakia` | όχι | κρατά όλα τα φυλλαράκια των ρολών στο GLB |
 
-Η είσοδος δεν αλλάζει· τα chunks γεωμετρίας μένουν ίδια. Απόφαση: pagonis-elegxoi `docs/adr/0014-arthroseis-kiniton.md`.
+**Ένα φυλλαράκι ανά κουρτίνα (ADR-0037):** όπου η σελίδα σχεδιάζει μόνη της τη στοίβα, στο GLB μένει ένα φυλλαράκι με `gid`
+τη λίστα όλων και `fyllarakia` το πλήθος. Χρειάζεται έγκυρο `PAGONIS_Rolo`, άξονα στην άρθρωση και χωριστό οδηγό σε κάθε
+πλευρά. Αλλιώς μένουν όλα. Στην αναφορά, το `rola` έχει `kourtines`, `fyllarakia` και `olokliro` (ποια ρολά έμειναν με όλα
+και γιατί).
+
+Η είσοδος δεν αλλάζει. Τα chunks γεωμετρίας αλλάζουν μόνο σε όροφο όπου ενώθηκαν φυλλαράκια. Απόφαση: pagonis-elegxoi `docs/adr/0014-arthroseis-kiniton.md`.
 
 ## Pset `PAGONIS_Arthrosi` (χωρίς πρόθεμα `Pset_`)
 JointType (REVOLUTE / PRISMATIC / ROLL) · AxisLocation · AxisDirection (τοπικό σύστημα) · LowerLimit · UpperLimit

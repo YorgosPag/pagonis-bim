@@ -95,7 +95,7 @@ def test_plaka_geitona_pou_akoumpa(tmp_path: Path, x0: float) -> None:
 def test_mono_plaka_geitona(tmp_path: Path) -> None:
     """Ο γείτονας δεν έχει δική του πλάκα: δεν παίρνει τη διπλανή, και το πεδίο λείπει."""
     d = _dedomena(tmp_path, (4, -1.5, 8.25, -0.25), kod=GEITONAS)
-    assert "balc_p" not in d and d["balc"] == [0.0, 0.0, 0.0, 0.0]
+    assert "balc_p" not in d and d["balc"] is None
     assert "καμία πλάκα" in _exostis_res(d)[0]
 
 
@@ -203,7 +203,7 @@ def test_ekswteriki_monada_sto_deytero_skelos() -> None:
     balc = [0.0, -170.0, 60.0, -20.0]
     d = _spiti(parapets=[[0, -170, 600, -165]])
     assert ex.vres_thesi(d, balc, [AC], DI)[0] is None
-    thesi, logos = ex.vres_thesi(d | {"balc_p": _o(0, -170, 600, -20)}, balc, [AC], DI)
+    thesi, logos, _ = ex.vres_thesi(d | {"balc_p": _o(0, -170, 600, -20)}, balc, [AC], DI)
     assert thesi is not None, logos
     assert thesi.monada[2] > 60
 
@@ -212,6 +212,6 @@ def test_ekswteriki_monada_oxi_stin_esoteriki_gonia() -> None:
     """Σε εξώστη Γ η μονάδα μένει μέσα στο πολύγωνο, ποτέ στο κομμάτι που θα σκέπαζε το κουτί του."""
     g = [[0, -320], [600, -320], [600, -170], [150, -170], [150, -20], [0, -20]]
     d = _spiti(parapets=[], walls=_toixos((0, -20, 600, 0))) | {"balc_p": g}
-    thesi, logos = ex.vres_thesi(d, [0.0, -320.0, 600.0, -170.0], [AC], DI)
+    thesi, logos, _ = ex.vres_thesi(d, [0.0, -320.0, 600.0, -170.0], [AC], DI)
     assert thesi is not None, logos
     assert Polygon(g).buffer(0.1).contains(box(*thesi.monada))

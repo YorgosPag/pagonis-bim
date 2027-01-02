@@ -1,4 +1,4 @@
-"""ΔΕΔ-01: το IDS του έργου (`ids/KOLEVO.ids`). Έγκυρο κατά XSD, συνθετικό IFC που το περνά, και μεταλλάξεις που
+"""ΔΕΔ-01: το IDS του έργου (`ids/PLIROTITA.ids`). Έγκυρο κατά XSD, συνθετικό IFC που το περνά, και μεταλλάξεις που
 κοκκινίζουν ακριβώς τον κανόνα που πρέπει (κανένα αρχείο μοντέλου στο git)."""
 
 from __future__ import annotations
@@ -20,7 +20,7 @@ import pytest
 
 from pagonis_bim.ids import elegxos
 
-IDS = Path(__file__).resolve().parents[1] / "ids" / "KOLEVO.ids"
+IDS = Path(__file__).resolve().parents[1] / "ids" / "PLIROTITA.ids"
 
 
 def _ifc(diadromi: Path, *, xoris: frozenset[str] = frozenset()) -> Path:

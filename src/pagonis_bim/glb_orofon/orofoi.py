@@ -22,11 +22,14 @@ import io
 import json
 import struct
 import sys
+import tempfile
 import types
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
+
+from .apothiki import Metrisi, gemise, me_apothiki
 
 VENDOR_GLB = Path(__file__).resolve().parents[3] / "vendor" / "claude_bim" / "montelo_3d_glb.py"
 # ΠΑΡ-01: προθέματα ονομάτων που ΔΕΝ πετιούνται. Πηγή: απόφαση Γιώργου στο #341 (άξονας φύλλων για το
@@ -44,6 +47,7 @@ class Apotelesma:
 
     anafora: dict[str, Any]
     arxeio: Path
+    apothiki: Metrisi | None = None
 
 
 def fortose_paragogo(diadromi: Path = VENDOR_GLB) -> types.ModuleType:
@@ -131,8 +135,13 @@ def paragogi(
     kratise: Sequence[str] = KRATISE_PROEPILOGI,
     gltf_transform: str | None = None,
     paragogos: types.ModuleType | None = None,
+    apothiki: Path | None = None,
+    diergasies: int = 1,
 ) -> Apotelesma:
-    """Τρέχει τον παραγωγό με `DROP` χωρίς τα `kratise` και γράφει την αναφορά `glb_orofon.json` στην έξοδο."""
+    """Τρέχει τον παραγωγό με `DROP` χωρίς τα `kratise` και γράφει την αναφορά `glb_orofon.json` στην έξοδο.
+
+    `apothiki`: αρχείο με έτοιμα απλοποιημένα πλέγματα (GLB-ΑΠΟΘ-01)· αλλάζει μόνο ο χρόνος, ποτέ το αποτέλεσμα.
+    `diergasies`: πόσα πλέγματα που λείπουν από την αποθήκη υπολογίζονται μαζί· θέλει `apothiki`."""
     eisodos = Path(eisodos).resolve()
     exodos = Path(exodos).resolve()
     for onoma in EISODOI:
@@ -142,6 +151,14 @@ def paragogi(
         raise ValueError("η έξοδος πρέπει να είναι άλλος φάκελος, έξω από την είσοδο (η είσοδος δεν αλλάζει ποτέ)")
     if any(meros.lower() == _APAGOREYMENOS_FAKELOS for meros in exodos.parts):
         raise ValueError(f"η έξοδος δεν γράφεται κάτω από «{_APAGOREYMENOS_FAKELOS}»: {exodos}")
+    if diergasies < 1 or (diergasies > 1 and apothiki is None):
+        raise ValueError("οι διεργασίες είναι τουλάχιστον 1, και πάνω από 1 θέλουν αποθήκη πλεγμάτων")
+    if apothiki is not None:
+        apothiki = Path(apothiki).resolve()
+        if eisodos in apothiki.parents or exodos in apothiki.parents:
+            raise ValueError("η αποθήκη πλεγμάτων πρέπει να είναι έξω από την είσοδο και την έξοδο")
+        if any(meros.lower() == _APAGOREYMENOS_FAKELOS for meros in apothiki.parts):
+            raise ValueError(f"η αποθήκη δεν γράφεται κάτω από «{_APAGOREYMENOS_FAKELOS}»: {apothiki}")
     mod = paragogos if paragogos is not None else fortose_paragogo()
     drop = drop_xoris(mod.SETTINGS["DROP"], kratise)
     sha_prin = {onoma: _sha(eisodos / onoma) for onoma in EISODOI}
@@ -149,8 +166,20 @@ def paragogi(
         ["--gltf-transform", gltf_transform] if gltf_transform else []
     )
     exodos.mkdir(parents=True, exist_ok=True)
+    metritis: Metrisi | None = None
     with _rythmiseis(mod, drop, argv), contextlib.redirect_stdout(io.StringIO()):
-        mod.main()
+        if apothiki is None:
+            mod.main()
+        else:
+            paralila = 0
+            if diergasies > 1:
+                with tempfile.TemporaryDirectory(prefix="glb_orofon_") as prosorinos:
+                    sys.argv = ["montelo_3d_glb.py", str(eisodos), prosorinos]
+                    paralila = gemise(mod, apothiki, diergasies, mod.main)
+                sys.argv = argv
+            with me_apothiki(mod, apothiki) as metritis:
+                mod.main()
+            metritis.nea, metritis.etoima = metritis.nea + paralila, metritis.etoima - paralila
     sha_meta = {onoma: _sha(eisodos / onoma) for onoma in EISODOI}
     if sha_meta != sha_prin:
         raise RuntimeError("άλλαξε η είσοδος κατά την παραγωγή")
@@ -165,4 +194,4 @@ def paragogi(
     }
     p = exodos / ANAFORA
     p.write_text(json.dumps(anafora, ensure_ascii=False, indent=1) + "\n", encoding="utf-8", newline="\n")
-    return Apotelesma(anafora, p)
+    return Apotelesma(anafora, p, metritis)

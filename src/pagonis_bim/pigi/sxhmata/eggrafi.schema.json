@@ -13,6 +13,7 @@
     "ekdosi": {"type": ["string", "null"], "minLength": 1, "description": "έκδοση / αριθμός, null αν δεν έχει"},
     "eidos": {"enum": ["kanonistiko", "pliroforiako"], "default": "kanonistiko", "description": "kanonistiko (προεπιλογή): νόμος, ΦΕΚ, ΤΟΤΕΕ, εγκύκλιος — βάση κανόνα. pliroforiako: οδηγός του κλάδου μόνο από τον επίσημο ιστότοπο του εκδότη, χωρίς ΦΕΚ, ΠΟΤΕ βάση κανόνα ελέγχου (normative / informative references, ISO/IEC Directives Part 2· Κ-092 σημ. 9)"},
     "simeiosi": {"$ref": "#/$defs/keimeno", "description": "ελεύθερη σημείωση (π.χ. γιατί η πηγή είναι πληροφοριακή και ποια είναι τα δεσμευτικά)"},
+    "syntomografies": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"$ref": "#/$defs/keimeno"}, "description": "πώς γράφουν την πηγή οι κανόνες ελέγχου, π.χ. «ν. 5306/2026» (τις διαβάζει η σελίδα ελέγχων, #489)"},
     "egkrisi_lipsis": {
       "type": "object",
       "additionalProperties": false,

@@ -31,14 +31,14 @@ def test_aftomati_protasi() -> None:
     assert all(m["protasi"] == kn.timi(kan, "genika", "endeixi") for m in ap.metopes)
     # ο νεροχύτης: 2 φύλλα με μεντεσέδες στις άκρες, ανοίγουν προς το δωμάτιο
     ner = _met(ap, "ΚΟΥΖ_ΝΕΡΟΧΥΤΗΣ_60")
-    assert [m["h"] for m in ner] == [[210.0, 340.0], [270.0, 340.0]]
-    assert all(m["o"][1] < m["h"][1] and m["l"] == "fylla_ntoul" for m in ner)
+    assert [m["h"] for m in ner] == [[365.0, 60.0], [305.0, 60.0]]
+    assert all(m["o"][1] > m["h"][1] and m["l"] == "fylla_ntoul" for m in ner)
     # το ψυγείο: ένα φύλλο, μεντεσές από τον κανόνα
     (psy,) = _met(ap, "ΨΥΓΕΙΟ")
-    assert psy["h"] == [510.0, 335.0] and psy["l"] == "fylla_sysk" and (psy["y0"], psy["y1"]) == (2, 198)
+    assert psy["h"] == [465.0, 65.0] and psy["l"] == "fylla_sysk" and (psy["y0"], psy["y1"]) == (2, 198)
     # ο πάγκος εργασίας: 3 συρτάρια, παράλληλα στον άξονα z, προς τα έξω
     syrt = _met(ap, "ΚΟΥΖ_ΠΑΓΚΟΣ_ΕΡΓΑΣΙΑΣ_60")
-    assert len(syrt) == 3 and all(m["ax"] == "z" and m["out"] == -1 and m["l"] == "syrtaria" for m in syrt)
+    assert len(syrt) == 3 and all(m["ax"] == "z" and m["out"] == 1 and m["l"] == "syrtaria" for m in syrt)
     assert all(Polygon(m["zwnh"]).area == 60 * 50 for m in syrt)
     # η ντουλάπα: συρόμενα φύλλα με ύψος από το πάνω μέρος, χωρίς ζώνη
     nt = [m for m in ap.metopes if m["n"].startswith("ΝΤΟΥΛΑΠΑ_ΣΥΡΟΜΕΝΗ")]
@@ -93,6 +93,14 @@ def test_metopo_se_allo_epiplo() -> None:
     ev = [e for e in ap.evrimata if e.elegxos == "metopo"]
     assert len(ev) == 3 and all(e.refs == ["ΚΟΥΖ_ΠΑΓΚΟΣ_ΕΡΓΑΣΙΑΣ_60", "ΚΑΡΕΚΛΑ_1"] for e in ev)
     assert d["summary"]["PROSOXH"] == len(ap.evrimata)
+
+
+def test_xwnemenos_niptiras_xwris_diko_tou_syrtari() -> None:
+    nip = _kouti("ΝΙΠΤΗΡΑΣ_50", "Λ", 110, 0, 160, 40, h=(0, 85))
+    rooms = [_r("Λ", "ΛΟΥΤΡΟ/WC", 0, 0, 400, 300)]
+    assert _met(metopa.efarmose(_d(rooms, [nip])), "ΝΙΠΤΗΡΑΣ_50")
+    epiplo = _kouti("ΕΠΙΠΛΟ_ΝΙΠΤΗΡΑ", "Λ", 100, 0, 180, 45, h=(0, 82))
+    assert _met(metopa.efarmose(_d(rooms, [nip, epiplo])), "ΝΙΠΤΗΡΑΣ_50") == []
 
 
 def test_lokso_toixo_kai_klimaka() -> None:

@@ -49,13 +49,13 @@ def _spiti(**allages: Any) -> dict[str, Any]:
 
 
 def _thesi(d: dict[str, Any], balc: list[float] | None = None, ac: Any = (AC,), di: ex.Diastaseis = DI) -> ex.Thesi:
-    thesi, logos = ex.vres_thesi(d, balc or BALC, list(ac), di)
+    thesi, logos, _ = ex.vres_thesi(d, balc or BALC, list(ac), di)
     assert thesi is not None, logos
     return thesi
 
 
 def _logos(d: dict[str, Any], balc: list[float] | None = None, di: ex.Diastaseis = DI) -> str:
-    thesi, logos = ex.vres_thesi(d, balc or BALC, [AC], di)
+    thesi, logos, _ = ex.vres_thesi(d, balc or BALC, [AC], di)
     assert thesi is None
     return logos
 
@@ -117,6 +117,49 @@ def test_oxi_se_ktisto_sthithaio() -> None:
     """Χτιστό στηθαίο γραμμένο ως τοίχος: δεν έχει δωμάτιο από πίσω, δεν είναι θέση."""
     d = _spiti(walls=_toixos((0, -170, 600, -150)), parapets=[])
     assert _logos(d) == ex.LOGOS_TOIXOS
+
+
+def test_megistos_toixos_otan_o_toixos_einai_steno() -> None:
+    """Δύο κομμάτια τοίχου πιο στενά από τη μονάδα: το μεγαλύτερο μετριέται, όχι ένα από τα δύο."""
+    d = _spiti(walls=_toixos((0, -20, 89, 0), (300, -20, 389, 0)))
+    _, logos, megistos = ex.vres_thesi(d, BALC, [AC], DI)
+    assert logos == ex.LOGOS_TOIXOS
+    assert megistos == pytest.approx(89, abs=1)
+
+
+def test_megistos_toixos_den_athroizei_xorista_domatia() -> None:
+    """Δύο χωριστά δωμάτια πίσω από τον ίδιο τοίχο: μετρά το μεγαλύτερο συνεχόμενο κομμάτι, όχι το άθροισμα."""
+    d = _spiti(walls=_toixos((0, -20, 600, 0)), rooms=[{"p": _o(100, 0, 110, 400)}, {"p": _o(400, 0, 420, 400)}])
+    _, logos, megistos = ex.vres_thesi(d, BALC, [AC], DI)
+    assert logos == ex.LOGOS_TOIXOS
+    assert megistos == pytest.approx(20 + DI.paxos_toixou)
+
+
+@pytest.mark.parametrize(("plevra", "perimenoume"), [(DI.mhkos - 1, DI.mhkos - 1), (DI.mhkos, None), (600, None)])
+def test_megistos_toixos_mono_mikrotero_apo_ti_monada(plevra: float, perimenoume: float | None) -> None:
+    """Μήκος που φτάνει για τη μονάδα δεν γυρνά ποτέ ως «διαθέσιμο»: θα έδινε αρνητικό «λείπουν»."""
+    ktirio, domatio, exwsths = (
+        box(0, -20, 600, 400),
+        box(0, 0, 600, 400),
+        box(0, -170, plevra, -20),
+    )
+    assert ex._megistos_toixos(ktirio, domatio, exwsths, DI) == (perimenoume and pytest.approx(perimenoume))
+
+
+def test_megistos_toixos_xwris_kanenan_toixo_toy_akinhtou() -> None:
+    """Εξώστης χωρίς κανέναν τοίχο του ακινήτου: δεν υπάρχει μήκος να μετρηθεί."""
+    d = _spiti(walls=[])
+    _, logos, megistos = ex.vres_thesi(d, BALC, [AC], DI)
+    assert logos == ex.LOGOS_TOIXOS
+    assert megistos is None
+
+
+def test_megistos_toixos_den_ypologizetai_gia_allo_logo() -> None:
+    """Όταν ο λόγος είναι άλλος (εδώ το στηθαίο), δεν υπολογίζεται διαθέσιμο μήκος τοίχου."""
+    d = _spiti(parapets=[[0, -60, 600, -55]])
+    _, logos, megistos = ex.vres_thesi(d, [0.0, -60.0, 600.0, -20.0], [AC], DI)
+    assert logos == ex.LOGOS_STHITHAIO
+    assert megistos is None
 
 
 def test_oxi_se_toixo_geitona() -> None:
@@ -216,3 +259,11 @@ def test_klimaka() -> None:
     di = replace(DI, **{n: getattr(DI, n) * k for n in DI.__dataclass_fields__ if n != "tol"}, tol=k * k)
     t = _thesi(mikro, [v * k for v in BALC], ac=[tuple(v * k for v in AC)], di=di)
     assert t.monada == pytest.approx(tuple(v * k for v in _thesi(d).monada), abs=1e-6)
+
+
+@pytest.mark.parametrize("akmi,xwra", [(0.2, True), (3.0, False)])
+def test_lepti_akmi_sthithaiou_den_kovei_ton_aera(akmi: float, xwra: bool) -> None:
+    """Στηθαίο που μπαίνει 2 χιλ. στον αέρα δίπλα στη μονάδα δεν τη διώχνει· 3 εκ. τη διώχνουν."""
+    s = (600 - DI.mhkos - 2 * DI.plai + akmi) / 2
+    d = _spiti(parapets=[[0, -150, 600, -145], [0, -40, s, -20], [600 - s, -40, 600, -20]])
+    assert (ex.vres_thesi(d, BALC, [AC], replace(DI, vima=1.0))[0] is not None) is xwra

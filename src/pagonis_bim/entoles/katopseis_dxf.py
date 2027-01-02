@@ -49,6 +49,18 @@ def parser(sub: Any) -> argparse.ArgumentParser:
     )
     p.add_argument("--png", action="store_true", help="και μια εικόνα PNG ανά όροφο (από το DXF που γράφτηκε)")
     p.add_argument("--nimata", type=int, default=None, help="νήματα τριγωνισμού (προεπιλογή: όλοι οι πυρήνες)")
+    p.add_argument(
+        "--apothiki",
+        help="αρχείο .sqlite με έτοιμα πλέγματα από προηγούμενη εκτέλεση (εκτός git): ξανατριγωνίζεται μόνο ό,τι"
+        " άλλαξε, τα σχέδια βγαίνουν ίδια (ΚΑΤΟΨ-ΑΠΟΘ-01)",
+    )
+    p.add_argument(
+        "--orofos",
+        action="append",
+        default=[],
+        help="μόνο αυτός ο όροφος (IfcBuildingStorey.Name· επαναλαμβάνεται για περισσότερους, προεπιλογή όλοι)·"
+        " μόνο σε κενό ή δικό του φάκελο εξόδου (ADR-0007)",
+    )
     p.add_argument("--force", action="store_true", help="αντικατάσταση υπαρχόντων αρχείων εξόδου (ποτέ της εισόδου)")
     return p
 
@@ -69,6 +81,12 @@ def trexe(a: argparse.Namespace) -> int:
             raise ValueError("η έξοδος δεν γράφεται σε φάκελο «public»")
         if _mesa_se_git(fakelos):
             raise ValueError("οι κατόψεις δεν γράφονται μέσα σε repository git (μόνο στον φάκελο αναφορών)")
+        apothiki = Path(a.apothiki) if a.apothiki else None
+        if apothiki is not None:
+            if apothiki.resolve() == ifc.resolve() or apothiki.is_dir():
+                raise ValueError(f"η αποθήκη πρέπει να είναι δικό της αρχείο .sqlite: {apothiki}")
+            if "public" in {x.casefold() for x in apothiki.resolve().parts} or _mesa_se_git(apothiki):
+                raise ValueError("η αποθήκη δεν γράφεται σε φάκελο «public» ή μέσα σε repository git")
         ap = exagage(
             ifc,
             fakelos,
@@ -77,10 +95,20 @@ def trexe(a: argparse.Namespace) -> int:
             png=a.png,
             nimata=a.nimata,
             force=a.force,
+            apothiki=apothiki,
+            orofoi=tuple(a.orofos),
         )
     except (OSError, ValueError, RuntimeError, ifcopenshell.Error) as e:
         print(f"✗ {e}", file=sys.stderr)
         return 2
+    if ap.apothiki is not None:
+        m = ap.apothiki
+        print(
+            f"αποθήκη πλεγμάτων: {m.etoima} έτοιμα · {m.nea} υπολογίστηκαν · {m.xoris_kleidi} χωρίς ασφαλές κλειδί"
+            f" · {m.xoris_plegma} χωρίς τρίγωνα"
+        )
+        if m.sfalma is not None:
+            print(f"⚠ η αποθήκη δεν χρησιμοποιήθηκε (ή σταμάτησε): {m.sfalma}", file=sys.stderr)
     for o in ap.anafora["orofoi"]:
         print(f"όροφος {o['orofos']} (στάθμη {o['stathmi']:+.2f}) → {o['dxf']}")
     print(f"{len(ap.anafora['orofoi'])} κατόψεις → {fakelos} ({ARXEIO_ANAFORAS})")

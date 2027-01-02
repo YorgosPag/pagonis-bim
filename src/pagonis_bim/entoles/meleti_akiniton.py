@@ -13,9 +13,17 @@ from xml.etree import ElementTree as ET
 
 import ifcopenshell
 
+from ..meleti import dilomenes as dl
 from ..meleti import kanones as kn
 from ..meleti import kleidi as kl
-from ..meleti.paragogi import ARXEIO_ANAFORAS, KLEIDIA_PROTYPOU, ektelese, elegxos_protypou, parametroi
+from ..meleti.paragogi import (
+    ARXEIO_ANAFORAS,
+    KLEIDIA_PROTYPOU,
+    ektelese,
+    elegxos_protypou,
+    grammes_diktyon,
+    parametroi,
+)
 from .domatia import elegxos_exodou
 
 ONOMA = "meleti-akiniton"
@@ -60,6 +68,20 @@ def parser(sub: Any) -> argparse.ArgumentParser:
         default=None,
         help="BCF 3.0 του έργου (μόνο ανάγνωση): τα ανοιχτά θέματα μπαίνουν στο themata κάθε σελίδας",
     )
+    p.add_argument(
+        "--diktya",
+        action="append",
+        default=[],
+        metavar="IFC",
+        help="IFC των Η/Μ (αποχέτευση, ηλεκτρολογικά· μόνο ανάγνωση, επαναλαμβάνεται): είδη υγιεινής, κουτιά στηλών και"
+        " παροχές συσκευών έρχονται από εκεί (ADR-0016)",
+    )
+    p.add_argument(
+        "--theseis",
+        default=None,
+        help="JSON με δηλωμένες θέσεις επίπλων και συσκευών ανά ακίνητο (ADR-0021)· μαζί με --epiplosi."
+        " Ό,τι έχει ήδη το μοντέλο μένει όπως είναι",
+    )
     p.add_argument("--nimata", type=int, default=None, help="νήματα τριγωνισμού (προεπιλογή: όλοι οι πυρήνες)")
     return p
 
@@ -76,7 +98,11 @@ def trexe(a: argparse.Namespace) -> int:
         ifc, fakelos = Path(a.ifc), Path(a.exodos)
         if not ifc.is_file():
             raise ValueError(f"δεν βρέθηκε το IFC: {ifc}")
+        if leipoun := [p for p in a.diktya if not Path(p).is_file()]:
+            raise ValueError(f"δεν βρέθηκαν τα μοντέλα Η/Μ: {', '.join(leipoun)}")
         elegxos_exodou(ifc, fakelos)
+        if a.theseis and not a.epiplosi:
+            raise ValueError("το --theseis θέλει --epiplosi")
         sygkrisi = Path(a.sygkrisi) if a.sygkrisi else None
         prot_path = Path(a.protypo) if a.protypo else None
         for pigi in (sygkrisi, prot_path):
@@ -98,17 +124,28 @@ def trexe(a: argparse.Namespace) -> int:
             kanones=kn.diavase(Path(a.kanones) if a.kanones else None) if a.epiplosi else None,
             thesi=thesi,
             bcf_thematon=Path(a.bcf_thematon) if a.bcf_thematon else None,
+            diktya=[Path(p) for p in a.diktya],
+            theseis=dl.diavase(Path(a.theseis)) if a.theseis else None,
         )
     except (OSError, ValueError, RuntimeError, ifcopenshell.Error, zipfile.BadZipFile, ET.ParseError) as e:
         print(f"✗ {e}", file=sys.stderr)
         return 2
     for x in ap.anafora["akinita"]:
+        den = sum(int(e.get("den_elegxthikan", 0)) for e in (x, *x.get("epipeda", [])))  # σε όλα τα επίπεδα
         print(
             f"{x['kodikos']}: όροφος {x['orofos']}, {x['domatia']} δωμάτια, {x['toixoi']} τοίχοι,"
             f" {x['anoigmata']} ανοίγματα, {x['epipla']} έπιπλα, {x['symvola']} σύμβολα Η/Μ,"
             f" {x['sygkrouseis']} συγκρούσεις, {x['prosoxi']} προσοχή,"
+            f"{f' {den} δεν ελέγχθηκαν,' if den else ''}"
             f" {len(x['elleipsi'])} ελλείψεις"
         )
+    if dk := ap.anafora.get("diktya"):
+        for g in grammes_diktyon(dk):
+            print(f"Η/Μ {g}")
+        for g in dk["prosoxi"]:
+            print(f"ΠΡΟΣΟΧΗ Η/Μ {g}")
+        if dk["ektos"]:
+            print(f"Η/Μ εκτός δωματίων: {len(dk['ektos'])} στοιχεία, αναλυτικά στο ANAFORA.md")
     if "themata_bcf" in ap.anafora:
         tb = ap.anafora["themata_bcf"]
         print(

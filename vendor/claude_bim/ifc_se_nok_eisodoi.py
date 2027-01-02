@@ -9,7 +9,10 @@ ifc_se_nok_eisodoi.py — C-04 (πιλότος, εγχ. §85) και Κ-094 Φ1:
   stegasi_56.txt        (όπως scripts\\stegasi_elegxos.py)   κατακόρυφες ακτίνες στέγασης 5ου / 6ου
 
 Οι αλγόριθμοι είναι οι ίδιοι γραμμή προς γραμμή (κατώφλια, ύψη, κάναβος, MAXHITS)· αλλάζει μόνο η πηγή:
-τα στοιχεία IFC (IfcTriangulatedFaceSet) με τα σύνολα ιδιοτήτων PGH_C4D (διαδρομή, layer, τύπος) αντί για το C4D.
+τα στοιχεία IFC με τα σύνολα ιδιοτήτων PGH_C4D (διαδρομή, layer, τύπος) αντί για το C4D.
+1.1 (26/12/2026): στοιχείο χωρίς PGH_C4D (μοντέλο που δεν βγαίνει πια από το C4D) παίρνει όροφο από το IfcBuildingStorey, layer από το
+IfcPresentationLayerAssignment ή την κλάση / το σύστημα / το όνομα, και ομάδα («ΤΟΙΧΕΙΑ», «ΠΛΑΚΕΣ» …) από την κλάση. Διαβάζεται κάθε
+γεωμετρία Body, όχι μόνο IfcTriangulatedFaceSet. Μηδέν αντικείμενα σε όροφο που έχει στοιχεία, ή στο σύνολο = ValueError, όχι κενά αρχεία.
 Συντεταγμένες εξόδου = του μοντέλου C4D (εκ.): X = x/10 + 4817,6 · Y = z/10 · Z = y/10 + 3677,4 (x, y, z του IFC σε χιλ.).
 
 Χρήση: python3 ifc_se_nok_eisodoi.py <μοντέλο.ifc> <φάκελος εξόδου>
@@ -23,8 +26,10 @@ from collections import defaultdict
 
 import numpy as np
 import ifcopenshell
+import ifcopenshell.geom
 import ifcopenshell.util.element as uel
 import ifcopenshell.util.placement as upl
+import ifcopenshell.util.unit
 
 TX, TZ = 4817.6, 3677.4
 L_OFS, L_STEP = -300.0, 300.0
@@ -35,37 +40,159 @@ STEG = dict(FLOORS=[(6, 1512.0, 10.0), (5, 1212.0, 20.0)], Y_TOP=2600.0, DOWN_LE
 OPOLYGON = 5100
 
 
+# ---- στοιχεία χωρίς PGH_C4D: όροφος / layer / ομάδα από το ίδιο το IFC, με τα ονόματα που διαβάζει το nok_fylla.py (model_plan → kind) ----
+LAYERS = {'ΦΕΡΩΝ', 'ΤΟΙΧΟΠΟΙΙΕΣ', 'ΣΕΝΑΖ_ΠΡΕΚΙΑ', 'ΚΟΥΦΩΜΑΤΑ', 'ΕΡΚΕΡ', 'ΔΑΠΕΔΑ', 'ΕΞΩΣΤΕΣ', 'ΚΑΓΚΕΛΑ', 'ΣΚΑΛΕΣ', 'ΔΙΑΚΟΣΜΗΤΙΚΑ', 'ΣΤΕΓΗ'} | set(KATOPSI['SKIP'])
+KLASI_LAYER = [('IfcColumn', 'ΦΕΡΩΝ'), ('IfcSlab', 'ΦΕΡΩΝ'), ('IfcFooting', 'ΦΕΡΩΝ'), ('IfcWall', 'ΤΟΙΧΟΠΟΙΙΕΣ'), ('IfcDoor', 'ΚΟΥΦΩΜΑΤΑ'),
+               ('IfcWindow', 'ΚΟΥΦΩΜΑΤΑ'), ('IfcShadingDevice', 'ΚΟΥΦΩΜΑΤΑ'), ('IfcRailing', 'ΚΑΓΚΕΛΑ'), ('IfcStair', 'ΣΚΑΛΕΣ'),
+               ('IfcStairFlight', 'ΣΚΑΛΕΣ'), ('IfcRamp', 'ΣΚΑΛΕΣ'), ('IfcRampFlight', 'ΣΚΑΛΕΣ'), ('IfcRoof', 'ΣΤΕΓΗ')]
+OMADA_FERONTA = [('IfcColumn', 'ΚΟΛΩΝΕΣ'), ('IfcWall', 'ΤΟΙΧΕΙΑ'), ('IfcBeam', 'ΔΟΚΑΡΙΑ'), ('IfcSlab', 'ΠΛΑΚΕΣ')]
+STEGASTRO_H = 150.0        # εκ. πάνω από τη στάθμη του ορόφου: πλάκα από εκεί και πάνω = στέγαστρο, όχι δάπεδο (χωρίς πηγή)
+OROFOS_TOL = 0.1           # ανοχή υψομέτρου ορόφου, σε κλάσμα του L_STEP (χωρίς πηγή)
+
+
+def presentation_layers(f):
+    """id αναπαράστασης ή στοιχείου γεωμετρίας → όνομα layer (IfcPresentationLayerAssignment)."""
+    return {a.id(): l.Name for l in f.by_type('IfcPresentationLayerAssignment') for a in l.AssignedItems}
+
+
+def layer_klasis(el):
+    nm = (el.Name or '').upper()
+    if el.is_a('IfcFurnishingElement'):
+        return 'ΕΠΙΠΛΩΣΗ'
+    if el.is_a('IfcLightFixture'):
+        return 'ΦΩΤΙΣΤΙΚΑ'
+    if el.is_a('IfcDistributionElement'):
+        omvria = any(g.is_a('IfcDistributionSystem') and g.PredefinedType in ('RAINWATER', 'STORMWATER') for g in uel.get_groups(el))
+        return 'ΥΔΡΟΡΡΟΕΣ' if omvria or 'ΥΔΡΟΡΡΟ' in nm else 'ΔΙΚΤΥΑ'
+    pt = uel.get_predefined_type(el)
+    if el.is_a('IfcWall') and (nm.startswith('ΤΟΙΧΕΙΟ') or pt == 'SHEAR' or uel.get_pset(el, 'Pset_WallCommon', 'LoadBearing')):
+        return 'ΦΕΡΩΝ'
+    if el.is_a('IfcBeam'):
+        return 'ΣΕΝΑΖ_ΠΡΕΚΙΑ' if pt == 'LINTEL' or 'ΣΕΝΑΖ' in nm or 'ΠΡΕΚΙ' in nm else 'ΦΕΡΩΝ'
+    if el.is_a('IfcCovering'):
+        return {'FLOORING': 'ΔΑΠΕΔΑ', 'INSULATION': 'ΘΕΡΜΟΠΡΟΣΟΨΗ'}.get(pt, 'ΘΕΡΜΟΠΡΟΣΟΨΗ' if nm.startswith('ETICS') else '-')
+    ly = next((v for k, v in KLASI_LAYER if el.is_a(k)), None)
+    if ly:
+        return ly
+    pa = uel.get_aggregate(el)                # εξάρτημα (τελάρο, τζάμι, ράβδος …): ό,τι είναι το σύνολό του
+    return layer_klasis(pa) if pa is not None and pa.is_a('IfcElement') else '-'
+
+
+def layer_ifc(el, PL):
+    ids = [i for r in el.Representation.Representations for i in [r.id()] + [it.id() for it in r.Items]]
+    ly = next((PL[i] for i in ids if PL.get(i) in LAYERS), None)
+    if ly is None or (ly not in KATOPSI['SKIP'] and (el.is_a('IfcFurnishingElement') or el.is_a('IfcDistributionElement'))):
+        return layer_klasis(el)
+    return ly
+
+
+def orofoi_ifc(f, mm):
+    """id του IfcBuildingStorey → αριθμός ορόφου από το υψόμετρο (0–6, 7 και πάνω = στέγη)· None = υψόμετρο εκτός βήματος ορόφων."""
+    out = {}
+    for st in f.by_type('IfcBuildingStorey'):
+        z = (st.Elevation if st.Elevation is not None else upl.get_local_placement(st.ObjectPlacement)[2, 3]) * mm
+        n = (z / 10.0 - L_OFS) / L_STEP
+        out[st.id()] = int(round(n)) if abs(n - round(n)) <= OROFOS_TOL else None
+    return out
+
+
+def orofos_stoixeiou(el, OR):
+    """Αριθμός ορόφου του στοιχείου· None = χωρίς όροφο."""
+    st = uel.get_container(el, ifc_class='IfcBuildingStorey')
+    if st is None:
+        return None
+    if OR[st.id()] is None:
+        raise ValueError('όροφος «%s»: υψόμετρο εκτός βήματος ορόφων (%.0f + ν × %.0f εκ.)' % (st.Name, L_OFS, L_STEP))
+    return OR[st.id()]
+
+
+def diadromi_ifc(el, ly, f, ymin):
+    """Διαδρομή «ΟΡΟΦΟΣ_n/ΟΜΑΔΑ/όνομα», όπως την έγραφε το C4D."""
+    top = 'ΧΩΡΙΣ_ΟΡΟΦΟ' if f is None or f < 0 else 'ΙΣΟΓΕΙΟ' if f == 0 else 'ΟΡΟΦΟΣ_%d' % f if f < 7 else 'ΣΤΕΓΗ'
+    om = ly
+    if ly == 'ΦΕΡΩΝ':
+        om = next((v for k, v in OMADA_FERONTA if el.is_a(k)), ly)
+    elif ly == 'ΕΞΩΣΤΕΣ':
+        om = 'ΠΛΑΚΕΣ'
+    if om == 'ΠΛΑΚΕΣ' and f is not None and ymin >= L_OFS + f * L_STEP + STEGASTRO_H:
+        om += '/ΣΤΕΓΑΣΤΡΟ'
+    return '/'.join((top, om, ' '.join((el.Name or el.is_a()).replace('/', '-').split())))
+
+
+def trigona(el, rythmiseis):
+    """(κορυφές στις μονάδες και στο σύστημα του IFC, τρίγωνα) ή None όταν το στοιχείο δεν έχει στερεό / επιφάνεια."""
+    reps = el.Representation.Representations
+    fs = [it for r in reps for it in r.Items if it.is_a('IfcTriangulatedFaceSet')]
+    if any((r.RepresentationIdentifier or 'Body') == 'Body' and any(not it.is_a('IfcTriangulatedFaceSet') for it in r.Items) for r in reps):
+        g = ifcopenshell.geom.create_shape(rythmiseis, el).geometry
+        P, T = np.array(g.verts, dtype=np.float64).reshape(-1, 3), np.array(g.faces, dtype=np.int64).reshape(-1, 3)
+        return (P, T) if len(T) else None
+    if not fs:
+        return None
+    M = upl.get_local_placement(el.ObjectPlacement)
+    Ps, Ts, off = [], [], 0
+    for it in fs:
+        P = np.array(it.Coordinates.CoordList, dtype=np.float64)
+        P = (np.c_[P, np.ones(len(P))] @ M.T)[:, :3]
+        Ps.append(P)
+        Ts.append(np.array(it.CoordIndex, dtype=np.int64) - 1 + off)
+        off += len(P)
+    return np.vstack(Ps), np.vstack(Ts)
+
+
 def load(path):
     f = ifcopenshell.open(path)
+    mm = ifcopenshell.util.unit.calculate_unit_scale(f) * 1000.0   # μονάδα του IFC → χιλ.
+    PL, OR = presentation_layers(f), orofoi_ifc(f, mm)
+    for i, n in OR.items():
+        nm = (f.by_id(i).Name or '').strip()
+        if nm.isdigit() and n is not None and int(nm) != n:
+            print('ΠΡΟΣΟΧΗ: ο όροφος «%s» έχει υψόμετρο του ορόφου %d (ισόγειο στο %.0f εκ.)' % (nm, n, L_OFS), file=sys.stderr)
+    rythmiseis = ifcopenshell.geom.settings()
+    rythmiseis.set('use-world-coords', True)
+    rythmiseis.set('convert-back-units', True)
     E = []
     for el in f.by_type('IfcElement'):
-        rep = el.Representation
-        if rep is None:
+        if el.Representation is None or el.is_a('IfcFeatureElementSubtraction') or el.is_a('IfcVirtualElement'):
+            continue                              # οπές και νοητά όρια δεν είναι υλικό
+        try:
+            PT = trigona(el, rythmiseis)
+        except RuntimeError as e:
+            print('ΠΡΟΣΟΧΗ: %s %s χωρίς γεωμετρία (%s)' % (el.is_a(), el.GlobalId, e), file=sys.stderr)
             continue
-        fs = [it for r in rep.Representations for it in r.Items if it.is_a('IfcTriangulatedFaceSet')]
-        if not fs:
+        if PT is None:
             continue
-        ps = uel.get_pset(el, 'PGH_C4D') or {}
-        M = upl.get_local_placement(el.ObjectPlacement)
-        Ps, Ts, off = [], [], 0
-        for it in fs:
-            P = np.array(it.Coordinates.CoordList, dtype=np.float64)
-            P = (np.c_[P, np.ones(len(P))] @ M.T)[:, :3]
-            Ps.append(P)
-            Ts.append(np.array(it.CoordIndex, dtype=np.int64) - 1 + off)
-            off += len(P)
-        P = np.vstack(Ps)
+        P, T = PT[0] * mm, PT[1]
         W = np.empty_like(P)                      # → συντεταγμένες C4D (εκ.)
         W[:, 0] = P[:, 0] / 10.0 + TX
         W[:, 1] = P[:, 2] / 10.0
         W[:, 2] = P[:, 1] / 10.0 + TZ
-        T = np.vstack(Ts)
-        E.append(dict(path=ps.get('Διαδρομή_C4D', el.Name), ly=ps.get('Layer_C4D', '-'), ty=ps.get('Τύπος_C4D'),
-                      k0=ps.get('Αύξων_εξαγωγής', 0), W=W, T=T, ymin=float(W[:, 1].min()), ymax=float(W[:, 1].max()),
-                      bb=(float(W[:, 0].min()), float(W[:, 0].max()), float(W[:, 1].min()), float(W[:, 1].max()),
+        ymin, ymax = float(W[:, 1].min()), float(W[:, 1].max())
+        ps = uel.get_pset(el, 'PGH_C4D') or {}
+        if ps.get('Διαδρομή_C4D'):
+            pth, ly, ty = ps['Διαδρομή_C4D'], ps.get('Layer_C4D', '-'), ps.get('Τύπος_C4D', OPOLYGON)
+        else:
+            ly, ty = layer_ifc(el, PL), OPOLYGON
+            pth = diadromi_ifc(el, ly, orofos_stoixeiou(el, OR), ymin)
+        E.append(dict(path=pth, ly=ly, ty=ty,
+                      k0=ps.get('Αύξων_εξαγωγής', 0), W=W, T=T, ymin=ymin, ymax=ymax,
+                      bb=(float(W[:, 0].min()), float(W[:, 0].max()), ymin, ymax,
                           float(W[:, 2].min()), float(W[:, 2].max()))))
+    xoris = sum(e['path'].startswith('ΧΩΡΙΣ_ΟΡΟΦΟ/') for e in E)
+    if xoris:
+        print('ΠΡΟΣΟΧΗ: %d στοιχεία χωρίς όροφο (IfcBuildingStorey) δεν μπαίνουν στην κάτοψη' % xoris, file=sys.stderr)
     E.sort(key=lambda e: e['k0'])
     return f, E
+
+
+def elegxos_miden(f, src, per, r1, r2):
+    """Κανένα σιωπηλό 0: όροφος (0–6) που έχει στοιχεία στο IFC αλλά κανένα αποτύπωμα, ή άδειο σύνολο, σταματά τον έλεγχο."""
+    OR = orofoi_ifc(f, ifcopenshell.util.unit.calculate_unit_scale(f) * 1000.0)
+    exei = {OR[st.id()] for st in (uel.get_container(el, ifc_class='IfcBuildingStorey') for el in f.by_type('IfcElement')) if st}
+    kenoi = [n for n in range(7) if n in exei and not per.get(n)]
+    if kenoi or not r1['antikeimena'] or not r2['antikeimena']:
+        raise ValueError('%s: 0 αντικείμενα για τον έλεγχο ΝΟΚ (όροφοι χωρίς αποτύπωμα: %s · σύνολο κάτοψης %d · σύνολο τομής %d)'
+                         % (src, ', '.join(map(str, kenoi)) or '-', r1['antikeimena'], r2['antikeimena']))
 
 
 def floor_of_path(p):
@@ -106,7 +233,7 @@ def katopsi(E, src, out):
     head += ['M orofos %d (L %d): antikeimena me apotypwma %d' % (f, L_OFS + f * L_STEP, per[f]) for f in range(7)]
     head += ['M synolo antikeimena %d, polygwna %d' % (k, npoly)]
     open(out, 'w', encoding='utf-8').write('\n'.join(head + lines) + '\n')
-    return dict(antikeimena=k, polygwna=npoly)
+    return dict(antikeimena=k, polygwna=npoly, ana_orofo=dict(per))
 
 
 def tomi(E, src, out):
@@ -251,15 +378,22 @@ def paragogi(src, od):
     """Τα 3 αρχεία εισόδου του ελέγχου ΝΟΚ από το IFC src στον φάκελο od· επιστρέφει σύνοψη (καλείται και από το nok_fylla.py, C-05)."""
     os.makedirs(od, exist_ok=True)
     t0 = time.time()
-    _, E = load(src)
+    f, E = load(src)
     t1 = time.time()
     r1 = katopsi(E, os.path.basename(src), os.path.join(od, 'katopsi_montelou.txt'))
+    per = r1.pop('ana_orofo')
     t2 = time.time()
     r2 = tomi(E, os.path.basename(src), os.path.join(od, 'tomi_montelou.txt'))
+    try:
+        elegxos_miden(f, os.path.basename(src), per, r1, r2)
+    except ValueError:
+        for n in ('katopsi_montelou.txt', 'tomi_montelou.txt'):   # να μη μείνουν κενά αρχεία που μοιάζουν με αποτέλεσμα
+            os.remove(os.path.join(od, n))
+        raise
     t3 = time.time()
     r3 = stegasi(E, os.path.basename(src), os.path.join(od, 'stegasi_56.txt'))
     t4 = time.time()
-    return dict(stoixeia=len(E), katopsi=r1, tomi=r2, stegasi=r3,
+    return dict(stoixeia=len(E), orofoi=per, katopsi=r1, tomi=r2, stegasi=r3,
                 xronoi=dict(anagnosi=round(t1 - t0, 1), katopsi=round(t2 - t1, 1), tomi=round(t3 - t2, 1), stegasi=round(t4 - t3, 1)))
 
 

@@ -62,8 +62,12 @@
     ATTRIBUTES, χωρίς απώλεια): uint16 + 2 μηδενικά bytes, byteStride 4 (η προδιαγραφή του EXT_meshopt_compression
     θέλει byteStride πολλαπλάσιο του 4, και το glTF 2.0 §3.6.2.4 στοιχεία κορυφών ευθυγραμμισμένα στα 4 bytes).
     Χωρίς συμπίεση: όπως η 1.8 (uint16, βήμα 2).
+  • 1.10 (29/12/2026): υαλοπίνακας με χωριστά τζάμια ('yal' του ifc_se_montelo3d.py 1.4) → κάθε τζάμι και κάθε αποστάτης με
+    το δικό του κλειστό σώμα, σε ΕΝΑ feature. Τα τζάμια κρατούν το GLASS_MAT, με extras 'fylla' = πλήθος τζαμιών, ώστε
+    όποιος τα δείχνει να μοιράσει τη διαφάνεια: α₁ = 1 − (1 − α)^(1/n). Ο αποστάτης είναι αδιαφανής με το δικό του
+    υλικό. Χωρίς 'yal': byte προς byte όπως η 1.9 (εκτός από το asset.generator).
 """
-EKDOSI = '1.9 (24/12/2026)'
+EKDOSI = '1.10 (29/12/2026)'
 # 1.3: τα είδη χωριστών GLB χώρων (ίδιος κώδικας, άλλη είσοδος / έξοδος). Το «xoroi» μένει ακριβώς όπως στην 1.2.
 STROMATA_XORON = {
     'xoroi': {'json': 'montelo_3d_xoroi.json', 'eidos': 'xoroi_akiniton', 'js': 'xoroi', 'stroma': None, 'kleisto': False},
@@ -686,6 +690,16 @@ def main():
         fk = orofos_key(o, S)
         kouf = o['ly'] in S['KOUF_LAYERS'] or any(S['KOUF_OMADA'].match(x) for x in parts[:-1])   # 1.5 (#214)
         orio = S['APOKLISI_KOUF_CM'] if kouf else S['APOKLISI_KELYFOS_CM']
+        yal = o.get('yal')
+        if yal:                              # 1.10: χωριστά τζάμια και αποστάτης, ένα feature
+            info['fylla'] = yal['fylla']
+            for i, (s, tz) in enumerate(zip(o['seg'], yal['tzami'])):
+                P, I = seg(s)
+                P, I = compact(*weld(P, I, S['WELD_CM']))
+                meros = {'fylla': yal['fylla'] if tz else 0, 'proto': i == 0}
+                items.append((fk, o['ly'], S['GLASS_MAT'] if tz else s[4], P, I, dict(info, _meros=meros)))
+            cnt['yal'] = cnt.get('yal', 0) + 1
+            continue
         if any(n.startswith(b) for b in S['BOX_GLASS']):
             P, I = box(o['bb'])
             info['apl'] = 'όγκος τζαμιού (§77.4)'
@@ -751,8 +765,18 @@ def main():
     # 2. υλικά glTF = (layer, υλικό)
     mat_index, materials = {}, []
 
-    def material(ly, mname, kleisto):
-        key = (ly, mname, kleisto)
+    def orient_somatos(Q, I):
+        """1.10: σώμα υαλοπίνακα. Κρίνεται από την τοπολογία του: ένα λεπτό πλαίσιο έχει μικρό όγκο ως προς το κουτί του."""
+        Isw = np.ascontiguousarray(I[:, [0, 2, 1]])
+        if not kleisto_kelyfos(I):
+            return Isw, False
+        if signed_volume(Q.astype(np.float64) - Q.min(0), Isw) < 0:
+            cnt['fora'] += 1
+            return np.ascontiguousarray(I), True
+        return Isw, True
+
+    def material(ly, mname, kleisto, fylla=0):
+        key = (ly, mname, kleisto, fylla) if fylla > 1 else (ly, mname, kleisto)
         if key in mat_index:
             return mat_index[key]
         lc = (layers.get(ly) or {}).get('col') or [0.7, 0.7, 0.7]
@@ -767,6 +791,10 @@ def main():
                         'kleisto': bool(kleisto) and not glass}}
         if glass:
             m['alphaMode'] = 'BLEND'
+        if fylla > 1:
+            m['name'] += '|φύλλα %d' % fylla
+            m['pbrMetallicRoughness']['baseColorFactor'][3] = round(1 - (1 - 0.35) ** (1.0 / fylla), 4)
+            m['extras']['fylla'] = fylla
         materials.append(m)
         mat_index[key] = len(materials) - 1
         return mat_index[key]
@@ -782,13 +810,19 @@ def main():
         fits = [it for it in items if it[0] == fk]
         feats, prim_data = [], {}
         for (_, ly, mname, P, I, info) in fits:
-            fid = len(feats)
             Q = to_page(P, S)
             bbp = [float(x) for x in np.concatenate([Q.min(0), Q.max(0)])]
             info = dict(info); info['bb'] = [round(x, 3) for x in bbp]; info['t'] = int(len(I))
-            feats.append(info)
-            Io, kl = orient(Q, I, info.get('koutia', 0))
-            mi = material(ly, mname, kl)
+            meros = info.pop('_meros', None)
+            if meros and not meros['proto']:            # 1.10: επόμενο σώμα του ίδιου υαλοπίνακα → ίδιο feature
+                ft = feats[-1]
+                ft['bb'] = [min(a, b) for a, b in zip(ft['bb'][:3], info['bb'][:3])] + [max(a, b) for a, b in zip(ft['bb'][3:], info['bb'][3:])]
+                ft['t'] += info['t']
+            else:
+                feats.append(info)
+            fid = len(feats) - 1
+            Io, kl = orient_somatos(Q, I) if meros else orient(Q, I, info.get('koutia', 0))
+            mi = material(ly, mname, kl, meros['fylla'] if meros else 0)
             prim_data.setdefault(mi, []).append((Q, Io, fid))
             # όριο §77.11 ανά συναρμολόγημα κουφώματος (όριο × αριθμός τελάρων του συναρμολογήματος)
             for part in info['p'].split('/'):
@@ -835,7 +869,7 @@ def main():
         rep.append('όροφος %-2s: στοιχεία %4d, τρίγωνα %7d, primitives %2d, GLB %6.0f KB' % (fk, len(feats), nt, len(prims), len(data) / 1024))
     index['materials'] = [{'name': m['name'], 'layer': m['extras']['layer'], 'yliko': m['extras']['yliko'],
                            'layer_rgb': m['extras']['layer_rgb'], 'yliko_rgb': m['extras']['yliko_rgb'], 'tzami': m['extras']['tzami'],
-                           'kleisto': m['extras']['kleisto']}
+                           'kleisto': m['extras']['kleisto'], **({'fylla': m['extras']['fylla']} if 'fylla' in m['extras'] else {})}
                           for m in materials]
     xi = xoroi_glb(src, out, gt, S, rep)
     if xi is not None:
@@ -868,6 +902,8 @@ def main():
                'ρολά ως ένας όγκος %d · απλοποιήσεις (0,5 εκ.) %d · προφίλ κουφωμάτων (%.1f εκ.) %d'
                % (cnt['drop'], cnt['krymmeno'], cnt['drop_tris'], cnt['box_glass'], cnt['box_group'], cnt['simpl'],
                   S['SLOPPY_ERR_CM'], cnt['sloppy']))
+    if cnt.get('yal'):
+        rep.append('1.10 υαλοπίνακες με χωριστά τζάμια: %d' % cnt['yal'])
     per_t = [v[0] / max(1, v[1]) for v in kouf_tris.values()]
     rep.append('κουφώματα (συναρμολογήματα): %d · τρίγωνα ανά τελάρο: μέσος όρος %.0f, μέγιστο %.0f · πάνω από το όριο §77.11 (%d ανά τελάρο): %d'
                % (len(kouf_tris), np.mean(per_t) if per_t else 0, max(per_t) if per_t else 0, S['KOUF_ORIO'], len(over)))

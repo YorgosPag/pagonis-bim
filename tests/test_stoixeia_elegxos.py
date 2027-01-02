@@ -426,8 +426,18 @@ def test_goniako_parathyro_makria_apo_ti_gonia_menei_lathos(tmp_path: Path) -> N
     assert "W2" in onomata(d, "keno_gyro_apo_koufoma") and d["koufoma_se_gonia"] == []
 
 
-@pytest.mark.parametrize("y1, x2", [(0.05, 4.05), (0.0, 4.15)])  # κουφώματα στη μέση ή στην εξωτερική παρειά
-@pytest.mark.parametrize("kolona", [0.25, 0.35])
+# κουφώματα στη μέση, στην εξωτερική ή στην εσωτερική παρειά
+@pytest.mark.parametrize(
+    "y1, x2, kolona",
+    [
+        (0.05, 4.05, 0.25),
+        (0.05, 4.05, 0.35),
+        (0.0, 4.15, 0.25),
+        (0.0, 4.15, 0.35),
+        (0.15, 4.0, 0.30),
+        (0.15, 4.0, 0.40),
+    ],
+)
 def test_kolona_gonias_poy_leipei_menei_lathos(tmp_path: Path, kolona: float, y1: float, x2: float) -> None:
     m = Montelo()
     a = m.neo("IfcWall", "Α", (0, 0, 0, 4.0, 0.25, 2.8))

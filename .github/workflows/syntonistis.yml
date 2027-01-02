@@ -3,7 +3,7 @@
 #   - μπήκε ετικέτα λωρίδας / ερώτησης σε εισιτήριο → «repo=<repo> issue=<n>» (ΕΡΩΤ-01, ΡΟΗ-03)
 # Καλεί το /fire του scheduled task του συντονιστή (https://platform.claude.com/docs/en/api/claude-code/routines-fire).
 # ΑΣΦΑΛΕΙΑ: κανένα checkout, κανένα action, καμία άδεια GITHUB_TOKEN· το κλειδί ΜΟΝΟ από secrets.SYNTONISTIS_TOKEN (το βάζει
-# ο Γιώργος)· από το γεγονός περνούν μόνο αριθμοί, μέσω env. Χωρίς κλειδί → παράλειψη χωρίς σφάλμα. Ίδιο αρχείο και στο
+# ο Γιώργος)· από το γεγονός περνούν μόνο αριθμοί, μέσω env. Χωρίς κλειδί → προειδοποίηση, χωρίς σφάλμα (ΓΕΓ-02). Ίδιο αρχείο και στο
 # pagonis-elegxoi. Ισχύει από το merge στο main (workflow_run / issues τρέχουν πάντα τον ορισμό του main).
 name: Ειδοποίηση συντονιστή
 
@@ -39,7 +39,10 @@ jobs:
           ISSUE: ${{ github.event.issue.number }}
         shell: bash   # ΥΠΟΔ-01: ίδιο shell σε Linux και Windows
         run: |
-          if [ -z "$TOKEN" ]; then echo "Δεν υπάρχει SYNTONISTIS_TOKEN: παράλειψη."; exit 0; fi
+          if [ -z "$TOKEN" ]; then
+            minyma="Δεν υπάρχει SYNTONISTIS_TOKEN: ο συντονιστής ΔΕΝ ξύπνησε."
+            echo "::warning::$minyma"; echo "$minyma" >> "$GITHUB_STEP_SUMMARY"; exit 0
+          fi
           if [ -n "$PR" ]; then keimeno="repo=${REPO} pr=${PR}"; else keimeno="repo=${REPO} issue=${ISSUE}"; fi
           case "$keimeno" in
             "repo=pagonis-elegxoi pr="[0-9]*|"repo=pagonis-bim pr="[0-9]*|"repo=pagonis-elegxoi issue="[0-9]*|"repo=pagonis-bim issue="[0-9]*) ;;

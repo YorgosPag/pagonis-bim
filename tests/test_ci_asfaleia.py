@@ -160,12 +160,16 @@ def test_eidopoiisi_syntonisti_mono_me_gegonos():
     assert re.search(r'^ {2}workflow_run:\n {4}workflows: \["Έλεγχοι PR"\]\n {4}types: \[completed\]$', k, re.M)
     assert re.search(r"^ {2}issues:\n {4}types: \[labeled\]$", k, re.M)
     assert "schedule:" not in k and "cron:" not in k
+    # ΓΕΓ-02: το PR που βγαίνει από Draft το καλύπτει το workflow_run (οι έλεγχοι PR τρέχουν στο ready_for_review)
+    assert not re.search(r"^ {2}pull_request:", k, re.M)
+    elegxoi = (WORKFLOWS / "elegxoi-pr.yml").read_text(encoding="utf-8")
+    assert re.search(r"^ {4}types: \[[^\]]*ready_for_review[^\]]*\]$", elegxoi, re.M)
     assert re.search(r"^permissions: \{\}$", k, re.M)
     assert "uses:" not in k and "pull_request_target" not in k
     assert "github.event.workflow_run.conclusion == 'success'" in k
     assert "!contains(github.event.issue.labels.*.name, 'egkekrimeni-doulia')" in k
     assert "TOKEN: ${{ secrets.SYNTONISTIS_TOKEN }}" in k and "sk-ant-" not in k
     (entoli,) = _entoles_shell(k)
-    assert 'if [ -z "$TOKEN" ]; then' in entoli and "exit 0; fi" in entoli
+    assert 'if [ -z "$TOKEN" ]; then' in entoli and re.search(r"::warning::.*GITHUB_STEP_SUMMARY.*exit 0\s+fi", entoli)
     assert '"repo=pagonis-bim pr="[0-9]*' in entoli
     assert "routines/trig_01CiaSkAkDPrJ8c9uF7p3Grg/fire" in entoli

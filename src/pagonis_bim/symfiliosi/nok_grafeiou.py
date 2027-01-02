@@ -58,6 +58,9 @@ PROEPILOGES: dict[str, Any] = {
     "STROSEIS_DAPEDOU_M": 0.10,  # τελικό δάπεδο πάνω από τη στάθμη ορόφου· χωρίς πηγή
     "ANOXI_YPSOUS_M": 0.02,  # χωρίς πηγή
     "EPAFI_DAPEDOU_M": 0.05,  # ποδιά ως τόσο μακριά από εσωτερικό δάπεδο το ακουμπά (επίχρισμα, αρμός)· χωρίς πηγή
+    "AKRI_XORISMATOS_M": petasma.AKRI,  # ως τόσο κοντά το χαμηλό χώρισμα αγγίζει τον ημιυπαίθριο· χωρίς πηγή
+    "ELAX_EPAFI_M": petasma.ELAX_EPAFI,  # ελάχιστο κοινό μήκος χαμηλού χωρίσματος για να ενωθούν δύο· χωρίς πηγή
+    "ZONI_KAFASOTOU_M": petasma.ZONI,  # ζώνη δίπλα στην ανοιχτή γραμμή όπου μετριέται το καφασωτό· χωρίς πηγή
     "AHX_STHQ_REACH": 0.30,
     "MODEL_LOW_H": 50,
     "MODEL_BEAM_STUB": 0.20,
@@ -1121,7 +1124,9 @@ def analyse(katopseis: dict[int, tuple[Any, Any]], src: dict[str, str], MP: Any,
         if apo_montelo:
             mp = MP[f]
             dikoi = [q for q in D.get("SEMI", []) if bld(q) == S["MODEL_BLD"]]
-            nea = petasma.enosi_imiypaithrion(dikoi, mp["PSILA"], S["PAXOS_XORISMATOS_M"])
+            nea = petasma.enosi_imiypaithrion(
+                dikoi, mp["PSILA"], S["PAXOS_XORISMATOS_M"], S["AKRI_XORISMATOS_M"], S["ELAX_EPAFI_M"]
+            )
             D["SEMI"] = [q for q in D.get("SEMI", []) if bld(q) != S["MODEL_BLD"]] + [q for q, _ in nea]
             eniaioi = [q for q, enomenos in nea if enomenos]
             if eniaioi:  # το χαμηλό τοιχάκι ανάμεσα είναι πια μέσα στον ημιυπαίθριο, όχι στα κλειστά
@@ -1134,7 +1139,8 @@ def analyse(katopseis: dict[int, tuple[Any, Any]], src: dict[str, str], MP: Any,
                 gu = gu.difference(q)
             h = ahx(q, gu, line, S["AHX_STHQAIA"].get(f), D.get("COL"))
             dikos = apo_montelo and bld(q) == S["MODEL_BLD"]
-            h["kafasoto"] = petasma.mikos_petasmatos(h["open"], MP[f]["PETASMA"]) if dikos else 0.0
+            zoni = S["ZONI_KAFASOTOU_M"]
+            h["kafasoto"] = petasma.mikos_petasmatos(h["open"], MP[f]["PETASMA"], zoni) if dikos else 0.0
             h["eniaios"] = eniaios
             res.append(h)
         D["AHX"] = res

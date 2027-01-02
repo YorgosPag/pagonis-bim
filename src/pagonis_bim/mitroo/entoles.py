@@ -3,7 +3,7 @@
 mitroo metafora  --claude <_CLAUDE> [--mitroo mitroo]                 μία φορά: σημερινά αρχεία → μητρώο
 mitroo paragogi  --claude <_CLAUDE> --exodos <φάκελος> [--mitroo …]   τα παραγόμενα σε ΑΛΛΟ φάκελο + μέτρηση διαφορών
 mitroo elegxos   [--mitroo mitroo]                                      σχήμα + διασταύρωση
-mitroo syngxronismos --claude <_CLAUDE> [--efarmogi] [--apo-klado]     μητρώο → _CLAUDE (Φάση Β, Ε4)
+mitroo syngxronismos --claude <_CLAUDE> [--efarmogi] [--apo-klado] [--topika <ergo.json>]   μητρώο → _CLAUDE (Ε4)
 kanonas neos     --prosxedio <πρόχειρο.json> [--claude … --exodos …] [--xoris-git]
 """
 
@@ -17,7 +17,7 @@ import time
 from datetime import datetime
 from pathlib import Path
 
-from . import apothiki, git_roi, kataxorisi, paragogi
+from . import apothiki, git_roi, kataxorisi, paragogi, topika
 from . import syngxronismos as sy
 from .metafora import Pigi, metafere
 from .syngxronismos import EGX, MIT, NK, SYN
@@ -91,11 +91,14 @@ def _elegxos(a: argparse.Namespace) -> int:
 def _syngxronismos(a: argparse.Namespace) -> int:
     claude = Path(a.claude)
     try:
-        ap = sy.proetoimasia(claude, Path(a.mitroo), apo_klado=a.apo_klado)
-    except (sy.SfalmaSyngxronismou, paragogi.SfalmaParagogis) as e:
+        times = topika.diavase_times(Path(a.topika) if a.topika else topika.topiko_arxeio())
+        ap = sy.proetoimasia(claude, Path(a.mitroo), apo_klado=a.apo_klado, times=times)
+    except (sy.SfalmaSyngxronismou, paragogi.SfalmaParagogis, topika.SfalmaTopikon) as e:
         print(f"✗ {e}", file=sys.stderr)
         return 3
     print(f"πηγή: μητρώο @ {ap.ekdosi} · προέλευση σημερινών παραγόμενων: {ap.proeleysi}")
+    if ap.leipoun:
+        print(f"⚠ χωρίς τοπική τιμή, μένει το σύμβολο: {', '.join(ap.leipoun)}", file=sys.stderr)
     for eg in ap.eggrafes:
         f, b = diafores(eg.prin, eg.meta)
         print(f"  {eg.diadromi.name}: −{f} / +{b} γραμμές · md5 {sy.md5(eg.prin)} → {sy.md5(eg.meta)}")
@@ -176,6 +179,10 @@ def prosthese_entoles(sub: argparse._SubParsersAction[argparse.ArgumentParser], 
             p.add_argument("--exodos", required=True)
         if onoma == "syngxronismos":
             p.add_argument("--efarmogi", action="store_true", help="γράφει (χωρίς αυτό: μόνο τι θα άλλαζε)")
+            p.add_argument(
+                "--topika",
+                help=f"τοπικό αρχείο με τις τιμές «{topika.KLEIDI}» (προεπιλογή: %%LOCALAPPDATA%%\\Pagonis\\ergo.json)",
+            )
             p.add_argument("--apo-klado", action="store_true", help="επιτρέπει κλάδο εκτός main (μετάβαση / δοκιμή)")
         p.set_defaults(synartisi=synartisi)
     kp = sub.add_parser("kanonas", help="νέος κανόνας με μία εντολή (ΣΥΜΠ-03)")

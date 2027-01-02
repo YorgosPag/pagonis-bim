@@ -270,6 +270,7 @@ def test_parametroi_xoris_pigi() -> None:
     assert "ΤΟΤΕΕ 2412/86" in p["megisti_klisi_pct"]["pigi"] and "TOTEE-2412-86" in p["megisti_klisi_pct"]["pigi"]
     assert "χωρίς πηγή" in p["mideniki_klisi_pct"]["pigi"]
     assert all(v["pigi"] for v in p.values())
+    assert not [k for k in p if "temaxiou" in k or "diastolis" in k]  # ζουν μόνο στα προφίλ (ΜΟΥΦ-07)
 
 
 def test_cli(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:

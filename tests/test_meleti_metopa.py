@@ -95,6 +95,14 @@ def test_metopo_se_allo_epiplo() -> None:
     assert d["summary"]["PROSOXH"] == len(ap.evrimata)
 
 
+def test_xwnemenos_niptiras_xwris_diko_tou_syrtari() -> None:
+    nip = _kouti("ΝΙΠΤΗΡΑΣ_50", "Λ", 110, 0, 160, 40, h=(0, 85))
+    rooms = [_r("Λ", "ΛΟΥΤΡΟ/WC", 0, 0, 400, 300)]
+    assert _met(metopa.efarmose(_d(rooms, [nip])), "ΝΙΠΤΗΡΑΣ_50")
+    epiplo = _kouti("ΕΠΙΠΛΟ_ΝΙΠΤΗΡΑ", "Λ", 100, 0, 180, 45, h=(0, 82))
+    assert _met(metopa.efarmose(_d(rooms, [nip, epiplo])), "ΝΙΠΤΗΡΑΣ_50") == []
+
+
 def test_lokso_toixo_kai_klimaka() -> None:
     """Λοξός τοίχος (45°) και σελίδα σε άλλη κλίμακα: φύλλο με h / c / o, χωρίς άξονα."""
     k = 2.0

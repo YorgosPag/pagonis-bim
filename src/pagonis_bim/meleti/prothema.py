@@ -27,18 +27,56 @@ class Kouti(NamedTuple):
     typos_ifc: str
 
 
-def enthetos(eidos: Kouti, epiplo: Kouti, typoi: Iterable[str], anoxi: float) -> bool:
-    """Νιπτήρας ή νεροχύτης χωνεμένος σε έπιπλο: μέσα στην κάτοψή του (εμβαδόν έξω ως ``anoxi``), ως την πάνω πλευρά.
+def typos_eidous(n: object, typos_ifc: str, genika: Mapping[str, Any]) -> str:
+    """Το ``PredefinedType``· αν λείπει, το είδος υγιεινής που λέει η ΠΡΩΤΗ λέξη του ονόματος.
 
-    Κοινό για τις ζώνες χρήσης και τον έλεγχο 2. ``typoi``: ``genika.enthetoi_typoi_ifc`` των κανόνων.
+    ``ΝΙΠΤΗΡΑΣ_50`` → ``WASHHANDBASIN``. ``ΚΟΥΖ_ΝΕΡΟΧΥΤΗΣ_60`` και ``ΕΠΙΠΛΟ_ΝΙΠΤΗΡΑ`` είναι έπιπλα και μένουν ως έχουν.
+    Το ίδιο το ``ΝΕΡΟΧΥΤΟΥ ΝΤΟΥΛΑΠΙ``: έχει λέξη επίπλου (``genika.lexeis_epiplou``, ολόκληρες λέξεις, ώστε
+    ``ΝΙΠΤΗΡΑΣ ΠΑΓΚΟΥ`` να μένει νιπτήρας).
     """
-    return (
-        eidos.typos_ifc in typoi
-        and epiplo.typos_ifc not in EIDH_YGIEINHS
-        and eidos.g.difference(epiplo.g).area <= anoxi
-        and eidos.y0 >= epiplo.y0
-        and eidos.y1 >= epiplo.y1
-    )
+    if typos_ifc not in ("", "NOTDEFINED", "USERDEFINED"):
+        return typos_ifc
+    prwti, *alles = lexeis(n).split("_")
+    if not set(genika["lexeis_epiplou"]["timi"]).isdisjoint(alles):
+        return typos_ifc
+    grammi = pinakas.vres(prwti)
+    return grammi.typos if grammi is not None and grammi.typos in EIDH_YGIEINHS else typos_ifc
+
+
+def enthetos(eidos: Kouti, epiplo: Kouti, genika: Mapping[str, Any], ana_cm: float) -> bool:
+    """Νιπτήρας ή νεροχύτης χωνεμένος σε έπιπλο: μέσα στην κάτοψή του, με τον φορέα να φτάνει ως τη βάση του.
+
+    Κοινό για τις ζώνες χρήσης, τον έλεγχο 2 και τα μέτωπα. ``genika``: το ``genika`` των κανόνων
+    (``enthetoi_typoi_ifc``, ``enthetos_perithoria_cm``, ``anoxi_epikalypsis_cm2``). Το ``ypsos`` δέχεται είδος κάτω από
+    την πλάκα του πάγκου (υποκαθήμενο), το ``proexoxi`` είδος που βγαίνει λίγο έξω από το έπιπλο. Χαλί ή βάθρο κάτω
+    από κρεμαστό νιπτήρα δεν φτάνει ως τη βάση του, άρα δεν τον φέρει.
+    """
+    perithoria = genika["enthetos_perithoria_cm"]["timi"]
+    ypsos = float(perithoria["ypsos"])
+    if eidos.typos_ifc not in genika["enthetoi_typoi_ifc"]["timi"] or epiplo.typos_ifc in EIDH_YGIEINHS:
+        return False
+    if eidos.y0 < epiplo.y0 or eidos.y0 > epiplo.y1 + ypsos or eidos.y1 < epiplo.y1 - ypsos:
+        return False
+    foreas = epiplo.g.buffer(float(perithoria["proexoxi"]) * ana_cm, join_style="mitre")
+    return bool(eidos.g.difference(foreas).area <= float(genika["anoxi_epikalypsis_cm2"]["timi"]) * ana_cm * ana_cm)
+
+
+def kouti(e: Mapping[str, Any], g: BaseGeometry, genika: Mapping[str, Any]) -> Kouti:
+    """Το ``Kouti`` ενός επίπλου της σελίδας με κάτοψη ``g``."""
+    y0, y1 = float(e.get("y0", 0)), float(e.get("y1", 1e9))
+    return Kouti(g, y0, y1, typos_eidous(e["n"], str(e.get("typos_ifc") or ""), genika))
+
+
+def exei_pagko(
+    epipla: Iterable[tuple[Mapping[str, Any], BaseGeometry | None]], kan: Mapping[str, Any], ana_cm: float
+) -> bool:
+    """Έχει ο χώρος πάγκο κουζίνας από το μοντέλο; Κομμάτι ``ΚΟΥΖ`` ή έπιπλο, με όποιο όνομα, που φέρει νεροχύτη."""
+    ola = list(epipla)
+    if any(oikogeneia_epiplou(e, kan) == "ΚΟΥΖ" for e, _ in ola):
+        return True
+    koutia = [kouti(e, g, kan["genika"]) for e, g in ola if g is not None]
+    neroxytes = [k for k in koutia if k.typos_ifc == "SINK"]
+    return any(enthetos(a, b, kan["genika"], ana_cm) for a in neroxytes for b in koutia if a is not b)
 
 
 def typos_onomatos(n: str, onomata: Iterable[str]) -> str | None:

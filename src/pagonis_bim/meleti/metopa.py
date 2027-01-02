@@ -30,6 +30,7 @@ from shapely.ops import nearest_points
 
 from . import kanones as kn
 from .elegxoi import PROSOXI, Evrima
+from .prothema import Kouti, enthetos, typos_eidous
 from .symvola import Simeio, akmi_ston_toixo
 from .xwroi import Xwroi
 
@@ -55,6 +56,7 @@ class Epiplo:
     y0: float
     y1: float
     vlepei: str = ""
+    typos_ifc: str = ""
 
 
 @dataclass
@@ -123,6 +125,7 @@ class Metopa:
                 float(e.get("y0", 0) or 0),
                 float(e.get("y1", 0) or 0),
                 str(e.get("vlepei") or ""),
+                typos_eidous(e["n"], str(e.get("typos_ifc") or "")),
             )
             for e in d.get("epipla", [])
             if len(e.get("p") or []) >= 3 and (g := Polygon([tuple(p) for p in e["p"]]).buffer(0)) is not None
@@ -231,6 +234,16 @@ class Metopa:
         if t == "flap" or e.n.startswith(("ΨΥΓΕΙΟ", "ΠΛΥΝΤΗΡΙΟ")):
             return "fylla_sysk"
         return "fylla_ntoul"
+
+    def _xwnemeno(self, e: Epiplo) -> bool:
+        """Νιπτήρας ή νεροχύτης χωνεμένος σε άλλο έπιπλο του χώρου του (κοινός κανόνας με τον έλεγχο 2)."""
+        q = self.rooms.get(e.xwros, e.g)
+
+        def kouti(o: Epiplo) -> Kouti:
+            return Kouti(o.g.intersection(q), o.y0, o.y1, o.typos_ifc)
+
+        alla = (o for o in self.epipla if o is not e and o.xwros == e.xwros)
+        return any(enthetos(kouti(e), kouti(o), self.kan["genika"], self.k) for o in alla)
 
     def metopa_epiplou(self, e: Epiplo) -> None:
         kanones = self._kanonas(e.n)
@@ -432,7 +445,8 @@ class Metopa:
     # ---------------------------------------------------------------- όλα
     def ola(self) -> Apotelesma:
         for e in self.epipla:
-            self.metopa_epiplou(e)
+            if not self._xwnemeno(e):  # το φύλλο ή το συρτάρι είναι του επίπλου που φέρει τον νιπτήρα
+                self.metopa_epiplou(e)
         for xwros in self.rooms:
             self.krevatia(xwros)
             self.kouzina(xwros)

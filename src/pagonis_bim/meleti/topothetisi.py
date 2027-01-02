@@ -26,7 +26,7 @@ from . import anoikta as an
 from . import kanones as kn
 from . import kouzina as kz
 from .dromos import Dromos, Syndeseis, dromos_xwrou
-from .prothema import gnosti_oikogeneia, oikogeneia, oikogeneia_epiplou, oikogeneia_syskeyis
+from .prothema import exei_pagko, gnosti_oikogeneia, oikogeneia, oikogeneia_epiplou, oikogeneia_syskeyis
 from .xwroi import Xwroi, polygono
 
 Simeio = tuple[float, float]
@@ -329,6 +329,10 @@ class Topothetis:
         )
         return any(oikogeneia_epiplou(e, self.kan) == o for e in ola)
 
+    def _exei_pagko(self, epipla: Iterable[Mapping[str, Any]]) -> bool:
+        """Πάγκος του μοντέλου: κομμάτι ``ΚΟΥΖ`` ή ντουλάπι με χωνεμένο νεροχύτη, όπως κι αν λέγεται."""
+        return exei_pagko(((e, polygono(e.get("p"))) for e in epipla), self.kan, self.k)
+
     def _syskeyi(self, n: object, typos_ifc: object = "") -> str:
         return oikogeneia_syskeyis(n, self.kan, str(typos_ifc or ""))
 
@@ -356,7 +360,7 @@ class Topothetis:
         """Θα βάλουν οι κανόνες τη συσκευή ``n`` στον χώρο ``idd``;"""
         katigoria = self.katigories.get(idd, "")
         kt = self.kan["typoi"].get(katigoria, {})
-        if katigoria == "ΚΟΥΖΙΝΑ" and any(oikogeneia_epiplou(e, self.kan) == "ΚΟΥΖ" for e in self.apo_ifc.get(idd, [])):
+        if katigoria == "ΚΟΥΖΙΝΑ" and self._exei_pagko(self.apo_ifc.get(idd, [])):
             return False  # έτοιμη κουζίνα του μοντέλου: δεν συμπληρώνεται
         return any(self._syskeyi(e["n"]) == self._syskeyi(n) for k in ("epipla", "stasi") for e in kt.get(k, []))
 
@@ -556,7 +560,7 @@ class Topothetis:
         # κουζίνα από το IFC: ο πάγκος είναι του μοντέλου, δεν μπαίνει δεύτερος
         omada = [e for e in stasi if e.get("omada") == "pagkos" and not self._exei(x, e["n"])]
         pagkos = [e for e in omada if not e.get("me_paroxi")]
-        if self._exei(x, "ΚΟΥΖ"):
+        if self._exei_pagko(x.apo_ifc):
             leipei = [str(e["n"]) for e in pagkos if self._oik(e["n"]) != "ΚΟΥΖ"]
             if leipei:
                 self._prosoxh(x, f"η κουζίνα του μοντέλου δεν έχει {', '.join(leipei)}")

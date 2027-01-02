@@ -369,6 +369,52 @@ def test_allagmena_apo_etoima_trigona(tmp_path: Path, monkeypatch: pytest.Monkey
     assert palia == allaxan and me_trigonisti >= set(onomata) - {"IDIOS"}
 
 
+def _xalasmeno(p: Path, eidos: str, neo: bool) -> Path:
+    """Ένας τοίχος με χαλασμένα τρίγωνα. Στη νέα έκδοση άλλο κλειδί."""
+    m = Mont([("01", 0.0)])
+    e = m.stoixeio("IfcWall", "TOIXOS", "01", [(0, 0, 0, 4, 0.2, 3)])
+    (rep,) = e.Representation.Representations
+    (fs,) = rep.Items
+    simeia = list(fs.Coordinates.CoordList)
+    seira = [list(f) for f in fs.CoordIndex]
+    if neo and eidos != "midenika":
+        seira = [[len(simeia) + 1 - x for x in f] for f in seira]
+        simeia = simeia[::-1]
+    if eidos == "deiktis" and neo:
+        seira[0][0] = len(simeia) + 5
+    if eidos == "midenika":
+        simeia = [(x[0], 0.0, 0.0) for x in simeia]  # όλα πάνω σε μία ευθεία
+    fs.Coordinates.CoordList, fs.CoordIndex = simeia, seira
+    if eidos == "midenika" and neo:
+        fs.Closed = True
+    if eidos == "metasximatismos":
+        f = m.f
+        shmeio = f.create_entity("IfcCartesianPoint", (0.0, 0.0, 0.0))
+        pigi = f.create_entity("IfcRepresentationMap", f.create_entity("IfcAxis2Placement3D", shmeio), None)
+        pigi.MappedRepresentation = f.create_entity(
+            "IfcShapeRepresentation", rep.ContextOfItems, "Body", "Tessellation", [fs]
+        )
+        telestis = f.create_entity("IfcCartesianTransformationOperator2D", LocalOrigin=shmeio)
+        rep.Items = [f.create_entity("IfcMappedItem", pigi, telestis)]
+    return m.grapse(p)
+
+
+@pytest.mark.parametrize("eidos", ["deiktis", "metasximatismos", "midenika"])
+def test_allagmena_me_xalasmena_trigona(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, eidos: str) -> None:
+    """#792: η εντολή τελειώνει και βγάζει την ίδια αναφορά με τον δρόμο του τριγωνιστή."""
+    neo, vasi = _xalasmeno(tmp_path / "n.ifc", eidos, True), _xalasmeno(tmp_path / "v.ifc", eidos, False)
+
+    def trexe() -> Any:
+        d = pyli(neo, "procheiri", vasi=vasi, nimata=1).dedomena
+        return d["synolo"], [(e["eidos"], e["a"]["onoma"]) for e in d["evrimata"]]
+
+    synolo, evrimata = trexe()
+    monkeypatch.setattr(pyli_mod, "etoima_trigona", lambda *a, **k: {})
+    assert (synolo, evrimata) == trexe()
+    if eidos == "midenika":
+        assert ("xoris_plegma", "TOIXOS") in evrimata
+
+
 def test_procheiri_dilosi_pou_xathike(tmp_path: Path) -> None:
     r = pyli(_montelo(tmp_path / "n.ifc"), "procheiri", vasi=_montelo(tmp_path / "v.ifc", dilosi=""), nimata=1)
     assert _onomata(r.dedomena) == {SOL: "epikalypsi"}

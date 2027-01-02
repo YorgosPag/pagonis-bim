@@ -2,13 +2,15 @@
 
 from __future__ import annotations
 
+import json
+import shutil
 import subprocess
 from pathlib import Path
 
 import pytest
 
 from pagonis_bim.cli import main
-from pagonis_bim.mitroo import apothiki, kataxorisi
+from pagonis_bim.mitroo import apothiki, kataxorisi, topika
 from pagonis_bim.mitroo import paragogi as pg
 from pagonis_bim.mitroo import syngxronismos as sy
 from pagonis_bim.mitroo.metafora import metafere
@@ -139,3 +141,96 @@ def test_ekdosi_ektos_head_stop(tmp_path: Path) -> None:
     _git(repo, "switch", "-q", "main")
     with pytest.raises(sy.SfalmaSyngxronismou, match="ΔΕΝ περιέχεται στο HEAD"):
         sy.proetoimasia(claude, mitroo, repo=repo)
+
+
+# ---------------------------------------------------------------- τοπικές τιμές (ΚΑΘΟΛ-02)· όλες φανταστικές
+TIMES = {"<ΕΡΓΟ>": 'Ο "Βράχος" \\1', "<ERGO>": 'O "VRACHOS" \\1', "<ΠΡΟΣΩΠΟ_1>": "Μ. Δοκιμή", "TX": "-12.5"}
+
+
+def _me_symvola(tmp_path: Path) -> tuple[Path, Path, Path]:
+    """Όπως το ``_stisimo``, με σύμβολα σε σώμα, πεδίο, NK_PLAN και ΣΥΝΕΧΕΙΑ σε νεότερο commit."""
+    repo, mitroo, claude = _stisimo(tmp_path)
+    m = apothiki.diavase(mitroo)
+    m.kanones["Κ-001"].soma = "X = 100x + TX, MODEL_TX, TZ, <ΕΡΓΟ>\n\n"
+    m.kanones["Κ-002"].dedomena["keimeno"] = "Bcc <ΠΡΟΣΩΠΟ_1> για το <ΕΡΓΟ>"
+    m.nk_plan.append({"grammi": ["02", "<ERGO>", "ETOIMO", "x"], "esoxi": 1})
+    m.synexeia.append({"grammi": "- Bcc <ΠΡΟΣΩΠΟ_1>"})
+    apothiki.grapse(m, mitroo)
+    _git(repo, "add", "mitroo")
+    _git(repo, "commit", "-q", "-m", "kanonas(Κ-001): σύμβολα του <ΕΡΓΟ>")
+    return repo, mitroo, claude
+
+
+def _topiko(tmp_path: Path, times: object) -> Path:
+    p = tmp_path / "ergo.json"
+    p.write_text(json.dumps({"antigrafo_pigi": "x", topika.KLEIDI: times}), encoding="utf-8-sig")
+    return p
+
+
+def test_topikes_times_sto_claude_kai_deyteri_fora_tipota(tmp_path: Path) -> None:
+    repo, mitroo, claude = _me_symvola(tmp_path)
+    times = topika.diavase_times(_topiko(tmp_path, TIMES))
+    ap = sy.proetoimasia(claude, mitroo, repo=repo, times=times)
+    assert ap.leipoun == ["TZ"]
+    sy.efarmogi(ap, claude, "t1")
+    assert f"X = 100x + -12.5, MODEL_TX, TZ, {TIMES['<ΕΡΓΟ>']}" in _diavase(claude / sy.EGX)
+    assert "- Bcc Μ. Δοκιμή\n" in _diavase(claude / sy.SYN)
+    (k2,) = [k for k in json.loads(_diavase(claude / sy.MIT))["kanones"] if k["kwdikos"] == "Κ-002"]
+    assert k2["keimeno"] == f"Bcc Μ. Δοκιμή για το {TIMES['<ΕΡΓΟ>']}"
+    assert repr(TIMES["<ERGO>"]) in _diavase(claude / sy.NK)  # εισαγωγικά και κάθετος με διαφυγή Python
+    assert f"σύμβολα του {TIMES['<ΕΡΓΟ>']}" in _diavase(claude / sy.ISTORIKO)
+    assert sy.proetoimasia(claude, mitroo, repo=repo, times=times).eggrafes == []
+    assert "<ΕΡΓΟ>" in _diavase(mitroo / "K-001.md")  # η πηγή μένει με σύμβολα
+
+
+def test_timi_pou_prostithetai_argotera_den_einai_xeirokiniti_allagi(tmp_path: Path) -> None:
+    repo, mitroo, claude = _me_symvola(tmp_path)
+    for i, times in enumerate(({}, {"<ΕΡΓΟ>": "Βράχος"}, {"<ΕΡΓΟ>": "Βράχος", "TX": "3", "TZ": "4"})):
+        sy.efarmogi(sy.proetoimasia(claude, mitroo, repo=repo, times=times), claude, f"t{i}")
+        assert sy.proetoimasia(claude, mitroo, repo=repo, times=times).eggrafes == []
+    assert "100x + 3, MODEL_TX, 4, Βράχος" in _diavase(claude / sy.EGX)
+    (claude / sy.EGX).write_bytes(_diavase(claude / sy.EGX).replace("Βράχος", "Λόφος").encode())
+    with pytest.raises(sy.SfalmaSyngxronismou, match=r"ΣΤΟΠ.*ΕΓΧΕΙΡΙΔΙΟ"):
+        sy.proetoimasia(claude, mitroo, repo=repo, times=times)
+
+
+def test_xoris_topiko_arxeio_menoun_ta_symvola_me_proeidopoihsh(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _, mitroo, claude = _me_symvola(tmp_path)
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "adeio"))
+    args = ["mitroo", "syngxronismos", "--claude", str(claude), "--mitroo", str(mitroo), "--efarmogi"]
+    assert main(args) == 0
+    err = capsys.readouterr().err
+    assert all(s in err for s in ("<ΕΡΓΟ>", "<ΠΡΟΣΩΠΟ_1>", "TX", "TZ"))
+    assert "<ΕΡΓΟ>" in _diavase(claude / sy.EGX)
+    # με το αρχείο: οι τιμές γράφονται αλλά δεν τυπώνονται
+    arxeio = tmp_path / "adeio" / "Pagonis"
+    arxeio.mkdir(parents=True)
+    _topiko(arxeio, TIMES)
+    assert main(args) == 3  # αντίγραφο του ίδιου λεπτού: τίποτα δεν σβήνεται
+    shutil.rmtree(claude / "scripts" / "_backup")
+    capsys.readouterr()
+    assert main(args) == 0
+    exodos = capsys.readouterr()
+    assert "Δοκιμή" in _diavase(claude / sy.SYN) and "Μ. Δοκιμή" not in exodos.out + exodos.err
+
+
+@pytest.mark.parametrize(
+    "times", [["<ΕΡΓΟ>"], {"<ERGOO>": "x"}, {"<ΕΡΓΟ>": None}, {"<ERGO>": "Βράχος"}, {"<ΕΡΓΟ>": "a <ERGO>"}]
+)
+def test_lathos_topikes_times_den_grafoun_tipota(tmp_path: Path, times: object) -> None:
+    with pytest.raises(topika.SfalmaTopikon):
+        topika.diavase_times(_topiko(tmp_path, times))
+
+
+def test_hmerologio_den_ksanagrafei_kanona_me_symvolo_ston_titlo(tmp_path: Path) -> None:
+    repo, mitroo, claude = _stisimo(tmp_path)
+    m = apothiki.diavase(mitroo)
+    kataxorisi.prosthese(m, kataxorisi.neos_kanonas(m, PROSXEDIO | {"titlos": "Τρίτος <ΕΡΓΟ>"}))
+    apothiki.grapse(m, mitroo)
+    _git(repo, "add", "mitroo")
+    _git(repo, "commit", "-q", "-m", "kanonas(Κ-003): Τρίτος")
+    sy.efarmogi(sy.proetoimasia(claude, mitroo, repo=repo), claude, "t1")
+    ap = sy.proetoimasia(claude, mitroo, repo=repo, times={"<ΕΡΓΟ>": "Βράχος"})
+    assert ap.eggrafes and all(e.diadromi.parent.name != "_ΗΜΕΡΟΛΟΓΙΟ" for e in ap.eggrafes)

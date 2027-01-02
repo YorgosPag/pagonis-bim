@@ -14,7 +14,8 @@ import numpy as np
 import pytest
 
 from pagonis_bim.epikalypseis.pyli import ARXEIO_PYLIS_MD, diavase_kanones, grapse_pyli, pyli
-from test_symfiliosi import Kouti, Mont
+from pagonis_bim.epikalypseis.synexeia import Somata, Xoros, vlepei_mesa
+from test_symfiliosi import Kouti, Mont, _plegma
 
 RYTHMISI: dict[str, Any] = {
     "feron": {"klasi": ["IfcColumn", "IfcSlab", "IfcWall", "IfcBeam"], "yliko": "^BETON"},
@@ -614,3 +615,22 @@ def test_rythmisi_den_xanetai_siopila(tmp_path: Path) -> None:
 def test_lathos_rythmisi(tmp_path: Path, alla: dict[str, Any]) -> None:
     with pytest.raises(ValueError, match="synexeia_opsis"):
         diavase_kanones(_kan(tmp_path / "k.json", **alla))
+
+
+def test_vlepei_mesa_idio_me_apli_sarosi() -> None:
+    """Ο πίνακας των κουτιών διαλέγει γρήγορα τους γείτονες: ίδια m² με το να κοιτάζονται όλα τα σώματα ένα ένα."""
+    zari = np.random.default_rng(3)
+
+    def kouti(apo: Any, diastasi: Any, ekso: bool = False) -> Xoros:
+        v, t = _plegma([(*apo.tolist(), *(apo + diastasi).tolist())])
+        return Xoros(ekso, np.asarray(v, dtype=np.float64), np.asarray(t, dtype=np.int64))
+
+    class Ola(Somata):
+        def konta(self, q: Any) -> list[Xoros]:
+            return list(self.x)
+
+    somata = [kouti(zari.uniform(0, 4, 3), zari.uniform(0.1, 0.8, 3)) for _ in range(80)]
+    xoroi = [kouti(zari.uniform(0, 3, 3), zari.uniform(1, 2, 3), ekso=bool(i % 2)) for i in range(8)]
+    r = [vlepei_mesa(s, Somata(somata), Somata(xoroi)) for s in somata[:30]]
+    assert r == [vlepei_mesa(s, Ola(somata), Ola(xoroi)) for s in somata[:30]]
+    assert any(m for m, _ in r) and any(e for _, e in r)

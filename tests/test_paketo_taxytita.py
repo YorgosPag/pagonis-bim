@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 from typing import Any
 
@@ -15,7 +16,7 @@ import pytest
 import shapely
 
 from pagonis_bim import paketo_allagon as pa
-from pagonis_bim.paketo_allagon import apothiki, kopi, paketo, simeia, trigonismos
+from pagonis_bim.paketo_allagon import apothiki, apotypoma, kopi, paketo, simeia, trigonismos
 from pagonis_bim.paketo_allagon.theseis import Theseis
 from pagonis_bim.plegma import rythmiseis
 from test_paketo_allagon import Montelo, _meshopt, _vgale, palio
@@ -255,13 +256,72 @@ def test_anoigma_tou_gonea_allazei_to_meros(tmp_path: Path) -> None:
         assert k["stoixeia"][meros.GlobalId]["eidi"] == ["geometria"]
 
 
-def test_sygkriseis_allou_kodika_svinontai(tmp_path: Path) -> None:
-    (tmp_path / "simeia" / "palia_ekdosi").mkdir(parents=True)
+def _ekdosi(monkeypatch: pytest.MonkeyPatch, onoma: str) -> None:
+    monkeypatch.setattr(apothiki, "ekdosi_kodika", lambda: onoma)
+
+
+def _palioneis(ap: Path) -> None:
+    """Όλοι οι φάκελοι εκδόσεων μία ώρα πίσω: η σειρά δεν κρέμεται από την ακρίβεια του ρολογιού."""
+    for p in (ap / "simeia").iterdir():
+        t = p.stat().st_mtime - 3600
+        os.utime(p, (t, t))
+
+
+def test_dyo_ekdoseis_enallaks_kratoun_tis_sygkriseis_tous(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    (tmp_path / "simeia").mkdir()
     (tmp_path / "simeia" / "palio_ktirio.json").write_text("{}", encoding="utf-8")
-    apothiki.fylaxe_simeio(tmp_path, "abcd", {"n": [1, 2]}, False, None)
-    assert [p.name for p in (tmp_path / "simeia").iterdir()] == [apothiki.ekdosi_kodika()[:16]]
-    assert apothiki.pare_simeio(tmp_path, "abcd") == ({"n": [1, 2]}, False, None)
+    for gyros in range(2):
+        for e in ("a", "b"):
+            _ekdosi(monkeypatch, e)
+            assert (apothiki.pare_simeio(tmp_path, "abcd") is not None) == (gyros > 0)
+            apothiki.fylaxe_simeio(tmp_path, "abcd", {"n": e}, False, None)
+            assert apothiki.pare_simeio(tmp_path, "abcd") == ({"n": e}, False, None)
+    assert sorted(p.name for p in (tmp_path / "simeia").iterdir()) == ["a", "b"]  # και το σκόρπιο αρχείο έφυγε
     assert apothiki.pare_simeio(tmp_path, "allo") is None
+
+
+@pytest.mark.parametrize("xrisi", ["diavasma", "grapsimo"])
+def test_triti_ekdosi_svinei_tin_paliotera_xrisimopoiimeni(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, xrisi: str
+) -> None:
+    for e in ("a", "b"):
+        _ekdosi(monkeypatch, e)
+        apothiki.fylaxe_simeio(tmp_path, "abcd", 1, False, None)
+        _palioneis(tmp_path)
+    _ekdosi(monkeypatch, "a")  # φτιάχτηκε πρώτη, χρησιμοποιήθηκε τελευταία
+    if xrisi == "diavasma":
+        apothiki.pare_simeio(tmp_path, "abcd")
+    else:
+        apothiki.fylaxe_simeio(tmp_path, "abcd", 1, False, None)
+    _ekdosi(monkeypatch, "c")
+    apothiki.fylaxe_simeio(tmp_path, "abcd", 1, False, None)
+    assert sorted(p.name for p in (tmp_path / "simeia").iterdir()) == ["a", "c"]
+
+
+def test_plegmata_pou_den_diavazontai_svinontai(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    trigona = np.zeros((1, 3, 3))
+    with monkeypatch.context() as palia:
+        palia.setattr(apotypoma, "MORFI", apotypoma.MORFI - 1)
+        apothiki.fylaxe_plegma(tmp_path, simeia.kleidi_plegmatos("morfi"), trigona)
+    apothiki.fylaxe_plegma(tmp_path, f"ekdosi_{apotypoma.MORFI}_0.0.1", trigona)
+    torino = simeia.kleidi_plegmatos("torino")
+    apothiki.fylaxe_plegma(tmp_path, torino, trigona)
+    apothiki.fylaxe_simeio(tmp_path, "abcd", 1, False, None)
+    assert [p.name for p in (tmp_path / "plegmata").iterdir()] == [f"{torino}.npy"]
+    assert apothiki.pare_plegma(tmp_path, torino) is not None
+
+
+def test_oti_den_svinetai_den_stamata_tin_eggrafi(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    (tmp_path / "simeia").mkdir()
+    (tmp_path / "simeia" / "kleidomeno.json").write_text("{}", encoding="utf-8")
+    apothiki.fylaxe_plegma(tmp_path, "palio", np.zeros((1, 3, 3)))
+
+    def den_ginetai(*_: Any, **__: Any) -> None:
+        raise PermissionError("ανοιχτό σε άλλη διεργασία")
+
+    monkeypatch.setattr(Path, "unlink", den_ginetai)
+    apothiki.fylaxe_simeio(tmp_path, "abcd", 1, False, None)
+    assert apothiki.pare_simeio(tmp_path, "abcd") == (1, False, None)
 
 
 @pytest.mark.parametrize("ti", ["glb", "json"])
@@ -298,7 +358,7 @@ def test_plegma_me_palia_morfi_apotypomatos_den_diavazetai(tmp_path: Path, monke
     gids = {e.GlobalId: "apotypoma"}
     sosto = simeia.plegmata_selidas(m.f, gids)[e.GlobalId]
     with monkeypatch.context() as palia:
-        palia.setattr(simeia, "MORFI", simeia.MORFI - 1)
+        palia.setattr(apotypoma, "MORFI", apotypoma.MORFI - 1)
         apothiki.fylaxe_plegma(tmp_path, simeia.kleidi_plegmatos("apotypoma"), sosto[:1])
     assert np.array_equal(simeia.plegmata_selidas(m.f, gids, tmp_path)[e.GlobalId], sosto)
 

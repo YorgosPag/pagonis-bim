@@ -27,7 +27,7 @@ import json
 import math
 import re
 import zipfile
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Set
 from dataclasses import dataclass, field
 from importlib import resources
 from pathlib import Path
@@ -1046,6 +1046,25 @@ def _zeygi(palia: list[tuple[str, Any]], nea: list[di.Eidos]) -> dict[int, int]:
     return zeygi
 
 
+def _monadikoi_kodikoi(eidi: list[dict[str, Any]], piasmenoi: Set[str]) -> None:
+    """Δικός του κωδικός σε κάθε είδος των Η/Μ, με τη σειρά που δόθηκαν (ADR-0016, #606).
+
+    Ο πρώτος κρατά το `Tag`, οι επόμενοι παίρνουν `.2`, `.3`, …· όσοι δεν έχουν `Tag` παίρνουν `ΗΜ01`, `ΗΜ02`, …
+    Οι `piasmenoi` (αρχιτεκτονικό) μένουν εκεί. Κωδικός που είναι `Tag` άλλου είδους δεν δίνεται ως κατάληξη.
+    """
+    tags = {str(x["kwd"]) for x in eidi if x["kwd"]} | piasmenoi
+    dothikan = set(piasmenoi)
+    for x in eidi:
+        if not (tag := str(x["kwd"])):
+            continue
+        if tag in dothikan:
+            x["kwd"] = next(k for i in itertools.count(2) if (k := f"{tag}.{i}") not in dothikan | tags)
+        dothikan.add(x["kwd"])
+    kodikoi = (k for i in itertools.count(1) if (k := f"ΗΜ{i:02d}") not in dothikan)
+    for x in eidi:
+        x["kwd"] = x["kwd"] or next(kodikoi)
+
+
 def _eidi_diktyon(
     m: Montelo,
     rooms: list[dict[str, Any]],
@@ -1145,11 +1164,9 @@ def _eidi_diktyon(
             theseis.append(pl.simeio(p.x, p.y))
             if len(theseis) == 2:
                 elleipsi.append(f"{p.n} ({r['id']}): δύο ή περισσότερες παροχές, μετρά η πιο κοντινή στη συσκευή")
-    eidi = [x for _, x in sorted(ap, key=lambda t: t[0])]
-    dothikan = {x["kwd"] for x in [*epipla, *eidi] if x["kwd"]}
-    kodikoi = (k for i in itertools.count(1) if (k := f"ΗΜ{i:02d}") not in dothikan)
-    for x in eidi:
-        x["kwd"] = x["kwd"] or next(kodikoi)
+    # σειρά που δεν εξαρτάται από τα δωμάτια ή τη σειρά ανάγνωσης: GlobalId, μετά θέση (κομμάτια του ίδιου στοιχείου)
+    eidi = [x for _, x in sorted(ap, key=lambda t: (t[0], sorted(map(tuple, t[1]["p"])), t[1]["y0"]))]
+    _monadikoi_kodikoi(eidi, {str(x["kwd"]) for x in epipla if x["kwd"]})
     return eidi, paroxes, elleipsi
 
 
@@ -1680,8 +1697,8 @@ def _tomes_toixon(m: Montelo, h: float, par: Mapping[str, Any]) -> list[tuple[St
     return tomes
 
 
-def _exodoi_portwn(m: Montelo, z: float, z_epomenou: float, anikei: Any, vathos: float) -> Any:
-    """Πού βγάζουν οι πόρτες του ακινήτου: από τη μέση καθεμιάς, ``vathos`` προς τις δύο πλευρές της."""
+def _exodoi_portwn(m: Montelo, z: float, z_epomenou: float, anikei: Any, vathos: float) -> list[tuple[str, LineString]]:
+    """Πού βγάζουν οι πόρτες του ακινήτου: (GlobalId, γραμμή ``vathos`` προς τις δύο πλευρές από τη μέση της)."""
     ap = []
     for e, mere in m.koufomata:
         if not e.is_a("IfcDoor"):
@@ -1694,8 +1711,28 @@ def _exodoi_portwn(m: Montelo, z: float, z_epomenou: float, anikei: Any, vathos:
         mikos = math.dist((x0, y0), (x1, y1)) or 1.0
         nx, ny = (y0 - y1) / mikos * vathos, (x1 - x0) / mikos * vathos
         cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
-        ap.append(LineString([(cx - nx, cy - ny), (cx + nx, cy + ny)]))
-    return unary_union(ap) if ap else None
+        ap.append((str(e.GlobalId), LineString([(cx - nx, cy - ny), (cx + nx, cy + ny)])))
+    return ap
+
+
+def _portes_oriou(xoroi: Iterable[Xoros]) -> set[str]:
+    """Τα GlobalId των πορτών που δηλώνουν οι χώροι ως όριό τους (IfcRelSpaceBoundary)."""
+    return {
+        str(o.RelatedBuildingElement.GlobalId)
+        for x in xoroi
+        for o in getattr(x.e, "BoundedBy", None) or ()
+        if o.RelatedBuildingElement is not None and o.RelatedBuildingElement.is_a("IfcDoor")
+    }
+
+
+def _portes_exosti(q: Any, xoroi: list[Xoros], exodoi: list[tuple[str, LineString]], dikes: set[str]) -> list[str]:
+    """Τα GlobalId των πορτών του ακινήτου που βγάζουν στον εξώστη ``q``.
+
+    Προηγούνται τα όρια των χώρων του εξώστη, όταν δηλώνουν πόρτα· αλλιώς όποια πόρτα φτάνει ως αυτόν (``exodoi``).
+    ``dikes``: οι πόρτες του ακινήτου· πόρτα του γείτονα στον ίδιο εξώστη δεν γράφεται.
+    """
+    oria = _portes_oriou(x for x in xoroi if x.kato.intersection(q).area > x.kato.area / 2)
+    return sorted(oria & dikes if oria else {gid for gid, g in exodoi if g.intersects(q)})
 
 
 def meleti_akinitou(
@@ -1833,6 +1870,7 @@ def meleti_akinitou(
     balc: list[float] | None = None
     balc_p: list[list[float]] = []
     exostes: list[Any] = []
+    portes_exoston: list[list[str]] = []  # παράλληλα με το exostes
     # τα πρέκια κλείνουν τον τοίχο πάνω από τα ανοίγματα, που στην τομή είναι κενά
     toixoi_ektos = [g for _, g in tomes] + [
         apotyposa(t.plegma) for t in m.dokoi if h < t.zmin < z_epomenou and _exei(str(t.e.Name or ""), on["prekia"])
@@ -1850,11 +1888,9 @@ def meleti_akinitou(
         par["apostasi_portas_exosti_m"],
     )
     # οι πόρτες που βγάζουν στο ύπαιθρο: η γραμμή τους βγαίνει από τον κλειστό χώρο (και από τον τοίχο της όψης)
-    portes_exo = [
-        g
-        for g in (exodoi.geoms if hasattr(exodoi, "geoms") else [exodoi] if exodoi is not None else [])
-        if g.difference(kleisto.buffer(par["anoxi_epafis_exosti_m"])).length > 0
-    ]
+    exo_apo = kleisto.buffer(par["anoxi_epafis_exosti_m"])
+    portes_exo = [(gid, g) for gid, g in exodoi if g.difference(exo_apo).length > 0]
+    dikes_portes = {gid for gid, _ in exodoi} | _portes_oriou(dom)
     # ADR-0023: πρώτα οι χώροι εξώστη του ίδιου του ακινήτου, αλλιώς οι πλάκες που ακουμπά ή όπου ανοίγει η πόρτα του
     xoroi_exosti = [
         x
@@ -1863,6 +1899,7 @@ def meleti_akinitou(
     ]
     apo_xorous = [q for x in xoroi_exosti for q in kommatia(x.kato)]
     ypopsifies = apo_xorous
+    logo_portas: list[Any] = []  # πλάκες κυρίως αλλού, όπου όμως βγάζει δική του πόρτα
     if not ypopsifies:
         ektos = plakes_ektos(
             [apotyposa(t.plegma) for t in m.plakes if z - 0.6 <= t.zmax <= z + 0.3],
@@ -1876,11 +1913,40 @@ def meleti_akinitou(
             par["perithorio_akinitou_m"],
             par["elaxisto_meridio_exosti"],
             par["elaxisti_prosopsi_exosti_m"],
-        ) or [q for q in ektos if any(q.intersects(g) for g in portes_exo)]
+        )
+        # όπου βγάζει δική του πόρτα είναι και δικός του εξώστης, όσο κι αν η πλάκα συνεχίζει στον γείτονα (#545)·
+        # κύριος γίνεται μόνο όταν δεν υπάρχει καμία πλάκα του ίδιου του ακινήτου
+        logo_portas = [
+            q for q in ektos if not any(q is p for p in ypopsifies) and any(q.intersects(g) for _, g in portes_exo)
+        ]
+        if not ypopsifies:
+            ypopsifies, logo_portas = logo_portas, []
     if ypopsifies:
         # balc: το κουτί της μεγαλύτερης πλάκας, για τη σελίδα που δέχεται μόνο ορθογώνιο· balc_p: όλος ο εξώστης
-        balc_g, xorista = enosi_plakon(ypopsifies, par["anoxi_epafis_exosti_m"], par["elaxisti_epafi_exosti_m"], exodoi)
-        exostes = [balc_g, *(sorted(xorista, key=lambda q: -q.area) if apo_xorous else [])]
+        grammes = unary_union([g for _, g in exodoi]) if exodoi else None
+        balc_g, xorista = enosi_plakon(
+            ypopsifies, par["anoxi_epafis_exosti_m"], par["elaxisti_epafi_exosti_m"], grammes
+        )
+        # ό,τι πέφτει πάνω στον κύριο εξώστη μετρά μία φορά, σε εκείνον
+        prosthetes = [
+            k
+            for q in logo_portas
+            for k in kommatia(q.difference(balc_g))
+            if k.area >= par["elaxisto_kommati_exosti_m2"]
+        ]
+        if prosthetes:
+            kommati, ypoloipa = enosi_plakon(
+                [*xorista, *prosthetes], par["anoxi_epafis_exosti_m"], par["elaxisti_epafi_exosti_m"]
+            )
+            xorista = [kommati, *ypoloipa]
+        alloi = [
+            (q, _portes_exosti(q, xoroi_exosti, portes_exo, dikes_portes))
+            for q in sorted(xorista, key=lambda q: -q.area)
+        ]
+        # χωριστό κομμάτι: ο χώρος λέει μόνος του ότι είναι του ακινήτου, η πλάκα μόνο με δική του πόρτα (#545)
+        menoun = [(q, portes) for q, portes in alloi if portes or apo_xorous]
+        exostes = [balc_g, *(q for q, _ in menoun)]
+        portes_exoston = [_portes_exosti(balc_g, xoroi_exosti, portes_exo, dikes_portes), *(p for _, p in menoun)]
         dikes = [g for g in ypopsifies if g.intersection(balc_g).area > g.area / 2]
         balc = pl.orthogonio(max(dikes, key=lambda g: g.area))
         balc_p = pl.polygono(balc_g)
@@ -1890,14 +1956,26 @@ def meleti_akinitou(
                 f"εξώστης: η μελέτη μετρά {_dekadiko(round(meleti_m2, 2))} τ.μ., "
                 f"οι χώροι του μοντέλου έχουν {_dekadiko(round(xoroi_m2, 2))}"
             )
-        if xorista and not apo_xorous:
-            emvada = ", ".join(_dekadiko(round(q.area, 2)) for q in xorista)
-            elleipsi.append(f"εξώστης: πλάκες που δεν ακουμπούν στον κύριο εξώστη δεν μετρούν ({emvada} τ.μ.)")
+        if xoris_porta := [q for q, portes in alloi if not portes]:
+            emvada = ", ".join(_dekadiko(round(q.area, 2)) for q in xoris_porta)
+            elleipsi.append(
+                f"εξώστης: χώροι χωριστοί από τον κύριο εξώστη μετρούν, χωρίς πόρτα του ακινήτου ({emvada} τ.μ.)"
+                if apo_xorous
+                else "εξώστης: πλάκες που δεν ακουμπούν στον κύριο εξώστη και δεν έχουν πόρτα του ακινήτου "
+                f"δεν μετρούν ({emvada} τ.μ.)"
+            )
+        zona_allon = alla.buffer(par["perithorio_akinitou_m"], join_style=2)
+        if koinoi := [q for q, _ in menoun if q.intersects(zona_allon) and any(q.intersects(k) for k in prosthetes)]:
+            emvada = ", ".join(_dekadiko(round(q.area, 2)) for q in koinoi)
+            elleipsi.append(f"εξώστης: κοινός με άλλο ακίνητο, μετρά εδώ ολόκληρος λόγω πόρτας ({emvada} τ.μ.)")
         if any(Polygon(i).area >= par["elaxisti_trypa_exosti_m2"] for i in balc_g.interiors):
             elleipsi.append("εξώστης: το περίγραμμα έχει τρύπα, στη σελίδα γράφεται μόνο το εξωτερικό όριο")
     else:
         elleipsi.append("εξώστης: κανένας χώρος εξώστη του ακινήτου και καμία πλάκα εξώστη δίπλα του")
-    if xoris_exosti := sum(not any(g.intersects(q) for q in exostes) for g in portes_exo):
+    if xoris_exosti := sum(
+        not any(gid in portes or g.intersects(q) for q, portes in zip(exostes, portes_exoston, strict=True))
+        for gid, g in portes_exo
+    ):
         elleipsi.append(f"εξώστης: πόρτες του ακινήτου που βγάζουν έξω χωρίς εξώστη στο μοντέλο: {xoris_exosti}")
     parapets: list[list[float]] = []
     if balc_g is not None:
@@ -2077,10 +2155,14 @@ def meleti_akinitou(
         mat.setdefault(k, copy.deepcopy(v))
 
     xs_dom = [p[0] for r in rooms for p in r["p"]]
+    lista_exoston = [
+        {"p": pl.polygono(q), "area": round(q.area, 2), "portes": portes}
+        for q, portes in zip(exostes, portes_exoston, strict=True)
+    ]
     alla_simeia = [[float(p[0]), float(p[1])] for w in walls for p in w["p"]]
     alla_simeia += [[float(e[i]), float(e[i + 1])] for e in etics for i in (0, 2)]
     if balc_g is not None:
-        alla_simeia += balc_p
+        alla_simeia += [s for q in exostes for s in pl.polygono(q)]
     d: dict[str, Any] = {
         "ekdosh": st["ekdosi"],
         "arithmos": arithmos,
@@ -2101,7 +2183,7 @@ def meleti_akinitou(
         "beams": beams,
         "balc": balc,
         **({"balc_p": balc_p} if balc_p else {}),
-        **({"exostes": [{"p": pl.polygono(q), "area": round(q.area, 2)} for q in exostes]} if len(exostes) > 1 else {}),
+        **({"exostes": lista_exoston} if len(lista_exoston) > 1 else {}),
         "parapets": parapets,
         "oikodomikh_x": oikodomikh,
         "mat": mat,

@@ -50,7 +50,7 @@ _AKINITO = re.compile(r"(?<![\w-])[A-ZΑ-Ω]{1,2}-[A-ZΑ-Ω]{2,4}-\d{1,2}\.\d{2}
 _GLOBALID = re.compile(r"(?<![\w$+/.-])[0-3](?=[\w$]*[a-z])(?=[\w$]*[A-Z])(?=[\w$]*\d)[0-9A-Za-z_$]{21}(?![\w$+=/])")
 
 # ---- όνομα έργου: η τιμή που παίρνει όρισμα ή κλειδί «ergo» (το έργο Firebase είναι υπηρεσία, όχι κτίριο) ----
-_KLEIDI_ERGOU = r"(?<!firebase_)(?<![A-Za-z])(?:ergou?|project)(?:_(?:name|id|onoma|kodikos))?"
+_KLEIDI_ERGOU = r"(?<!firebase_)(?<![A-Za-z])(?:ergo|ergou|project)(?:_(?:name|id|onoma|kodikos))?"
 _TIMI_ERGOU = r"(?P<onoma>[^\W\d][\w-]{2,})"
 _ERGO = (
     re.compile(rf"--ergo[\s=]+{_TIMI_ERGOU}"),

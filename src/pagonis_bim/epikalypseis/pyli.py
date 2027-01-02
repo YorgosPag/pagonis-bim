@@ -14,6 +14,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import dataclasses
 import hashlib
 import json
@@ -1042,15 +1043,34 @@ def allagmena(neo: Montelo, vasi: Montelo, kan: Kanones) -> tuple[set[str], set[
         d = np.abs(np.concatenate([x.min(axis=0) - y.min(axis=0), x.max(axis=0) - y.max(axis=0)]))
         return float(d.max()) > kan.oria.strogg_m  # με NaN κρίνει ο τριγωνιστής
 
+    def etoima(m: Montelo, gids: list[str]) -> dict[int, Plegma]:
+        lista = [m.stoixeia[g] for g in gids]
+        try:
+            return etoima_trigona(m.f, lista)
+        except Exception:  # ένα χαλασμένο στοιχείο δεν ρίχνει την εντολή: όσα δεν διαβάζονται τα κρίνει ο τριγωνιστής
+            r: dict[int, Plegma] = {}
+            for e in lista:
+                with contextlib.suppress(Exception):
+                    r |= etoima_trigona(m.f, [e])
+            return r
+
+    def krinontai(p: Plegma) -> bool:
+        """Δείκτες μέσα στα σημεία, και έστω ένα τρίγωνο με εμβαδό: αλλιώς δεν είναι σίγουρο ότι υπάρχει σώμα."""
+        v, t = p
+        if not t.size or t.min() < 0 or t.max() >= len(v):
+            return False
+        a, b, c = (v[t[:, i]] for i in range(3))
+        return not bool((np.linalg.norm(np.cross(b - a, c - a), axis=1) <= kan.oria.strogg_m**2).all())
+
     # Ο τριγωνιστής, ως 1 ms το τρίγωνο, δεν χρειάζεται όταν τα έτοιμα τρίγωνα των δύο IFC απαντούν μόνα τους: ίδια
     # σημαίνουν ίδιο σώμα, άλλο κουτί σημαίνει άλλο σώμα. Με ίδιο κουτί και άλλη γραφή κρίνει εκείνος. Χωρίς
     # κλειδί δεν είναι βέβαιο ότι το σώμα είναι μόνο αυτά τα τρίγωνα (προσθήκες από αντίστροφη σχέση).
     me_kleidi = [g for g in na_sygkrithoun if kn[g] is not None and kv[g] is not None]
-    en, ev = (etoima_trigona(m.f, [m.stoixeia[g] for g in me_kleidi]) for m in (neo, vasi))
+    en, ev = (etoima(m, me_kleidi) for m in (neo, vasi))
     loipa: list[str] = []
     for g in na_sygkrithoun:
         x, y = en.get(neo.stoixeia[g].id()), ev.get(vasi.stoixeia[g].id())
-        if x is None or y is None:
+        if x is None or y is None or not (krinontai(x) and krinontai(y)):
             loipa.append(g)
         elif not idio(x, y):
             if allo_kouti(x, y):

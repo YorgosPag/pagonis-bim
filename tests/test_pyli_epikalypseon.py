@@ -36,6 +36,7 @@ from pagonis_bim.epikalypseis.pyli import (
     pyli,
 )
 from pagonis_bim.epikalypseis.somata import anoixto_mikos, tomi
+from pagonis_bim.plegma import etoima_trigona
 from pagonis_bim.plegma_apothiki import kleidia
 from test_symfiliosi import Mont, _plegma
 
@@ -367,6 +368,77 @@ def test_allagmena_apo_etoima_trigona(tmp_path: Path, monkeypatch: pytest.Monkey
     monkeypatch.setattr(pyli_mod, "etoima_trigona", lambda *a, **k: {})
     palia, me_trigonisti = trexe()
     assert palia == allaxan and me_trigonisti >= set(onomata) - {"IDIOS"}
+
+
+def _xalasmeno(p: Path, eidos: str, neo: bool) -> Path:
+    """Ένας τοίχος με χαλασμένα τρίγωνα. Στη νέα έκδοση άλλο κλειδί."""
+    m = Mont([("01", 0.0)])
+    e = m.stoixeio("IfcWall", "TOIXOS", "01", [(0, 0, 0, 4, 0.2, 3)])
+    (rep,) = e.Representation.Representations
+    (fs,) = rep.Items
+    simeia = list(fs.Coordinates.CoordList)
+    seira = [list(f) for f in fs.CoordIndex]
+    if neo and eidos != "midenika":
+        seira = [[len(simeia) + 1 - x for x in f] for f in seira]
+        simeia = simeia[::-1]
+    if eidos == "deiktis" and neo:
+        seira[0][0] = len(simeia) + 5
+    if eidos == "midenika":
+        simeia = [(x[0], 0.0, 0.0) for x in simeia]  # όλα πάνω σε μία ευθεία
+    if eidos.startswith("pnindex"):
+        pn = list(range(1, len(simeia) + 1))
+        if neo and eidos == "pnindex_coord":
+            seira[0][0] = 0
+        elif neo:
+            pn[seira[0][0] - 1] = 0
+        fs.PnIndex = pn
+    fs.Coordinates.CoordList, fs.CoordIndex = simeia, seira
+    if eidos == "midenika" and not neo:
+        fs.Closed = False  # αλλιώς οι δύο εκδόσεις βγαίνουν ίδιες και δεν συγκρίνονται
+    if eidos == "metasximatismos":
+        f = m.f
+        shmeio = f.create_entity("IfcCartesianPoint", (0.0, 0.0, 0.0))
+        pigi = f.create_entity("IfcRepresentationMap", f.create_entity("IfcAxis2Placement3D", shmeio), None)
+        pigi.MappedRepresentation = f.create_entity(
+            "IfcShapeRepresentation", rep.ContextOfItems, "Body", "Tessellation", [fs]
+        )
+        telestis = f.create_entity("IfcCartesianTransformationOperator2D", LocalOrigin=shmeio)
+        rep.Items = [f.create_entity("IfcMappedItem", pigi, telestis)]
+    return m.grapse(p)
+
+
+@pytest.mark.parametrize("eidos", ["deiktis", "metasximatismos", "midenika", "pnindex_coord", "pnindex_pn"])
+def test_allagmena_me_xalasmena_trigona(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, eidos: str) -> None:
+    """#792: η εντολή τελειώνει και βγάζει την ίδια αναφορά με τον δρόμο του τριγωνιστή."""
+    neo, vasi = _xalasmeno(tmp_path / "n.ifc", eidos, True), _xalasmeno(tmp_path / "v.ifc", eidos, False)
+
+    def trexe() -> Any:
+        d = pyli(neo, "procheiri", vasi=vasi, nimata=1).dedomena
+        return d["synolo"], [(e["eidos"], e["a"]["onoma"]) for e in d["evrimata"]]
+
+    klisis: list[list[str]] = []
+    fortose = pyli_mod.Montelo.fortose
+
+    def kataskopos(m: Any, gids: Any) -> None:
+        lista = list(gids)
+        klisis.append([m.stoixeia[g].Name for g in lista if g in m.stoixeia])
+        fortose(m, lista)
+
+    monkeypatch.setattr(pyli_mod.Montelo, "fortose", kataskopos)
+    synolo, evrimata = trexe()
+    # οι δύο πρώτες κλήσεις είναι του `allagmena` (νέα, βάση): το στοιχείο το κρίνει ο τριγωνιστής
+    assert klisis[:2] == [["TOIXOS"], ["TOIXOS"]]
+    monkeypatch.setattr(pyli_mod, "etoima_trigona", lambda *a, **k: {})
+    assert (synolo, evrimata) == trexe()
+
+
+@pytest.mark.parametrize("eidos", ["deiktis", "pnindex_coord", "pnindex_pn"])
+def test_etoima_trigona_deiktis_ektos_orion(tmp_path: Path, eidos: str) -> None:
+    """#792: δείκτης εκτός ορίων, και το 0, δεν διαβάζεται ως άλλο σημείο: το στοιχείο πάει στον τριγωνιστή."""
+    for neo, diavazetai in ((False, True), (True, False)):
+        f = ifcopenshell.open(str(_xalasmeno(tmp_path / f"{neo}.ifc", eidos, neo)))
+        toixoi = f.by_type("IfcWall")
+        assert bool(etoima_trigona(f, toixoi)) is diavazetai
 
 
 def test_procheiri_dilosi_pou_xathike(tmp_path: Path) -> None:

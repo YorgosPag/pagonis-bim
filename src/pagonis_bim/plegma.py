@@ -119,6 +119,11 @@ def _exei_anoigmata(e: Any) -> bool:
     return False
 
 
+def _mesa(t: NDArray[np.int64], plithos: int) -> bool:
+    """Όλοι οι δείκτες μέσα στα όρια. Δείκτης 0 στο IFC θα διάβαζε σιωπηλά το τελευταίο σημείο."""
+    return not t.size or bool(t.min() >= 0 and t.max() < plithos)
+
+
 def _trigona_antikeimenon(an: Any, m: NDArray[np.float64], simeia: dict[int, NDArray[np.float64]]) -> list[Any]:
     """[(κορυφές, τρίγωνα, μετασχηματισμός)] μιας αναπαράστασης, ή κενό αν έχει έστω ένα άλλο είδος γεωμετρίας."""
     r: list[Any] = []
@@ -136,7 +141,12 @@ def _trigona_antikeimenon(an: Any, m: NDArray[np.float64], simeia: dict[int, NDA
                 simeia[c.id()] = np.array(c.CoordList, dtype=np.float64)
             t = np.array(i.CoordIndex, dtype=np.int64) - 1
             if i.PnIndex:
-                t = np.array(i.PnIndex, dtype=np.int64)[t] - 1
+                pn = np.array(i.PnIndex, dtype=np.int64) - 1
+                if not _mesa(t, len(pn)):
+                    return []
+                t = pn[t]
+            if not _mesa(t, len(simeia[c.id()])):
+                return []
             r.append((simeia[c.id()], t, m))
         else:
             return []

@@ -1035,17 +1035,16 @@ def allagmena(neo: Montelo, vasi: Montelo, kan: Kanones) -> tuple[set[str], set[
             return False
         return float(np.abs(a[0] - b[0]).max(initial=0)) <= kan.oria.strogg_m  # με NaN βγαίνει «άλλαξε»
 
-    # Έτοιμα τρίγωνα και στα δύο IFC συγκρίνονται όπως γράφτηκαν: ο τριγωνιστής θέλει ως 1 ms για το καθένα. Χωρίς
+    # Ίδια έτοιμα τρίγωνα και στα δύο IFC σημαίνουν ίδιο σώμα: ο τριγωνιστής, ως 1 ms το τρίγωνο, δεν χρειάζεται. Όταν
+    # διαφέρουν κρίνει εκείνος, γιατί το ίδιο σώμα γράφεται και με άλλη σειρά. Χωρίς
     # κλειδί δεν είναι βέβαιο ότι το σώμα είναι μόνο αυτά τα τρίγωνα (προσθήκες από αντίστροφη σχέση).
     me_kleidi = [g for g in na_sygkrithoun if kn[g] is not None and kv[g] is not None]
     en, ev = (etoima_trigona(m.f, [m.stoixeia[g] for g in me_kleidi]) for m in (neo, vasi))
     loipa: list[str] = []
     for g in na_sygkrithoun:
         x, y = en.get(neo.stoixeia[g].id()), ev.get(vasi.stoixeia[g].id())
-        if x is None or y is None:
+        if x is None or y is None or not idio(x, y):
             loipa.append(g)
-        elif not idio(x, y):
-            r.add(g)
     neo.fortose(loipa)
     vasi.fortose(loipa)
     for g in loipa:

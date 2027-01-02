@@ -20,7 +20,7 @@ from .ifc import KOLLIMA_M, PROSARMOGEAS, Apotelesma
 from .plegma import prosanatolismos
 
 _MAGIC, _JSON, _BIN = 0x46546C67, 0x4E4F534A, 0x004E4942
-_TYPOS = {5121: np.uint8, 5123: np.uint16, 5125: np.uint32, 5126: np.float32}
+_TYPOS = {5120: np.int8, 5121: np.uint8, 5122: np.int16, 5123: np.uint16, 5125: np.uint32, 5126: np.float32}
 _PLITHOS = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4}
 
 
@@ -90,6 +90,25 @@ def _accessor(js: dict[str, Any], bn: bytes, i: int) -> np.ndarray[Any, Any]:
     return a.reshape(n, plithos) if plithos > 1 else a.reshape(n)
 
 
+def _theseis(js: dict[str, Any], bn: bytes, plegma: int, i: int) -> np.ndarray[Any, Any]:
+    """Οι θέσεις του accessor `i` του πλέγματος `plegma`, ως δεκαδικοί σε μέτρα.
+
+    Με ``KHR_mesh_quantization`` είναι ακέραιοι (κανονικοποιημένοι ή όχι, glTF 2.0) και η κλίμακα και η μετατόπιση του
+    κόμβου τους γυρίζουν σε μέτρα. Οι ήδη δεκαδικές θέσεις γυρίζουν όπως είναι γραμμένες."""
+    a = _accessor(js, bn, i)
+    acc = js["accessors"][i]
+    if a.dtype.kind == "f":
+        return a
+    p = a.astype(np.float64)
+    if acc.get("normalized"):
+        p = np.maximum(p / np.iinfo(a.dtype).max, -1.0)
+    komvoi = [k for k in js.get("nodes", []) if k.get("mesh") == plegma]
+    if len(komvoi) != 1 or {"matrix", "rotation"} & set(komvoi[0]):
+        raise ValueError("KHR_mesh_quantization: θέλει έναν κόμβο ανά πλέγμα, μόνο με μετατόπιση και κλίμακα")
+    klimaka = np.asarray(komvoi[0].get("scale", [1, 1, 1]))
+    return np.asarray(p * klimaka + np.asarray(komvoi[0].get("translation", [0, 0, 0])))
+
+
 def elegxos_glb(eisodos: Path) -> Apotelesma:
     """Διάγνωση ανά στοιχείο του GLB (κόλλημα κορυφών ανά στοιχείο, σε μέτρα)."""
     if not eisodos.is_file():
@@ -98,12 +117,12 @@ def elegxos_glb(eisodos: Path) -> Apotelesma:
     js, bn = _diavase(data)
     ana: dict[int, tuple[list[np.ndarray[Any, Any]], list[np.ndarray[Any, Any]]]] = defaultdict(lambda: ([], []))
     features: list[dict[str, Any]] = []
-    for mesh in js.get("meshes", []):
+    for m, mesh in enumerate(js.get("meshes", [])):
         features = list((mesh.get("extras") or {}).get("features") or features)
         for prim in mesh.get("primitives", []):
             if prim.get("mode", 4) != 4 or "indices" not in prim:
                 continue
-            thesis = _accessor(js, bn, prim["attributes"]["POSITION"]).astype(np.float64)
+            thesis = _theseis(js, bn, m, prim["attributes"]["POSITION"]).astype(np.float64)
             deiktes = _accessor(js, bn, prim["indices"]).astype(np.int64).reshape(-1, 3)
             fid_i = prim["attributes"].get("_FEATURE_ID_0")
             fid = _accessor(js, bn, fid_i).astype(np.int64) if fid_i is not None else np.full(len(thesis), -1, np.int64)

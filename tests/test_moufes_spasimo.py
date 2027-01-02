@@ -411,7 +411,8 @@ def test_geniko_krata_to_yliko_apo_kathe_pigi(tmp_path: Path, pigi: str) -> None
     _vale_apo_pigi(m, s, pigi)
     exo = tmp_path / "o" / "b.ifc"
     spasimo(m.grapse(tmp_path, "a.ifc"), exo)
-    temaxia = ifcopenshell.open(str(exo)).by_type("IfcPipeSegment")
+    f = ifcopenshell.open(str(exo))  # μένει ζωντανό όσο διαβάζονται τα στοιχεία του
+    temaxia = f.by_type("IfcPipeSegment")
     assert len(temaxia) == 3
     for e in temaxia:
         assert _onomata_ylikou(e) == ["Αλουμίνιο"] and _yliko_pset(e) == "Αλουμίνιο"
@@ -425,5 +426,6 @@ def test_kontos_solinas_me_yliko_den_yperkalyptetai(tmp_path: Path, pigi: str) -
     exo = tmp_path / "o" / "b.ifc"
     an = spasimo(m.grapse(tmp_path, "a.ifc"), exo, "pvc_u")
     assert [x["aitia"] for x in an["parakampsi"]] == ["EXEI-HDH-YLIKO"]
-    (e,) = ifcopenshell.open(str(exo)).by_type("IfcPipeSegment")
+    f = ifcopenshell.open(str(exo))
+    (e,) = f.by_type("IfcPipeSegment")
     assert _onomata_ylikou(e) == ["Αλουμίνιο"] and _yliko_pset(e) == "Αλουμίνιο"

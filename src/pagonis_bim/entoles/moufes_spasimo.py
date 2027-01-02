@@ -7,6 +7,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from ..moufes.profil import PROEPILOGI, diathesima
 from ..moufes.spasimo import grapse_anafora, spasimo
 from .moufes_kataskevi import _mesa_se_git
 
@@ -21,6 +22,11 @@ def parser(sub: Any) -> argparse.ArgumentParser:
     p.add_argument("ifc", help="το μοντέλο εισόδου (.ifc, μόνο ανάγνωση)")
     p.add_argument(
         "exodos", help="το ΝΕΟ αρχείο .ifc (αρχείο αναφορών εκτός git)· δίπλα του γράφεται moufes_spasimo.json"
+    )
+    p.add_argument(
+        "--profil",
+        default=PROEPILOGI,
+        help=f"προφίλ υλικού / κατασκευαστή (προεπιλογή {PROEPILOGI}· υπάρχουν: {', '.join(diathesima())})",
     )
     p.add_argument("--force", action="store_true", help="αντικατάσταση υπάρχουσας εξόδου")
     return p
@@ -39,7 +45,7 @@ def trexe(a: argparse.Namespace) -> int:
             raise ValueError("το IFC δεν γράφεται μέσα σε repository git (μόνο στον φάκελο αναφορών)")
         if exodos.exists() and not a.force:
             raise ValueError(f"υπάρχει ήδη {exodos} (--force για αντικατάσταση)")
-        anafora = spasimo(eisodos, exodos)
+        anafora = spasimo(eisodos, exodos, a.profil)
         q = grapse_anafora(anafora, exodos.parent)
     except (OSError, ValueError, RuntimeError) as e:
         print(f"σφάλμα: {e}", file=sys.stderr)
@@ -49,4 +55,6 @@ def trexe(a: argparse.Namespace) -> int:
         f"σωλήνες που σπάσαν {s['solines_pou_espasan']} · τεμάχια {s['temaxia']} · ενώσεις {s['enoseis']}"
         f" → {exodos} ({q.name})"
     )
+    for x in anafora["simeioseis"]:
+        print(f"σημείωση: {x}")
     return 0

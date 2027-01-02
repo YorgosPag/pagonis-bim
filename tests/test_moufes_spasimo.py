@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 import hashlib
-import importlib
 import itertools
+import json
+import shutil
 from pathlib import Path
 from typing import Any
 
@@ -14,11 +15,11 @@ import numpy as np
 import pytest
 
 from pagonis_bim.cli import main
-from pagonis_bim.moufes import elegxos
+from pagonis_bim.moufes import elegxos, profil
+from pagonis_bim.moufes import spasimo as modulo_spasimo
 from pagonis_bim.moufes.spasimo import spasimo
 from test_moufes_elegxos import Mont, _kodikoi, _thyres
 
-modulo_elegxos = importlib.import_module("pagonis_bim.moufes.elegxos")
 MAKROS = (-0.05, -0.05, -5.0, 0.05, 0.05, 3.0)  # κατακόρυφος 8 μ, από z = 3 (άνω) ως z = −5
 
 
@@ -40,6 +41,17 @@ def _mikos(e: Any, f: Any) -> float:
     s = _axonas(e, plegmata(f, [e])[e.id()][0])
     assert s is not None
     return s.mikos
+
+
+def _neo_profil(tmp_path: Path, mp: pytest.MonkeyPatch, onoma: str, **times: Any) -> None:
+    """Αντίγραφο του φακέλου προφίλ με ένα νέο (ή αλλαγμένο) προφίλ: νέο αρχείο, καμία αλλαγή κώδικα."""
+    fak = tmp_path / "profil"
+    if not fak.exists():
+        shutil.copytree(profil.FAKELOS, fak)
+    d = json.loads((fak / "geniko.json").read_text(encoding="utf-8")) | {"onoma": onoma}
+    d.update({k: {"timi": v, "pigi": "δοκιμή"} for k, v in times.items()})
+    (fak / f"{onoma}.json").write_text(json.dumps(d, ensure_ascii=False), encoding="utf-8")
+    mp.setattr(profil, "FAKELOS", fak)
 
 
 def test_spasimo_se_temaxia_kai_moufes(tmp_path: Path) -> None:
@@ -111,14 +123,9 @@ def test_diastoli_e10_mono_me_timi(tmp_path: Path, monkeypatch: pytest.MonkeyPat
     exo = tmp_path / "o" / "b.ifc"
     spasimo(eis, exo)
     assert "ΜΟΥΦ-Ε10" not in _kodikoi(elegxos(exo))  # χωρίς τιμή δεν ελέγχεται
-    par = modulo_elegxos.parametroi_arxeiou()
-    par["apostasi_moufon_diastolis_m"] = {"timi": 5.0, "pigi": "δοκιμή"}
-    monkeypatch.setattr(modulo_elegxos, "parametroi_arxeiou", lambda: par)
+    _neo_profil(tmp_path, monkeypatch, "geniko", apostasi_moufon_diastolis_m=5.0)
     assert _kodikoi(elegxos(exo))["ΜΟΥΦ-Ε10"] == 1  # 8 μ > 5 μ χωρίς μούφα διαστολής
     # με τιμή, η κατασκευή βάζει μούφες διαστολής και ο έλεγχος περνά
-    sp = importlib.import_module("pagonis_bim.moufes.spasimo")
-
-    monkeypatch.setattr(sp, "parametroi_arxeiou", lambda: par)
     exo2 = tmp_path / "o" / "c.ifc"
     spasimo(eis, exo2)
     f = ifcopenshell.open(str(exo2))
@@ -222,3 +229,139 @@ def test_spasimo_z_solina_ana_skelos(tmp_path: Path) -> None:
     # δεύτερο πέρασμα: τα τεμάχια είναι ευθύγραμμα και ≤ 3 μ, τίποτα να σπάσει
     an2 = spasimo(tmp_path / "o" / "z.ifc", tmp_path / "o" / "z2.ifc")
     assert an2["synolo"]["temaxia"] == 0
+
+
+# --- ΜΟΥΦ-07: προφίλ υλικού / κατασκευαστή ---
+def test_ola_ta_profil_exoun_pigi_kai_kamia_epinoimeni_timi() -> None:
+    assert profil.diathesima() == ["alouminio", "galvanize", "geniko", "pvc_u"]
+    for o in profil.diathesima():
+        p = profil.fortose(o)
+        assert p["apostasi_moufon_diastolis_m"]["timi"] is None and p["vathos_eisxorisis_diastolis_m"]["timi"] is None
+        assert all("χωρίς πηγή" in p[k]["pigi"] for k in profil.DIASTASEIS)
+    g = profil.fortose()
+    assert (g["mikos_temaxiou_m"]["timi"], g["mikos_moufas_syndesis_m"]["timi"]) == (3.0, 0.1)
+    assert g["yliko"]["timi"] is None and "ΑΝΟΙΧΤΟ" not in json.dumps(g, ensure_ascii=False)
+
+
+@pytest.mark.parametrize("onoma", ["agnosto", "../geniko", "", "GENIKO"])
+def test_agnosto_profil(onoma: str) -> None:
+    with pytest.raises(ValueError, match="άγνωστο προφίλ"):
+        profil.fortose(onoma)
+
+
+@pytest.mark.parametrize(
+    "allagi",
+    [
+        {"mikos_temaxiou_m": {"timi": 3.0}},  # χωρίς πηγή
+        {"mikos_temaxiou_m": {"timi": None, "pigi": "δοκιμή"}},
+        {"mikos_moufas_syndesis_m": {"timi": -0.1, "pigi": "δοκιμή"}},
+        {"xroma": {"timi": "λευκό", "pigi": "δοκιμή"}},
+    ],
+)
+def test_profil_ektos_sximatos(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, allagi: dict[str, Any]) -> None:
+    _neo_profil(tmp_path, monkeypatch, "kako")
+    q = profil.FAKELOS / "kako.json"
+    q.write_text(json.dumps(json.loads(q.read_text(encoding="utf-8")) | allagi), encoding="utf-8")
+    with pytest.raises(ValueError, match="εκτός σχήματος"):
+        profil.fortose("kako")
+
+
+def test_profil_me_allo_onoma_mesa(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    _neo_profil(tmp_path, monkeypatch, "ena")
+    (profil.FAKELOS / "ena.json").rename(profil.FAKELOS / "dyo.json")
+    with pytest.raises(ValueError, match="άλλο όνομα"):
+        profil.fortose("dyo")
+
+
+def test_cli_agnosto_profil_xoris_exodo(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    eis = _mont().grapse(tmp_path, "a.ifc")
+    exo = tmp_path / "n" / "b.ifc"
+    assert main(["moufes-spasimo", str(eis), str(exo), "--profil", "agnosto"]) == 2
+    assert "άγνωστο προφίλ" in capsys.readouterr().err
+    assert not exo.parent.exists()
+
+
+def _gids(p: Path) -> dict[str, list[str]]:
+    f = ifcopenshell.open(str(p))
+    return {c: [x.GlobalId for x in f.by_type(c)] for c in ("IfcPipeSegment", "IfcPipeFitting", "IfcDistributionPort")}
+
+
+def test_geniko_den_allazei_ta_global_id(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    eis = _mont().grapse(tmp_path, "a.ifc")
+    spasimo(eis, tmp_path / "o" / "b.ifc")
+    monkeypatch.setattr(modulo_spasimo, "_vale_profil", lambda *a: None)  # όπως πριν από τα προφίλ
+    spasimo(eis, tmp_path / "p" / "b.ifc")
+    assert _gids(tmp_path / "o" / "b.ifc") == _gids(tmp_path / "p" / "b.ifc")
+
+
+def _ylika(e: Any) -> list[str]:
+    return [r.RelatingMaterial.Name for r in e.HasAssociations if r.is_a("IfcRelAssociatesMaterial")]
+
+
+def test_geniko_den_epinoei_yliko(tmp_path: Path) -> None:
+    exo = tmp_path / "o" / "b.ifc"
+    an = spasimo(_mont().grapse(tmp_path, "a.ifc"), exo)
+    assert "δεν έχει απόσταση μουφών διαστολής" in an["simeioseis"][0]
+    f = ifcopenshell.open(str(exo))
+    for e in [*f.by_type("IfcPipeSegment"), *f.by_type("IfcPipeFitting")]:
+        assert _ylika(e) == [profil.PROS_EPIVEVAIOSI]
+        ps = ifcopenshell.util.element.get_psets(e)
+        assert ps[profil.PSET]["Profil"] == "geniko" and ps[profil.PSET]["MikosTemaxiou_m"] == 3.0
+        assert "ApostasiDiastolis_m" in ps[profil.PSET]["XorisTimi"]
+        assert profil.PSET_KATASKEVASTI not in ps
+
+
+def test_allo_mikos_allo_plithos_kai_elegxos_me_to_profil(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    _neo_profil(tmp_path, monkeypatch, "makry", mikos_temaxiou_m=5.0, yliko="Δοκιμαστικό", kataskevastis="Δοκιμή ΑΕ")
+    m = _mont()
+    m.stoixeio("IfcPipeSegment", "Kontos", [(4.95, -0.05, 0.0, 5.05, 0.05, 4.0)], predefined_type="RIGIDSEGMENT")
+    eis = m.grapse(tmp_path, "a.ifc")
+    exo = tmp_path / "o" / "b.ifc"
+    an = spasimo(eis, exo, "makry")
+    assert an["synolo"] == {"solines_pou_espasan": 1, "temaxia": 2, "enoseis": 1}
+    assert an["profil"]["onoma"] == "makry"
+    assert spasimo(eis, tmp_path / "g" / "b.ifc")["synolo"]["temaxia"] == 5  # geniko: 3 + 2
+    f = ifcopenshell.open(str(exo))
+    stoixeia = [*f.by_type("IfcPipeSegment"), *f.by_type("IfcPipeFitting")]
+    assert len(stoixeia) == 4
+    for e in stoixeia:  # και ο κοντός σωλήνας που δεν έσπασε
+        assert _ylika(e) == ["Δοκιμαστικό"] and profil.profil_stoixeiou(e) == "makry"
+        assert ifcopenshell.util.element.get_psets(e)[profil.PSET_KATASKEVASTI]["Manufacturer"] == "Δοκιμή ΑΕ"
+    el = elegxos(exo)
+    assert "ΜΟΥΦ-Ε08" not in _kodikoi(el)  # τεμάχια ως 5 μ: σωστά για αυτό το προφίλ, λάθος για το geniko
+    assert el.dedomena["parametroi"]["profil_ydrorrois"]["timi"] == ["makry"]
+    assert el.dedomena["parametroi"]["mikos_temaxiou_m"]["timi"] == 5.0
+    # δεύτερο τρέξιμο: ίδιο προφίλ τίποτα· άλλο προφίλ δεν αγγίζει σωλήνες που έχουν ήδη προφίλ
+    spasimo(exo, tmp_path / "o" / "c.ifc", "makry")
+    an3 = spasimo(exo, tmp_path / "o" / "d.ifc")
+    assert an3["synolo"]["temaxia"] == 0 and {x["aitia"] for x in an3["parakampsi"]} == {"ALLO-PROFIL"}
+    for onoma in ("c.ifc", "d.ifc"):
+        g = ifcopenshell.open(str(tmp_path / "o" / onoma))
+        assert sorted(str(x) for x in g) == sorted(str(x) for x in f)
+
+
+def test_elegxos_agnosto_profil_sto_ifc(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    exo = tmp_path / "o" / "b.ifc"
+    with monkeypatch.context() as mp:
+        _neo_profil(tmp_path, mp, "prosorino")
+        spasimo(_mont().grapse(tmp_path, "a.ifc"), exo, "prosorino")
+    with pytest.raises(ValueError, match="άγνωστο προφίλ"):
+        elegxos(exo)
+
+
+def test_geniko_krata_to_yliko_tou_solina(tmp_path: Path) -> None:
+    m = _mont()
+    (s,) = m.f.by_type("IfcPipeSegment")
+    m.f.create_entity(
+        "IfcRelAssociatesMaterial",
+        GlobalId=ifcopenshell.guid.new(),
+        RelatedObjects=[s],
+        RelatingMaterial=m.f.create_entity("IfcMaterial", Name="Υπάρχον"),
+    )
+    eis = m.grapse(tmp_path, "a.ifc")
+    spasimo(eis, tmp_path / "o" / "b.ifc")
+    f = ifcopenshell.open(str(tmp_path / "o" / "b.ifc"))
+    assert all(_ylika(e) == ["Υπάρχον"] for e in f.by_type("IfcPipeSegment"))
+    spasimo(eis, tmp_path / "p" / "b.ifc", "pvc_u")
+    f = ifcopenshell.open(str(tmp_path / "p" / "b.ifc"))
+    assert all(_ylika(e) == ["PVC-U"] for e in f.by_type("IfcPipeSegment"))

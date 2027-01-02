@@ -7,6 +7,7 @@
     aitimata_dwg                              φάκελος αιτημάτων (aitimata_dwg.ps1, aitimata_dwg_egkatastasi.ps1)
     aitimata_dwg_rizes, aitimata_dwg_alati    ρίζες διαδρομών και τυχαίο κείμενο· δεκτές ΜΟΝΟ όσες έχουν το αποτύπωμά τους
                                               στη λευκή λίστα του repository (tools\aitimata_dwg_senaria.json)
+    mitroo_times, grafeio                     τιμές των συμβόλων του mitroo/ και στοιχεία του γραφείου (README)
   Όρισμα της εντολής υπερισχύει. Κλειδί που λείπει ⇒ σφάλμα με το όνομά του, ποτέ σιωπηλή προεπιλογή.
 #>
 function TopikoArxeio { Join-Path $env:LOCALAPPDATA 'Pagonis\ergo.json' }

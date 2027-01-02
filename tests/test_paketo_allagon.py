@@ -22,8 +22,10 @@ import ifcopenshell.api.project
 import ifcopenshell.api.pset
 import ifcopenshell.api.root
 import ifcopenshell.api.spatial
+import ifcopenshell.api.type
 import ifcopenshell.api.unit
 import ifcopenshell.util.element as uel
+import ifcopenshell.util.placement as upl
 import numpy as np
 import pytest
 
@@ -32,7 +34,7 @@ from pagonis_bim.cli import main
 from pagonis_bim.glb_klasi import emploutismos as glb
 from pagonis_bim.glb_orofon import fortose_paragogo
 from pagonis_bim.paketo_allagon import apotypoma as apo
-from pagonis_bim.paketo_allagon import layers, paketo, trigonismos
+from pagonis_bim.paketo_allagon import layers, paketo, theseis, trigonismos
 
 KYVOS_V = [(x, y, z) for z in (0.0, 1.0) for y in (0.0, 1.0) for x in (0.0, 1.0)]
 KYVOS_T = [
@@ -194,6 +196,43 @@ def test_anapodi_fora_trigonon_einai_allagi() -> None:
     v, t = np.array(KYVOS_V) * 1000, np.array(KYVOS_T) - 1
     assert apo.plegma(v, t) == apo.plegma(v, t[:, [1, 2, 0]][::-1])
     assert apo.plegma(v, t) != apo.plegma(v, t[:, [0, 2, 1]])
+
+
+# Το αποτύπωμα γράφεται με δικές του, γρηγορότερες εκδοχές (#659)· πρέπει να δίνουν ό,τι και οι γενικές.
+def test_plegma_idio_me_to_geniko_unique() -> None:
+    tyxaia = np.random.default_rng(659)
+    for _ in range(50):
+        v = tyxaia.integers(-2, 3, (40, 3)).astype(float)  # πολλές συμπτώσεις κορυφών
+        t = tyxaia.integers(0, 40, (60, 3))
+        k, antistoixia = np.unique(v.astype(np.int64), axis=0, return_inverse=True)
+        a = antistoixia.reshape(-1)[t]
+        a = np.array([np.roll(g, -int(g.argmin())) for g in a])
+        assert apo.plegma(v, t) == k.tobytes() + a[np.lexsort((a[:, 2], a[:, 1], a[:, 0]))].tobytes()
+
+
+def test_axones_idioi_me_to_ifcopenshell() -> None:
+    f, tyxaia = ifcopenshell.file(schema="IFC4X3"), np.random.default_rng(659)
+    for i in range(200):
+        o, z, x = (tyxaia.uniform(-1e5, 1e5, 3).tolist() for _ in range(3))
+        p = f.create_entity(
+            "IfcAxis2Placement3D",
+            f.create_entity("IfcCartesianPoint", o),
+            f.create_entity("IfcDirection", z) if i % 3 else None,
+            f.create_entity("IfcDirection", x) if i % 5 else None,
+        )
+        assert np.array_equal(theseis._axona(p), upl.get_axis2placement(p))
+
+
+def test_diadromi_opos_ti_dinei_to_get_pset() -> None:
+    m = Montelo()
+    dika_tou, tou_typou, kai_ta_dyo = (m.kyvos(o) for o in ("DIKA", "TYPOU", "DYO"))
+    typos = ifcopenshell.api.root.create_entity(m.f, ifc_class="IfcBuildingElementProxyType")
+    m.idiotita(typos, "PGH_C4D", {"Διαδρομή_C4D": "typos"})
+    m.idiotita(dika_tou, "PGH_C4D", {"Διαδρομή_C4D": "dika"})
+    m.idiotita(kai_ta_dyo, "PGH_C4D", {"Διαδρομή_C4D": "stoixeio"})
+    ifcopenshell.api.type.assign_type(m.f, related_objects=[tou_typou, kai_ta_dyo], relating_type=typos)
+    for e, perimeno in ((dika_tou, "dika"), (tou_typou, "typos"), (kai_ta_dyo, "stoixeio"), (m.kyvos("XORIS"), None)):
+        assert apo._diadromi(e) == perimeno == (uel.get_pset(e, "PGH_C4D") or {}).get("Διαδρομή_C4D")
 
 
 def test_opi_allazei_ton_forea(palio: Path, tmp_path: Path) -> None:

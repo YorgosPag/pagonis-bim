@@ -25,6 +25,7 @@ from numpy.typing import NDArray
 
 from ..glb_arthroseis import arthroseis_ifc
 from ..glb_arthroseis.arthroseis import PSET as PSET_ARTHROSIS
+from ..glb_arthroseis.arthroseis import Thesi
 from .theseis import Theseis
 
 MORFI = 3  # αλλάζει όταν αλλάζει ο τρόπος που βγαίνει το αποτύπωμα: τα παλιά αρχεία της αποθήκης δεν ισχύουν πια
@@ -80,10 +81,17 @@ KENO_SXIMA = _h()  # γεωμετρία στοιχείου χωρίς σχήμα
 
 def plegma(korifes: NDArray[np.float64], trigona: NDArray[np.int64]) -> bytes:
     """Ίδιο πλέγμα → ίδια bytes, σε όποια σειρά κι αν γράφονται κορυφές και τρίγωνα. Η φορά κάθε τριγώνου μετρά."""
-    k, antistoixia = np.unique(np.rint(korifes).astype(np.int64), axis=0, return_inverse=True)
-    t = antistoixia.reshape(-1)[trigona]
-    proto = t.argmin(axis=1)
-    t = np.stack([t[np.arange(len(t)), (proto + i) % 3] for i in range(3)], axis=1)
+    # Όσα δίνει το `np.unique(axis=0, return_inverse=True)`, χωρίς τη γενική (αργή) ταξινόμηση γραμμών του.
+    r = np.rint(korifes).astype(np.int64)
+    seira = np.lexsort((r[:, 2], r[:, 1], r[:, 0]))
+    s = r[seira]
+    neo = np.ones(len(s), dtype=bool)
+    neo[1:] = (s[1:] != s[:-1]).any(axis=1)
+    k = s[neo]
+    antistoixia = np.empty(len(s), dtype=np.int64)
+    antistoixia[seira] = np.cumsum(neo) - 1
+    t = antistoixia[trigona]
+    t = np.take_along_axis(t, (t.argmin(axis=1)[:, None] + np.arange(3)) % 3, axis=1)
     return k.tobytes() + t[np.lexsort((t[:, 2], t[:, 1], t[:, 0]))].tobytes()
 
 
@@ -109,11 +117,12 @@ def _stroggyla(v: Any) -> Any:
     return [_stroggyla(x) for x in v] if isinstance(v, (list, tuple)) else v
 
 
-def kinisi(f: Any) -> dict[str, str]:
+def kinisi(f: Any, thesi: Thesi | None = None) -> dict[str, str]:
     """GlobalId → τα πεδία κίνησης που θα έγραφε το 3D στο στοιχείο (`glb-arthroseis`), ως κείμενο.
 
     Ένα φυλλαράκι παίρνει την άρθρωση από την κουρτίνα του και τις διαστάσεις από τον τύπο του ρολού: αλλάζει η εικόνα
     του χωρίς να αλλάξει τίποτα γραμμένο στο ίδιο."""
+    thesi = thesi or Theseis().get_local_placement
     me_arthrosi = {
         x
         for p in f.by_type("IfcPropertySet")
@@ -127,7 +136,7 @@ def kinisi(f: Any) -> dict[str, str]:
     ypopsifia |= {m.GlobalId for e in me_arthrosi for m in (e, *uel.get_decomposition(e))}
     return {
         g: json.dumps(_stroggyla(d), sort_keys=True, ensure_ascii=False)
-        for g, d in arthroseis_ifc(Ypomontelo(f, ypopsifia)).items()
+        for g, d in arthroseis_ifc(Ypomontelo(f, ypopsifia), thesi=thesi).items()
     }
 
 
@@ -149,6 +158,7 @@ class _Anagnosi:
         self.mm = float(uun.calculate_unit_scale(f)) * 1000.0
         self.mnimi: dict[int, str] = {}
         self.thesi = Theseis().get_local_placement
+        self._pedia: dict[str, list[tuple[int, bool]]] = {}  # κλάση → (θέση πεδίου, χωρίς σειρά)
         self.layers = {
             x.id(): str(a.Name) for a in f.by_type("IfcPresentationLayerAssignment") for x in a.AssignedItems
         }
@@ -160,12 +170,15 @@ class _Anagnosi:
             return self.mnimi[i]
         if e.is_a("IfcProperty") and e.Name in self.agnoountai:
             return ""
-        meri = [
-            self._timi(v, onoma == "HasProperties" or onoma == "Quantities")
-            for onoma, v in ((e.attribute_name(n), e[n]) for n in range(len(e)))
-            if onoma not in _TAYTOTITA
-        ]
-        s = _h(e.is_a().encode(), *(m.encode() for m in meri))
+        klasi = e.is_a()
+        pedia = self._pedia.get(klasi)
+        if pedia is None:
+            onomata = ((n, e.attribute_name(n)) for n in range(len(e)))
+            pedia = self._pedia[klasi] = [
+                (n, o in ("HasProperties", "Quantities")) for n, o in onomata if o not in _TAYTOTITA
+            ]
+        meri = [self._timi(e[n], xoris_seira) for n, xoris_seira in pedia]
+        s = _h(klasi.encode(), *(m.encode() for m in meri))
         if i:
             self.mnimi[i] = s
         return s
@@ -231,12 +244,31 @@ class _Anagnosi:
         return _h(*(x.encode() for x in sorted(meri)))
 
 
-def _orofos(e: Any) -> str | None:
-    x: Any = e
-    while x is not None:
-        if x.is_a("IfcBuildingStorey"):
-            return str(x.Name) if x.Name else None
-        x = uel.get_container(x, should_get_direct=True) or uel.get_aggregate(x)
+def _orofos(e: Any, mnimi: dict[int, str | None]) -> str | None:
+    i = int(e.id())
+    if i not in mnimi:
+        if e.is_a("IfcBuildingStorey"):
+            mnimi[i] = str(e.Name) if e.Name else None
+        else:
+            x = uel.get_container(e, should_get_direct=True) or uel.get_aggregate(e)
+            mnimi[i] = None if x is None else _orofos(x, mnimi)
+    return mnimi[i]
+
+
+def _diadromi(e: Any) -> Any:
+    """Το `PGH_C4D.Διαδρομή_C4D` όπως το δίνει το `get_pset` (του στοιχείου πριν από του τύπου), χωρίς να διαβάζει
+    όλα τα πεδία του συνόλου."""
+    synola = [
+        r.RelatingPropertyDefinition
+        for r in getattr(e, "IsDefinedBy", None) or ()
+        if r.is_a("IfcRelDefinesByProperties")
+    ]
+    t = uel.get_type(e)
+    for ps in (*synola, *((t.HasPropertySets or ()) if t is not None else ())):
+        if ps.is_a("IfcPropertySet") and ps.Name == "PGH_C4D":
+            for p in ps.HasProperties:
+                if p.Name == "Διαδρομή_C4D" and p.is_a("IfcPropertySingleValue"):
+                    return None if p.NominalValue is None else p.NominalValue.wrappedValue
     return None
 
 
@@ -256,15 +288,15 @@ def apotypomata(
         if d.get("morfi") == MORFI and d.get("agnoountai") == list(agnoountai):
             return Apotypomata(sha, d["stoixeia"])
     f = diavase(arxeio) if f is None else f
-    a, kin = _Anagnosi(f, agnoountai), kinisi(f)
+    a = _Anagnosi(f, agnoountai)
+    kin, orofoi = kinisi(f, a.thesi), dict[int, str | None]()
     apo: dict[str, list[str | None]] = {}
     for e in stoixeia(f):
         gid = str(e.GlobalId)
         if gid in apo:
             raise ValueError(f"διπλός GlobalId στο {arxeio.name}: {gid}")
-        diadromi = (uel.get_pset(e, "PGH_C4D") or {}).get("Διαδρομή_C4D")
         idiotites = a.idiotites(e, kin.get(gid, ""))
-        apo[gid] = [a.geometria(e), idiotites, a.yliko(e), e.is_a(), _orofos(e), e.Name, diadromi, _rolo(e)]
+        apo[gid] = [a.geometria(e), idiotites, a.yliko(e), e.is_a(), _orofos(e, orofoi), e.Name, _diadromi(e), _rolo(e)]
     if p is not None:
         p.parent.mkdir(parents=True, exist_ok=True)
         prosorino = p.with_suffix(".tmp")

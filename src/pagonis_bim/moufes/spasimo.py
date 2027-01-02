@@ -1,9 +1,9 @@
 # mypy: disallow-untyped-calls=False
 """ΜΟΥΦ-06: σπάσιμο υδρορροών σε τεμάχια εμπορίου με μούφα σε κάθε ένωση, σε ΝΕΟ IFC (#249, #85).
 
-Κάθε ``IfcPipeSegment`` μακρύτερο από το μήκος τεμαχίου (``mikos_temaxiou_m`` στο ``parametroi.json``)
-αντικαθίσταται από διαδοχικά ``IfcPipeSegment``· σε κάθε ένωση μπαίνει ``IfcPipeFitting`` CONNECTOR
-(διατομή ``συντελεστής × διάμετρος``, μήκος ``mikos_moufas_syndesis_m``). Σωλήνας → μούφα → σωλήνας
+Κάθε ``IfcPipeSegment`` μακρύτερο από το μήκος τεμαχίου (``mikos_temaxiou_m`` του προφίλ,
+``profil_ylikon/*.json``) αντικαθίσταται από διαδοχικά ``IfcPipeSegment``· σε κάθε ένωση μπαίνει
+``IfcPipeFitting`` CONNECTOR (διατομή ``συντελεστής × διάμετρος``, μήκος ``mikos_moufas_syndesis_m``). Σωλήνας → μούφα → σωλήνας
 συνδέονται με ``IfcDistributionPort`` + ``IfcRelConnectsPorts`` και μπαίνουν στο ίδιο ``IfcDistributionSystem``
 με τον αρχικό σωλήνα. Τα τεμάχια του ίδιου σωλήνα έχουν την ίδια διάμετρο· άρα CONNECTOR (TRANSITION μόνο όταν
 ενώνονται σωλήνες διαφορετικής διαμέτρου, κάτι που δεν προκύπτει από σπάσιμο ενός σωλήνα).
@@ -11,7 +11,10 @@
 * Καμία ένωση δεν μπαίνει μέσα στο πάχος πλάκας ή τοίχου (εκεί μένει η μούφα διέλευσης του ΜΟΥΦ-01)·
   η ένωση μετακινείται προς την αρχή του σωλήνα. Αν δεν γίνεται, καταγράφεται στα ``parakampsi``.
 * Μούφες διαστολής (``Pset Pagonis_MoufaDiastolis``): μόνο όταν η ``apostasi_moufon_diastolis_m`` έχει τιμή
-  με πηγή· ως τότε δεν μπαίνουν (καμία επινοημένη τιμή).
+  στο προφίλ· ως τότε δεν μπαίνουν και η αναφορά το γράφει στις ``simeioseis`` (καμία επινοημένη τιμή).
+* Τεμάχια και μούφες παίρνουν ``IfcMaterial`` και ``Pagonis_ProfilYdrorrois`` (όνομα προφίλ, τιμές). Σωλήνας που δεν
+  χρειάζεται σπάσιμο παίρνει τα ίδια μόνο με προφίλ άλλο από το ``geniko`` (χωρίς προφίλ στο IFC εννοείται το
+  ``geniko``). Σωλήνας που έχει ήδη άλλο προφίλ δεν αγγίζεται.
 * Η είσοδος μόνο διαβάζεται· το αποτέλεσμα γράφεται σε νέο αρχείο. Δεύτερο τρέξιμο στο αποτέλεσμα δεν αλλάζει
   τίποτα (κανένα τεμάχιο δεν ξεπερνά το μήκος).
 """
@@ -34,8 +37,18 @@ from numpy.typing import NDArray
 from ..plegma import plegmata as plegmata_ifc
 from .elegxos import _KLASEIS_PLAKAS_TOIXOU, Solinas, _axonas, _kouti, _r, _systima, einai_moufa, parametroi_arxeiou
 from .kataskevi import _gid, _Kataskeuastis, _kouti_apo_axona
+from .profil import (
+    DIASTASEIS,
+    PROEPILOGI,
+    PROS_EPIVEVAIOSI,
+    PSET,
+    PSET_KATASKEVASTI,
+    fortose,
+    idiotites,
+    profil_stoixeiou,
+)
 
-PROSARMOGEAS = "pagonis_bim.moufes.spasimo 1.0"
+PROSARMOGEAS = "pagonis_bim.moufes.spasimo 1.1"
 ARXEIO = "moufes_spasimo.json"
 _BIMA = 0.01  # βήμα μετακίνησης ένωσης έξω από πλάκα / τοίχο (μ)
 _ELAXISTO_TEMAXIO = 0.05  # κανένα τεμάχιο κοντύτερο από 5 εκ. (μ)
@@ -113,15 +126,57 @@ def _tmima(
     return t
 
 
-def spasimo(ifc_eisodos: Path, ifc_exodos: Path) -> dict[str, Any]:
+def _amesa_ylika(e: Any) -> list[Any]:
+    return [r.RelatingMaterial for r in getattr(e, "HasAssociations", None) or [] if r.is_a("IfcRelAssociatesMaterial")]
+
+
+def _vale_profil(f: Any, p: dict[str, Any], stoixeia: list[Any], ylika: dict[int, Any]) -> None:
+    """Υλικό και Pset προφίλ. ``ylika``: υλικό ανά στοιχείο (id) που κρατιέται αντί για του προφίλ.
+
+    Καλείται τελευταία: τα GlobalId των νέων οντοτήτων βγαίνουν από τον αύξοντα αριθμό τους και δεν πρέπει να αλλάξουν.
+    """
+    onoma = p["yliko"]["timi"] or PROS_EPIVEVAIOSI
+    omades: dict[int, tuple[Any, list[Any]]] = {}
+    koino: Any = None
+    for e in stoixeia:
+        if _amesa_ylika(e):  # δεν αλλάζει υλικό που δηλώνει ήδη το IFC
+            continue
+        y = ylika.get(e.id())
+        if y is None:
+            if koino is None:
+                koino = next((m for m in f.by_type("IfcMaterial") if m.Name == onoma), None)
+                koino = koino or f.create_entity("IfcMaterial", Name=onoma)
+            y = koino
+        omades.setdefault(y.id(), (y, []))[1].append(e)
+    for y, mel in omades.values():
+        f.create_entity(
+            "IfcRelAssociatesMaterial",
+            GlobalId=_gid("yliko", p["onoma"], str(y.id())),
+            RelatedObjects=mel,
+            RelatingMaterial=y,
+        )
+    psets = [(PSET, idiotites(p))]
+    if p["kataskevastis"]["timi"] is not None:
+        psets.append((PSET_KATASKEVASTI, {"Manufacturer": p["kataskevastis"]["timi"]}))
+    for e in stoixeia:
+        yparxoun = ifcopenshell.util.element.get_psets(e, psets_only=True, should_inherit=False)
+        for n, timi in psets:
+            if n in yparxoun:
+                continue
+            ps = ifcopenshell.api.pset.add_pset(f, product=e, name=n)
+            ifcopenshell.api.pset.edit_pset(f, pset=ps, properties=timi)
+
+
+def spasimo(ifc_eisodos: Path, ifc_exodos: Path, profil: str = PROEPILOGI) -> dict[str, Any]:
     """Γράφει στο ``ifc_exodos`` το IFC με τα τεμάχια και τις μούφες· επιστρέφει την αναφορά (λεξικό)."""
     if ifc_exodos.exists() and ifc_exodos.samefile(ifc_eisodos):
         raise ValueError("η έξοδος θα έγραφε πάνω στο IFC εισόδου")
     par = parametroi_arxeiou()
-    mikos_t = float(par["mikos_temaxiou_m"]["timi"])
-    mikos_m = float(par["mikos_moufas_syndesis_m"]["timi"])
+    pr = fortose(profil)
+    mikos_t = float(pr["mikos_temaxiou_m"]["timi"])
+    mikos_m = float(pr["mikos_moufas_syndesis_m"]["timi"])
     syntel = float(par["syntelestis_megalyteris_diatomis"]["timi"])
-    diastoli = par["apostasi_moufon_diastolis_m"]["timi"]
+    diastoli = pr["apostasi_moufon_diastolis_m"]["timi"]
     lexeis = [str(x) for x in par["lexeis_moufas"]["timi"]]
     if mikos_t <= mikos_m + _ELAXISTO_TEMAXIO:
         raise ValueError("το μήκος τεμαχίου πρέπει να είναι μεγαλύτερο από τη μούφα συν 5 εκ.")
@@ -141,14 +196,22 @@ def spasimo(ifc_eisodos: Path, ifc_exodos: Path) -> dict[str, Any]:
     temaxia: list[dict[str, Any]] = []
     parakampsi: list[dict[str, Any]] = []
     nea: list[Any] = []
+    aspastoi: list[Any] = []  # δεν χρειάζονται σπάσιμο, αλλά ανήκουν στο προφίλ
+    ylika: dict[int, Any] = {}  # υλικό που κρατιέται, ανά στοιχείο
     enoseis_synolo = 0
     for e in sola:
         s = _axonas(e, *pl[e.id()]) if e.id() in pl else None
         if s is None:
             continue
+        palio = profil_stoixeiou(e)
+        if palio is not None and palio != profil:
+            parakampsi.append({"global_id": gid(e), "onoma": e.Name, "aitia": "ALLO-PROFIL", "profil": palio})
+            continue
         # πολυγωνικός σωλήνας (λαιμός, μετατόπιση): κάθε ευθύγραμμο σκέλος σπάει χωριστά, με τη δική του διατομή
         skelh = [Solinas(e, x.a, x.b, x.w, x.n, x.d, s.korifes) for x in s.extra.get("skelh", [])] or [s]
         if len(skelh) == 1 and s.mikos <= mikos_t + 1e-9:
+            if profil != PROEPILOGI and palio is None:
+                aspastoi.append(e)
             continue
         thesis_skelon = [_enoseis(x, mikos_t, mikos_m, kouta_gonon) for x in skelh]
         mesa = sum(m for _, m in thesis_skelon)
@@ -162,7 +225,10 @@ def spasimo(ifc_eisodos: Path, ifc_exodos: Path) -> dict[str, Any]:
         psets = {
             n: {a: b for a, b in v.items() if a != "id"}
             for n, v in ifcopenshell.util.element.get_psets(e, psets_only=True).items()
+            if n != PSET and not (n == PSET_KATASKEVASTI and pr["kataskevastis"]["timi"] is not None)
         }
+        # χωρίς υλικό στο προφίλ, τα τεμάχια κρατούν το υλικό που είχε ο σωλήνας
+        palia_ylika = [y for y in _amesa_ylika(e) if y.is_a("IfcMaterial") and pr["yliko"]["timi"] is None]
         keimena = (e.Name or "Υδρορροή", e.ObjectType, e.Description, e.Tag, e.PredefinedType or "RIGIDSEGMENT")
         # ό,τι ήταν συνδεδεμένο στα άκρα του αρχικού σωλήνα περνά στο πρώτο / τελευταίο τεμάχιο
         geitones = {}
@@ -192,6 +258,7 @@ def spasimo(ifc_eisodos: Path, ifc_exodos: Path) -> dict[str, Any]:
             ]
             arithmos += len(tm)
             nea.extend(tm)
+            ylika.update({t.id(): palia_ylika[0] for t in tm if palia_ylika})
             thyres: list[tuple[Any, Any]] = []
             for i, (x0, x1) in enumerate(zeugi):
                 ta = k.thyra(tm[i], x.a + x.u * x0, "SINK", "SINK", _gid("thyra", gid(tm[i]), "a"))
@@ -221,7 +288,7 @@ def spasimo(ifc_eisodos: Path, ifc_exodos: Path) -> dict[str, Any]:
                     properties={
                         "Diametros_m": _r(x.d * syntel),
                         "Mikos_m": _r(mikos_m),
-                        "PigiMikous": str(par["mikos_moufas_syndesis_m"]["pigi"])[:120],
+                        "PigiMikous": str(pr["mikos_moufas_syndesis_m"]["pigi"])[:120],
                     },
                 )
                 if diast:
@@ -265,6 +332,12 @@ def spasimo(ifc_eisodos: Path, ifc_exodos: Path) -> dict[str, Any]:
         temaxia.append(grammi)
     if nea:
         k.vale_se_systima([x for x in nea if _systima(x) is None], "Όμβρια")
+    for e in aspastoi:
+        if _amesa_ylika(e):
+            parakampsi.append({"global_id": gid(e), "onoma": e.Name, "aitia": "EXEI-HDH-YLIKO"})
+        nea.append(e)
+    if nea:
+        _vale_profil(f, pr, nea, ylika)
     for ent in f:  # ντετερμινιστικά GlobalId: ίδια bytes σε κάθε τρέξιμο
         if ent.id() > megisto_id and hasattr(ent, "GlobalId"):
             ent.GlobalId = _gid(ent.is_a(), str(ent.id()))
@@ -281,9 +354,11 @@ def spasimo(ifc_eisodos: Path, ifc_exodos: Path) -> dict[str, Any]:
         "prosarmogeas": PROSARMOGEAS,
         "eisodos": {"onoma": ifc_eisodos.name, "sha256": _sha(ifc_eisodos)},
         "exodos": {"onoma": ifc_exodos.name, "sha256": _sha(ifc_exodos)},
-        "parametroi": {
-            x: par[x] for x in ("mikos_temaxiou_m", "mikos_moufas_syndesis_m", "apostasi_moufon_diastolis_m")
-        },
+        "profil": {"onoma": profil, "yliko": pr["yliko"], "kataskevastis": pr["kataskevastis"]},
+        "parametroi": {x: pr[x] for x in DIASTASEIS},
+        "simeioseis": []
+        if diastoli is not None
+        else [f"το προφίλ «{profil}» δεν έχει απόσταση μουφών διαστολής: δεν μπήκε καμία μούφα διαστολής"],
         "synolo": {
             "solines_pou_espasan": len(temaxia),
             "temaxia": sum(t["temaxia"] for t in temaxia),

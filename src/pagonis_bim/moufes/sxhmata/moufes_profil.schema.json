@@ -1,0 +1,167 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "ΜΟΥΦ-07: προφίλ υλικού / κατασκευαστή υδρορροών",
+ "type": "object",
+ "additionalProperties": false,
+ "required": [
+  "onoma",
+  "yliko",
+  "kataskevastis",
+  "mikos_temaxiou_m",
+  "mikos_moufas_syndesis_m",
+  "apostasi_moufon_diastolis_m",
+  "vathos_eisxorisis_diastolis_m",
+  "diametroi_m"
+ ],
+ "properties": {
+  "onoma": {
+   "type": "string",
+   "pattern": "^[a-z0-9_]+$"
+  },
+  "yliko": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "timi",
+    "pigi"
+   ],
+   "properties": {
+    "timi": {
+     "type": [
+      "string",
+      "null"
+     ],
+     "minLength": 1
+    },
+    "pigi": {
+     "type": "string",
+     "minLength": 1
+    }
+   }
+  },
+  "kataskevastis": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "timi",
+    "pigi"
+   ],
+   "properties": {
+    "timi": {
+     "type": [
+      "string",
+      "null"
+     ],
+     "minLength": 1
+    },
+    "pigi": {
+     "type": "string",
+     "minLength": 1
+    }
+   }
+  },
+  "mikos_temaxiou_m": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "timi",
+    "pigi"
+   ],
+   "properties": {
+    "timi": {
+     "type": "number",
+     "exclusiveMinimum": 0
+    },
+    "pigi": {
+     "type": "string",
+     "minLength": 1
+    }
+   }
+  },
+  "mikos_moufas_syndesis_m": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "timi",
+    "pigi"
+   ],
+   "properties": {
+    "timi": {
+     "type": "number",
+     "exclusiveMinimum": 0
+    },
+    "pigi": {
+     "type": "string",
+     "minLength": 1
+    }
+   }
+  },
+  "apostasi_moufon_diastolis_m": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "timi",
+    "pigi"
+   ],
+   "properties": {
+    "timi": {
+     "type": [
+      "number",
+      "null"
+     ],
+     "exclusiveMinimum": 0
+    },
+    "pigi": {
+     "type": "string",
+     "minLength": 1
+    }
+   }
+  },
+  "vathos_eisxorisis_diastolis_m": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "timi",
+    "pigi"
+   ],
+   "properties": {
+    "timi": {
+     "type": [
+      "number",
+      "null"
+     ],
+     "exclusiveMinimum": 0
+    },
+    "pigi": {
+     "type": "string",
+     "minLength": 1
+    }
+   }
+  },
+  "diametroi_m": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "timi",
+    "pigi"
+   ],
+   "properties": {
+    "timi": {
+     "type": [
+      "array",
+      "null"
+     ],
+     "minItems": 1,
+     "items": {
+      "type": "number",
+      "exclusiveMinimum": 0
+     }
+    },
+    "pigi": {
+     "type": "string",
+     "minLength": 1
+    }
+   }
+  }
+ }
+}

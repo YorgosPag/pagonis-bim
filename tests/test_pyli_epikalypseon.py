@@ -326,6 +326,43 @@ def test_procheiri_mono_nea_lathi(tmp_path: Path) -> None:
     assert (r.dedomena["synolo"]["lathi"], r.dedomena["synolo"]["stamatoun"]) == (1, 0)
 
 
+def test_allagmena_apo_etoima_trigona(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """ADR-0036: έτοιμα τρίγωνα συγκρίνονται χωρίς τριγωνιστή, με την ίδια κρίση. Οπή ή αβέβαιο κλειδί: όπως πριν."""
+    kouti = (0.0, 0.0, 0.0, 4.0, 0.2, 3.0)
+    onomata = ("IDIOS", "STROGG", "PIO_PANO", "KAI_ALLO", "ME_OPI", "XORIS_KLEIDI")
+
+    def montelo(p: Path, neo: bool) -> Path:
+        m = Mont([("01", 0.0)])
+        for i, n in enumerate(onomata):
+            k = tuple(x + 10 * i * (j % 3 == 1) for j, x in enumerate(kouti))
+            dz = {"STROGG": 1e-5, "PIO_PANO": 0.01, "ME_OPI": 0.01, "XORIS_KLEIDI": 0.01}.get(n, 0.0) * neo
+            koutia = [(*k[:5], k[5] + dz)] + [(5.0, *k[1:3], 6.0, *k[4:])] * (neo and n == "KAI_ALLO")
+            e = m.stoixeio("IfcWall", n, "01", koutia)
+            if n == "ME_OPI":
+                o = m.stoixeio("IfcOpeningElement", "OPI", "01", [(1, k[1] - 1, 1, 2, k[4] + 1, 2)])
+                m.f.create_entity(
+                    "IfcRelVoidsElement", ifcopenshell.guid.new(), RelatingBuildingElement=e, RelatedOpeningElement=o
+                )
+        return m.grapse(p)
+
+    neo, vasi = montelo(tmp_path / "n.ifc", True), montelo(tmp_path / "v.ifc", False)
+    kan = diavase_kanones(None)
+
+    def trexe() -> tuple[set[str], set[str]]:
+        """Ονόματα όσων βγήκαν αλλαγμένα, και όσων της βάσης πέρασαν από τον τριγωνιστή."""
+        n, v = Montelo(neo, None, 1), Montelo(vasi, None, 1)
+        for m in (n, v):
+            m.kleidia()[next(e.id() for e in m.stoixeia.values() if e.Name == "XORIS_KLEIDI")] = None
+        r = pyli_mod.allagmena(n, v, kan)[0]
+        return {n.stoixeia[g].Name for g in r}, {v.stoixeia[g].Name for g in v.st}
+
+    allaxan = {"PIO_PANO", "KAI_ALLO", "ME_OPI", "XORIS_KLEIDI"}
+    assert trexe() == (allaxan, {"ME_OPI", "XORIS_KLEIDI"})
+    monkeypatch.setattr(pyli_mod, "etoima_trigona", lambda *a, **k: {})
+    palia, me_trigonisti = trexe()
+    assert palia == allaxan and me_trigonisti >= set(onomata) - {"IDIOS"}
+
+
 def test_procheiri_dilosi_pou_xathike(tmp_path: Path) -> None:
     r = pyli(_montelo(tmp_path / "n.ifc"), "procheiri", vasi=_montelo(tmp_path / "v.ifc", dilosi=""), nimata=1)
     assert _onomata(r.dedomena) == {SOL: "epikalypsi"}

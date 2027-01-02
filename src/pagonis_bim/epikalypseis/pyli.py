@@ -1028,13 +1028,29 @@ def allagmena(neo: Montelo, vasi: Montelo, kan: Kanones) -> tuple[set[str], set[
             r.add(g)
         elif kn[g] is None or kn[g] != kv[g]:
             na_sygkrithoun.append(g)
+
     # άλλο κλειδί μπορεί να είναι μόνο άλλη γραφή του ίδιου σώματος: συγκρίνονται τα πλέγματα
-    neo.fortose(na_sygkrithoun)
-    vasi.fortose(na_sygkrithoun)
+    def idio(a: Plegma, b: Plegma) -> bool:
+        if a[0].shape != b[0].shape or not np.array_equal(a[1], b[1]):
+            return False
+        return float(np.abs(a[0] - b[0]).max(initial=0)) <= kan.oria.strogg_m  # με NaN βγαίνει «άλλαξε»
+
+    # Έτοιμα τρίγωνα και στα δύο IFC συγκρίνονται όπως γράφτηκαν: ο τριγωνιστής θέλει ως 1 ms για το καθένα. Χωρίς
+    # κλειδί δεν είναι βέβαιο ότι το σώμα είναι μόνο αυτά τα τρίγωνα (προσθήκες από αντίστροφη σχέση).
+    me_kleidi = [g for g in na_sygkrithoun if kn[g] is not None and kv[g] is not None]
+    en, ev = (etoima_trigona(m.f, [m.stoixeia[g] for g in me_kleidi]) for m in (neo, vasi))
+    loipa: list[str] = []
     for g in na_sygkrithoun:
+        x, y = en.get(neo.stoixeia[g].id()), ev.get(vasi.stoixeia[g].id())
+        if x is None or y is None:
+            loipa.append(g)
+        elif not idio(x, y):
+            r.add(g)
+    neo.fortose(loipa)
+    vasi.fortose(loipa)
+    for g in loipa:
         a, b = neo.st.get(g), vasi.st.get(g)
-        idio = a is not None and b is not None and a.v.shape == b.v.shape and np.array_equal(a.t, b.t)
-        if not idio or float(np.abs(a.v - b.v).max()) > kan.oria.strogg_m:  # type: ignore[union-attr]
+        if a is None or b is None or not idio((a.v, a.t), (b.v, b.t)):
             r.add(g)
     return r, {z for z, s in vasi.sxeseis.items() if neo.sxeseis.get(z) != s}
 

@@ -318,8 +318,9 @@ class Elegktis:
         Μετρά ό,τι είναι μέσα στον χώρο: πόσο μπαίνει στον τοίχο το κρίνει ο έλεγχος 1.
         """
         q = self.rooms[a.xwros][0] if a.xwros in self.rooms else a.g
-        ka, kb = (Kouti(e.g.intersection(q), e.y0, e.y1, typos_eidous(e.n, e.typos_ifc)) for e in (a, b))
-        return enthetos(ka, kb, self.kan["genika"], self.k)
+        genika = self.kan["genika"]
+        ka, kb = (Kouti(e.g.intersection(q), e.y0, e.y1, typos_eidous(e.n, e.typos_ifc, genika)) for e in (a, b))
+        return enthetos(ka, kb, genika, self.k)
 
     def kopi_pagkou(self, pagkos: Stoixeio, kouti: Stoixeio, ov: BaseGeometry) -> str:
         """Πάγκος που κόβεται γύρω από κουτί στήλης: οι διαστάσεις της κοπής για τον επιπλοποιό, αλλιώς κενό.

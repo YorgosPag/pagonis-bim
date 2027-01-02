@@ -27,14 +27,19 @@ class Kouti(NamedTuple):
     typos_ifc: str
 
 
-def typos_eidous(n: object, typos_ifc: str) -> str:
+def typos_eidous(n: object, typos_ifc: str, genika: Mapping[str, Any]) -> str:
     """Το ``PredefinedType``· αν λείπει, το είδος υγιεινής που λέει η ΠΡΩΤΗ λέξη του ονόματος.
 
     ``ΝΙΠΤΗΡΑΣ_50`` → ``WASHHANDBASIN``. ``ΚΟΥΖ_ΝΕΡΟΧΥΤΗΣ_60`` και ``ΕΠΙΠΛΟ_ΝΙΠΤΗΡΑ`` είναι έπιπλα και μένουν ως έχουν.
+    Το ίδιο το ``ΝΕΡΟΧΥΤΟΥ ΝΤΟΥΛΑΠΙ``: έχει λέξη επίπλου (``genika.lexeis_epiplou``, ολόκληρες λέξεις, ώστε
+    ``ΝΙΠΤΗΡΑΣ ΠΑΓΚΟΥ`` να μένει νιπτήρας).
     """
     if typos_ifc not in ("", "NOTDEFINED", "USERDEFINED"):
         return typos_ifc
-    grammi = pinakas.vres(lexeis(n).split("_")[0])
+    prwti, *alles = lexeis(n).split("_")
+    if not set(genika["lexeis_epiplou"]["timi"]).isdisjoint(alles):
+        return typos_ifc
+    grammi = pinakas.vres(prwti)
     return grammi.typos if grammi is not None and grammi.typos in EIDH_YGIEINHS else typos_ifc
 
 
@@ -56,10 +61,10 @@ def enthetos(eidos: Kouti, epiplo: Kouti, genika: Mapping[str, Any], ana_cm: flo
     return bool(eidos.g.difference(foreas).area <= float(genika["anoxi_epikalypsis_cm2"]["timi"]) * ana_cm * ana_cm)
 
 
-def kouti(e: Mapping[str, Any], g: BaseGeometry) -> Kouti:
+def kouti(e: Mapping[str, Any], g: BaseGeometry, genika: Mapping[str, Any]) -> Kouti:
     """Το ``Kouti`` ενός επίπλου της σελίδας με κάτοψη ``g``."""
     y0, y1 = float(e.get("y0", 0)), float(e.get("y1", 1e9))
-    return Kouti(g, y0, y1, typos_eidous(e["n"], str(e.get("typos_ifc") or "")))
+    return Kouti(g, y0, y1, typos_eidous(e["n"], str(e.get("typos_ifc") or ""), genika))
 
 
 def exei_pagko(
@@ -69,7 +74,7 @@ def exei_pagko(
     ola = list(epipla)
     if any(oikogeneia_epiplou(e, kan) == "ΚΟΥΖ" for e, _ in ola):
         return True
-    koutia = [kouti(e, g) for e, g in ola if g is not None]
+    koutia = [kouti(e, g, kan["genika"]) for e, g in ola if g is not None]
     neroxytes = [k for k in koutia if k.typos_ifc == "SINK"]
     return any(enthetos(a, b, kan["genika"], ana_cm) for a in neroxytes for b in koutia if a is not b)
 

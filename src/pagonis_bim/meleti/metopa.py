@@ -125,7 +125,7 @@ class Metopa:
                 float(e.get("y0", 0) or 0),
                 float(e.get("y1", 0) or 0),
                 str(e.get("vlepei") or ""),
-                typos_eidous(e["n"], str(e.get("typos_ifc") or "")),
+                typos_eidous(e["n"], str(e.get("typos_ifc") or ""), self.kan["genika"]),
             )
             for e in d.get("epipla", [])
             if len(e.get("p") or []) >= 3 and (g := Polygon([tuple(p) for p in e["p"]]).buffer(0)) is not None

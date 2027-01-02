@@ -1485,7 +1485,7 @@ def zwnes_epiplon_ifc(
         if a is b or ga is None or gb is None:
             return False
         # ό,τι χώνεται στον σοβά δεν μετρά, όπως στον έλεγχο 2
-        return enthetos(kouti(a, ga.intersection(q)), kouti(b, gb.intersection(q)), genika, ana_cm)
+        return enthetos(kouti(a, ga.intersection(q), genika), kouti(b, gb.intersection(q), genika), genika, ana_cm)
 
     for e in d.get("epipla", []):
         g = polygono(e.get("p"))

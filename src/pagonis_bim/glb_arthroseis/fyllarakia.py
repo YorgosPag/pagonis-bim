@@ -22,7 +22,7 @@ import ifcopenshell.util.element as uel
 import numpy as np
 from numpy.typing import NDArray
 
-from ..fora.glb import _accessor
+from ..fora.glb import _accessor, _theseis
 from ..glb_klasi import emploutismos as _k
 from ..glb_orofon import fortose_paragogo
 
@@ -191,7 +191,7 @@ def _diavase_prims(js: dict[str, Any], bn: bytes) -> list[Prim]:
     apo: list[Prim] = []
     for p in js["meshes"][0]["primitives"]:
         a = p["attributes"]
-        thesi = _accessor(js, bn, a["POSITION"]).astype(np.float32)
+        thesi = _theseis(js, bn, 0, a["POSITION"]).astype(np.float32)
         deiktes = _accessor(js, bn, p["indices"]).astype(np.uint32).reshape(-1, 3)
         apo.append((p["material"], thesi, deiktes, _accessor(js, bn, a["_FEATURE_ID_0"]).astype(np.uint16)))
     return apo
@@ -228,6 +228,11 @@ def _grapse(js: dict[str, Any], prims: list[Prim], sympiesi: bool) -> tuple[dict
         neo, chunks = _k.diavase_glb(p.read_bytes())
     mesh = {**js["meshes"][0], "primitives": neo["meshes"][0]["primitives"]}
     apo = {**js, "meshes": [mesh], **{k: neo[k] for k in ("buffers", "bufferViews", "accessors")}}
+    # Οι νέες θέσεις είναι σε μέτρα: η κλίμακα της κβάντισης στον κόμβο θα εφαρμοζόταν δεύτερη φορά.
+    if "KHR_mesh_quantization" in js.get("extensionsUsed", []):
+        apo["nodes"] = [{k: v for k, v in n.items() if k not in ("translation", "scale")} for n in js["nodes"]]
+        for kleidi in ("extensionsUsed", "extensionsRequired"):
+            apo[kleidi] = [e for e in js.get(kleidi, []) if e != "KHR_mesh_quantization"]
     return apo, chunks[1][1]
 
 

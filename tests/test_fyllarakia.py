@@ -220,3 +220,34 @@ def test_entoli_glb_arthroseis(tmp_path: Path, capsys: pytest.CaptureFixture[str
     assert main([*entoli, str(tmp_path / "ola"), "--ola-ta-fyllarakia"]) == 0
     js, _ = diavase_glb((tmp_path / "ola/montelo_3d_01.glb").read_bytes())
     assert len(js["meshes"][0]["extras"]["features"]) == 8
+
+
+def _kvantise(js: dict[str, Any], bn: bytes) -> tuple[dict[str, Any], bytes]:
+    """Όπως μετά την κβάντιση (``KHR_mesh_quantization``): θέσεις int16 κανονικοποιημένες, μέτρα μέσω του κόμβου."""
+    klimaka, metatopisi = 4.0, [0.5, 1.0, 0.0]
+    for p in js["meshes"][0]["primitives"]:
+        i = p["attributes"]["POSITION"]
+        m = (_accessor(js, bn, i).astype(np.float64) - metatopisi) / klimaka
+        q = np.zeros((len(m), 4), np.int16)  # 3 συνιστώσες + γέμισμα, βήμα 8
+        q[:, :3] = np.round(m * 32767)
+        js["bufferViews"].append({"buffer": 0, "byteOffset": len(bn), "byteLength": q.nbytes, "byteStride": 8})
+        bn += q.tobytes()
+        js["accessors"][i] = {**js["accessors"][i], "bufferView": len(js["bufferViews"]) - 1, "byteOffset": 0}
+        js["accessors"][i] |= {"componentType": 5122, "normalized": True}
+    js["nodes"][0] |= {"scale": [klimaka] * 3, "translation": metatopisi}
+    js["extensionsUsed"] = js["extensionsRequired"] = ["KHR_mesh_quantization"]
+    js["buffers"][0]["byteLength"] = len(bn)
+    return js, bn
+
+
+def test_kvantismeno_glb_dinei_ta_idia_metra(tmp_path: Path) -> None:
+    js, chunks = diavase_glb(_glb(tmp_path / "p.glb", _rolo()).read_bytes())
+    js, bn = _kvantise(js, chunks[1][1])
+    neo, nchunks, ap = fy.symptyxe(js, [chunks[0], (chunks[1][0], bn)], KOYR)
+    assert [len(o) for o in ap.omades] == [4]
+    koutia = _koutia(neo, nchunks[1][1])
+    assert koutia["TOIXOS"] == pytest.approx([2, 0, 0, 3, 2, 0.2], abs=1e-3)
+    assert koutia["ODIGOS_2"] == pytest.approx([0.47, 0, -0.02, 0.5, 2, 0.02], abs=1e-3)
+    # οι θέσεις είναι πια σε μέτρα: κλίμακα στον κόμβο θα τις εφάρμοζε δεύτερη φορά
+    assert not {"scale", "translation"} & set(neo["nodes"][0])
+    assert "KHR_mesh_quantization" not in neo.get("extensionsUsed", []) + neo.get("extensionsRequired", [])

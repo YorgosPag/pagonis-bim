@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 import hashlib
 import json
 from pathlib import Path
@@ -16,7 +17,9 @@ from ezdxf.filemanagement import new as neo_dxf
 from ezdxf.filemanagement import readfile
 
 from pagonis_bim.cli import main
+from pagonis_bim.koufomata import apografi as ap
 from pagonis_bim.koufomata import portes_dxf as pd
+from pagonis_bim.plegma import plegmata
 from test_koufomata_apografi import Mont
 
 PROTYPO = r"^F(\d+)\.dxf$"
@@ -264,6 +267,67 @@ def test_orofos_ifc_xoris_dxf(tmp_path: Path) -> None:
     xoris = [x for x in e.get(pd.E_DEN_SYGKRITHIKE, []) if x.orofos == "09"]
     assert len(xoris) == 1 and "DXF" in xoris[0].leptomeries
     assert "## Όροφοι χωρίς αντιστοιχία" in pd.md_bytes(sy).decode("utf-8")
+
+
+def _tris_orofoi(tmp_path: Path) -> Path:
+    """Όροφοι 01, 02 και ΔΩΜΑ με τοίχο, χώρους και πόρτα· ο 03 με πόρτα χωρίς καμία γεωμετρία."""
+    m = Mont()
+    orofoi = {"01": m.orofos, **{o: _orofos(m, o) for o in ("02", "ΔΩΜΑ", "03")}}
+    for o in ("01", "02", "ΔΩΜΑ"):
+        m.orofos = orofoi[o]
+        m.stoixeio("IfcWall", f"ΤΟΙΧΟΣ_{o}", [(0, 0, 0, 10, 0.2, 3)])
+        m.stoixeio("IfcStair", f"ΣΚΑΛΑ_{o}", [(7, 1, 0, 8, 3, 1)])
+        m.stoixeio("IfcSpace", f"ΣΑΛΟΝΙ_{o}", [(0, 0.2, 0, 10, 5, 0.01)])
+        m.stoixeio("IfcSpace", f"ΕΞΩ_{o}", [(0, -5, 0, 10, 0, 0.01)])
+        _porta(m, f"ΠΟΡΤΑ_{o}", 1.0, 0.9, f"Π_{o}")
+        m.stoixeio("IfcWindow", f"ΠΑΡΑΘΥΡΟ_{o}", [(4.0, 0.05, 1.0, 5.0, 0.15, 2.2)], tag=f"Κ_{o}")
+    m.orofos = orofoi["03"]
+    m.stoixeio("IfcDoor", "ΠΟΡΤΑ_03", [], tag="Π_03")
+    return m.grapse(tmp_path / "m.ifc")
+
+
+def test_geometria_mono_gia_orofous_me_dxf(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """DXF μόνο για τον 01: ένα πέρασμα γεωμετρίας, κάθε στοιχείο μία φορά, μόνο κουφώματα και χώροι του 01."""
+    ifc = _tris_orofoi(tmp_path)
+    perasmata: list[list[Any]] = []
+
+    def katagrafi(f: Any, stoixeia: list[Any], **kw: Any) -> Any:
+        perasmata.append(stoixeia)
+        return plegmata(f, stoixeia, **kw)
+
+    monkeypatch.setattr("pagonis_bim.koufomata.apografi.plegmata", katagrafi)
+    sy = pd.sygkrine(ifc, tmp_path / "dxf", _dxf(tmp_path / "dxf", ["F1.dxf"]), protypo=PROTYPO)
+    [stoixeia] = perasmata
+    assert sorted(e.Name for e in stoixeia) == sorted(
+        [
+            "ΠΟΡΤΑ_01",
+            "ΑΝΟΙΓΟΜΕΝΟ_ΦΥΛΛΟ_Π_01",
+            "ΜΕΝΤΕΣΕΣ_ΕΠΑΝΩ_Π_01",
+            "ΜΕΝΤΕΣΕΣ_ΚΑΤΩ_Π_01",
+            "ΧΕΡΟΥΛΙ_Π_01",
+            "ΠΑΡΑΘΥΡΟ_01",
+            "ΣΑΛΟΝΙ_01",
+            "ΕΞΩ_01",
+        ]
+    )
+    # η αναφορά κρατά τα μηνύματα για τους ορόφους χωρίς DXF· ο 03 δεν έχει κούφωμα με γεωμετρία, όπως και πριν
+    assert (sy.portes, sy.toxa) == (1, 1)
+    assert [(e.eidos, e.orofos) for e in sy.eyrimata] == [
+        (pd.E_DEN_SYGKRITHIKE, "02"),
+        (pd.E_DEN_SYGKRITHIKE, "ΔΩΜΑ"),
+    ]
+
+
+def test_koufomata_orofon_idia_me_tin_apografi(tmp_path: Path) -> None:
+    """Τα κουφώματα του ζητούμενου ορόφου βγαίνουν ίδια με την πλήρη απογραφή, εκτός από τον τοίχο (δεν ζητείται)."""
+    ifc = _tris_orofoi(tmp_path)
+    ola = ap.apografi(ifc)
+    a = ap.koufomata_orofon(ifc, lambda onoma: onoma == "02")
+    assert a.ifc_sha256 == ola.ifc_sha256 and set(a.orofoi) == set(ola.orofoi) == {"01", "02", "ΔΩΜΑ"}
+    assert a.orofoi["01"] == a.orofoi["ΔΩΜΑ"] == [] and a.orofoi_ifc == ["01", "02", "03", "ΔΩΜΑ"]
+    anamenomena = [dataclasses.replace(k, toixos="", toixos_gid="") for k in ola.orofoi["02"].koufomata]
+    assert a.orofoi["02"] == anamenomena and len(anamenomena) == 2
+    assert set(anamenomena[0].xoroi.values()) == {"ΣΑΛΟΝΙ_02", "ΕΞΩ_02"}
 
 
 def test_dxf_xoris_orofo_ifc(tmp_path: Path) -> None:

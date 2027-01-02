@@ -165,6 +165,39 @@ def test_psygeio_porta_syskeyhs() -> None:
     assert [p["n"] for p in elegxoi.elegxe(d).portes_syskeywn] == ["πόρτα ΨΥΓΕΙΟ_60x65"]
 
 
+@pytest.mark.parametrize(
+    ("onoma", "katigoria", "platos", "vathos", "zwnh"),
+    [
+        ("ΝΤΟΥΖΙΕΡΑ_80x80", "ΛΟΥΤΡΟ/WC", 80, 80, 75),
+        ("ΠΛΥΝΤΗΡΙΟ_SLIM_60x45", "ΛΟΥΤΡΟ/WC", 60, 45, 90),
+        ("ΠΛΥΝΤΗΡΙΟ_ΡΟΥΧΩΝ_60", "ΚΟΥΖΙΝΑ", 60, 60, 90),
+        ("ΚΑΝΑΠΕΣ_3", "ΚΟΥΖΙΝΑ", 185, 85, 45),
+    ],
+)
+def test_zwnh_mprosta_ana_eidos(onoma: str, katigoria: str, platos: int, vathos: int, zwnh: int) -> None:
+    """Είδος με πλάτη στη μέση του τοίχου y=0: η ζώνη του έχει το πλάτος του και το βάθος των κανόνων, μπροστά του."""
+    rooms = [{"id": "X1", "name": "Χ", "katigoria": katigoria, "p": _orth(0, 0, 400, 300)}]
+    epipla = [{"n": onoma, "xwros": "Χ", "p": _orth(100, 0, 100 + platos, vathos), "y0": 0, "y1": 85}]
+    (z,) = _zwnes(rooms, epipla)
+    assert z["n"].startswith("ΖΩΝΗ_") and z["xwros"] == "X1"
+    assert Polygon(z["p"]).bounds == pytest.approx((100.0, vathos, 100.0 + platos, vathos + zwnh))
+
+
+@pytest.mark.parametrize(
+    ("onoma", "vathos", "porta"),
+    [("ΚΟΥΖ_ΕΣΤΙΕΣ_ΦΟΥΡΝΟΣ_60", 60, 50), ("ΚΟΥΖ_ΠΛΥΝΤΗΡΙΟ_ΠΙΑΤΩΝ_60", 60, 60), ("ΨΥΓΕΙΟ_60x65", 65, 60)],
+)
+def test_porta_syskeyhs_mprosta_me_vathos_kanonwn(onoma: str, vathos: int, porta: int) -> None:
+    """Η πόρτα κάθε συσκευής ανοίγει μπροστά της, σε όλο το πλάτος της και ως το βάθος ``porta`` των κανόνων."""
+    rooms = [{"id": "K1", "name": "ΚΟΥΖΙΝΑ", "katigoria": "ΚΟΥΖΙΝΑ", "p": _orth(0, 0, 400, 300)}]
+    epipla = [{"n": onoma, "xwros": "ΚΟΥΖΙΝΑ", "p": _orth(100, 0, 160, vathos), "y0": 0, "y1": 90}]
+    d: dict[str, Any] = {"rooms": rooms, "epipla": epipla, "zwnes": _zwnes(rooms, epipla), "anoigmata": []}
+    d |= {"portes_syskeywn": [], "res": [], "summary": {"SYGKROUSEIS": 0, "PROSOXH": 0}}
+    (p,) = elegxoi.elegxe(d).portes_syskeywn
+    assert p["n"] == f"πόρτα {onoma}"
+    assert Polygon(p["p"]).bounds == pytest.approx((100.0, vathos, 160.0, vathos + porta))
+
+
 def test_psygeiothiki_den_pairnei_porta_syskeyhs() -> None:
     """#461: ``ΨΥΓΕΙΟΘΗΚΗ_X`` με ζώνη δίπλα του δεν είναι ψυγείο: καμία πόρτα στα ``portes_syskeywn``
     (κλειδώνει τον κανόνα ολόκληρης λέξης στους ελέγχους, όχι μόνο στην παραγωγή ζωνών)."""

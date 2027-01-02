@@ -37,7 +37,7 @@ from . import anoikta as an
 from . import evrima_kleidi as ek
 from . import kanones as kn
 from .dilomenes import VLEPEI
-from .prothema import EIDH_YGIEINHS, Kouti, enthetos
+from .prothema import EIDH_YGIEINHS, Kouti, enthetos, typos_eidous
 from .prothema import typos_onomatos as _typos
 from .xwroi import Xwroi
 
@@ -318,8 +318,9 @@ class Elegktis:
         Μετρά ό,τι είναι μέσα στον χώρο: πόσο μπαίνει στον τοίχο το κρίνει ο έλεγχος 1.
         """
         q = self.rooms[a.xwros][0] if a.xwros in self.rooms else a.g
-        ka, kb = (Kouti(e.g.intersection(q), e.y0, e.y1, e.typos_ifc) for e in (a, b))
-        return enthetos(ka, kb, self.t("genika", "enthetoi_typoi_ifc"), self.tol)
+        genika = self.kan["genika"]
+        ka, kb = (Kouti(e.g.intersection(q), e.y0, e.y1, typos_eidous(e.n, e.typos_ifc, genika)) for e in (a, b))
+        return enthetos(ka, kb, genika, self.k)
 
     def kopi_pagkou(self, pagkos: Stoixeio, kouti: Stoixeio, ov: BaseGeometry) -> str:
         """Πάγκος που κόβεται γύρω από κουτί στήλης: οι διαστάσεις της κοπής για τον επιπλοποιό, αλλιώς κενό.
@@ -354,9 +355,10 @@ class Elegktis:
     def kouti_zwnh(self) -> None:
         eks = self.t("eksaireseis_zwnhs")
         for z in self.zwnes:
-            idiokt = [o.n for o in self.idioktites(z)]
+            idioktites = self.idioktites(z)
+            idiokt = [o.n for o in idioktites]
             for e in self.tou_xwrou(z.xwros):
-                if not self.kato(e):
+                if not self.kato(e) or any(self.enthetos(e, o) for o in idioktites):  # προεξέχει από το έπιπλό του
                     continue
                 ov = e.g.intersection(z.g)
                 if ov.area <= self.tol:

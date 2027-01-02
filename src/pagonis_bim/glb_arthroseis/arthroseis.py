@@ -37,6 +37,7 @@ import json
 import math
 import re
 import shutil
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -72,6 +73,11 @@ KLIRONOMIA = ("IfcShadingDevice",)
 # (`--kourtina-objecttype`) στον κόμβο κουρτίνας· αν αλλάξει μόνο η μία παράμετρος, το `provlimata` το λέει.
 KOURTINA_OBJECTTYPE = "ΚΟΥΡΤΙΝΑ"
 ROLOS_KOMVOU = (KOURTINA_OBJECTTYPE,)
+
+
+# Πίνακας 4×4 στον κόσμο μιας τοποθέτησης. Προεπιλογή το ifcopenshell· όποιος μόνο διαβάζει δίνει δικό του με μνήμη.
+Thesi = Callable[[Any], Any]
+_THESI: Thesi = ifcopenshell.util.placement.get_local_placement
 
 
 @dataclass(frozen=True)
@@ -149,11 +155,11 @@ def _goneas_koufoma(e: Any) -> Any:
     return None
 
 
-def _fora(goneas: Any) -> list[float] | None:
+def _fora(goneas: Any, thesi: Thesi) -> list[float] | None:
     """+Y του ObjectPlacement του γονέα, οριζόντιο και μοναδιαίο, σε κόσμο του 3D (Y πάνω)· None χωρίς πλαίσιο."""
     if getattr(goneas, "ObjectPlacement", None) is None:
         return None
-    m = np.array(ifcopenshell.util.placement.get_local_placement(goneas.ObjectPlacement), dtype=float)
+    m = np.array(thesi(goneas.ObjectPlacement), dtype=float)
     y = m[:3, 1].copy()
     y[2] = 0.0
     n = float(np.linalg.norm(y))
@@ -162,10 +168,10 @@ def _fora(goneas: Any) -> list[float] | None:
     return [x + 0.0 for x in _y_pano(y / n)]
 
 
-def _plaisio(e: Any, k: float) -> dict[str, Any] | None:
+def _plaisio(e: Any, k: float, thesi: Thesi) -> dict[str, Any] | None:
     if getattr(e, "ObjectPlacement", None) is None:
         return None
-    m = np.array(ifcopenshell.util.placement.get_local_placement(e.ObjectPlacement), dtype=float)
+    m = np.array(thesi(e.ObjectPlacement), dtype=float)
     p: dict[str, Any] = {
         "arxi": _y_pano(m[:3, 3] * k),
         "x": _y_pano(m[:3, 0]),
@@ -206,7 +212,7 @@ def _times(prop: Any, k: float, g: float = 1.0) -> list[Any]:
     ]
 
 
-def _arth(e: Any, k: float, g: float = 1.0) -> tuple[list[dict[str, Any]] | None, str | None]:
+def _arth(e: Any, k: float, g: float = 1.0, thesi: Thesi = _THESI) -> tuple[list[dict[str, Any]] | None, str | None]:
     """Το `PAGONIS_Arthrosi` ως λίστα αρθρώσεων (μία εγγραφή ανά άρθρωση), όπως το διαβάζει το `arthroseis.js`:
     [{JointType, AxisLocation:[x,y,z], AxisDirection:[x,y,z], LowerLimit, UpperLimit, DefaultValue, Mode,
     ParentGlobalId?}]. Πολλές αρθρώσεις: κάθε ιδιότητα λίστα μήκους n (AxisLocation / AxisDirection: 3·n αριθμοί, ανά
@@ -226,7 +232,7 @@ def _arth(e: Any, k: float, g: float = 1.0) -> tuple[list[dict[str, Any]] | None
     if n == 0:
         return None, "λείπει το JointType"
     m = (
-        np.array(ifcopenshell.util.placement.get_local_placement(e.ObjectPlacement), dtype=float)
+        np.array(thesi(e.ObjectPlacement), dtype=float)
         if getattr(e, "ObjectPlacement", None) is not None
         else np.eye(4)  # χωρίς τοποθέτηση το τοπικό σύστημα είναι ο κόσμος
     )
@@ -288,7 +294,7 @@ def _klironomia(
             x = ifcopenshell.util.element.get_aggregate(x)
 
 
-def _rolo_typou(e: Any, k: float) -> tuple[dict[str, Any] | None, str | None]:
+def _rolo_typou(e: Any, k: float, thesi: Thesi) -> tuple[dict[str, Any] | None, str | None]:
     """Το `PAGONIS_Rolo` του τύπου του `e` ως πεδίο `rolo` (μέτρα, κόσμος 3D) ή (None, πρόβλημα / None)."""
     t = ifcopenshell.util.element.get_type(e)
     if t is None:
@@ -315,7 +321,7 @@ def _rolo_typou(e: Any, k: float) -> tuple[dict[str, Any] | None, str | None]:
     if len(dd) != 3:
         return None, f"{PSET_ROLO}: το DepthDirection δεν είναι 3 αριθμοί"
     m = (
-        np.array(ifcopenshell.util.placement.get_local_placement(e.ObjectPlacement), dtype=float)
+        np.array(thesi(e.ObjectPlacement), dtype=float)
         if getattr(e, "ObjectPlacement", None) is not None
         else np.eye(4)
     )
@@ -334,11 +340,11 @@ def _rolo_typou(e: Any, k: float) -> tuple[dict[str, Any] | None, str | None]:
     return d, None
 
 
-def _rolo(model: Any, apo: dict[str, dict[str, Any]], k: float, provlimata: list[dict[str, Any]]) -> None:
+def _rolo(model: Any, apo: dict[str, dict[str, Any]], k: float, provlimata: list[dict[str, Any]], thesi: Thesi) -> None:
     """Το `rolo` του ρολού (τύπος με `PAGONIS_Rolo`) στο ρολό και σε κάθε IfcShadingDevice κάτω από αυτό (#505)."""
     rola: dict[int, dict[str, Any] | None] = {}
     for e in model.by_type("IfcShadingDevice"):
-        r, provlima = _rolo_typou(e, k)
+        r, provlima = _rolo_typou(e, k, thesi)
         if provlima is not None:
             provlimata.append({"gid": e.GlobalId, "onoma": e.Name, "provlima": provlima})
         rola[e.id()] = r
@@ -358,6 +364,7 @@ def arthroseis_ifc(
     fyllo: str = FYLLO,
     klironomia: tuple[str, ...] = KLIRONOMIA,
     rolos_komvou: tuple[str, ...] = ROLOS_KOMVOU,
+    thesi: Thesi = _THESI,
 ) -> dict[str, dict[str, Any]]:
     """GlobalId → {operationType?, plaisio?, arth?, fora?, rolo?} για πόρτες, παράθυρα, ρολά, στοιχεία με
     PAGONIS_Arthrosi και ανοιγόμενα φύλλα (`fyllo`: κανονική έκφραση στο Name των IfcMember)."""
@@ -373,10 +380,10 @@ def arthroseis_ifc(
         op = _operation(e)
         if op:
             d["operationType"] = op
-        pl = _plaisio(e, k)
+        pl = _plaisio(e, k, thesi)
         if pl is not None:
             d["plaisio"] = pl
-        ar, provlima = _arth(e, k, g)
+        ar, provlima = _arth(e, k, g, thesi)
         if ar is not None:
             d["arth"] = ar
         if provlima is not None:
@@ -390,10 +397,10 @@ def arthroseis_ifc(
         if not re_fyllo.search(str(e.Name or "")):
             continue
         gon = _goneas_koufoma(e)
-        if gon is not None and _anoigei(gon) and (fo := _fora(gon)) is not None:
+        if gon is not None and _anoigei(gon) and (fo := _fora(gon, thesi)) is not None:
             apo.setdefault(e.GlobalId, {})["fora"] = fo
     _klironomia(model, apo, klironomia, rolos_komvou)
-    _rolo(model, apo, k, provlimata)
+    _rolo(model, apo, k, provlimata, thesi)
     return apo
 
 

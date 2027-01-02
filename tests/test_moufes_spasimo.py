@@ -365,3 +365,67 @@ def test_geniko_krata_to_yliko_tou_solina(tmp_path: Path) -> None:
     spasimo(eis, tmp_path / "p" / "b.ifc", "pvc_u")
     f = ifcopenshell.open(str(tmp_path / "p" / "b.ifc"))
     assert all(_ylika(e) == ["PVC-U"] for e in f.by_type("IfcPipeSegment"))
+
+
+def _vale_yliko(m: Mont, e: Any, yliko: Any) -> None:
+    m.f.create_entity(
+        "IfcRelAssociatesMaterial", GlobalId=ifcopenshell.guid.new(), RelatedObjects=[e], RelatingMaterial=yliko
+    )
+
+
+def _vale_apo_pigi(m: Mont, s: Any, pigi: str) -> None:
+    """Υλικό «Αλουμίνιο» στον σωλήνα: άμεσα, με σύνολο προφίλ ή από τον τύπο."""
+    y = m.f.create_entity("IfcMaterial", Name="Αλουμίνιο")
+    if pigi == "amesa":
+        _vale_yliko(m, s, y)
+    elif pigi == "synolo_profil":
+        p = m.f.create_entity("IfcCircleHollowProfileDef", ProfileType="AREA", Radius=0.05, WallThickness=0.002)
+        mp = m.f.create_entity("IfcMaterialProfile", Material=y, Profile=p)
+        _vale_yliko(m, s, m.f.create_entity("IfcMaterialProfileSet", MaterialProfiles=[mp]))
+    else:
+        tipos = m.f.create_entity("IfcPipeSegmentType", GlobalId=ifcopenshell.guid.new(), PredefinedType="NOTDEFINED")
+        m.f.create_entity(
+            "IfcRelDefinesByType", GlobalId=ifcopenshell.guid.new(), RelatedObjects=[s], RelatingType=tipos
+        )
+        _vale_yliko(m, tipos, y)
+
+
+def _onomata_ylikou(e: Any) -> list[str]:
+    y = ifcopenshell.util.element.get_material(e, should_skip_usage=True)
+    if y is None:
+        return []
+    return [y.Name] if y.is_a("IfcMaterial") else [p.Material.Name for p in y.MaterialProfiles]
+
+
+def _yliko_pset(e: Any) -> str:
+    return str(ifcopenshell.util.element.get_psets(e)[profil.PSET]["Yliko"])
+
+
+PIGES = ["amesa", "synolo_profil", "typos"]
+
+
+@pytest.mark.parametrize("pigi", PIGES)
+def test_geniko_krata_to_yliko_apo_kathe_pigi(tmp_path: Path, pigi: str) -> None:
+    m = _mont()
+    (s,) = m.f.by_type("IfcPipeSegment")
+    _vale_apo_pigi(m, s, pigi)
+    exo = tmp_path / "o" / "b.ifc"
+    spasimo(m.grapse(tmp_path, "a.ifc"), exo)
+    f = ifcopenshell.open(str(exo))  # μένει ζωντανό όσο διαβάζονται τα στοιχεία του
+    temaxia = f.by_type("IfcPipeSegment")
+    assert len(temaxia) == 3
+    for e in temaxia:
+        assert _onomata_ylikou(e) == ["Αλουμίνιο"] and _yliko_pset(e) == "Αλουμίνιο"
+
+
+@pytest.mark.parametrize("pigi", PIGES)
+def test_kontos_solinas_me_yliko_den_yperkalyptetai(tmp_path: Path, pigi: str) -> None:
+    m = Mont()
+    s = m.stoixeio("IfcPipeSegment", "Kontos", [(-0.05, -0.05, 0.0, 0.05, 0.05, 2.0)], predefined_type="RIGIDSEGMENT")
+    _vale_apo_pigi(m, s, pigi)
+    exo = tmp_path / "o" / "b.ifc"
+    an = spasimo(m.grapse(tmp_path, "a.ifc"), exo, "pvc_u")
+    assert [x["aitia"] for x in an["parakampsi"]] == ["EXEI-HDH-YLIKO"]
+    f = ifcopenshell.open(str(exo))
+    (e,) = f.by_type("IfcPipeSegment")
+    assert _onomata_ylikou(e) == ["Αλουμίνιο"] and _yliko_pset(e) == "Αλουμίνιο"

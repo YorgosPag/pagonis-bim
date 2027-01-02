@@ -21,7 +21,7 @@ from pagonis_bim.meleti.paragogi import (
     parametroi,
     zwnes_epiplon_ifc,
 )
-from pagonis_bim.meleti.prothema import oikogeneia
+from pagonis_bim.meleti.prothema import oikogeneia, typos_eidous
 from pagonis_bim.meleti.topothetisi import topothetise
 from test_meleti_akiniton import AK, ALLAGES, Z, _montelo
 from test_meleti_syromenes_symplirosi import _ep, _me_anoigma, _me_yparxonta, _orth, _r
@@ -351,6 +351,32 @@ def test_ntoulapia_me_xwnemeno_neroxyti_einai_pagkos(typos: str) -> None:
     ]
     ap, _ = _me_yparxonta([_r("Κ", "ΚΟΥΖΙΝΑ", 0, 0, 900, 700)], ep)
     assert not [e["n"] for e in ap.epipla if str(e["n"]).startswith("ΚΟΥΖ")]
+
+
+@pytest.mark.parametrize("onoma", ["ΝΕΡΟΧΥΤΟΥ ΝΤΟΥΛΑΠΙ", "ΝΤΟΥΛΑΠΙ ΝΕΡΟΧΥΤΗ"])
+def test_ntoulapi_xoris_typo_ferei_ton_neroxyti(onoma: str) -> None:
+    """Ντουλάπι χωρίς ``PredefinedType``, με το όνομα του νεροχύτη πρώτο: μένει έπιπλο, όχι δεύτερος νεροχύτης."""
+    ep = [
+        _ep(onoma, "Κ", (0, 640, 100, 700), (0, 90)),
+        _ep("ΝΕΡΟΧΥΤΗΣ_50", "Κ", (20, 650, 70, 695), (75, 90)) | {"typos_ifc": "SINK"},
+    ]
+    assert _sygk(_kena() | {"rooms": [_r("Κ", "ΚΟΥΖΙΝΑ", 0, 0, 900, 700)], "epipla": ep}, "2") == []
+
+
+@pytest.mark.parametrize(
+    ("onoma", "typos_ifc", "typos"),
+    [
+        ("ΝΙΠΤΗΡΑΣ_50", "", "WASHHANDBASIN"),
+        ("ΝΕΡΟΧΥΤΗΣ 60", "", "SINK"),
+        ("ΝΙΠΤΗΡΑΣ ΠΑΓΚΟΥ", "NOTDEFINED", "WASHHANDBASIN"),  # επιτραπέζιος νιπτήρας, όχι πάγκος
+        ("ΝΕΡΟΧΥΤΟΥ ΝΤΟΥΛΑΠΙ", "", ""),
+        ("Νιπτήρα βάση", "NOTDEFINED", "NOTDEFINED"),
+        ("SINK CABINET", "", ""),
+        ("ΝΕΡΟΧΥΤΟΥ ΝΤΟΥΛΑΠΙ", "SINK", "SINK"),  # ο τύπος του IFC υπερισχύει
+    ],
+)
+def test_typos_eidous_apo_to_onoma(onoma: str, typos_ifc: str, typos: str) -> None:
+    assert typos_eidous(onoma, typos_ifc, kn.diavase()["genika"]) == typos
 
 
 def test_sketos_neroxytis_exei_mia_paroxi_nerou() -> None:

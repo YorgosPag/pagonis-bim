@@ -61,11 +61,46 @@ def test_enosi() -> None:
     assert len(tris) == 1 and tris[0][1]
 
 
+@pytest.mark.parametrize(
+    "psila",
+    [
+        box(3.735, 0, 3.75, 2),  # 1,5 εκ. κολλητά στον έναν χώρο
+        box(3.74, 0, 3.75, 2),
+        box(3.5, 0, 3.51, 2),
+        box(3.73, 0, 3.74, 2),  # σχεδόν κολλητά
+        box(3.62, 0, 3.63, 2),  # στη μέση
+        box(3.74, 0.3, 3.75, 2),  # αφήνει ελεύθερα μόνο 0,30 μ.
+    ],
+)
+def test_lepto_psilo_xorisma_xorizei(psila: Any) -> None:
+    r = petasma.enosi_imiypaithrion([A, B], psila, 0.26)
+    assert len(r) == 2 and not any(enomenos for _, enomenos in r)
+    assert sum(q.area for q, _ in r) == pytest.approx(14.5)  # κανένας χώρος δεν χάνεται
+
+
+def test_elaxisti_epafi_einai_parametros() -> None:
+    def plithos(xamilo: float, **p: float) -> int:
+        return len(petasma.enosi_imiypaithrion([A, B], box(3.5, xamilo, 3.75, 2), 0.26, **p))
+
+    assert (plithos(0.40), plithos(0.60)) == (2, 1)
+    assert plithos(0.40, elax_epafi=0.30) == 1 and plithos(0.60, elax_epafi=0.70) == 2
+
+
+def test_akri_einai_parametros() -> None:
+    """Ψηλοί ορθοστάτες κάθε 7 εκ. με άνοιγμα 5 εκ.: με την προεπιλογή χωρίζουν, με μικρότερη άκρη όχι."""
+    orthostates = unary_union([box(3.5, 0.07 * k, 3.75, 0.07 * k + 0.02) for k in range(29)])
+    assert len(petasma.enosi_imiypaithrion([A, B], orthostates, 0.26)) == 2
+    assert len(petasma.enosi_imiypaithrion([A, B], orthostates, 0.26, akri=0.01)) == 1
+
+
 def test_mikos_petasmatos() -> None:
     g = LineString([(0, 0), (5, 0)])
     assert petasma.mikos_petasmatos(g, box(1, 0.1, 3, 0.14)) == pytest.approx(2.0)
     assert petasma.mikos_petasmatos(g, box(1, 0.05, 1.04, 2)) == 0.0  # κάθετο στη γραμμή
     assert petasma.mikos_petasmatos(g, Polygon()) == 0.0
+    makria = box(1, 0.2, 3, 0.24)
+    assert petasma.mikos_petasmatos(g, makria) == pytest.approx(2.0)
+    assert petasma.mikos_petasmatos(g, makria, zoni=0.10) == 0.0
 
 
 def _katopsi_txt(p: Path, xorisma: float, kafasoto: bool) -> Path:
@@ -118,6 +153,15 @@ def test_psilo_xorisma_dyo_imiypaithrioi(tmp_path: Path) -> None:
     assert len(ahx) == 2 and not any(a["eniaios"] for a in ahx)
     ahx, _ = _imiypaithrioi(tmp_path, 140, YPSOS_XORISMATOS_M=1.30)  # παράμετρος, όχι σταθερά
     assert len(ahx) == 1
+
+
+def test_akri_epafi_zoni_apo_tis_parametrous_toy_ergou(tmp_path: Path) -> None:
+    """Οι τιμές του έργου φτάνουν ως τον υπολογισμό. Το τοιχάκι έχει μήκος 2,00 και πάχος 0,25."""
+    assert len(_imiypaithrioi(tmp_path, 129, ELAX_EPAFI_M=2.5)[0]) == 2
+    assert len(_imiypaithrioi(tmp_path, 129, AKRI_XORISMATOS_M=1.5)[0]) == 2  # λωρίδα πιο φαρδιά από το τοιχάκι
+    assert _imiypaithrioi(tmp_path, 129)[0][0]["kafasoto"] == 0.0  # κάθετο στην ανοιχτή γραμμή
+    # ζώνη πιο στενή από το πάχος του καφασωτού (4 εκ.): μετρά το πάχος του
+    assert _imiypaithrioi(tmp_path, 129, ZONI_KAFASOTOU_M=0.02)[0][0]["kafasoto"] == pytest.approx(0.04, abs=0.005)
 
 
 def test_ypsos_stithaiou_krinei_ti_pleyra(tmp_path: Path) -> None:

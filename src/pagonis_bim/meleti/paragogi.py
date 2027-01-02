@@ -60,8 +60,9 @@ from .elegxoi import Evrima
 from .epipeda import Epipedo, enose
 from .prothema import (
     EIDH_YGIEINHS,
-    Kouti,
     enthetos,
+    exei_pagko,
+    kouti,
     lexeis,
     oikogeneia,
     oikogeneia_epiplou,
@@ -1381,14 +1382,40 @@ def _komena(
     if menei < vathos - anoxi:
         pou = "" if olo_to_platos else " σε μέρος του πλάτους της ζώνης"
         out.append(
-            f"μπροστά του μένουν {round(menei / ana_cm)} εκ. ως τον τοίχο{pou}, η ζώνη θέλει {round(vathos / ana_cm)}"
+            f"μπροστά του μένουν {round(menei / ana_cm)} εκ. ως το όριο του χώρου{pou}, "
+            f"η ζώνη θέλει {round(vathos / ana_cm)}"
         )
     if sto_plai > anoxi:
         elefthero = round((platos - sto_plai) / ana_cm)
         out.append(
-            f"η ζώνη μπροστά του έχει πλάτος {elefthero} εκ. ανάμεσα στους τοίχους, θέλει {round(platos / ana_cm)}"
+            f"η ζώνη μπροστά του έχει πλάτος {elefthero} εκ. ως τα όρια του χώρου, θέλει {round(platos / ana_cm)}"
         )
     return out
+
+
+def skelos(g: Polygon, eidos: BaseGeometry) -> Polygon:
+    """Το σκέλος ενός πάγκου Γ ή Π (ένα πολύγωνο) που φέρει το ``eidos``: το μεγαλύτερο ορθογώνιο μέσα στο ``g``, με
+    πλευρές στις κορυφές του, που καλύπτει το περισσότερο από το είδος. Ορθογώνιο ``g`` μένει ως έχει.
+    """
+    r = g.minimum_rotated_rectangle
+    if not isinstance(r, Polygon) or g.area >= 0.99 * r.area:
+        return g
+    (ox, oy), (px, py) = r.exterior.coords[0], r.exterior.coords[1]
+    mhkos = math.dist((ox, oy), (px, py))
+    ux, uy = (px - ox) / mhkos, (py - oy) / mhkos
+    topika = [((x - ox) * ux + (y - oy) * uy, (y - oy) * ux - (x - ox) * uy) for x, y in g.exterior.coords[:-1]]
+    ss, ts = (sorted({round(k[i], 3) for k in topika}) for i in (0, 1))
+    kalytero, vathmos = g, (0.0, 0.0)
+    for s0, s1 in itertools.combinations(ss, 2):
+        for t0, t1 in itertools.combinations(ts, 2):
+            gonies = ((s0, t0), (s1, t0), (s1, t1), (s0, t1))
+            o = Polygon([(ox + s * ux - t * uy, oy + s * uy + t * ux) for s, t in gonies])
+            if o.difference(g).area > 0.01 * o.area:
+                continue
+            neos = (round(eidos.intersection(o).area, 3), o.area)
+            if neos > vathmos:
+                kalytero, vathmos = o, neos
+    return kalytero
 
 
 def typos_kanonon(n: str, typoi: Iterable[Mapping[str, Any]]) -> Mapping[str, Any] | None:
@@ -1439,8 +1466,6 @@ def zwnes_epiplon_ifc(
     anoxi_cm = genika["anoxi_epafis_toixou_cm"]["timi"]
     pisw_apo: Mapping[str, list[str]] = kanones["topothetisi"]["pisw_apo_epiplo"]["timi"]
     ana_cm = ana_metro / 100.0
-    enthetoi = genika["enthetoi_typoi_ifc"]["timi"]
-    tol = float(genika["anoxi_epikalypsis_cm2"]["timi"]) * ana_cm * ana_cm
     xwroi = Xwroi(d.get("rooms", []), polygono)
     ap: list[dict[str, Any]] = []
     epipla_xwrou = xwroi.ana_xwro(d.get("epipla", []))
@@ -1459,11 +1484,8 @@ def zwnes_epiplon_ifc(
         ga, gb = polygono(a.get("p")), polygono(b.get("p"))
         if a is b or ga is None or gb is None:
             return False
-        ka, kb = (
-            Kouti(g.intersection(q), float(e.get("y0", 0)), float(e.get("y1", 1e9)), str(e.get("typos_ifc") or ""))
-            for g, e in ((ga, a), (gb, b))  # ό,τι χώνεται στον σοβά δεν μετρά, όπως στον έλεγχο 2
-        )
-        return enthetos(ka, kb, enthetoi, tol)
+        # ό,τι χώνεται στον σοβά δεν μετρά, όπως στον έλεγχο 2
+        return enthetos(kouti(a, ga.intersection(q)), kouti(b, gb.intersection(q)), genika, ana_cm)
 
     for e in d.get("epipla", []):
         g = polygono(e.get("p"))
@@ -1483,7 +1505,7 @@ def zwnes_epiplon_ifc(
         sketos = (
             not foreis
             and any(oik == x.get("kalyptei") for x in kt.get("stasi", []))
-            and not any(oikogeneia_epiplou(o, kanones) == "ΚΟΥΖ" for o in epipla_xwrou.get(kl, []))
+            and not exei_pagko(((o, polygono(o.get("p"))) for o in epipla_xwrou.get(kl, [])), kanones, ana_cm)
         )
         if sketos != sketoi:
             continue
@@ -1491,6 +1513,8 @@ def zwnes_epiplon_ifc(
         if foreis:
             t = {"n": t["n"], "zwnh": t.get("zwnh", 0)}  # οι διαστάσεις του τύπου δεν αφορούν το έπιπλο που το φέρει
         pe = Polygon([tuple(p) for p in soma["p"]])
+        if entheto is not None:
+            pe = skelos(pe, entheto)  # πάγκος Γ: η ζώνη ξεκινά από το σκέλος που φέρει το είδος
         anoxi = float(anoxi_cm) * ana_cm
         # εξάρτημα πίσω του (καζανάκι) μετρά μαζί του: η πλάτη είναι η δική του πλευρά
         piso = [

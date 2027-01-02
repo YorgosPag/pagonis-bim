@@ -31,9 +31,9 @@ from .apografi import (
     Toxo,
     _fora_keimeno,
     _sha256,
-    apografi,
     diavase_dxf,
     fyllo_apo_toxo,
+    koufomata_orofon,
 )
 
 E_LEIPEI = "λείπει"
@@ -452,7 +452,7 @@ def sygkrine(
     if not arxeia:
         raise ValueError(f"κανένα DXF με το πρότυπο {protypo} στο {dxf_fakelos}")
     elegxe_pigi(arxeia, diavase_isxyon(Path(isxyon)))
-    a = apografi(Path(ifc), None, nimata=nimata)
+    a = koufomata_orofon(Path(ifc), lambda onoma: _arithmos_orofou(onoma) in arxeia, nimata=nimata)
     sy = Sygkrisi(str(Path(ifc).name), a.ifc_sha256, [], ax, stroseis=tuple(stroseis), perioxi=perioxi)
     antistoixismenoi: set[int] = set()
     for onoma in sorted(a.orofoi):
@@ -476,10 +476,10 @@ def sygkrine(
         p = arxeia[n]
         sy.pigies.append(pigi_dxf(onoma, p))
         ks = diavase_dxf(p, stroseis)
-        o = a.orofoi[onoma]
-        sy.portes += sum(1 for k in o.koufomata if k.klasi == "IfcDoor")
+        koufomata = a.orofoi[onoma]
+        sy.portes += sum(1 for k in koufomata if k.klasi == "IfcDoor")
         sy.toxa += sum(1 for t in ks.toxa if ax.r_min <= t.r <= ax.r_max)
-        sy.eyrimata += sygkrine_orofo(onoma, o.koufomata, ks, ax, perioxi)
+        sy.eyrimata += sygkrine_orofo(onoma, koufomata, ks, ax, perioxi)
     for n, p in sorted(arxeia.items()):
         if n not in antistoixismenoi:
             sy.eyrimata.append(

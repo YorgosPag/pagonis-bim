@@ -9,14 +9,17 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
+from itertools import pairwise
 
 import numpy as np
 from numpy.typing import NDArray
 
 Fl = NDArray[np.float64]
+In = NDArray[np.intp]
 KENO = 1e-4  # κορυφές πιο κοντά από 0,1 χιλιοστό είναι η ίδια γραμμή του κανάβου
 PYKNOSI = 5  # πόσο πυκνώνει ο κάναβος σε λοξά και καμπύλα σχήματα
 KENTRO = (0.4863, 0.5091)  # θέση της ακτίνας στο κελί: όχι στο κέντρο, εκεί πέφτει η διαγώνιος δύο τριγώνων
+DOKIMES = 100_000  # ζεύγη ακτίνας-τριγώνου ανά κομμάτι σειρών: όριο στη μνήμη, όχι στο αποτέλεσμα
 
 
 @dataclass(frozen=True)
@@ -51,32 +54,127 @@ def _kopsimo(tr: Fl, k: Fl) -> Fl:
 
 
 class _Akt:
-    """Τα τρίγωνα ενός στερεού, έτοιμα για σειρές ακτίνων με ίδιο y."""
+    """Τα τρίγωνα ενός στερεού, έτοιμα για τις ακτίνες ενός κανάβου.
+
+    Κάθε τρίγωνο δοκιμάζεται μόνο με τις ακτίνες του ορθογωνίου του, για πολλές σειρές μαζί."""
 
     def __init__(self, tr: Fl) -> None:
         e1, e2 = tr[:, 1] - tr[:, 0], tr[:, 2] - tr[:, 0]
         det = e1[:, 0] * e2[:, 1] - e1[:, 1] * e2[:, 0]
         ok = np.abs(det) > 1e-12  # οι κατακόρυφες όψεις δεν τέμνονται
-        self.p, self.e1, self.e2, self.det = tr[ok, 0], e1[ok], e2[ok], det[ok]
-        self.lo, self.hi = tr[ok, :, 1].min(axis=1), tr[ok, :, 1].max(axis=1)
+        tr, e1, e2, det = tr[ok], e1[ok], e2[ok], det[ok]
+        self.px, self.py, self.pz = tr[:, 0].T
+        self.ax, self.ay, self.az = e1.T
+        self.bx, self.by, self.bz = e2.T
+        self.det, self.fora = det, -np.sign(det)
+        self.lo, self.hi = tr[:, :, :2].min(axis=1).T, tr[:, :, :2].max(axis=1).T
 
-    def seira(self, px: Fl, y: float) -> tuple[Fl, Fl]:
-        """(z, φορά) ανά ακτίνα: +1 μπαίνει στο στερεό, −1 βγαίνει, inf όπου δεν τέμνει."""
-        m = (self.lo <= y) & (self.hi >= y)
-        p, e1, e2, det = self.p[m], self.e1[m], self.e2[m], self.det[m]
-        dx, dy = px[:, None] - p[None, :, 0], y - p[None, :, 1]
-        s = (dx * e2[None, :, 1] - dy * e2[None, :, 0]) / det
-        r = (dy * e1[None, :, 0] - dx * e1[None, :, 1]) / det
-        mesa = (s >= 0) & (r >= 0) & (s + r <= 1)
-        z = p[None, :, 2] + s * e1[None, :, 2] + r * e2[None, :, 2]
-        # μόνο όσες στήλες χρειάζονται: από εκατοντάδες τρίγωνα της σειράς κάθε ακτίνα τέμνει λίγα
-        aktina, trigono = np.nonzero(mesa)
-        plithos = np.bincount(aktina, minlength=len(px))
-        stili = np.arange(len(aktina)) - np.repeat(np.cumsum(plithos) - plithos, plithos)
-        zz, fora = np.full((len(px), int(plithos.max(initial=0))), np.inf), np.zeros((len(px), plithos.max(initial=0)))
-        zz[aktina, stili] = z[aktina, trigono]
-        fora[aktina, stili] = -np.sign(det)[trigono]
-        return zz, fora
+    def oria(self, px: Fl, ys: Fl) -> tuple[In, In, In, In]:
+        """Ανά τρίγωνο, οι σειρές [r0, r1) και οι στήλες [c0, c1) των ακτίνων που μπορεί να το τέμνουν.
+
+        Το ορθογώνιο ανοίγει όσο το σφάλμα στρογγυλοποίησης: σε βελόνα η δοκιμή δέχεται και ακτίνες λίγο πιο έξω."""
+        ex, ey = np.abs(self.ax) + np.abs(self.bx), np.abs(self.ay) + np.abs(self.by)
+        mak = np.maximum(np.abs(px[0] - self.px), np.abs(px[-1] - self.px))
+        sf = 64 * np.finfo(np.float64).eps / np.abs(self.det)
+        anoigma = sf * ex * ((mak + ex) * ey + (self.hi[1] - self.lo[1] + ey) * ex)
+        anoigma = np.where(sf * ex * ey > 0.25, np.inf, anoigma + 1e-9)
+        return (
+            np.searchsorted(ys, self.lo[1], "left"),
+            np.searchsorted(ys, self.hi[1], "right"),
+            np.searchsorted(px, self.lo[0] - anoigma, "left"),
+            np.searchsorted(px, self.hi[0] + anoigma, "right"),
+        )
+
+    def tomes(self, px: Fl, ys: Fl, oria: tuple[In, In, In, In], arxi: int, telos: int) -> tuple[In, Fl, Fl, In]:
+        """Οι τομές των σειρών [arxi, telos): (ακτίνα, z, φορά) και το πλήθος ανά ακτίνα.
+
+        Φορά +1 μπαίνει στο στερεό, −1 βγαίνει. Ταξινομημένες ανά ακτίνα, και μέσα της με τη σειρά των τριγώνων."""
+        r0, r1, c0, c1 = oria
+        apo = np.maximum(r0, arxi)
+        platos = c1 - c0
+        plithos = np.maximum(np.minimum(r1, telos) - apo, 0) * platos
+        energa = np.flatnonzero(plithos)
+        plithos = plithos[energa]
+        t = np.repeat(energa, plithos)
+        k = np.arange(len(t)) - np.repeat(np.cumsum(plithos) - plithos, plithos)
+        seira, stili = np.divmod(k, platos[t])
+        seira += apo[t]
+        stili += c0[t]
+        dx, dy = px[stili] - self.px[t], ys[seira] - self.py[t]
+        det = self.det[t]
+        s = (dx * self.by[t] - dy * self.bx[t]) / det
+        r = (dy * self.ax[t] - dx * self.ay[t]) / det
+        mesa = np.flatnonzero((s >= 0) & (r >= 0) & (s + r <= 1))
+        t, s, r = t[mesa], s[mesa], r[mesa]
+        z = self.pz[t] + s * self.az[t] + r * self.bz[t]
+        aktina = (seira[mesa] - arxi) * len(px) + stili[mesa]
+        n = (telos - arxi) * len(px)
+        # σε 16 bit η σταθερή ταξινόμηση είναι radix
+        taxi = np.argsort(aktina.astype(np.uint16) if n <= 1 << 16 else aktina, kind="stable")
+        return aktina[taxi], z[taxi], self.fora[t[taxi]], np.bincount(aktina, minlength=n)
+
+
+def _kommatia(kostos: In) -> list[tuple[int, int]]:
+    """Διαδοχικές σειρές με άθροισμα κόστους περίπου `DOKIMES`. Μια σειρά δεν κόβεται."""
+    pou = np.cumsum(kostos) // DOKIMES
+    akra = [0, *(np.flatnonzero(np.diff(pou)) + 1).tolist(), len(kostos)]
+    return list(pairwise(akra))
+
+
+def _aktines(a: _Akt, b: _Akt, px: Fl, ys: Fl, dx: Fl, dy: Fl) -> tuple[Fl, Fl, float, float, float]:
+    """Ανά κελί το κοινό μήκος της ακτίνας και η πιο μεγάλη κοινή λωρίδα· μαζί το άκυρο εμβαδόν και τα άκρα σε z.
+
+    Οι σειρές με ίδιο πλήθος τομών λογαριάζονται μαζί. Το πλάτος του πίνακα βγαίνει από τη σειρά, όχι από το
+    κομμάτι: από αυτό εξαρτώνται η σειρά των ισοπαλιών στην ταξινόμηση και η στρογγυλοποίηση των αθροισμάτων."""
+    ny, nx = len(ys), len(px)
+    mikos, megisto, akyra = np.zeros((ny, nx)), np.zeros((ny, nx)), np.zeros(ny)
+    z0, z1 = np.inf, -np.inf
+    oria = [x.oria(px, ys) for x in (a, b)]
+    kostos = np.full(ny + 1, 0)
+    for r0, r1, c0, c1 in oria:
+        np.add.at(kostos, r0, c1 - c0)
+        np.add.at(kostos, r1, c0 - c1)
+    for arxi, telos in _kommatia(np.cumsum(kostos[:-1]) + nx):
+        meri, platoi = [], []
+        for x, o in zip((a, b), oria, strict=True):
+            aktina, z, fora, plithos = x.tomes(px, ys, o, arxi, telos)
+            thesi = np.arange(len(aktina)) - np.repeat(np.cumsum(plithos) - plithos, plithos)
+            seira, stili = np.divmod(aktina, nx)
+            meri.append((seira, stili, thesi, z, fora))
+            platoi.append(plithos.reshape(telos - arxi, nx).max(axis=1))
+        ka, kb = platoi
+        for na, nb in sorted({(int(i), int(j)) for i, j in zip(ka, kb, strict=True) if i and j}):
+            omada = np.flatnonzero((ka == na) & (kb == nb))
+            nea = np.full(telos - arxi, -1)
+            nea[omada] = np.arange(len(omada))
+            sxima = (len(omada) * nx, na + nb)
+            z, fa, fb = np.full(sxima, np.inf), np.zeros(sxima), np.zeros(sxima)
+            for (seira, stili, thesi, zt, fora), f, metatopisi in zip(meri, (fa, fb), (0, na), strict=True):
+                j = nea[seira]
+                e = np.flatnonzero(j >= 0)
+                pou = (j[e] * nx + stili[e]) * sxima[1] + thesi[e] + metatopisi
+                z.reshape(-1)[pou] = zt[e]
+                f.reshape(-1)[pou] = fora[e]
+            lathos = (fa.sum(axis=1) != 0) | (fb.sum(axis=1) != 0)
+            for i, lath in zip(arxi + omada, lathos.reshape(len(omada), nx), strict=True):
+                if lath.any():
+                    akyra[i] = dx[lath].sum() * dy[i]
+            taxi = np.argsort(z, axis=1) + np.arange(sxima[0])[:, None] * sxima[1]
+            z = z.reshape(-1)[taxi]
+            wa = np.cumsum(fa.reshape(-1)[taxi], axis=1)
+            wb = np.cumsum(fb.reshape(-1)[taxi], axis=1)
+            mesa = (wa[:, :-1] != 0) & (wb[:, :-1] != 0) & np.isfinite(z[:, 1:]) & ~lathos[:, None]
+            if not mesa.any():
+                continue
+            kato, pano = np.where(mesa, z[:, :-1], 0.0), np.where(mesa, z[:, 1:], 0.0)
+            ll = pano - kato
+            mikos[arxi + omada] = ll.sum(axis=1).reshape(len(omada), nx)
+            megisto[arxi + omada] = ll.max(axis=1).reshape(len(omada), nx)
+            z0, z1 = min(z0, float(kato[mesa].min())), max(z1, float(pano[mesa].max()))
+    akyro = 0.0
+    for v in akyra.tolist():  # με τη σειρά των σειρών, ένα ένα
+        akyro += v
+    return mikos, megisto, akyro, z0, z1
 
 
 def _vathos(ypsos: Fl, gx: Fl, gy: Fl) -> float:
@@ -185,28 +283,8 @@ def _metra(ta: Fl, tb: Fl, kouti: Fl, vima: float, max_kelia: int) -> Koino:
     gx, gy = _grammes(ox, vima, max_kelia), _grammes(oy, vima, max_kelia)
     dx, dy = np.diff(gx), np.diff(gy)
     px = gx[:-1] + dx * KENTRO[0]
-    a, b = _Akt(ta), _Akt(tb)
-    mikos, megisto = np.zeros((len(dy), len(dx))), np.zeros((len(dy), len(dx)))
-    akyro, z0, z1 = 0.0, np.inf, -np.inf
-    for i, y in enumerate(gy[:-1] + dy * KENTRO[1]):
-        za, fa = a.seira(px, float(y))
-        zb, fb = b.seira(px, float(y))
-        if not za.shape[1] or not zb.shape[1]:
-            continue
-        lathos = (fa.sum(axis=1) != 0) | (fb.sum(axis=1) != 0)
-        akyro += float(dx[lathos].sum() * dy[i])
-        z = np.concatenate([za, zb], axis=1)
-        s = np.argsort(z, axis=1)
-        z = np.take_along_axis(z, s, axis=1)
-        wa = np.cumsum(np.take_along_axis(np.concatenate([fa, np.zeros_like(fb)], axis=1), s, axis=1), axis=1)
-        wb = np.cumsum(np.take_along_axis(np.concatenate([np.zeros_like(fa), fb], axis=1), s, axis=1), axis=1)
-        mesa = (wa[:, :-1] != 0) & (wb[:, :-1] != 0) & np.isfinite(z[:, 1:]) & ~lathos[:, None]
-        if not mesa.any():
-            continue
-        kato, pano = np.where(mesa, z[:, :-1], 0.0), np.where(mesa, z[:, 1:], 0.0)
-        ll = pano - kato
-        mikos[i], megisto[i] = ll.sum(axis=1), ll.max(axis=1)
-        z0, z1 = min(z0, float(kato[mesa].min())), max(z1, float(pano[mesa].max()))
+    ys = gy[:-1] + dy * KENTRO[1]
+    mikos, megisto, akyro, z0, z1 = _aktines(_Akt(ta), _Akt(tb), px, ys, dx, dy)
     akyro /= float(dx.sum() * dy.sum())
     m = megisto > 1e-6
     if not m.any():

@@ -1,0 +1,51 @@
+{
+  "kwdikos": "FEK-B-549-1994",
+  "titlos": "ΠΟΛ.1149/1994 Φορολογητέα αξία ακινήτων εντός σχεδίου κατά το αντικειμενικό σύστημα",
+  "foreas": "Εθνικό Τυπογραφείο",
+  "ekdosi": "1994",
+  "egkrisi_lipsis": {
+    "apo": "Γιώργος",
+    "anafora": "ΦΕΚ μόνο από Εθνικό Τυπογραφείο (μόνιμος κανόνας 21/12/2026, επιβεβαίωση 22/12/2026)· #575"
+  },
+  "keimeno": {
+    "url": "https://ia37rg02wpsa01.blob.core.windows.net/fek/02/1994/19940200549.pdf",
+    "lifthike_utc": "2026-12-31T23:43:51Z",
+    "megethos": 2231675,
+    "sha256": "69572b58274e7ca591e63485f61d533cd6ced9b95226e500038f52d7fca27ab7",
+    "antigrafo": "piges/FEK-B-549-1994/keimeno.pdf",
+    "wayback": {
+      "sfalma": "Save Page Now: HTTP 404"
+    }
+  },
+  "praxi_isxyos": {
+    "fek": {
+      "arithmos": "549",
+      "teuxos": "B",
+      "imerominia": "1994-07-15"
+    },
+    "arxeio": {
+      "url": "https://ia37rg02wpsa01.blob.core.windows.net/fek/02/1994/19940200549.pdf",
+      "lifthike_utc": "2026-12-31T23:44:00Z",
+      "megethos": 2231675,
+      "sha256": "69572b58274e7ca591e63485f61d533cd6ced9b95226e500038f52d7fca27ab7",
+      "antigrafo": "piges/FEK-B-549-1994/fek.pdf",
+      "wayback": {
+        "sfalma": "Save Page Now: HTTP 404"
+      }
+    }
+  },
+  "elegxoi": [
+    {
+      "pote_utc": "2026-12-31T23:47:01Z",
+      "url": "https://ia37rg02wpsa01.blob.core.windows.net/fek/02/1994/19940200549.pdf",
+      "apotelesma": "idio",
+      "sha256": "69572b58274e7ca591e63485f61d533cd6ced9b95226e500038f52d7fca27ab7"
+    },
+    {
+      "pote_utc": "2026-12-31T23:47:01Z",
+      "url": "https://ia37rg02wpsa01.blob.core.windows.net/fek/02/1994/19940200549.pdf",
+      "apotelesma": "idio",
+      "sha256": "69572b58274e7ca591e63485f61d533cd6ced9b95226e500038f52d7fca27ab7"
+    }
+  ]
+}

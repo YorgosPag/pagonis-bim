@@ -29,7 +29,10 @@ import numpy as np
 import shapely
 from numpy.typing import NDArray
 
+from . import apotypoma
+
 KRATA_KTIRIA = 12  # πόσα έτοιμα κτίρια μένουν, τα πιο πρόσφατα. Σχεδιαστική τιμή: λίγα MB το καθένα
+KRATA_EKDOSEIS = 2  # πόσες εκδόσεις του κώδικα κρατούν συγκρίσεις, μαζί με την τωρινή: δύο worktree στην ίδια αποθήκη
 _EGGRAFI = "ktirio.json"
 _RIZA = Path(__file__).resolve().parents[1]
 _VENDOR = _RIZA.parents[1] / "vendor" / "claude_bim"
@@ -103,8 +106,7 @@ def pare_ktirio(apothiki: Path, k: str, onoma: str, exodos: Path) -> dict[str, A
     for o in d["orofoi"]:
         o["arxeio"] = _onoma_glb(onoma, o)
         (exodos / o["arxeio"]).write_bytes(glb[o["id"]])
-    with contextlib.suppress(OSError):
-        os.utime(p)  # η πιο πρόσφατη χρήση, για το `_katharise`
+    _xrisimopoiithike(p)
     return {**d, "ktirio": onoma}
 
 
@@ -125,6 +127,12 @@ def fylaxe_ktirio(apothiki: Path, k: str, d: dict[str, Any], exodos: Path) -> No
             shutil.rmtree(ktiria / k, ignore_errors=True)
             neo.rename(ktiria / k)
         _katharise(ktiria)
+
+
+def _xrisimopoiithike(p: Path) -> None:
+    """Η ημερομηνία του φακέλου γίνεται η τελευταία χρήση του: με αυτή διαλέγεται ό,τι μένει."""
+    with contextlib.suppress(OSError):
+        os.utime(p)
 
 
 def _katharise(ktiria: Path) -> None:
@@ -153,6 +161,7 @@ def pare_simeio(apothiki: Path | None, k: str) -> tuple[Any, bool, str | None] |
         simeio, idio, logos = json.loads(eggrafi["d"])
     except (OSError, ValueError, KeyError, TypeError):
         return None
+    _xrisimopoiithike(_fakelos_simeion(apothiki))
     return simeio, bool(idio), logos
 
 
@@ -164,22 +173,45 @@ def fylaxe_simeio(apothiki: Path | None, k: str, simeio: Any, idio: bool, logos:
     with contextlib.suppress(OSError):
         if not fakelos.is_dir():
             fakelos.mkdir(parents=True, exist_ok=True)
-            _mono_i_torini_ekdosi(fakelos)
+            _katharise_ekdoseis(fakelos)
+            _katharise_plegmata(apothiki / "plegmata")
+        _xrisimopoiithike(fakelos)
         (fakelos / k[:2]).mkdir(exist_ok=True)
         with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=fakelos / k[:2], suffix=".tmp", delete=False) as x:
             x.write(_athroismeno([simeio, idio, logos]))
         Path(x.name).replace(fakelos / k[:2] / f"{k}.json")
 
 
-def _mono_i_torini_ekdosi(fakelos: Path) -> None:
-    """Συγκρίσεις από άλλον κώδικα δεν διαβάζονται ποτέ ξανά: σβήνονται όταν ανοίγει ο φάκελος της τωρινής έκδοσης."""
-    for p in fakelos.parent.iterdir():
-        if p == fakelos:
-            continue
-        if p.is_dir():
-            shutil.rmtree(p, ignore_errors=True)
-        else:
-            p.unlink(missing_ok=True)
+def _katharise_ekdoseis(torini: Path) -> None:
+    """Μένουν η τωρινή έκδοση του κώδικα και οι πιο πρόσφατες άλλες, ως `KRATA_EKDOSEIS` μαζί. Σκόρπια αρχεία σβήνονται.
+
+    Τρέχει όταν ανοίγει ο φάκελος μιας έκδοσης. Ό,τι δεν σβήνεται μένει για την επόμενη φορά."""
+    alles: list[tuple[float, Path]] = []
+    with contextlib.suppress(OSError):
+        for p in torini.parent.iterdir():
+            with contextlib.suppress(OSError):
+                if p == torini:
+                    continue
+                if p.is_dir():
+                    alles.append((p.stat().st_mtime, p))
+                else:
+                    p.unlink()
+    for _, p in sorted(alles, reverse=True)[max(KRATA_EKDOSEIS - 1, 0) :]:
+        shutil.rmtree(p, ignore_errors=True)
+
+
+def katalixi_plegmatos() -> str:
+    """Τέλος του κλειδιού κάθε πλέγματος. Το `MORFI` μέσα: ίδιο αποτύπωμα άλλης μορφής μπορεί να σημαίνει άλλο σχήμα."""
+    return f"_{apotypoma.MORFI}_{ifcopenshell.version}"
+
+
+def _katharise_plegmata(plegmata: Path) -> None:
+    """Πλέγματα άλλης μορφής ή άλλης έκδοσης ifcopenshell δεν διαβάζονται ποτέ ξανά: σβήνονται."""
+    with contextlib.suppress(OSError):
+        for p in plegmata.glob("*.npy"):
+            if not p.stem.endswith(katalixi_plegmatos()):
+                with contextlib.suppress(OSError):
+                    p.unlink()
 
 
 def pare_plegma(apothiki: Path | None, k: str) -> NDArray[np.float64] | None:

@@ -160,10 +160,10 @@ def test_eidopoiisi_syntonisti_mono_me_gegonos():
     assert re.search(r'^ {2}workflow_run:\n {4}workflows: \["Έλεγχοι PR"\]\n {4}types: \[completed\]$', k, re.M)
     assert re.search(r"^ {2}issues:\n {4}types: \[labeled\]$", k, re.M)
     assert "schedule:" not in k and "cron:" not in k
-    # ΓΕΓ-02: και όταν ένα PR του ίδιου repository βγαίνει από Draft
-    assert re.search(r"^ {2}pull_request:\n {4}types: \[ready_for_review\]$", k, re.M)
-    assert "github.event.pull_request.head.repo.full_name == github.repository" in k
-    assert "|| github.event.pull_request.number }}" in k
+    # ΓΕΓ-02: το PR που βγαίνει από Draft το καλύπτει το workflow_run (οι έλεγχοι PR τρέχουν στο ready_for_review)
+    assert not re.search(r"^ {2}pull_request:", k, re.M)
+    elegxoi = (WORKFLOWS / "elegxoi-pr.yml").read_text(encoding="utf-8")
+    assert re.search(r"^ {4}types: \[[^\]]*ready_for_review[^\]]*\]$", elegxoi, re.M)
     assert re.search(r"^permissions: \{\}$", k, re.M)
     assert "uses:" not in k and "pull_request_target" not in k
     assert "github.event.workflow_run.conclusion == 'success'" in k

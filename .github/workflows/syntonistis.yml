@@ -1,6 +1,5 @@
 # ΓΕΓ-01 (YorgosPag/pagonis-elegxoi#101): ξυπνά τον Claude-συντονιστή ΜΟΝΟ όταν συμβαίνει κάτι (όχι με ρολόι κάθε ώρα), για οικονομία ορίου χρήσης.
 #   - τελείωσε ΠΡΑΣΙΝΟ το «Έλεγχοι PR» ενός PR  → «repo=<repo> pr=<n>»     (έλεγχος PR, ΠΥΛΗ-01)
-#   - PR βγήκε από Draft                  → «repo=<repo> pr=<n>»     (ΓΕΓ-02· pull_request, όχι _target: ΠΥΛΗ-Γ)
 #   - μπήκε ετικέτα λωρίδας / ερώτησης σε εισιτήριο → «repo=<repo> issue=<n>» (ΕΡΩΤ-01, ΡΟΗ-03)
 # Καλεί το /fire του scheduled task του συντονιστή (https://platform.claude.com/docs/en/api/claude-code/routines-fire).
 # ΑΣΦΑΛΕΙΑ: κανένα checkout, κανένα action, καμία άδεια GITHUB_TOKEN· το κλειδί ΜΟΝΟ από secrets.SYNTONISTIS_TOKEN (το βάζει
@@ -12,8 +11,6 @@ on:
   workflow_run:
     workflows: ["Έλεγχοι PR"]
     types: [completed]
-  pull_request:
-    types: [ready_for_review]
   issues:
     types: [labeled]
 
@@ -27,19 +24,18 @@ jobs:
     if: >-
       (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request'
         && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.pull_requests[0].number)
-      || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
       || (github.event_name == 'issues'
         && contains(fromJSON('["erotisi-loridas","lorida-a","lorida-b"]'), github.event.label.name)
         && !contains(github.event.issue.labels.*.name, 'egkekrimeni-doulia'))
     concurrency:
-      group: syntonistis-${{ github.event.workflow_run.pull_requests[0].number || github.event.pull_request.number || github.event.issue.number }}
+      group: syntonistis-${{ github.event.workflow_run.pull_requests[0].number || github.event.issue.number }}
       cancel-in-progress: true
     steps:
       - name: Κλήση του συντονιστή
         env:
           TOKEN: ${{ secrets.SYNTONISTIS_TOKEN }}
           REPO: ${{ github.event.repository.name }}
-          PR: ${{ github.event.workflow_run.pull_requests[0].number || github.event.pull_request.number }}
+          PR: ${{ github.event.workflow_run.pull_requests[0].number }}
           ISSUE: ${{ github.event.issue.number }}
         shell: bash   # ΥΠΟΔ-01: ίδιο shell σε Linux και Windows
         run: |

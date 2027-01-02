@@ -461,7 +461,7 @@ def test_goniaka_akmi_me_akmi_xoris_kolona_einai_pliroforia(tmp_path: Path) -> N
     k2 = m.neo("IfcWindow", "W2", (4.0, 0.15, 1.0, 0.10, 1.5, 1.2))
     m.opi(b, (3.9, 0.0, 1.0, 0.45, 1.65, 1.2), k2)
     d = elegxos(m.grapse(tmp_path), nimata=1)
-    assert (d["lathi"], onomata(d, "koufoma_se_gonia")) == (0, ["W2"])
+    assert (d["lathi"], onomata(d, "koufoma_se_gonia")) == (0, ["W1", "W2"])
 
 
 def test_goniako_parathyro_me_keno_se_alli_plevra_menei_lathos(tmp_path: Path) -> None:

@@ -11,7 +11,9 @@ from numpy.typing import NDArray
 
 
 def _axona(p: Any) -> NDArray[np.float64]:
-    """Ίδιος πίνακας με το `get_axis2placement`, με απλή αριθμητική: το `np.cross` σε 3 αριθμούς κοστίζει πολύ.
+    """Ο πίνακας του `get_axis2placement`· οι άξονες μπορεί να διαφέρουν στο τελευταίο ψηφίο (~5e-16).
+
+    Με απλή αριθμητική: το `np.cross` σε 3 αριθμούς κοστίζει πολύ.
 
     Κάθε άλλη περίπτωση (2D, σημείο πάνω σε καμπύλη, μηδενικός άξονας) πάει στο ifcopenshell."""
     if p.is_a("IfcAxis2Placement3D"):

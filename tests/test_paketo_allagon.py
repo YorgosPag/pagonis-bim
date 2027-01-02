@@ -220,7 +220,10 @@ def test_axones_idioi_me_to_ifcopenshell() -> None:
             f.create_entity("IfcDirection", z) if i % 3 else None,
             f.create_entity("IfcDirection", x) if i % 5 else None,
         )
-        assert np.array_equal(theseis._axona(p), upl.get_axis2placement(p))
+        # όχι bit προς bit: το `norm` του OpenBLAS αλλάζει κώδικα ανά επεξεργαστή
+        a, b = theseis._axona(p), upl.get_axis2placement(p)
+        assert np.array_equal(a[:, 3], b[:, 3]) and np.array_equal(a[3], b[3])  # η θέση περνά αυτούσια
+        np.testing.assert_allclose(a[:3, :3], b[:3, :3], rtol=0, atol=1e-12)  # μετρημένη διαφορά 5e-16
 
 
 def test_diadromi_opos_ti_dinei_to_get_pset() -> None:

@@ -257,7 +257,9 @@ def _orofos(e: Any, mnimi: dict[int, str | None]) -> str | None:
 
 def _diadromi(e: Any) -> Any:
     """Το `PGH_C4D.Διαδρομή_C4D` όπως το δίνει το `get_pset` (του στοιχείου πριν από του τύπου), χωρίς να διαβάζει
-    όλα τα πεδία του συνόλου."""
+    όλα τα πεδία του συνόλου.
+
+    Διαφέρει μόνο σε σπάνιες περιπτώσεις: `IfcPropertySetDefinitionSet`, δύο σύνολα `PGH_C4D`, ιδιότητα άλλου είδους."""
     synola = [
         r.RelatingPropertyDefinition
         for r in getattr(e, "IsDefinedBy", None) or ()

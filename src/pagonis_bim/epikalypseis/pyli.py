@@ -1035,16 +1035,28 @@ def allagmena(neo: Montelo, vasi: Montelo, kan: Kanones) -> tuple[set[str], set[
             return False
         return float(np.abs(a[0] - b[0]).max(initial=0)) <= kan.oria.strogg_m  # με NaN βγαίνει «άλλαξε»
 
-    # Ίδια έτοιμα τρίγωνα και στα δύο IFC σημαίνουν ίδιο σώμα: ο τριγωνιστής, ως 1 ms το τρίγωνο, δεν χρειάζεται. Όταν
-    # διαφέρουν κρίνει εκείνος, γιατί το ίδιο σώμα γράφεται και με άλλη σειρά. Χωρίς
+    def allo_kouti(a: Plegma, b: Plegma) -> bool:
+        x, y = (v[t.ravel()] for v, t in (a, b))  # σημείο που δεν το πιάνει τρίγωνο δεν είναι σώμα
+        if not len(x) or not len(y):
+            return False
+        d = np.abs(np.concatenate([x.min(axis=0) - y.min(axis=0), x.max(axis=0) - y.max(axis=0)]))
+        return float(d.max()) > kan.oria.strogg_m  # με NaN κρίνει ο τριγωνιστής
+
+    # Ο τριγωνιστής, ως 1 ms το τρίγωνο, δεν χρειάζεται όταν τα έτοιμα τρίγωνα των δύο IFC απαντούν μόνα τους: ίδια
+    # σημαίνουν ίδιο σώμα, άλλο κουτί σημαίνει άλλο σώμα. Με ίδιο κουτί και άλλη γραφή κρίνει εκείνος. Χωρίς
     # κλειδί δεν είναι βέβαιο ότι το σώμα είναι μόνο αυτά τα τρίγωνα (προσθήκες από αντίστροφη σχέση).
     me_kleidi = [g for g in na_sygkrithoun if kn[g] is not None and kv[g] is not None]
     en, ev = (etoima_trigona(m.f, [m.stoixeia[g] for g in me_kleidi]) for m in (neo, vasi))
     loipa: list[str] = []
     for g in na_sygkrithoun:
         x, y = en.get(neo.stoixeia[g].id()), ev.get(vasi.stoixeia[g].id())
-        if x is None or y is None or not idio(x, y):
+        if x is None or y is None:
             loipa.append(g)
+        elif not idio(x, y):
+            if allo_kouti(x, y):
+                r.add(g)
+            else:
+                loipa.append(g)
     neo.fortose(loipa)
     vasi.fortose(loipa)
     for g in loipa:

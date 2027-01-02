@@ -338,10 +338,10 @@ def test_allagmena_apo_etoima_trigona(tmp_path: Path, monkeypatch: pytest.Monkey
             dz = {"STROGG": 1e-5, "PIO_PANO": 0.01, "ME_OPI": 0.01, "XORIS_KLEIDI": 0.01}.get(n, 0.0) * neo
             koutia = [(*k[:5], k[5] + dz)] + [(5.0, *k[1:3], 6.0, *k[4:])] * (neo and n == "KAI_ALLO")
             e = m.stoixeio("IfcWall", n, "01", koutia)
-            if n == "ALLI_SEIRA" and neo:  # ίδιο σώμα, γραμμένο με τα σημεία ανάποδα
+            if n == "ALLI_SEIRA" and neo:  # ίδιο σώμα: σημεία ανάποδα, και ένα μακρινό που δεν το πιάνει κανένα τρίγωνο
                 (fs,) = e.Representation.Representations[0].Items
                 p_ = fs.Coordinates.CoordList
-                fs.Coordinates.CoordList = p_[::-1]
+                fs.Coordinates.CoordList = (*p_[::-1], (99.0, 99.0, 99.0))
                 fs.CoordIndex = [[len(p_) + 1 - x for x in f] for f in fs.CoordIndex]
             if n == "ME_OPI":
                 o = m.stoixeio("IfcOpeningElement", "OPI", "01", [(1, k[1] - 1, 1, 2, k[4] + 1, 2)])
@@ -362,8 +362,8 @@ def test_allagmena_apo_etoima_trigona(tmp_path: Path, monkeypatch: pytest.Monkey
         return {n.stoixeia[g].Name for g in r}, {v.stoixeia[g].Name for g in v.st}
 
     allaxan = {"PIO_PANO", "KAI_ALLO", "ME_OPI", "XORIS_KLEIDI"}
-    # όσα έτοιμα τρίγωνα διαφέρουν τα κρίνει ο τριγωνιστής, όχι η γραφή τους
-    assert trexe() == (allaxan, set(onomata) - {"IDIOS", "STROGG"})
+    # άλλο κουτί στα έτοιμα τρίγωνα: άλλαξε χωρίς τριγωνιστή· ίδιο κουτί με άλλη γραφή: κρίνει εκείνος
+    assert trexe() == (allaxan, {"ME_OPI", "XORIS_KLEIDI", "ALLI_SEIRA"})
     monkeypatch.setattr(pyli_mod, "etoima_trigona", lambda *a, **k: {})
     palia, me_trigonisti = trexe()
     assert palia == allaxan and me_trigonisti >= set(onomata) - {"IDIOS"}

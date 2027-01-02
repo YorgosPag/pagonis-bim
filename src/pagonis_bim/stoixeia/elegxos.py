@@ -51,6 +51,7 @@ SYNEXEIA_M = 0.005  # στερεά που απέχουν ως τόσο μετρ�
 MEXRI_M = 1.0  # πιο μακριά δεν υπάρχει γέμισμα στην πλευρά αυτή: λάθος αν το κούφωμα γεμίζει οπή, αλλιώς πληροφορία
 GONIA_M = 0.30  # άκρες δύο κουφωμάτων σε διαφορετική όψη που απέχουν ως τόσο στην κάτοψη κάνουν γωνιακό άνοιγμα
 GONIA_MOIRES = 20.0  # μικρότερη στροφή ανάμεσα στα δύο κουφώματα δεν είναι γωνία, είναι η ίδια όψη
+GONIA_ANOXI_M = 0.01  # ανοχή στην «προέκταση» του ενός κουφώματος στο άλλο· χωρίς πηγή
 VATHI = (0.1, 0.3, 0.5, 0.7, 0.9)  # του πάχους του κουφώματος
 KOLLITES_M = 1e-4  # όψεις του ίδιου στοιχείου που απέχουν ως τόσο είναι στο ίδιο βάθος
 KONTA_M = 0.01  # τοίχος που απέχει ως τόσο από το βάθος του κουφώματος ανήκει στη θέση του
@@ -316,10 +317,19 @@ def kena(
     return ap
 
 
+def _stin_proektasi(k: Koufoma, q: Koufoma) -> bool:
+    """Το κουτί του `q` κόβει το πάχος του `k` (άξονας βάθους του `k`)."""
+    n, _, _ = k.axones()
+    t = _se_plaisio(q.kouti().reshape(-1, 3), k.pin)[:, n]
+    return bool(t.min() <= k.hi[n] + GONIA_ANOXI_M and t.max() >= k.lo[n] - GONIA_ANOXI_M)
+
+
 def goniaka(k: Koufoma, alla: list[Koufoma], *, gonia: float = GONIA_M) -> dict[str, tuple[Koufoma, float]]:
     """Πλευρές του `k` που συναντούν άλλο κούφωμα σε γωνία: πλευρά → (το άλλο, μέτρα ως αυτό κατά μήκος του `k`).
 
-    Γωνία = άλλη όψη (στροφή ≥ `GONIA_MOIRES`), άκρη με άκρη ως `gonia` στην κάτοψη, κοινό ύψος τουλάχιστον το μισό."""
+    Γωνία = άλλη όψη (στροφή ≥ `GONIA_MOIRES`), άκρη με άκρη ως `gonia` στην κάτοψη, κοινό ύψος τουλάχιστον το μισό,
+    και το ένα στην προέκταση του άλλου. Με κολόνα ανάμεσα (που λείπει)
+    κανένα δεν είναι, άρα μένει λάθος."""
     n, _, u = k.axones()
     ap: dict[str, tuple[Koufoma, float]] = {}
     if n == 2:  # φεγγίτης: δεν έχει δεξιά και αριστερή άκρη σε όψη
@@ -337,7 +347,7 @@ def goniaka(k: Koufoma, alla: list[Koufoma], *, gonia: float = GONIA_M) -> dict[
             d = min(
                 float(np.linalg.norm(k.akri(dexia)[:, None] - q.akri(p)[None], axis=2).min()) for p in (True, False)
             )
-            if d <= gonia:
+            if d <= gonia and (_stin_proektasi(k, q) or _stin_proektasi(q, k)):
                 t = _se_plaisio(q.kouti().reshape(-1, 3), k.pin)[:, u]
                 os_ekei = float((t.min() - k.hi[u]) if dexia else (k.lo[u] - t.max()))
                 ypopsifia.append((d, str(q.e.GlobalId), q, max(0.0, os_ekei)))

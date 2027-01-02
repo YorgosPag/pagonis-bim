@@ -426,6 +426,20 @@ def test_goniako_parathyro_makria_apo_ti_gonia_menei_lathos(tmp_path: Path) -> N
     assert "W2" in onomata(d, "keno_gyro_apo_koufoma") and d["koufoma_se_gonia"] == []
 
 
+@pytest.mark.parametrize("y1, x2", [(0.05, 4.05), (0.0, 4.15)])  # κουφώματα στη μέση ή στην εξωτερική παρειά
+@pytest.mark.parametrize("kolona", [0.25, 0.35])
+def test_kolona_gonias_poy_leipei_menei_lathos(tmp_path: Path, kolona: float, y1: float, x2: float) -> None:
+    m = Montelo()
+    a = m.neo("IfcWall", "Α", (0, 0, 0, 4.0, 0.25, 2.8))
+    b = m.neo("IfcWall", "Β", (4.0, kolona, 0, 0.25, 4.0, 2.8))
+    k1 = m.neo("IfcWindow", "W1", (2.5, y1, 1.0, 1.5, 0.10, 1.2))
+    m.opi(a, (2.5, -0.1, 1.0, 1.5, 0.45, 1.2), k1)
+    k2 = m.neo("IfcWindow", "W2", (x2, kolona, 1.0, 0.10, 1.5, 1.2))
+    m.opi(b, (3.9, kolona, 1.0, 0.45, 1.5, 1.2), k2)
+    d = elegxos(m.grapse(tmp_path), nimata=1)
+    assert (d["lathi"], onomata(d, "keno_gyro_apo_koufoma"), d["koufoma_se_gonia"]) == (2, ["W1", "W2"], [])
+
+
 def test_goniako_parathyro_me_keno_se_alli_plevra_menei_lathos(tmp_path: Path) -> None:
     """Η γωνία συγχωρεί μόνο τη δική της πλευρά: κενό 30 εκ. στην άλλη άκρη του W2 μένει λάθος."""
     m = Montelo()
